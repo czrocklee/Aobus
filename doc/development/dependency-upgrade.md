@@ -396,27 +396,30 @@ provider and action-cache state can hide selection and ABI errors.
 Linux:
 
 ```bash
-./ao check --extend --clean
+./ao check --extend --config debug --clean
 ./ao check --extend --config release --clean
-./ao check deps --json /tmp/aobus-dependencies-linux.json
+./ao check deps --config debug --json /tmp/aobus-dependencies-linux-debug.json
+./ao check deps --config release --json /tmp/aobus-dependencies-linux-release.json
 ```
 
 macOS, using host-local build state:
 
 ```bash
 ./ao setup deps
-./ao check --extend --clean
+./ao check --extend --config debug --clean
 ./ao check --extend --config release --clean
-./ao check deps --json /tmp/aobus-dependencies-macos.json
+./ao check deps --config debug --json /tmp/aobus-dependencies-macos-debug.json
+./ao check deps --config release --json /tmp/aobus-dependencies-macos-release.json
 ```
 
 Windows, in a new build directory or CI cache generation:
 
 ```bat
 ao.bat setup deps
-ao.bat check --extend --clean
+ao.bat check --extend --config debug --clean
 ao.bat check --extend --config release --clean
-ao.bat check deps --json %TEMP%\aobus-dependencies-windows.json
+ao.bat check deps --config debug --json %TEMP%\aobus-dependencies-windows-debug.json
+ao.bat check deps --config release --json %TEMP%\aobus-dependencies-windows-release.json
 ```
 
 Confirm in the report:

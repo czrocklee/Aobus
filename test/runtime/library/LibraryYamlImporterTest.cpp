@@ -8,6 +8,7 @@
 #include "test/library/TrackTestSupport.h"
 #include <ao/Error.h>
 #include <ao/library/DictionaryStore.h>
+#include <ao/library/FileManifestStore.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
 #include <ao/rt/library/LibraryTransfer.h>
@@ -98,6 +99,47 @@ namespace ao::rt::test
       REQUIRE(res);
     }
   } // namespace
+
+  TEST_CASE("LibraryYaml - restore preserves shared metadata written with YAML aliases")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto library = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+    auto const path = temp.path() / "shared.yaml";
+    {
+      auto output = std::ofstream{path};
+      output << documentWith("      title: &title '007'\n"
+                             "      credits: &credits [{name: Ada, kind: performer, role: Violin}]\n",
+                             "      title: *title\n"
+                             "      credits: *credits\n");
+      output.close();
+      REQUIRE(output.good());
+    }
+
+    auto const res = LibraryYamlImporter{library}.importFromYamlOffline(path, ImportMode::Restore);
+    INFO((res ? "restored" : res.error().message));
+    REQUIRE(res);
+    CHECK(res->tracksCreated == 2);
+
+    auto const read = library.readTransaction();
+    auto const reader = library.tracks().reader(read);
+    REQUIRE(reader.entryCount() == 2);
+    auto const manifest = library.manifest().reader(read);
+
+    for (auto const* uri : {"first.flac", "second.flac"})
+    {
+      CAPTURE(uri);
+      auto const optRow = manifest.get(uri);
+      REQUIRE(optRow);
+      auto const optTrack = reader.get(optRow->trackId());
+      REQUIRE(optTrack);
+      CHECK(optTrack->property().uri() == uri);
+      CHECK(optTrack->metadata().title() == "007");
+      auto const credits = optTrack->performance().credits();
+      REQUIRE(credits.size() == 1);
+      CHECK(library.dictionary().get(credits.front().nameId) == "Ada");
+      CHECK(library.dictionary().get(credits.front().roleId) == "Violin");
+    }
+  }
 
   TEST_CASE("LibraryYaml - a title action admits only the single clear key with scalar true")
   {

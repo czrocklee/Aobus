@@ -6,7 +6,7 @@ id: persistence.yaml-adapter
 
 ## Scope
 
-This specification owns the current behavior of the Core `ao::yaml` mechanisms in [`RymlAdapter.h`](../../../include/ao/yaml/RymlAdapter.h) and [`Serialization.h`](../../../include/ao/yaml/Serialization.h): RapidYAML callback construction, in-place and arena parsing, callback and source lifetime requirements, complete-file reading, borrowed node views, map and sequence validation, explicit map readers and writers, explicitly directed sequence traversal, required-child lookup, bounded field context, arena-owned key and value writes, and strict scalar conversion.
+This specification owns the current behavior of the Core `ao::yaml` mechanisms in [`RymlAdapter.h`](../../../include/ao/yaml/RymlAdapter.h) and [`Serialization.h`](../../../include/ao/yaml/Serialization.h): RapidYAML callback construction, in-place and arena parsing, optional limits on alias copying, callback and source lifetime requirements, complete-file reading, borrowed node views, map and sequence validation, explicit map readers and writers, explicitly directed sequence traversal, required-child lookup, bounded field context, arena-owned key and value writes, and strict scalar conversion.
 It also describes the scalar escaping shared by callers of the governed RapidYAML writer.
 
 It does not own a YAML document schema, reflection-derived aggregate mapping, enum or identifier representation, reflected emission, group behavior, atomic file replacement, semantic validation, version migration, or a caller's public error translation.
@@ -74,9 +74,17 @@ There is no process-wide parser state. A tree can outlive its parse's diagnostic
 
 ### Parsing
 
-`parseInPlace(tree, buffer, state)` parses the complete mutable buffer in place. `parseInArena(tree, source, state)` copies the source into the tree before parsing. After a successful parse, `resolve(tree, state)` can resolve aliases.
+`parseInPlace(tree, buffer, state)` parses the complete mutable buffer in place. `parseInArena(tree, source, state)` copies the source into the tree before parsing. After a successful parse, `resolve()` can resolve aliases.
 
-All three operations return `Result<>`. RapidYAML diagnostics at these boundaries become `FormatRejected` with source and location context. Unrelated exceptions are not translated. Fail-fast callbacks are restored on every exit and do not retain the callback state. A tree left by a rejected operation is not a usable document.
+All three operations return `Result<>`. RapidYAML diagnostics at these boundaries become `FormatRejected` with the source name and reason. Parse diagnostics include YAML line and column when available. Basic and tree-visit diagnostics report the source name and reason without coordinates. Unrelated exceptions are not translated. Fail-fast callbacks are restored on every exit and do not retain the callback state. A tree left by a rejected operation is not a usable document.
+
+### Alias resolution
+
+`resolve()` accepts an optional cumulative budget for one call. It counts alias-copied nodes, including scalar reference assignments, and logical bytes of copied keys and values.
+The patched RapidYAML resolver charges each copy before making it. Each use of an aliased scalar counts even if the resolver reuses the same backing bytes.
+A collection alias spends one node for the destination and one for each copied descendant. Literal data that is not copied through aliases does not count. Map merges charge only the entries actually copied. A quoted `"<<"` key is an ordinary key, not merge syntax.
+
+Exceeding either ceiling returns `FormatRejected`. Anchor-name lookups and merge-key comparisons are unmetered, including work done before a copy is rejected. The budget does not limit the source size, parsing, CPU time, total memory, or nesting depth. `resolve(tree, state)` has no alias copy budget by default; callers such as [library YAML transfer](../library/yaml-transfer.md#alias-resolution-and-input-size) choose their own limits.
 
 ### Tree emission
 
@@ -181,16 +189,16 @@ The model or payload owner decides where such fallback is permitted.
 
 The low-level channel depends on the operation:
 
-| Operation family                                                        | Failure channel                                                                                        |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `parseInPlace()`, `parseInArena()`, or `resolve()` RapidYAML diagnostic | `Result<>` with `FormatRejected`.                                                                      |
-| RapidYAML callback outside those operations                             | AO fatal invariant.                                                                                    |
-| Complete-file read                                                      | `Result` with `IoError`, or `ValueTooLarge` for a configured/representational size violation.          |
-| Strict `tryParseScalar` or `tryReadScalar`                              | `false`, with destination retained.                                                                    |
-| Node-kind, key, child, `MapReader`, sequence, or `scalarAs` validation  | `Result` with `FormatRejected` and bounded caller context.                                             |
-| Caller-supplied sequence or string-map writer or reader                 | The first returned error, without adapter-side logging or translation.                                 |
-| Empty string-map key                                                    | `InvalidState` while serialization live state; `FormatRejected` while deserialization persisted input. |
-| Lenient `readBoolOr` or `asInt`                                         | Caller-supplied default.                                                                               |
+| Operation family                                                       | Failure channel                                                                                        |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| RapidYAML parse or resolve diagnostic, or alias copy budget exceeded   | `Result<>` with `FormatRejected`.                                                                      |
+| RapidYAML callback outside those operations                            | AO fatal invariant.                                                                                    |
+| Complete-file read                                                     | `Result` with `IoError`, or `ValueTooLarge` for a configured/representational size violation.          |
+| Strict `tryParseScalar` or `tryReadScalar`                             | `false`, with destination retained.                                                                    |
+| Node-kind, key, child, `MapReader`, sequence, or `scalarAs` validation | `Result` with `FormatRejected` and bounded caller context.                                             |
+| Caller-supplied sequence or string-map writer or reader                | The first returned error, without adapter-side logging or translation.                                 |
+| Empty string-map key                                                   | `InvalidState` while serialization live state; `FormatRejected` while deserialization persisted input. |
+| Lenient `readBoolOr` or `asInt`                                        | Caller-supplied default.                                                                               |
 
 A public configuration, interchange, layout, or component-state boundary preserves the parse result or adds owner context while retaining `FormatRejected`.
 Wrong node kinds, unsupported schema versions, and semantic rejection are not parser errors at this layer.
@@ -215,7 +223,7 @@ A frontend file adapter may log or fall back only according to the specification
 ## Implementation map
 
 - [`RymlAdapter.h`](../../../include/ao/yaml/RymlAdapter.h) declares callback state, parsing, file reading, arena and borrowed-view helpers, strict scalar reads, and lenient accessors; type-dependent scalar conversions remain templates there.
-- [`RymlAdapter.cpp`](../../../lib/utility/RymlAdapter.cpp) defines the concrete low-level operations once in `ao_utility`.
+- [`RymlAdapter.cpp`](../../../lib/utility/RymlAdapter.cpp) defines the concrete low-level operations in `ao_utility` and calls `resolve_with_budget()` for bounded resolution. The [RapidYAML patch](../../../config/vcpkg/ports/ryml/limit-alias-expansion.patch) enforces the budget inside the resolver.
 - [`Serialization.h`](../../../include/ao/yaml/Serialization.h) declares concrete serialization helpers and provides the type-dependent map and sequence templates.
 - [`Serialization.cpp`](../../../lib/utility/Serialization.cpp) defines concrete node and key validation, bounded field context, required-field lookup, and arena-owning scalar writes once in `ao_utility`.
 - [`lib/utility/BUILD.bazel`](../../../lib/utility/BUILD.bazel) exposes the Core include path and RapidYAML dependency through `ao_utility`.
@@ -224,7 +232,9 @@ A frontend file adapter may log or fall back only according to the specification
 
 ## Test map
 
-- [`RymlAdapterTest.cpp`](../../../test/utility/RymlAdapterTest.cpp) protects complete scalar consumption, numeric range, unsigned-negative rejection, canonical booleans, null-string rejection, bounded context, parser-result diagnostics, file-byte ceiling boundaries, missing-file `IoError`, directory rejection, empty-file reading, arena source lifetime, and callback filename ownership.
+- [`RymlAdapterTest.cpp`](../../../test/utility/RymlAdapterTest.cpp) protects complete scalar consumption, numeric range, unsigned-negative rejection, canonical booleans, null-string rejection, bounded context, file-byte ceiling boundaries, missing-file `IoError`, directory rejection, empty-file reading, arena source lifetime, and callback filename ownership.
+  It checks exact and one-short node and byte budgets for scalar, key, and collection aliases and merges, including merges that copy nothing at zero budget.
+  It checks the source name in diagnostics, with YAML coordinates for a parse error and without coordinates for budget rejection.
 - [`YamlSerializationTest.cpp`](../../../test/utility/YamlSerializationTest.cpp) protects owned and quoted text (including string literals), UUID scalar parsing, exact finite float/double round trips at adjacent and representational boundaries, signed zero, unchanged nonfinite spelling and rejection, node kinds, required children, duplicate and unknown keys, map-reader assignment, explicit-null rejection, failure order, map-writer failure order and arena ownership, sequence index context, bounded field context, and dynamic string-map boundary classification.
 - [`ConfigStoreTest.cpp`](../../../test/runtime/ConfigStoreTest.cpp) protects translation of malformed YAML through a containing store and retry after initialization failure.
 - Library transfer, layout model, and component-state tests protect their domain-specific use of the adapter without making those schemas part of this contract.

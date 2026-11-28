@@ -44,7 +44,15 @@ namespace ao::yaml
   ryml::csubstr toCsubstr(std::string_view value) noexcept;
   Result<> parseInPlace(ryml::Tree& tree, std::vector<char>& buffer, ErrorCallbackState& state);
   Result<> parseInArena(ryml::Tree& tree, std::string_view source, ErrorCallbackState& state);
+  struct AliasExpansionBudget final
+  {
+    std::size_t nodes = 0;
+    std::size_t scalarBytes = 0;
+  };
+
   Result<> resolve(ryml::Tree& tree, ErrorCallbackState& state);
+  /// Caps cumulative alias copies, not the size of the original tree. Discard the tree on failure.
+  Result<> resolve(ryml::Tree& tree, ErrorCallbackState& state, AliasExpansionBudget budget);
   ryml::ConstNodeRef findChild(ryml::ConstNodeRef node, std::string_view key) noexcept;
   ryml::NodeRef findChild(ryml::NodeRef node, std::string_view key) noexcept;
   void setKey(ryml::NodeRef node, std::string_view key);

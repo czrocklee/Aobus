@@ -8,6 +8,7 @@
 #include <ao/utility/Path.h>
 
 #include <c4/substr.hpp>
+#include <c4/yml/reference_resolver.hpp>
 #include <gsl-lite/gsl-lite.hpp>
 #include <ryml.hpp>
 
@@ -49,15 +50,12 @@ namespace ao::yaml
     }
 
     [[noreturn]] void throwBasicParseFailure(c4::basic_substring<char const> const msg,
-                                             c4::yml::ErrorDataBasic const& dat,
+                                             c4::yml::ErrorDataBasic const& /*dat*/,
                                              void* const userData)
     {
       AO_EXCEPTION_CARRIER(ForeignCallbackAdapter);
-      throw YamlParseFailure{std::format("YAML error at {}:{}:{}: {}",
-                                         callbackFilename(userData),
-                                         dat.location.line,
-                                         dat.location.col,
-                                         std::string_view{msg.data(), msg.size()})};
+      throw YamlParseFailure{
+        std::format("YAML error in {}: {}", callbackFilename(userData), std::string_view{msg.data(), msg.size()})};
     }
 
     [[noreturn]] void throwDetailedParseFailure(c4::basic_substring<char const> const msg,
@@ -73,15 +71,12 @@ namespace ao::yaml
     }
 
     [[noreturn]] void throwVisitFailure(c4::basic_substring<char const> const msg,
-                                        c4::yml::ErrorDataVisit const& dat,
+                                        c4::yml::ErrorDataVisit const& /*dat*/,
                                         void* const userData)
     {
       AO_EXCEPTION_CARRIER(ForeignCallbackAdapter);
-      throw YamlParseFailure{std::format("YAML visit error at {}:{}:{}: {}",
-                                         callbackFilename(userData),
-                                         dat.cpploc.line,
-                                         dat.cpploc.col,
-                                         std::string_view{msg.data(), msg.size()})};
+      throw YamlParseFailure{std::format(
+        "YAML visit error in {}: {}", callbackFilename(userData), std::string_view{msg.data(), msg.size()})};
     }
 
     [[noreturn]] void abortBasicFailure(c4::basic_substring<char const> const msg,
@@ -186,6 +181,13 @@ namespace ao::yaml
   Result<> resolve(ryml::Tree& tree, ErrorCallbackState& state)
   {
     return parseWithResult(tree, state, [&tree] { tree.resolve(); });
+  }
+
+  Result<> resolve(ryml::Tree& tree, ErrorCallbackState& state, AliasExpansionBudget budget)
+  {
+    auto const limits = ryml::AliasExpansionBudget{.nodes = budget.nodes, .scalar_bytes = budget.scalarBytes};
+    return parseWithResult(
+      tree, state, [&tree, limits] { ryml::ReferenceResolver{}.resolve_with_budget(&tree, limits); });
   }
 
   ryml::ConstNodeRef findChild(ryml::ConstNodeRef node, std::string_view key) noexcept
