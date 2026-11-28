@@ -111,7 +111,10 @@ Sharing a primitive does not share a mapping, cache, cancellation source, or lif
 
 ## Failure and cancellation boundary
 
-Malformed external bytes and I/O failures are recoverable results at public media and decoder boundaries; invariant failures remain programmer faults.
+Malformed external bytes and reported I/O failures are recoverable results at public media and decoder boundaries; invariant failures remain programmer faults.
+
+**Known limitation:** If an external writer truncates an actively mapped media file, reading the mapping can terminate the process instead of returning an error. This applies to playback as well as tag, fingerprint, and embedded cover reads. See [Decision 0024](../../decision/0024-retain-mapped-media-input.md).
+
 `media::file` performs synchronous caller-thread work and accepts no cancellation token.
 Runtime adds cancellation around longer operations such as payload hashing, while decoder sessions own decode and seek cancellation.
 Cancellation never turns borrowed evidence into owned data or extends its lifetime.
