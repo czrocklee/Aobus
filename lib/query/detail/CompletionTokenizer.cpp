@@ -10,11 +10,13 @@
 #include <lexy/action/scan.hpp>
 #include <lexy/callback/noop.hpp>
 #include <lexy/dsl/ascii.hpp>
+#include <lexy/dsl/base.hpp>
 #include <lexy/dsl/capture.hpp>
 #include <lexy/dsl/code_point.hpp>
 #include <lexy/dsl/literal.hpp>
 #include <lexy/dsl/production.hpp>
 #include <lexy/dsl/scan.hpp>
+#include <lexy/dsl/token.hpp>
 #include <lexy/encoding.hpp>
 #include <lexy/input/string_input.hpp>
 #include <lexy/lexeme.hpp>
@@ -33,12 +35,6 @@ namespace ao::query::detail
       return isVariableSigil(ch) || ch == '"' || ch == '\'';
     }
 
-    constexpr bool isStringEscapeChar(char ch)
-    {
-      // Keep in sync with detail::Lexical.h's kStringEscapeSymbols.
-      return ch == '"' || ch == '\\' || ch == '\'' || ch == 'n' || ch == 't' || ch == 'r';
-    }
-
     std::size_t findClosingQuote(std::string_view text, std::size_t quoteBegin)
     {
       auto const quote = text[quoteBegin];
@@ -49,14 +45,15 @@ namespace ao::query::detail
         {
           // An invalid or dangling escape makes the whole quoted literal unterminated,
           // so treat it as a PartialTail and do not let a later quote close it.
-          if (offset + 1 < text.size() && isStringEscapeChar(text[offset + 1]))
-          {
-            ++offset;
-          }
-          else
+          auto const input = lexy::string_input<lexy::utf8_char_encoding>{text.substr(offset + 1)};
+          auto reader = input.reader();
+
+          if (!lexy::try_match_token(dsl::token(kShortStringEscape | kHexStringEscape), reader))
           {
             return std::string_view::npos;
           }
+
+          offset = static_cast<std::size_t>(reader.position() - text.data()) - 1;
         }
         else if (ch == quote)
         {

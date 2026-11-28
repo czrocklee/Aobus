@@ -31,10 +31,17 @@ namespace ao::query
 
     void appendQuotedString(std::ostringstream& oss, std::string_view str)
     {
+      constexpr std::uint8_t kDelete = 0x7F;
+      constexpr std::uint8_t kC1LeadByte = 0xC2;
+      constexpr std::uint8_t kFirstC1 = 0x80;
+      constexpr std::uint8_t kLastC1 = 0x9F;
       oss.put('"');
 
-      for (auto const ch : str)
+      while (!str.empty())
       {
+        auto const ch = str.front();
+        str.remove_prefix(1);
+
         switch (ch)
         {
           case '\\': oss << "\\\\"; break;
@@ -42,7 +49,26 @@ namespace ao::query
           case '\n': oss << "\\n"; break;
           case '\t': oss << "\\t"; break;
           case '\r': oss << "\\r"; break;
-          default: oss.put(ch); break;
+          default:
+          {
+            auto scalar = static_cast<std::uint8_t>(ch);
+
+            if (scalar == kC1LeadByte && !str.empty() && static_cast<std::uint8_t>(str.front()) >= kFirstC1 &&
+                static_cast<std::uint8_t>(str.front()) <= kLastC1)
+            {
+              // C2 80..9F encodes U+0080..009F: escape the scalar rather than its two bytes.
+              scalar = static_cast<std::uint8_t>(str.front());
+              str.remove_prefix(1);
+            }
+            else if (scalar >= ' ' && scalar != kDelete)
+            {
+              oss.put(ch);
+              break;
+            }
+
+            oss << std::format("\\x{:02X}", scalar);
+            break;
+          }
         }
       }
 

@@ -164,6 +164,11 @@ namespace ao::query::test
     CHECK("[c{s}cr\rlf]" == canonicalize(parseOk(R"("cr\rlf")")));
   }
 
+  TEST_CASE("Parser - decodes two-digit hex escapes as Unicode scalars")
+  {
+    CHECK(std::string_view{"[c{s}\0\u008DF\u00FA]", 12} == canonicalize(parseOk(R"('\x00\x8dF\xfA')")));
+  }
+
   TEST_CASE("Parser - parses system variables")
   {
     CHECK("[v{m}title]" == canonicalize(parseOk("$title")));
@@ -201,14 +206,12 @@ namespace ao::query::test
     }
   }
 
-  TEST_CASE("Parser - rejects invalid variable names")
+  TEST_CASE("Parser - parses explicitly quoted empty user variable names")
   {
-    CHECK(isParseRejected(R"(#"")"));
-    CHECK(isParseRejected(R"(%"")"));
-    CHECK(isParseRejected(R"(#[""])"));
-    CHECK(isParseRejected(R"(%[""])"));
-    CHECK(isParseRejected("$123"));
-    CHECK(isParseRejected("@123"));
+    CHECK("[v{t}]" == canonicalize(parseOk(R"(#"")")));
+    CHECK("[v{c}]" == canonicalize(parseOk(R"(%"")")));
+    CHECK("[v{t}]" == canonicalize(parseOk(R"(#[""])")));
+    CHECK("[v{c}]" == canonicalize(parseOk(R"(%[""])")));
   }
 
   TEST_CASE("Parser - parses variable shortcuts")
@@ -437,6 +440,8 @@ namespace ao::query::test
     SECTION("Variable Token Rules")
     {
       CHECK(isParseRejected("$1bad"));
+      CHECK(isParseRejected("$123"));
+      CHECK(isParseRejected("@123"));
       CHECK(isParseRejected("$"));
       CHECK(isParseRejected("@"));
       CHECK(isParseRejected("#"));
@@ -472,10 +477,20 @@ namespace ao::query::test
     SECTION("Invalid Escape Sequences")
     {
       CHECK(isParseRejected(R"($title = "a \x")"));
-      CHECK(isParseRejected(R"($title = 'a \x')"));
+      CHECK(isParseRejected(R"($title = 'a \x8')"));
+      CHECK(isParseRejected(R"(%["bad\x8g"])"));
+      CHECK(isParseRejected(R"("\xＦ0")"));
       CHECK(isParseRejected(R"($title = "a \u")"));
       CHECK(isParseRejected(R"(%"bad\")"));
       CHECK(isParseRejected(R"xy(%"trailing\)xy"));
+    }
+
+    SECTION("Raw control characters in quoted text")
+    {
+      CHECK(isParseRejected(std::string_view{"\"a\0b\"", 5}));
+      CHECK(isParseRejected("\"a\x1F\""));
+      CHECK(isParseRejected("'a\x7F'"));
+      CHECK(isParseRejected("#\"a\u0085\""));
     }
   }
 

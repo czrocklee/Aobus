@@ -77,12 +77,12 @@ user-variable-name  ::= bare-user-variable-name
 bare-user-variable-name
                     ::= (ASCII letter | ASCII digit | "_")+ ;
 quoted-user-variable-name
-                    ::= '"' quoted-user-variable-char+ '"' ;
+                    ::= '"' quoted-user-variable-char* '"' ;
 bracketed-quoted-user-variable-name
                     ::= "[" quoted-user-variable-name "]" ;
 quoted-user-variable-char
                     ::= any non-control Unicode character except '"' and "\\"
-                      | '\\"' | '\\\\' | "\\'" | '\\n' | '\\t' | '\\r' ;
+                      | '\\"' | '\\\\' | "\\'" | '\\n' | '\\t' | '\\r' | hex-escape ;
 
 constant            ::= boolean | unit-number | integer | string ;
 list                ::= "[" constant ("," constant)* "]" ;
@@ -99,9 +99,11 @@ single-quoted-string
 double-quoted-string
                     ::= '"' double-quoted-char* '"' ;
 single-quoted-char  ::= any non-control Unicode character except "'" and "\\"
-                      | '\\"' | '\\\\' | "\\'" | '\\n' | '\\t' | '\\r' ;
+                      | '\\"' | '\\\\' | "\\'" | '\\n' | '\\t' | '\\r' | hex-escape ;
 double-quoted-char  ::= any non-control Unicode character except '"' and "\\"
-                      | '\\"' | '\\\\' | "\\'" | '\\n' | '\\t' | '\\r' ;
+                      | '\\"' | '\\\\' | "\\'" | '\\n' | '\\t' | '\\r' | hex-escape ;
+hex-escape          ::= "\\x" hex-digit hex-digit ;
+hex-digit           ::= ASCII digit | "a".."f" | "A".."F" ;
 ```
 
 ASCII whitespace may occur between tokens.
@@ -132,7 +134,7 @@ Consequently, every casing of `and`, `or`, `not`, and `in` is reserved as a bare
 
 System identifiers cannot start with a digit.
 Tag and custom names may start with a digit and support the compact quoted form `#"name"` or `%"name"` and the bracketed form `#["name"]` or `%["name"]`.
-Quoted user-variable names must be non-empty.
+Compact `#""` and `%""`, and bracketed `#[""]` and `%[""]`, name actual empty dictionary text; they are neither omitted filters nor wildcards. An empty bare sigil (`#` or `%`) is invalid.
 
 ### Metadata variables
 
@@ -295,7 +297,7 @@ Member predicates never compare the joined display string or only the first entr
 - `$recordingDate` comparisons, lists, and range bounds require canonical date strings or integer years `1..9999`; no field operand or substring conversion is accepted.
 - Credit member comparisons and lists require direct string literals and a direct left member field; ordering, ranges, roles, coercions, reversed comparisons, and field operands are rejected.
 - Unit kinds must match the left field; compound unit segments are supported only for duration.
-- Quoted strings and quoted user-variable names support `\"`, `\\`, `\'`, `\n`, `\t`, and `\r`; other escapes are rejected.
+- Quoted strings and quoted user-variable names support `\"`, `\\`, `\'`, `\n`, `\t`, `\r`, and `\xHH`; other escapes are rejected. `\xHH` takes exactly two ASCII hexadecimal digits, case-insensitive, and denotes Unicode scalar U+00HH, not a raw byte. Raw C0 controls (U+0000–U+001F), DEL (U+007F), and C1 controls (U+0080–U+009F) are disallowed in quoted text; ordinary non-control Unicode remains literal.
 - Unknown `$` and `@` names are rejected by the shared field catalog.
 
 ## Compatibility and versioning
@@ -355,7 +357,7 @@ Representative invalid forms are:
 | Expression                      | Rejection                                              |
 | ------------------------------- | ------------------------------------------------------ |
 | `$123 = x`                      | A system identifier cannot start with a digit.         |
-| `#""`                           | A quoted user name cannot be empty.                    |
+| `#`                             | A bare user name cannot be empty.                      |
 | `$artist in []`                 | A list cannot be empty.                                |
 | `$year in 1990..`               | Both range bounds are required.                        |
 | `$artist in 1..5`               | Ordered dictionary comparison requires strings.        |

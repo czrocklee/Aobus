@@ -27,6 +27,7 @@
 #include <lexy/dsl/symbol.hpp>
 #include <lexy/dsl/token.hpp>
 #include <lexy/dsl/unicode.hpp>
+#include <lexy/encoding.hpp>
 #include <lexy/grammar.hpp>
 
 #include <cstdint>
@@ -74,13 +75,13 @@ namespace ao::query::detail
   constexpr auto kBoolTable =
     lexy::symbol_table<bool>.case_folding(dsl::ascii::case_folding).map<LEXY_SYMBOL("true")>(true).map<LEXY_SYMBOL("false")>(false);
 
-  // Shared escape sequences for quoted strings and user-variable names:
-  // \", \\, \', \n, \t and \r are recognized in both single- and double-quoted literals.
+  // Quoted literals and user names share these rules with completion's partial-token scan.
   constexpr auto kStringEscapeSymbols =
     lexy::symbol_table<char>.map<'"'>('"').map<'\\'>('\\').map<'\''>('\'').map<'n'>('\n').map<'t'>('\t').map<'r'>('\r');
 
-  constexpr auto kStringEscape = dsl::backslash_escape.symbol<kStringEscapeSymbols>(
-    dsl::lit_c<'"'> / dsl::lit_c<'\\'> / dsl::lit_c<'\''> / dsl::lit_c<'n'> / dsl::lit_c<'t'> / dsl::lit_c<'r'>);
+  constexpr auto kShortStringEscape = dsl::symbol<kStringEscapeSymbols>;
+  constexpr auto kHexStringEscape = dsl::lit_c<'x'> >> dsl::code_point_id<2>;
+  constexpr auto kStringEscape = dsl::backslash_escape.rule(kShortStringEscape).rule(kHexStringEscape);
 
   constexpr auto kBarewordIdentifier = []
   {
@@ -138,9 +139,8 @@ namespace ao::query::detail
 
   struct QuotedUserVariableName : lexy::token_production
   {
-    static constexpr auto rule = dsl::peek(dsl::lit_c<'"'>) >>
-                                 (dsl::peek_not(LEXY_LIT("\"\"")) + dsl::quoted(-dsl::unicode::control, kStringEscape));
-    static constexpr auto value = lexy::as_string<std::string>;
+    static constexpr auto rule = dsl::quoted(-dsl::unicode::control, kStringEscape);
+    static constexpr auto value = lexy::as_string<std::string, lexy::utf8_char_encoding>;
   };
 
   struct BracketedQuotedUserVariableName final
@@ -185,7 +185,7 @@ namespace ao::query::detail
   {
     static constexpr auto rule =
       dsl::single_quoted(-dsl::unicode::control, kStringEscape) | dsl::quoted(-dsl::unicode::control, kStringEscape);
-    static constexpr auto value = lexy::as_string<std::string>;
+    static constexpr auto value = lexy::as_string<std::string, lexy::utf8_char_encoding>;
   };
 
   struct StringConstant final

@@ -30,7 +30,7 @@ A format accepts only variables, constants, grouping, and concatenation with `+`
 
 Constants use predicate-language tokenization.
 Booleans format canonically as `true` or `false`; integers format in decimal; unit constants preserve their original lexeme.
-String constants are validated as scalar UTF-8 and retained byte-exactly during compilation.
+String constants use the [shared quoted-text and escape rules](predicate-language.md#validation-rules), including `\xHH` for Unicode scalar U+00HH. Decoded string values are validated as scalar UTF-8 and retained byte-exactly during compilation.
 Keyword strings such as `and` or `in` must be quoted. Bare `TRUE_9` and `FALSE0` are text and retain their spelling.
 To concatenate a Boolean and a number with a unit, separate the terms: `TRUE + 0.5m` renders as `true0.5m`; `TRUE0.5m` is not a valid expression.
 
@@ -88,6 +88,7 @@ Property aliases from the predicate language are accepted.
 
 `%name`, `%"quoted name"`, and `%["quoted name"]` resolve a custom metadata key and append its stored value.
 The key is validated and normalized to NFC before plan binding, matching physical library dictionary identity.
+`%""` and `%[""]` name the actual empty dictionary text, not an omitted filter or wildcard; a bare `%` is invalid.
 An absent key appends an empty string.
 
 Tag variables are rejected because tag membership is not one scalar field value.
@@ -99,7 +100,7 @@ Tag variables are rejected because tag membership is not one scalar field value.
 - `$coverArt` and every `#tag` variable are rejected as non-scalar fields.
 - Unknown system fields are rejected through the shared query field catalog.
 - Compilation is dictionary-independent; custom names are stored as plan-owned symbols.
-- Malformed UTF-8 in a string literal or custom key is rejected; string literals retain their source bytes while custom keys are normalized to NFC for dictionary identity.
+- Malformed UTF-8 in a string literal or custom key is rejected; decoded string literals retain their bytes while custom keys are normalized to NFC for dictionary identity.
 - Dictionary-backed and custom fields require an explicit dictionary context/binding at evaluation time.
 - Literal-only plans require neither a dictionary context nor track data.
 - The language has no functions, fallback operator, padding helper, path joiner, or path sanitization primitive.

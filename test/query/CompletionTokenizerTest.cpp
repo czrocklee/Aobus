@@ -246,12 +246,34 @@ namespace ao::query::detail::test
                 });
   }
 
+  TEST_CASE("CompletionTokenizer - classifies complete hex escapes and empty quoted names")
+  {
+    checkTokens(R"(%["\x1B"]="\x9fF" and #""?)",
+                {
+                  {CompletionTokenKind::Variable, 0, 9, R"(%["\x1B"])"},
+                  {CompletionTokenKind::RelationalOperator, 9, 10, "="},
+                  {CompletionTokenKind::StringLiteral, 10, 17, R"("\x9fF")"},
+                  {CompletionTokenKind::Whitespace, 17, 18, " "},
+                  {CompletionTokenKind::LogicalOperator, 18, 21, "and"},
+                  {CompletionTokenKind::Whitespace, 21, 22, " "},
+                  {CompletionTokenKind::Variable, 22, 25, R"(#"")"},
+                  {CompletionTokenKind::PostfixOperator, 25, 26, "?"},
+                });
+  }
+
   TEST_CASE("CompletionTokenizer - rejects invalid string escapes as partial tails")
   {
-    // An invalid escape (\x) must not let a later quote close the string.
-    checkTokens(R"(%"a\x"=)",
+    // A non-hex second digit must not let a later quote close the string.
+    checkTokens(R"(%"a\x8g"=)",
                 {
-                  {CompletionTokenKind::PartialTail, 0, 7, R"(%"a\x"=)"},
+                  {CompletionTokenKind::PartialTail, 0, 9, R"(%"a\x8g"=)"},
+                });
+
+    checkTokens(R"($a="\x9)",
+                {
+                  {CompletionTokenKind::Variable, 0, 2, "$a"},
+                  {CompletionTokenKind::RelationalOperator, 2, 3, "="},
+                  {CompletionTokenKind::PartialTail, 3, 7, R"("\x9)"},
                 });
 
     // Valid escapes inside a quoted user-variable name still produce a complete variable.
