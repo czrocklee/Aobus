@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <numeric>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -129,6 +131,49 @@ namespace ao::audio::detail
     }
 
     return convertToDuration(_optDemuxer->duration(), effectiveTimescale);
+  }
+
+  std::optional<Mp4PacketSource::PresentationFrames> Mp4PacketSource::presentationFrames(
+    std::uint32_t sampleRate,
+    std::uint32_t framesPerPacket) const noexcept
+  {
+    if (!_optDemuxer || sampleRate == 0 || framesPerPacket == 0)
+    {
+      return std::nullopt;
+    }
+
+    auto const optEdit = _optDemuxer->presentationEdit();
+
+    if (!optEdit)
+    {
+      return std::nullopt;
+    }
+
+    auto const mediaScale = _optDemuxer->timescale();
+    // Compare the clocks without rounding. The final AU may be short even
+    // when it is the only AU and the full stride is fractional in media ticks.
+    auto const fullPacket = static_cast<std::uint64_t>(framesPerPacket) * mediaScale;
+
+    if (auto const rate = static_cast<std::uint64_t>(sampleRate);
+        optEdit->lastPacketDuration * rate > fullPacket ||
+        (sampleCount() > 1 && optEdit->regularPacketDuration * rate != fullPacket))
+    {
+      return std::nullopt;
+    }
+
+    auto const divisor = std::gcd(mediaScale, sampleRate);
+    auto const denominator = mediaScale / divisor;
+    auto const numerator = sampleRate / divisor;
+
+    if (optEdit->firstTime % denominator != 0 || optEdit->duration % denominator != 0)
+    {
+      return std::nullopt;
+    }
+
+    // The media interval is bounded by stts, now proven to span at most
+    // sampleCount() * framesPerPacket native frames (a product of two u32s).
+    return PresentationFrames{.firstFrame = (optEdit->firstTime / denominator) * numerator,
+                              .frameCount = (optEdit->duration / denominator) * numerator};
   }
 
   std::uint64_t Mp4PacketSource::firstFrameIndex(std::uint32_t sampleRate,

@@ -754,7 +754,7 @@ cc_library(
     ],
 )
 
-# Container builders are shared with the unchanged codec case sources.
+# Container builders and fixture mutators are shared with codec tests.
 cc_library(
     name = "media_test_support",
     testonly = True,
@@ -961,6 +961,11 @@ cc_test(
         "audio/AacDecoderChannelLayoutTest.cpp",
         "audio/AacDecoderMalformedMp4Test.cpp",
         "audio/AacDecoderSessionTest.cpp",
+        "audio/AacImplicitSbrTest.cpp",
+        "audio/AacNativeTestSupport.cpp",
+        "audio/AacNativeTestSupport.h",
+        "audio/AacPresentationDrainTest.cpp",
+        "audio/AacPresentationTest.cpp",
         "audio/AlacChannelMetadataTest.cpp",
         "audio/AlacDecoderChannelLayoutTest.cpp",
         "audio/AlacDecoderMalformedMp4Test.cpp",
@@ -1043,6 +1048,7 @@ cc_test(
     data = [
         ":ao_audio_fatal_probe",
         "//test/data/audio:audio_fixtures",
+        "//test/data/audio/aac-presentation:fixtures",
     ],
     tags = ["external"],
     deps = [
@@ -1863,7 +1869,10 @@ cc_test(
     data = [
         ":ao_audio_fatal_probe",
         "//test/data/audio:audio_fixtures",
-    ],
+    ] + select({
+        "@platforms//os:linux": ["//test/data/audio/aac-presentation:fixtures"],
+        "//conditions:default": [],
+    }),
     env_inherit = select({
         "@platforms//os:macos": ["AOBUS_TEST_COREAUDIO_DEVICE_UID"],
         "//conditions:default": [],
@@ -1871,6 +1880,7 @@ cc_test(
     linkopts = select({
         "@platforms//os:linux": [
             "-Wl,--wrap=aacDecoder_DecodeFrame",
+            "-Wl,--wrap=aacDecoder_GetStreamInfo",
             "-Wl,--wrap=pw_stream_add_listener",
             "-Wl,--wrap=pw_stream_connect",
             "-Wl,--wrap=pw_stream_set_active",

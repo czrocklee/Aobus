@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "AacNativeTestSupport.h"
 #include "DecoderTestSupport.h"
 #include "lib/audio/AacDecoderSession.h"
 #include "lib/audio/DecoderFactory.h"
@@ -10,18 +11,16 @@
 #include <ao/AudioCodec.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>
+#include <ao/audio/PcmBlock.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
 #include <ao/media/mp4/Demuxer.h>
 #include <ao/utility/ByteView.h>
-#include <ao/utility/Raii.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <fdk-aac/FDK_audio.h>
-#include <fdk-aac/aacdecoder_lib.h>
-#include <fdk-aac/machine_type.h>
 
 #include <algorithm>
 #include <array>
@@ -52,18 +51,22 @@ namespace ao::audio::test
     constexpr std::uint64_t kAacFramesPerPacket = 1024;
     constexpr std::uint32_t kAacPacketCount = 13;
     constexpr std::uint64_t kAacTotalFrames = 13312;
+    // elst in the retained layout files: start at media frame 1024 and
+    // present 12288 frames, with movie and media clocks both at 48 kHz.
+    constexpr std::uint32_t kLayoutMediaStart = 1024;
+    constexpr auto kLayoutPresentationDuration = std::chrono::milliseconds{256};
     constexpr std::uint32_t kMdatPayloadOffset = 8;
-    static_assert(sizeof(::INT_PCM) == sizeof(std::int16_t), "AAC native PCM must use 16-bit samples");
+    constexpr auto kAdaptedEncodings = std::to_array({SampleEncoding::Signed24PackedLe,
+                                                      SampleEncoding::Signed24In32Le,
+                                                      SampleEncoding::Signed32Le,
+                                                      SampleEncoding::Float32Le});
 
-    struct NativeAacPcm final
-    {
-      bool hasDrc = false;
-      std::uint32_t addedDelayFrames = 0;
-      std::uint32_t sampleRate = 0;
-      std::uint32_t framesPerPacket = 0;
-      std::uint8_t channels = 0;
-      std::vector<std::vector<std::int16_t>> packets;
-    };
+    constexpr auto kDrcFixture = std::string_view{"aac-seek/lc-drc.m4a"};
+    constexpr std::uint32_t kDrcCodedPackets = 30;
+    // The retained file has one edit selecting [0, 30720) at 48 kHz.
+    constexpr std::uint64_t kDrcProgramFrames = 30720;
+    constexpr auto kDrcDuration = std::chrono::milliseconds{640};
+    constexpr auto kNativeFramePastDrcOnset = 17 * kAacFramesPerPacket;
 
     struct AacLayoutCase final
     {
@@ -154,6 +157,13 @@ namespace ao::audio::test
       },
     });
 
+    ao::test::TempFile editLessFixture(std::string_view fixtureName)
+    {
+      auto fileData = readFileBytes(requireAudioFixture(fixtureName));
+      ao::test::mp4::disableAacEdit(fileData);
+      return ao::test::TempFile{fileData, ".m4a"};
+    }
+
     std::vector<std::uint8_t> copyBytes(std::span<std::byte const> bytes)
     {
       auto const* const begin = utility::bytes::unsignedCharData(bytes);
@@ -176,74 +186,7 @@ namespace ao::audio::test
 
     NativeAacPcm decodeNativeFixture(std::string_view fixtureName)
     {
-      auto const fileData = readFileBytes(requireAudioFixture(fixtureName));
-      auto const demuxerRes =
-        media::mp4::Demuxer::parse(utility::bytes::view(std::span<std::uint8_t const>{fileData}), "mp4a");
-      REQUIRE(demuxerRes);
-      REQUIRE(demuxerRes->sampleCount() > 0);
-
-      // This oracle uses only the public native decoder API, without channel
-      // interpretation, permutation, or Aobus decode/output helpers.
-      auto decoderPtr = utility::makeUniquePtr<::aacDecoder_Close>(::aacDecoder_Open(TT_MP4_RAW, 1));
-      REQUIRE(decoderPtr);
-      REQUIRE(::aacDecoder_SetParam(decoderPtr.get(), AAC_PCM_OUTPUT_CHANNEL_MAPPING, 1) == AAC_DEC_OK);
-      REQUIRE(::aacDecoder_SetParam(decoderPtr.get(), AAC_PCM_MAX_OUTPUT_CHANNELS, 0) == AAC_DEC_OK);
-      REQUIRE(::aacDecoder_SetParam(decoderPtr.get(), AAC_PCM_MIN_OUTPUT_CHANNELS, 0) == AAC_DEC_OK);
-
-      auto config = copyBytes(demuxerRes->magicCookie());
-      REQUIRE_FALSE(config.empty());
-      REQUIRE(std::in_range<::UINT>(config.size()));
-      auto configData = std::array{config.data()};
-      auto configSize = std::to_array<::UINT>({static_cast<::UINT>(config.size())});
-      REQUIRE(::aacDecoder_ConfigRaw(decoderPtr.get(), configData.data(), configSize.data()) == AAC_DEC_OK);
-
-      auto native = NativeAacPcm{};
-      auto pcm = std::array<::INT_PCM, 16384>{};
-
-      for (std::uint32_t packetIndex = 0; packetIndex < demuxerRes->sampleCount(); ++packetIndex)
-      {
-        CAPTURE(packetIndex);
-        auto input = copyBytes(demuxerRes->samplePayload(packetIndex));
-        REQUIRE_FALSE(input.empty());
-        REQUIRE(std::in_range<::UINT>(input.size()));
-        auto inputData = std::array{input.data()};
-        auto inputSize = std::to_array<::UINT>({static_cast<::UINT>(input.size())});
-        auto bytesValid = inputSize[0];
-        REQUIRE(::aacDecoder_Fill(decoderPtr.get(), inputData.data(), inputSize.data(), &bytesValid) == AAC_DEC_OK);
-        REQUIRE(bytesValid == 0);
-        REQUIRE(::aacDecoder_DecodeFrame(decoderPtr.get(), pcm.data(), static_cast<::INT>(pcm.size()), 0) ==
-                AAC_DEC_OK);
-
-        auto const* const info = ::aacDecoder_GetStreamInfo(decoderPtr.get());
-        REQUIRE(info != nullptr);
-        REQUIRE(info->sampleRate > 0);
-        REQUIRE(info->frameSize > 0);
-        REQUIRE(info->numChannels > 0);
-        REQUIRE(std::in_range<std::uint8_t>(info->numChannels));
-        auto const sampleCount =
-          static_cast<std::size_t>(info->frameSize) * static_cast<std::size_t>(info->numChannels);
-        REQUIRE(sampleCount <= pcm.size());
-
-        if (native.packets.empty())
-        {
-          native.addedDelayFrames = info->outputDelay;
-          native.sampleRate = static_cast<std::uint32_t>(info->sampleRate);
-          native.framesPerPacket = static_cast<std::uint32_t>(info->frameSize);
-          native.channels = static_cast<std::uint8_t>(info->numChannels);
-        }
-
-#ifdef AC_DRC_PRESENT
-        native.hasDrc = native.hasDrc || (info->flags & AC_DRC_PRESENT) != 0;
-#endif
-        REQUIRE(info->outputDelay == native.addedDelayFrames);
-        REQUIRE(std::cmp_equal(info->sampleRate, native.sampleRate));
-        REQUIRE(std::cmp_equal(info->frameSize, native.framesPerPacket));
-        REQUIRE(std::cmp_equal(info->numChannels, native.channels));
-        auto const samples = std::span<::INT_PCM const>{pcm}.first(sampleCount);
-        native.packets.emplace_back(samples.begin(), samples.end());
-      }
-
-      return native;
+      return decodeNativeMp4(readFileBytes(requireAudioFixture(fixtureName)), NativeAacExtent::CodedPackets);
     }
 
     struct FixturePackets final
@@ -327,12 +270,136 @@ namespace ao::audio::test
       return data;
     }
 
+    std::vector<std::uint8_t> drcFixtureWithExplicitSbrAbsence()
+    {
+      // Add the ASC sync extension with sbrPresentFlag=0. Only the ASC and
+      // its enclosing lengths change; mdat precedes moov so stco stays valid.
+      // These are byte offsets in the exact checked-in fixture.
+      constexpr auto kExtension = std::to_array<std::uint8_t>({0x56, 0xE5, 0x00});
+      constexpr auto kExtensionSize = static_cast<std::uint32_t>(kExtension.size());
+      constexpr auto kAtomSizes = std::to_array<std::pair<std::size_t, std::uint32_t>>({
+        {10284, 835}, // moov
+        {10400, 658}, // trak
+        {10536, 522}, // mdia
+        {10621, 437}, // minf
+        {10681, 377}, // stbl
+        {10689, 103}, // stsd
+        {10705, 87},  // mp4a
+        {10741, 51},  // esds
+      });
+      // Final byte of each four-byte MPEG-4 descriptor length.
+      constexpr auto kDescriptorLengths =
+        std::to_array<std::pair<std::size_t, std::uint8_t>>({{10757, 34}, {10765, 20}, {10783, 2}});
+      auto data = readFileBytes(requireAudioFixture(kDrcFixture));
+      REQUIRE(data.size() == 11119);
+      auto const bytes = std::span<std::uint8_t>{data};
+
+      for (auto const& [offset, size] : kAtomSizes)
+      {
+        ao::test::mp4::replaceBe32(bytes, offset, size, size + kExtensionSize);
+      }
+
+      for (auto const& [offset, size] : kDescriptorLengths)
+      {
+        CAPTURE(offset);
+        REQUIRE(data[offset] == size);
+        data[offset] = static_cast<std::uint8_t>(size + kExtensionSize);
+      }
+
+      constexpr auto kOriginalAsc = std::to_array<std::uint8_t>({0x11, 0x90});
+      REQUIRE(std::ranges::equal(bytes.subspan(10784, kOriginalAsc.size()), kOriginalAsc));
+      data.insert(data.begin() + 10786, kExtension.begin(), kExtension.end());
+
+      auto const demuxerRes = media::mp4::Demuxer::parse(std::as_bytes(std::span<std::uint8_t const>{data}), "mp4a");
+      REQUIRE(demuxerRes);
+      auto const optEdit = demuxerRes->presentationEdit();
+      REQUIRE(optEdit);
+      REQUIRE(optEdit->firstTime == 0);
+      REQUIRE(optEdit->duration == kDrcProgramFrames);
+      return data;
+    }
+
+    void requireEditedDrcGeometry(NativeAacPcm const& native, ::AUDIO_OBJECT_TYPE extAot)
+    {
+      REQUIRE(native.aot == ::AOT_AAC_LC);
+      REQUIRE(native.extAot == extAot);
+      REQUIRE(native.sampleRate == kAacFixtureSampleRate);
+      REQUIRE(native.framesPerPacket == kAacFramesPerPacket);
+      REQUIRE(native.channels == 2);
+      REQUIRE(native.addedDelayFrames > 0);
+      REQUIRE(native.codedPackets == kDrcCodedPackets);
+      REQUIRE(native.packets.size() > native.codedPackets);
+    }
+
+    PcmBlock checkEditedDrcBlock(AacDecoderSession& decoder, NativeAacPcm const& native, std::uint64_t frame)
+    {
+      CAPTURE(frame, native.addedDelayFrames);
+      REQUIRE(frame < kDrcProgramFrames);
+      auto const nativeFrame = frame + native.addedDelayFrames;
+      auto const packetOffset = nativeFrame % native.framesPerPacket;
+      auto const frames = std::min(native.framesPerPacket - packetOffset, kDrcProgramFrames - frame);
+      auto const packet = nativeFrame / native.framesPerPacket;
+      REQUIRE(packet < native.packets.size());
+      auto const expected = std::span<std::int16_t const>{native.packets[packet]}.subspan(
+        packetOffset * native.channels, frames * native.channels);
+      auto const block = ao::test::requireValue(decoder.readNextBlock());
+      CHECK(block.firstFrameIndex == frame);
+      REQUIRE(block.frames == frames);
+      REQUIRE(block.bytes.size() == expected.size() * sizeof(std::int16_t));
+      CHECK(std::ranges::equal(copySigned16LeSamples(block.bytes), expected));
+      CHECK(block.endOfStream == (frame + frames == kDrcProgramFrames));
+      return block;
+    }
+
+    void checkEditedDrcRange(AacDecoderSession& decoder,
+                             NativeAacPcm const& native,
+                             std::uint64_t firstFrame,
+                             std::uint64_t endFrame = kDrcProgramFrames)
+    {
+      auto frame = firstFrame;
+
+      while (frame < endFrame)
+      {
+        frame += checkEditedDrcBlock(decoder, native, frame).frames;
+      }
+
+      REQUIRE(frame == endFrame);
+
+      if (endFrame == kDrcProgramFrames)
+      {
+        checkStableEof(decoder);
+      }
+    }
+
+    constexpr std::uint64_t kDrcFramesPerMillisecond = kAacFixtureSampleRate / 1000U;
+
+    std::uint64_t drcFrameAt(std::chrono::milliseconds offset)
+    {
+      return static_cast<std::uint64_t>(offset.count()) * kDrcFramesPerMillisecond;
+    }
+
+    std::chrono::milliseconds ceilDrcOffset(std::uint64_t frame)
+    {
+      return std::chrono::milliseconds{(frame + kDrcFramesPerMillisecond - 1U) / kDrcFramesPerMillisecond};
+    }
+
     void requireNativeFixtureGeometry(NativeAacPcm const& native, std::uint8_t channels)
     {
       REQUIRE(native.sampleRate == kAacFixtureSampleRate);
       REQUIRE(native.framesPerPacket == kAacFramesPerPacket);
       REQUIRE(native.channels == channels);
       REQUIRE(native.packets.size() == kAacPacketCount);
+    }
+
+    std::span<std::int16_t const> firstPresentedSamples(NativeAacPcm const& native)
+    {
+      // The first presented block is the rest of the native packet that
+      // contains media frame 1024 after FDK's own delay, not raw packet zero.
+      auto const rawStart = kLayoutMediaStart + native.addedDelayFrames;
+      auto const packet = rawStart / native.framesPerPacket;
+      auto const frameOffset = static_cast<std::size_t>(rawStart % native.framesPerPacket);
+      REQUIRE(packet < native.packets.size());
+      return std::span<std::int16_t const>{native.packets[packet]}.subspan(frameOffset * native.channels);
     }
 
     std::uint32_t goldenPacketIndex(NativeAacPcm const& native)
@@ -378,33 +445,7 @@ namespace ao::audio::test
       CHECK(info.outputFormat.speakerMask == testCase.speakerMask);
       CHECK(info.outputFormat.encoding == SampleEncoding::Signed16Le);
       CHECK(info.sourceChannelLayout.origin == testCase.origin);
-      CHECK(info.duration > std::chrono::milliseconds{0});
-    }
-
-    std::vector<std::int16_t> readGoldenSigned16Samples(std::string_view fixtureName,
-                                                        std::uint8_t channels,
-                                                        std::uint32_t targetPacketIndex)
-    {
-      auto const testFile = requireAudioFixture(fixtureName);
-      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
-      auto& decoder = *decoderPtr;
-      auto samples = std::vector<std::int16_t>{};
-
-      for (std::uint32_t packetIndex = 0; packetIndex <= targetPacketIndex; ++packetIndex)
-      {
-        auto const blockRes = decoder.readNextBlock();
-        REQUIRE(blockRes);
-        REQUIRE(blockRes->frames == kAacFramesPerPacket);
-        REQUIRE(blockRes->firstFrameIndex == static_cast<std::uint64_t>(packetIndex) * kAacFramesPerPacket);
-        REQUIRE(blockRes->bytes.size() == static_cast<std::size_t>(blockRes->frames) * channels * sizeof(std::int16_t));
-
-        if (packetIndex == targetPacketIndex)
-        {
-          samples = copySigned16LeSamples(blockRes->bytes);
-        }
-      }
-
-      return samples;
+      CHECK(info.duration == kLayoutPresentationDuration);
     }
 
     bool isReferenceGoldenSampleWithinOneLsb(std::int16_t actual, std::int16_t expected) noexcept
@@ -435,6 +476,23 @@ namespace ao::audio::test
 
       return false;
     }
+
+    void checkAdaptedSamples(SampleEncoding encoding,
+                             std::span<std::byte const> bytes,
+                             std::span<std::int16_t const> native)
+    {
+      REQUIRE(bytes.size() == native.size() * bytesPerSample(encoding));
+
+      for (std::size_t index = 0; index < native.size(); ++index)
+      {
+        if (!isAdaptedSampleEqual(encoding, bytes, index, native[index]))
+        {
+          CAPTURE(index, native[index]);
+          FAIL_CHECK("Output differs from the adapted native signed-16 sample");
+          return;
+        }
+      }
+    }
   } // namespace
 
   TEST_CASE("AacDecoderSession - ready info publishes the final native channel identity before the first read")
@@ -451,16 +509,16 @@ namespace ao::audio::test
       auto const info = decoder.streamInfo();
       checkReadyInfo(info, testCase);
 
-      // Inspection neither consumes nor mutates the primed first packet.
+      // Inspection neither consumes nor mutates the first presented block.
       CHECK(decoder.streamInfo() == info);
 
+      auto const expected = firstPresentedSamples(native);
       auto const blockRes = decoder.readNextBlock();
       REQUIRE(blockRes);
-      CHECK(blockRes->frames == kAacFramesPerPacket);
+      CHECK(blockRes->frames == expected.size() / native.channels);
       CHECK(blockRes->firstFrameIndex == 0);
       CHECK_FALSE(blockRes->endOfStream);
-      auto const packet0 = copySigned16LeSamples(blockRes->bytes);
-      CHECK(packet0 == native.packets[0]);
+      CHECK(std::ranges::equal(copySigned16LeSamples(blockRes->bytes), expected));
 
       // An explicit natural request and the factory publish the same identity.
       auto const nulloptPtr = ao::test::requireValue(AacDecoderSession::open(testFile, std::nullopt));
@@ -470,13 +528,39 @@ namespace ao::audio::test
     }
   }
 
-  TEST_CASE("AacDecoderSession - contiguous fixture packets match independent native PCM across the retained extent")
+  TEST_CASE("AacDecoderSession - output encodings adapt the first presented multichannel block exactly")
+  {
+    constexpr auto kFixture = "aac-layout/back51.m4a";
+    auto const testFile = requireAudioFixture(kFixture);
+    auto const native = decodeNativeFixture(kFixture);
+    requireNativeFixtureGeometry(native, 6);
+    auto const expected = firstPresentedSamples(native);
+    REQUIRE(std::ranges::any_of(expected, [](auto sample) { return sample != 0; }));
+
+    for (auto const encoding : kAdaptedEncodings)
+    {
+      CAPTURE(sampleEncodingName(encoding));
+      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, encoding));
+      auto const format = decoderPtr->streamInfo().outputFormat;
+      CHECK(format.encoding == encoding);
+      CHECK(format.channels == native.channels);
+      CHECK(format.speakerMask == 0x3F);
+
+      auto const block = ao::test::requireValue(decoderPtr->readNextBlock());
+      CHECK(block.firstFrameIndex == 0);
+      CHECK(block.frames == expected.size() / native.channels);
+      CHECK_FALSE(block.endOfStream);
+      checkAdaptedSamples(encoding, block.bytes, expected);
+    }
+  }
+
+  TEST_CASE("AacDecoderSession - contiguous edit-less fixture packets match independent native PCM")
   {
     for (auto const& testCase : kAacLayoutCases)
     {
       CAPTURE(testCase.fixtureName);
-      auto const testFile = requireAudioFixture(testCase.fixtureName);
-      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
+      auto const rawFile = editLessFixture(testCase.fixtureName);
+      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
       auto& decoder = *decoderPtr;
       auto const info = decoder.streamInfo();
       auto const native = decodeNativeFixture(testCase.fixtureName);
@@ -501,17 +585,8 @@ namespace ao::audio::test
       }
 
       CHECK(totalFrames == kAacTotalFrames);
-
-      for (std::uint32_t repeat = 0; repeat < 2; ++repeat)
-      {
-        CAPTURE(repeat);
-        auto const eofRes = decoder.readNextBlock();
-        REQUIRE(eofRes);
-        CHECK(eofRes->endOfStream);
-        CHECK(eofRes->frames == 0);
-        CHECK(eofRes->bytes.empty());
-        CHECK(decoder.streamInfo() == info);
-      }
+      checkStableEof(decoder);
+      CHECK(decoder.streamInfo() == info);
     }
   }
 
@@ -524,8 +599,8 @@ namespace ao::audio::test
       requireNativeFixtureGeometry(native, testCase.channels);
       auto const targetPacketIndex = goldenPacketIndex(native);
       CAPTURE(native.addedDelayFrames, targetPacketIndex);
-      auto const testFile = requireAudioFixture(testCase.fixtureName);
-      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
+      auto const rawFile = editLessFixture(testCase.fixtureName);
+      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
       auto& decoder = *decoderPtr;
       auto packet0 = std::vector<std::int16_t>{};
       auto goldenSamples = std::vector<std::int16_t>{};
@@ -576,29 +651,14 @@ namespace ao::audio::test
       auto const targetPacketIndex = goldenPacketIndex(native);
       CAPTURE(native.addedDelayFrames, targetPacketIndex);
 
-      // The s16 base matches complete same-host native PCM exactly and is also
-      // bounded by the independent cross-implementation reference window.
-      auto const base = readGoldenSigned16Samples(testCase.fixtureName, testCase.channels, targetPacketIndex);
+      auto const rawFile = editLessFixture(testCase.fixtureName);
+      auto const& base = native.packets[targetPacketIndex];
       REQUIRE(base.size() == static_cast<std::size_t>(kAacFramesPerPacket) * testCase.channels);
-      REQUIRE(base.size() >= testCase.goldenWindow.size());
-      CHECK(base == native.packets[targetPacketIndex]);
 
-      for (std::size_t index = 0; index < testCase.goldenWindow.size(); ++index)
-      {
-        CAPTURE(index, base[index], testCase.goldenWindow[index]);
-        CHECK(isReferenceGoldenSampleWithinOneLsb(base[index], testCase.goldenWindow[index]));
-      }
-
-      CHECK(nonzeroSampleCount(base) == testCase.goldenPacketNonzeroSamples);
-
-      for (auto const encoding : {SampleEncoding::Signed24PackedLe,
-                                  SampleEncoding::Signed24In32Le,
-                                  SampleEncoding::Signed32Le,
-                                  SampleEncoding::Float32Le})
+      for (auto const encoding : kAdaptedEncodings)
       {
         CAPTURE(sampleEncodingName(encoding));
-        auto const testFile = requireAudioFixture(testCase.fixtureName);
-        auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, encoding));
+        auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, encoding));
         auto& decoder = *decoderPtr;
         CHECK(decoder.streamInfo().outputFormat.encoding == encoding);
 
@@ -615,25 +675,7 @@ namespace ao::audio::test
         REQUIRE(goldenRes);
         CHECK(goldenRes->frames == kAacFramesPerPacket);
         CHECK(goldenRes->firstFrameIndex == static_cast<std::uint64_t>(targetPacketIndex) * kAacFramesPerPacket);
-        REQUIRE(goldenRes->bytes.size() == base.size() * bytesPerSample(encoding));
-
-        auto optMismatchIndex = std::optional<std::size_t>{};
-
-        for (std::size_t index = 0; index < base.size(); ++index)
-        {
-          if (!isAdaptedSampleEqual(encoding, goldenRes->bytes, index, base[index]))
-          {
-            optMismatchIndex = index;
-            break;
-          }
-        }
-
-        if (optMismatchIndex)
-        {
-          CAPTURE(*optMismatchIndex, base[*optMismatchIndex]);
-        }
-
-        CHECK_FALSE(optMismatchIndex);
+        checkAdaptedSamples(encoding, goldenRes->bytes, base);
       }
     }
   }
@@ -642,8 +684,8 @@ namespace ao::audio::test
   {
     auto const native = decodeNativeFixture("aac-layout/stereo.m4a");
     requireNativeFixtureGeometry(native, 2);
-    auto const testFile = requireAudioFixture("aac-layout/stereo.m4a");
-    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
+    auto const rawFile = editLessFixture("aac-layout/stereo.m4a");
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
     auto& decoder = *decoderPtr;
     auto const info = decoder.streamInfo();
 
@@ -669,12 +711,12 @@ namespace ao::audio::test
     CHECK(decoder.streamInfo() == info);
   }
 
-  TEST_CASE("AacDecoderSession - seek returns uninterrupted PCM from the requested decoded frame")
+  TEST_CASE("AacDecoderSession - seek returns uninterrupted PCM from the requested raw frame without an edit")
   {
     auto const native = decodeNativeFixture("aac-layout/stereo.m4a");
     requireNativeFixtureGeometry(native, 2);
-    auto const testFile = requireAudioFixture("aac-layout/stereo.m4a");
-    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
+    auto const rawFile = editLessFixture("aac-layout/stereo.m4a");
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
     auto& decoder = *decoderPtr;
     auto const info = decoder.streamInfo();
 
@@ -926,8 +968,10 @@ namespace ao::audio::test
 #ifdef __linux__
     REQUIRE(native.hasDrc);
 #endif
-    auto decoderPtr =
-      ao::test::requireValue(AacDecoderSession::open(requireAudioFixture(kFixture), SampleEncoding::Signed16Le));
+    // Keep fixed raw packet coordinates even if the initial LC prefix
+    // would admit the original identity edit. The payload still carries DRC.
+    auto const rawFile = editLessFixture(kFixture);
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
     auto const info = decoderPtr->streamInfo();
 
     // Start at packet 12 with a nonzero LC restart. Packet 15 introduces DRC
@@ -956,13 +1000,166 @@ namespace ao::audio::test
     CHECK(copySigned16LeSamples(replayRes->bytes) == native.packets[12]);
   }
 
+  TEST_CASE("AacDecoderSession - edited late-DRC seeks preserve active and saved native history")
+  {
+    using std::chrono::milliseconds;
+    constexpr auto kEarlyOffset = milliseconds{40};
+    constexpr auto kUncachedMiddleOffset = milliseconds{160};
+    constexpr auto kLateOffset = milliseconds{500};
+    constexpr auto kTailOffset = milliseconds{630};
+    auto const data = drcFixtureWithExplicitSbrAbsence();
+    auto const native = decodeNativeMp4(data, NativeAacExtent::Drained);
+    requireEditedDrcGeometry(native, ::AOT_SBR);
+    REQUIRE(native.hasDrc);
+    auto const temp = ao::test::TempFile{data, ".m4a"};
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
+    auto& decoder = *decoderPtr;
+    auto const info = decoder.streamInfo();
+    CHECK(info.duration == kDrcDuration);
+    // Initially the LC prefix permits a bounded restart. After DRC the
+    // validated window starts late; a prefix rescan would fill this gap.
+    REQUIRE_FALSE(decoder.needsSeekWorker(kUncachedMiddleOffset));
+
+    auto const displaceWithEarlyRead = [&]
+    {
+      REQUIRE(decoder.needsSeekWorker(kEarlyOffset));
+      REQUIRE(decoder.seek(kEarlyOffset));
+      auto const early = checkEditedDrcBlock(decoder, native, drcFrameAt(kEarlyOffset));
+      REQUIRE(decoder.needsSeekWorker(kUncachedMiddleOffset));
+      return early;
+    };
+
+    SECTION("The active window replays after an explicit seek to end")
+    {
+      checkEditedDrcRange(decoder, native, 0);
+      REQUIRE_FALSE(decoder.needsSeekWorker(kDrcDuration));
+      REQUIRE(decoder.seek(kDrcDuration));
+      checkEditedDrcRange(decoder, native, kDrcProgramFrames);
+      REQUIRE_FALSE(decoder.needsSeekWorker(kLateOffset));
+      REQUIRE(decoder.seek(kLateOffset));
+      checkEditedDrcRange(decoder, native, drcFrameAt(kLateOffset));
+    }
+
+    SECTION("A fully drained checkpoint replays flush-only output")
+    {
+      checkEditedDrcRange(decoder, native, 0);
+      displaceWithEarlyRead();
+      REQUIRE(drcFrameAt(kTailOffset) + native.addedDelayFrames >= kDrcProgramFrames);
+      REQUIRE_FALSE(decoder.needsSeekWorker(kTailOffset));
+      REQUIRE(decoder.seek(kTailOffset));
+      checkEditedDrcRange(decoder, native, drcFrameAt(kTailOffset));
+    }
+
+    SECTION("A checkpoint with delayed PCM still pending resumes its remaining flush output")
+    {
+      // Leave the remaining drain live. Stop after one flush if another is
+      // needed, or after the last coded packet on a single-flush provider.
+      auto const flushed = native.addedDelayFrames > native.framesPerPacket ? native.framesPerPacket : 0U;
+      auto const savedFrame = kDrcProgramFrames + flushed - native.addedDelayFrames;
+      auto const resumeOffset = ceilDrcOffset(savedFrame);
+      CAPTURE(flushed, savedFrame, resumeOffset);
+      REQUIRE(resumeOffset < kDrcDuration);
+      checkEditedDrcRange(decoder, native, 0, savedFrame);
+      auto const early = displaceWithEarlyRead();
+      auto const borrowed = copySigned16LeSamples(early.bytes);
+      REQUIRE_FALSE(decoder.needsSeekWorker(resumeOffset));
+      REQUIRE(decoder.seek(resumeOffset));
+      CHECK(copySigned16LeSamples(early.bytes) == borrowed);
+      checkEditedDrcRange(decoder, native, drcFrameAt(resumeOffset));
+    }
+
+    SECTION("A forward scan continues from an undrained checkpoint")
+    {
+      // Leave the producer just past the first two DRC-bearing access units.
+      checkEditedDrcRange(decoder, native, 0, kNativeFramePastDrcOnset - native.addedDelayFrames);
+      displaceWithEarlyRead();
+      REQUIRE(decoder.needsSeekWorker(kLateOffset));
+      REQUIRE(decoder.seek(kLateOffset));
+      checkEditedDrcRange(decoder, native, drcFrameAt(kLateOffset));
+    }
+
+    SECTION("A discarded worker position can advance the live native decoder")
+    {
+      constexpr auto kWorkerOffset = milliseconds{620};
+      checkEditedDrcRange(decoder, native, 0, kNativeFramePastDrcOnset - native.addedDelayFrames);
+      REQUIRE(decoder.needsSeekWorker(kWorkerOffset));
+      REQUIRE(decoder.seekAfterDiscard(kWorkerOffset, {}));
+      checkEditedDrcRange(decoder, native, drcFrameAt(kWorkerOffset));
+    }
+
+    // Exact samples alone cannot distinguish a hidden rescan of this tone.
+    // Neither replay nor resumption should make the missing prefix a fast seek.
+    CHECK(decoder.needsSeekWorker(kUncachedMiddleOffset));
+    CHECK(decoder.streamInfo() == info);
+  }
+
+#ifdef __linux__
+  // On upstream FDK the original bare LC file presents its edit and this
+  // damaged AU fails in the native scan.
+  TEST_CASE("AacDecoderSession - a failed edited DRC worker seek requires clean recovery")
+  {
+    constexpr auto kPastFaultOffset = std::chrono::milliseconds{620};
+    constexpr std::uint32_t kCorruptPacket = 20;
+    auto data = readFileBytes(requireAudioFixture(kDrcFixture));
+    auto const native = decodeNativeMp4(data, NativeAacExtent::Drained);
+    requireEditedDrcGeometry(native, ::AOT_NULL_OBJECT);
+    REQUIRE(native.hasDrc);
+    // Only this AU is invalid; the original edit, DRC onset and all earlier
+    // packets remain unchanged. FDK encounters the fault during the scan.
+    ao::test::mp4::corruptAacPacket(data, kCorruptPacket);
+    auto const temp = ao::test::TempFile{data, ".m4a"};
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
+    auto& decoder = *decoderPtr;
+    checkEditedDrcRange(decoder, native, 0, kNativeFramePastDrcOnset - native.addedDelayFrames);
+
+    auto const checkDecodeFailure = [](auto const& res)
+    {
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::DecodeFailed);
+    };
+    REQUIRE(decoder.needsSeekWorker(kPastFaultOffset));
+    checkDecodeFailure(decoder.seekAfterDiscard(kPastFaultOffset, {}));
+
+    SECTION("A superseding worker seek cannot skip the fault")
+    {
+      REQUIRE(decoder.needsSeekWorker(kPastFaultOffset));
+      checkDecodeFailure(decoder.seekAfterDiscard(kPastFaultOffset, {}));
+    }
+
+    SECTION("A read before any successful replacement fails defensively")
+    {
+      // This deliberately violates seekAfterDiscard's recovery precondition.
+      // The stale public cursor must not read from the advanced native decoder.
+      checkDecodeFailure(decoder.readNextBlock());
+    }
+
+    // Recover inside AU 18, among the good AUs scanned by the failed worker.
+    constexpr auto kRecoveryNativeFrame = (18 * kAacFramesPerPacket) + 64;
+    auto const recoveryOffset = ceilDrcOffset(kRecoveryNativeFrame - native.addedDelayFrames);
+    REQUIRE(decoder.needsSeekWorker(recoveryOffset));
+    REQUIRE(decoder.seek(recoveryOffset));
+    auto const recovered = checkEditedDrcBlock(decoder, native, drcFrameAt(recoveryOffset));
+    auto const saved = copySigned16LeSamples(recovered.bytes);
+
+    // A failed transactional seek must instead retain the recovered position
+    // and its outstanding PCM borrow. Sequential read should still hit AU 20.
+    checkDecodeFailure(decoder.seek(kPastFaultOffset));
+    CHECK(copySigned16LeSamples(recovered.bytes) == saved);
+    checkEditedDrcRange(decoder,
+                        native,
+                        drcFrameAt(recoveryOffset) + recovered.frames,
+                        (kCorruptPacket * kAacFramesPerPacket) - native.addedDelayFrames);
+    checkDecodeFailure(decoder.readNextBlock());
+  }
+#endif
+
   TEST_CASE("AacDecoderSession - a packed-24 mid-packet seek drops whole adapted frames")
   {
     constexpr auto kFixture = "aac-layout/stereo.m4a";
     auto const native = decodeNativeFixture(kFixture);
     requireNativeFixtureGeometry(native, 2);
-    auto decoderPtr =
-      ao::test::requireValue(AacDecoderSession::open(requireAudioFixture(kFixture), SampleEncoding::Signed24PackedLe));
+    auto const rawFile = editLessFixture(kFixture);
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed24PackedLe));
 
     // 50 ms starts 352 frames inside packet 2, with non-silent PCM on both
     // supported providers. The byte prefix is six bytes per stereo frame, not four.
@@ -1011,14 +1208,8 @@ namespace ao::audio::test
   TEST_CASE("AacDecoderSession - a seek without MP4 timing skips unrelated earlier packets")
   {
     auto data = stereoFixtureWithTiming(false);
-    auto const demuxerRes =
-      media::mp4::Demuxer::parse(utility::bytes::view(std::span<std::uint8_t const>{data}), "mp4a");
-    REQUIRE(demuxerRes);
-    auto const packet = demuxerRes->sampleInfo(1);
-    REQUIRE(packet.size > 0);
-    REQUIRE(packet.offset + packet.size <= data.size());
     // Reading from zero to find the requested packet would hit this corruption.
-    std::ranges::fill(std::span<std::uint8_t>{data}.subspan(packet.offset, packet.size), 0xA5);
+    ao::test::mp4::corruptAacPacket(data, 1);
     auto const temp = ao::test::TempFile{data, ".m4a"};
     auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
     CHECK(decoderPtr->streamInfo().duration == std::chrono::milliseconds{0});
@@ -1037,8 +1228,8 @@ namespace ao::audio::test
 
   TEST_CASE("AacDecoderSession - seeking back to the start after end of stream retains the published identity")
   {
-    auto const testFile = requireAudioFixture("aac-layout/stereo.m4a");
-    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
+    auto const rawFile = editLessFixture("aac-layout/stereo.m4a");
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
     auto& decoder = *decoderPtr;
     auto const info = decoder.streamInfo();
 
@@ -1109,15 +1300,7 @@ namespace ao::audio::test
     REQUIRE(blockRes->bytes.size() ==
             static_cast<std::size_t>(blockRes->frames) * info.outputFormat.channels * sizeof(std::int16_t));
 
-    for (std::uint32_t repeat = 0; repeat < 2; ++repeat)
-    {
-      auto const eofRes = decoder.readNextBlock();
-      REQUIRE(eofRes);
-      CHECK(eofRes->endOfStream);
-      CHECK(eofRes->frames == 0);
-      CHECK(eofRes->bytes.empty());
-    }
-
+    checkStableEof(decoder);
     CHECK(decoder.streamInfo() == info);
   }
 } // namespace ao::audio::test

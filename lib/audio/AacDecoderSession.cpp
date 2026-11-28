@@ -61,14 +61,54 @@ namespace ao::audio
       bool operator==(AacChannelSignature const&) const = default;
     };
 
+    enum class SbrEvidence : std::uint8_t
+    {
+      Unspecified,
+      Absent,
+      Present,
+    };
+
+    SbrEvidence sbrEvidence(::CStreamInfo const& info) noexcept
+    {
+      if (info.extSamplingRate != 0 || (info.flags & (AC_SBR_PRESENT | AC_PS_PRESENT)) != 0)
+      {
+        return SbrEvidence::Present;
+      }
+
+      // A sync extension can explicitly signal sbrPresentFlag=0. A bare LC
+      // AudioSpecificConfig does not rule out SBR in the access units.
+      return info.extAot == ::AOT_SBR ? SbrEvidence::Absent : SbrEvidence::Unspecified;
+    }
+
+    bool canDetectImplicitSbr() noexcept
+    {
+      static bool const kCanDetectImplicitSbr = []
+      {
+        auto modules = std::array<::LIB_INFO, ::FDK_MODULE_LAST>{};
+        ::FDKinitLibInfo(modules.data());
+        return ::aacDecoder_GetLibInfo(modules.data()) == 0 &&
+               ::FDKlibInfo_getCapabilities(modules.data(), ::FDK_SBRDEC) != 0;
+      }();
+      return kCanDetectImplicitSbr;
+    }
+
     struct AacFrameSnapshot final
     {
       std::uint32_t sampleRate = 0;
       std::uint32_t frames = 0;
       std::uint32_t outputDelay = 0;
       bool canRestartLc = false;
+      SbrEvidence sbr = SbrEvidence::Unspecified;
       std::uint8_t channels = 0;
       AacChannelSignature channelSignature;
+    };
+
+    struct AacPresentation final
+    {
+      // Half-open interval in uninterrupted native PCM, including the provider's delay.
+      std::uint64_t firstFrame;
+      std::uint64_t endFrame;
+      std::uint32_t outputDelay;
     };
 
     struct AacRestartPosition final
@@ -191,6 +231,7 @@ namespace ao::audio
                         streamInfo->aacSampleRate == streamInfo->sampleRate &&
                         std::ranges::contains(kAacLcFrameLengths, streamInfo->aacSamplesPerFrame) &&
                         streamInfo->aacSamplesPerFrame == streamInfo->frameSize,
+        .sbr = sbrEvidence(*streamInfo),
         .channels = static_cast<std::uint8_t>(streamInfo->numChannels),
         .channelSignature =
           {
@@ -364,6 +405,7 @@ namespace ao::audio
     AacChannelSignature channelSignature;
     AacChannelPlan channelPlan;
     std::optional<PcmBlock> optPendingFirstBlock;
+    std::optional<AacPresentation> optPresentation;
     // One raw ASC configures the LC core rate and 960/1024-frame length
     // for the session. In-band metadata can disqualify future short restarts
     // without changing this stride or the cursor of the current decode.
@@ -381,7 +423,7 @@ namespace ao::audio
     AacRecentPcm recent;
     std::uint32_t rewindFrameLimit = 0;
     std::optional<std::size_t> optReplayPacket;
-    bool atExplicitEnd = false;
+    bool atReadEnd = false;
     bool hasContinuousHistory = true;
     bool needsCleanRestart = false;
 
@@ -454,6 +496,19 @@ namespace ao::audio
         // One transform overlap plus the packets still in FDK's delay line.
         auto const delayPackets = (snapshot.outputDelay + snapshot.frames - 1U) / snapshot.frames;
         seekPrerollPackets = 1U + delayPackets;
+
+        // A core-only decoder can restart its LC output even when it missed an
+        // implicit SBR extension. That is not evidence for trimming that PCM.
+        if (auto const optEdit = packetSource.presentationFrames(snapshot.sampleRate, snapshot.frames);
+            optEdit && (snapshot.sbr == SbrEvidence::Absent || canDetectImplicitSbr()))
+        {
+          // The admitted media range fits within sampleCount() LC access units.
+          auto const first = optEdit->firstFrame + snapshot.outputDelay;
+          optPresentation = AacPresentation{
+            .firstFrame = first, .endFrame = first + optEdit->frameCount, .outputDelay = snapshot.outputDelay};
+          info.duration = detail::convertToDuration(optEdit->frameCount, snapshot.sampleRate);
+          discardBeforeFrame = first;
+        }
       }
 
       rewindFrameLimit = static_cast<std::uint32_t>(
@@ -542,6 +597,11 @@ namespace ao::audio
         detail::throwDecoderError(Error::Code::DecodeFailed, "AAC decoder did not consume the complete sample");
       }
 
+      return decodeNativeFrame(decoder, pcm, 0);
+    }
+
+    static AacFrameSnapshot decodeNativeFrame(::HANDLE_AACDECODER decoder, std::vector<::INT_PCM>& pcm, ::UINT flags)
+    {
       if (auto const* streamInfo = ::aacDecoder_GetStreamInfo(decoder);
           streamInfo != nullptr && (std::cmp_greater(streamInfo->numChannels, kAacMaxChannels) ||
                                     std::cmp_greater(streamInfo->frameSize, kAacMaxFrameSize)))
@@ -552,7 +612,7 @@ namespace ao::audio
       // ConfigRaw may leave geometry zero; later frames may change frame size.
       pcm.resize(static_cast<std::size_t>(kAacMaxFrameSize) * kAacMaxChannels);
 
-      auto const decodeRes = ::aacDecoder_DecodeFrame(decoder, pcm.data(), static_cast<::INT>(pcm.size()), 0);
+      auto const decodeRes = ::aacDecoder_DecodeFrame(decoder, pcm.data(), static_cast<::INT>(pcm.size()), flags);
 
       if (decodeRes != AAC_DEC_OK)
       {
@@ -562,20 +622,44 @@ namespace ao::audio
       return aacFrameSnapshot(decoder);
     }
 
-    void validateIdentity(AacFrameSnapshot const& snapshot) const
+    void validateFrame(AacFrameSnapshot const& snapshot)
     {
+      bool const presentationContradicted =
+        optPresentation && (snapshot.sbr == SbrEvidence::Present || snapshot.frames != configuredLcFrames ||
+                            snapshot.outputDelay != optPresentation->outputDelay);
+
+      if (presentationContradicted)
+      {
+        // A new seek must rebuild continuous history; a short restart could skip
+        // this AU and assign an index using a stride already known to be invalid.
+        seekPrerollPackets = 0;
+      }
+
       if (snapshot.sampleRate != info.sourceFormat.sampleRate || snapshot.channels != info.sourceFormat.channels ||
           snapshot.channelSignature != channelSignature)
       {
         detail::throwDecoderError(
           Error::Code::NotSupported, "AAC stream changed output format or channel identity during playback");
       }
+
+      if (presentationContradicted)
+      {
+        detail::throwDecoderError(Error::Code::DecodeFailed, "AAC output no longer matches the presentation timeline");
+      }
     }
 
     std::uint64_t targetFrame(std::chrono::milliseconds offset) const noexcept
     {
-      return detail::saturatingScale(
+      auto const frame = detail::saturatingScale(
         static_cast<std::uint64_t>(std::max<std::int64_t>(0, offset.count())), info.sourceFormat.sampleRate, 1000);
+
+      if (!optPresentation)
+      {
+        return frame;
+      }
+
+      auto const first = optPresentation->firstFrame;
+      return first + std::min(frame, optPresentation->endFrame - first);
     }
 
     enum class SeekStart : std::uint8_t
@@ -599,8 +683,9 @@ namespace ao::audio
 
     SeekStart seekStart(std::chrono::milliseconds offset, std::uint64_t target) const noexcept
     {
-      if ((info.duration.count() > 0 && offset >= info.duration) ||
-          target >= static_cast<std::uint64_t>(packetSource.sampleCount()) * kAacMaxFrameSize)
+      if (auto const end = optPresentation ? optPresentation->endFrame
+                                           : static_cast<std::uint64_t>(packetSource.sampleCount()) * kAacMaxFrameSize;
+          (info.duration.count() > 0 && offset >= info.duration) || target >= end)
       {
         return SeekStart::End;
       }
@@ -627,7 +712,7 @@ namespace ao::audio
 
     void selectReadPosition(std::uint64_t target) noexcept
     {
-      atExplicitEnd = false;
+      atReadEnd = false;
       optReplayPacket.reset();
 
       if (hasContinuousHistory && containsFrame(recent, nextFrameIndex, target))
@@ -647,14 +732,17 @@ namespace ao::audio
       if (start == SeekStart::ShortLc)
       {
         auto const covering = target / configuredLcFrames;
+        auto const count = packetSource.sampleCount();
 
-        if (auto const count = packetSource.sampleCount(); covering >= count)
+        if (!optPresentation && covering >= count)
         {
           position = {.packetIndex = count};
           return;
         }
 
-        auto const packet = static_cast<std::uint32_t>(covering);
+        // An edited target can lie in the delayed suffix after the last coded AU.
+        // Rebuild the last real packets before draining, never flush an empty handle.
+        auto const packet = static_cast<std::uint32_t>(std::min<std::uint64_t>(covering, count - 1U));
         auto const index = packet - std::min(packet, seekPrerollPackets);
         position = {.packetIndex = index, .frameIndex = static_cast<std::uint64_t>(index) * configuredLcFrames};
         return;
@@ -682,7 +770,7 @@ namespace ao::audio
         }
 
         auto const snapshot = decodeNativePacket(decoder, packetSource.packetAt(position.packetIndex), scratch);
-        validateIdentity(snapshot);
+        validateFrame(snapshot);
         // Extend the window AU by AU: a prompt cancellation must
         // not discard its earlier PCM just because the request was far ahead.
         auto const samples = static_cast<std::size_t>(snapshot.frames) * snapshot.channels;
@@ -696,14 +784,27 @@ namespace ao::audio
       }
     }
 
+    void invalidateActiveHistory() noexcept
+    {
+      hasContinuousHistory = false;
+
+      if (optPresentation)
+      {
+        // A failed native call may already have consumed input or delayed PCM.
+        needsCleanRestart = true;
+      }
+    }
+
     PcmBlock decodePacket(bool isPriming)
     {
       if (needsCleanRestart)
       {
-        detail::throwDecoderError(Error::Code::DecodeFailed, "AAC frame contradicts the configured restart stride");
+        detail::throwDecoderError(Error::Code::DecodeFailed, "AAC decoder requires a successful seek before reading");
       }
 
-      auto const snapshot = decodeNativePacket(decoderPtr.get(), packetSource.packet(), pcmBuffer);
+      auto const snapshot = packetSource.isAtEnd()
+                              ? decodeNativeFrame(decoderPtr.get(), pcmBuffer, AACDEC_FLUSH)
+                              : decodeNativePacket(decoderPtr.get(), packetSource.packet(), pcmBuffer);
 
       if (isPriming)
       {
@@ -711,7 +812,7 @@ namespace ao::audio
       }
       else
       {
-        validateIdentity(snapshot);
+        validateFrame(snapshot);
 
         if (!snapshot.canRestartLc || snapshot.frames != configuredLcFrames)
         {
@@ -744,6 +845,12 @@ namespace ao::audio
 
       packetSource.advance();
       return outputBlock(firstFrameIndex, activePcm, packetSource.isAtEnd());
+    }
+
+    bool hasUnreadPcm() const noexcept
+    {
+      return optPendingFirstBlock || optReplayPacket || !packetSource.isAtEnd() ||
+             (optPresentation && nextFrameIndex < optPresentation->endFrame);
     }
 
     PcmBlock nextPacket()
@@ -816,6 +923,21 @@ namespace ao::audio
       _implPtr->info.duration = _implPtr->packetSource.duration();
       _implPtr->optPendingFirstBlock = _implPtr->decodePacket(true);
 
+      // Starting an edit far into the track is a seek. Do not make the first
+      // public read decode an arbitrarily long discarded prefix synchronously.
+      if (_implPtr->optPresentation &&
+          _implPtr->optPresentation->firstFrame / _implPtr->configuredLcFrames > _implPtr->seekPrerollPackets)
+      {
+        auto positionRes = seek(std::chrono::milliseconds{0});
+
+        if (!positionRes && positionRes.error().code == Error::Code::SeekFailed)
+        {
+          positionRes.error().code = Error::Code::InitFailed;
+        }
+
+        return positionRes;
+      }
+
       return {};
     }
     catch (detail::DecoderException const& ex)
@@ -854,7 +976,7 @@ namespace ao::audio
     {
       // EOF needs no new decoder or history. Keep both validated windows for
       // a seek back; hide the old read cursor until a non-end seek succeeds.
-      _implPtr->atExplicitEnd = true;
+      _implPtr->atReadEnd = true;
       return {};
     }
 
@@ -969,7 +1091,7 @@ namespace ao::audio
     {
       // Even a failed FDK call may have consumed input. A superseding seek
       // must use a validated checkpoint or a fresh handle, never this one.
-      _implPtr->hasContinuousHistory = false;
+      _implPtr->invalidateActiveHistory();
       return std::unexpected{ex.error()};
     }
 
@@ -999,8 +1121,7 @@ namespace ao::audio
   {
     try
     {
-      while (!_implPtr->atExplicitEnd &&
-             (_implPtr->optPendingFirstBlock || _implPtr->optReplayPacket || !_implPtr->packetSource.isAtEnd()))
+      while (!_implPtr->atReadEnd && _implPtr->hasUnreadPcm())
       {
         auto const optPendingBlock = std::exchange(_implPtr->optPendingFirstBlock, std::nullopt);
         auto block = optPendingBlock ? *optPendingBlock : _implPtr->nextPacket();
@@ -1020,6 +1141,23 @@ namespace ao::audio
         }
 
         _implPtr->discardBeforeFrame = 0;
+
+        if (auto const& optEdit = _implPtr->optPresentation; optEdit)
+        {
+          auto const remaining = optEdit->endFrame - block.firstFrameIndex;
+          block.endOfStream = block.frames >= remaining;
+
+          if (block.endOfStream)
+          {
+            block.frames = static_cast<std::uint32_t>(remaining);
+            block.bytes =
+              block.bytes.first(static_cast<std::size_t>(block.frames) * frameBytes(_implPtr->info.outputFormat));
+            _implPtr->atReadEnd = true;
+          }
+
+          block.firstFrameIndex -= optEdit->firstFrame;
+        }
+
         return block;
       }
 
@@ -1027,7 +1165,7 @@ namespace ao::audio
     }
     catch (detail::DecoderException const& ex)
     {
-      _implPtr->hasContinuousHistory = false;
+      _implPtr->invalidateActiveHistory();
       return std::unexpected{ex.error()};
     }
   }

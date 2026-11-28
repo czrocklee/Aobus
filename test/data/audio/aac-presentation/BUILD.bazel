@@ -1,0 +1,14 @@
+filegroup(
+    name = "fixtures",
+    testonly = True,
+    srcs = [
+        "drain-44100.m4a",
+        "drain-44100-windows.s16le",
+        "implicit-sbr.m4a",
+        "late-sbr.m4a",
+        "signal.m4a",
+        "single-au-44100.m4a",
+        "source-windows.s16le",
+    ],
+    visibility = ["//test:__pkg__"],
+)

@@ -6,6 +6,7 @@
 #include "DecoderTestSupport.h"
 #include "test/TestFixtureSupport.h"
 #include "test/audio/AudioFixtureSupport.h"
+#include "test/media/mp4/TestAtoms.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/SampleEncoding.h>
 
@@ -19,6 +20,28 @@
 
 namespace ao::audio::test
 {
+  namespace
+  {
+    void checkSeekToPublishedEnd(AacDecoderSession& decoder)
+    {
+      auto const duration = decoder.streamInfo().duration;
+
+      for (auto const offset : {duration, duration + std::chrono::milliseconds{1}})
+      {
+        REQUIRE(decoder.seek(std::chrono::milliseconds{500}));
+        auto const interior = ao::test::requireValue(decoder.readNextBlock());
+        REQUIRE(interior.frames > 0);
+        REQUIRE_FALSE(interior.endOfStream);
+        REQUIRE(decoder.seek(offset));
+        auto const eofRes = decoder.readNextBlock();
+        REQUIRE(eofRes);
+        CHECK(eofRes->endOfStream);
+        CHECK(eofRes->frames == 0);
+        CHECK(eofRes->bytes.empty());
+      }
+    }
+  } // namespace
+
   TEST_CASE("AacDecoderSession - decodes happy path")
   {
     auto const testFile = requireAudioFixture("basic_metadata.m4a");
@@ -39,7 +62,7 @@ namespace ao::audio::test
     CHECK(blockRes->firstFrameIndex == 0);
   }
 
-  TEST_CASE("AacDecoderSession - seeks before the published duration retain the untrimmed final native block")
+  TEST_CASE("AacDecoderSession - seeks near the end return only the remaining presented frames")
   {
     auto const testFile = requireAudioFixture("basic_metadata.m4a");
 
@@ -47,31 +70,51 @@ namespace ao::audio::test
     auto& decoder = *decoderPtr;
 
     auto const info = decoder.streamInfo();
-    // The last of 45 AAC-LC packets declares just 68 media ticks but decodes
-    // to the usual 1024 frames. The published duration is floored to ms.
-    REQUIRE(info.duration == std::chrono::milliseconds{1023});
+    // The one-second edit presents 44100 frames at 44.1 kHz. The seek
+    // resolves to presented frame floor(999 * 44.1), not a raw AAC frame.
+    REQUIRE(info.duration == std::chrono::seconds{1});
     REQUIRE(info.sourceFormat.sampleRate == 44100);
-    REQUIRE(decoder.seek(std::chrono::milliseconds{1022}));
+    REQUIRE(decoder.seek(std::chrono::milliseconds{999}));
     auto const blockRes = decoder.readNextBlock();
 
     REQUIRE(blockRes);
-    CHECK(blockRes->firstFrameIndex == 45070);
-    CHECK(blockRes->frames == 1010);
-    CHECK(blockRes->bytes.size() == std::size_t{1010} * 2 * sizeof(std::int16_t));
+    CHECK(blockRes->firstFrameIndex == 44055);
+    CHECK(blockRes->frames == 45);
+    CHECK(blockRes->bytes.size() == std::size_t{45} * 2 * sizeof(std::int16_t));
     CHECK(blockRes->endOfStream);
 
-    for (auto const offset : {info.duration, info.duration + std::chrono::milliseconds{1}})
+    checkSeekToPublishedEnd(decoder);
+  }
+
+  TEST_CASE("AacDecoderSession - a short final stts entry without an edit does not trim native PCM")
+  {
+    auto bytes = readFileBytes(requireAudioFixture("basic_metadata.m4a"));
+    ao::test::mp4::disableAacEdit(bytes);
+    auto const rawFile = ao::test::TempFile{bytes, ".m4a"};
+    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(rawFile.path, SampleEncoding::Signed16Le));
+    auto& decoder = *decoderPtr;
+
+    // The last of 45 AAC-LC packets declares just 68 media ticks but decodes
+    // to the usual 1024 frames. The published duration is floored to ms.
+    auto const info = decoder.streamInfo();
+    REQUIRE(info.duration == std::chrono::milliseconds{1023});
+    REQUIRE(info.sourceFormat.sampleRate == 44100);
+
+    SECTION("Sequential output retains all frames in the final packet")
     {
-      REQUIRE(decoder.seek(std::chrono::milliseconds{500}));
-      auto const interior = ao::test::requireValue(decoder.readNextBlock());
-      REQUIRE(interior.frames > 0);
-      REQUIRE_FALSE(interior.endOfStream);
-      REQUIRE(decoder.seek(offset));
-      auto const eofRes = decoder.readNextBlock();
-      REQUIRE(eofRes);
-      CHECK(eofRes->endOfStream);
-      CHECK(eofRes->frames == 0);
-      CHECK(eofRes->bytes.empty());
+      CHECK(readUntilStableEndOfStream(decoder, 256) == 46080);
+    }
+
+    SECTION("A seek before the published duration retains the remaining raw frames")
+    {
+      REQUIRE(decoder.seek(std::chrono::milliseconds{1022}));
+      auto const blockRes = decoder.readNextBlock();
+      REQUIRE(blockRes);
+      CHECK(blockRes->firstFrameIndex == 45070);
+      CHECK(blockRes->frames == 1010);
+      CHECK(blockRes->bytes.size() == std::size_t{1010} * 2 * sizeof(std::int16_t));
+      CHECK(blockRes->endOfStream);
+      checkSeekToPublishedEnd(decoder);
     }
   }
 
@@ -94,13 +137,14 @@ namespace ao::audio::test
     }
   }
 
-  TEST_CASE("AacDecoderSession - reports end of stream")
+  TEST_CASE("AacDecoderSession - reports end of stream after the one-second edited extent")
   {
     auto const testFile = requireAudioFixture("basic_metadata.m4a");
 
     auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(testFile, SampleEncoding::Signed16Le));
     auto& decoder = *decoderPtr;
 
-    CHECK(readUntilStableEndOfStream(decoder, 256) == 46080); // 45 full 1024-frame blocks.
+    CHECK(decoder.streamInfo().duration == std::chrono::seconds{1});
+    CHECK(readUntilStableEndOfStream(decoder, 256) == 44100);
   }
 } // namespace ao::audio::test

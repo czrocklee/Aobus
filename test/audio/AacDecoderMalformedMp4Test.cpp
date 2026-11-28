@@ -13,7 +13,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -297,36 +296,44 @@ namespace ao::audio::test
   }
 #endif
 
-  TEST_CASE("AacDecoderSession - corrupt sample after a valid first packet fails at read time")
+  TEST_CASE("AacDecoderSession - a corrupt second packet fails when needed by a read")
   {
     auto fileData = readFileBytes(requireAudioFixture("aac-layout/stereo.m4a"));
-    auto const demuxerRes =
-      media::mp4::Demuxer::parse(utility::bytes::view(std::span<std::uint8_t const>{fileData}), "mp4a");
-    REQUIRE(demuxerRes);
-    REQUIRE(demuxerRes->sampleCount() > 1);
+    ao::test::mp4::corruptAacPacket(fileData, 1);
 
-    // Corrupt only the second sample payload through the demuxer's sample
-    // table; the container and sample tables stay intact.
-    auto const sample = demuxerRes->sampleInfo(1);
-    REQUIRE(sample.size > 0);
-    REQUIRE(sample.offset + sample.size <= fileData.size());
-    std::fill(fileData.begin() + static_cast<std::ptrdiff_t>(sample.offset),
-              fileData.begin() + static_cast<std::ptrdiff_t>(sample.offset + sample.size),
-              0xA5);
+    SECTION("The edit needs the corrupt packet before it can return any PCM")
+    {
+      auto const temp = ao::test::TempFile{fileData, ".m4a"};
+      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
+      auto const info = decoderPtr->streamInfo();
 
-    auto const temp = ao::test::TempFile{fileData, ".m4a"};
-    auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
-    auto& decoder = *decoderPtr;
-    auto const info = decoder.streamInfo();
+      // Open primes only the valid first packet. After the corrupt packet,
+      // a second read without a seek must not return PCM or stale EOF.
+      for (std::int32_t read = 0; read < 2; ++read)
+      {
+        auto const blockRes = decoderPtr->readNextBlock();
+        REQUIRE_FALSE(blockRes);
+        CHECK(blockRes.error().code == Error::Code::DecodeFailed);
+        CHECK(decoderPtr->streamInfo() == info);
+      }
+    }
 
-    auto const firstBlockRes = decoder.readNextBlock();
-    REQUIRE(firstBlockRes);
-    CHECK(firstBlockRes->frames > 0);
-    CHECK(firstBlockRes->firstFrameIndex == 0);
+    SECTION("Without the edit, the first packet is returned before the second read fails")
+    {
+      ao::test::mp4::disableAacEdit(fileData);
+      auto const temp = ao::test::TempFile{fileData, ".m4a"};
+      auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
+      auto const info = decoderPtr->streamInfo();
 
-    auto const secondBlockRes = decoder.readNextBlock();
-    REQUIRE_FALSE(secondBlockRes);
-    CHECK(secondBlockRes.error().code == Error::Code::DecodeFailed);
-    CHECK(decoder.streamInfo() == info);
+      auto const firstBlockRes = decoderPtr->readNextBlock();
+      REQUIRE(firstBlockRes);
+      CHECK(firstBlockRes->frames > 0);
+      CHECK(firstBlockRes->firstFrameIndex == 0);
+
+      auto const secondBlockRes = decoderPtr->readNextBlock();
+      REQUIRE_FALSE(secondBlockRes);
+      CHECK(secondBlockRes.error().code == Error::Code::DecodeFailed);
+      CHECK(decoderPtr->streamInfo() == info);
+    }
   }
 } // namespace ao::audio::test

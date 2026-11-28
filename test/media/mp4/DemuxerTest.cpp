@@ -21,6 +21,7 @@
 #include <span>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace ao::media::mp4::test
@@ -71,6 +72,81 @@ namespace ao::media::mp4::test
     std::vector<std::byte> makeFile(std::vector<std::uint8_t> const& track)
     {
       return toBytes(ao::test::mp4::makeAtom("moov", track));
+    }
+
+    std::vector<std::uint8_t> makeMovieHeader(std::uint32_t timescale, bool version1 = false)
+    {
+      auto body = std::vector<std::uint8_t>(version1 ? 20 : 12);
+      body[0] = version1 ? 1 : 0;
+      ao::test::mp4::appendBe32(body, timescale);
+      body.resize(version1 ? 112 : 100);
+      return ao::test::mp4::makeAtom("mvhd", body);
+    }
+
+    std::vector<std::uint8_t> makeEditList(std::uint64_t duration = 40,
+                                           std::int64_t first = 441,
+                                           bool version1 = false,
+                                           std::uint32_t count = 1,
+                                           std::uint32_t rate = 0x00010000)
+    {
+      auto body = std::vector<std::uint8_t>{static_cast<std::uint8_t>(version1), 0, 0, 0};
+      ao::test::mp4::appendBe32(body, count);
+
+      for (std::uint32_t i = 0; i < count; ++i)
+      {
+        if (version1)
+        {
+          ao::test::mp4::appendBe64(body, duration);
+          ao::test::mp4::appendBe64(body, static_cast<std::uint64_t>(first));
+        }
+        else
+        {
+          ao::test::mp4::appendBe32(body, static_cast<std::uint32_t>(duration));
+          ao::test::mp4::appendBe32(body, static_cast<std::uint32_t>(first));
+        }
+
+        ao::test::mp4::appendBe32(body, rate);
+      }
+
+      return ao::test::mp4::makeAtom("elst", body);
+    }
+
+    std::vector<std::uint8_t> makeTimingTable(std::vector<std::pair<std::uint32_t, std::uint32_t>> const& runs)
+    {
+      auto body = std::vector<std::uint8_t>(4);
+      ao::test::mp4::appendBe32(body, static_cast<std::uint32_t>(runs.size()));
+
+      for (auto const& [count, duration] : runs)
+      {
+        ao::test::mp4::appendBe32(body, count);
+        ao::test::mp4::appendBe32(body, duration);
+      }
+
+      return ao::test::mp4::makeAtom("stts", body);
+    }
+
+    std::vector<std::uint8_t> makePresentationTrack(std::vector<std::uint8_t> const& edits,
+                                                    std::vector<std::uint8_t> const& mediaHeader,
+                                                    std::vector<std::uint8_t> const& timing,
+                                                    bool duplicateTable = false)
+    {
+      auto const esds = ao::test::mp4::makeAtom("esds", {0, 0, 0, 0, 5, 2, 0x12, 0x10});
+      auto table = makeSampleTable(ao::test::mp4::makeStsdAtom("mp4a", esds),
+                                   ao::test::mp4::makeStszAtom(4, 3),
+                                   ao::test::mp4::makeStscAtom(3),
+                                   ao::test::mp4::makeStcoAtom(),
+                                   timing);
+
+      if (duplicateTable)
+      {
+        auto const duplicate = table;
+        table.append_range(duplicate);
+      }
+
+      auto const track = ao::test::mp4::makeTrackAtomWithMdhd("soun", table, mediaHeader);
+      auto body = std::vector<std::uint8_t>{track.begin() + 8, track.end()};
+      body.append_range(edits);
+      return ao::test::mp4::makeAtom("trak", body);
     }
   } // namespace
 
@@ -564,6 +640,186 @@ namespace ao::media::mp4::test
     CHECK(demuxerRes->sampleCount() == 1);
     CHECK(demuxerRes->sampleInfo(0).offset == 321);
     CHECK(demuxerRes->sampleInfo(0).size == 7);
+  }
+
+  TEST_CASE("MP4 Demuxer - admits an exact AAC edit from its selected movie")
+  {
+    using namespace ao::test::mp4;
+    auto const version1 = GENERATE(false, true);
+    CAPTURE(version1);
+    auto const edit = makeEditList(40, 441, version1);
+    auto const media = makeMdhdVersion1Atom(44100, 2205);
+    auto const track = makePresentationTrack(makeAtom("edts", edit), media, makeTimingTable({{2, 1024}, {1, 157}}));
+    auto movie = makeMovieHeader(1000, version1);
+    movie.append_range(track);
+    auto otherMovie = makeMovieHeader(1);
+    otherMovie.append_range(makeVideoTrackAtom());
+    auto file = makeAtom("moov", otherMovie);
+    file.append_range(makeAtom("moov", movie));
+    file.push_back(0); // Unrelated malformed top-level tail is not traversed.
+    auto const bytes = toBytes(file);
+    auto const res = Demuxer::parse(bytes, "mp4a");
+
+    REQUIRE(res);
+    CHECK(res->duration() == 2205);
+    auto const optPresentation = res->presentationEdit();
+    REQUIRE(optPresentation);
+    CHECK(optPresentation->firstTime == 441);
+    CHECK(optPresentation->duration == 1764);
+    CHECK(optPresentation->regularPacketDuration == 1024);
+    CHECK(optPresentation->lastPacketDuration == 157);
+  }
+
+  TEST_CASE("MP4 Demuxer - preserves explicit AAC bounds at media start")
+  {
+    using namespace ao::test::mp4;
+    auto movie = makeExtendedFromCompactAtom(makeMovieHeader(1000));
+    auto const edits = makeExtendedAtom("edts", makeExtendedFromCompactAtom(makeEditList(50, 0)));
+    auto mediaBody = std::vector<std::uint8_t>(12);
+    appendBe32(mediaBody, 44100);
+    appendBe32(mediaBody, 2205);
+    appendBe32(mediaBody, 0);
+    movie.append_range(
+      makePresentationTrack(edits, makeAtom("mdhd", mediaBody), makeTimingTable({{2, 1024}, {1, 157}})));
+    auto const bytes = makeFile(movie);
+    auto const res = Demuxer::parse(bytes, "mp4a");
+
+    REQUIRE(res);
+    auto const optPresentation = res->presentationEdit();
+    REQUIRE(optPresentation);
+    CHECK(optPresentation->firstTime == 0);
+    CHECK(optPresentation->duration == 2205);
+  }
+
+  TEST_CASE("MP4 Demuxer - withholds untrustworthy optional AAC presentation timing")
+  {
+    using namespace ao::test::mp4;
+    auto media = makeMdhdVersion1Atom(44100, 2205);
+    auto edit = makeEditList();
+    auto timing = makeTimingTable({{2, 1024}, {1, 157}});
+    auto movie = makeMovieHeader(1000);
+    bool duplicateTable = false;
+
+    SECTION("No owning movie timescale")
+    {
+      movie.clear();
+    }
+
+    SECTION("Conflicting movie timescale")
+    {
+      movie.append_range(makeMovieHeader(48000));
+    }
+
+    SECTION("No edit")
+    {
+      edit.clear();
+    }
+
+    SECTION("Multiple edit entries")
+    {
+      edit = makeEditList(40, 441, false, 2);
+    }
+
+    SECTION("Declared edit count exceeds the one complete entry")
+    {
+      // Keep the v0 box size and entry unchanged so only the count invalidates it.
+      replaceBe32(edit, 12, 1, 2);
+    }
+
+    SECTION("Unsupported edit rate")
+    {
+      edit = makeEditList(40, 441, false, 1, 0x00010001);
+    }
+
+    SECTION("Negative media time")
+    {
+      edit = makeEditList(40, -1, true);
+    }
+
+    SECTION("Zero duration")
+    {
+      edit = makeEditList(0);
+    }
+
+    SECTION("The edit atom extends past its container")
+    {
+      edit.pop_back();
+    }
+
+    SECTION("A complete version 1 edit entry with a trailing payload byte")
+    {
+      auto const valid = makeEditList(40, 441, true);
+      auto body = std::vector<std::uint8_t>{valid.begin() + 8, valid.end()};
+      body.push_back(0);
+      edit = makeAtom("elst", body);
+    }
+
+    SECTION("Duplicate edit list")
+    {
+      edit.append_range(makeEditList(50, 0));
+    }
+
+    SECTION("The edit duration does not convert to whole media ticks")
+    {
+      edit = makeEditList(41);
+    }
+
+    SECTION("The next exactly convertible duration would overrun the media")
+    {
+      // At this start, the 40-tick edit fits exactly; 50 is the next multiple of 10.
+      edit = makeEditList(50);
+    }
+
+    SECTION("An exactly convertible movie duration would wrap to a small media duration")
+    {
+      // Conversion is (duration / 10) * 441. The first product above UINT64_MAX
+      // would wrap below 441 and appear to fit the remaining 1764 media ticks.
+      constexpr auto kFirstOverflowingUnits = (std::numeric_limits<std::uint64_t>::max() / 441) + 1;
+      edit = makeEditList(kFirstOverflowingUnits * 10, 441, true);
+    }
+
+    SECTION("Media duration does not match stts")
+    {
+      media = makeMdhdVersion1Atom(44100, 2206);
+    }
+
+    SECTION("Conflicting media header")
+    {
+      media.append_range(makeMdhdVersion1Atom(48000, 2205));
+    }
+
+    SECTION("Multiple possible sample table owners")
+    {
+      duplicateTable = true;
+    }
+
+    SECTION("Missing stts")
+    {
+      timing.clear();
+    }
+
+    SECTION("Conflicting stts")
+    {
+      timing.append_range(makeTimingTable({{2, 1000}, {1, 205}}));
+    }
+
+    SECTION("Non-final timing varies")
+    {
+      timing = makeTimingTable({{1, 1023}, {1, 1025}, {1, 157}});
+    }
+
+    SECTION("Composition offsets are outside the contract")
+    {
+      addAtom(timing, "ctts", {0, 0, 0, 0, 0, 0, 0, 0});
+    }
+
+    movie.append_range(makePresentationTrack(makeAtom("edts", edit), media, timing, duplicateTable));
+    auto const bytes = makeFile(movie);
+    auto const res = Demuxer::parse(bytes, "mp4a");
+
+    REQUIRE(res);
+    CHECK(res->sampleCount() == 3);
+    CHECK_FALSE(res->presentationEdit());
   }
 
   TEST_CASE("MP4 Demuxer - extracts AAC AudioSpecificConfig")
