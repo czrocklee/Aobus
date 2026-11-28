@@ -169,6 +169,42 @@ namespace ao::query::test
     CHECK(std::string_view{"[c{s}\0\u008DF\u00FA]", 12} == canonicalize(parseOk(R"('\x00\x8dF\xfA')")));
   }
 
+  TEST_CASE("Parser - appends one quoted escape and reports source bytes consumed")
+  {
+    auto output = std::string{"prefix:"};
+
+    SECTION("Short escape leaves trailing text unread")
+    {
+      CHECK(appendDecodedQuotedEscape("n\u0080", output) == 1);
+      CHECK(output == "prefix:\n");
+    }
+
+    SECTION("Hex escape appends a UTF-8 scalar without consuming a trailing hex digit")
+    {
+      CHECK(appendDecodedQuotedEscape("x80F", output) == 3);
+      CHECK(output == "prefix:\u0080");
+    }
+
+    SECTION("Hex escape can append a NUL byte")
+    {
+      CHECK(appendDecodedQuotedEscape("x00B", output) == 3);
+      CHECK(output == std::string_view{"prefix:\0", 8});
+    }
+  }
+
+  TEST_CASE("Parser - leaves output unchanged for missing or invalid quoted escapes")
+  {
+    for (auto const source : {std::string_view{}, std::string_view{"z00"}, std::string_view{"x8"}})
+    {
+      DYNAMIC_SECTION("Source: " << source)
+      {
+        auto output = std::string{"prefix:"};
+        CHECK(appendDecodedQuotedEscape(source, output) == 0);
+        CHECK(output == "prefix:");
+      }
+    }
+  }
+
   TEST_CASE("Parser - parses system variables")
   {
     CHECK("[v{m}title]" == canonicalize(parseOk("$title")));
@@ -480,6 +516,7 @@ namespace ao::query::test
       CHECK(isParseRejected(R"($title = 'a \x8')"));
       CHECK(isParseRejected(R"(%["bad\x8g"])"));
       CHECK(isParseRejected(R"("\xＦ0")"));
+      CHECK(isParseRejected(R"("\X00")"));
       CHECK(isParseRejected(R"($title = "a \u")"));
       CHECK(isParseRejected(R"(%"bad\")"));
       CHECK(isParseRejected(R"xy(%"trailing\)xy"));

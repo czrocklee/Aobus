@@ -81,7 +81,8 @@ namespace ao::query::detail
 
   constexpr auto kShortStringEscape = dsl::symbol<kStringEscapeSymbols>;
   constexpr auto kHexStringEscape = dsl::lit_c<'x'> >> dsl::code_point_id<2>;
-  constexpr auto kStringEscape = dsl::backslash_escape.rule(kShortStringEscape).rule(kHexStringEscape);
+  constexpr auto kStringEscapeBody = kShortStringEscape | kHexStringEscape;
+  constexpr auto kStringEscape = dsl::backslash_escape.rule(kStringEscapeBody);
 
   constexpr auto kBarewordIdentifier = []
   {

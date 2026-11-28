@@ -8,7 +8,10 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <string>
+#include <string_view>
+#include <utility>
 
 using namespace ao::uimodel;
 
@@ -102,6 +105,43 @@ namespace ao::uimodel::test
     CHECK(resolved.mode == TrackFilterMode::Quick);
     CHECK(resolved.expression.contains(serialized));
     CHECK(query::parse(resolved.expression).has_value());
+  }
+
+  TEST_CASE("TrackFilterResolution - decodes quoted escapes and preserves literal spellings")
+  {
+    using EscapeCase = std::pair<std::string_view, std::string_view>;
+
+    for (auto const& [input, term] : std::array{
+           EscapeCase{R"('Code\xaFA')",
+                      "Code\u00AF"
+                      "A"},
+           EscapeCase{R"("Code\nNext\tEnd\r")", "Code\nNext\tEnd\r"},
+           EscapeCase{R"("Code\x8G")", R"(Code\x8G)"},
+           EscapeCase{R"('Code\x8')", R"(Code\x8)"},
+           EscapeCase{R"("Code\X85")", R"(Code\X85)"},
+           EscapeCase{R"(Code\x85)", R"(Code\x85)"},
+           EscapeCase{R"("Code\\x85")", R"(Code\x85)"},
+         })
+    {
+      CAPTURE(input);
+      auto const resolved = resolveTrackFilter(input);
+      auto const quoted = query::serialize(query::ConstantExpression{std::string{term}});
+      CHECK(resolved.mode == TrackFilterMode::Quick);
+      CHECK(resolved.expression.contains("$title ~ " + quoted));
+    }
+  }
+
+  TEST_CASE("TrackFilterResolution - distinguishes a hex escape from literal text in title and tag branches")
+  {
+    auto const control = resolveTrackFilter(R"("Code\x85")");
+    CHECK(control.mode == TrackFilterMode::Quick);
+    CHECK(control.expression.contains(R"($title ~ "Code\x85")"));
+    CHECK(control.expression.contains(R"(#"Code\x85")"));
+
+    auto const literal = resolveTrackFilter(R"("Code\\x85")");
+    CHECK(literal.mode == TrackFilterMode::Quick);
+    CHECK(literal.expression.contains(R"($title ~ "Code\\x85")"));
+    CHECK(literal.expression.contains(R"(#"Code\\x85")"));
   }
 
   TEST_CASE("TrackFilterResolution - preserves quick terms containing both quote styles")

@@ -48,7 +48,7 @@ namespace ao::query::detail
           auto const input = lexy::string_input<lexy::utf8_char_encoding>{text.substr(offset + 1)};
           auto reader = input.reader();
 
-          if (!lexy::try_match_token(dsl::token(kShortStringEscape | kHexStringEscape), reader))
+          if (!lexy::try_match_token(dsl::token(kStringEscapeBody), reader))
           {
             return std::string_view::npos;
           }

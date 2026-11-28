@@ -6,6 +6,8 @@
 #include <ao/Error.h>
 #include <ao/query/Expression.h>
 
+#include <cstddef>
+#include <string>
 #include <string_view>
 
 namespace ao::query
@@ -25,4 +27,12 @@ namespace ao::query
    *         Does not build an AST or check predicate or format semantics.
    */
   bool matchesExpressionSyntax(std::string_view expr);
+
+  /**
+   * Append the decoded UTF-8 for one escape to @p output. The @p source starts immediately after the backslash.
+   *
+   * @return the number of source bytes read, or zero without appending if the escape is missing, incomplete, or
+   * unknown.
+   */
+  std::size_t appendDecodedQuotedEscape(std::string_view source, std::string& output);
 } // namespace ao::query

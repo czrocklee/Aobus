@@ -58,15 +58,12 @@ namespace ao::query::test
             R"(%"with\nnewline")");
     }
 
-    SECTION("Empty names are explicitly quoted")
-    {
-      CHECK(serialize(VariableExpression{.type = VariableType::Tag, .name = ""}) == R"(#"")");
-      CHECK(serialize(VariableExpression{.type = VariableType::Custom, .name = ""}) == R"(%"")");
-    }
-
-    SECTION("Names with control characters round-trip")
+    SECTION("Quoted names round-trip with stable spelling")
     {
       auto const cases = {
+        std::pair{VariableExpression{.type = VariableType::Tag, .name = ""}, R"(#"")"},
+        std::pair{VariableExpression{.type = VariableType::Custom, .name = ""}, R"(%"")"},
+        std::pair{VariableExpression{.type = VariableType::Custom, .name = "Replay Gain"}, R"(%"Replay Gain")"},
         std::pair{VariableExpression{.type = VariableType::Tag, .name = std::string{"a\0b", 3}}, R"(#"a\x00b")"},
         std::pair{VariableExpression{.type = VariableType::Custom, .name = "a\u008Db"}, R"(%"a\x8Db")"},
       };
@@ -81,6 +78,7 @@ namespace ao::query::test
         REQUIRE(actual != nullptr);
         CHECK(actual->type == variable.type);
         CHECK(actual->name == variable.name);
+        CHECK(serialize(reparsed) == serialized);
       }
     }
   }
@@ -114,9 +112,10 @@ namespace ao::query::test
 
   TEST_CASE("Serializer - round-trips string constants with control characters")
   {
-    auto const original = std::string{"a\0\x1F\x7F", 4} + "\u0080\u009F\u00A0中";
+    auto const original = std::string{"a\0\x1F\x7F", 4} + "\u0080\u009F\u00A0中\"\\\n\t\r";
     auto const serialized = serialize(ConstantExpression{original});
-    CHECK(serialized == "\"a\\x00\\x1F\\x7F\\x80\\x9F\u00A0中\"");
+    CHECK(serialized == "\"a\\x00\\x1F\\x7F\\x80\\x9F\u00A0中"
+                        R"(\"\\\n\t\r")");
     auto const reparsed = parseOk(serialized);
 
     auto const* constant = std::get_if<ConstantExpression>(&reparsed);
@@ -124,6 +123,7 @@ namespace ao::query::test
     auto const* value = std::get_if<std::string>(constant);
     REQUIRE(value != nullptr);
     CHECK(*value == original);
+    CHECK(serialize(reparsed) == serialized);
   }
 
   TEST_CASE("Serializer - serializes unary not")

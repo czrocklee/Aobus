@@ -31,11 +31,14 @@
 
 #include <lexy/action/match.hpp>
 #include <lexy/action/parse.hpp>
+#include <lexy/action/scan.hpp>
 #include <lexy/callback/adapter.hpp>
 #include <lexy/callback/composition.hpp>
 #include <lexy/callback/container.hpp>
 #include <lexy/callback/forward.hpp>
 #include <lexy/callback/noop.hpp>
+#include <lexy/callback/string.hpp>
+#include <lexy/code_point.hpp>
 #include <lexy/dsl/ascii.hpp>
 #include <lexy/dsl/brackets.hpp>
 #include <lexy/dsl/branch.hpp>
@@ -49,6 +52,7 @@
 #include <lexy/dsl/peek.hpp>
 #include <lexy/dsl/production.hpp>
 #include <lexy/dsl/punctuator.hpp>
+#include <lexy/dsl/scan.hpp>
 #include <lexy/dsl/separator.hpp>
 #include <lexy/dsl/sequence.hpp>
 #include <lexy/encoding.hpp>
@@ -62,6 +66,7 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -303,6 +308,24 @@ namespace
 
 namespace ao::query
 {
+  std::size_t appendDecodedQuotedEscape(std::string_view source, std::string& output)
+  {
+    auto const input = lexy::string_input<lexy::utf8_char_encoding>{source};
+    auto scanner = lexy::scan(input, lexy::noop);
+    auto scalar = lexy::scan_result<lexy::code_point>{};
+    scanner.parse(scalar, detail::kStringEscapeBody);
+    auto const end = scanner.position();
+
+    if (!scalar || !std::move(scanner).finish().is_success())
+    {
+      return 0;
+    }
+
+    auto const consumed = static_cast<std::size_t>(end - source.data());
+    output += lexy::as_string<std::string, lexy::utf8_char_encoding>(scalar.value());
+    return consumed;
+  }
+
   bool matchesExpressionSyntax(std::string_view expr)
   {
     if (expr.size() > kMaximumExpressionBytes ||
