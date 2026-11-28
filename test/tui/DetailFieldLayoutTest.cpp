@@ -32,7 +32,7 @@ namespace ao::tui::test
     auto const row = rt::TrackRow{.title = "Alpha\nOmega",
                                   .artist = "Bach",
                                   .album = "Goldberg",
-                                  .tags = "fav",
+                                  .tags = {"fav"},
                                   .duration = std::chrono::seconds{299},
                                   .year = 2019,
                                   .trackNumber = 7,

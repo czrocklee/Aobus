@@ -229,7 +229,7 @@ namespace ao::rt::test
     CHECK(row.work == "Work");
     CHECK(row.movement == "Movement");
     CHECK(row.soloist == "Soloist");
-    CHECK(row.tags == "Favorite, Live");
+    CHECK(row.tags == std::vector<std::string>{"Favorite", "Live"});
     CHECK(row.duration == 245s);
     CHECK(row.year == 2026);
     CHECK(row.discNumber == 2);
@@ -512,5 +512,41 @@ namespace ao::rt::test
 
     CHECK(scope.selectionTags(std::span<TrackId const>{}).empty());
     CHECK(scope.selectionTagCounts(std::span<TrackId const>{}).empty());
+  }
+
+  TEST_CASE("LibrarySnapshot - preserves raw row tag names in stored order")
+  {
+    auto storage = MusicLibraryFixture{};
+    auto const embeddedNull = std::string{"#\"a\0b", 5};
+    auto const emptyOnly = storage.addTrack(library::test::TrackSpec{.tags = {""}});
+    auto const mixed = storage.addTrack(library::test::TrackSpec{.tags = {"Road Trip", ""}});
+    auto const untagged = storage.addTrack("Untagged");
+    auto const literal = storage.addTrack(library::test::TrackSpec{.tags = {"Jazz, Live", R"(#"")", embeddedNull}});
+    auto changes = makeStateOnlyLibraryChanges(storage.library());
+    auto commands = LibraryCommandsFixture{storage.library(), changes};
+    auto const scope = commands.library().snapshot();
+
+    auto const selected = std::array{emptyOnly, mixed};
+    CHECK(scope.selectionTags(selected) == std::vector<std::string>{""});
+    CHECK(scope.selectionTagCounts(selected) ==
+          std::vector<std::pair<std::string, std::size_t>>{{"", 2}, {"Road Trip", 1}});
+    CHECK(scope.selectionTags(std::array{emptyOnly, untagged}).empty());
+    CHECK(scope.selectionTagCounts(std::array{untagged}).empty());
+    CHECK(scope.allTagsByFrequency() ==
+          std::vector<std::pair<std::string, std::size_t>>{
+            {"", 2}, {R"(#"")", 1}, {embeddedNull, 1}, {"Jazz, Live", 1}, {"Road Trip", 1}});
+
+    auto const optEmptyRow = scope.trackRow(emptyOnly);
+    auto const optMixedRow = scope.trackRow(mixed);
+    auto const optUntaggedRow = scope.trackRow(untagged);
+    auto const optLiteralRow = scope.trackRow(literal);
+    REQUIRE(optEmptyRow);
+    REQUIRE(optMixedRow);
+    REQUIRE(optUntaggedRow);
+    REQUIRE(optLiteralRow);
+    CHECK(optEmptyRow->tags == std::vector<std::string>{""});
+    CHECK(optMixedRow->tags == std::vector<std::string>{"Road Trip", ""});
+    CHECK(optUntaggedRow->tags.empty());
+    CHECK(optLiteralRow->tags == std::vector<std::string>{"Jazz, Live", R"(#"")", embeddedNull});
   }
 } // namespace ao::rt::test

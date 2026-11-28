@@ -33,6 +33,7 @@
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/String.h>
 #include <ao/yaml/Reflect.h>
@@ -304,12 +305,12 @@ namespace ao::cli
 
       for (auto const& [name, count] : addedCounts)
       {
-        std::println(os, "added tag: {} to {} track(s)", name, count);
+        std::println(os, "added tag: {} to {} track(s)", uimodel::formatTagName(name), count);
       }
 
       for (auto const& [name, count] : removedCounts)
       {
-        std::println(os, "removed tag: {} from {} track(s)", name, count);
+        std::println(os, "removed tag: {} from {} track(s)", uimodel::formatTagName(name), count);
       }
     }
 
@@ -1161,7 +1162,9 @@ namespace ao::cli
 
       for (auto const tagId : view.tags())
       {
-        std::print(os, "{} (ID: {}) ", dictionaryText(dictionary, tagId), tagId);
+        auto const label =
+          tagId == kInvalidDictionaryId ? std::string{} : uimodel::formatTagName(dictionaryText(dictionary, tagId));
+        std::print(os, "{} (ID: {}) ", label, tagId);
       }
 
       std::println(os);

@@ -10,6 +10,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>
+#include <ao/uimodel/field/TrackRowField.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 #include <ao/utility/Path.h>
@@ -158,7 +159,7 @@ namespace ao::tui
     append(rt::TrackField::Work, row.work);
     append(rt::TrackField::Movement, row.movement);
     append(rt::TrackField::Genre, row.genre);
-    append(rt::TrackField::Tags, row.tags, Kind::Tags);
+    append(rt::TrackField::Tags, uimodel::formatTagNames(row.tags), Kind::Tags);
 
     return lines;
   }

@@ -153,6 +153,7 @@ movementTotal, tags, duration, sampleRate, uri, segment?, custom
 ```
 
 Zero/empty sentinel track values are omitted.
+A `tags` sequence containing `""` records an empty-name tag; an empty sequence records no tags. Tag names stay literal in structured output, including inventory, selection, and edit results.
 `duration` is milliseconds.
 `segment`, present only for a CUE segment, is `{ordinal, startFrame, frameCount, endFrame, startTime, endTime}`.
 `endFrame` is exclusive. The times are `m:ss.mmm` display text from the hot sample rate, floored to whole milliseconds; the frames are the exact stored range.
@@ -258,8 +259,9 @@ Pending fingerprint summary is `fingerprinted N  skipped N  failed N`.
 Targeted fingerprint verification prints the status and URI, then the stored identity when present and the observed identity.
 An actionable preview prints `confirmation: <token>`; a confirmed write appends ` (updated)` to the status line instead of emitting a token.
 
-Tag list is descending frequency then name.
-`tag show` returns the intersection across all supplied or filter-matched tracks.
+`tag list` sorts by descending frequency, then ascending name. `tag show` returns the intersection across all supplied or filter-matched tracks.
+Both include an empty-name tag when present in their results.
+Plain `tag list`, `tag show`, non-raw `track dump`, and tag-edit receipts from `tag add`, `tag remove`, and `track update` use the [shared tag display label](../../system/presentation/metadata-editing.md#tag-display), which renders the empty name as `#""`. This does not change stored names or command argument syntax.
 
 Plain `lib import` output identifies whether the operation is a preview, then prints payload version, payload mode, target scope, track/list create-update-delete counts, ignored dangling references, and invalid List filters kept, each count even when it is zero.
 

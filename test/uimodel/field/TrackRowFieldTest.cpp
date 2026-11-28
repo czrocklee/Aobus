@@ -7,11 +7,15 @@
 #include <ao/AudioCodec.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackRow.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/utility/Path.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <filesystem>
+#include <string>
+#include <string_view>
 
 namespace ao::uimodel::test
 {
@@ -36,5 +40,37 @@ namespace ao::uimodel::test
     CHECK(formatTrackRowField(catalog, row, rt::TrackField::SampleRate, TrackRowPathFormat::Native) == "96000 Hz");
     CHECK(formatTrackRowField(catalog, row, rt::TrackField::TechnicalSummary, TrackRowPathFormat::Native) ==
           "FLAC · 96 kHz · 24-bit · 800 kbps");
+  }
+
+  TEST_CASE("TagText - distinguishes the empty label from literal names with the reserved prefix")
+  {
+    CHECK(formatTagName("现场 爵士") == "现场 爵士");
+    CHECK(formatTagName("Jazz, Live") == "Jazz, Live");
+    CHECK(formatTagName("") == R"(#"")");
+    CHECK(formatTagName(R"(#"")") == R"(#"#\"\"")");
+    CHECK(formatTagName(std::string_view{"#\"a\0b", 5}) == R"(#"#\"a\x00b")");
+  }
+
+  TEST_CASE("TrackRowField - joins ordinary and escaped tag labels in input order")
+  {
+    auto const tags =
+      std::array{std::string{"Jazz, Live"}, std::string{}, std::string{R"(#"")"}, std::string{"#\"a\0b", 5}};
+
+    CHECK(formatTagNames(tags) == R"(Jazz, Live, #"", #"#\"\"", #"#\"a\x00b")");
+  }
+
+  TEST_CASE("TrackRowField - shows no tag text only when the row has no tags")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto row = rt::TrackRow{};
+
+    CHECK(formatTrackRowField(catalog, row, rt::TrackField::Tags, TrackRowPathFormat::Native).empty());
+
+    row.tags = {""};
+    CHECK(formatTrackRowField(catalog, row, rt::TrackField::Tags, TrackRowPathFormat::Native) == R"(#"")");
+
+    row.tags = {"", R"(#"")", "Jazz, Live"};
+    CHECK(formatTrackRowField(catalog, row, rt::TrackField::Tags, TrackRowPathFormat::Native) ==
+          R"(#"", #"#\"\"", Jazz, Live)");
   }
 } // namespace ao::uimodel::test

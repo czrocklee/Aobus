@@ -162,7 +162,7 @@ namespace ao::tui::test
                           .conductor = "Conductor",
                           .ensemble = "Ensemble",
                           .soloist = "Soloist",
-                          .tags = "one, two, three",
+                          .tags = {"one", "two", "three"},
                           .duration = std::chrono::seconds{299},
                           .conductorCount = 1,
                           .ensembleCount = 1,
@@ -530,7 +530,7 @@ namespace ao::tui::test
     row.title = "第一楽章 夜空の旋律 夜空の旋律 é 👩‍👩‍👧‍👦 終曲";
     row.work = "Concerto for Harpsichord and Strings in G minor";
     row.movement = "Allegro, con brio";
-    row.tags = "Final tag";
+    row.tags = {"Final tag"};
     auto const track = englishTrackListEntry(row);
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const full = renderElement(detailPane(catalog, &track, {}, 24), 24, 60);

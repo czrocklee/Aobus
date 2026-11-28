@@ -2,11 +2,21 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "CliTestSupport.h"
+#include "test/library/TrackTestSupport.h"
 #include <ao/yaml/RymlAdapter.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <initializer_list>
+#include <map>
+#include <ranges>
+#include <sstream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace ao::cli::test
 {
@@ -100,6 +110,106 @@ namespace ao::cli::test
 
     CHECK(foundFav);
     CHECK(foundLive);
+  }
+
+  TEST_CASE("CLI - empty tags have a plain label and retain their structured value")
+  {
+    auto fixture = CliFixture{};
+    auto const id = fixture.addTrack(library::test::TrackSpec{.uri = "mixed.flac", .tags = {"fav", R"(#"")"}});
+    auto const trackArg = std::to_string(id.raw());
+    auto constexpr kEmptyLabel = R"(#"")";
+    auto constexpr kLiteralLabel = R"(#"#\"\"")";
+
+    auto result = fixture.run({"tag", "add", "", trackArg});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "added tag: #\"\" to 1 track(s)"));
+
+    auto const checkShownLabels = [&](std::initializer_list<std::string_view> expected)
+    {
+      auto const show = fixture.run({"tag", "show", trackArg});
+      REQUIRE(show.status == 0);
+      auto input = std::istringstream{show.out};
+      auto heading = std::string{};
+      input >> heading;
+      REQUIRE(heading == "tags:");
+      auto const labels = std::ranges::to<std::vector>(std::views::istream<std::string>(input));
+      CHECK(std::ranges::is_permutation(labels, expected));
+    };
+    checkShownLabels({kEmptyLabel, kLiteralLabel, "fav"});
+
+    result = fixture.run({"tag", "list"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "#\"\"  1"));
+    CHECK(contains(result.out, "fav  1"));
+
+    auto const dumpedTagIds = [&]
+    {
+      auto const dump = fixture.run({"track", "dump", "--id", trackArg});
+      REQUIRE(dump.status == 0);
+      auto lines = dump.out | std::views::split('\n');
+      auto constexpr kPrefix = std::string_view{"  Tags: "};
+      auto const found =
+        std::ranges::find_if(lines, [kPrefix](auto line) { return std::string_view{line}.starts_with(kPrefix); });
+      REQUIRE(found != lines.end());
+      auto input = std::istringstream{std::string{std::string_view{*found}.substr(kPrefix.size())}};
+      auto ids = std::map<std::string, std::uint32_t>{};
+      auto label = std::string{};
+
+      while (input >> label)
+      {
+        auto marker = std::string{};
+        std::uint32_t tagId = 0;
+        char close = '\0';
+        REQUIRE(static_cast<bool>(input >> marker >> tagId >> close));
+        REQUIRE(marker == "(ID:");
+        REQUIRE(close == ')');
+        REQUIRE(tagId != 0);
+        REQUIRE(ids.emplace(label, tagId).second);
+      }
+
+      return ids;
+    };
+    auto beforeRemoval = dumpedTagIds();
+    REQUIRE(std::ranges::is_permutation(
+      beforeRemoval | std::views::keys, std::to_array<std::string_view>({kEmptyLabel, kLiteralLabel, "fav"})));
+    CHECK(beforeRemoval.at(kEmptyLabel) != beforeRemoval.at(kLiteralLabel));
+
+    result = fixture.run({"-O", "json", "tag", "show", trackArg});
+    REQUIRE(result.status == 0);
+    auto const selectionTree = parseYaml(result.out);
+    auto const tags = selectionTree.rootref()["tags"];
+    REQUIRE(tags.is_seq());
+    auto names = std::vector<std::string_view>{};
+
+    for (auto const node : tags.children())
+    {
+      auto const nameRes = yaml::scalarAs<std::string_view>(node, "tag name");
+      REQUIRE(nameRes);
+      names.push_back(*nameRes);
+    }
+
+    CHECK(std::ranges::is_permutation(names, std::to_array<std::string_view>({"", R"(#"")", "fav"})));
+
+    result = fixture.run({"-O", "yaml", "tag", "list"});
+    REQUIRE(result.status == 0);
+    auto const inventoryTree = parseYaml(result.out);
+    auto const inventory = inventoryTree.rootref()["tags"];
+    REQUIRE(inventory.is_seq());
+    REQUIRE(inventory.num_children() == 3);
+    auto const emptyNameRes = yaml::scalarAs<std::string_view>(inventory[0]["name"], "empty tag name");
+    REQUIRE(emptyNameRes);
+    CHECK(emptyNameRes->empty());
+    CHECK(yaml::scalarView(inventory[0]["count"]) == "1");
+    CHECK(yaml::scalarView(inventory[1]["name"]) == R"(#"")");
+    CHECK(yaml::scalarView(inventory[2]["name"]) == "fav");
+
+    result = fixture.run({"tag", "remove", "", trackArg});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "removed tag: #\"\" from 1 track(s)"));
+
+    checkShownLabels({kLiteralLabel, "fav"});
+    beforeRemoval.erase(kEmptyLabel);
+    CHECK(dumpedTagIds() == beforeRemoval);
   }
 
   TEST_CASE("CLI - tag mutations support dry-run reports")

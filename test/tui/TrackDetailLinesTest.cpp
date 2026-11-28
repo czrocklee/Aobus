@@ -40,7 +40,7 @@ namespace ao::tui::test
                           .work = "Piano Concerto",
                           .movement = "Adagio",
                           .soloist = "Soloist",
-                          .tags = "favourite",
+                          .tags = {"favourite"},
                           .duration = std::chrono::seconds{299},
                           .conductorCount = 1,
                           .ensembleCount = 1,

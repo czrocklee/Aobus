@@ -103,8 +103,13 @@ Its track, dictionary, list, resource, and tag queries use that same snapshot.
 The runtime retains the library wrapper rather than a native LMDB type; transaction-bound store views cannot escape through its public result types.
 
 Pure misses use the value channel selected by the method: `false`, an empty value, an invalid id, or `std::nullopt`.
-Selection-tag intersection treats a stale selected track id as contributing no tags, so the result becomes empty.
-The all-tags query returns distinct tag text and usage counts ordered by descending frequency and then ascending name.
+Tag queries return exact stored names, including the empty name; an unresolved dictionary id contributes no tag.
+`selectionTags()` returns the intersection in unspecified order. A stale selected track contributes no tags, so it makes the intersection empty.
+`selectionTagCounts()` returns each tag carried by any selected track and its count, ordered by ascending name bytes; a stale selected track does not contribute to the counts.
+`allTagsByFrequency()` returns distinct names and track counts, ordered by descending count and then ascending name bytes.
+
+`TrackRow::tags` owns the resolved names for one track in stored tag order, with no display formatting. An empty sequence means no tags; an empty string in that sequence means the track carries the empty-name tag.
+See [tag display](../presentation/metadata-editing.md#tag-display) for how surfaces render these values.
 
 Runtime construction receives only a `MusicLibrary` whose persisted dictionary, paired Track records, dictionary references, List rows, and manifest rows passed the open-time integrity gate.
 Persisted corruption safely detected during `MusicLibrary::open()` returns `CorruptData`.
@@ -210,7 +215,7 @@ Malformed selection or anchor input is a `Result` error rather than a partial mu
 ### Tag-backed membership editing
 
 Add/Remove to Playlist is available only when the parsed local expression root is exactly one positive tag variable.
-That is an operation capability derived from the AST, not a persisted List kind.
+That is an operation capability derived from the AST, not a persisted List kind. Both `#""` and `#[""]` qualify and refer to the same empty-name tag.
 Compound, negated, invalid, or non-tag expressions have computed membership and reject direct membership commands.
 
 Add validates the complete bound track selection and, for a nested List, requires every target to belong to the target List's parent source.
@@ -286,7 +291,7 @@ Exact records and identifier allocation belong to the [library database referenc
 
 ## Test map
 
-- [`LibrarySnapshotTest.cpp`](../../../test/runtime/library/LibrarySnapshotTest.cpp) proves coherent runtime values and that a snapshot caches the committed revision observed at construction.
+- [`LibrarySnapshotTest.cpp`](../../../test/runtime/library/LibrarySnapshotTest.cpp) covers coherent reads, owning raw tag names in rows and tag queries, and the snapshot's captured revision.
 - [`WriteTransactionTest.cpp`](../../../test/library/WriteTransactionTest.cpp) proves root error containment, rollback, terminal state, and writer-gate reuse.
 - [`TrackWriterTest.cpp`](../../../test/library/TrackWriterTest.cpp) and [`ListWriterTest.cpp`](../../../test/library/ListWriterTest.cpp) prove the logical port capability boundary and relationship-preserving mutations below the runtime facade.
 - `LibraryCommands*Test.cpp` under [`test/runtime/library/`](../../../test/runtime/library) proves metadata, tags, Lists, saved ordering, track creation/deletion, dictionary-neutral previews, errors, and publication boundaries.

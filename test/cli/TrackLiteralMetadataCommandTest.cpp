@@ -373,6 +373,7 @@ namespace ao::cli::test
     auto result =
       fixture.run({"track", "update", trackArg, "--add-tag", "", "--set", "empty=", "equals=a=b", "--title", "After"});
     REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "added tag: #\"\" to 1 track(s)"));
     auto tree = showLiteralTrack(fixture, trackArg);
     CHECK(literalTags(tree.rootref()) == std::vector<std::string>{""});
     REQUIRE(tree.rootref()["custom"].has_child("empty"));
@@ -380,6 +381,7 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(tree.rootref()["custom"]["equals"]) == "a=b");
     result = fixture.run({"track", "update", trackArg, "--remove-tag=", "--title", "Removed"});
     REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "removed tag: #\"\" from 1 track(s)"));
     tree = showLiteralTrack(fixture, trackArg);
     CHECK(literalTags(tree.rootref()).empty());
     result = fixture.run({"track", "update", trackArg, "--add-tag=", "--set=empty=", "--title", "Attached"});

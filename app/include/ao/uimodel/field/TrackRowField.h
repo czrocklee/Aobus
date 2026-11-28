@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace ao::i18n
@@ -25,6 +26,8 @@ namespace ao::uimodel
     Native,
     Generic,
   };
+
+  std::string formatTagNames(std::span<std::string const> tags);
 
   // Row text has no placeholder or title fallback. The caller chooses how to spell file paths.
   std::string formatTrackRowField(i18n::MessageCatalog const& textCatalog,

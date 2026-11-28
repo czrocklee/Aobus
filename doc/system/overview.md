@@ -83,7 +83,7 @@ GTK owns GLib/GTK, CSS, dialogs, portals, native layout construction, and compos
 TUI owns FTXUI input, rendering, geometry, overlays, its event-loop adapter, and composition of that same adapter on supported Linux builds without linking GTK.
 WinUI owns Windows App SDK/XAML, DispatcherQueue, pickers, WASAPI integration, and SMTC.
 AppKit owns native windows and controls, the main run loop, and Core Audio integration.
-CLI owns arguments and output around `CoreRuntime`, bypassing UIModel when no interactive projection is needed.
+CLI owns arguments and output around `CoreRuntime` without an interactive projection; see the [CLI code boundary](frontend/cli.md#code-boundary).
 
 ## Boundaries and dependency direction
 

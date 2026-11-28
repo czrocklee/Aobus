@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ao::rt
 {
@@ -37,7 +38,7 @@ namespace ao::rt
     std::string work{};
     std::string movement{};
     std::string soloist{};
-    std::string tags{};
+    std::vector<std::string> tags{};
 
     TrackFieldDuration duration{0};
     std::uint16_t conductorCount = 0;
