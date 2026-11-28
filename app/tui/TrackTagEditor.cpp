@@ -11,6 +11,7 @@
 #include "TextField.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
 
@@ -78,6 +79,11 @@ namespace ao::tui
 
     for (auto& tag : tagSuggestions)
     {
+      if (tag.empty())
+      {
+        continue;
+      }
+
       auto searchKey = tagSearchKey(tag);
       _tags.push_back(TagRow{
         .name = std::move(tag),
@@ -424,11 +430,12 @@ namespace ao::tui
     // Adding a tag every target already carries writes nothing, and neither
     // does removing one none of them carries, so the cycle visits only the
     // intents that would reach storage. A mixed selection is the one case with
-    // a real choice, and it is the one case with three stops.
+    // a real choice, and it is the one case with three stops. The stored
+    // empty tag is removal-only, even when just part of the selection has it.
     switch (auto const total = _targetCount; tag.intent)
     {
       case TagIntent::Preserve:
-        tag.intent = tag.originalCount == total ? TagIntent::RemoveFromAll : TagIntent::AddToAll;
+        tag.intent = tag.name.empty() || tag.originalCount == total ? TagIntent::RemoveFromAll : TagIntent::AddToAll;
         break;
       case TagIntent::AddToAll:
         tag.intent = tag.originalCount == 0 ? TagIntent::Preserve : TagIntent::RemoveFromAll;
@@ -518,7 +525,7 @@ namespace ao::tui
         .elementPtr = hbox({
           marker(_focusedTagRow == row),
           renderTagCheckbox(tag),
-          text(fitCellText(tag.name, tagColumns)),
+          text(fitCellText(uimodel::formatTagName(tag.name), tagColumns)),
           text(" "),
           compact ? text("") : renderTagStatus(tag, total),
         }),

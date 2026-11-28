@@ -218,6 +218,38 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("TrackPropertiesEditor - marks removal of a stored empty tag without editing its label")
+  {
+    auto editor =
+      makeEditor({TrackFixture{.title = "Tagged", .album = "Album"}, TrackFixture{.title = "Other", .album = "Album"}},
+                 {},
+                 {{"", 1}, {"Jazz", 2}});
+    selectTab(editor, TrackEditorTab::Tags);
+    CHECK(frame(editor).contains("[~] #\"\""));
+    CHECK(frame(editor).contains("[x] Jazz"));
+    CHECK_FALSE(editor.isDirty());
+
+    editor.tryHandleEvent(ftxui::Event::Return);
+    CHECK(frame(editor).contains("[ ] #\"\""));
+    CHECK(editor.patchSummary().tagRemoveCount == 1);
+    auto const patch = editor.buildPatch();
+    CHECK(patch.tagsToRemove == std::vector<std::string>{""});
+    CHECK(patch.tagsToAdd.empty());
+
+    editor.tryHandleEvent(ftxui::Event::Return);
+    CHECK(frame(editor).contains("[~] #\"\""));
+    CHECK_FALSE(editor.isDirty());
+  }
+
+  TEST_CASE("TrackPropertiesEditor - an empty suggestion is not available for creation")
+  {
+    auto editor = makeEditor({TrackFixture{.title = "Other", .album = "Album"}}, {}, {}, {""});
+    selectTab(editor, TrackEditorTab::Tags);
+    CHECK_FALSE(frame(editor).contains("#\"\""));
+    editor.tryHandleEvent(ftxui::Event::Return);
+    CHECK_FALSE(editor.isDirty());
+  }
+
   TEST_CASE("TrackPropertiesEditor - matches a decomposed tag query against the stored name")
   {
     auto editor = makeEditor({TrackFixture{.title = "So What", .album = "Kind of Blue"}}, {}, {{"Caf\u00e9", 1}});
