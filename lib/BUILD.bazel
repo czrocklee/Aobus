@@ -1,6 +1,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
-# Core library umbrella used by application composition roots.
+# Core services shared by application composition roots. Consumers of query
+# syntax depend on //lib/query explicitly, not through this umbrella.
 cc_library(
     name = "ao",
     visibility = [
@@ -13,7 +14,6 @@ cc_library(
         "//lib/library",
         "//lib/lmdb",
         "//lib/media",
-        "//lib/query",
         "//lib/utility",
     ],
 )

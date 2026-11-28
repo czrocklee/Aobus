@@ -124,6 +124,7 @@ cc_library(
     implementation_deps = [
         ":prepared_next_contract",
         ":private_headers",
+        "//lib/query",
         "//lib/utility:unicode_text",
         "@aobus_native_deps//:boost",
     ],

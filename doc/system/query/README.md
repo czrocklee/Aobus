@@ -20,20 +20,9 @@ The linked language references own exact syntax and names; the evaluation and co
 
 ## Layer boundary
 
-```text
-Interactive frontend input
-  -> UIModel authoring policy
-  -> runtime source or completion service
-  -> ao::query parser/compiler/evaluator
-  -> ao::library::TrackView
-
-CLI filter or format input ---------^
-TUI terminal-title format ----------^
-```
-
-The public `ao_query` Core library lives under `include/ao/query/` and `lib/query/`.
-It depends on Core library track and dictionary values, not on runtime, UIModel, or a frontend.
-Application composition belongs to runtime, platform-neutral quick-filter and recommendation policy belongs to UIModel, and native controls remain adapters.
+Interactive filter controls and List editors pass user input to UIModel or runtime rather than constructing or serializing predicate trees themselves.
+The CLI uses Core directly for track selection. To compile its terminal title, the TUI needs only Core’s scalar format interface.
+Core reads library track and dictionary values; it does not depend on runtime, UIModel, or a frontend.
 
 ## Shared expression core
 
@@ -62,7 +51,7 @@ Transient view filters use the same source evaluation path without creating a pe
 
 Quick Filter is UIModel authoring policy, not a dialect.
 It emits ordinary Core expression text and cannot change predicate truth through a hidden evaluator option.
-Presentation may inspect typed expression fields to recommend a view shape, but it cannot reinterpret membership.
+UIModel may inspect typed expression fields to recommend a track-list layout, but it cannot reinterpret membership.
 
 ### Completion consumers
 
@@ -75,8 +64,8 @@ The [shared track filter](../presentation/track-filter.md) composes expression c
 ### Format consumers
 
 The CLI `track show --format` command compiles an expression and emits one scalar line for each readable selected track.
-The TUI `terminalTitleFormat` preference uses the same parser and `FormatPlan`; an empty preference disables the custom title.
-The TUI evaluates the current playing track through its runtime library facade, then owns terminal-title sanitization, animation composition, and terminal escape output.
+The TUI evaluates `terminalTitleFormat` against the playing track through its runtime library snapshot. An empty setting disables the custom title.
+The TUI sanitizes the resulting text, adds any title animation, and writes the terminal escape sequence.
 Neither consumer turns a format expression into columns, grouping, sort order, or a filesystem path.
 
 ## Membership and presentation remain separate

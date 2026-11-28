@@ -1,0 +1,103 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load(":fixtures.bzl", "query_header_test_case")
+
+package(default_testonly = True)
+
+config_setting(
+    name = "negative_analysis",
+    constraint_values = ["@platforms//os:linux"],
+    values = {"allow_analysis_failures": "true"},
+)
+
+# Create real compile actions without adding an authored lint input.
+write_file(
+    name = "compile_probe_source",
+    out = "CompileProbe.cpp",
+    content = ["static_assert(true);"],
+    tags = ["manual"],
+)
+
+_SCALAR_FORMAT = "//include:scalar_format_headers"
+
+_PARSER_HEADER = "ao/query/Parser.h"
+
+_RAW_HEADERS = [
+    "ao/query/Expression.h",
+    "ao/query/FormatExpression.h",
+    _PARSER_HEADER,
+    "ao/query/Serializer.h",
+]
+
+_RAW_PATHS = ["include/" + path for path in _RAW_HEADERS]
+
+cc_library(
+    name = "query_engine",
+    srcs = [":compile_probe_source"],
+    hdrs = ["//include:" + path for path in _RAW_HEADERS],
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "public_umbrella",
+    tags = ["manual"],
+    deps = [":query_engine"],
+)
+
+cc_library(
+    name = "scalar_with_parser",
+    hdrs = ["//include:" + _PARSER_HEADER],
+    tags = ["manual"],
+    deps = [_SCALAR_FORMAT],
+)
+
+cc_library(
+    name = "private_bridge",
+    implementation_deps = [":query_engine"],
+    tags = ["manual"],
+    deps = [_SCALAR_FORMAT],
+)
+
+query_header_test_case(
+    name = "direct_private_raw_dep_test",
+    expected_paths = _RAW_PATHS,
+    implementation_deps = [":query_engine"],
+    deps = [_SCALAR_FORMAT],
+)
+
+query_header_test_case(
+    name = "umbrella_raw_reexport_test",
+    expected_paths = _RAW_PATHS,
+    deps = [
+        ":public_umbrella",
+        _SCALAR_FORMAT,
+    ],
+)
+
+query_header_test_case(
+    name = "parser_scalar_export_test",
+    expected_paths = ["include/" + _PARSER_HEADER],
+    deps = [":scalar_with_parser"],
+)
+
+query_header_test_case(
+    name = "missing_format_plan_test",
+    expected_paths = ["ao/query/FormatPlan.h"],
+)
+
+query_header_test_case(
+    name = "two_hop_private_link_test",
+    expected_link = "query_engine",
+    deps = [":private_bridge"],
+)
+
+test_suite(
+    name = "tests",
+    tests = [
+        ":direct_private_raw_dep_test",
+        ":missing_format_plan_test",
+        ":parser_scalar_export_test",
+        ":two_hop_private_link_test",
+        ":umbrella_raw_reexport_test",
+    ],
+)

@@ -83,7 +83,6 @@ objc_library(
         "//app/uimodel",
         "//include:async_headers",
         "//include:library_headers",
-        "//include:query_headers",
         "//include:utility_headers",
         "//lib/audio",
     ],

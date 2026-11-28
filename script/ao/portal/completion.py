@@ -123,7 +123,7 @@ def _selection(platform: str, request: Request, *, scoped_lint: bool = False) ->
     }
     if platform == "linux":
         required.update(linux_only)
-        suites.add("//:instrumentation_tests")
+        suites.update(("//:instrumentation_tests", "//bazel/frontend_query_tests:tests"))
         required.update(("//:native_driver_policy", "//bazel/header_share:selector_test"))
         required.update(
             "//:instrumentation_tests_" + case

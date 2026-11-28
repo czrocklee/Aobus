@@ -1,4 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("//bazel:frontend_query_headers.bzl", "frontend_query_headers")
 load("//bazel:windows_utf8_manifest.bzl", "WINDOWS_UTF8_LINKER_INPUTS", "WINDOWS_UTF8_LINKOPTS")
 
 package(default_visibility = ["//visibility:private"])
@@ -121,6 +122,24 @@ cc_library(
         "//lib/query:scalar_format",
         "@aobus_native_deps//:ftxui",
     ],
+)
+
+frontend_query_headers(
+    name = "cover_art_query_header_check",
+    testonly = True,
+    owners = [":cover_art"],
+    visibility = ["//:__pkg__"],
+)
+
+frontend_query_headers(
+    name = "query_header_check",
+    testonly = True,
+    owners = [
+        ":aobus-tui",
+        ":tui",
+    ],
+    require_format_plan = True,
+    visibility = ["//:__pkg__"],
 )
 
 cc_binary(

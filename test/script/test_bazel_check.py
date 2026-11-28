@@ -365,6 +365,12 @@ class RequiredScopeTest(unittest.TestCase):
                 # //:check_tests expands the consumer even on hosts that skip it.
                 self.assertEqual(sparse_headers in selection.optional, platform != "linux")
 
+    def test_frontend_query_suite_requires_passing_evidence_only_on_linux(self):
+        for platform in ("linux", "macos", "windows"):
+            with self.subTest(platform=platform):
+                selection = completion._selection(platform, completion.Request(native_only=True))
+                self.assertEqual("//bazel/frontend_query_tests:tests" in selection.suites, platform == "linux")
+
     def test_windows_header_interfaces_require_evidence_only_on_windows(self):
         label = "//bazel/windows_header_share:mode_interfaces_test"
         for platform in ("linux", "macos", "windows"):
