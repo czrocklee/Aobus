@@ -20,6 +20,7 @@
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -350,15 +351,16 @@ namespace ao::rt::test
     CHECK(fixture.events.empty());
   }
 
-  TEST_CASE("LibraryCommands List deletion - optional visible-tag cleanup is previewed and committed atomically")
+  TEST_CASE("LibraryCommands List deletion - cleanup previews and removes the tag by canonical identity")
   {
     auto fixture = ListMembershipFixture{};
     auto const first = fixture.addTrack("First");
     auto const second = fixture.addTrack("Second");
-    auto const listId = fixture.seedList("Road Trip", R"(#"road-trip")");
-    auto const referencingListId = fixture.seedList("Road Mix", R"(#"road-trip" or #instrumental)");
-    auto const roadTrip = std::array{std::string{"road-trip"}};
-    fixture.editTags(std::array{first, second}, roadTrip, {});
+    auto const listId = fixture.seedList("Playlist", "#\"re\u0301sume\u0301\"");
+    auto const survivingFilter = std::string{"#instrumental or #\"résume\u0301\""};
+    auto const referencingListId = fixture.seedList("Mix", survivingFilter);
+    auto const tags = std::array{std::string{"résumé"}, std::string{"Résumé"}};
+    fixture.editTags(std::array{first, second}, tags, {});
     fixture.clearEvents();
 
     auto const options = DeleteListOptions{.removeWritableTagFromTracks = true};
@@ -366,25 +368,26 @@ namespace ao::rt::test
 
     REQUIRE(previewRes);
     REQUIRE(previewRes->optTagImpact);
-    CHECK(previewRes->optTagImpact->tag == "road-trip");
+    CHECK(previewRes->optTagImpact->tag == "résumé");
     CHECK(previewRes->optTagImpact->taggedTrackCount == 2);
     CHECK(previewRes->optTagImpact->removedFromTrackCount == 2);
     REQUIRE(previewRes->optTagImpact->otherListReferences.size() == 1);
     CHECK(previewRes->optTagImpact->otherListReferences.front().listId == referencingListId);
     CHECK(fixture.hasList(listId));
-    CHECK(fixture.hasTag(first, "road-trip"));
+    CHECK(fixture.hasTag(first, "résumé"));
     CHECK(fixture.events.empty());
 
     auto const committedRes = fixture.run(fixture.commands().deleteListAsync(listId, options));
 
     REQUIRE(committedRes);
     CHECK(*committedRes == *previewRes);
-    REQUIRE(committedRes->optTagImpact);
-    CHECK(committedRes->optTagImpact->removedFromTrackCount == 2);
     CHECK_FALSE(fixture.hasList(listId));
-    CHECK(fixture.hasList(referencingListId));
-    CHECK_FALSE(fixture.hasTag(first, "road-trip"));
-    CHECK_FALSE(fixture.hasTag(second, "road-trip"));
+    auto const optSurvivor = fixture.library().snapshot().listNode(referencingListId);
+    REQUIRE(optSurvivor);
+    CHECK(optSurvivor->expression == survivingFilter);
+    CHECK_FALSE(fixture.hasTag(first, "résumé"));
+    CHECK_FALSE(fixture.hasTag(second, "résumé"));
+    CHECK(fixture.hasTag(first, "Résumé"));
     REQUIRE(fixture.events.size() == 1);
     CHECK(fixture.events.front().tracksMutated == std::vector{first, second});
     CHECK(fixture.events.front().listsDeleted == std::vector{listId});

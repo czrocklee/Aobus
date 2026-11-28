@@ -230,6 +230,7 @@ Ordinary deletion rejects a List with direct dependents and reports their identi
 
 Deletion of a directly editable single-tag List preserves ordinary track tags by default.
 The preview reports the tag, tagged-track count, and other remaining List expressions that reference it.
+Cleanup and reference warnings match tag names by NFC identity, as query evaluation does; they do not rewrite saved filter text.
 An explicit `removeWritableTagFromTracks` option removes that tag from all affected tracks in the same transaction as the single or cascade List deletion.
 
 Every deleted List id is published so shared presentation-preference lifecycle code can remove all corresponding frontend state.

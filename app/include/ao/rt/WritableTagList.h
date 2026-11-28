@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <ao/Error.h>
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,6 +21,9 @@ namespace ao::rt
    */
   std::optional<std::string> writableTagForListExpression(std::string_view expression);
 
-  /// Returns true when any tag variable in the parsed expression names @p tag.
+  /// Returns whether the parsed expression references the tag by NFC identity.
   bool hasListExpressionTagReference(std::string_view expression, std::string_view tag);
+
+  /// For a mutation scanning multiple expressions: reuse the NFC tag and propagate normalization failures.
+  Result<bool> checkNormalizedListTagReference(std::string_view expression, std::string_view normalizedTag);
 } // namespace ao::rt

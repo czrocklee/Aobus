@@ -38,10 +38,27 @@ namespace ao::rt::test
   TEST_CASE("WritableTagList - finds tag references anywhere in a valid expression")
   {
     CHECK(hasListExpressionTagReference(R"(#"road-trip")", "road-trip"));
+    CHECK(hasListExpressionTagReference(R"(#"café")", "cafe\u0301"));
     CHECK(hasListExpressionTagReference(R"((#rock or #jazz) and not #blocked)", "rock"));
     CHECK(hasListExpressionTagReference(R"((#rock or #jazz) and not #blocked)", "jazz"));
     CHECK(hasListExpressionTagReference(R"((#rock or #jazz) and not #blocked)", "blocked"));
     CHECK_FALSE(hasListExpressionTagReference(R"((#rock or #jazz) and not #blocked)", "ambient"));
     CHECK_FALSE(hasListExpressionTagReference("(", "rock"));
+  }
+
+  TEST_CASE("WritableTagList - mutation reference checks compare NFC tags case-sensitively")
+  {
+    auto const expression = serializeTagExpression("cafe\u0301");
+    auto const matchRes = checkNormalizedListTagReference(expression, "café");
+    REQUIRE(matchRes);
+    CHECK(*matchRes);
+    auto const caseRes = checkNormalizedListTagReference(expression, "Café");
+    REQUIRE(caseRes);
+    CHECK_FALSE(*caseRes);
+
+    // An unparseable stored expression is not a reference or a normalization failure.
+    auto const invalidRes = checkNormalizedListTagReference("(", "café");
+    REQUIRE(invalidRes);
+    CHECK_FALSE(*invalidRes);
   }
 } // namespace ao::rt::test
