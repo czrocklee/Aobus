@@ -169,6 +169,25 @@ namespace ao::query::detail::test
                 });
   }
 
+  TEST_CASE("CompletionTokenizer - preserves Boolean keyword boundaries and UTF-8 byte offsets")
+  {
+    auto const text = std::string_view{R"("é"+TRUE_9+FALSE0+TrUe+FALSE)"};
+    REQUIRE(matchesExpressionSyntax(text));
+
+    checkTokens(text,
+                {
+                  {CompletionTokenKind::StringLiteral, 0, 4, R"("é")"},
+                  {CompletionTokenKind::AddOperator, 4, 5, "+"},
+                  {CompletionTokenKind::Bareword, 5, 11, "TRUE_9"},
+                  {CompletionTokenKind::AddOperator, 11, 12, "+"},
+                  {CompletionTokenKind::Bareword, 12, 18, "FALSE0"},
+                  {CompletionTokenKind::AddOperator, 18, 19, "+"},
+                  {CompletionTokenKind::BooleanLiteral, 19, 23, "TrUe"},
+                  {CompletionTokenKind::AddOperator, 23, 24, "+"},
+                  {CompletionTokenKind::BooleanLiteral, 24, 29, "FALSE"},
+                });
+  }
+
   TEST_CASE("CompletionTokenizer - matches parser keyword casing")
   {
     auto const text = std::string{R"(NoT ($artist IN ["Miles"]) AND ($year = TRUE) Or ($year = FaLsE))"};

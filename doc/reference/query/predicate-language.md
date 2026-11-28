@@ -106,13 +106,9 @@ double-quoted-char  ::= any non-control Unicode character except '"' and "\\"
 
 ASCII whitespace may occur between tokens.
 Keyword operators and Boolean literals are case-insensitive.
-Keyword operators require the full bare-identifier boundary: a following ASCII letter, digit, or underscore prevents a keyword match.
+Keyword operators and Boolean literals require the full bare-identifier boundary: a following ASCII letter, digit, or underscore prevents a keyword match.
 Consequently, every casing of `and`, `or`, `not`, and `in` is reserved as a bare string and must be quoted when used as data.
-
-**Known limitation:** Boolean literals are intended to use the same boundary, but the lexer checks only for a following ASCII letter.
-A digit or underscore does not prevent a Boolean match, so the shared parser can split a bare word such as `TRUE_9` into a Boolean and a second constant instead of treating it as one identifier.
-In a format expression this can produce `true_9` rather than `TRUE_9`.
-Quote the entire word when it is intended as text.
+`TRUE_9` and `FALSE0` are text constants. Quote a standalone Boolean keyword, as in `$title = "TRUE"`, to match it as text.
 
 ### Operator precedence
 

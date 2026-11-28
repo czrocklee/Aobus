@@ -188,6 +188,12 @@ namespace ao::query::test
     auto fixture = TrackFixture{formatTrackSpec()};
 
     CHECK(evaluate(R"(TRUE + " " + False)", fixture) == "true false");
+    CHECK(evaluate("TRUE_9", fixture) == "TRUE_9");
+    CHECK(evaluate("FALSE0", fixture) == "FALSE0");
+    CHECK(evaluate(R"("TRUE_9")", fixture) == "TRUE_9");
+    CHECK(evaluate(R"("FALSE0")", fixture) == "FALSE0");
+    CHECK_FALSE(::ao::query::parse("TRUE0.5m").has_value());
+    CHECK(evaluate("TRUE + 0.5m", fixture) == "true0.5m");
     CHECK(evaluate(R"('AND' + " " + "Or")", fixture) == "AND Or");
     CHECK_FALSE(::ao::query::parse("AND").has_value());
   }

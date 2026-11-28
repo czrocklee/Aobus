@@ -171,7 +171,7 @@ namespace ao::query::detail
 
   struct BooleanConstant : lexy::token_production
   {
-    static constexpr auto rule = dsl::symbol<kBoolTable>(dsl::identifier(dsl::ascii::alpha));
+    static constexpr auto rule = dsl::symbol<kBoolTable>(decltype(kBarewordIdentifier)::pattern());
     static constexpr auto value = lexy::forward<bool>;
   };
 
