@@ -249,7 +249,7 @@ Resource or now-playing replacement rejects stale completion through the current
 
 The runtime byte cache completes the flight with uncached empty bytes on reader absence or a returned error, so the same key can be retried.
 It does the same after issuing one warning per flight for an exception from invoking or awaiting the reader, regardless of the number of waiters.
-Cancellation, including Boost.Asio `operation_aborted`, leaves the flight for teardown without notifying waiters or issuing that warning.
+The [byte reader](../../../app/include/ao/rt/resource/ResourceByteMemoryCache.h) reserves cancellation for a stopped token: the cache leaves a cancelled flight for teardown without notifying waiters or issuing that warning. This also applies to Boost.Asio `operation_aborted`.
 `std::bad_alloc` reaches the runtime's fatal boundary without issuing the warning or notifying waiters.
 The reader's recovery does not cover the callback-executor hop, cache mutation, or waiter callbacks. On an asynchronous miss, if a waiter throws, the coalescer continues notifying the other active waiters and then rethrows the first exception. The runtime task boundary consumes cancellation and treats any other escape as fatal. On a cache hit, the callback runs synchronously and any exception it throws propagates to the requesting caller.
 Decode or file-export failure degrades to no image/URL and logs where the adapter owns diagnostics.

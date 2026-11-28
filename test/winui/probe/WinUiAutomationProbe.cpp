@@ -87,6 +87,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Data.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
@@ -111,6 +112,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <stop_token>
 #include <string>
 #include <string_view>
@@ -164,6 +166,10 @@ namespace
   constexpr std::uint32_t kBulkTrackCount = 24;
   constexpr auto kComposerFilter = R"($composer = "Bach")";
   constexpr auto kAlphaFilter = R"($title = "Audit Alpha")";
+  constexpr auto kBetaFilter = R"($title = "Audit Beta")";
+  constexpr auto kTrueQuickFilter =
+    R"(($title ~ "true" or $artist ~ "true" or $album ~ "true" or $albumArtist ~ "true" or )"
+    R"($genre ~ "true" or $composer ~ "true" or $work ~ "true" or #true))";
   constexpr auto kExpectedMissing = kProbeTrackCount - 1; // Only the rescan target has a physical file.
   constexpr std::size_t kRescanTrackIndex = 2;            // Neither named Bach landmark.
   constexpr std::size_t kUntitledTrackIndex = 4;
@@ -919,28 +925,32 @@ namespace
       }
     }
 
+    bool tryStep(Step next)
+    {
+      try
+      {
+        (this->*next)();
+        return true;
+      }
+      catch (winrt::hresult_error const& error)
+      {
+        fail(winrt::to_string(error.message()));
+      }
+      catch (std::exception const& error)
+      {
+        fail(error.what());
+      }
+
+      return false;
+    }
+
     void enqueue(Step next)
     {
       if (!_window.DispatcherQueue().TryEnqueue(
             [this, next]
             {
-              if (_finished)
+              if (!_finished && !tryStep(next))
               {
-                return;
-              }
-
-              try
-              {
-                (this->*next)();
-              }
-              catch (winrt::hresult_error const& error)
-              {
-                fail(winrt::to_string(error.message()));
-                finish();
-              }
-              catch (std::exception const& error)
-              {
-                fail(error.what());
                 finish();
               }
             }))
@@ -1983,6 +1993,246 @@ namespace
             "retired SMTC controls must not react to later selection changes");
     }
 
+    enum class RetypeWitness : std::uint8_t
+    {
+      WritingIntermediate,
+      Pending,
+      Final,
+      IntermediateDelivered,
+    };
+
+    static void requireQuickFilter(bool const condition, std::string_view const message)
+    {
+      if (!condition)
+      {
+        throw std::runtime_error{std::string{message}};
+      }
+    }
+
+    void startQuickFilterHydration()
+    {
+      _stage = "Quick Filter: load shipping editor";
+      auto const scope = findVisualById<Grid>(_root, L"modern-quick-filter");
+      auto const box =
+        scope ? findVisualIf<Controls::AutoSuggestBox>(scope, [](auto const&) { return true; }) : nullptr;
+      auto const editor = box ? findVisualIf<Controls::TextBox>(box, [](auto const&) { return true; }) : nullptr;
+
+      if (!editor || !editor.IsLoaded() || !box.IsLoaded() || !box.IsEnabled() ||
+          box.Text() != winrt::to_hstring(kAlphaFilter) || editor.Text() != box.Text())
+      {
+        afterFrame(&WinUiAutomationProbe::startQuickFilterHydration);
+        return;
+      }
+
+      _quickFilterBox = box;
+      _quickFilterEditor = editor;
+      auto& runtime = _sessionPtr->runtime();
+      requireQuickFilter(activeState().id == _modernFilteredViewId &&
+                           runtime.views().trackListState(_allTracksViewId).filterExpression.empty(),
+                         "expected filtered Bach and an inactive, unfiltered All Tracks");
+      // Install the expression in the inactive view so focusing it hydrates the box without a user edit.
+      requireQuickFilter(
+        runtime.views().setFilter(_allTracksViewId, "true") && runtime.workspace().focusView(_allTracksViewId),
+        "could not install and focus the external literal filter");
+      afterFrame(&WinUiAutomationProbe::beginQuickFilterDraft);
+    }
+
+    bool hasQuickFilterText(std::string_view const value) const
+    {
+      auto const text = winrt::to_hstring(value);
+      return _quickFilterBox.Text() == text && _quickFilterEditor.Text() == text;
+    }
+
+    void requireQuickFilterViews(std::string_view const filter, std::size_t const count)
+    {
+      auto& views = _sessionPtr->runtime().views();
+      auto const a = activeState();
+      auto const b = views.trackListState(_modernFilteredViewId);
+      auto const aProjectionRes = views.findTrackListProjection(a.id);
+      auto const bProjectionRes = views.findTrackListProjection(b.id);
+      auto const alpha = _seed.summaryTracks.front();
+      auto const beta = _seed.summaryTracks.at(1);
+      requireQuickFilter(
+        a.id == _allTracksViewId && a.filterExpression == filter && !a.optFilterError && aProjectionRes &&
+          (*aProjectionRes)->size() == count &&
+          (count == 0 || ((*aProjectionRes)->indexOf(alpha) && (*aProjectionRes)->indexOf(beta))) &&
+          b.filterExpression == kAlphaFilter && !b.optFilterError && bProjectionRes && (*bProjectionRes)->size() == 1 &&
+          (*bProjectionRes)->indexOf(alpha),
+        std::format("expected A='{}', B='{}' with fixture rows and no filter errors; stored A='{}', B='{}'",
+                    filter,
+                    kAlphaFilter,
+                    a.filterExpression,
+                    b.filterExpression));
+    }
+
+    Controls::TextBox focusQuickFilterEditor(std::wstring_view const differentText) const
+    {
+      auto const editor = _quickFilterEditor;
+      requireQuickFilter(
+        editor.Text() != differentText && editor.Focus(FocusState::Keyboard) &&
+          Input::FocusManager::GetFocusedElement(_quickFilterBox.XamlRoot()).try_as<Controls::TextBox>() == editor,
+        "the loaded Quick Filter editor must accept focus and different text");
+      return editor;
+    }
+
+    void editQuickFilter(std::string_view const value, Step next)
+    {
+      auto const text = winrt::to_hstring(value);
+      auto const editor = focusQuickFilterEditor(text);
+
+      _quickFilterChanged =
+        _quickFilterBox.TextChanged(winrt::auto_revoke,
+                                    [this, text, next](Controls::AutoSuggestBox const& sender,
+                                                       Controls::AutoSuggestBoxTextChangedEventArgs const& args)
+                                    {
+                                      if (!_finished && sender.Text() == text &&
+                                          args.Reason() == Controls::AutoSuggestionBoxTextChangeReason::UserInput)
+                                      {
+                                        _quickFilterChanged.revoke();
+                                        // A slow frame could let the real debounce timer commit before focus changes.
+                                        if (!tryStep(next))
+                                        {
+                                          afterFrame(&WinUiAutomationProbe::finish);
+                                        }
+                                      }
+                                    });
+      // Edit the template TextBox and wait for the matching UserInput event.
+      editor.Text(text);
+      editor.Select(static_cast<std::int32_t>(text.size()), 0);
+    }
+
+    void beginQuickFilterDraft()
+    {
+      if (!hasQuickFilterText("true"))
+      {
+        afterFrame(&WinUiAutomationProbe::beginQuickFilterDraft);
+        return;
+      }
+
+      requireQuickFilterViews("true", kProbeTrackCount);
+      _stage = "Quick Filter: abandon a native draft on A-to-B-to-A";
+      editQuickFilter(kBetaFilter, &WinUiAutomationProbe::roundTripQuickFilterDraft);
+    }
+
+    void roundTripQuickFilterDraft()
+    {
+      auto& workspace = _sessionPtr->runtime().workspace();
+      auto const a = activeState();
+
+      // Queue both focus changes in one turn while the genuine edit is still only a draft.
+      requireQuickFilter(a.id == _allTracksViewId && a.filterExpression == "true" && hasQuickFilterText(kBetaFilter) &&
+                           workspace.focusView(_modernFilteredViewId) &&
+                           workspace.snapshot().activeViewId == _modernFilteredViewId &&
+                           workspace.focusView(_allTracksViewId),
+                         std::format("could not round-trip an uncommitted draft; stored A='{}'", a.filterExpression));
+      afterFrame(&WinUiAutomationProbe::observeQuickFilterHydration);
+    }
+
+    void observeQuickFilterHydration()
+    {
+      requireQuickFilterViews("true", kProbeTrackCount);
+      auto const now = std::chrono::steady_clock::now();
+
+      // Start the quiet window after the focus notices restore the literal, not when they are queued.
+      if (!_optQuickFilterDeadline && hasQuickFilterText("true"))
+      {
+        _optQuickFilterDeadline = now + std::chrono::seconds{1};
+      }
+
+      if (!_optQuickFilterDeadline || now < *_optQuickFilterDeadline)
+      {
+        afterFrame(&WinUiAutomationProbe::observeQuickFilterHydration);
+        return;
+      }
+
+      requireQuickFilter(hasQuickFilterText("true"), "the abandoned draft replaced the hydrated editor text");
+      _stage = "Quick Filter: retype the hydrated literal in one turn";
+      auto const editor = focusQuickFilterEditor(L"tru");
+      _quickFilterChanged = _quickFilterBox.TextChanged(
+        winrt::auto_revoke,
+        [this](Controls::AutoSuggestBox const& sender, Controls::AutoSuggestBoxTextChangedEventArgs const& args)
+        {
+          if (_finished || args.Reason() != Controls::AutoSuggestionBoxTextChangeReason::UserInput)
+          {
+            return;
+          }
+
+          if (_retypeWitness == RetypeWitness::WritingIntermediate || sender.Text() != L"true")
+          {
+            _retypeWitness = RetypeWitness::IntermediateDelivered;
+          }
+          else if (_retypeWitness != RetypeWitness::IntermediateDelivered && args.CheckCurrent())
+          {
+            _retypeWitness = RetypeWitness::Final;
+          }
+        });
+      // Don't yield between writes: the outer box must not see two ordinary edits.
+      auto const literal = winrt::hstring{L"true"};
+      editor.Text(L"tru");
+      requireQuickFilter(editor.Text() == L"tru", "the template editor did not accept the intermediate value");
+      requireQuickFilter(_retypeWitness == RetypeWitness::WritingIntermediate,
+                         "the outer Quick Filter delivered UserInput before the final write");
+      _retypeWitness = RetypeWitness::Pending;
+      editor.Text(literal);
+      requireQuickFilter(editor.Text() == literal, "the template editor did not accept the final value");
+      editor.Select(static_cast<std::int32_t>(literal.size()), 0);
+      _optQuickFilterDeadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+      afterFrame(&WinUiAutomationProbe::verifyQuickFilterRetype);
+    }
+
+    void verifyQuickFilterRetype()
+    {
+      requireQuickFilter(_retypeWitness != RetypeWitness::IntermediateDelivered,
+                         "the outer Quick Filter delivered intermediate UserInput; the edit did not coalesce");
+
+      if (auto const a = activeState(); _retypeWitness == RetypeWitness::Pending || a.filterExpression == "true")
+      {
+        requireQuickFilter(
+          std::chrono::steady_clock::now() < *_optQuickFilterDeadline,
+          std::format("{}; stored A='{}'",
+                      _retypeWitness == RetypeWitness::Pending ? "no current UserInput for retyped true"
+                                                               : "retyped true did not commit",
+                      a.filterExpression));
+        afterFrame(&WinUiAutomationProbe::verifyQuickFilterRetype);
+        return;
+      }
+
+      requireQuickFilterViews(kTrueQuickFilter, 0);
+      requireQuickFilter(hasQuickFilterText("true"), "the native editor did not retain the raw search term");
+      _quickFilterChanged.revoke();
+      _stage = "Quick Filter: accept a subsequent native edit";
+      editQuickFilter(kComposerFilter, &WinUiAutomationProbe::finishQuickFilterHydration);
+    }
+
+    void finishQuickFilterHydration()
+    {
+      if (auto const a = activeState(); a.id == _allTracksViewId && a.filterExpression == kTrueQuickFilter)
+      {
+        afterFrame(&WinUiAutomationProbe::finishQuickFilterHydration);
+        return;
+      }
+
+      requireQuickFilterViews(kComposerFilter, 2);
+      auto& runtime = _sessionPtr->runtime();
+      requireQuickFilter(
+        runtime.views().setFilter(_allTracksViewId, {}) && runtime.workspace().focusView(_modernFilteredViewId),
+        "could not clear the All Tracks filter and return to Bach");
+      afterFrame(&WinUiAutomationProbe::resumeAfterQuickFilterHydration);
+    }
+
+    void resumeAfterQuickFilterHydration()
+    {
+      if (!hasQuickFilterText(kAlphaFilter))
+      {
+        afterFrame(&WinUiAutomationProbe::resumeAfterQuickFilterHydration);
+        return;
+      }
+
+      _quickFilterEditor = nullptr;
+      _quickFilterBox = nullptr;
+      selectSidebarList(L"All Tracks", &WinUiAutomationProbe::groupModern);
+    }
+
     void modern()
     {
       auditShell("Modern restored tracks");
@@ -2680,12 +2930,15 @@ namespace
       check(state.id == _modernFilteredViewId && state.listId == _seed.composerListId &&
               state.filterExpression == kAlphaFilter && !state.optFilterError && state.presentation == _sortedSpec,
             "Modern sidebar rebuild did not keep the filtered Bach view and its exact presentation");
-      selectSidebarList(L"All Tracks", &WinUiAutomationProbe::groupModern);
+      afterFrame(&WinUiAutomationProbe::startQuickFilterHydration);
     }
 
     void groupModern()
     {
-      check(activeState().listId == ao::rt::kAllTracksListId, "did not return to All Tracks for the grouped audit");
+      auto const state = activeState();
+      check(state.id == _allTracksViewId && state.listId == ao::rt::kAllTracksListId &&
+              state.filterExpression.empty() && state.selection == std::vector{_seed.summaryTracks.back()},
+            "the grouped audit must resume on the original unfiltered All Tracks view with its selection");
       auto presentationRes = _sessionPtr->runtime().workspace().setActivePresentation(ao::rt::BuiltinPreset::Albums);
       check(static_cast<bool>(presentationRes), "could not select the real album-grouped presentation");
 
@@ -3441,6 +3694,9 @@ namespace
       _closed.revoke();
       _listPreviewClosed.revoke();
       revokeListPreviewObserver();
+      _quickFilterChanged.revoke();
+      _quickFilterEditor = nullptr;
+      _quickFilterBox = nullptr;
 
       if (_timeout)
       {
@@ -3520,6 +3776,11 @@ namespace
     std::size_t _sizingMessages = 0;
     ao::utility::ScopedRegistration _windowSizing;
     Grid _root{nullptr};
+    Controls::AutoSuggestBox _quickFilterBox{nullptr};
+    Controls::TextBox _quickFilterEditor{nullptr};
+    Controls::AutoSuggestBox::TextChanged_revoker _quickFilterChanged{};
+    std::optional<std::chrono::steady_clock::time_point> _optQuickFilterDeadline;
+    RetypeWitness _retypeWitness = RetypeWitness::WritingIntermediate;
     Controls::TextBox _previewFilter{nullptr};
     Controls::TextBlock _previewStatus{nullptr};
     Button _previewCreate{nullptr};

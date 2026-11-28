@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <expected>
@@ -851,6 +852,12 @@ namespace ao::rt
   {
     _implPtr->ensureOnExecutor();
     return _implPtr->currentSnapshot;
+  }
+
+  std::uint64_t WorkspaceService::focusGeneration() const
+  {
+    _implPtr->ensureOnExecutor();
+    return _implPtr->currentSnapshot.focusGeneration;
   }
 
   Result<> WorkspaceService::focusView(ViewId const viewId)

@@ -397,7 +397,7 @@ namespace ao::gtk::layout::editor::test
     dialog.close();
   }
 
-  TEST_CASE("LayoutEditorDialog - terminal responses retire a pending property preview")
+  TEST_CASE("LayoutEditorDialog - hiding the editor retires a pending property preview")
   {
     auto fixture = DialogSessionFixture{};
     auto manualScheduler = sigc::signal<bool()>{};
@@ -434,10 +434,17 @@ namespace ao::gtk::layout::editor::test
     REQUIRE(previewCount == 0);
     dialog.present();
     REQUIRE(ao::gtk::test::tryPumpGtkEventsUntil([&] { return dialog.get_mapped(); }));
+    REQUIRE_FALSE(manualScheduler.empty());
 
     SECTION("Cancel response")
     {
       dialog.response(Gtk::ResponseType::CANCEL);
+      CHECK(saveCount == 0);
+    }
+
+    SECTION("hide without a response")
+    {
+      dialog.hide();
       CHECK(saveCount == 0);
     }
 

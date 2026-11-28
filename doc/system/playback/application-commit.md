@@ -256,6 +256,8 @@ being relabeled as route activation and prevents the retired previous track
 from remaining the semantic current subject.
 
 Unprepared Next and Previous retain their synchronous navigation start path.
+When natural advance or decode recovery reaches synchronous staging, Player cancels any pending explicit start and succession releases its candidate cursor without waiting for the worker, even if staging fails.
+A failed track lookup in the transport does not itself cancel the pending start. If automatic succession runs out of candidates or reaches its failure limit, it stops playback and cancels the pending start.
 
 Natural advance remains driven by accepted Engine/Player evidence.
 When failure recovery or natural advance runs outside a service commit, its

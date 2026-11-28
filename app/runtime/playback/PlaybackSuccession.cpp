@@ -1190,6 +1190,8 @@ namespace ao::rt
 
           return PlaybackFailureDisposition::Unhandled;
         });
+      synchronousStartStagingSubscription =
+        transport.onSynchronousStartStaging([this] { optPendingViewStart.reset(); });
       idleSubscription = transport.onIdle(
         [this](std::optional<PlaybackTransport::EmptyPlayback> const& optEmpty)
         {
@@ -1260,6 +1262,7 @@ namespace ao::rt
       cancelPendingLookahead();
 
       transport.unbindPlaybackFailureRecovery();
+      synchronousStartStagingSubscription.reset();
       idleSubscription.reset();
       nowPlayingSubscription.reset();
       outputSubscription.reset();
@@ -1302,6 +1305,7 @@ namespace ao::rt
     async::Signal<PlaybackSuccession::RepeatModeChanged const&> repeatModeChangedSignal;
     async::Signal<> restorableStateChangedSignal;
     PlaybackRestartDeadline restartDeadline;
+    async::Subscription synchronousStartStagingSubscription;
     async::Subscription idleSubscription;
     async::Subscription nowPlayingSubscription;
     async::Subscription outputSubscription;

@@ -10,21 +10,28 @@
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/RenderTarget.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewState.h>
+#include <ao/rt/source/TrackSourceCache.h>
+#include <ao/rt/source/TrackSourceDelta.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <utility>
 #include <variant>
 
 namespace ao::rt::test
@@ -34,6 +41,29 @@ namespace ao::rt::test
   using playback_succession::PlaybackSuccessionTransportFixtureConfig;
   using playback_succession::playFromViewAndWait;
   using playback_succession::PreparationReleaseGuard;
+
+  namespace
+  {
+    auto startBlockedThirdTrackFromFilteredView(PlaybackSuccessionTransportFixture& fixture,
+                                                audio::test::BlockingPreparationGate& gate)
+    {
+      auto const filter = std::string{"$title = \"Third\""};
+      REQUIRE(fixture.views.setFilter(fixture.viewId, filter));
+      // Only the source owns this callback; its subscription observes destruction without retaining a lease.
+      auto const leaseRes =
+        fixture.sources.acquire(SourceSpec{.baseListId = fixture.listId, .filterExpression = filter});
+      REQUIRE(leaseRes);
+      auto tokenPtr = std::make_shared<int>(0);
+      auto const weakTokenPtr = std::weak_ptr<int>{tokenPtr};
+      auto subscription = (*leaseRes)->subscribe([tokenPtr = std::move(tokenPtr)](TrackSourceDelta const&) noexcept {});
+
+      REQUIRE(fixture.successionPtr->playFromView(fixture.viewId, fixture.thirdTrackId));
+      REQUIRE(gate.tryWaitForEntry());
+      REQUIRE(fixture.views.setFilter(fixture.viewId, ""));
+      fixture.transport.executor.drain();
+      return std::pair{std::move(subscription), weakTokenPtr};
+    }
+  } // namespace
 
   TEST_CASE("PlaybackSuccession - strict launch commits only a validated captured spec")
   {
@@ -242,6 +272,127 @@ namespace ao::rt::test
     CHECK(gatePtr->createdPtr->load(std::memory_order_relaxed) > 0);
     CHECK(gatePtr->destroyedPtr->load(std::memory_order_relaxed) ==
           gatePtr->createdPtr->load(std::memory_order_relaxed));
+  }
+
+  TEST_CASE("PlaybackSuccession - automatic advance releases a superseded explicit start's source", "[concurrency]")
+  {
+    auto const decodeFailure = GENERATE(false, true);
+    CAPTURE(decodeFailure);
+    auto startGatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto failureGate = audio::test::StagedFailureGate{};
+    auto config = PlaybackSuccessionTransportFixtureConfig{
+      .blockingGatePtr = startGatePtr,
+      .blockedFileName = "transport-playable-2.flac",
+    };
+
+    if (decodeFailure)
+    {
+      config.stagedFailureFileNames = {"transport-playable-0.flac"};
+      config.stagedFailureGate = &failureGate;
+    }
+
+    auto fixture = PlaybackSuccessionTransportFixture{std::move(config)};
+    auto releaseStart = PreparationReleaseGuard{startGatePtr};
+    auto releaseFailure = audio::test::StagedFailureReleaseGuard{failureGate};
+    fixture.buildThreeTrackManualView();
+    auto& succession = *fixture.successionPtr;
+    auto& transport = fixture.transport.playbackTransport;
+    auto& executor = fixture.transport.executor;
+
+    // Keep the explicit candidate out of the active sequence, including the winner's lookahead.
+    REQUIRE(fixture.views.setFilter(fixture.viewId, "$title != \"Third\""));
+    REQUIRE(fixture.playAndWait(fixture.firstTrackId));
+    executor.drain();
+    REQUIRE(transport.clearPreparedNext());
+
+    bool explicitStartSettled = false;
+    auto const settlementSubscription =
+      succession.onExplicitStartSettled([&] noexcept { explicitStartSettled = true; });
+    auto const [sourceSubscription, weakSourceTokenPtr] =
+      startBlockedThirdTrackFromFilteredView(fixture, *startGatePtr);
+    REQUIRE_FALSE(weakSourceTokenPtr.expired());
+    REQUIRE(succession.state().currentTrackId == fixture.firstTrackId);
+
+    if (decodeFailure)
+    {
+      REQUIRE(failureGate.tryWaitForRead());
+      releaseFailure.release();
+    }
+    else
+    {
+      auto* const renderTarget = fixture.transport.renderTarget;
+      REQUIRE(renderTarget != nullptr);
+      auto output = std::array<std::byte, 4096>{};
+      REQUIRE(executor.tryDrainUntil([&] { return renderTarget->renderPcm(output).drained; }));
+      renderTarget->handleDrainComplete();
+    }
+
+    REQUIRE(executor.tryDrainUntil([&] { return succession.state().currentTrackId == fixture.secondTrackId; }));
+    CHECK(weakSourceTokenPtr.expired());
+
+    releaseStart.release();
+    fixture.settleLookaheadPreparation();
+
+    CHECK_FALSE(explicitStartSettled);
+    CHECK(succession.state().currentTrackId == fixture.secondTrackId);
+    CHECK(transport.state().nowPlaying.trackId == fixture.secondTrackId);
+    CHECK(transport.state().transport == audio::Transport::Playing);
+  }
+
+  TEST_CASE("PlaybackSuccession - rejected synchronous staging releases the pending start's source", "[concurrency]")
+  {
+    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
+      .blockingGatePtr = gatePtr,
+      .blockedFileName = "transport-playable-2.flac",
+      .failBlockedPreparation = true,
+    }};
+    auto releaseGuard = PreparationReleaseGuard{gatePtr};
+    fixture.buildThreeTrackManualView();
+    auto const [sourceSubscription, weakSourceTokenPtr] = startBlockedThirdTrackFromFilteredView(fixture, *gatePtr);
+    REQUIRE_FALSE(weakSourceTokenPtr.expired());
+
+    auto& transport = fixture.transport.playbackTransport;
+    auto const missingRes = transport.playTrack(TrackId{99999}, fixture.listId);
+    REQUIRE_FALSE(missingRes);
+    CHECK(missingRes.error().code == Error::Code::NotFound);
+    CHECK_FALSE(weakSourceTokenPtr.expired());
+
+    // A second open passes the one-shot gate and fails staging while the original worker is still blocked.
+    auto const rejectedRes = transport.playTrack(fixture.thirdTrackId, fixture.listId);
+    REQUIRE_FALSE(rejectedRes);
+    CHECK(rejectedRes.error().code == Error::Code::IoError);
+    CHECK(weakSourceTokenPtr.expired());
+  }
+
+  TEST_CASE("PlaybackSuccession - failed track lookup lets the pending explicit start finish", "[concurrency]")
+  {
+    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
+      .blockingGatePtr = gatePtr,
+      .blockedFileName = "transport-playable-2.flac",
+    }};
+    auto releaseGuard = PreparationReleaseGuard{gatePtr};
+    fixture.buildThreeTrackManualView();
+    auto& succession = *fixture.successionPtr;
+    auto& transport = fixture.transport.playbackTransport;
+    std::uint32_t settlementCount = 0;
+    auto const settlementSubscription = succession.onExplicitStartSettled([&] noexcept { ++settlementCount; });
+    REQUIRE(succession.playFromView(fixture.viewId, fixture.thirdTrackId));
+    REQUIRE(gatePtr->tryWaitForEntry());
+
+    auto const missingRes = transport.playTrack(TrackId{99999}, fixture.listId);
+    REQUIRE_FALSE(missingRes);
+    CHECK(missingRes.error().code == Error::Code::NotFound);
+
+    releaseGuard.release();
+    // Fence both preparation hops before counting settlements, even if cancellation suppressed completion.
+    fixture.settleLookaheadPreparation();
+
+    CHECK(settlementCount == 1);
+    CHECK(succession.state().currentTrackId == fixture.thirdTrackId);
+    CHECK(transport.state().nowPlaying.trackId == fixture.thirdTrackId);
+    CHECK(transport.state().transport == audio::Transport::Playing);
   }
 
   TEST_CASE("PlaybackSuccession - final seek silently cancels blocked pending start", "[concurrency]")

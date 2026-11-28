@@ -49,6 +49,8 @@ namespace ao::rt
   {
   public:
     using OnReady = compat::MoveOnlyFunction<void(ResourceBytes)>;
+
+    /// A reader may signal cancellation only after a stop is requested on the supplied token.
     using ReadBytes =
       std::function<async::Task<Result<std::optional<std::vector<std::byte>>>>(ResourceId, std::stop_token)>;
     using Request = utility::ScopedRegistration;

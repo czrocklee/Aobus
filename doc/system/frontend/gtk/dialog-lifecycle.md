@@ -101,6 +101,9 @@ The layout editor uses:
 - `Save` to request persistence, close only after that workflow succeeds, and then restore the persisted application theme;
 - `Cancel` to abandon the draft and restore the theme active when the editor opened.
 
+Canvas position edits update the draft immediately, so Save need not wait for the preview. The editor coalesces position changes into one idle preview to let the reporting canvas finish dispatching before a rebuild.
+Switching presets or publishing a newer preview supersedes the queued position preview. Property edits use a separate debounce timer; hiding the editor cancels both.
+
 Its theme selector is preview-only; theme persistence belongs to Preferences.
 
 ## Failure and cancellation
@@ -164,7 +167,7 @@ The presentation picker keeps the original preset name after a [column-header so
 - [`ImportExportCoordinatorTest.cpp`](../../../../test/linux-gtk/portal/ImportExportCoordinatorTest.cpp) protects chooser handoff, scan policy, and export-mode response invalidation.
 - Layout-editor tests under [`test/linux-gtk/layout/editor/`](../../../../test/linux-gtk/layout/editor) protect draft, preview, and action behavior.
 - [`TrackPropertiesDialogTest.cpp`](../../../../test/linux-gtk/tag/TrackPropertiesDialogTest.cpp) protects pending-draft freezing, repeated-Save rejection, managed-and-presented Save success, retained failure outcomes, unchanged-Credits close without a discard prompt, and post-publication owner teardown around admitted completion.
-- [`ShellLayoutControllerTest.cpp`](../../../../test/linux-gtk/app/ShellLayoutControllerTest.cpp) protects persistence-failure feedback and editor retention.
+- [`ShellLayoutControllerTest.cpp`](../../../../test/linux-gtk/app/ShellLayoutControllerTest.cpp) protects persistence-failure feedback, editor retention, and position-preview ordering across layout replacement.
 - [`SmartListDialogTest.cpp`](../../../../test/linux-gtk/list/SmartListDialogTest.cpp) covers immediate preview on population and how write and preview diagnostics appear together and change across edits, refreshes, and retry. [`ListNavigationControllerTest.cpp`](../../../../test/linux-gtk/list/ListNavigationControllerTest.cpp) covers Create rejecting a current draft before filter debounce and retrying after a writer rejection without discarding the draft.
 
 ## Related documents

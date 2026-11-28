@@ -150,6 +150,7 @@ namespace ao::winui
   void TrackQuickFilterControl::stop() noexcept
   {
     _commitPending = false;
+    _textChangingRevoker.revoke();
     _selectionChangedRevoker.revoke();
     _editor = nullptr;
     _viewModelPtr.reset();
@@ -183,7 +184,14 @@ namespace ao::winui
       return;
     }
 
-    _viewModelPtr->editFilter(winrt::to_string(_input.Text()));
+    auto const text = _input.Text();
+
+    if (!_editState.tryAcceptUserInput(text, _viewModelPtr->observedFocusGeneration()))
+    {
+      return;
+    }
+
+    _viewModelPtr->editFilter(winrt::to_string(text));
     refreshSuggestions();
     schedulePendingText();
   }
@@ -283,8 +291,20 @@ namespace ao::winui
       return true;
     }
 
+    _textChangingRevoker.revoke();
     _selectionChangedRevoker.revoke();
     _editor = editor;
+    _editState.discardPendingEdit();
+    _textChangingRevoker =
+      _editor.TextChanging(winrt::auto_revoke,
+                           [this](winrt::Microsoft::UI::Xaml::Controls::TextBox const& sender,
+                                  winrt::Microsoft::UI::Xaml::Controls::TextBoxTextChangingEventArgs const& args)
+                           {
+                             if (!_applyingState && _viewModelPtr && args.IsContentChanging())
+                             {
+                               _editState.editorTextChanging(sender.Text(), _viewModelPtr->observedFocusGeneration());
+                             }
+                           });
     _selectionChangedRevoker = _editor.SelectionChanged(
       winrt::auto_revoke,
       [this](winrt::Windows::Foundation::IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
@@ -411,6 +431,7 @@ namespace ao::winui
 
     {
       [[maybe_unused]] auto const applyingState = ScopedBooleanFlag{_applyingState};
+      _editState.discardPendingEdit();
       _input.Text(winrt::hstring{nativeText});
       clearSuggestions();
 
@@ -439,6 +460,7 @@ namespace ao::winui
 
   void TrackQuickFilterControl::commitCurrentText()
   {
+    _editState.discardPendingEdit();
     _debounceTimer.Stop();
     _commitPending = false;
 
@@ -479,12 +501,13 @@ namespace ao::winui
     _debounceTimer.Stop();
     {
       [[maybe_unused]] auto const applyingState = ScopedBooleanFlag{_applyingState};
+      auto const text = winrt::to_hstring(state.entryText);
       _input.IsEnabled(state.enabled);
 
-      if (winrt::to_string(_input.Text()) != state.entryText)
+      if (_editState.tryPrepareTextReplacement(_input.Text(), text))
       {
         clearSuggestions();
-        _input.Text(winrt::to_hstring(state.entryText));
+        _input.Text(text);
       }
     }
 

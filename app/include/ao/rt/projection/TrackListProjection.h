@@ -166,6 +166,8 @@ namespace ao::rt
 
     void setPresentation(TrackPresentationSpec const& presentation);
 
+    /// Defer changes to this projection while a regular batch or reset is being broadcast.
+    /// A live projection sends its initial reset only to the newly connected observer.
     async::Subscription subscribe(compat::MoveOnlyFunction<void(TrackListProjectionDeltaBatch const&)> handler) const;
 
     /// Rebuilds this projection with the retained ordering policy on its executor.

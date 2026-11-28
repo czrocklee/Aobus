@@ -63,8 +63,7 @@ namespace ao::uimodel
 
   void TrackFilterViewModel::commitDraft()
   {
-    if (_draftPending && _viewId != rt::kInvalidViewId &&
-        _workspaceService.snapshot().focusGeneration == _focusGeneration)
+    if (_draftPending && _viewId != rt::kInvalidViewId)
     {
       updateFilter(_entryText);
     }
@@ -72,6 +71,11 @@ namespace ao::uimodel
 
   void TrackFilterViewModel::updateFilter(std::string const& rawText)
   {
+    if (_workspaceService.focusGeneration() != _focusGeneration)
+    {
+      return;
+    }
+
     _entryText = rawText;
 
     if (_viewId == rt::kInvalidViewId)

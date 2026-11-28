@@ -6,6 +6,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/winui/track/QuickFilterCompletionAdapter.h>
+#include <ao/winui/track/QuickFilterEditState.h>
 
 #pragma push_macro("GetCurrentTime")
 #include <unknwn.h>
@@ -94,11 +95,13 @@ namespace ao::winui
     winrt::Windows::Foundation::Collections::IObservableVector<winrt::Windows::Foundation::IInspectable>
       _suggestionItems{nullptr};
     winrt::Microsoft::UI::Xaml::Controls::TextBox _editor{nullptr};
+    QuickFilterEditState _editState;
     winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox::TextChanged_revoker _textChangedRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox::SuggestionChosen_revoker _suggestionChosenRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox::QuerySubmitted_revoker _querySubmittedRevoker{};
     winrt::Microsoft::UI::Xaml::FrameworkElement::Loaded_revoker _loadedRevoker{};
     winrt::Microsoft::UI::Xaml::UIElement::PreviewKeyDown_revoker _previewKeyDownRevoker{};
+    winrt::Microsoft::UI::Xaml::Controls::TextBox::TextChanging_revoker _textChangingRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::TextBox::SelectionChanged_revoker _selectionChangedRevoker{};
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer::Tick_revoker _debounceTickRevoker{};
     std::unique_ptr<uimodel::TrackFilterViewModel> _viewModelPtr;

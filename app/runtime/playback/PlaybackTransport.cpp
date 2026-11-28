@@ -556,6 +556,7 @@ namespace ao::rt
     bool drainingOutboundEvents = false;
     bool closing = false;
     async::Signal<> preparingSignal;
+    async::Signal<> synchronousStartStagingSignal;
     async::Signal<> startedSignal;
     async::Signal<> bufferingFinishedSignal;
     async::Signal<> pausedSignal;
@@ -690,6 +691,7 @@ namespace ao::rt
     void disconnectSignals()
     {
       preparingSignal.disconnectAll();
+      synchronousStartStagingSignal.disconnectAll();
       startedSignal.disconnectAll();
       bufferingFinishedSignal.disconnectAll();
       pausedSignal.disconnectAll();
@@ -1992,6 +1994,11 @@ namespace ao::rt
     return admittedRes;
   }
 
+  async::Subscription PlaybackTransport::onSynchronousStartStaging(compat::MoveOnlyFunction<void()> handler)
+  {
+    return checkedImpl()->synchronousStartStagingSignal.connect(std::move(handler));
+  }
+
   void PlaybackTransport::cancelSuccessionStartPreparation()
   {
     auto* const impl = checkedImpl();
@@ -2047,6 +2054,7 @@ namespace ao::rt
     }
 
     auto item = impl->makePlaybackItem(request.input);
+    impl->synchronousStartStagingSignal.emit();
     auto preparedRes = impl->playerPtr->stagePlayback(item, initialOffset);
 
     if (!preparedRes)
