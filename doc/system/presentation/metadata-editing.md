@@ -185,12 +185,14 @@ Any intervening effective commit makes an offered session stale instead of overw
 `applyTagEditAsync()` submits additions/removals through the targets already bound to its `TrackAuthoringSession`; it does not copy or rebind a second selected-id set.
 Its result reuses `AuthoringStatus` and carries display text only when the frontend has something to report.
 Suggested tags are a presentation aid; only the final add/remove command is authoritative.
+An existing empty-name tag can be displayed and removed. Zero-length input in an interactive tag editor does not create an empty-name tag; handling of whitespace-only input depends on the frontend.
 
 Common-tag editors in WinUI and AppKit normalize additions to NFC before checking for duplicates and diffing against the baseline. Adding a tag that only some targets carry promotes it to all targets; leaving it untouched preserves partial membership. TUI keeps partial membership explicit in its [tag draft](../frontend/tui-track-authoring.md#tags-page).
 
-The library reader ranks suggestions by descending frequency, then raw NFC bytes; the CLI uses that result without a locale. With an interactive ordering policy, GTK and TUI insert the locale key between those two comparisons. Key derivation is independent per tag: GTK treats a failure on an admitted tag as an invariant violation, whereas TUI keeps the tag and sorts it with an empty key, ignoring any partial output.
+Editors choose suggestion candidates separately from the [runtime tag inventory](../library/mutation.md#read-model), whose order the CLI keeps.
+With an interactive ordering policy, GTK and TUI sort by descending count, then locale key, then ascending name bytes. Key derivation is independent per tag: GTK treats a failure on an admitted tag as an invariant violation, whereas TUI keeps the tag and sorts it with an empty key, ignoring any partial output.
 
-GTK first caps its candidate pool at 50, then excludes common tags and tags with pending edits from that pool. TUI separates all tags carried by any target from suggestions and searches the full vocabulary before applying its suggestion display cap.
+GTK excludes the empty name before capping its candidate pool at 50, then excludes common tags and tags with pending edits from that pool. In the [TUI Tags page](../frontend/tui-track-authoring.md#tags-page), the cap applies to displayed suggestions rather than the candidate pool.
 
 The tag editor's writable saved-List chooser orders eligible List names by the
 interactive locale key and uses `ListId` for equal keys. This changes only the

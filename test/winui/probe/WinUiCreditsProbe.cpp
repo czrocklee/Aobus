@@ -3,8 +3,14 @@
 
 // Loaded native Credits controls, driven through XAML properties, automation
 // Invoke and native focus navigation, followed by the shipping detail control
-// and Properties coordinator over a disposable runtime. No physical input or
-// MainWindow modal-admission coverage is claimed.
+// and Properties coordinator over a disposable runtime. Keyboard input is
+// posted only to the probe window; no physical input or MainWindow modal
+// admission is covered.
+#include <windows.h>
+
+// Keep the Win32 macro out of the XAML projections.
+#undef GetCurrentTime
+
 #include "XamlMetaDataProvider.h"
 #include "app/DispatcherQueueExecutor.h"
 #include "platform/ResourceLanguage.h"
@@ -45,6 +51,9 @@
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 
+#include <UIAutomationCore.h>
+#include <UIAutomationCoreApi.h>
+#include <microsoft.ui.xaml.window.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Provider.h>
@@ -87,6 +96,7 @@ namespace
   using ao::i18n::MessageId;
   using ao::library::Credit;
   using ao::library::CreditKind;
+  using winrt::Windows::Foundation::IInspectable;
 
   class TempRoot final
   {
@@ -232,7 +242,9 @@ namespace
       planWorkflowScenarios();
       planBatchPropertiesScenarios();
       planFailedPropertiesSave();
+      planTagSuggestionScenarios();
       planFailedPropertiesReload();
+      planEmptyTagRemoval();
       _window.Activate();
       next();
     }
@@ -319,6 +331,7 @@ namespace
                                                     _textRevokers.clear();
                                                     _fieldTextRevokers.clear();
                                                     _suggestionRevokers.clear();
+                                                    _tagQuerySubmittedRevoker.revoke();
                                                     std::cout << std::format("STEP {} ready\n", _step + 1)
                                                               << std::flush;
                                                     _steps[_step++]();
@@ -520,6 +533,7 @@ namespace
       _textRevokers.clear();
       _fieldTextRevokers.clear();
       _suggestionRevokers.clear();
+      _tagQuerySubmittedRevoker.revoke();
       _dialogLayoutRevoker.revoke();
       _dialogClosedRevoker.revoke();
       _publicationSub.reset();
@@ -1080,9 +1094,9 @@ namespace
       _ready = [this] { return _externalCompleted; };
     }
 
-    void mutateExternally()
+    void mutateTitleExternally(ao::TrackId id, std::string title)
     {
-      auto bindingRes = _runtime->library().bindTrackTargets(std::vector{_trackId});
+      auto bindingRes = _runtime->library().bindTrackTargets(std::array{id});
 
       if (!bindingRes)
       {
@@ -1090,12 +1104,14 @@ namespace
       }
 
       auto submission =
-        _runtimeOwnerPtr->libraryCommands().updateMetadataAsync(std::move(*bindingRes), {.optTitle = "External title"});
+        _runtimeOwnerPtr->libraryCommands().updateMetadataAsync(std::move(*bindingRes), {.optTitle = std::move(title)});
       observeCommand(
         std::move(submission),
         [](auto const& reply) { return reply.status == ao::rt::AuthoringStatus::Applied; },
         "Credits probe external revision");
     }
+
+    void mutateExternally() { mutateTitleExternally(_trackId, "External title"); }
 
     void deleteCapturedTrack(ao::TrackId id)
     {
@@ -1205,26 +1221,22 @@ namespace
       }
     }
 
-    void editNativeName(winrt::hstring const& text)
+    static TextBox nativeTextBox(AutoSuggestBox const& input)
     {
-      requireNativeRows(3);
-      auto names = inputs(MessageId::TrackCreditName);
-      auto const& input = names.back();
       auto textBoxes = std::vector<TextBox>{};
       collect(input, textBoxes);
 
       if (textBoxes.empty())
       {
-        throw winrt::hresult_invalid_argument{L"Loaded name template lacks its native TextBox"};
+        throw winrt::hresult_invalid_argument{L"Loaded suggestion template lacks its native TextBox"};
       }
 
-      if (_typingBox)
-      {
-        check(_typingBox == textBoxes.front(), "consecutive value edits retain the native typing control");
-      }
+      return textBoxes.front();
+    }
 
-      _typingBox = textBoxes.front();
-      check(_typingBox.Focus(FocusState::Programmatic), "native typing field accepts focus");
+    void typeNativeText(AutoSuggestBox const& input, TextBox const& textBox, winrt::hstring const& text)
+    {
+      check(textBox.Focus(FocusState::Programmatic), "native typing field accepts focus");
       _userInputObserved = false;
       auto const index = _textObservations.size();
       _textObservations.push_back(false);
@@ -1233,23 +1245,44 @@ namespace
         [this, index, text](AutoSuggestBox const& sender, AutoSuggestBoxTextChangedEventArgs const& args)
         {
           _textObservations[index] = sender.Text() == text;
-          _userInputObserved = args.Reason() == AutoSuggestionBoxTextChangeReason::UserInput;
+
+          if (_textObservations[index] && args.CheckCurrent() &&
+              args.Reason() == AutoSuggestionBoxTextChangeReason::UserInput)
+          {
+            _userInputObserved = true;
+          }
+
           next();
         }));
-      _typingBox.Text(text);
-      _typingBox.Select(static_cast<std::int32_t>(text.size()), 0);
+      textBox.Text(text);
+      textBox.Select(static_cast<std::int32_t>(text.size()), 0);
     }
 
-    void chooseNativeSuggestion(AutoSuggestBox const& input, winrt::hstring const& text)
+    void editNativeName(winrt::hstring const& text)
     {
-      _suggestionChosenObserved = false;
-      _suggestionRevokers.push_back(input.SuggestionChosen(
-        winrt::auto_revoke,
-        [this, text](AutoSuggestBox const&, AutoSuggestBoxSuggestionChosenEventArgs const& args)
-        {
-          _suggestionChosenObserved = winrt::unbox_value<winrt::hstring>(args.SelectedItem()) == text;
-          next();
-        }));
+      requireNativeRows(3);
+      auto const input = inputs(MessageId::TrackCreditName).back();
+      auto const textBox = nativeTextBox(input);
+      check(!_typingBox || _typingBox == textBox, "consecutive value edits retain the native typing control");
+      _typingBox = textBox;
+      typeNativeText(input, textBox, text);
+    }
+
+    using SuggestionItem = std::pair<ListView, IInspectable>;
+
+    static winrt::hstring suggestionLabel(IInspectable const& item)
+    {
+      auto const tag = item.try_as<TextBlock>();
+      return tag ? tag.Text() : winrt::unbox_value_or<winrt::hstring>(item, {});
+    }
+
+    std::optional<SuggestionItem> nativeSuggestion(AutoSuggestBox const& input, winrt::hstring const& label) const
+    {
+      if (!input.IsSuggestionListOpen())
+      {
+        return std::nullopt;
+      }
+
       auto lists = std::vector<ListView>{};
       collect(input, lists);
 
@@ -1258,23 +1291,76 @@ namespace
         collect(popup.Child(), lists);
       }
 
-      for (auto const& list : lists)
+      for (auto const& offered : input.Items())
       {
-        for (auto const& item : list.Items())
+        if (suggestionLabel(offered) != label)
         {
-          if (auto value = item.try_as<winrt::Windows::Foundation::IPropertyValue>();
-              value && value.Type() == winrt::Windows::Foundation::PropertyType::String && value.GetString() == text)
+          continue;
+        }
+
+        for (auto const& list : lists)
+        {
+          if (!list.IsLoaded())
           {
-            // Use the real suggestion list selection path, not a fabricated SuggestionChosen event.
-            setTextObservation(input, text);
-            list.SelectedItem(item);
-            _ready = [this] { return _suggestionChosenObserved; };
-            return;
+            continue;
+          }
+
+          for (auto const& item : list.Items())
+          {
+            if (item == offered)
+            {
+              return SuggestionItem{list, item};
+            }
           }
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Loaded native suggestion list lacks the expected vocabulary item"};
+      return std::nullopt;
+    }
+
+    IInspectable chooseNativeSuggestion(AutoSuggestBox const& input,
+                                        winrt::hstring const& label,
+                                        std::optional<winrt::hstring> const& optTagRaw = std::nullopt)
+    {
+      auto const optSuggestion = nativeSuggestion(input, label);
+
+      if (!optSuggestion)
+      {
+        throw winrt::hresult_invalid_argument{L"Loaded native suggestion list lacks the expected vocabulary item"};
+      }
+
+      auto const& item = optSuggestion->second;
+
+      if (optTagRaw)
+      {
+        auto const tag = item.try_as<TextBlock>();
+        check(tag && winrt::unbox_value_or<winrt::hstring>(tag.Tag(), {}) == *optTagRaw,
+              "native tag item carries its exact raw value separately from its label");
+      }
+      else
+      {
+        check(winrt::unbox_value_or<winrt::hstring>(item, {}) == label, "Credits suggestions remain boxed text");
+      }
+
+      _suggestionChosenObserved = false;
+      _suggestionRevokers.push_back(
+        input.SuggestionChosen(winrt::auto_revoke,
+                               [this, item](AutoSuggestBox const&, AutoSuggestBoxSuggestionChosenEventArgs const& args)
+                               {
+                                 _suggestionChosenObserved = args.SelectedItem() == item;
+                                 next();
+                               }));
+      auto const preview = optTagRaw.value_or(label);
+
+      if (input.Text() != preview)
+      {
+        setTextObservation(input, preview);
+      }
+
+      // Use the real list's selection path and observe both choice and preview, in either order.
+      optSuggestion->first.SelectedItem(item);
+      _ready = [this, input, preview] { return _suggestionChosenObserved && input.Text() == preview; };
+      return item;
     }
 
     void setTextObservation(AutoSuggestBox const& input, winrt::hstring const& text)
@@ -1412,6 +1498,14 @@ namespace
                   _typingBox.SelectionStart() == 3 && _typingBox.SelectionLength() == 0 &&
                   isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
                 "consecutive native edits preserve logical focus, actual focus, value and caret");
+          auto const input = inputs(MessageId::TrackCreditName)[2];
+          _dropDownPoll.Start();
+          _ready = [this, input] { return nativeSuggestion(input, L"Anne").has_value(); };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          _dropDownPoll.Stop();
           chooseNativeSuggestion(inputs(MessageId::TrackCreditName)[2], L"Anne");
         });
       _steps.emplace_back(
@@ -1833,32 +1927,34 @@ namespace
         winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::TrackPropertiesUnstagedInputHint)));
     }
 
-    void stageAuxiliaryInput(MessageId id, std::string_view rejectedKey = {})
+    static Button auxiliaryAddButton(AutoSuggestBox const& input)
     {
-      auto input = auxiliaryInput(id);
-      check(!_workflowDialog.IsPrimaryButtonEnabled(), "Save cannot drop an unadded input");
-
       for (auto const& child : input.Parent().as<Grid>().Children())
       {
         if (auto add = child.try_as<Button>(); add)
         {
-          invokeButton(add);
-
-          if (rejectedKey.empty())
-          {
-            _ready = [input] { return input.Text().empty(); };
-          }
-          else
-          {
-            auto const error = customKeyRejection(rejectedKey);
-            _ready = [this, input, error] { return input.Text().empty() || isTextVisible(error); };
-          }
-
-          return;
+          return add;
         }
       }
 
       throw winrt::hresult_invalid_argument{L"Missing Add action for the input"};
+    }
+
+    void stageAuxiliaryInput(MessageId id, std::string_view rejectedKey = {})
+    {
+      auto const input = auxiliaryInput(id);
+      check(!_workflowDialog.IsPrimaryButtonEnabled(), "Save cannot drop an unadded input");
+      invokeButton(auxiliaryAddButton(input));
+
+      if (rejectedKey.empty())
+      {
+        _ready = [input] { return input.Text().empty(); };
+      }
+      else
+      {
+        auto const error = customKeyRejection(rejectedKey);
+        _ready = [this, input, error] { return input.Text().empty() || isTextVisible(error); };
+      }
     }
 
     winrt::hstring fieldClearLabel(ao::rt::TrackField selectedField, std::size_t count) const
@@ -2340,7 +2436,7 @@ namespace
 
     void planFailedPropertiesReload()
     {
-      // Delete a seeded fixture only after all other scenarios have finished using the captured tracks.
+      // Delete a seeded fixture after the scenarios that still need this captured track.
       auto const draft = winrt::hstring{L"Discard this draft before reload"};
       auto const question =
         winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion));
@@ -2401,6 +2497,365 @@ namespace
         {
           check(_dialogClosed, "failed reload closes without a second discard confirmation");
           releaseClosedDialog();
+        });
+    }
+
+    AutoSuggestBox tagInput() const { return auxiliaryInput(MessageId::TrackFieldTags); }
+
+    void typeTagText(winrt::hstring const& text, winrt::hstring const& suggestionLabel = {})
+    {
+      auto const input = tagInput();
+      typeNativeText(input, nativeTextBox(input), text);
+      _ready = [this, input, suggestionLabel]
+      { return _userInputObserved && (suggestionLabel.empty() || nativeSuggestion(input, suggestionLabel)); };
+    }
+
+    void submitTagWithEnter(IInspectable const& expectedItem)
+    {
+      auto const input = tagInput();
+      ::HWND window = nullptr;
+      winrt::check_hresult(_window.as<::IWindowNative>()->get_WindowHandle(&window));
+      auto* const focus = ::GetFocus();
+
+      if (!isFocusedWithin(input) || focus == nullptr || ::GetAncestor(focus, GA_ROOTOWNER) != window)
+      {
+        throw winrt::hresult_invalid_argument{L"Enter must target the probe window's focused tag field"};
+      }
+
+      _tagQuerySubmitted = false;
+      _tagQuerySubmittedRevoker = input.QuerySubmitted(
+        winrt::auto_revoke,
+        [this, expectedItem](AutoSuggestBox const&, AutoSuggestBoxQuerySubmittedEventArgs const& args)
+        {
+          auto const item = args.ChosenSuggestion();
+          check(!item || item == expectedItem,
+                "native Enter may submit the current preview, but never a different suggestion");
+          _tagQuerySubmitted = true;
+          next();
+        });
+      // Use the focused XAML input site, not global SendInput or a fabricated QuerySubmitted event.
+      auto const down = static_cast<::LPARAM>(1U | (::MapVirtualKeyW(VK_RETURN, MAPVK_VK_TO_VSC) << 16U));
+      auto const up = down | static_cast<::LPARAM>(3U << 30U);
+      winrt::check_bool(::PostMessageW(focus, WM_KEYDOWN, VK_RETURN, down));
+      winrt::check_bool(::PostMessageW(focus, WM_KEYUP, VK_RETURN, up));
+      _ready = [this, input] { return _dialogClosed || (_tagQuerySubmitted && input.Text().empty()); };
+    }
+
+    void attemptRetiredTagAdd()
+    {
+      try
+      {
+        _retiredTagInvoke.Invoke();
+      }
+      catch (winrt::hresult_error const& error)
+      {
+        auto const code = static_cast<std::uint32_t>(error.code().value);
+
+        if (code != UIA_E_ELEMENTNOTENABLED && code != UIA_E_ELEMENTNOTAVAILABLE)
+        {
+          throw;
+        }
+      }
+    }
+
+    bool hasTagRow(winrt::hstring const& label) const
+    {
+      // A staged label shares its authored row with Delete; a suggestion TextBlock does not.
+      auto const removeLabel =
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDelete));
+      auto buttons = std::vector<Button>{};
+      collect(_workflowDialog.Content().as<DependencyObject>(), buttons);
+
+      for (auto const& button : buttons)
+      {
+        auto const row = button.Parent().try_as<Grid>();
+
+        if (!row || winrt::unbox_value_or<winrt::hstring>(button.Content(), {}) != removeLabel)
+        {
+          continue;
+        }
+
+        for (auto const& child : row.Children())
+        {
+          if (auto const text = child.try_as<TextBlock>(); text && text.Text() == label)
+          {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    void addStoredTags(std::vector<ao::TrackId> ids, std::vector<std::string> tags, std::string_view context)
+    {
+      auto bindingRes = _runtime->library().bindTrackTargets(ids);
+
+      if (!bindingRes)
+      {
+        throw winrt::hresult_invalid_argument{winrt::to_hstring(bindingRes.error().message)};
+      }
+
+      observeCommand(
+        _runtimeOwnerPtr->libraryCommands().editTagsAsync(std::move(*bindingRes), std::move(tags), {}),
+        [](auto const& reply) { return reply.status == ao::rt::AuthoringStatus::Applied; },
+        context);
+    }
+
+    void planTagSuggestionScenarios()
+    {
+      auto const literal = winrt::hstring{LR"(#"")"};
+      auto const literalLabel = winrt::hstring{LR"(#"#\"\"")"};
+      auto const padded = winrt::hstring{L"  Live  "};
+      auto const fallback = winrt::hstring{L"Retired Add fallback"};
+      auto const reloadQuestion =
+        winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion));
+      _steps.emplace_back(
+        [this] { addStoredTags({_outsideTrackId}, {"", R"(#"")", "  Live  "}, "Credits probe tag vocabulary seed"); });
+      _steps.emplace_back(
+        [this]
+        {
+          check(_externalAccepted, "raw tag vocabulary seed reached the unselected source track");
+          openProperties({_emptyTrackId});
+          // XAML can realize a suggestion popup without relaying layout to the dialog.
+          _dropDownPoll.Start();
+        });
+      _steps.emplace_back([this, literalLabel] { typeTagText(L"#", literalLabel); });
+      _steps.emplace_back(
+        [this, literal, literalLabel]
+        {
+          _retiredTagInput = tagInput();
+          _retiredTagAdd = auxiliaryAddButton(_retiredTagInput);
+          _retiredTagInvoke = Automation::Peers::ButtonAutomationPeer{_retiredTagAdd}
+                                .GetPattern(Automation::Peers::PatternInterface::Invoke)
+                                .as<Automation::Provider::IInvokeProvider>();
+          _retiredTagSuggestion = chooseNativeSuggestion(_retiredTagInput, literalLabel, literal);
+        });
+      _steps.emplace_back(
+        [this, literalLabel]
+        {
+          check(isUnstagedInputHintVisible() && !_workflowDialog.IsPrimaryButtonEnabled() && !hasTagRow(literalLabel),
+                "previewing a literal suggestion does not stage it");
+          mutateTitleExternally(_emptyTrackId, "Reloaded tag target");
+        });
+      _steps.emplace_back(
+        [this, literal, reloadQuestion]
+        {
+          check(_externalAccepted && !_retiredTagInput.IsEnabled() && _retiredTagInput.Text() == literal,
+                "the stale form freezes its existing raw preview");
+          invoke(MessageId::WinUiTrackPropertiesReload);
+          _ready = [this, reloadQuestion] { return isTextVisible(reloadQuestion); };
+        });
+      _steps.emplace_back(
+        [this, reloadQuestion]
+        {
+          invoke(MessageId::CommonDiscardChanges);
+          _ready = [this, reloadQuestion]
+          {
+            return _dialogClosed ||
+                   (!isTextVisible(reloadQuestion) && !_retiredTagInput.IsLoaded() && !_retiredTagAdd.IsLoaded());
+          };
+        });
+      _steps.emplace_back(
+        [this, fallback]
+        {
+          if (_dialogClosed)
+          {
+            fail("reloading a stale tag preview must leave Properties open");
+            return;
+          }
+
+          auto const input = tagInput();
+          check(input != _retiredTagInput && input.IsEnabled() && input.Text().empty() &&
+                  auxiliaryAddButton(input) != _retiredTagAdd && !_workflowDialog.IsPrimaryButtonEnabled(),
+                "reload detaches the old tag controls and discards the preview");
+          _tagBaselineRevision = _runtime->library().snapshot().revision();
+          _tagBaselinePublications = _publications.size();
+          typeTagText(fallback);
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          // An unloaded AutoSuggestBox cannot submit its old popup's item through a keyboard gesture.
+          // Exercise the retained Add control while a nonempty fallback exists on the new form.
+          std::ignore = _retiredTagInput.Focus(FocusState::Programmatic);
+          check(isFocusedWithin(tagInput()), "retired tag input cannot take the current native keyboard focus");
+          attemptRetiredTagAdd();
+        });
+      _steps.emplace_back(
+        [this, fallback, literalLabel, padded]
+        {
+          auto const input = tagInput();
+          check(input.Text() == fallback && !input.IsSuggestionListOpen() && isUnstagedInputHintVisible() &&
+                  !_workflowDialog.IsPrimaryButtonEnabled() && !hasTagRow(fallback) && !hasTagRow(literalLabel),
+                "retired Add stages neither its old preview nor the new input as fallback");
+          _retiredTagInput = nullptr;
+          _retiredTagAdd = nullptr;
+          _retiredTagInvoke = nullptr;
+          typeTagText(L"  L", padded);
+        });
+      _steps.emplace_back([this, padded] { chooseNativeSuggestion(tagInput(), padded, padded); });
+      _steps.emplace_back([this] { typeTagText(L"  Live x  "); });
+      // Returning to the same spelling by editing must not revive the chosen identity.
+      _steps.emplace_back([this, padded] { typeTagText(padded); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::TrackFieldTags); });
+      _steps.emplace_back(
+        [this, literalLabel, padded]
+        {
+          check(hasTagRow(L"Live") && !hasTagRow(padded), "Add after manual editing stages the trimmed text");
+          typeTagText(L"#", literalLabel);
+        });
+      _steps.emplace_back(
+        [this, literal, literalLabel]
+        {
+          auto const input = tagInput();
+          std::uint32_t index = 0;
+          check(!input.Items().IndexOf(_retiredTagSuggestion, index),
+                "the replacement native offer excludes the retired selection object");
+          _currentTagSuggestion = chooseNativeSuggestion(input, literalLabel, literal);
+          check(_currentTagSuggestion != _retiredTagSuggestion,
+                "the replacement offers the same raw tag through a new native item");
+          _retiredTagSuggestion = nullptr;
+        });
+      _steps.emplace_back([this] { submitTagWithEnter(_currentTagSuggestion); });
+      _steps.emplace_back(
+        [this, literalLabel, padded]
+        {
+          if (_dialogClosed)
+          {
+            fail("Enter on a tag suggestion must stage the tag, not submit Properties");
+            return;
+          }
+
+          check(hasTagRow(literalLabel) && _workflowDialog.IsPrimaryButtonEnabled(),
+                "Enter stages the literal suggestion under its escaped display label");
+          _currentTagSuggestion = nullptr;
+          typeTagText(L"  L", padded);
+        });
+      _steps.emplace_back([this, padded] { chooseNativeSuggestion(tagInput(), padded, padded); });
+      _steps.emplace_back([this] { stageAuxiliaryInput(MessageId::TrackFieldTags); });
+      _steps.emplace_back(
+        [this, padded]
+        {
+          check(hasTagRow(padded) && _workflowDialog.IsPrimaryButtonEnabled(),
+                "Add on the unedited preview preserves the padding that manual Add trimmed");
+          auto const snapshot = _runtime->library().snapshot();
+          check(snapshot.selectionTags(std::array{_emptyTrackId}) == std::vector<std::string>{"Thé"} &&
+                  snapshot.revision() == _tagBaselineRevision && _publications.size() == _tagBaselinePublications,
+                "previews and staging do not write before Save");
+          saveProperties();
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          _dropDownPoll.Stop();
+          releaseClosedDialog();
+          auto const snapshot = _runtime->library().snapshot();
+          check(std::ranges::is_permutation(snapshot.selectionTags(std::array{_emptyTrackId}),
+                                            std::to_array<std::string_view>({R"(#"")", "  Live  ", "Live", "Thé"})),
+                "Save preserves the raw chosen names and edited text with no empty, escaped or stale fallback tag");
+          check(std::ranges::is_permutation(snapshot.selectionTags(std::array{_outsideTrackId}),
+                                            std::to_array<std::string_view>({"", R"(#"")", "  Live  "})),
+                "Save does not alter the suggestion source track");
+          check(snapshot.revision() == _tagBaselineRevision + 1 &&
+                  _publications.size() == _tagBaselinePublications + 1 &&
+                  _publications.back().libraryRevision == snapshot.revision() &&
+                  _publications.back().tracksMutated == std::vector{_emptyTrackId},
+                "only the captured tag target is published for this Save");
+        });
+    }
+
+    Button emptyTagAction(MessageId const action) const
+    {
+      auto buttons = controls<Button>();
+      std::erase_if(buttons,
+                    [](Button const& button)
+                    { return Automation::AutomationProperties::GetAutomationId(button) != L"empty-tag-action"; });
+      auto const title = winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, action));
+
+      if (buttons.size() != 1 || winrt::unbox_value_or<winrt::hstring>(buttons.front().Content(), {}) != title)
+      {
+        throw winrt::hresult_invalid_argument{L"Expected exactly one empty-tag action with the requested label"};
+      }
+
+      return buttons.front();
+    }
+
+    void planEmptyTagRemoval()
+    {
+      _steps.emplace_back(
+        [this]
+        {
+          // Give both surviving tracks the same empty-tag membership, but edit only one.
+          addStoredTags({_outsideTrackId, _trackId}, {"", R"(#"")"}, "Credits probe empty-tag seed");
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          if (!_externalAccepted)
+          {
+            fail("could not seed the empty tag and literal query-like tag");
+            return;
+          }
+
+          _emptyTagBaselineRevision = _runtime->library().snapshot().revision();
+          _emptyTagBaselinePublications = _publications.size();
+          openProperties({_outsideTrackId});
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          check(!_workflowDialog.IsPrimaryButtonEnabled(), "opening the stored empty tag is not an edit");
+          invokeButton(emptyTagAction(MessageId::WinUiTrackPropertiesDelete));
+          _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          check(hasTagRow(LR"(#"#\"\"")"), "deleting the empty tag leaves the distinct literal tag in the draft");
+          invokeDialogButton(L"CloseButton");
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          check(!emptyTagAction(MessageId::CommonAdd).IsEnabled(), "discard decision disables empty-tag restoration");
+          check(std::ranges::is_permutation(_runtime->library().snapshot().selectionTags(std::array{_outsideTrackId}),
+                                            std::to_array<std::string_view>({"", R"(#"")", "  Live  "})),
+                "staged Delete does not change stored tags");
+          invoke(MessageId::CommonKeepEditing);
+          _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          invokeButton(emptyTagAction(MessageId::CommonAdd));
+          _ready = [this] { return !_workflowDialog.IsPrimaryButtonEnabled(); };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          auto const remove = emptyTagAction(MessageId::WinUiTrackPropertiesDelete);
+          check(remove.IsEnabled(), "restoring the empty tag returns to one current row and a clean draft");
+          invokeButton(remove);
+          _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
+        });
+      _steps.emplace_back([this] { saveProperties(); });
+      _steps.emplace_back(
+        [this]
+        {
+          releaseClosedDialog();
+          auto const snapshot = _runtime->library().snapshot();
+          check(std::ranges::is_permutation(snapshot.selectionTags(std::array{_outsideTrackId}),
+                                            std::to_array<std::string_view>({R"(#"")", "  Live  "})),
+                "Save removes the raw empty tag and preserves the other tags on the captured track");
+          check(std::ranges::is_permutation(
+                  snapshot.selectionTags(std::array{_trackId}), std::to_array<std::string_view>({"", R"(#"")", "Thé"})),
+                "Save does not change tag membership on the unselected track");
+          check(snapshot.revision() == _emptyTagBaselineRevision + 1, "empty-tag removal commits exactly one revision");
+          check(_publications.size() == _emptyTagBaselinePublications + 1 &&
+                  _publications.back().libraryRevision == snapshot.revision() &&
+                  _publications.back().tracksMutated == std::vector{_outsideTrackId},
+                "only the captured track is published for this tag Save");
         });
     }
 
@@ -2746,6 +3201,17 @@ namespace
     ao::TrackId _outsideTrackId{};
     std::uint64_t _batchBaseline = 0;
     std::size_t _batchPublications = 0;
+    std::uint64_t _tagBaselineRevision = 0;
+    std::size_t _tagBaselinePublications = 0;
+    bool _tagQuerySubmitted = false;
+    AutoSuggestBox::QuerySubmitted_revoker _tagQuerySubmittedRevoker{};
+    AutoSuggestBox _retiredTagInput{nullptr};
+    Button _retiredTagAdd{nullptr};
+    Automation::Provider::IInvokeProvider _retiredTagInvoke{nullptr};
+    IInspectable _retiredTagSuggestion{nullptr};
+    IInspectable _currentTagSuggestion{nullptr};
+    std::uint64_t _emptyTagBaselineRevision = 0;
+    std::size_t _emptyTagBaselinePublications = 0;
     Button _detailMetadataHeader{nullptr};
     Button _detailShowEmpty{nullptr};
     std::vector<ao::TrackId> _detailExpectedIds;
