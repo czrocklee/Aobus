@@ -8,11 +8,15 @@
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
 #include "test/linux-gtk/GtkRuntimeTestSupport.h"
 #include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ordering/TextOrderingPolicy.h>
+#include <ao/utility/Raii.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <glib-object.h>
+#include <gtk/gtk.h>
 #include <gtkmm/button.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
@@ -24,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -148,7 +153,8 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const selectedTrackId = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Chosen"}});
-    auto tags = std::vector<std::string>{"ä"};
+    // The empty name ranks inside the cap but must not consume a suggestion slot.
+    auto tags = std::vector<std::string>{"", "ä"};
 
     for (std::size_t index = 0; index < 49; ++index)
     {
@@ -372,6 +378,275 @@ namespace ao::gtk::test
     window.unset_child();
   }
 
+  TEST_CASE("TagEditor - empty and literal tags retain distinct identities when removed and restored")
+  {
+    constexpr auto kEmptyLabel = R"(#"")";
+    constexpr auto kLiteralTag = kEmptyLabel; // This stored name looks like the empty tag's label.
+    constexpr auto kLiteralLabel = R"(#"#\"\"")";
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto const& reads = fixture.runtime().library();
+    auto const tagged = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"", kLiteralTag}});
+    auto const untagged = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{});
+    auto editor = TagEditor{ao::test::englishMessageCatalog()};
+    editor.setup(reads, {tagged});
+
+    REQUIRE(currentChipWithLabel(editor, kEmptyLabel) != nullptr);
+    REQUIRE(currentChipWithLabel(editor, kLiteralLabel) != nullptr);
+    auto added = std::vector<std::string>{};
+    auto removed = std::vector<std::string>{};
+    auto connection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+      [&](std::span<std::string const> additions, std::span<std::string const> removals)
+      {
+        added.assign(additions.begin(), additions.end());
+        removed.assign(removals.begin(), removals.end());
+      })};
+
+    auto const removeAndRestore = [&](std::string const& tag, std::string_view label, std::string_view otherLabel)
+    {
+      auto* const chip = currentChipWithLabel(editor, label);
+      REQUIRE(chip != nullptr);
+      auto* const remove = findWidgetByClass<Gtk::Button>(*chip, "ao-tag-chip-remove");
+      REQUIRE(remove != nullptr);
+      bool removeSawChip = false;
+      auto removeConnection = sigc::scoped_connection{
+        remove->signal_clicked().connect([&] { removeSawChip = currentChipWithLabel(editor, label) != nullptr; })};
+      emitClicked(*remove);
+      CHECK(removeSawChip);
+      CHECK(added.empty());
+      CHECK(removed == std::vector<std::string>{tag});
+      drainGtkEvents();
+      CHECK(currentChipWithLabel(editor, label) == nullptr);
+      CHECK(currentChipWithLabel(editor, otherLabel) != nullptr);
+      REQUIRE(directChildLabelTextsByClass(editor, "ao-tag-chip-suggested") ==
+              std::vector<std::string>{std::string{label}});
+
+      auto* const restore = findWidgetByClass<Gtk::Button>(editor, "ao-tag-chip-suggested");
+      REQUIRE(restore != nullptr);
+      bool restoreSawChip = false;
+      auto restoreConnection = sigc::scoped_connection{
+        restore->signal_clicked().connect([&] { restoreSawChip = firstSuggestedChip(editor) != nullptr; })};
+      emitClicked(*restore);
+      CHECK(restoreSawChip);
+      CHECK(added == std::vector<std::string>{tag});
+      CHECK(removed.empty());
+      drainGtkEvents();
+      CHECK(currentChipWithLabel(editor, label) != nullptr);
+      CHECK(currentChipWithLabel(editor, otherLabel) != nullptr);
+      CHECK(firstSuggestedChip(editor) == nullptr);
+    };
+
+    SECTION("The empty chip emits an empty stored name")
+    {
+      removeAndRestore("", kEmptyLabel, kLiteralLabel);
+    }
+
+    SECTION("The escaped chip emits the literal stored name")
+    {
+      removeAndRestore(kLiteralTag, kLiteralLabel, kEmptyLabel);
+    }
+
+    editor.setup(reads, {untagged});
+    CHECK(directChildLabelTextsByClass(editor, "ao-tag-chip-suggested") == std::vector<std::string>{kLiteralLabel});
+  }
+
+  TEST_CASE("TagEditor - reentrant selection refresh does not retire a dispatching chip")
+  {
+    constexpr auto kPriorTag = "Rock";
+    constexpr auto kRemovedTag = "AnExtremelyLongTagNameForReentrantSelectionRefresh";
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto const& reads = fixture.runtime().library();
+    auto const first =
+      addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {kPriorTag, kRemovedTag, "Jazz"}});
+    auto const replacement = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Blues"}});
+    auto editor = TagEditor{ao::test::englishMessageCatalog()};
+    editor.setup(reads, {first});
+
+    auto const tryClickRemove = [&](std::string_view const label)
+    {
+      auto* const chip = currentChipWithLabel(editor, label);
+      auto* const remove = chip == nullptr ? nullptr : findWidgetByClass<Gtk::Button>(*chip, "ao-tag-chip-remove");
+
+      if (remove == nullptr)
+      {
+        return false;
+      }
+
+      // Keep the chip and its member button alive even if a regression detaches it during dispatch.
+      auto const retainedChipPtr = utility::makeUniquePtr<::g_object_unref>(g_object_ref(chip->gobj()));
+      emitClicked(*remove);
+      return true;
+    };
+
+    bool refreshOnNextEdit = false;
+    bool staleClickAttempted = false;
+    auto refreshConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+      [&](std::span<std::string const>, std::span<std::string const>)
+      {
+        if (!refreshOnNextEdit)
+        {
+          return;
+        }
+
+        refreshOnNextEdit = false;
+        auto* const dispatchingChip = currentChipWithLabel(editor, kRemovedTag);
+        editor.setup(reads, {replacement});
+        drainGtkEvents();
+        bool const stillAttached =
+          dispatchingChip != nullptr && currentChipWithLabel(editor, kRemovedTag) == dispatchingChip;
+        CHECK(stillAttached);
+
+        // Old chips are still mounted for dispatch safety but can no longer edit the selection.
+        if (stillAttached)
+        {
+          staleClickAttempted = tryClickRemove("Jazz");
+        }
+      })};
+    auto removals = std::vector<std::vector<std::string>>{};
+    auto observerConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+      [&](std::span<std::string const> adds, std::span<std::string const> removes)
+      {
+        CHECK(adds.empty());
+        removals.emplace_back(removes.begin(), removes.end());
+      })};
+
+    REQUIRE(tryClickRemove(kPriorTag));
+    REQUIRE(removals == std::vector<std::vector<std::string>>{{kPriorTag}});
+    REQUIRE(currentChipWithLabel(editor, kPriorTag) != nullptr);
+
+    // The first edit has queued an idle; the second edit's listener pumps the main context.
+    refreshOnNextEdit = true;
+    REQUIRE(tryClickRemove(kRemovedTag));
+    CHECK(staleClickAttempted);
+    CHECK(removals == std::vector<std::vector<std::string>>{{kPriorTag}, {kPriorTag, kRemovedTag}});
+    drainGtkEvents();
+    CHECK(directChildLabelTextsByClass(editor, "ao-tag-chip-current") == std::vector<std::string>{"Blues"});
+  }
+
+  TEST_CASE("TagEditor - applies the latest selection requested during chip filtering")
+  {
+    constexpr auto kDraftTag = "Draft";
+    constexpr auto kLastTag = R"(#"")";
+    constexpr auto kLastLabel = R"(#"#\"\"")";
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto const& reads = fixture.runtime().library();
+    auto const original = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Rock"}});
+    auto const intermediate = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Blues"}});
+    auto const latest = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {kLastTag}});
+    auto editor = TagEditor{ao::test::englishMessageCatalog()};
+    auto host = GtkWindowFixture{};
+    host.mount(editor);
+    editor.setup(reads, {original});
+
+    auto* const add = findWidgetByClass<Gtk::Button>(editor, "ao-tag-add-trigger");
+    auto* const entry = findWidgetByClass<Gtk::Entry>(editor, "ao-tags-entry");
+    REQUIRE(add != nullptr);
+    REQUIRE(entry != nullptr);
+    emitClicked(*add);
+    REQUIRE(entry->get_visible());
+    entry->set_text(kDraftTag);
+    emitActivate(*entry);
+    REQUIRE(currentChipWithLabel(editor, kDraftTag) == nullptr);
+
+    struct HideObserver final
+    {
+      TagEditor& editor;
+      rt::Library const& reads;
+      TrackId intermediate;
+      TrackId latest;
+      std::string_view draftTag;
+      bool refreshed = false;
+    };
+    auto observer = HideObserver{editor, reads, intermediate, latest, kDraftTag};
+    // The draft chip is created and hidden within one idle, so there is no existing widget to
+    // connect to. Scope the public hide hook to that exact chip and one event drain.
+    auto const hideSignal = ::g_signal_lookup("hide", GTK_TYPE_WIDGET);
+    REQUIRE(hideSignal != 0);
+    auto const onHide = +[](::GSignalInvocationHint*, guint, ::GValue const* values, gpointer data) -> gboolean
+    {
+      auto& state = *static_cast<HideObserver*>(data);
+      auto* const emitter = GTK_WIDGET(::g_value_get_object(values));
+
+      if (!state.refreshed && ::gtk_widget_get_parent(emitter) == state.editor.gobj())
+      {
+        auto const* const draft = currentChipWithLabel(state.editor, state.draftTag);
+
+        if (draft != nullptr && GTK_WIDGET(draft->gobj()) == emitter)
+        {
+          state.refreshed = true;
+          state.editor.setup(state.reads, {state.intermediate});
+          state.editor.setup(state.reads, {state.latest});
+          return FALSE; // Revoke this one-shot hook once the requests have been made.
+        }
+      }
+
+      return TRUE;
+    };
+    auto const hook = ::g_signal_add_emission_hook(hideSignal, 0, onHide, &observer, nullptr);
+    REQUIRE(hook != 0);
+    drainGtkEvents();
+
+    if (!observer.refreshed)
+    {
+      ::g_signal_remove_emission_hook(hideSignal, hook);
+    }
+
+    REQUIRE(observer.refreshed);
+    REQUIRE(entry->get_visible());
+    REQUIRE(tryEmitWindowOutsideClick(host.window()));
+    drainGtkEvents();
+    REQUIRE_FALSE(entry->get_visible());
+    REQUIRE(directChildLabelTextsByClass(editor, "ao-tag-chip-current") == std::vector<std::string>{kLastLabel});
+
+    auto* const chip = currentChipWithLabel(editor, kLastLabel);
+    REQUIRE(chip != nullptr);
+    REQUIRE(chip->get_visible());
+    auto* const remove = findWidgetByClass<Gtk::Button>(*chip, "ao-tag-chip-remove");
+    REQUIRE(remove != nullptr);
+    auto removals = std::vector<std::vector<std::string>>{};
+    auto connection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+      [&](std::span<std::string const> adds, std::span<std::string const> removes)
+      {
+        CHECK(adds.empty());
+        removals.emplace_back(removes.begin(), removes.end());
+      })};
+    emitClicked(*remove);
+    CHECK(removals == std::vector<std::vector<std::string>>{{kLastTag}});
+    drainGtkEvents();
+    CHECK(currentChipWithLabel(editor, kLastLabel) == nullptr);
+  }
+
+  TEST_CASE("TagEditor - destruction cancels a pending chip rebuild and revokes the retained chip")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto const& reads = fixture.runtime().library();
+    auto const selected = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{});
+    addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Jazz"}});
+    auto editorPtr = std::make_unique<TagEditor>(ao::test::englishMessageCatalog());
+    editorPtr->setup(reads, {selected});
+
+    auto* const chip = findWidgetByClass<Gtk::Button>(*editorPtr, "ao-tag-chip-suggested");
+    REQUIRE(chip != nullptr);
+    auto const retainedChipPtr = utility::makeUniquePtr<::g_object_unref>(g_object_ref(chip->gobj()));
+    auto* const retainedWidget = GTK_WIDGET(retainedChipPtr.get());
+    std::size_t emissions = 0;
+    auto connection = sigc::scoped_connection{editorPtr->signalTagsChanged().connect(
+      [&](std::span<std::string const>, std::span<std::string const>) { ++emissions; })};
+
+    emitClicked(*chip);
+    CHECK(emissions == 1);
+    CHECK(::gtk_widget_get_parent(retainedWidget) == editorPtr->gobj());
+
+    editorPtr.reset();
+    CHECK(::gtk_widget_get_parent(retainedWidget) == nullptr);
+    ::g_signal_emit_by_name(retainedChipPtr.get(), "clicked");
+    drainGtkEvents();
+    CHECK(emissions == 1);
+  }
+
   TEST_CASE("TagEditor - routes tag draft interactions")
   {
     constexpr auto kLongTag = "AnExtremelyLongTagNameForNarrowLayouts";
@@ -411,6 +686,29 @@ namespace ao::gtk::test
       CHECK(countChipsByClass(editor, "ao-tag-chip-suggested") == 0);
       REQUIRE(tagChanges.size() == 1);
       CHECK((tagChanges[0] == TagChange{{"Jazz"}, {}}));
+    }
+
+    SECTION("Rapid chip clicks accumulate distinct edits before the next render")
+    {
+      auto* const rock = currentChipWithLabel(editor, "Rock");
+      auto* const nineties = currentChipWithLabel(editor, "90s");
+      REQUIRE(rock != nullptr);
+      REQUIRE(nineties != nullptr);
+      auto* const removeRock = findWidgetByClass<Gtk::Button>(*rock, "ao-tag-chip-remove");
+      auto* const removeNineties = findWidgetByClass<Gtk::Button>(*nineties, "ao-tag-chip-remove");
+      REQUIRE(removeRock != nullptr);
+      REQUIRE(removeNineties != nullptr);
+
+      emitClicked(*removeRock);
+      REQUIRE(currentChipWithLabel(editor, "Rock") == rock);
+      emitClicked(*removeRock);
+      emitClicked(*removeNineties);
+
+      REQUIRE(tagChanges.size() == 2);
+      CHECK((tagChanges[0] == TagChange{{}, {"Rock"}}));
+      CHECK((tagChanges[1] == TagChange{{}, {"Rock", "90s"}}));
+      drainGtkEvents();
+      CHECK(directChildLabelTextsByClass(editor, "ao-tag-chip-current") == std::vector<std::string>{kLongTag});
     }
 
     SECTION("Add trigger expands inline and submits tag names")

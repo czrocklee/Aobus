@@ -132,6 +132,7 @@ Classic uses a dense inter-chip gap and Modern a wider gap; intra-chip spacing i
 
 The tag controller starts one authoring session for the exact selection it displays.
 Every add/remove event must still match those session targets; selection change or stale availability closes the edit path rather than applying to a new selection.
+If the selection changes while a chip is dispatching an edit or the editor is rebuilding or filtering chips, the old buttons immediately stop editing. After that pass, the editor renders the latest selection.
 
 ## Failure and cancellation
 
