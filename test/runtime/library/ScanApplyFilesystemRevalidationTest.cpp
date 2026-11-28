@@ -8,10 +8,12 @@
 #include "test/library/MusicLibraryTestSupport.h"
 #include "test/runtime/library/ScanApplyTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/FileStatus.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
+#include <ao/library/WritableMusicLibrary.h>
 #include <ao/rt/library/LibraryScan.h>
 #include <ao/rt/library/ScanPlan.h>
 
@@ -24,7 +26,7 @@
 
 namespace ao::rt::test
 {
-  TEST_CASE("ScanApplyOperation - a new file changed after preparation is left for the next scan", "[concurrency]")
+  TEST_CASE("ScanApplyOperation - retry after a writer conflict skips a stale new file", "[concurrency]")
   {
     auto const temp = ao::test::TempDir{};
     auto const musicRoot = temp.path() / "music";
@@ -36,8 +38,15 @@ namespace ao::rt::test
     auto operation = ScanApplyOperation{library, std::move(plan), {}, {}};
     requirePrepared(operation);
 
-    replaceFile(target, audio::test::requireAudioFixture("hires.flac"));
-    requireRevalidation(operation, 1, 0);
+    // Change the file after the rejected attempt, before the retry can acquire the writer.
+    {
+      auto const otherWriterRes = library::WritableMusicLibrary::acquire(library);
+      REQUIRE(otherWriterRes);
+      auto const conflictRes = operation.run();
+      REQUIRE_FALSE(conflictRes);
+      REQUIRE(conflictRes.error().code == Error::Code::Conflict);
+      replaceFile(target, audio::test::requireAudioFixture("hires.flac"));
+    }
 
     auto res = operation.run();
 
@@ -75,7 +84,6 @@ namespace ao::rt::test
     requirePrepared(operation);
 
     replaceFile(target, audio::test::requireAudioFixture("with_cover.flac"));
-    requireRevalidation(operation, 1, 0);
 
     auto res = operation.run();
 
@@ -114,7 +122,6 @@ namespace ao::rt::test
     requirePrepared(operation);
 
     std::filesystem::last_write_time(moved, restampedTime);
-    requireRevalidation(operation, 0, 1);
 
     auto res = operation.run();
 
@@ -147,7 +154,6 @@ namespace ao::rt::test
     requirePrepared(operation);
 
     std::filesystem::copy_file(source, target);
-    requireRevalidation(operation, 1, 0);
 
     auto res = operation.run();
 

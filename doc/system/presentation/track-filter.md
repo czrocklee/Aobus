@@ -108,7 +108,8 @@ Updating raw text resolves it immediately and calls synchronous `ViewService::se
 On success the model reads the installed expression error from `TrackListViewState`; a command failure becomes the displayed error without replacing the preceding runtime resources.
 The model renders once for the completed call.
 Multiple surfaces may target the same view. They reconcile committed expressions and errors through projection replacement observations, reading the current view state rather than replaying stale notices.
-A debounced frontend first records its unsubmitted draft in the model. External commits preserve that draft, and Create List stays disabled until submission succeeds. A focus change discards the preceding view's draft.
+GTK and WinUI record an unsubmitted draft before starting the debounce timer. The timer submits it only if the view has held workspace focus continuously. Leaving and returning to the same view invalidates the old draft even before either notification arrives; closing a different view or changing presets does not. The timer never resubmits a newly focused view's displayed text.
+External commits preserve a pending draft, and Create List stays disabled until submission succeeds. A focus change discards the preceding view's draft.
 A surface without a draft adopts an external committed expression as entry text; its own successful submission retains the raw Quick-mode spelling.
 
 The frontend-neutral view exposes:
@@ -164,12 +165,12 @@ Its live input debounces edits, accepts a highlighted candidate on Return, and k
 If that runtime call returns Error, TUI retains its draft, active source and view, rows, sections, and selection, and presents the Error through the shared notification surface.
 WinUI projects the shared completion items into its native suggestion list without letting arrow-key navigation rewrite the literal draft.
 Tab accepts the highlighted candidate and keeps focus in the filter.
-Return accepts a chosen value or complete postfix predicate and submits it immediately; accepting a field, alias, non-postfix operator, or logical operator keeps focus without submission because another expression token is still required.
+Return submits the current text immediately, first applying a chosen suggestion if present. Accepting a field, alias, non-postfix operator, or logical operator instead keeps focus without submission because another expression token is still required.
 Escape closes the native suggestion list while retaining the literal draft.
 Its adapter maps native UTF-16 caret and replacement positions to the shared UTF-8 byte-range contract, including supplementary characters and mid-text replacement.
 Its composed component shows Create List only when the shared state permits it and passes the resolved expression to the ordinary List editor beneath the active saved source.
 AppKit binds its search fields to the shared filter and completer; candidate acceptance and editing behavior belong to the [AppKit text completion contract](../frontend/appkit.md#text-completion).
-Frontend-specific debounce, focus styling, popover rendering, and command syntax remain adapter concerns.
+Frontend-specific debounce timing, focus styling, popover rendering, and command syntax remain adapter concerns.
 
 ## Implementation map
 
@@ -185,7 +186,7 @@ Frontend-specific debounce, focus styling, popover rendering, and command syntax
 
 - [`TrackFilterResolutionTest.cpp`](../../../test/uimodel/library/track/TrackFilterResolutionTest.cpp) protects classification, exact mixed-quote preservation, serialized syntax, and explicit caseless expansion.
 - [`TrackFilterCompleterTest.cpp`](../../../test/uimodel/library/track/TrackFilterCompleterTest.cpp) protects the live field set, ranking, limits, replacement, escaping, and Quick/expression boundary.
-- [`TrackFilterViewModelTest.cpp`](../../../test/uimodel/library/track/TrackFilterViewModelTest.cpp) protects state, end-to-end caseless Quick-filter membership, synchronous failure handling, and single-render policy.
+- [`TrackFilterViewModelTest.cpp`](../../../test/uimodel/library/track/TrackFilterViewModelTest.cpp) protects state, end-to-end caseless Quick-filter membership, synchronous failure handling, single-render policy, and rejection of draft commits with no draft or after focus moves.
 - [`ViewServiceListFilterTest.cpp`](../../../test/runtime/ViewServiceListFilterTest.cpp) protects runtime replacement, transient expression errors, contextual stored-parent errors with empty projections, and List order membership that is refused until the stored parent is repaired and then ignores the quick filter.
 - Source tests under [`test/runtime/source/`](../../../test/runtime/source) protect source membership and dependency propagation.
 - GTK Quick Filter tests plus TUI event-controller and library-controller tests protect completion acceptance, debounce/cancellation, error presentation, and frontend adaptation.

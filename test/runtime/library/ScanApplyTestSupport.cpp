@@ -48,17 +48,6 @@ namespace ao::rt::test
     REQUIRE(prepareRes->failureCount == 0);
   }
 
-  void requireRevalidation(ScanApplyOperation& operation,
-                           std::int32_t const staleCount,
-                           std::int32_t const failureCount)
-  {
-    auto const revalidationRes = operation.revalidatePreparedFiles();
-    REQUIRE(revalidationRes);
-    REQUIRE(revalidationRes->staleCount == staleCount);
-    REQUIRE(revalidationRes->failureCount == failureCount);
-    REQUIRE(operation.isReadyForMutation() == (failureCount == 0));
-  }
-
   void writeScanFlacMetadataFixture(std::filesystem::path const& path,
                                     std::vector<std::string> const& comments,
                                     std::uint64_t const totalSamples)

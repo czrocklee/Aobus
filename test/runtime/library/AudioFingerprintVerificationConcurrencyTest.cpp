@@ -4,6 +4,8 @@
 #include "runtime/library/AudioFingerprintVerification.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/library/ScanApplyOperation.h"
+#include "test/FilesystemTestSupport.h"
+#include "test/TestFixtureSupport.h"
 #include "test/media/wav/TestWav.h"
 #include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
@@ -12,6 +14,8 @@
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>
 #include <ao/async/Runtime.h>
+#include <ao/async/Task.h>
+#include <ao/library/AudioIdentity.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/WritableMusicLibrary.h>
@@ -32,6 +36,7 @@
 #include <boost/asio/thread_pool.hpp>
 #include <boost/asio/use_future.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -76,7 +81,7 @@ namespace ao::rt::test
       std::filesystem::path songPath() const { return music.root() / kSongUri; }
       LibraryJobs& jobs() { return runtime.jobs(); }
 
-      AudioFingerprintReport previewPending(std::size_t payloadBytes = 1600)
+      void importPending(std::size_t payloadBytes = 1600, std::size_t expectedNewCount = 1)
       {
         writeSong(songPath(), 1, payloadBytes);
         auto planRes = LibraryScan{music.library()}.buildPlan();
@@ -84,8 +89,13 @@ namespace ao::rt::test
         auto const importRes = runtime.runTask(jobs().applyScanPlanAsync(
           std::move(*planRes), ScanApplyOptions{.audioIdentityPolicy = AudioIdentityPolicy::DeferNew}));
         REQUIRE(importRes);
-        REQUIRE(importRes->insertedIds.size() == 1);
+        REQUIRE(importRes->insertedIds.size() == expectedNewCount);
         REQUIRE(importRes->failureCount == 0);
+      }
+
+      AudioFingerprintReport previewPending(std::size_t payloadBytes = 1600)
+      {
+        importPending(payloadBytes);
         auto previewRes = runtime.runTask(jobs().verifyAudioFingerprintAsync(kSongUri));
         REQUIRE(previewRes);
         REQUIRE(previewRes->status == AudioFingerprintStatus::Pending);
@@ -102,6 +112,71 @@ namespace ao::rt::test
         REQUIRE(optRow);
         CHECK(optRow->audioPayloadLength() == 0);
         CHECK(music.library().libraryRevision(read) == expectedRevision);
+      }
+    };
+
+    // An interactive dry run holds the lane without changing the manifest or revision.
+    // Independent Asio contexts let the test drive the real job through enqueue
+    // while leaving the preview's grant continuation parked.
+    template<typename T>
+    struct QueuedIdentityJob final
+    {
+      FingerprintJobsFixture<ManualExecutor>& fixture;
+      boost::asio::io_context previewContext{};
+      boost::asio::io_context jobContext{};
+      std::future<Result<>> preview{};
+      std::future<Result<T>> job{};
+      std::stop_source stop{};
+
+      utility::ScopedRegistration settleOnUnwind{[this]
+                                                 {
+                                                   std::ignore = stop.request_stop();
+                                                   AO_INVARIANT(tryDrain(),
+                                                                "Queued library jobs must settle before test teardown");
+                                                 }};
+
+      void start(async::Task<Result<T>> task)
+      {
+        preview = boost::asio::co_spawn(previewContext,
+                                        fixture.runtime.commands().previewCreateListAsync(ListDraft{.name = "Preview"}),
+                                        boost::asio::use_future);
+        REQUIRE(fixture.executor.tryDrainUntil(
+          [&]
+          {
+            previewContext.restart();
+            std::ignore = previewContext.poll_one();
+            return fixture.runtime.outstandingCommandCount() == 1;
+          }));
+
+        job = boost::asio::co_spawn(jobContext, std::move(task), boost::asio::use_future);
+        REQUIRE(fixture.executor.tryDrainUntil(
+          [&]
+          {
+            jobContext.restart();
+            std::ignore = jobContext.poll();
+            return fixture.runtime.outstandingCommandCount() == 2;
+          }));
+      }
+
+      bool tryDrain()
+      {
+        auto const settled = [](auto const& future)
+        { return !future.valid() || future.wait_for(std::chrono::seconds{0}) == std::future_status::ready; };
+        return fixture.executor.tryDrainUntil(
+          [&]
+          {
+            previewContext.restart();
+            std::ignore = previewContext.poll();
+            jobContext.restart();
+            std::ignore = jobContext.poll();
+            return settled(preview) && settled(job);
+          });
+      }
+
+      void releasePreview()
+      {
+        REQUIRE(tryDrain());
+        REQUIRE(preview.get());
       }
     };
   } // namespace
@@ -320,9 +395,6 @@ namespace ao::rt::test
   TEST_CASE("Audio fingerprint verification - a queued confirmation rechecks evidence and caller stop at grant",
             "[concurrency]")
   {
-    // The contexts outlive the fixture, including any worker hop on failure.
-    auto interactiveContext = boost::asio::io_context{};
-    auto confirmContext = boost::asio::io_context{};
     auto fixture = FingerprintJobsFixture<ManualExecutor>{};
     auto const preview = fixture.previewPending();
     auto const before = fixture.revision();
@@ -331,59 +403,13 @@ namespace ao::rt::test
     std::size_t finishedCount = 0;
     auto const finishSub =
       fixture.jobs().onProgressFinished([&](LibraryTaskProgressFinished const&) { ++finishedCount; });
-    auto stop = std::stop_source{};
-    auto const poll = [](boost::asio::io_context& context)
-    {
-      context.restart();
-      std::ignore = context.poll();
-    };
-    auto interactive = std::future<Result<>>{};
-    auto confirm = std::future<Result<AudioFingerprintReport>>{};
-    auto const drain = [&]
-    {
-      auto const settled = [](auto const& task)
-      { return !task.valid() || task.wait_for(std::chrono::seconds{0}) == std::future_status::ready; };
-      return fixture.executor.tryDrainUntil(
-        [&]
-        {
-          poll(interactiveContext);
-          poll(confirmContext);
-          return settled(interactive) && settled(confirm);
-        });
-    };
-    auto releaseOnUnwind =
-      utility::ScopedRegistration{[&]
-                                  {
-                                    // Retire queued grants and drain the final callback before
-                                    // fixture teardown, even on assertion failure.
-                                    std::ignore = stop.request_stop();
-                                    AO_INVARIANT(drain(), "Queued library jobs must settle before test teardown");
-                                  }};
-
-    // Leave the interactive command's grant continuation unpumped. Its dry
-    // run does not advance the revision, so it cannot mask stale audio.
-    interactive = boost::asio::co_spawn(interactiveContext,
-                                        fixture.runtime.commands().previewCreateListAsync(ListDraft{.name = "Preview"}),
-                                        boost::asio::use_future);
-    REQUIRE(interactiveContext.poll_one() == 1);
-    REQUIRE(fixture.executor.queuedCount() == 0);
-
-    confirm = boost::asio::co_spawn(
-      confirmContext,
-      fixture.jobs().verifyAudioFingerprintAsync(kSongUri, preview.optConfirmation, stop.get_token()),
-      boost::asio::use_future);
-    REQUIRE(confirmContext.poll_one() == 1);
-    REQUIRE(fixture.executor.tryRunOne());
-    // The worker hop posts back to this coroutine's associated Asio context.
-    // Run that continuation through enqueue, but leave the interactive grant parked.
-    REQUIRE(confirmContext.run_one_for(kHandoffTimeout) == 1);
-    REQUIRE(confirmContext.poll_one() == 0);
+    auto queued = QueuedIdentityJob<AudioFingerprintReport>{fixture};
+    queued.start(
+      fixture.jobs().verifyAudioFingerprintAsync(kSongUri, preview.optConfirmation, queued.stop.get_token()));
 
     auto const settle = [&]
     {
-      REQUIRE(drain()); // The interactive abort releases the queued grant.
-
-      REQUIRE(interactive.get());
+      queued.releasePreview();
       CHECK(finishedCount == 1);
       fixture.checkPendingAt(before);
       CHECK(publications.empty());
@@ -400,7 +426,7 @@ namespace ao::rt::test
       REQUIRE((std::filesystem::last_write_time(path) == writeTime));
 
       settle();
-      auto const staleRes = confirm.get();
+      auto const staleRes = queued.job.get();
       REQUIRE_FALSE(staleRes);
       CHECK(staleRes.error().code == Error::Code::Conflict);
       auto const freshRes = fixture.runtime.runTask(fixture.jobs().verifyAudioFingerprintAsync(kSongUri));
@@ -412,9 +438,9 @@ namespace ao::rt::test
 
     SECTION("caller stop leaves the same token usable after the queue drains")
     {
-      std::ignore = stop.request_stop();
+      std::ignore = queued.stop.request_stop();
       settle();
-      REQUIRE_THROWS_AS(std::ignore = confirm.get(), async::OperationCancelled);
+      REQUIRE_THROWS_AS(std::ignore = queued.job.get(), async::OperationCancelled);
 
       auto const retryRes =
         fixture.runtime.runTask(fixture.jobs().verifyAudioFingerprintAsync(kSongUri, preview.optConfirmation));
@@ -422,5 +448,105 @@ namespace ao::rt::test
       CHECK(retryRes->updated);
       CHECK(publications == std::vector{LibraryChangeSet{.libraryRevision = before + 1}});
     }
+  }
+
+  TEST_CASE("LibraryJobs - queued backfill rechecks and flushes on workers without pumping the caller", "[concurrency]")
+  {
+    auto fixture = FingerprintJobsFixture<ManualExecutor>{};
+    constexpr auto* kSibling = "sibling.wav";
+    writeSong(fixture.music.root() / kSibling, 2);
+    fixture.importPending(1600, 2);
+    auto const before = fixture.revision();
+    auto published = std::vector<LibraryChangeSet>{};
+    auto const sub = fixture.changes.onChanged([&](LibraryChangeSet const& change) { published.push_back(change); });
+    auto queued = QueuedIdentityJob<AudioIdentityIndexResult>{fixture};
+    queued.start(fixture.jobs().backfillAudioIdentityAsync(queued.stop.get_token()));
+    std::filesystem::resize_file(fixture.songPath(), 1);
+
+    auto const cancelBeforeGrant = GENERATE(false, true);
+
+    if (cancelBeforeGrant)
+    {
+      std::ignore = queued.stop.request_stop();
+    }
+
+    // Release the preview and pump publication, but not the backfill's foreign jobContext.
+    // Revalidation must reject song.wav at grant; its unchanged sibling must commit without the caller.
+    REQUIRE(fixture.executor.tryDrainUntil(
+      [&]
+      {
+        queued.previewContext.restart();
+        std::ignore = queued.previewContext.poll();
+        return !published.empty();
+      }));
+    queued.releasePreview();
+    CHECK(published == std::vector{LibraryChangeSet{.libraryRevision = before + 1}});
+    fixture.checkPendingAt(before + 1);
+    auto const read = fixture.music.library().readTransaction();
+    auto const optSibling = fixture.music.library().manifest().reader(read).get(kSibling);
+    REQUIRE(optSibling);
+    CHECK(optSibling->audioPayloadLength() > 0);
+
+    if (cancelBeforeGrant)
+    {
+      CHECK_THROWS_AS(std::ignore = queued.job.get(), async::OperationCancelled);
+    }
+    else
+    {
+      auto const res = queued.job.get();
+      REQUIRE(res);
+      CHECK(res->completedCount == 1);
+      CHECK(res->skippedCount == 1);
+      CHECK(res->failureCount == 0);
+    }
+  }
+
+  TEST_CASE("LibraryJobs - queued backfill reports a file that escapes the root and commits its sibling",
+            "[concurrency]")
+  {
+    auto const outside = ao::test::TempDir{};
+    auto fixture = FingerprintJobsFixture<ManualExecutor>{};
+    auto const album = fixture.music.root() / "album";
+    constexpr auto* kEscapingUri = "album/moved.wav";
+    REQUIRE(std::filesystem::create_directory(album));
+    writeSong(fixture.music.root() / kEscapingUri, 2);
+    fixture.importPending(1600, 2);
+    auto const before = fixture.revision();
+    auto published = std::vector<LibraryChangeSet>{};
+    auto const sub = fixture.changes.onChanged([&](LibraryChangeSet const& change) { published.push_back(change); });
+    auto failures = std::vector<AudioIdentityIndexFailure>{};
+    auto queued = QueuedIdentityJob<AudioIdentityIndexResult>{fixture};
+    queued.start(fixture.jobs().backfillAudioIdentityAsync(
+      queued.stop.get_token(), {}, [&](AudioIdentityIndexFailure const& failure) { failures.push_back(failure); }));
+
+    // Both files have been hashed. Redirect only the album while the preview still owns the writer.
+    auto const movedAlbum = outside.path() / "album";
+    std::filesystem::rename(album, movedAlbum);
+#ifdef _WIN32
+    auto const redirect = ao::test::JunctionFixture{movedAlbum, album};
+#else
+    auto const redirect = ao::test::SymlinkFixture{movedAlbum, album, ao::test::SymlinkType::Directory};
+#endif
+    queued.releasePreview();
+    auto const res = queued.job.get();
+    REQUIRE(res);
+    CHECK(res->completedCount == 1);
+    CHECK(res->skippedCount == 0);
+    CHECK(res->failureCount == 1);
+    REQUIRE(failures.size() == 1);
+    CHECK(failures.front().uri == kEscapingUri);
+    CHECK(failures.front().stage == "revalidate file");
+    CHECK_FALSE(failures.front().message.empty());
+
+    auto const read = fixture.music.library().readTransaction();
+    auto const reader = fixture.music.library().manifest().reader(read);
+    auto const optEscaped = reader.get(kEscapingUri);
+    auto const optSibling = reader.get(kSongUri);
+    REQUIRE(optEscaped);
+    REQUIRE(optSibling);
+    CHECK_FALSE(library::hasAudioIdentity(optEscaped->audioPayloadLength(), optEscaped->audioSignature()));
+    CHECK(library::hasAudioIdentity(optSibling->audioPayloadLength(), optSibling->audioSignature()));
+    CHECK(fixture.music.library().libraryRevision(read) == before + 1);
+    CHECK(published == std::vector{LibraryChangeSet{.libraryRevision = before + 1}});
   }
 } // namespace ao::rt::test

@@ -31,29 +31,6 @@ namespace ao::rt
 {
   namespace
   {
-    bool isValidShuffleMode(ShuffleMode const mode) noexcept
-    {
-      switch (mode)
-      {
-        case ShuffleMode::Off:
-        case ShuffleMode::On: return true;
-      }
-
-      return false;
-    }
-
-    bool isValidRepeatMode(RepeatMode const mode) noexcept
-    {
-      switch (mode)
-      {
-        case RepeatMode::Off:
-        case RepeatMode::One:
-        case RepeatMode::All: return true;
-      }
-
-      return false;
-    }
-
     Result<> writeSortTerm(ryml::NodeRef node, TrackSortTerm const& term)
     {
       auto writer = yaml::MapWriter{node};
@@ -70,10 +47,17 @@ namespace ao::rt
       auto reader = yaml::MapReader{node, kKeys, context};
       reader.requiredScalar("field", field).requiredScalar("ascending", ascending);
 
-      return std::move(reader).finish(TrackSortTerm{
-        .field = static_cast<TrackSortField>(field),
-        .ascending = ascending,
-      });
+      if (!reader.result())
+      {
+        return std::unexpected{reader.result().error()};
+      }
+
+      if (field < 0 || std::cmp_greater_equal(field, kTrackSortFieldCount))
+      {
+        return makeError(Error::Code::CorruptData, "Playback session contains an invalid sort field");
+      }
+
+      return TrackSortTerm{.field = static_cast<TrackSortField>(field), .ascending = ascending};
     }
 
     Result<> validatePlaybackSessionState(PlaybackSessionState const& state)
@@ -97,8 +81,7 @@ namespace ao::rt
         return makeError(Error::Code::CorruptData, "Playback session anchor or position is out of range");
       }
 
-      if (!std::isfinite(state.volume) || state.volume < 0.0F || state.volume > 1.0F ||
-          !isValidShuffleMode(state.shuffleMode) || !isValidRepeatMode(state.repeatMode))
+      if (!std::isfinite(state.volume) || state.volume < 0.0F || state.volume > 1.0F)
       {
         return makeError(Error::Code::CorruptData, "Playback session contains invalid playback values");
       }
@@ -110,13 +93,14 @@ namespace ao::rt
 
       auto seenFields = std::array<bool, kTrackSortFieldCount>{};
 
+      // readSortTerm already checked each field's bounds before narrowing.
       for (auto const& term : state.sortBy)
       {
         auto const index = static_cast<std::size_t>(term.field);
 
-        if (index >= seenFields.size() || seenFields[index])
+        if (seenFields[index])
         {
-          return makeError(Error::Code::CorruptData, "Playback session contains invalid or duplicate sort fields");
+          return makeError(Error::Code::CorruptData, "Playback session contains duplicate sort fields");
         }
 
         seenFields[index] = true;
@@ -196,17 +180,15 @@ namespace ao::rt
                                                             "volume",
                                                             "muted"});
 
-    std::uint32_t sourceListId = 0;
-    std::uint32_t currentTrackId = 0;
     std::int32_t shuffleMode = 0;
     std::int32_t repeatMode = 0;
     auto state = PlaybackSessionState{.schemaVersion = *schemaVersionRes};
     auto reader = yaml::MapReader{node, kKeys, kContext};
     reader.requiredValue("libraryId", state.libraryId, yaml::uuidScalar)
-      .requiredScalar("sourceListId", sourceListId)
+      .requiredScalar("sourceListId", state.sourceListId)
       .requiredScalar("quickFilterExpression", state.quickFilterExpression)
       .requiredSequence("sortBy", state.sortBy, readSortTerm)
-      .requiredScalar("currentTrackId", currentTrackId)
+      .requiredScalar("currentTrackId", state.currentTrackId)
       .requiredScalar("currentTrackUri", state.currentTrackUri)
       .optionalScalar("currentTrackOrdinal", state.currentTrackOrdinal)
       .requiredScalar("anchorIndex", state.anchorIndex)
@@ -221,8 +203,12 @@ namespace ao::rt
       return std::unexpected{reader.result().error()};
     }
 
-    state.sourceListId = ListId{sourceListId};
-    state.currentTrackId = TrackId{currentTrackId};
+    if (shuffleMode < 0 || std::cmp_greater(shuffleMode, std::to_underlying(ShuffleMode::On)) || repeatMode < 0 ||
+        std::cmp_greater(repeatMode, std::to_underlying(RepeatMode::All)))
+    {
+      return makeError(Error::Code::CorruptData, "Playback session contains invalid playback values");
+    }
+
     state.shuffleMode = static_cast<ShuffleMode>(shuffleMode);
     state.repeatMode = static_cast<RepeatMode>(repeatMode);
 

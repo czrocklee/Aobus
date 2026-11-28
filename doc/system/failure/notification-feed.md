@@ -33,7 +33,7 @@ The asynchronous runtime must outlive the service; releasing a subscription obey
 - Every request explicitly chooses `Transient(duration)`, `History`, or `Pinned`; severity does not imply lifetime.
 - `Transient` entries expire authoritatively after a positive duration. `History` entries are retained but may be evicted for capacity. `Pinned` entries are retained and never evicted automatically.
 - Every live entry has an expiry registration. Expiry removes a transient entry only when its id and registration identity are still current.
-- Observer-initiated mutations are queued until the current update completes delivery to its contract-fulfilling observers, so nested publication cannot change an earlier snapshot.
+- An observer may commit another mutation immediately, but its update is delivered only after the current update finishes. Earlier snapshots remain unchanged.
 - Feed observers are ordinary callables behind the owning `Signal::emit` boundary (see [signal delivery](../execution/signal.md)). Publication is already committed when they run, so a failure cannot roll it back; an escaping exception enters AO fatal handling at the emission boundary, with no later-observer guarantee.
 - The service does not infer domain failures, aggregate unrelated reports, or resolve presentation text.
 
@@ -46,7 +46,7 @@ The service retains:
 - construction-time `NotificationFeedLimits`;
 - one expiry slot per live entry;
 - a synchronous observer set;
-- a FIFO queue used only while publishing reentrant updates.
+- a FIFO queue of pending updates.
 
 The first accepted id is `1`; id `0` is invalid.
 Rejected posts do not consume an id.
@@ -79,13 +79,15 @@ Structured playback reports remain structured; their subject and detail count to
 
 ## Publication and failure safety
 
-Candidate state, update storage, expiry scheduling, and the next-id watermark are prepared before the authoritative feed changes.
+Candidate state and expiry scheduling are prepared before reserving publication storage.
+The service queues the update before altering live expiry registrations; if adding a new registration fails, it removes the uncommitted update.
+The feed snapshot, id watermark, and live expiry registrations are all installed before any observer runs.
 After commit, observer delivery is synchronous and has no recoverable failure channel.
 Observers are ordinary callables behind the owning `Signal::emit` boundary; a contract-fulfilling observer completes
 normally, while an escaping exception enters AO fatal handling immediately.
 A mutation requested by an observer appends a later immutable update to the publication queue and is drained only after the current emission returns.
 Validation and capacity rejection occur before commit and preserve the previous feed.
-Allocation failure is an exceptional process-resource failure; the service does not attempt allocator rollback or promise continued usability afterward.
+Allocation failures propagate as exceptional process-resource failures; the service does not promise continued usability afterward.
 
 Expiry waits are cancellable tasks, but cancellation is only an optimization.
 The id-registration identity check is the correctness guard when a timer callback was already queued.

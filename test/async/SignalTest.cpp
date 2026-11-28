@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <type_traits>
 #include <utility>
@@ -121,6 +122,52 @@ namespace ao::async::test
 
     CHECK(callCount == 1);
     CHECK_FALSE(signal.hasConnectedHandlers());
+  }
+
+  TEST_CASE("Signal - emitAndDisconnect clears connections added during delivery and permits new ones afterward")
+  {
+    auto signal = Signal<>{};
+    auto observed = std::vector<std::string_view>{};
+    auto addedSub = Subscription{};
+    bool accepted = false;
+    auto firstSub = signal.connect(
+      [&]
+      {
+        observed.emplace_back("first");
+        addedSub = signal.connect([&] { observed.emplace_back("added during delivery"); });
+        accepted = static_cast<bool>(addedSub);
+      });
+
+    signal.emitAndDisconnect();
+    CHECK(accepted);
+    CHECK_FALSE(signal.hasConnectedHandlers());
+
+    auto freshSub = signal.connect([&] { observed.emplace_back("fresh"); });
+    signal.emit();
+    CHECK(observed == std::vector<std::string_view>{"first", "fresh"});
+  }
+
+  TEST_CASE("Signal - releasing a disconnected handler can replace another subscription and emit")
+  {
+    auto signal = Signal<std::int32_t>{};
+    auto observed = std::vector<std::int32_t>{};
+    auto replaced = Subscription{};
+    auto onRelease = Subscription{[&]
+                                  {
+                                    replaced.reset();
+                                    replaced =
+                                      signal.connect([&](std::int32_t value) { observed.push_back(10 + value); });
+                                    signal.emit(1);
+                                  }};
+    auto retiring = signal.connect([onRelease = std::move(onRelease)](std::int32_t)
+                                   { [[maybe_unused]] auto const& lifetime = onRelease; });
+    replaced = signal.connect([&](std::int32_t value) { observed.push_back(-value); });
+    auto kept = signal.connect([&](std::int32_t value) { observed.push_back(value); });
+
+    retiring.reset();
+    signal.emit(2);
+
+    CHECK(observed == std::vector<std::int32_t>{1, 11, 2, 12});
   }
 
   TEST_CASE("Signal - subscription move assignment disconnects the replaced handler")

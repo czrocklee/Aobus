@@ -11,6 +11,7 @@
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
+#include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -109,6 +110,56 @@ namespace ao::gtk::test
     emitClicked(*create);
     CHECK(created == "$artist = 'draft'");
     connection.disconnect();
+  }
+
+  TEST_CASE("TrackQuickFilter - debounce only commits a draft for its focused view")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto& runtime = fixture.runtime();
+    auto const firstRes = runtime.workspace().navigate({.target = rt::GlobalViewKind::AllTracks});
+    REQUIRE(firstRes);
+    drainGtkEvents();
+
+    auto submit = sigc::slot<bool()>{};
+    auto filter = TrackQuickFilter{runtime.completion(),
+                                   runtime.views(),
+                                   runtime.workspace(),
+                                   ao::test::englishMessageCatalog(),
+                                   [&submit](auto, auto callback)
+                                   {
+                                     submit = std::move(callback);
+                                     return sigc::connection{};
+                                   }};
+    // Use the same spelling for the old draft and the new view's committed expression.
+    filter.setText("true");
+    REQUIRE(!submit.empty());
+    auto const secondRes = runtime.workspace().navigate(
+      {.target = rt::FilteredListTarget{.listId = rt::kAllTracksListId, .filterExpression = "true"}});
+    REQUIRE(secondRes);
+    REQUIRE(*firstRes != *secondRes);
+
+    SECTION("Timeout before the focus notification")
+    {
+      CHECK_FALSE(submit());
+      drainGtkEvents();
+    }
+
+    SECTION("Timeout after the focus notification")
+    {
+      drainGtkEvents();
+      CHECK_FALSE(submit());
+    }
+
+    CHECK(runtime.views().trackListState(*firstRes).filterExpression.empty());
+    CHECK(runtime.views().trackListState(*secondRes).filterExpression == "true");
+    CHECK(filter.text() == "true");
+
+    filter.setText("$year = 2020");
+    REQUIRE(!submit.empty());
+    CHECK(runtime.views().trackListState(*secondRes).filterExpression == "true");
+    CHECK_FALSE(submit());
+    CHECK(runtime.views().trackListState(*secondRes).filterExpression == "$year = 2020");
   }
 
   TEST_CASE("TrackQuickFilter - renders action buttons and follows focused view")

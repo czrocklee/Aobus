@@ -19,12 +19,15 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <gtkmm/application.h>
+#include <gtkmm/box.h>
 #include <gtkmm/enums.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
 
 #include <cstdint>
+#include <limits>
 #include <utility>
+#include <vector>
 
 namespace ao::gtk::layout::editor::test
 {
@@ -108,7 +111,7 @@ namespace ao::gtk::layout::editor::test
     }
   }
 
-  TEST_CASE("absoluteCanvas - geometry allocates children at configured coordinates")
+  TEST_CASE("absoluteCanvas - measures and allocates authored child geometry")
   {
     auto const appPtr = Gtk::Application::create("io.github.aobus.canvas_geometry_test");
     auto registry = ComponentRegistry{};
@@ -124,46 +127,84 @@ namespace ao::gtk::layout::editor::test
                                   .session = session,
                                   .buildSnapshot = std::move(buildSnapshot)};
 
-    auto doc = LayoutDocument{};
-    doc.root.type = "absoluteCanvas";
-
-    auto child = LayoutNode{};
-    child.type = "spacer";
-    child.id = "position-spacer";
-    child.layout["x"] = LayoutValue{static_cast<std::int64_t>(50)};
-    child.layout["y"] = LayoutValue{static_cast<std::int64_t>(100)};
-    child.layout["width"] = LayoutValue{static_cast<std::int64_t>(200)};
-    child.layout["height"] = LayoutValue{static_cast<std::int64_t>(50)};
-    doc.root.children.push_back(std::move(child));
-
-    auto const preparedRes = prepareLayout(doc);
-    REQUIRE(preparedRes);
-    REQUIRE(requireValidLayout(*preparedRes, registry.schema(), layoutDialect()));
-
     auto layoutRuntime = LayoutRuntime{registry};
-    auto const compPtr = layoutRuntime.build(ctx, *preparedRes);
+    auto const buildCanvas = [&](std::vector<LayoutNode> children)
+    {
+      auto doc = LayoutDocument{};
+      doc.root.type = "absoluteCanvas";
+      doc.root.children = std::move(children);
 
-    REQUIRE(compPtr != nullptr);
+      auto const preparedRes = prepareLayout(doc);
+      REQUIRE(preparedRes);
+      REQUIRE(requireValidLayout(*preparedRes, registry.schema(), layoutDialect()));
+      return layoutRuntime.build(ctx, *preparedRes);
+    };
 
-    auto& canvas = compPtr->widget();
-    auto const horizontal = ao::gtk::test::measureWidget(canvas, Gtk::Orientation::HORIZONTAL);
-    auto const vertical = ao::gtk::test::measureWidget(canvas, Gtk::Orientation::VERTICAL);
+    auto const ordinaryChild = LayoutNode{.id = "position-spacer",
+                                          .type = "spacer",
+                                          .layout = {{"x", LayoutValue{std::int64_t{50}}},
+                                                     {"y", LayoutValue{std::int64_t{100}}},
+                                                     {"width", LayoutValue{std::int64_t{200}}},
+                                                     {"height", LayoutValue{std::int64_t{50}}}}};
 
-    CHECK(horizontal.minimum == 250);
-    CHECK(horizontal.natural == 250);
-    CHECK(vertical.minimum == 150);
-    CHECK(vertical.natural == 150);
+    SECTION("child measurement and allocation use the configured bounds")
+    {
+      auto const compPtr = buildCanvas({ordinaryChild});
+      REQUIRE(compPtr != nullptr);
 
-    auto allocationHost = ao::gtk::test::AllocationHost{canvas};
-    allocationHost.allocateChild(400, 300);
+      auto& canvas = compPtr->widget();
+      auto const horizontal = ao::gtk::test::measureWidget(canvas, Gtk::Orientation::HORIZONTAL);
+      auto const vertical = ao::gtk::test::measureWidget(canvas, Gtk::Orientation::VERTICAL);
 
-    auto* const allocatedChild = canvas.get_first_child();
-    REQUIRE(allocatedChild != nullptr);
+      CHECK(horizontal.minimum == 250);
+      CHECK(horizontal.natural == 250);
+      CHECK(vertical.minimum == 150);
+      CHECK(vertical.natural == 150);
 
-    auto const allocation = allocatedChild->get_allocation();
-    CHECK(allocation.get_x() == 50);
-    CHECK(allocation.get_y() == 100);
-    CHECK(allocation.get_width() == 200);
-    CHECK(allocation.get_height() == 50);
+      auto allocationHost = ao::gtk::test::AllocationHost{canvas};
+      allocationHost.allocateChild(400, 300);
+
+      auto* const allocatedChild = canvas.get_first_child();
+      REQUIRE(allocatedChild != nullptr);
+
+      auto const allocation = allocatedChild->get_allocation();
+      CHECK(allocation.get_x() == 50);
+      CHECK(allocation.get_y() == 100);
+      CHECK(allocation.get_width() == 200);
+      CHECK(allocation.get_height() == 50);
+    }
+
+    SECTION("extreme child geometry composes with box margins and siblings")
+    {
+      constexpr auto kHuge = std::numeric_limits<std::int64_t>::max();
+      auto const extremeChild = LayoutNode{.id = "extent-spacer",
+                                           .type = "spacer",
+                                           .layout = {{"x", LayoutValue{kHuge}},
+                                                      {"y", LayoutValue{std::int64_t{20}}},
+                                                      {"width", LayoutValue{std::int64_t{40}}},
+                                                      {"height", LayoutValue{kHuge}}}};
+      auto const compPtr = buildCanvas({ordinaryChild, extremeChild});
+      REQUIRE(compPtr != nullptr);
+
+      auto& canvas = compPtr->widget();
+      canvas.set_margin_start(7);
+      canvas.set_margin_top(11);
+      auto sibling = Gtk::Box{};
+      sibling.set_size_request(40, 30);
+
+      auto parent = Gtk::Box{Gtk::Orientation::HORIZONTAL, 9};
+      parent.append(canvas);
+      parent.append(sibling);
+
+      auto const horizontal = ao::gtk::test::measureWidget(parent, Gtk::Orientation::HORIZONTAL);
+      auto const vertical = ao::gtk::test::measureWidget(parent, Gtk::Orientation::VERTICAL);
+      // The distant x does not reserve blank width; the in-range y caps the child's contribution.
+      CHECK(horizontal.minimum == 250 + 7 + 9 + 40);
+      CHECK(horizontal.natural == horizontal.minimum);
+      CHECK(vertical.minimum == 8192 + 11);
+      CHECK(vertical.natural == vertical.minimum);
+      parent.remove(sibling);
+      parent.remove(canvas);
+    }
   }
 } // namespace ao::gtk::layout::editor::test

@@ -35,10 +35,12 @@ namespace ao::uimodel
                                                            std::int32_t targetWidth,
                                                            std::int32_t viewportWidth);
 
+  /// Normalizes the spec's effective sizing role, which can differ from the field's persisted role.
   TrackColumnState canonicalTrackColumnState(TrackColumnSolveSpec const& spec);
 
   /// Pass only specs for currently visible fields. Their canonical states are merged in spec order,
   /// while stored columns absent from the specs keep their slots and sizing.
+  /// For persistence, do not pass normally flexible fields with transient fixed widths.
   std::vector<TrackColumnState> mergeVisibleTrackColumnSpecs(std::span<TrackColumnState const> storedLayout,
                                                              std::span<TrackColumnSolveSpec const> visibleSpecs);
 } // namespace ao::uimodel

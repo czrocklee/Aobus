@@ -30,7 +30,7 @@ No FTXUI event or escape-sequence value enters UIModel.
 - Neutral chords contain no GDK or platform key-symbol value.
 - Applying overrides always derives a new effective map from defaults; it does not merge into the previous effective state.
 - An absent override retains defaults; a present empty override means explicitly unbound.
-- Duplicate equivalent chords within one action are removed.
+- Overrides remove duplicate equivalent chords within an action. Repeated chords in caller-supplied defaults do not make an action conflict with itself.
 - The GTK adapter owns every `win.*` accelerator it applies and reconciles removed mappings.
 - A global accelerator is offered only for an eligible action.
 - The TUI prepares only actions with a stable TUI descriptor and chooses projected collisions deterministically by descriptor order, then effective chord order.

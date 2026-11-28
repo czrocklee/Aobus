@@ -128,13 +128,10 @@ namespace ao::rt
     void rebuildLists(SourceBucket& bucket, std::span<SmartListSource*> lists);
 
     static bool isEvaluatable(SmartListSource const& list);
-    // A list still registered in its bucket is alive; checking membership
-    // before dereferencing avoids touching a list that a synchronous
-    // subscriber already retired, and the install token rejects a replacement
-    // list allocated at the same address or a re-install by nested work.
-    // Dropping the pending batch after a nested re-install is sound only
-    // because every re-install reachable from inside a delivery (rebuild()
-    // or an upstream reset) publishes SourceReset, which supersedes it.
+    std::uint64_t markInstalled(SmartListSource& list);
+    // Check bucket membership before dereferencing a possibly retired list.
+    // Unlike a list's delivery generation, the evaluator-wide install token
+    // also distinguishes a new list allocated at the same address.
     static bool isPublicationCurrent(SourceBucket const& bucket,
                                      SmartListSource const* list,
                                      std::uint64_t installToken) noexcept;

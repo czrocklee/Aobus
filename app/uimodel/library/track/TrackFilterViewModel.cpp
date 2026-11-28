@@ -43,13 +43,13 @@ namespace ao::uimodel
     _focusSub = _workspaceService.onChanged(
       [this](rt::WorkspaceChanged const& changed)
       {
-        if (changed.snapshot.activeViewId != _viewId)
+        if (changed.snapshot.focusGeneration > _focusGeneration)
         {
-          handleFocusedViewChanged(changed.snapshot.activeViewId);
+          handleFocusedViewChanged(changed.snapshot);
         }
       });
 
-    handleFocusedViewChanged(_workspaceService.snapshot().activeViewId);
+    handleFocusedViewChanged(_workspaceService.snapshot());
   }
 
   void TrackFilterViewModel::editFilter(std::string const& rawText)
@@ -59,6 +59,15 @@ namespace ao::uimodel
     _optFilterError.reset();
     _draftPending = true;
     refresh();
+  }
+
+  void TrackFilterViewModel::commitDraft()
+  {
+    if (_draftPending && _viewId != rt::kInvalidViewId &&
+        _workspaceService.snapshot().focusGeneration == _focusGeneration)
+    {
+      updateFilter(_entryText);
+    }
   }
 
   void TrackFilterViewModel::updateFilter(std::string const& rawText)
@@ -90,8 +99,10 @@ namespace ao::uimodel
     refresh();
   }
 
-  void TrackFilterViewModel::handleFocusedViewChanged(rt::ViewId viewId)
+  void TrackFilterViewModel::handleFocusedViewChanged(rt::WorkspaceSnapshot const& snapshot)
   {
+    auto const viewId = snapshot.activeViewId;
+    _focusGeneration = snapshot.focusGeneration;
     _draftPending = false;
 
     if (viewId != rt::kInvalidViewId)

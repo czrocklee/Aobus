@@ -17,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <concepts>
 #include <optional>
 #include <string>
 
@@ -37,16 +38,10 @@ namespace ao::rt::test
 
     SECTION("the owning value outlives the snapshot and its read transaction")
     {
-      auto optValue = std::optional<std::string>{};
-
-      {
-        auto snapshot = library.snapshot();
-        optValue = snapshot.trackCustomMetadataValue(trackId, "Mood");
-        REQUIRE(optValue);
-        CHECK(*optValue == "Old");
-      }
-
-      // The snapshot and its transaction are gone; the string is owning.
+      STATIC_REQUIRE(std::same_as<decltype(library.snapshot().trackCustomMetadataValue(trackId, "Mood")),
+                                  std::optional<std::string>>);
+      auto const optValue = library.snapshot().trackCustomMetadataValue(trackId, "Mood");
+      REQUIRE(optValue);
       CHECK(*optValue == "Old");
     }
 

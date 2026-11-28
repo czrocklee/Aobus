@@ -97,6 +97,8 @@ namespace ao::rt
 
     async::Subscription onProjectionChanged(compat::MoveOnlyFunction<void(TrackListProjectionChanged const&)> handler);
     async::Subscription onPresentationChanged(compat::MoveOnlyFunction<void(PresentationChanged const&)> handler);
+    /// Synchronous. A replacement selection or destruction of the same view during delivery
+    /// supersedes its earlier notification for observers not yet called.
     async::Subscription onSelectionChanged(compat::MoveOnlyFunction<void(SelectionChanged const&)> handler);
     async::Subscription onViewDestroyed(compat::MoveOnlyFunction<void(ViewDestroyed const&)> handler);
     async::Subscription onFilterErrorChanged(compat::MoveOnlyFunction<void(FilterErrorChanged const&)> handler);

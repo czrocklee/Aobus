@@ -22,10 +22,14 @@
 #include <ao/rt/WorkspaceSnapshot.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
+#include <ao/utility/VariantVisitor.h>
+
+#include <boost/unordered/unordered_flat_set.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -52,6 +56,26 @@ namespace ao::rt
       }
 
       return SelectionKind::Multiple;
+    }
+
+    bool hasCommonTrack(std::span<TrackId const> smaller, std::span<TrackId const> larger)
+    {
+      if (smaller.size() > larger.size())
+      {
+        std::swap(smaller, larger);
+      }
+
+      // The usual single-track edit needs no index. Bound the linear scans on
+      // small sets and index the smaller side of a batch/selection intersection.
+      constexpr std::size_t kLinearScanLimit = 8;
+
+      if (smaller.size() <= kLinearScanLimit)
+      {
+        return std::ranges::any_of(smaller, [larger](TrackId id) { return std::ranges::contains(larger, id); });
+      }
+
+      auto const ids = boost::unordered_flat_set<TrackId, std::hash<TrackId>>{smaller.begin(), smaller.end()};
+      return std::ranges::any_of(larger, [&ids](TrackId id) { return ids.contains(id); });
     }
 
     template<typename T>
@@ -240,9 +264,8 @@ namespace ao::rt
   {
     ViewService& views;
     library::MusicLibrary const& library;
-    WorkspaceService& workspace;
 
-    TrackDetailSnapshot cachedSnapshot;
+    std::shared_ptr<TrackDetailSnapshot const> snapshotPtr;
     async::Signal<TrackDetailSnapshot const&> changedSignal;
     async::Subscription focusSub;
     async::Subscription selectionSub;
@@ -250,8 +273,8 @@ namespace ao::rt
     async::Subscription tracksMutatedSub;
     ViewId trackedViewId = rt::kInvalidViewId;
 
-    Impl(ViewService& views, library::MusicLibrary const& library, WorkspaceService& workspace)
-      : views{views}, library{library}, workspace{workspace}
+    Impl(ViewService& views, library::MusicLibrary const& library)
+      : views{views}, library{library}
     {
     }
   };
@@ -261,16 +284,34 @@ namespace ao::rt
                                                library::MusicLibrary const& library,
                                                WorkspaceService& workspace,
                                                LibraryChanges const& changes)
-    : _implPtr{std::make_unique<Impl>(views, library, workspace)}
+    : _implPtr{std::make_unique<Impl>(views, library)}
   {
-    std::visit([this](auto const& selectedTarget) { initializeTarget(selectedTarget); }, target);
+    auto const readInitialSnapshot = utility::makeVisitor(
+      [this, &views, &workspace](FocusedViewTarget)
+      {
+        auto const id = workspace.snapshot().activeViewId;
+        _implPtr->trackedViewId = id;
+        return id == kInvalidViewId ? TrackDetailSnapshot{} : buildSnapshot(views.trackListState(id).selection);
+      },
+      [this, &views](ExplicitViewTarget const& view)
+      {
+        _implPtr->trackedViewId = view.viewId;
+        auto const stateRes = views.findTrackListState(view.viewId);
+        return stateRes ? buildSnapshot(stateRes->selection) : TrackDetailSnapshot{};
+      },
+      [this](ExplicitSelectionTarget const& selection) { return buildSnapshot(selection.trackIds); });
+    _implPtr->snapshotPtr = std::make_shared<TrackDetailSnapshot const>(std::visit(readInitialSnapshot, target));
 
-    _implPtr->viewDestroyedSub = _implPtr->views.onViewDestroyed([this](ViewService::ViewDestroyed const& event)
-                                                                 { handleViewDestroyed(event.viewId); });
+    if (std::holds_alternative<FocusedViewTarget>(target))
+    {
+      _implPtr->focusSub = workspace.onChanged([this](WorkspaceChanged const& changed)
+                                               { handleFocusedViewChanged(changed.snapshot.activeViewId); });
+    }
 
-    // Shared subscriber: ViewSelectionChanged, filtered by trackedViewId
-    _implPtr->selectionSub = _implPtr->views.onSelectionChanged(
-      [this](ViewService::SelectionChanged const& event) { handleSelectionChanged(event.viewId, event.selection); });
+    _implPtr->viewDestroyedSub =
+      views.onViewDestroyed([this](ViewService::ViewDestroyed const& event) { handleViewDestroyed(event.viewId); });
+    _implPtr->selectionSub = views.onSelectionChanged([this](ViewService::SelectionChanged const& event)
+                                                      { handleSelectionChanged(event.viewId, event.selection); });
 
     _implPtr->tracksMutatedSub =
       changes.onChanged([this](LibraryChangeSet const& changeSet) { handleLibraryChanged(changeSet); });
@@ -280,45 +321,25 @@ namespace ao::rt
 
   TrackDetailSnapshot TrackDetailProjection::snapshot() const
   {
-    return _implPtr->cachedSnapshot;
+    return *_implPtr->snapshotPtr;
   }
 
   async::Subscription TrackDetailProjection::subscribe(
     compat::MoveOnlyFunction<void(TrackDetailSnapshot const&)> handler)
   {
-    handler(_implPtr->cachedSnapshot);
-    return _implPtr->changedSignal.connect(std::move(handler));
-  }
-
-  void TrackDetailProjection::initializeTarget(FocusedViewTarget const& /*target*/)
-  {
-    auto const layout = _implPtr->workspace.snapshot();
-    _implPtr->trackedViewId = layout.activeViewId;
-
-    if (_implPtr->trackedViewId != rt::kInvalidViewId)
-    {
-      auto const state = _implPtr->views.trackListState(_implPtr->trackedViewId);
-      _implPtr->cachedSnapshot = buildSnapshot(state.selection);
-    }
-
-    _implPtr->focusSub = _implPtr->workspace.onChanged([this](WorkspaceChanged const& changed)
-                                                       { handleFocusedViewChanged(changed.snapshot.activeViewId); });
-  }
-
-  void TrackDetailProjection::initializeTarget(ExplicitViewTarget const& target)
-  {
-    _implPtr->trackedViewId = target.viewId;
-    auto const foundRes = _implPtr->views.findTrackListState(target.viewId);
-
-    if (foundRes)
-    {
-      _implPtr->cachedSnapshot = buildSnapshot(foundRes->selection);
-    }
-  }
-
-  void TrackDetailProjection::initializeTarget(ExplicitSelectionTarget const& target)
-  {
-    _implPtr->cachedSnapshot = buildSnapshot(target.trackIds);
+    auto handlerPtr = std::make_shared<decltype(handler)>(std::move(handler));
+    auto subscription = _implPtr->changedSignal.connect(
+      [this, handlerPtr](TrackDetailSnapshot const& updated)
+      {
+        // A nested refresh has already delivered its replacement to the remaining observers.
+        if (_implPtr->snapshotPtr.get() == &updated)
+        {
+          (*handlerPtr)(updated);
+        }
+      });
+    auto const initialPtr = _implPtr->snapshotPtr;
+    (*handlerPtr)(*initialPtr);
+    return subscription;
   }
 
   void TrackDetailProjection::handleFocusedViewChanged(ViewId const viewId)
@@ -330,16 +351,8 @@ namespace ao::rt
 
     _implPtr->trackedViewId = viewId;
 
-    if (viewId == rt::kInvalidViewId)
-    {
-      refreshSnapshot({});
-      return;
-    }
-
-    // The workspace snapshot can name a view that ViewService has already
-    // dropped before this observer runs.
-    auto const foundRes = _implPtr->views.findTrackListState(viewId);
-    refreshSnapshot(foundRes ? std::span<TrackId const>{foundRes->selection} : std::span<TrackId const>{});
+    // A queued focus notice may name a retired view; its selection is empty.
+    refreshSnapshot(_implPtr->views.selectedTrackIds(viewId));
   }
 
   void TrackDetailProjection::handleViewDestroyed(ViewId const viewId)
@@ -365,30 +378,26 @@ namespace ao::rt
 
   void TrackDetailProjection::handleLibraryChanged(LibraryChangeSet const& changeSet)
   {
-    if (_implPtr->cachedSnapshot.trackIds.empty())
+    auto const& selected = _implPtr->snapshotPtr->trackIds;
+
+    if (selected.empty())
     {
       return;
     }
 
-    auto const isSelected = [this](TrackId id) { return std::ranges::contains(_implPtr->cachedSnapshot.trackIds, id); };
-
-    if (changeSet.libraryReset || std::ranges::any_of(changeSet.tracksInserted, isSelected) ||
-        std::ranges::any_of(changeSet.tracksDeleted, isSelected) ||
-        std::ranges::any_of(changeSet.tracksMutated, isSelected))
+    if (changeSet.libraryReset || hasCommonTrack(selected, changeSet.tracksInserted) ||
+        hasCommonTrack(selected, changeSet.tracksDeleted) || hasCommonTrack(selected, changeSet.tracksMutated))
     {
-      refreshSnapshot(_implPtr->cachedSnapshot.trackIds);
+      refreshSnapshot(selected);
     }
-  }
-
-  void TrackDetailProjection::publishSnapshot()
-  {
-    _implPtr->changedSignal.emit(_implPtr->cachedSnapshot);
   }
 
   void TrackDetailProjection::refreshSnapshot(std::span<TrackId const> const ids)
   {
-    _implPtr->cachedSnapshot = buildSnapshot(ids);
-    publishSnapshot();
+    // Keep the callback argument alive even if an observer refreshes or releases the projection.
+    auto const nextPtr = std::make_shared<TrackDetailSnapshot const>(buildSnapshot(ids));
+    _implPtr->snapshotPtr = nextPtr;
+    _implPtr->changedSignal.emit(*nextPtr);
   }
 
   TrackDetailSnapshot TrackDetailProjection::buildSnapshot(std::span<TrackId const> ids) const

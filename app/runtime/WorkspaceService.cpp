@@ -159,6 +159,11 @@ namespace ao::rt
 
     void installCommit(PendingCommit pending) noexcept
     {
+      // Stamp both snapshots at installation: preparation has not yet changed focus.
+      auto const focusGeneration =
+        currentSnapshot.focusGeneration + (currentSnapshot.activeViewId != pending.snapshot.activeViewId ? 1U : 0U);
+      pending.snapshot.focusGeneration = focusGeneration;
+      pending.changed.snapshot.focusGeneration = focusGeneration;
       currentSnapshot = std::move(pending.snapshot);
       navigationHistory = std::move(pending.history);
       publish(std::move(pending.changed));

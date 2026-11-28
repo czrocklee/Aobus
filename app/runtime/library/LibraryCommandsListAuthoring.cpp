@@ -231,10 +231,11 @@ namespace ao::rt
       std::vector<TrackId> taggedTrackIds{};
     };
 
-    std::optional<DeleteListTagImpactWork> analyzeDeleteListTagImpact(library::MusicLibrary& library,
-                                                                      library::LibraryWrite& transaction,
-                                                                      library::ListView const& targetView,
-                                                                      std::span<ListId const> const deletedListIds)
+    Result<std::optional<DeleteListTagImpactWork>> analyzeDeleteListTagImpact(
+      library::MusicLibrary& library,
+      library::LibraryWrite& transaction,
+      library::ListView const& targetView,
+      std::span<ListId const> const deletedListIds)
     {
       auto const optTag = writableTagForListExpression(targetView.filter());
 
@@ -243,37 +244,46 @@ namespace ao::rt
         return std::nullopt;
       }
 
+      auto normalizedTagRes = detail::normalizeRuntimeText(*optTag, "List membership tag");
+
+      if (!normalizedTagRes)
+      {
+        return std::unexpected{normalizedTagRes.error()};
+      }
+
       auto work = DeleteListTagImpactWork{};
-      work.impact.tag = *optTag;
+      work.impact.tag = std::move(*normalizedTagRes);
       auto const deleted = std::unordered_set<ListId>{deletedListIds.begin(), deletedListIds.end()};
 
       for (auto const& [listId, view] : library.lists().reader(transaction))
       {
-        if (!deleted.contains(listId) && hasListExpressionTagReference(view.filter(), *optTag))
+        if (deleted.contains(listId))
+        {
+          continue;
+        }
+
+        auto referenceRes = checkNormalizedListTagReference(view.filter(), work.impact.tag);
+
+        if (!referenceRes)
+        {
+          return std::unexpected{referenceRes.error()};
+        }
+
+        if (*referenceRes)
         {
           work.impact.otherListReferences.push_back(
             DeleteListReply::TagReference{.listId = listId, .name = std::string{view.name()}});
         }
       }
 
-      auto const& dictionary = library.dictionary();
-
-      for (auto const& [trackId, view] : library.tracks().reader(transaction).hot())
+      if (auto const optTagId = library.dictionary().findId(work.impact.tag); optTagId)
       {
-        bool hasTag = false;
-
-        for (auto const tagId : view.tags())
+        for (auto const& [trackId, view] : library.tracks().reader(transaction).hot())
         {
-          if (dictionary.get(tagId) == *optTag)
+          if (view.tags().has(*optTagId))
           {
-            hasTag = true;
-            break;
+            work.taggedTrackIds.push_back(trackId);
           }
-        }
-
-        if (hasTag)
-        {
-          work.taggedTrackIds.push_back(trackId);
         }
       }
 
@@ -490,7 +500,14 @@ namespace ao::rt
           },
       };
       auto const deletedListIds = std::array{listId};
-      auto optTagImpactWork = analyzeDeleteListTagImpact(library, transaction, *optView, deletedListIds);
+      auto impactRes = analyzeDeleteListTagImpact(library, transaction, *optView, deletedListIds);
+
+      if (!impactRes)
+      {
+        return std::unexpected{impactRes.error()};
+      }
+
+      auto& optTagImpactWork = *impactRes;
 
       if (auto removeRes = listWriter.remove(listId); !removeRes)
       {
@@ -545,7 +562,14 @@ namespace ao::rt
         return makeError(Error::Code::NotFound, std::format("list not found: {}", listId));
       }
 
-      auto optTagImpactWork = analyzeDeleteListTagImpact(library, transaction, *optRootView, deletedIds);
+      auto impactRes = analyzeDeleteListTagImpact(library, transaction, *optRootView, deletedIds);
+
+      if (!impactRes)
+      {
+        return std::unexpected{impactRes.error()};
+      }
+
+      auto& optTagImpactWork = *impactRes;
       auto listWriter = transaction.lists();
       auto removedIdsRes = listWriter.removeSubtree(listId);
 

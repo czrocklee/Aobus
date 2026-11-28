@@ -179,7 +179,6 @@ namespace ao::rt::test
     // Every item uses this phase's snapshot; the separate final read must
     // reject both changed sheets rather than publish either stale carrier.
     CHECK(preparedRes->staleCount == 0);
-    requireRevalidation(operation, 2, 0);
     auto res = operation.run();
     REQUIRE(res);
     CHECK(res->staleCount == 2);

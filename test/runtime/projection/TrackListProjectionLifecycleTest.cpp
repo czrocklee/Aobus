@@ -187,6 +187,34 @@ namespace ao::rt::test
     CHECK(std::holds_alternative<ProjectionSourceInvalidated>(batches.front().deltas.front()));
   }
 
+  TEST_CASE("TrackListProjection - a terminal observer may release the last projection owner")
+  {
+    auto env = MusicLibraryFixture{};
+    auto sourcePtr = makeMutableTrackSource({});
+    auto projectionPtr = std::make_unique<TrackListProjection>(ViewId{1}, TrackSourceLease{sourcePtr}, env.library());
+    auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+    auto subscription = projectionPtr->subscribe(
+      [&](TrackListProjectionDeltaBatch const& batch)
+      {
+        batches.push_back(batch);
+
+        if (!batch.deltas.empty() && std::holds_alternative<ProjectionSourceInvalidated>(batch.deltas.front()))
+        {
+          projectionPtr.reset();
+        }
+      });
+
+    TrackSourceAccess::invalidate(*sourcePtr);
+
+    CHECK_FALSE(projectionPtr);
+    REQUIRE(batches.size() == 2);
+    REQUIRE_FALSE(batches[0].deltas.empty());
+    REQUIRE_FALSE(batches[1].deltas.empty());
+    CHECK(std::holds_alternative<ProjectionReset>(batches[0].deltas.front()));
+    CHECK(std::holds_alternative<ProjectionSourceInvalidated>(batches[1].deltas.front()));
+    subscription.reset();
+  }
+
   TEST_CASE("TrackListProjection - source invalidation publishes one terminal batch and no reset afterward")
   {
     auto env = TrackListProjectionFixture{};

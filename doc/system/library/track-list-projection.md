@@ -94,6 +94,7 @@ Internal delta and mirror violations require fail-fast contracts rather than a r
 
 Projection delivery is synchronous on the callback side.
 A lease pins the source identity until the projection releases it, and the projection subscription releases before its source owner.
+An observer of `ProjectionSourceInvalidated` may release the last projection owner inside that callback. Destruction stops delivery to remaining observers; this permission is specific to terminal delivery.
 
 ## Implementation map
 

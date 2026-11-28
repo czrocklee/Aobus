@@ -29,6 +29,7 @@
 #include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <tuple>
@@ -87,6 +88,18 @@ namespace ao::rt
       return FileStatSnapshot{.fileSize = static_cast<std::uint64_t>(fileSize), .mtime = *timestampRes};
     }
 
+    Result<std::filesystem::path> resolveRowFile(std::filesystem::path const& root, std::string_view uri)
+    {
+      auto parsedRes = library::LibraryUri::parse(uri);
+
+      if (!parsedRes)
+      {
+        return std::unexpected{std::move(parsedRes.error())};
+      }
+
+      return parsedRes->resolveFileUnder(root);
+    }
+
     std::vector<PendingIdentityRow> collectPendingRows(library::MusicLibrary& ml,
                                                        std::optional<std::string> const& optAfterUri)
     {
@@ -115,11 +128,7 @@ namespace ao::rt
         auto row =
           PendingIdentityRow{.uri = std::string{uriView}, .fileSize = view.fileSize(), .optMtime = view.mtime()};
 
-        if (auto parsedRes = library::LibraryUri::parse(row.uri); !parsedRes)
-        {
-          row.pathError = parsedRes.error().message;
-        }
-        else if (auto resolvedRes = parsedRes->resolveFileUnder(ml.rootPath()); resolvedRes)
+        if (auto resolvedRes = resolveRowFile(ml.rootPath(), row.uri); resolvedRes)
         {
           row.fullPath = std::move(*resolvedRes);
         }
@@ -363,23 +372,75 @@ namespace ao::rt
       co_return;
     }
 
-    std::vector<AudioIdentityWriteCandidate> makeWriteCandidates(std::vector<PendingIdentityRow> const& rows,
-                                                                 std::vector<RowSlot> const& slots)
+    Result<bool> stillMatchesHashedFile(std::filesystem::path const& root, PendingIdentityRow const& row)
     {
+      auto pathRes = resolveRowFile(root, row.uri);
+
+      if (!pathRes)
+      {
+        return std::unexpected{pathRes.error()};
+      }
+
+      if (*pathRes != row.fullPath)
+      {
+        return false;
+      }
+
+      auto ec = std::error_code{};
+      auto const status = std::filesystem::status(*pathRes, ec);
+
+      // An absent file is a stale candidate, even when status also sets ec.
+      if (ec && status.type() != std::filesystem::file_type::not_found)
+      {
+        return makeError(Error::Code::IoError, ec.message());
+      }
+
+      if (!std::filesystem::is_regular_file(status))
+      {
+        return false;
+      }
+
+      return readCurrentStat(*pathRes).transform([&row](auto const& stat) { return matchesSnapshot(stat, row); });
+    }
+
+    std::vector<AudioIdentityWriteCandidate> revalidateBatch(std::filesystem::path const& root,
+                                                             FingerprintBatch& batch,
+                                                             AudioIdentityIndexResult& result,
+                                                             std::stop_token closingStopToken)
+    {
+      auto const& rows = batch.rows;
+      auto const& slots = batch.slots;
       auto candidates = std::vector<AudioIdentityWriteCandidate>{};
       candidates.reserve(slots.size());
 
       for (std::size_t index = 0; index < slots.size(); ++index)
       {
-        if (slots[index].status != RowStatus::Hashed)
+        auto const& slot = slots[index];
+
+        if (slot.status != RowStatus::Hashed)
         {
           continue;
         }
 
-        candidates.push_back(AudioIdentityWriteCandidate{.uri = rows[index].uri,
-                                                         .fileSize = rows[index].fileSize,
-                                                         .optMtime = rows[index].optMtime,
-                                                         .identity = slots[index].identity});
+        async::throwIfStopRequested(closingStopToken);
+        auto const& row = rows[index];
+        auto const matchesRes = stillMatchesHashedFile(root, row);
+
+        if (!matchesRes)
+        {
+          reportFailure(batch, row.uri, "revalidate file", matchesRes.error().message);
+          ++result.failureCount;
+          continue;
+        }
+
+        if (!*matchesRes)
+        {
+          ++result.skippedCount;
+          continue;
+        }
+
+        candidates.push_back(AudioIdentityWriteCandidate{
+          .uri = row.uri, .fileSize = row.fileSize, .optMtime = row.optMtime, .identity = slot.identity});
       }
 
       return candidates;
@@ -473,27 +534,20 @@ namespace ao::rt
       // Phase 3: serial write-back. Flush even on cancellation so already-computed
       // hashes are not lost. Runtime composition supplies the sequencer-owned
       // commit callback; explicit offline composition uses the core writer gate.
-      auto candidates = makeWriteCandidates(rows, slots);
-
-      if (candidates.empty())
+      if (std::ranges::any_of(slots, [](auto const& slot) { return slot.status == RowStatus::Hashed; }))
       {
-        if (stopToken.stop_requested())
+        auto commitRes = co_await commitBatchCallback(
+          [this, &batch, &result](std::stop_token closingStopToken)
+          { return revalidateBatch(_library.rootPath(), batch, result, closingStopToken); });
+
+        if (!commitRes)
         {
-          async::throwOperationCancelled();
+          co_return std::unexpected{commitRes.error()};
         }
 
-        continue;
+        result.completedCount += commitRes->completedCount;
+        result.skippedCount += commitRes->skippedCount;
       }
-
-      auto commitRes = co_await commitBatchCallback(std::move(candidates));
-
-      if (!commitRes)
-      {
-        co_return std::unexpected{commitRes.error()};
-      }
-
-      result.completedCount += commitRes->completedCount;
-      result.skippedCount += commitRes->skippedCount;
 
       if (stopToken.stop_requested())
       {

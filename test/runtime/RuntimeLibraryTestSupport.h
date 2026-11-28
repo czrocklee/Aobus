@@ -15,6 +15,7 @@
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -118,6 +119,7 @@ namespace ao::rt::test
       return runTestTask(runtime(), runtime().callbackExecutor(), std::move(task));
     }
 
+    std::size_t outstandingCommandCount();
     void beginClosing();
     void releaseLibrary();
     TrackId addTrack(library::test::TrackSpec const& spec);

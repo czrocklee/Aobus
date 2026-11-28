@@ -149,10 +149,12 @@ namespace ao::rt
       return std::make_shared<NotificationFeedState>(*feedPtr);
     }
 
+    template<typename InstallExpiry>
     void commit(std::shared_ptr<NotificationFeedState> candidatePtr,
                 NotificationFeedMutationKind const mutationKind,
                 NotificationId const id,
-                std::uint64_t const committedNextId)
+                std::uint64_t const committedNextId,
+                InstallExpiry const& installExpiry)
     {
       auto immutableFeedPtr = std::shared_ptr<NotificationFeedState const>{std::move(candidatePtr)};
       auto update = NotificationFeedUpdate{
@@ -161,10 +163,21 @@ namespace ao::rt
         .feedPtr = immutableFeedPtr,
       };
 
-      // Queue allocation is the final operation that may fail before commit.
-      // Once the update is queued, the new snapshot and id watermark become
-      // authoritative together and observer delivery cannot roll them back.
+      // Reserve publication storage before replacing or cancelling any live registration.
       pendingUpdates.push_back(std::move(update));
+
+      try
+      {
+        installExpiry();
+      }
+      catch (...)
+      {
+        // Inserting a new slot can fail; no live registration has changed yet.
+        pendingUpdates.pop_back();
+        throw;
+      }
+
+      // Reentrant observers see the new snapshot, id watermark, and expiry identities together.
       feedPtr = std::move(immutableFeedPtr);
       nextId = committedNextId;
       drainPendingUpdates();
@@ -266,14 +279,6 @@ namespace ao::rt
       return evictedIds;
     }
 
-    void eraseExpiryRegistrations(std::vector<NotificationId> const& ids)
-    {
-      for (auto const id : ids)
-      {
-        expiryRegistrations.erase(id);
-      }
-    }
-
     void rejectMutation(NotificationFeedMutationKind const mutationKind,
                         NotificationId const id,
                         std::string_view const reason) const
@@ -286,9 +291,9 @@ namespace ao::rt
       ensureOnExecutor();
       auto const& entries = feedPtr->entries;
       auto const entryIter = std::ranges::find(entries, id, &NotificationEntry::id);
+      auto const registrationIter = expiryRegistrations.find(id);
 
-      if (auto const registrationIter = expiryRegistrations.find(id);
-          entryIter == entries.end() || entryIter->lifetime.kind() != NotificationLifetimeKind::Transient ||
+      if (entryIter == entries.end() || entryIter->lifetime.kind() != NotificationLifetimeKind::Transient ||
           registrationIter == expiryRegistrations.end() || registrationIter->second != registrationPtr)
       {
         return;
@@ -296,13 +301,11 @@ namespace ao::rt
 
       auto candidatePtr = mutableFeedCopy();
       candidatePtr->entries.erase(candidatePtr->entries.begin() + (entryIter - entries.begin()));
-      commit(std::move(candidatePtr), NotificationFeedMutationKind::Expired, id, nextId);
-
-      if (auto const registrationIter = expiryRegistrations.find(id);
-          registrationIter != expiryRegistrations.end() && registrationIter->second == registrationPtr)
-      {
-        expiryRegistrations.erase(registrationIter);
-      }
+      commit(std::move(candidatePtr),
+             NotificationFeedMutationKind::Expired,
+             id,
+             nextId,
+             [&] { expiryRegistrations.erase(registrationIter); });
     }
 
     void updateReport(std::size_t const index, NotificationEntry&& replacement)
@@ -315,13 +318,12 @@ namespace ao::rt
       auto const id = entry.id;
       auto const registrationIter = expiryRegistrations.find(id);
       AO_INVARIANT(registrationIter != expiryRegistrations.end());
-      auto const candidateRegistrationPtr = prepareExpiry(entry);
-
-      // Install the candidate identity before synchronous publication so a
-      // reentrant update supersedes this exact registration.
-      registrationIter->second = candidateRegistrationPtr;
-
-      commit(std::move(candidatePtr), NotificationFeedMutationKind::ReportUpdated, id, nextId);
+      auto candidateRegistrationPtr = prepareExpiry(entry);
+      commit(std::move(candidatePtr),
+             NotificationFeedMutationKind::ReportUpdated,
+             id,
+             nextId,
+             [&] { registrationIter->second = std::move(candidateRegistrationPtr); });
     }
 
     void post(std::optional<NotificationReportKey> optReportKey, NotificationRequest request)
@@ -357,13 +359,21 @@ namespace ao::rt
         return;
       }
 
-      auto& candidateEntry = candidatePtr->entries.back();
-      auto expiryRegistrationPtr = prepareExpiry(candidateEntry);
-      auto const inserted = expiryRegistrations.try_emplace(id, expiryRegistrationPtr).second;
-      AO_INVARIANT(inserted);
+      auto expiryRegistrationPtr = prepareExpiry(candidatePtr->entries.back());
+      commit(std::move(candidatePtr),
+             NotificationFeedMutationKind::Posted,
+             id,
+             committedNextId,
+             [&]
+             {
+               auto const inserted = expiryRegistrations.try_emplace(id, std::move(expiryRegistrationPtr)).second;
+               AO_INVARIANT(inserted);
 
-      commit(std::move(candidatePtr), NotificationFeedMutationKind::Posted, id, committedNextId);
-      eraseExpiryRegistrations(*optEvictedIds);
+               for (auto const evictedId : *optEvictedIds)
+               {
+                 expiryRegistrations.erase(evictedId);
+               }
+             });
     }
 
     async::Runtime& runtime;
@@ -374,8 +384,7 @@ namespace ao::rt
     std::deque<NotificationFeedUpdate> pendingUpdates;
     bool publishing = false;
     async::Signal<NotificationFeedUpdate const&> feedUpdatedSignal;
-    // Every live entry owns one slot. Retained entries hold an empty task so a
-    // keyed lifetime transition never needs to allocate control state after commit.
+    // Retained entries also have slots, so keyed replacements never insert into the map.
     std::unordered_map<NotificationId, std::shared_ptr<ExpiryRegistration>> expiryRegistrations;
     std::shared_ptr<ExpiryControl> expiryControlPtr;
   };

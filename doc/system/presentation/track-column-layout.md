@@ -42,7 +42,7 @@ TUI adapts the same solver through `app/tui/TerminalTrackColumnLayout`, renders 
 - **Start alignment** places text at the reading-direction start; **end alignment** places bounded scalar text at the reading-direction end.
 - The **minimum width** is a hard lower bound independent of the preferred/default width.
 - A **solve specification** is one field plus its fixed width or weight, default width, and minimum width.
-- A **canonical state** is the normalized persisted representation of one column.
+- A **canonical state** normalizes one column's sizing. Persisted state must also match the field's normal sizing role.
 - A **geometry unit** is selected by the containing frontend document: desktop layout files use desktop geometry, while the TUI layout file uses terminal cells.
 
 ## Invariants
@@ -67,6 +67,14 @@ TUI adapts the same solver through `app/tui/TerminalTrackColumnLayout`, renders 
 ## State model
 
 `TrackColumnSolveSpec` is the pure solver input.
+A positive `fixedWidth` can make a normally flexible field transiently fixed for allocation and resize.
+Only columns without fixed sizing can absorb another column's resize.
+A transient fixed override has a minimum of at least one unit so resizing to zero cannot drop the override.
+
+`canonicalTrackColumnState()` normalizes the spec's effective sizing role, so a transient fixed override produces width-only geometry for a normally flexible field.
+The persistence schema rejects that geometry because it validates against the field's normal sizing role.
+Frontend adapters build specs that follow that normal role and do not persist transient overrides.
+
 `TrackColumnState` holds canonical sizing and order, an explicit visibility
 choice, or both. An entry without geometry supplies no position; only entries
 with geometry participate in saved order. Visibility can inherit the
@@ -110,6 +118,11 @@ The resized width is clamped to the representable range when other flexible colu
 
 Resizing a fixed column stores a fixed width.
 It may create overflow rather than forcing unrelated flexible columns below their lower bounds.
+
+When a column shrinks, eligible columns on the right receive the released width by weight, up to the maximum representable width per column.
+An overflowing viewport does not reduce the release used to derive the new weights.
+A recipient that reaches that limit is removed from the weighted distribution; the left receives width only when the right has no capacity left.
+Any release that fits neither side is unused.
 
 After solving, widths are converted back into canonical fixed widths and flexible weights.
 Repeated solve/store cycles converge and avoid spurious changes caused only by floating-point noise.
@@ -162,7 +175,7 @@ Unversioned layouts are rejected. The schema returns `NotSupported` for versions
 GTK suppresses layout/preference persistence callbacks while installing deserialized startup candidates, so a valid sibling group cannot rewrite a rejected layout merely because bulk state changed.
 WinUI loads a complete typed candidate before installing it, once the library that gives its list ids meaning is open, and saves the group by itself from the store's persist port.
 TUI loads each group independently before connecting save observers, and its single store writer saves column layouts and presentation preferences through one atomic `saveTogether()` candidate.
-The solver owns no file format and accepts only deserialized `TrackColumnState` values.
+The solver owns no file format. Frontends use field defaults and any in-memory `TrackColumnState` to build solve specifications.
 
 Desktop and TUI documents share the semantic schema but not geometry units or writer authority.
 A TUI process never reads `gtk_layout.yaml`, writes desktop widths, converts persisted pixels, or duplicates a cell-to-pixel representation.

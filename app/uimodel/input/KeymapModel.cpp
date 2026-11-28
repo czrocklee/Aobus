@@ -88,7 +88,12 @@ namespace ao::uimodel
       {
         auto& entry = byChord[chord.toString()];
         entry.first = chord;
-        entry.second.push_back(actionId);
+
+        // The outer loop visits each action once, so repeats must be at the back of this chord's list.
+        if (entry.second.empty() || entry.second.back() != actionId)
+        {
+          entry.second.push_back(actionId);
+        }
       }
     }
 

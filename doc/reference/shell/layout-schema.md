@@ -53,6 +53,13 @@ One transport button carries every command: `playback.transportButton` takes a `
 
 `template` is a special document node type handled by expansion and is not a registered GTK component.
 
+### Absolute canvas measurement
+
+On each axis, `absoluteCanvas` requests enough room for the furthest child edge, up to 8,192 logical pixels before GTK adds margins.
+A child that starts at or beyond this limit does not contribute to that axis's size request, so a distant child does not reserve blank space in a parent or extend its scroll range by itself.
+The limit covers an 8K desktop while leaving room for margins and sibling requests.
+It bounds the request derived from children, not the canvas's allocation: stored positions and dimensions, child placement, hit testing, and grid snapping do not change.
+
 ### Cover-art placeholder properties
 
 The three graphical cover locations expose an enum property with the exact values `monogram`, `note`, `vinyl`, `equalizer`, and `soul`.

@@ -1445,8 +1445,7 @@ namespace ao::rt
       normScratch.clear();
       rowsTouchedSinceRebuild = 0;
       auto const batch = TrackListProjectionDeltaBatch{.deltas = {ProjectionSourceInvalidated{}}};
-      changedSignal.emit(batch);
-      changedSignal.disconnectAll();
+      changedSignal.emitAndDisconnect(batch);
     }
 
     static bool matchesSourceOrderBatch(std::vector<TrackId> const& previousTrackIds,
@@ -1472,17 +1471,21 @@ namespace ao::rt
         }
       }
 
-      auto const previousIndex = makeTrackIndex(previousTrackIds);
       auto preferredMovedIds = std::vector<TrackId>{};
 
-      for (auto const trackId : updatedTrackIds)
+      if (!updatedTrackIds.empty())
       {
-        auto const previous = previousIndex.find(trackId);
+        auto const previousIndex = makeTrackIndex(previousTrackIds);
 
-        if (auto const final = rowIndexByTrackId.find(trackId);
-            previous != previousIndex.end() && final != rowIndexByTrackId.end() && previous->second != final->second)
+        for (auto const trackId : updatedTrackIds)
         {
-          preferredMovedIds.push_back(trackId);
+          auto const previous = previousIndex.find(trackId);
+
+          if (auto const final = rowIndexByTrackId.find(trackId);
+              previous != previousIndex.end() && final != rowIndexByTrackId.end() && previous->second != final->second)
+          {
+            preferredMovedIds.push_back(trackId);
+          }
         }
       }
 

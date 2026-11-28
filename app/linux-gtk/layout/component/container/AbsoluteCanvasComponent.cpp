@@ -20,8 +20,11 @@
 #include <gtkmm/widget.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,6 +35,43 @@ namespace ao::gtk::layout
 {
   namespace
   {
+    constexpr auto kMinCanvasCoordinate = std::numeric_limits<std::int32_t>::min();
+    constexpr auto kMaxCanvasCoordinate = std::numeric_limits<std::int32_t>::max();
+    // Fits an 8K desktop while leaving headroom for GTK margins and sums of sibling requests.
+    constexpr std::int64_t kMaxCanvasRequest = 8192;
+
+    std::int32_t saturateCanvasCoordinate(std::int64_t value)
+    {
+      return static_cast<std::int32_t>(std::clamp<std::int64_t>(value, kMinCanvasCoordinate, kMaxCanvasCoordinate));
+    }
+
+    std::optional<std::int32_t> canvasHitPosition(double position)
+    {
+      // These open bounds include fractional positions that truncate to an int32 endpoint.
+      if (position > static_cast<double>(kMinCanvasCoordinate) - 1.0 &&
+          position < static_cast<double>(kMaxCanvasCoordinate) + 1.0)
+      {
+        return static_cast<std::int32_t>(position);
+      }
+
+      return std::nullopt;
+    }
+
+    std::optional<std::pair<std::int32_t, std::int32_t>> canvasDragOffset(double offsetX, double offsetY)
+    {
+      if (!std::isfinite(offsetX) || !std::isfinite(offsetY))
+      {
+        return std::nullopt;
+      }
+
+      auto const saturateOffset = [](double offset)
+      {
+        return static_cast<std::int32_t>(
+          std::clamp(offset, static_cast<double>(kMinCanvasCoordinate), static_cast<double>(kMaxCanvasCoordinate)));
+      };
+      return std::pair<std::int32_t, std::int32_t>{saturateOffset(offsetX), saturateOffset(offsetY)};
+    }
+
     class AbsoluteCanvasWidget final : public Gtk::Widget
     {
     public:
@@ -89,6 +129,8 @@ namespace ao::gtk::layout
                     std::int32_t zIndex)
       {
         child.set_parent(*this);
+        auto const insertOrder =
+          static_cast<std::int32_t>(std::min(_children.size(), static_cast<std::size_t>(kMaxCanvasCoordinate)));
         _children.push_back({.id = id,
                              .widget = &child,
                              .x = xPosition,
@@ -96,7 +138,7 @@ namespace ao::gtk::layout
                              .reqWidth = width,
                              .reqHeight = height,
                              .zIndex = zIndex,
-                             .insertOrder = _insertCount++,
+                             .insertOrder = insertOrder,
                              .startX = xPosition,
                              .startY = yPosition,
                              .startReqWidth = width,
@@ -107,34 +149,6 @@ namespace ao::gtk::layout
       {
         _selectedId = id;
         queue_draw();
-      }
-
-      void raiseChild(std::string const& id)
-      {
-        for (auto& child : _children)
-        {
-          if (child.id == id)
-          {
-            child.zIndex++;
-            break;
-          }
-        }
-
-        sortChildren();
-      }
-
-      void lowerChild(std::string const& id)
-      {
-        for (auto& child : _children)
-        {
-          if (child.id == id)
-          {
-            child.zIndex = std::max(0, child.zIndex - 1);
-            break;
-          }
-        }
-
-        sortChildren();
       }
 
       void sortChildren()
@@ -157,32 +171,34 @@ namespace ao::gtk::layout
                          int& minimumBaseline,
                          int& naturalBaseline) const override
       {
-        minimum = 0;
-        natural = 0;
         minimumBaseline = -1;
         naturalBaseline = -1;
 
+        auto const horizontal = orientation == Gtk::Orientation::HORIZONTAL;
+        std::int64_t extent = 0;
+
         for (auto const& child : _children)
         {
+          auto const origin = static_cast<std::int64_t>(horizontal ? child.x : child.y);
+
+          // A child starting beyond the measurement budget should not reserve an empty span.
+          if (origin >= kMaxCanvasRequest)
+          {
+            continue;
+          }
+
           std::int32_t childMin = 0;
           std::int32_t childNatural = 0;
           std::int32_t childMinBaseline = -1;
           std::int32_t childNaturalBaseline = -1;
           child.widget->measure(orientation, -1, childMin, childNatural, childMinBaseline, childNaturalBaseline);
 
-          if (orientation == Gtk::Orientation::HORIZONTAL)
-          {
-            int const endPosition = child.x + (child.reqWidth > 0 ? child.reqWidth : childNatural);
-            natural = std::max(natural, endPosition);
-            minimum = std::max(minimum, endPosition);
-          }
-          else
-          {
-            int const endPosition = child.y + (child.reqHeight > 0 ? child.reqHeight : childNatural);
-            natural = std::max(natural, endPosition);
-            minimum = std::max(minimum, endPosition);
-          }
+          auto const request = horizontal ? child.reqWidth : child.reqHeight;
+          extent = std::max(extent, origin + (request > 0 ? request : childNatural));
         }
+
+        minimum = static_cast<std::int32_t>(std::min(extent, kMaxCanvasRequest));
+        natural = minimum;
       }
 
       void size_allocate_vfunc(int /*width*/, int /*height*/, int /*baseline*/) override
@@ -355,6 +371,15 @@ namespace ao::gtk::layout
         _dragChild = nullptr;
         _resizeCorner = uimodel::AbsoluteCanvasResizeCorner::None;
 
+        // An unrepresentable pointer position cannot select an edge item.
+        auto const optX = canvasHitPosition(xPosition);
+        auto const optY = canvasHitPosition(yPosition);
+
+        if (!optX || !optY)
+        {
+          return;
+        }
+
         auto hitItems = std::vector<uimodel::AbsoluteCanvasItem>{};
         hitItems.reserve(_children.size());
 
@@ -379,8 +404,7 @@ namespace ao::gtk::layout
                               .insertOrder = child.insertOrder});
         }
 
-        auto const optHit = uimodel::hitTestAbsoluteCanvas(
-          hitItems, static_cast<std::int32_t>(xPosition), static_cast<std::int32_t>(yPosition));
+        auto const optHit = uimodel::hitTestAbsoluteCanvas(hitItems, *optX, *optY);
 
         if (!optHit)
         {
@@ -429,8 +453,16 @@ namespace ao::gtk::layout
           return;
         }
 
-        if (int const offX = static_cast<std::int32_t>(offsetX), offY = static_cast<std::int32_t>(offsetY);
-            _resizeCorner != uimodel::AbsoluteCanvasResizeCorner::None)
+        auto const optOffset = canvasDragOffset(offsetX, offsetY);
+
+        if (!optOffset)
+        {
+          return;
+        }
+
+        auto const [offX, offY] = *optOffset;
+
+        if (_resizeCorner != uimodel::AbsoluteCanvasResizeCorner::None)
         {
           auto const startRect = uimodel::AbsoluteCanvasRect{.x = _dragChild->startX,
                                                              .y = _dragChild->startY,
@@ -469,17 +501,14 @@ namespace ao::gtk::layout
           return;
         }
 
-        if (int const offX = static_cast<std::int32_t>(offsetX), offY = static_cast<std::int32_t>(offsetY);
-            _resizeCorner == uimodel::AbsoluteCanvasResizeCorner::None)
+        if (_resizeCorner == uimodel::AbsoluteCanvasResizeCorner::None)
         {
-          auto const rect = uimodel::commitAbsoluteCanvasMoveDrag({.x = _dragChild->startX,
-                                                                   .y = _dragChild->startY,
-                                                                   .width = _dragChild->startReqWidth,
-                                                                   .height = _dragChild->startReqHeight},
-                                                                  offX,
-                                                                  offY,
-                                                                  _snapToGrid,
-                                                                  _gridSize);
+          // An invalid terminal offset commits the last valid preview instead.
+          auto const optOffset = canvasDragOffset(offsetX, offsetY);
+          auto const [offX, offY] = optOffset.value_or(std::pair<std::int32_t, std::int32_t>{});
+          auto const startRect = uimodel::AbsoluteCanvasRect{
+            .x = optOffset ? _dragChild->startX : _dragChild->x, .y = optOffset ? _dragChild->startY : _dragChild->y};
+          auto const rect = uimodel::commitAbsoluteCanvasMoveDrag(startRect, offX, offY, _snapToGrid, _gridSize);
           _dragChild->x = rect.x;
           _dragChild->y = rect.y;
         }
@@ -528,7 +557,6 @@ namespace ao::gtk::layout
 
       std::vector<ChildLayoutState> _children;
       std::string _selectedId;
-      std::int32_t _insertCount = 0;
 
       bool _editMode = false;
       bool _snapToGrid = true;
@@ -546,17 +574,17 @@ namespace ao::gtk::layout
         : _canvas{ctx.buildSnapshot.isEditMode(),
                   ctx.buildSnapshot.onNodeMoved(),
                   node.propertyOr<bool>("snapToGrid", true),
-                  static_cast<std::int32_t>(node.propertyOr<std::int64_t>("gridSize", 8))}
+                  saturateCanvasCoordinate(node.propertyOr<std::int64_t>("gridSize", 8))}
       {
         for (auto const& childNode : node.children)
         {
           auto childPtr = ctx.registry.create(ctx, childNode);
 
-          int const xPosition = static_cast<std::int32_t>(childNode.layoutOr<std::int64_t>("x", 0));
-          int const yPosition = static_cast<std::int32_t>(childNode.layoutOr<std::int64_t>("y", 0));
-          int const width = static_cast<std::int32_t>(childNode.layoutOr<std::int64_t>("width", -1));
-          int const height = static_cast<std::int32_t>(childNode.layoutOr<std::int64_t>("height", -1));
-          int const zIndex = static_cast<std::int32_t>(childNode.layoutOr<std::int64_t>("zIndex", 0));
+          auto const xPosition = saturateCanvasCoordinate(childNode.layoutOr<std::int64_t>("x", 0));
+          auto const yPosition = saturateCanvasCoordinate(childNode.layoutOr<std::int64_t>("y", 0));
+          auto const width = saturateCanvasCoordinate(childNode.layoutOr<std::int64_t>("width", -1));
+          auto const height = saturateCanvasCoordinate(childNode.layoutOr<std::int64_t>("height", -1));
+          auto const zIndex = saturateCanvasCoordinate(childNode.layoutOr<std::int64_t>("zIndex", 0));
 
           _canvas.addChild(childNode.id, childPtr->widget(), xPosition, yPosition, width, height, zIndex);
           _children.push_back(std::move(childPtr));

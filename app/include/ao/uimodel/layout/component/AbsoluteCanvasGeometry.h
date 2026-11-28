@@ -51,6 +51,7 @@ namespace ao::uimodel
 
   bool isAbsoluteCanvasBefore(AbsoluteCanvasItem const& itemA, AbsoluteCanvasItem const& itemB);
 
+  /// Tests inclusive edges, even when an extent ends outside the coordinate range.
   std::optional<std::size_t> hitTestAbsoluteCanvas(std::span<AbsoluteCanvasItem const> items,
                                                    std::int32_t xPosition,
                                                    std::int32_t yPosition);
@@ -60,8 +61,10 @@ namespace ao::uimodel
                                                               double relX,
                                                               double relY);
 
+  /// With snapping enabled and a positive grid size, chooses the nearest representable line (ties toward +infinity).
   std::int32_t snapAbsoluteCanvasValue(std::int32_t value, bool snapToGrid, std::int32_t gridSize);
 
+  // Drag and nudge results saturate to the coordinate range instead of wrapping.
   AbsoluteCanvasRect updateAbsoluteCanvasMoveDrag(AbsoluteCanvasRect startRect,
                                                   std::int32_t offsetX,
                                                   std::int32_t offsetY);

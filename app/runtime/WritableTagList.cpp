@@ -3,9 +3,11 @@
 
 #include <ao/rt/WritableTagList.h>
 
+#include <ao/Error.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Parser.h>
 #include <ao/query/Serializer.h>
+#include <ao/utility/UnicodeText.h>
 
 #include <memory>
 #include <optional>
@@ -17,24 +19,32 @@ namespace ao::rt
 {
   namespace
   {
-    bool hasExpressionTagReference(query::Expression const& expression, std::string_view const tag)
+    Result<bool> hasExpressionTagReference(query::Expression const& expression, std::string_view const normalizedTag)
     {
-      if (auto const* variable = std::get_if<query::VariableExpression>(&expression); variable != nullptr)
+      if (auto const* variable = std::get_if<query::VariableExpression>(&expression);
+          variable != nullptr && variable->type == query::VariableType::Tag)
       {
-        return variable->type == query::VariableType::Tag && variable->name == tag;
+        return utility::normalizeUtf8Nfc(variable->name)
+          .transform([normalizedTag](std::string const& name) { return name == normalizedTag; });
       }
 
       if (auto const* binary = std::get_if<std::unique_ptr<query::BinaryExpression>>(&expression);
           binary != nullptr && *binary != nullptr)
       {
-        return hasExpressionTagReference((*binary)->operand, tag) ||
-               ((*binary)->optOperation && hasExpressionTagReference((*binary)->optOperation->operand, tag));
+        auto matchRes = hasExpressionTagReference((*binary)->operand, normalizedTag);
+
+        if (!matchRes || *matchRes || !(*binary)->optOperation)
+        {
+          return matchRes;
+        }
+
+        return hasExpressionTagReference((*binary)->optOperation->operand, normalizedTag);
       }
 
       if (auto const* unary = std::get_if<std::unique_ptr<query::UnaryExpression>>(&expression);
           unary != nullptr && *unary != nullptr)
       {
-        return hasExpressionTagReference((*unary)->operand, tag);
+        return hasExpressionTagReference((*unary)->operand, normalizedTag);
       }
 
       return false;
@@ -67,7 +77,19 @@ namespace ao::rt
 
   bool hasListExpressionTagReference(std::string_view const expression, std::string_view const tag)
   {
+    auto normalizedTagRes = utility::normalizeUtf8Nfc(tag);
+    return normalizedTagRes && checkNormalizedListTagReference(expression, *normalizedTagRes).value_or(false);
+  }
+
+  Result<bool> checkNormalizedListTagReference(std::string_view const expression, std::string_view const normalizedTag)
+  {
     auto parsedRes = query::parse(expression);
-    return parsedRes && hasExpressionTagReference(*parsedRes, tag);
+
+    if (!parsedRes)
+    {
+      return false;
+    }
+
+    return hasExpressionTagReference(*parsedRes, normalizedTag);
   }
 } // namespace ao::rt

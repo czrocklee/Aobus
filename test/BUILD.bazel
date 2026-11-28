@@ -1624,6 +1624,7 @@ cc_test(
     ],
     deps = STORAGE_TEST_DEPS + [
         ":audio_platform_test_support",
+        ":common_test_support",
         ":fatal_probe_support",
         ":message_catalog_test_support",
         ":performance_report_support",

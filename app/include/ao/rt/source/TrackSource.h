@@ -51,7 +51,12 @@ namespace ao::rt
     TrackSource() = default;
 
     void invalidate() noexcept;
+    bool tryPrepareInvalidation() noexcept;
+    void publishInvalidation() noexcept;
 
+    // Advance the generation when installing each snapshot, not when notifying its observers.
+    void markSnapshotInstalled() noexcept { ++_generation; }
+    void publishInstalledDelta(TrackSourceDelta const& message, std::size_t previousSize);
     void notifyReset();
 
     bool tryPublishDelta(TrackSourceDelta message, std::size_t previousSize);
@@ -60,7 +65,8 @@ namespace ao::rt
     virtual void discardSnapshot() noexcept {}
 
     TrackSourceState _state = TrackSourceState::Live;
-    mutable async::Signal<TrackSourceDelta const&> _changedSignal;
+    std::uint64_t _generation = 0;
+    mutable async::Signal<std::uint64_t, TrackSourceDelta const&> _changedSignal;
 
     friend struct test::TrackSourceAccess;
   };

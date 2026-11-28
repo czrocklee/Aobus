@@ -169,7 +169,7 @@ namespace ao::gtk
     _debounceTimer.disconnect();
     auto callback = sigc::slot<bool()>{[this]
                                        {
-                                         _filterViewModel.updateFilter(_entry.get_text().raw());
+                                         _filterViewModel.commitDraft();
                                          return false;
                                        }};
 

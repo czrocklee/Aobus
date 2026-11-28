@@ -51,5 +51,7 @@ namespace ao::rt
     Library _library;
     LibraryCommands _commands;
     LibraryJobs _jobs;
+
+    friend class test::LibraryCommandsFixture;
   };
 } // namespace ao::rt

@@ -94,6 +94,23 @@ namespace ao::uimodel::test
       CHECK(widths[0] == 280);
       CHECK(widths[1] == 20);
     }
+
+    SECTION("Rounded product limit during redistribution")
+    {
+      constexpr std::int32_t kMaximumWidth = std::numeric_limits<std::int32_t>::max();
+      auto const weight = maximumWeight / (kMaximumWidth - 1);
+      auto const specs = std::vector{
+        fixed(rt::TrackField::Duration, kMaximumWidth, 1),
+        flexible(rt::TrackField::Title, weight),
+        flexible(rt::TrackField::Artist, weight / 2.0),
+      };
+
+      auto const resized = resizeTrackColumnSpecs(specs, rt::TrackField::Duration, 1, 0);
+
+      REQUIRE(resized.size() == specs.size());
+      CHECK(resized[1].weight == 1.333);
+      CHECK(resized[2].weight == 0.667);
+    }
   }
 
   TEST_CASE("TrackColumnWidthSolver - aggregates extreme dimensions without signed overflow")
@@ -387,6 +404,115 @@ namespace ao::uimodel::test
     CHECK(widths[0] == 560);
     CHECK(widths[1] == 80);
     CHECK(totalWidth(widths) == 640);
+  }
+
+  TEST_CASE("TrackColumnWidthSolver - fixed overrides do not absorb another column's resize")
+  {
+    auto const specs = std::vector{
+      TrackColumnSolveSpec{.field = rt::TrackField::Artist, .fixedWidth = 100},
+      flexible(rt::TrackField::Album),
+      flexible(rt::TrackField::Title),
+      TrackColumnSolveSpec{.field = rt::TrackField::Genre, .fixedWidth = 100},
+    };
+
+    auto const grown = resizeTrackColumnSpecs(specs, rt::TrackField::Title, 140, 400);
+    CHECK(solveTrackColumnWidths(grown, 400) == std::vector<std::int32_t>{100, 60, 140, 100});
+
+    auto const shrunk = resizeTrackColumnSpecs(specs, rt::TrackField::Title, 60, 400);
+    CHECK(solveTrackColumnWidths(shrunk, 400) == std::vector<std::int32_t>{100, 140, 60, 100});
+  }
+
+  TEST_CASE("TrackColumnWidthSolver - resizing a fixed override retains the fixed sizing role")
+  {
+    auto const specs = std::vector{
+      TrackColumnSolveSpec{.field = rt::TrackField::Artist, .fixedWidth = 100},
+      fixed(rt::TrackField::Duration, 80),
+      flexible(rt::TrackField::Title, 1.0, 100, 80),
+    };
+
+    auto const overflow = resizeTrackColumnSpecs(specs, rt::TrackField::Artist, 250, 300);
+    CHECK(solveTrackColumnWidths(overflow, 300) == std::vector<std::int32_t>{250, 80, 80});
+
+    auto const minimum = resizeTrackColumnSpecs(specs, rt::TrackField::Artist, 0, 300);
+    CHECK(solveTrackColumnWidths(minimum, 300) == std::vector<std::int32_t>{1, 80, 219});
+  }
+
+  TEST_CASE(
+    "TrackColumnWidthSolver - a fixed column release is bounded by recipient capacity in an overflowing viewport")
+  {
+    constexpr std::int32_t kMaximumWidth = std::numeric_limits<std::int32_t>::max();
+    constexpr std::int32_t kViewport = 300;
+    auto specs = std::vector{
+      flexible(rt::TrackField::Album, 1.0, 100, 80),
+      fixed(rt::TrackField::Duration, kMaximumWidth, 1),
+      TrackColumnSolveSpec{.field = rt::TrackField::Artist, .fixedWidth = 100},
+      flexible(rt::TrackField::Title, 1.0, 100, 80),
+    };
+
+    SECTION("An ordinary release preserves weights even in an overflowing viewport")
+    {
+      specs[1].fixedWidth = 200;
+      auto const resized = resizeTrackColumnSpecs(specs, rt::TrackField::Duration, 1, kViewport);
+
+      REQUIRE(resized.size() == specs.size());
+      // All 199 released units go to Title, even though only 39 fit the current viewport.
+      CHECK(resized[0].weight == 0.446);
+      CHECK(resized[3].weight == 1.554);
+      CHECK(solveTrackColumnWidths(resized, kViewport) == std::vector<std::int32_t>{80, 1, 100, 119});
+    }
+
+    SECTION("A saturated recipient does not wrap to its minimum")
+    {
+      auto const resized = resizeTrackColumnSpecs(specs, rt::TrackField::Duration, 1, kViewport);
+
+      REQUIRE(resized.size() == specs.size());
+      CHECK(resized[0].weight == 0.001);
+      CHECK(resized[3].weight == 2.0);
+      CHECK(solveTrackColumnWidths(resized, kViewport) == std::vector<std::int32_t>{80, 1, 100, 119});
+    }
+  }
+
+  TEST_CASE("TrackColumnWidthSolver - reapportions a saturated recipient's share on the right before layout")
+  {
+    constexpr std::int32_t kMaximumWidth = std::numeric_limits<std::int32_t>::max();
+    constexpr std::int32_t kQuarterWidth = (kMaximumWidth / 4) + 1;
+    auto const specs = std::vector{
+      flexible(rt::TrackField::Genre, 1.0, kQuarterWidth),
+      fixed(rt::TrackField::Duration, kMaximumWidth, 1),
+      flexible(rt::TrackField::Album, 8.0, 3 * kQuarterWidth),
+      flexible(rt::TrackField::Title, 1.0, kQuarterWidth),
+      flexible(rt::TrackField::Artist, 2.0, kQuarterWidth),
+    };
+
+    auto const resized = resizeTrackColumnSpecs(specs, rt::TrackField::Duration, 1, 0);
+
+    REQUIRE(resized.size() == specs.size());
+    CHECK(resized[1].fixedWidth == 1);
+    // Album fills to INT32_MAX; Title and Artist split the rest 1:2. Genre does not grow.
+    CHECK(resized[0].weight == 0.4);
+    CHECK(resized[2].weight == 1.6);
+    CHECK(resized[3].weight == 0.8);
+    CHECK(resized[4].weight == 1.2);
+  }
+
+  TEST_CASE("TrackColumnWidthSolver - grows left recipients when the right side has no capacity before layout")
+  {
+    constexpr std::int32_t kMaximumWidth = std::numeric_limits<std::int32_t>::max();
+    auto const specs = std::vector{
+      flexible(rt::TrackField::Album, 1.0, kMaximumWidth / 2),
+      fixed(rt::TrackField::Duration, kMaximumWidth, 1),
+      flexible(rt::TrackField::Title, 1.0, kMaximumWidth - (kMaximumWidth / 4)),
+      TrackColumnSolveSpec{.field = rt::TrackField::Artist, .fixedWidth = 100},
+    };
+
+    auto const resized = resizeTrackColumnSpecs(specs, rt::TrackField::Duration, 1, 0);
+
+    REQUIRE(resized.size() == specs.size());
+    CHECK(resized[1].fixedWidth == 1);
+    CHECK(resized[3].fixedWidth == 100);
+    // Both recipients reach INT32_MAX; the excess that fits neither is not assigned to the override.
+    CHECK(resized[0].weight == 1.0);
+    CHECK(resized[2].weight == 1.0);
   }
 
   TEST_CASE("TrackColumnWidthSolver - clamps flexible resizing to the representable width")

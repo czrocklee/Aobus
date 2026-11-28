@@ -21,23 +21,29 @@
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/CoreRuntime.h>
+#include <ao/rt/Log.h>
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/rt/resource/ResourceBytes.h>
 #include <ao/utility/Sha256.h>
 
+#include <boost/asio/error.hpp>
+#include <boost/system/system_error.hpp>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <gsl-lite/gsl-lite.hpp>
 
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stop_token>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -45,6 +51,47 @@ namespace ao::rt::test
 {
   namespace
   {
+    // Declare before the runtime so unwinding joins its workers before logger shutdown.
+    class ScopedWarningLog final
+    {
+    public:
+      ScopedWarningLog()
+      {
+        Log::shutdown(); // initialize() preserves an already-active process logger and its output directory.
+        Log::initialize(LogLevel::Warn, _directory.path(), LogConsoleMode::Disabled);
+      }
+      ~ScopedWarningLog() { Log::shutdown(); }
+
+      ScopedWarningLog(ScopedWarningLog const&) = delete;
+      ScopedWarningLog& operator=(ScopedWarningLog const&) = delete;
+      ScopedWarningLog(ScopedWarningLog&&) = delete;
+      ScopedWarningLog& operator=(ScopedWarningLog&&) = delete;
+
+      // Call only after the runtime workers have joined. Shutdown flushes the async logger.
+      std::vector<std::string> finishAndReadWarnings() const
+      {
+        Log::shutdown();
+        auto input = std::ifstream{_directory.path() / "app.log"};
+        REQUIRE(input);
+        auto line = std::string{};
+        auto warnings = std::vector<std::string>{};
+
+        while (std::getline(input, line))
+        {
+          if (line.contains("] [warning] app: "))
+          {
+            warnings.push_back(line);
+          }
+        }
+
+        REQUIRE(input.eof());
+        return warnings;
+      }
+
+    private:
+      ao::test::TempDir _directory;
+    };
+
     class RuntimeOwner final
     {
     public:
@@ -125,29 +172,30 @@ namespace ao::rt::test
       return waitForReleaseAsync(std::move(readCount), release, std::move(bytes), stopToken);
     }
 
-    async::Task<Result<std::optional<std::vector<std::byte>>>> failOneReadAsync(
-      std::shared_ptr<std::atomic_bool> failNextPtr,
-      AsyncTestState<std::size_t> readCount,
-      std::vector<std::byte> bytes)
+    enum class ReadFailure : std::uint8_t
     {
-      readCount.increment();
+      ReturnedError,
+      TaskBoostException,
+      InvocationBoostException,
+      InvocationException,
+    };
 
-      if (failNextPtr->exchange(false))
-      {
-        co_return makeError(Error::Code::IoError, "injected resource read failure");
-      }
+    struct InjectedReaderException final
+    {};
 
-      co_return std::optional{std::move(bytes)};
+    [[noreturn]] void throwBoostReadFailure()
+    {
+      throw boost::system::system_error{boost::asio::error::connection_reset};
     }
 
-    async::Task<Result<std::optional<std::vector<std::byte>>>> readAfterOneFailureAsync(
-      std::shared_ptr<std::atomic_bool> failNextPtr,
-      AsyncTestState<std::size_t> readCount,
-      std::vector<std::byte> bytes,
-      ResourceId /*resourceId*/,
-      std::stop_token /*stopToken*/)
+    async::Task<Result<std::optional<std::vector<std::byte>>>> failReadAsync(ReadFailure const failure)
     {
-      return failOneReadAsync(std::move(failNextPtr), std::move(readCount), std::move(bytes));
+      if (failure == ReadFailure::TaskBoostException)
+      {
+        throwBoostReadFailure();
+      }
+
+      co_return makeError(Error::Code::IoError, "injected resource read failure");
     }
 
     async::Task<Result<std::optional<std::vector<std::byte>>>> returnBytesAsync(std::vector<std::byte> bytes)
@@ -162,19 +210,20 @@ namespace ao::rt::test
       return returnBytesAsync(std::move(bytes));
     }
 
-    async::Task<Result<std::optional<std::vector<std::byte>>>> cancelReadTaskAsync(
-      AsyncTestState<std::size_t> readCount)
+    [[noreturn]] void throwReadCancellation(bool const nativeAsio)
     {
-      readCount.increment();
+      if (nativeAsio)
+      {
+        throw boost::system::system_error{boost::asio::error::operation_aborted};
+      }
+
       async::throwOperationCancelled();
-      co_return std::optional<std::vector<std::byte>>{};
     }
 
-    async::Task<Result<std::optional<std::vector<std::byte>>>> cancelReadAsync(AsyncTestState<std::size_t> readCount,
-                                                                               ResourceId /*resourceId*/,
-                                                                               std::stop_token /*stopToken*/)
+    async::Task<Result<std::optional<std::vector<std::byte>>>> cancelReadAsync(bool const nativeAsio)
     {
-      return cancelReadTaskAsync(std::move(readCount));
+      throwReadCancellation(nativeAsio);
+      co_return std::nullopt;
     }
 
     async::Task<Result<std::optional<std::vector<std::byte>>>> readAcrossRebindTaskAsync(
@@ -481,43 +530,118 @@ namespace ao::rt::test
     CHECK(retained.view().data() == storage);
   }
 
-  TEST_CASE("ResourceByteMemoryCache - read result failure completes empty and permits retry")
+  TEST_CASE("ResourceByteMemoryCache - a failed read completes all waiters and permits a shared retry", "[concurrency]")
   {
-    auto owner = RuntimeOwner{};
+    auto const failure = GENERATE(ReadFailure::ReturnedError,
+                                  ReadFailure::TaskBoostException,
+                                  ReadFailure::InvocationBoostException,
+                                  ReadFailure::InvocationException);
+    CAPTURE(failure);
+    auto log = ScopedWarningLog{};
+    auto executor = QueuedExecutor{};
+    auto runtime = async::Runtime{executor, 1};
     auto readCount = AsyncTestState<std::size_t>::create(0);
-    auto failNextPtr = std::make_shared<std::atomic_bool>(true);
     auto const expected = std::vector{std::byte{0x41}, std::byte{0x42}};
     auto cache = ResourceByteMemoryCache{
-      owner.runtimePtr()->async(), std::bind_front(readAfterOneFailureAsync, failNextPtr, readCount, expected)};
+      runtime,
+      [failure, readCount, expected](ResourceId, std::stop_token)
+      {
+        if (readCount.increment() != 1)
+        {
+          return returnBytesAsync(expected);
+        }
+
+        if (failure == ReadFailure::InvocationException)
+        {
+          throw InjectedReaderException{};
+        }
+
+        if (failure == ReadFailure::InvocationBoostException)
+        {
+          throwBoostReadFailure();
+        }
+
+        return failReadAsync(failure);
+      },
+    };
     auto received = std::vector<std::vector<std::byte>>{};
-    auto first = cache.request(
-      ResourceId{8}, [&](ResourceBytes bytes) { received.emplace_back(bytes.view().begin(), bytes.view().end()); });
+    auto const request = [&]
+    {
+      return cache.request(
+        ResourceId{8}, [&](ResourceBytes bytes) { received.emplace_back(bytes.view().begin(), bytes.view().end()); });
+    };
+    auto first = request();
+    auto second = request();
 
     REQUIRE(first);
-    REQUIRE(owner.executor().tryDrainUntil([&] { return received.size() == 1; }));
-    CHECK(received.front().empty());
+    REQUIRE(second);
+    REQUIRE(executor.tryDrainUntil([&] { return received.size() >= 2; }));
+    CHECK(readCount.load() == 1);
+    CHECK(received == std::vector<std::vector<std::byte>>{{}, {}});
+    received.clear();
 
-    auto retry = cache.request(
-      ResourceId{8}, [&](ResourceBytes bytes) { received.emplace_back(bytes.view().begin(), bytes.view().end()); });
-    REQUIRE(retry);
-    REQUIRE(owner.executor().tryDrainUntil([&] { return received.size() == 2; }));
+    auto firstRetry = request();
+    auto secondRetry = request();
+
+    REQUIRE(firstRetry);
+    REQUIRE(secondRetry);
+    REQUIRE(executor.tryDrainUntil([&] { return received.size() >= 2; }));
     CHECK(readCount.load() == 2);
-    CHECK(received.back() == expected);
+    CHECK(received == std::vector<std::vector<std::byte>>{expected, expected});
+
+    if (failure != ReadFailure::ReturnedError)
+    {
+      runtime.join();
+      auto const warnings = log.finishAndReadWarnings();
+      REQUIRE(warnings.size() == 1);
+      CHECK(warnings.front().contains("Resource byte reader failed for resource 8:"));
+    }
   }
 
-  TEST_CASE("ResourceByteMemoryCache - cancellation escapes without invoking a waiter", "[concurrency]")
+  TEST_CASE("ResourceByteMemoryCache - cancellation neither invokes a waiter nor logs a warning", "[concurrency]")
   {
-    auto owner = RuntimeOwner{};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
-    auto cache = ResourceByteMemoryCache{owner.runtimePtr()->async(), std::bind_front(cancelReadAsync, readCount)};
-    auto callbackCount = AsyncTestState<std::size_t>::create(0);
-    auto request = cache.request(ResourceId{9}, [callbackCount](ResourceBytes) { callbackCount.increment(); });
+    auto const cancelOnInvocation = GENERATE(false, true);
+    auto const nativeAsio = GENERATE(false, true);
+    CAPTURE(cancelOnInvocation, nativeAsio);
+    auto log = ScopedWarningLog{};
+    auto executor = QueuedExecutor{};
+    auto runtime = async::Runtime{executor, 1};
+    auto const expected = std::vector{std::byte{0x41}};
+    auto readStarted = AsyncTestState<bool>::create(false);
+    auto cache = ResourceByteMemoryCache{
+      runtime,
+      [cancelOnInvocation, nativeAsio, expected, readStarted](ResourceId id, std::stop_token)
+      {
+        if (id != ResourceId{9})
+        {
+          return returnBytesAsync(expected);
+        }
 
-    REQUIRE(request);
-    REQUIRE(readCount.tryWaitUntil(1));
-    owner.runtimePtr()->async().requestStop();
-    owner.runtimePtr()->async().join();
+        readStarted.set(true);
+
+        if (cancelOnInvocation)
+        {
+          throwReadCancellation(nativeAsio);
+        }
+
+        return cancelReadAsync(nativeAsio);
+      },
+    };
+    auto callbackCount = AsyncTestState<std::size_t>::create(0);
+    auto cancelled = cache.request(ResourceId{9}, [callbackCount](ResourceBytes) { callbackCount.increment(); });
+    REQUIRE(cancelled);
+    REQUIRE(readStarted.tryWaitUntil(true));
+
+    // On the single worker any empty fallback would queue its delivery before
+    // this later read. Keep callback admission open so it cannot hide a delivery.
+    auto optReceived = std::optional<ResourceBytes>{};
+    auto witness = cache.request(ResourceId{10}, [&](ResourceBytes bytes) { optReceived = std::move(bytes); });
+    REQUIRE(witness);
+    REQUIRE(executor.tryDrainUntil([&] { return optReceived.has_value(); }));
+    CHECK(std::vector<std::byte>{optReceived->view().begin(), optReceived->view().end()} == expected);
     CHECK(callbackCount.load() == 0);
+    runtime.join();
+    CHECK(log.finishAndReadWarnings().empty());
   }
 
   TEST_CASE("ResourceByteMemoryCache - destruction fences an old flight from a same-id replacement", "[concurrency]")

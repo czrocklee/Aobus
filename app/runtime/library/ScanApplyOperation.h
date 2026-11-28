@@ -58,8 +58,10 @@ namespace ao::rt
     ScanApplyOperation(ScanApplyOperation&&) = delete;
     ScanApplyOperation& operator=(ScanApplyOperation&&) = delete;
 
-    // Offline composition: prepares media outside the write transaction, then
-    // acquires and commits an isolated writable-library session.
+    // Offline composition: takes a new or prepared operation, acquires the
+    // writable session, revalidates files, then opens the isolated transaction.
+    // A writer conflict returns before revalidation and leaves the operation
+    // prepared so it can be retried.
     Result<ScanApplyResult> run(std::stop_token stopToken = {});
     // Runtime composition prepares before submitting its background command,
     // then performs final filesystem revalidation during that command's active

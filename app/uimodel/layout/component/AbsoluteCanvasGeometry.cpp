@@ -16,11 +16,40 @@ namespace ao::uimodel
   namespace
   {
     constexpr int kCornerHitRadius = 10;
+    constexpr auto kMinCoordinate = std::numeric_limits<std::int32_t>::min();
+    constexpr auto kMaxCoordinate = std::numeric_limits<std::int32_t>::max();
 
     bool isCornerHit(std::int32_t cornerX, std::int32_t cornerY, double mouseX, double mouseY)
     {
       return std::abs(mouseX - static_cast<double>(cornerX)) <= kCornerHitRadius &&
              std::abs(mouseY - static_cast<double>(cornerY)) <= kCornerHitRadius;
+    }
+
+    std::int32_t saturateCoordinate(std::int64_t value, std::int32_t minimum = kMinCoordinate)
+    {
+      return static_cast<std::int32_t>(std::clamp<std::int64_t>(value, minimum, kMaxCoordinate));
+    }
+
+    // The value is at most a sum of two int32 coordinates; round before narrowing.
+    std::int32_t snapCoordinate(std::int64_t value, bool snapToGrid, std::int32_t gridSize)
+    {
+      if (!snapToGrid || gridSize <= 0)
+      {
+        return saturateCoordinate(value);
+      }
+
+      auto const wideGrid = static_cast<std::int64_t>(gridSize);
+      auto const shifted = value + (wideGrid / 2);
+      auto quotient = shifted / wideGrid;
+
+      if (shifted % wideGrid < 0)
+      {
+        --quotient; // Convert truncating division to floor division.
+      }
+
+      // The negative minimum divided toward zero is the first representable grid index.
+      auto const boundedQuotient = std::clamp(quotient, kMinCoordinate / wideGrid, kMaxCoordinate / wideGrid);
+      return static_cast<std::int32_t>(boundedQuotient * wideGrid);
     }
   } // namespace
 
@@ -51,9 +80,11 @@ namespace ao::uimodel
     for (std::size_t index = 0; index < items.size(); ++index)
     {
       auto const& item = items[index];
+      auto const& rect = item.rect;
+      auto const right = static_cast<std::int64_t>(rect.x) + rect.width;
+      auto const bottom = static_cast<std::int64_t>(rect.y) + rect.height;
 
-      if (auto const& rect = item.rect; xPosition < rect.x || xPosition > (rect.x + rect.width) || yPosition < rect.y ||
-                                        yPosition > (rect.y + rect.height))
+      if (xPosition < rect.x || xPosition > right || yPosition < rect.y || yPosition > bottom)
       {
         continue;
       }
@@ -97,44 +128,15 @@ namespace ao::uimodel
 
   std::int32_t snapAbsoluteCanvasValue(std::int32_t value, bool snapToGrid, std::int32_t gridSize)
   {
-    if (!snapToGrid || gridSize <= 0)
-    {
-      return value;
-    }
-
-    auto const wideGrid = static_cast<std::int64_t>(gridSize);
-    auto const shifted = static_cast<std::int64_t>(value) + (wideGrid / 2);
-    auto quotient = shifted / wideGrid;
-
-    if (shifted % wideGrid < 0)
-    {
-      --quotient; // Convert truncating division to floor division.
-    }
-
-    auto snapped = quotient * wideGrid;
-
-    // Keep the intermediate representable before narrowing.
-    constexpr auto kMin = static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::min());
-    constexpr auto kMax = static_cast<std::int64_t>(std::numeric_limits<std::int32_t>::max());
-
-    if (snapped < kMin)
-    {
-      snapped += wideGrid;
-    }
-    else if (snapped > kMax)
-    {
-      snapped -= wideGrid;
-    }
-
-    return static_cast<std::int32_t>(snapped);
+    return snapCoordinate(value, snapToGrid, gridSize);
   }
 
   AbsoluteCanvasRect updateAbsoluteCanvasMoveDrag(AbsoluteCanvasRect startRect,
                                                   std::int32_t offsetX,
                                                   std::int32_t offsetY)
   {
-    startRect.x += offsetX;
-    startRect.y += offsetY;
+    startRect.x = saturateCoordinate(static_cast<std::int64_t>(startRect.x) + offsetX);
+    startRect.y = saturateCoordinate(static_cast<std::int64_t>(startRect.y) + offsetY);
     return startRect;
   }
 
@@ -144,10 +146,9 @@ namespace ao::uimodel
                                                   bool snapToGrid,
                                                   std::int32_t gridSize)
   {
-    auto rect = updateAbsoluteCanvasMoveDrag(startRect, offsetX, offsetY);
-    rect.x = snapAbsoluteCanvasValue(rect.x, snapToGrid, gridSize);
-    rect.y = snapAbsoluteCanvasValue(rect.y, snapToGrid, gridSize);
-    return rect;
+    startRect.x = snapCoordinate(static_cast<std::int64_t>(startRect.x) + offsetX, snapToGrid, gridSize);
+    startRect.y = snapCoordinate(static_cast<std::int64_t>(startRect.y) + offsetY, snapToGrid, gridSize);
+    return startRect;
   }
 
   AbsoluteCanvasRect updateAbsoluteCanvasResizeDrag(AbsoluteCanvasRect startRect,
@@ -160,31 +161,32 @@ namespace ao::uimodel
                                                     std::int32_t gridSize)
   {
     auto rect = startRect;
+    auto const deltaX = static_cast<std::int64_t>(offsetX);
 
-    switch (corner)
+    switch (auto const deltaY = static_cast<std::int64_t>(offsetY); corner)
     {
       case AbsoluteCanvasResizeCorner::TopLeft:
-        rect.x = snapAbsoluteCanvasValue(startRect.x + offsetX, snapToGrid, gridSize);
-        rect.y = snapAbsoluteCanvasValue(startRect.y + offsetY, snapToGrid, gridSize);
-        rect.width = std::max(minWidth, startRect.width - offsetX);
-        rect.height = std::max(minHeight, startRect.height - offsetY);
+        rect.x = snapCoordinate(startRect.x + deltaX, snapToGrid, gridSize);
+        rect.y = snapCoordinate(startRect.y + deltaY, snapToGrid, gridSize);
+        rect.width = saturateCoordinate(startRect.width - deltaX, minWidth);
+        rect.height = saturateCoordinate(startRect.height - deltaY, minHeight);
         break;
 
       case AbsoluteCanvasResizeCorner::TopRight:
-        rect.y = snapAbsoluteCanvasValue(startRect.y + offsetY, snapToGrid, gridSize);
-        rect.width = std::max(minWidth, startRect.width + offsetX);
-        rect.height = std::max(minHeight, startRect.height - offsetY);
+        rect.y = snapCoordinate(startRect.y + deltaY, snapToGrid, gridSize);
+        rect.width = saturateCoordinate(startRect.width + deltaX, minWidth);
+        rect.height = saturateCoordinate(startRect.height - deltaY, minHeight);
         break;
 
       case AbsoluteCanvasResizeCorner::BottomLeft:
-        rect.x = snapAbsoluteCanvasValue(startRect.x + offsetX, snapToGrid, gridSize);
-        rect.width = std::max(minWidth, startRect.width - offsetX);
-        rect.height = std::max(minHeight, startRect.height + offsetY);
+        rect.x = snapCoordinate(startRect.x + deltaX, snapToGrid, gridSize);
+        rect.width = saturateCoordinate(startRect.width - deltaX, minWidth);
+        rect.height = saturateCoordinate(startRect.height + deltaY, minHeight);
         break;
 
       case AbsoluteCanvasResizeCorner::BottomRight:
-        rect.width = std::max(minWidth, startRect.width + offsetX);
-        rect.height = std::max(minHeight, startRect.height + offsetY);
+        rect.width = saturateCoordinate(startRect.width + deltaX, minWidth);
+        rect.height = saturateCoordinate(startRect.height + deltaY, minHeight);
         break;
 
       case AbsoluteCanvasResizeCorner::None:
@@ -212,12 +214,14 @@ namespace ao::uimodel
                                              bool snapToGrid,
                                              std::int32_t gridSize)
   {
-    switch (auto const step = snapToGrid && gridSize > 0 ? gridSize : 1; direction)
+    std::int64_t const step = snapToGrid && gridSize > 0 ? gridSize : 1;
+
+    switch (direction)
     {
-      case AbsoluteCanvasNudgeDirection::Up: rect.y -= step; break;
-      case AbsoluteCanvasNudgeDirection::Down: rect.y += step; break;
-      case AbsoluteCanvasNudgeDirection::Left: rect.x -= step; break;
-      case AbsoluteCanvasNudgeDirection::Right: rect.x += step; break;
+      case AbsoluteCanvasNudgeDirection::Up: rect.y = saturateCoordinate(rect.y - step); break;
+      case AbsoluteCanvasNudgeDirection::Down: rect.y = saturateCoordinate(rect.y + step); break;
+      case AbsoluteCanvasNudgeDirection::Left: rect.x = saturateCoordinate(rect.x - step); break;
+      case AbsoluteCanvasNudgeDirection::Right: rect.x = saturateCoordinate(rect.x + step); break;
     }
 
     return rect;

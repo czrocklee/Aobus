@@ -3225,12 +3225,8 @@ namespace ao::rt
     }
 
     auto const childId = yamlListIdToNewListId.at(importedList.yamlId);
-    auto optListView = listWriter.get(childId);
-
-    if (!optListView)
-    {
-      return {};
-    }
+    auto const optListView = listWriter.get(childId);
+    AO_INVARIANT(optListView, "Newly imported List {} is missing while assigning its parent", childId.raw());
 
     auto builder = library::ListBuilder::fromView(*optListView).parentId(parentIt->second);
 

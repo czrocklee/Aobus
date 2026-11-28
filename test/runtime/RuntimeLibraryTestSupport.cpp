@@ -50,6 +50,7 @@
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -456,6 +457,13 @@ namespace ao::rt::test
   async::Runtime& LibraryCommandsFixture::runtime()
   {
     return _implPtr->asyncRuntime;
+  }
+
+  std::size_t LibraryCommandsFixture::outstandingCommandCount()
+  {
+    auto& lane = _implPtr->ensureLibrary()._writeLane;
+    auto const lock = std::scoped_lock{lane._stateMutex};
+    return lane._commandQueue.size() + (lane._activeCommandRequestPtr != nullptr ? 1U : 0U);
   }
 
   void LibraryCommandsFixture::beginClosing()

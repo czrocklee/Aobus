@@ -541,8 +541,7 @@ namespace ao::rt
     for (auto& work : works)
     {
       work.list->_members.applyScript(work.script);
-      work.installToken = ++_nextInstallToken;
-      work.list->_installToken = work.installToken;
+      work.installToken = markInstalled(*work.list);
     }
 
     for (auto& work : works)
@@ -554,7 +553,7 @@ namespace ao::rt
         continue;
       }
 
-      std::ignore = work.list->tryPublishDelta(std::move(work.script), work.previousSize);
+      work.list->publishInstalledDelta(std::move(work.script), work.previousSize);
     }
   }
 
@@ -599,7 +598,11 @@ namespace ao::rt
           auto const applied = delta::apply(oldMembers.vector(), work.script);
           return applied && *applied == work.members;
         }()));
-      works.push_back(std::move(work));
+      // A no-op must not supersede a still-pending publication for this list.
+      if (!work.script.edits.empty())
+      {
+        works.push_back(std::move(work));
+      }
     }
 
     return works;
@@ -614,18 +617,12 @@ namespace ao::rt
     for (auto& work : works)
     {
       work.list->_members.assign(std::move(work.members));
-      work.installToken = ++_nextInstallToken;
-      work.list->_installToken = work.installToken;
+      work.installToken = markInstalled(*work.list);
       ++_membershipIndexRebuildCount;
     }
 
     for (auto& work : works)
     {
-      if (work.script.edits.empty())
-      {
-        continue;
-      }
-
       // A subscriber of an earlier list may have retired (or re-installed)
       // this one; a retired list receives no further publication.
       if (!isPublicationCurrent(bucket, work.list, work.installToken))
@@ -633,7 +630,7 @@ namespace ao::rt
         continue;
       }
 
-      std::ignore = work.list->tryPublishDelta(std::move(work.script), work.previousSize);
+      work.list->publishInstalledDelta(std::move(work.script), work.previousSize);
     }
   }
 
@@ -665,19 +662,26 @@ namespace ao::rt
     bucket.subscription.reset();
     bucket.upstreamTracks.clear();
 
-    // Invalidation delivery is synchronous: a subscriber may retire any other
-    // list in this bucket (or itself) while it runs, so iterate a stable copy
-    // and re-check registration before delivering to each list.
-    auto const lists = bucket.lists;
+    auto pending = std::vector<std::pair<SmartListSource*, std::uint64_t>>{};
+    pending.reserve(bucket.lists.size());
 
-    for (auto* const list : lists)
+    for (auto* const list : bucket.lists)
     {
-      if (!std::ranges::contains(bucket.lists, list) || list->state() == TrackSourceState::Invalidated)
+      // SmartListSource discards only its membership; no callbacks run until
+      // every sibling has installed its terminal state.
+      if (list->tryPrepareInvalidation())
       {
-        continue;
+        list->_installToken = ++_nextInstallToken;
+        pending.emplace_back(list, list->_installToken);
       }
+    }
 
-      list->invalidateFromEvaluator();
+    for (auto const& [list, token] : pending)
+    {
+      if (isPublicationCurrent(bucket, list, token))
+      {
+        list->publishInvalidation();
+      }
     }
   }
 
@@ -753,8 +757,7 @@ namespace ao::rt
     {
       previousSizes.push_back(lists[index]->_members.size());
       lists[index]->_members.assign(std::move(nextMembers[index]));
-      installTokens.push_back(++_nextInstallToken);
-      lists[index]->_installToken = installTokens.back();
+      installTokens.push_back(markInstalled(*lists[index]));
       ++_membershipIndexRebuildCount;
     }
 
@@ -767,16 +770,22 @@ namespace ao::rt
         continue;
       }
 
-      std::ignore = lists[index]->tryPublishDelta(SourceReset{}, previousSizes[index]);
+      lists[index]->publishInstalledDelta(SourceReset{}, previousSizes[index]);
     }
+  }
+
+  std::uint64_t SmartListEvaluator::markInstalled(SmartListSource& list)
+  {
+    list.markSnapshotInstalled();
+    list._installToken = ++_nextInstallToken;
+    return list._installToken;
   }
 
   bool SmartListEvaluator::isPublicationCurrent(SourceBucket const& bucket,
                                                 SmartListSource const* const list,
                                                 std::uint64_t const installToken) noexcept
   {
-    return std::ranges::contains(bucket.lists, list) && list->_installToken == installToken &&
-           list->state() == TrackSourceState::Live;
+    return std::ranges::contains(bucket.lists, list) && list->_installToken == installToken;
   }
 
   namespace detail
