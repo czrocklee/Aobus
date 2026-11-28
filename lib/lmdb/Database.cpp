@@ -11,6 +11,7 @@
 #include <ao/lmdb/Environment.h>
 #include <ao/lmdb/Transaction.h>
 #include <ao/utility/ByteView.h>
+#include <ao/utility/Raii.h>
 
 #include <lmdb.h>
 
@@ -411,9 +412,14 @@ namespace ao::lmdb
   std::uint32_t IntegerKeyDatabase::Reader::maxKey() const
   {
     ensureActive();
-    auto cursorPtr = create(_txn, *_owner, _dbi);
-    auto const optRecord =
-      positionCursor(cursorPtr.get(), MDB_LAST, detail::DatabaseAccess::isTransactionOwned(*_owner));
+    auto const transactionOwned = detail::DatabaseAccess::isTransactionOwned(*_owner);
+    ::MDB_cursor* cursor = nullptr;
+    auto const code = ::mdb_cursor_open(_txn, _dbi, &cursor);
+    // Adopt a successful open before failRead can throw an injected fault.
+    // This cursor never outlives the call, so it closes before the caller can abort the transaction.
+    auto const cursorPtr = utility::makeUniquePtr<::mdb_cursor_close>(code == MDB_SUCCESS ? cursor : nullptr);
+    failRead("mdb_cursor_open", code, transactionOwned);
+    auto const optRecord = positionCursor(cursorPtr.get(), MDB_LAST, transactionOwned);
     return optRecord ? readIntegerKey(optRecord->key) : 0;
   }
 

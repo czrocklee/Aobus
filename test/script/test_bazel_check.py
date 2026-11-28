@@ -422,7 +422,11 @@ def _skipped(label, config, *, aspect=None):
 class CompletionEvidenceTest(unittest.TestCase):
     """One expanded suite, one permitted skip and one independently required test."""
 
-    LINUX_INTERPOSED_TESTS = ("//test:dictionary_publication_test", "//test:library_import_apply_cancellation_test")
+    LINUX_INTERPOSED_TESTS = (
+        "//test:dictionary_publication_test",
+        "//test:library_import_apply_cancellation_test",
+        "//test:lmdb_max_key_cursor_test",
+    )
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
