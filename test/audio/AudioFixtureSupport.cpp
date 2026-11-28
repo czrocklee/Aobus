@@ -44,7 +44,7 @@ namespace ao::audio::test
         throw std::runtime_error{"Bazel audio fixture marker is not a regular file: " + marker};
       }
 
-      // All declared audio fixtures share this one checked-in package directory.
+      // The marker anchors the shared audio fixture directory.
       return markerPath.parent_path();
     }();
 

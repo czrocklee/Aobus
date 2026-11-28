@@ -102,6 +102,12 @@ The fixed-size index budget can reject otherwise valid containers with unusually
 Admission does not traverse other tracks or trailing atoms: admitted packets whose individual bytes are missing still return an empty payload.
 An infeasible declared count returns `FormatRejected`; genuine allocation failures remain outside the corruption channel.
 
+For AAC, the packet demuxer can supply one optional presentation interval from the selected audio track and its containing movie.
+It accepts a single nonempty, normal-speed version-0 or version-1 edit when its movie-clock duration converts exactly to media ticks and the declared interval fits the track's media duration.
+The media duration must agree with the selected sample table's unambiguous decode timing, with a uniform non-final sample duration. The presence of a `ctts` or `cslg` box withholds the edit, even if the box declares no offsets or shifts.
+Missing, ambiguous, or inadmissible optional timing withholds the interval without changing required packet admission.
+The [AAC decoder](../playback/decoder-session.md#aac-presentation-frames) separately decides whether to apply it to PCM; the file visitor does not use it for metadata or payload selection.
+
 ### MPEG audio and ID3
 
 A confirmed MPEG audio frame is required. A table-rate candidate is confirmed by a compatible adjacent frame when enough trailing bytes remain; an exact terminal frame is also accepted. A free-format candidate derives its frame length and bitrate from compatible adjacent frame boundaries. A valid leading ID3v2 envelope and valid trailing ID3v1/APEv2 regions are excluded from the payload. A malformed or oversized leading ID3 envelope may be ignored when a confirmed MPEG frame can still be located. A bounded but malformed ID3 frame sequence contributes no ID3 metadata; MPEG technical properties remain available. Unknown frames and unsupported `TXXX` keys are ignored.
@@ -197,8 +203,7 @@ There is no direct frontend observation. Runtime library workflows translate rea
 
 ## Test map
 
-- [`DemuxerTest.cpp`](../../../test/media/mp4/DemuxerTest.cpp) protects selected-track MP4 sample admission, fixed-size allocation feasibility, timing, and missing packet payloads.
-
+- [`DemuxerTest.cpp`](../../../test/media/mp4/DemuxerTest.cpp) protects selected-track MP4 sample admission, fixed-size allocation feasibility, timing, and missing packet payloads. It checks when the selected movie and track supply a usable AAC edit and when optional presentation timing is withheld.
 - [`FileTest.cpp`](../../../test/media/file/FileTest.cpp) protects dispatch, mapping, failure atomicity, and move lifetime.
 - [`ExactExtentTest.cpp`](../../../test/media/ExactExtentTest.cpp) protects exact FLAC and WAVE frame counts and textual rather than binary FLAC CUE extraction; [`ContentTextTest.cpp`](../../../test/media/file/ContentTextTest.cpp) protects first-seen CUE order and exact deduplication.
 - [`DemuxerTest.cpp`](../../../test/media/ogg/DemuxerTest.cpp) protects Ogg page scanning, packet reassembly, stream selection, and incomplete endings.

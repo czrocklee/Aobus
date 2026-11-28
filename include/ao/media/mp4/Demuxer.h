@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,15 @@ namespace ao::media::mp4
       std::uint32_t size = 0;
       std::uint64_t startTime = 0;
       std::uint32_t duration = 0;
+    };
+
+    struct PresentationEdit final
+    {
+      // All values are in media timescale units. A single packet has no regular delta.
+      std::uint64_t firstTime = 0;
+      std::uint64_t duration = 0;
+      std::uint32_t regularPacketDuration = 0;
+      std::uint32_t lastPacketDuration = 0;
     };
 
     ~Demuxer() = default;
@@ -90,6 +100,10 @@ namespace ao::media::mp4
      */
     std::uint64_t duration() const;
 
+    // Exact single normal edit and supporting packet timing for mp4a only.
+    // This does not establish PCM geometry or include any decoder delay.
+    std::optional<PresentationEdit> presentationEdit() const noexcept;
+
   private:
     explicit Demuxer(std::span<std::byte const> fileData);
 
@@ -129,12 +143,16 @@ namespace ao::media::mp4
                                  std::vector<std::uint64_t>& chunkOffsets,
                                  std::vector<SampleToChunkEntry>& sampleToChunk,
                                  std::vector<TimeToSampleEntry>& timeToSample);
+    std::optional<PresentationEdit> readPresentationEdit(AtomView const& movie,
+                                                         AtomView const& track,
+                                                         std::span<TimeToSampleEntry const> timing) const;
     Result<> parseTrack(std::string_view targetFormat);
 
     std::span<std::byte const> _fileData;
     std::vector<std::byte> _magicCookie;
     OptionalAtom _optAlacSampleEntry;
     std::vector<SampleEntry> _samples;
+    std::optional<PresentationEdit> _optPresentationEdit;
 
     std::uint32_t _timescale = 0;
     std::uint64_t _duration = 0;

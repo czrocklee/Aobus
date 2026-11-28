@@ -13,6 +13,7 @@ namespace ao::media::mp4
 {
   struct AudioTrackSelection final
   {
+    AtomView movie;
     AtomView track;
     AtomView stsd;
     std::string sampleEntryType;

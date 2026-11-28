@@ -103,7 +103,9 @@ namespace ao::media::mp4
       return sampleEntryType == "alac" || sampleEntryType == "mp4a";
     }
 
-    Result<AudioTrackSelection> selectTrack(AtomView const& track, std::string_view targetSampleEntryType)
+    Result<AudioTrackSelection> selectTrack(AtomView const& movie,
+                                            AtomView const& track,
+                                            std::string_view targetSampleEntryType)
     {
       auto stsdRes = findAtom(track, kTrackStsdPath);
 
@@ -149,6 +151,7 @@ namespace ao::media::mp4
       }
 
       return AudioTrackSelection{
+        .movie = movie,
         .track = track,
         .stsd = **stsdRes,
         .sampleEntryType = std::move(sampleEntryType),
@@ -180,7 +183,7 @@ namespace ao::media::mp4
           continue;
         }
 
-        auto selectionRes = selectTrack(track, targetSampleEntryType);
+        auto selectionRes = selectTrack(movie, track, targetSampleEntryType);
 
         if (selectionRes)
         {

@@ -150,11 +150,10 @@ Unsupported or unavailable roles yield zero / `Unknown` rather than a layout ref
 Known noncanonical slots normalize by moving whole native 16-bit samples before encoding adaptation; canonical known and unknown layouts bypass that permutation.
 Decoding uses bounded native scratch storage; normalization and adaptation receive only the active decoded samples, never its unused tail.
 
-Every native handle requests mapping1 and explicitly sets both `AAC_PCM_MAX_OUTPUT_CHANNELS` and `AAC_PCM_MIN_OUTPUT_CHANNELS` to zero, disabling downmix and channel extension; failure to configure these parameters is `InitFailed` during construction or `SeekFailed` on a new seek handle.
+Every native handle requests mapping1 and explicitly sets both `AAC_PCM_MAX_OUTPUT_CHANNELS` and `AAC_PCM_MIN_OUTPUT_CHANNELS` to zero, disabling downmix and channel extension.
 This prevents FDK's default eight-to-six-channel downmix from silently becoming the inspected signal when priming discovers actual geometry.
 Eight-channel FRONT5 or BACK4 output remains eight-channel PCM with unknown roles, rather than a six-channel mix or a guessed canonical eight-channel identity.
-The numerical decoder and ordinary-stream output representation remain unchanged; disabling that default conversion is an explicit channel-preservation change.
-No limiter, DRC, concealment, or signal-history flags are added.
+These channel settings do not change the provider's limiter or DRC policy. Ordinary packets decode with flags set to zero. The session does not request `AACDEC_CONCEAL` to generate replacement PCM for a missing packet.
 
 The initial rate/count and copied ordered `(type,index)` arrays, including availability of each array, form a fixed native signature.
 Every later successfully decoded frame is checked before PCM exposure; supported-geometry rate/count drift or any signature change returns `NotSupported`, including same-mask slot drift and changes to an unknown signature.
@@ -162,15 +161,17 @@ Frame size may vary within the supported bound and is not an identity field.
 This is a fixed-session support restriction, not a claim that every changing AAC stream is corrupt.
 Unknown identity is never promoted, and public stream information is never rewritten by reads, seeks, flush, or errors.
 
-The first converted block is cached in decoder-owned storage before the ready session is returned.
-Priming captures its original packet's `firstFrameIndex` and advances the source exactly once.
-Public read consumes that cache before checking source EOF, without another decode, source advance, or adapter configuration.
-Thus a single-packet file returns its nonempty cached block with EOF before stable empty EOF blocks; repeated information queries do not consume it.
+Priming caches the first converted block with its native `firstFrameIndex` and advances the source once. Repeated information queries do not consume it.
+If that block is still pending after initial positioning, the reader uses it before asking for another packet, even at physical EOF.
+Without an admitted edit, a single-packet file returns the nonempty cached block with EOF, then stable empty EOF blocks.
+With an edit, presentation clipping can discard part or all of the cache; the first public block can instead come from a later packet or from draining the decoder.
 
-When a seek needs a new handle, it opens and configures it before moving the MP4 cursor. Failure at this step returns `SeekFailed` with its original diagnostic context, without disturbing the current decoder.
-Frame positions count native PCM frames from the start of uninterrupted decoding. MP4 packet timestamps can be rounded or absent; they are not PCM boundaries.
-For plain AAC-LC at the configured core rate and frame length, the session selects the covering access unit by its fixed native stride and backs up enough packets to rebuild transform overlap and FDK's output delay. This locates the requested frame but need not reproduce every low-order sample bit of an uninterrupted decode.
-If FDK later reports dynamic-range control (DRC) without a change to output identity or frame length, the session still returns that packet's PCM at its original position. The declaration rules out short restarts on subsequent seeks.
+When positioning needs a new handle, the session opens and configures it before moving the MP4 cursor.
+A handle creation or configuration failure preserves its diagnostic and returns `InitFailed` during `open()`, including initial positioning for an edit.
+During a public seek it returns `SeekFailed` without disturbing the current decoder.
+Decoder history counts native PCM frames from the start of uninterrupted decoding. MP4 packet timestamps can be rounded or absent; they are not in general PCM boundaries.
+For plain AAC-LC at the configured core rate and frame length, the session selects the covering access unit by its fixed native stride and backs up enough packets to rebuild transform overlap and FDK's output delay. This locates the requested frame but need not reproduce every low-order sample bit of an uninterrupted decode. The evidence of SBR absence required for an edit does not gate this short restart.
+If FDK later reports dynamic-range control (DRC) without changing output identity, frame length, or admitted edit timing, the session still returns that packet's PCM at its original position, including within the edit. The declaration rules out short restarts on subsequent seeks.
 
 **Known limitation:** A seek before the decoder has seen any DRC declaration can still use a short AAC-LC restart. If a sparse in-band declaration falls before the restart point, the decoder can miss its gain state and return PCM at a different level from uninterrupted playback. No fixed preroll length guarantees recovery of that state.
 
@@ -178,28 +179,52 @@ A changed frame length after a nonzero short restart contradicts the stride used
 
 An SBR extension needs its own signal history even when the core and output rates and frame lengths agree. For history-dependent audio the session retains recent native signed-16 PCM from continuous decoding. A rewind into that window replays the exact samples from the target without moving the native decoder backwards. At the end of the cached PCM, reads continue from the still-positioned decoder. Plain AAC-LC using short restarts does not retain a rewind window.
 
-Each window keeps whole access units and evicts the oldest first. It holds at most 12 seconds of decoded audio, 20 MiB of native sample data, and 2048 access units, whichever limit is reached first. Up to three windows can coexist: the active decoder's, one saved checkpoint's, and a fresh scan candidate's. The limits apply to each window separately, not to total session memory. The time span is measured back from the decoded cursor, including read-ahead, not from the audible position.
+Each window keeps whole native PCM blocks, including output already drained from an edited stream, and evicts the oldest first. It holds at most 12 seconds of decoded audio, 20 MiB of native sample data, or 2048 blocks, whichever limit is reached first. Up to three windows can coexist: the active decoder's, one saved checkpoint's, and a fresh scan candidate's. The limits apply to each window separately, not to total session memory. The time span is measured back from the decoded cursor, including read-ahead, not from the audible position.
 
 A seek can replay either the active or saved window. Otherwise it uses nearby continuous decoder state, scans forward from a suitable saved checkpoint, or starts at the beginning. Throughout the scan, each decoded access unit advances the frame count and enters the rolling window after its output signature is checked. A short rewind after a long seek can replay that recent PCM without repeating the scan. After a history scan for an in-range target, the first read has fewer than 2048 PCM frames left to discard. Plain AAC-LC short restarts instead discard their overlap and delay preroll on read.
 
-An HE-AAC seek validates the access units it needs to reproduce the target PCM, not the whole file. If a required unit is unreadable or fails to decode, the decoder returns `DecodeFailed`; it does not skip that unit, insert silence, or cold-start at a later packet and label the result continuous PCM. A change to the published output identity remains `NotSupported`.
+A seek that needs continuous history, such as in HE-AAC or AAC-LC after a DRC declaration, validates the access units it needs to reproduce the target PCM, not the whole file. If a required unit is unreadable or fails to decode, the decoder returns `DecodeFailed`; it does not skip that unit, insert silence, or cold-start at a later packet and label the result continuous PCM. A change to the published output identity remains `NotSupported`.
 A target after a damaged unit can be unreachable if every exact replay path crosses it. A target reachable from intact cached PCM or valid history without that unit remains seekable; success does not mean later reads will cross the damage. Seeking to the published end does not validate the skipped audio.
 
 Direct `seek()` and `seekInterruptibly()` leave the previous read position unchanged on failure or cancellation, including any pending rewind. `seek()` waits for the work; a cold scan can take time proportional to the seek position. On cancellation, a scan that borrowed the saved checkpoint returns its validated progress to that slot. An unfinished fresh scan can fill an empty slot but cannot displace a saved checkpoint; a fresh scan that finishes just before cancellation can replace it.
 
 `needsSeekWorker()` distinguishes extended scans from bounded or end requests. The playback [decode worker](audio-execution.md#streaming-decode-and-buffering) uses `seekAfterDiscard()` only after the source has retired the old read position and its borrowed PCM. A forward scan can then advance the active native decoder if it has continuous history and no usable saved checkpoint is as close or closer to the target. Otherwise, an extended seek uses a suitable saved checkpoint or decodes from the beginning; this also covers rewinds outside the retained windows.
 
-Older PCM in the active window can age out as the decoder advances. Cancellation retains validated forward progress rather than restoring the relinquished position. If the scan fails, the active handle and its window are no longer eligible for exact seeks because a failed native decode may have consumed input. After cancellation or failure, the source must successfully seek again before reading, or retire the session.
+Older PCM in the active window can age out as the decoder advances. Cancellation retains validated forward progress rather than restoring the relinquished position. Failure while scanning on the active handle invalidates its continuous history because a failed decode may have consumed input. For an edited stream, it also blocks further PCM reads until a clean restart. After any cancellation or failure of `seekAfterDiscard()`, the source must successfully seek again before reading, or retire the session.
 
 In playback, failure of the current attempt during seek or preroll follows [Engine's source-error policy](audio-execution.md#seek-admission-and-failure); it does not resume the old audio. A superseded worker attempt cannot fail its replacement.
 If decoding restarts at zero and the primed block is still pending, the session can reuse that block and handle. The first returned block omits all PCM before the target, including any prefix of the covering packet; `firstFrameIndex` names the first frame actually returned.
 
-An offset at or beyond the positive published MP4 duration makes reads return EOF without moving the native cursor. Both the active and saved rewind windows remain available for a later seek. The published duration is in whole milliseconds: an offset equal to it is an end request even if the exact container duration has a fractional millisecond left. For an earlier offset within the decoded audio, the last packet returns its untrimmed native suffix rather than stopping at container duration. With no published duration, only the native packet extent determines EOF.
-These coordinates do not apply edit lists, encoder priming or tail padding.
+### AAC presentation frames
 
-Healthy `flush()` retains any cached block and only clears compressed input. It is not a seek: it does not reset delayed PCM or transform history.
-Priming neither trims AAC delay/padding nor makes AAC gapless-capable.
-Native default algorithmic delay remains the selected provider's behavior; the cached first block can contain silence or nonzero PCM, and is preserved in either case.
+The decoder can present one contiguous, normal-speed [MP4 edit](../media/file-reading.md#mp4-audio) when the first decoded frame reports AAC-LC at its configured core rate and frame length, with no active codec tools reported by FDK.
+DRC reported during priming prevents edit admission; DRC first reported later does not change an admitted timeline if the frame still meets its requirements.
+The source must explicitly signal that spectral band replication (SBR) is absent, or the FDK provider must be capable of detecting implicit SBR and report none on that frame.
+Core geometry alone is not sufficient: an LC-only provider can output the LC core without recognizing an implicit extension.
+
+The edit start uses the selected track's media clock; its duration uses the containing movie's clock.
+Both endpoints must map exactly to PCM frames. Every non-final access unit must have a media duration that matches the full decoded LC stride exactly, and the final unit's declared duration must not exceed its decoded PCM duration.
+If there is only one access unit, there is no non-final duration to match: the final duration must still fit and both endpoints must still be exact, even if the media clock cannot represent the full stride in whole ticks.
+The decoder honors the declared interval if it meets these requirements. If an author rounds the duration to a coarse movie clock, that interval can end earlier or later than intended.
+The decoder does not round fractional frame positions, clamp an overrun, guess an intended crop, or infer encoder delay from silence, packet size, or a tag.
+
+Frame zero is the first sample of the edit. On the native decoder timeline the interval starts at the edit's media frame **plus the output delay reported by FDK**.
+The same mapping applies to seeks. Starting an edit beyond the LC preroll uses the same bounded restart as seeking to that position, including the sparse-DRC limitation above.
+
+At physical packet EOF, the session calls FDK with `AACDEC_FLUSH` and no new input only if the edit still needs delayed PCM. It stops at the exclusive edit end, not when FDK emits silence.
+The last nonempty block carries EOF; subsequent reads return empty EOF.
+The public `flush()` is separate: on a healthy session it retains cached PCM and clears compressed input without resetting delayed PCM or transform history. It neither seeks nor drains.
+
+An SBR or parametric stereo extension reported after admission, or a change in native frame stride or output delay, contradicts the admitted interval.
+The read or seek scan that encounters it fails before exposing the affected PCM instead of shifting the published timeline.
+A supported-geometry output identity change remains `NotSupported`; a presentation contradiction without an identity change is `DecodeFailed`.
+
+Without an admitted edit, the session keeps native frame coordinates and the MP4 media duration when available. It returns the full last native packet, without trimming the start or draining a delayed suffix.
+This fallback applies whenever the source or provider does not meet the admission requirements above.
+These rules do not change library scan metadata, declare an exact CUE carrier extent, or admit lossy audio for splicing.
+
+An offset at or beyond the positive published duration makes reads return EOF without moving the native cursor. Both the active and saved rewind windows remain available for a later seek.
+The duration is in whole milliseconds: an offset equal to the positive duration is an end request even if sequential PCM has a fractional millisecond left. A nonempty edit shorter than a millisecond is still readable from zero.
 
 ## ALAC metadata and PCM
 
@@ -345,7 +370,13 @@ The initial frame-information failure and frame/native geometry-disagreement che
 Foreign native conversion controls are not production-path coverage; no test-only production hook is used to manufacture those failures.
 The encoded MP3 cases in [`Mp3DecoderSessionTest.cpp`](../../../test/audio/Mp3DecoderSessionTest.cpp) retain native gapless-trimmed totals, VBR scan duration, and exact seek positions, including native in-frame seek skips.
 [`AlacDecoderChannelLayoutTest.cpp`](../../../test/audio/AlacDecoderChannelLayoutTest.cpp) covers ALAC ready-session identity, concrete/factory parity, literal PCM normalization, adaptation, seek-to-zero/flush, and EOF.
-[`AacDecoderChannelLayoutTest.cpp`](../../../test/audio/AacDecoderChannelLayoutTest.cpp) covers final actual-output identity before the first public read, concrete/factory parity, unchanged literal FDK reference windows with a one-native-signed-16-LSB cross-implementation bound at their measured delay-relative phase, exact same-host native PCM and encoding adaptation, all supported encodings, unknown eight-channel output, and independent raw-native packet comparisons for cached first blocks, contiguous output, flush, and post-seek PCM at the requested frame before and after active decoding, plus stable EOF. It also checks packed-24 mid-packet suffixes, PCM continuity when DRC appears after a nonzero LC restart, and, with the Linux HE-AAC provider, single-rate SBR output against uninterrupted native PCM.
+[`AacDecoderChannelLayoutTest.cpp`](../../../test/audio/AacDecoderChannelLayoutTest.cpp) covers final actual-output identity before the first public read, concrete/factory parity, literal FDK reference windows with a one-native-signed-16-LSB cross-implementation bound at their measured delay-relative phase, exact same-host native PCM and encoding adaptation, all supported encodings, and unknown eight-channel output.
+Its edit-less fixtures compare cached first blocks, contiguous output, flush, and post-seek PCM with independent raw native packets, including seeks before and after active decoding, packed-24 mid-packet suffixes, and stable EOF.
+It compares late-DRC seeks with uninterrupted PCM, including replay from a checkpoint with delayed output still pending. Linux cases also cover single-rate SBR and recovery after an edited DRC worker seek fails.
+[`AacPresentationTest.cpp`](../../../test/audio/AacPresentationTest.cpp) covers program PCM and edit-relative seeks, including a crop, a sub-millisecond edit, exact alternate clocks, author-rounded extents, and fallback when timing cannot describe a valid PCM interval.
+[`AacImplicitSbrTest.cpp`](../../../test/audio/AacImplicitSbrTest.cpp) identifies the installed provider's implicit SBR behavior by decoding the first access unit directly with FDK, compares session playback with and without edit metadata, and checks edit admission for a genuine LC source with ambiguous SBR signaling.
+[`AacPresentationDrainTest.cpp`](../../../test/audio/AacPresentationDrainTest.cpp) covers single-access-unit presentation with drain, including an exact edit on a media clock that cannot represent the full stride, as well as seeking into delayed tail PCM and bounded LC rewinds after drain.
+[`AacDecoderSessionTest.cpp`](../../../test/audio/AacDecoderSessionTest.cpp) checks that a short final timing entry does not trim the last native packet when there is no edit.
 [`AacDecoderMalformedMp4Test.cpp`](../../../test/audio/AacDecoderMalformedMp4Test.cpp) distinguishes rejected zero-sample tables from admitted samples with empty payloads, and covers first-payload failures at open, required-error/request-preflight precedence, and later-payload read failures. Its Linux HE-AAC case checks that a seek-time decode error preserves the previous read position.
 Linux-only [`AacAlsaChannelLayoutTest.cpp`](../../../test/audio/backend/AacAlsaChannelLayoutTest.cpp) uses real mono AAC PCM and controlled ALSA observations to check FC, ambiguous or missing positions, confirmed conflicts, and a zero-mask format-value control without opening hardware.
 [`DemuxerAlacLayoutTest.cpp`](../../../test/media/mp4/DemuxerAlacLayoutTest.cpp) covers borrowed-entry association, extradata selection, and required container failures.

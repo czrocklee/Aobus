@@ -5,6 +5,7 @@
 
 #include <ao/audio/DecoderSession.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
@@ -41,6 +42,23 @@ namespace ao::audio::test
     std::int32_t sample = 0;
     std::memcpy(&sample, bytes.subspan(index * sizeof(sample), sizeof(sample)).data(), sizeof(sample));
     return sample;
+  }
+
+  void checkStableEof(DecoderSession& decoder)
+  {
+    for (std::uint32_t read = 0; read < 2; ++read)
+    {
+      CAPTURE(read);
+      auto const blockRes = decoder.readNextBlock();
+      CHECK(blockRes);
+
+      if (blockRes)
+      {
+        CHECK(blockRes->endOfStream);
+        CHECK(blockRes->frames == 0);
+        CHECK(blockRes->bytes.empty());
+      }
+    }
   }
 
   std::uint64_t readUntilStableEndOfStream(DecoderSession& decoder, std::size_t maxBlocks)

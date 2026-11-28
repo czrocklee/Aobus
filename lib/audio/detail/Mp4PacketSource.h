@@ -21,6 +21,12 @@ namespace ao::audio::detail
   class Mp4PacketSource final
   {
   public:
+    struct PresentationFrames final
+    {
+      std::uint64_t firstFrame = 0;
+      std::uint64_t frameCount = 0;
+    };
+
     Result<> open(std::filesystem::path const& filePath, std::string_view sampleEntry);
     void close() noexcept;
 
@@ -38,6 +44,9 @@ namespace ao::audio::detail
     std::uint32_t sampleCount() const noexcept;
     std::uint32_t timescale(std::uint32_t fallback = 0) const noexcept;
     std::chrono::milliseconds duration(std::uint32_t fallbackTimescale = 0) const noexcept;
+    // A bounds-checked AAC edit in media PCM coordinates, before decoder delay.
+    std::optional<PresentationFrames> presentationFrames(std::uint32_t sampleRate,
+                                                         std::uint32_t framesPerPacket) const noexcept;
     std::uint64_t firstFrameIndex(std::uint32_t sampleRate, std::uint32_t fallbackFramesPerPacket) const noexcept;
 
     void setSampleIndex(std::uint32_t index) noexcept;

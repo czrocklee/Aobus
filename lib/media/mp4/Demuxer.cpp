@@ -20,6 +20,7 @@
 #include <expected>
 #include <functional>
 #include <limits>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -40,6 +41,11 @@ namespace ao::media::mp4
     constexpr std::uint8_t kEsStreamDependenceFlag = 0x80;
     constexpr std::uint8_t kEsUrlFlag = 0x40;
     constexpr std::uint8_t kEsOcrStreamFlag = 0x20;
+    constexpr std::uint32_t kVersion1NoFlags = 0x01000000;
+    constexpr std::size_t kMvhdVersion0PayloadSize = 100;
+    constexpr std::size_t kMvhdVersion1PayloadSize = 112;
+    constexpr std::size_t kMdhdVersion0PayloadSize = 24;
+    constexpr std::size_t kMdhdVersion1PayloadSize = 36;
 
     struct MdhdVersion0BodyLayout final
     {
@@ -94,6 +100,28 @@ namespace ao::media::mp4
     {
       std::uint32_t timescale = 0;
       std::uint64_t duration = 0;
+    };
+
+    template<typename Duration, typename MediaTime>
+    struct SingleEditLayout final
+    {
+      EntryCountBodyLayout header;
+      Duration duration;
+      MediaTime mediaTime;
+      boost::endian::big_uint32_buf_t mediaRate;
+    };
+
+    using SingleEditV0 = SingleEditLayout<boost::endian::big_uint32_buf_t, boost::endian::big_int32_buf_t>;
+    using SingleEditV1 = SingleEditLayout<boost::endian::big_uint64_buf_t, boost::endian::big_int64_buf_t>;
+    constexpr std::size_t kSingleEditV0Size = 20;
+    constexpr std::size_t kSingleEditV1Size = 28;
+    static_assert(sizeof(SingleEditV0) == kSingleEditV0Size && utility::layout::kIsBinaryLayoutType<SingleEditV0>);
+    static_assert(sizeof(SingleEditV1) == kSingleEditV1Size && utility::layout::kIsBinaryLayoutType<SingleEditV1>);
+
+    struct MovieEdit final
+    {
+      std::uint64_t mediaTime;
+      std::uint64_t movieDuration;
     };
 
     template<typename Header, typename Entry>
@@ -282,6 +310,134 @@ namespace ao::media::mp4
       }
 
       return *nodeRes;
+    }
+
+    OptionalAtom uniqueChild(AtomView const& parent, std::string_view type)
+    {
+      auto optMatch = OptionalAtom{};
+      auto const visitRes = visitChildren(parent,
+                                          [&](AtomView const& child)
+                                          {
+                                            if (child.type() == type)
+                                            {
+                                              if (optMatch)
+                                              {
+                                                optMatch.reset();
+                                                return false;
+                                              }
+
+                                              optMatch = child;
+                                            }
+
+                                            return true;
+                                          });
+      return visitRes ? optMatch : std::nullopt;
+    }
+
+    template<typename Layout>
+    std::optional<MovieEdit> readSingleEdit(std::span<std::byte const> payload, std::uint32_t versionAndFlags)
+    {
+      constexpr std::uint32_t kUnitMediaRate = 0x00010000;
+      auto const* const edit = utility::bytes::tryLayout<Layout>(payload);
+
+      if (payload.size() != sizeof(Layout) || edit == nullptr ||
+          edit->header.versionAndFlags.value() != versionAndFlags || edit->header.entryCount.value() != 1 ||
+          edit->mediaTime.value() < 0 || edit->duration.value() == 0 || edit->mediaRate.value() != kUnitMediaRate)
+      {
+        return std::nullopt;
+      }
+
+      return MovieEdit{static_cast<std::uint64_t>(edit->mediaTime.value()), edit->duration.value()};
+    }
+
+    std::uint32_t movieTimescale(AtomView const& movie)
+    {
+      auto const optHeader = uniqueChild(movie, "mvhd");
+
+      if (!optHeader)
+      {
+        return 0;
+      }
+
+      // The timing prefixes have the same layout as mdhd, but validate the
+      // complete fixed-size movie header before using its timescale.
+      auto const payload = optHeader->payload();
+
+      if (payload.size() == kMvhdVersion0PayloadSize)
+      {
+        auto const* const layout = utility::layout::view<MdhdVersion0BodyLayout>(payload);
+        return layout->versionAndFlags.value() == 0 ? layout->timescale.value() : 0;
+      }
+
+      if (payload.size() == kMvhdVersion1PayloadSize)
+      {
+        auto const* const layout = utility::layout::view<MdhdVersion1BodyLayout>(payload);
+        return layout->versionAndFlags.value() == kVersion1NoFlags ? layout->timescale.value() : 0;
+      }
+
+      return 0;
+    }
+
+    bool hasTrustworthyMediaHeader(AtomView const& media, std::uint64_t duration)
+    {
+      auto const optHeader = uniqueChild(media, "mdhd");
+
+      if (!optHeader || duration == 0)
+      {
+        return false;
+      }
+
+      auto const payload = optHeader->payload();
+
+      if (payload.size() == kMdhdVersion0PayloadSize)
+      {
+        return utility::layout::view<MdhdVersion0BodyLayout>(payload)->versionAndFlags.value() == 0 &&
+               duration != std::numeric_limits<std::uint32_t>::max();
+      }
+
+      return payload.size() == kMdhdVersion1PayloadSize &&
+             utility::layout::view<MdhdVersion1BodyLayout>(payload)->versionAndFlags.value() == kVersion1NoFlags &&
+             duration != std::numeric_limits<std::uint64_t>::max();
+    }
+
+    bool hasUnambiguousDecodeTiming(AtomView const& table)
+    {
+      bool hasStts = false;
+      auto cursor = table.children();
+
+      while (true)
+      {
+        auto const childRes = cursor.next();
+
+        if (!childRes)
+        {
+          return false;
+        }
+
+        if (!*childRes)
+        {
+          return hasStts;
+        }
+
+        auto const type = (**childRes).type();
+
+        if (type == "ctts" || type == "cslg")
+        {
+          return false;
+        }
+
+        if (type == "stts")
+        {
+          auto const* const layout = utility::bytes::tryLayout<EntryCountBodyLayout>((**childRes).payload());
+
+          if (hasStts || layout == nullptr || layout->versionAndFlags.value() != 0)
+          {
+            return false;
+          }
+
+          hasStts = true;
+        }
+      }
     }
 
     TrackTiming parseTrackTiming(AtomView const& track)
@@ -725,9 +881,87 @@ namespace ao::media::mp4
     return sizes;
   }
 
+  std::optional<Demuxer::PresentationEdit> Demuxer::readPresentationEdit(
+    AtomView const& movie,
+    AtomView const& track,
+    std::span<TimeToSampleEntry const> timing) const
+  {
+    if (_timescale == 0 || timing.empty() || _samples.back().startTime + _samples.back().duration != _duration)
+    {
+      return std::nullopt;
+    }
+
+    auto const optEdits = uniqueChild(track, "edts");
+    auto const optList = optEdits ? uniqueChild(optEdits->asContainer(), "elst") : std::nullopt;
+
+    if (!optList)
+    {
+      return std::nullopt;
+    }
+
+    auto const payload = optList->payload();
+    auto const optEdit = payload.size() == sizeof(SingleEditV0)
+                           ? readSingleEdit<SingleEditV0>(payload, 0)
+                           : readSingleEdit<SingleEditV1>(payload, kVersion1NoFlags);
+
+    if (!optEdit || optEdit->mediaTime >= _duration)
+    {
+      return std::nullopt;
+    }
+
+    auto const movieScale = movieTimescale(movie);
+
+    if (movieScale == 0)
+    {
+      return std::nullopt;
+    }
+
+    // Reduce before multiplying, then bound the exact length by the remaining media extent.
+    auto const divisor = std::gcd(movieScale, _timescale);
+    auto const denominator = movieScale / divisor;
+    auto const numerator = _timescale / divisor;
+    auto const units = optEdit->movieDuration / denominator;
+
+    if (optEdit->movieDuration % denominator != 0 || units > (_duration - optEdit->mediaTime) / numerator)
+    {
+      return std::nullopt;
+    }
+
+    // The required path lookups stop at the first match. Require unique owners
+    // here so the edit, mdhd, and parsed stts all describe the selected sample table.
+    auto const optMedia = uniqueChild(track, "mdia");
+
+    if (!optMedia || !hasTrustworthyMediaHeader(*optMedia, _duration))
+    {
+      return std::nullopt;
+    }
+
+    auto const optInfo = uniqueChild(*optMedia, "minf");
+    auto const optTable = optInfo ? uniqueChild(*optInfo, "stbl") : std::nullopt;
+
+    if (!optTable || !hasUnambiguousDecodeTiming(*optTable))
+    {
+      return std::nullopt;
+    }
+
+    auto const lastDelta = timing.back().sampleDelta;
+    auto const regularDelta = _samples.size() > 1 ? timing.front().sampleDelta : 0;
+    auto const regularRuns = timing.first(timing.size() - (timing.back().sampleCount == 1 ? 1U : 0U));
+
+    if (!std::ranges::all_of(regularRuns, [regularDelta](auto const& run) { return run.sampleDelta == regularDelta; }))
+    {
+      return std::nullopt;
+    }
+
+    return PresentationEdit{.firstTime = optEdit->mediaTime,
+                            .duration = units * numerator,
+                            .regularPacketDuration = regularDelta,
+                            .lastPacketDuration = lastDelta};
+  }
+
   Result<> Demuxer::parseTrack(std::string_view targetFormat)
   {
-    auto parse = [&] -> Result<>
+    try
     {
       auto const root = AtomView::root(_fileData);
       auto chunkOffsets = std::vector<std::uint64_t>{};
@@ -822,12 +1056,12 @@ namespace ao::media::mp4
 
       buildSamples(sizes, chunkOffsets, sampleToChunk, timeToSample);
 
-      return {};
-    };
+      if (targetFormat == "mp4a")
+      {
+        _optPresentationEdit = readPresentationEdit(selectionRes->movie, track, timeToSample);
+      }
 
-    try
-    {
-      return parse();
+      return {};
     }
     catch (detail::MediaException const& ex)
     {
@@ -916,5 +1150,10 @@ namespace ao::media::mp4
   std::uint64_t Demuxer::duration() const
   {
     return _duration;
+  }
+
+  std::optional<Demuxer::PresentationEdit> Demuxer::presentationEdit() const noexcept
+  {
+    return _optPresentationEdit;
   }
 } // namespace ao::media::mp4

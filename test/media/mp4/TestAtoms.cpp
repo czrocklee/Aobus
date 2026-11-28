@@ -3,16 +3,41 @@
 
 #include "test/media/mp4/TestAtoms.h"
 
+#include <ao/media/mp4/Atom.h>
 #include <ao/media/mp4/AtomLayout.h>
+#include <ao/media/mp4/Demuxer.h>
+#include <ao/media/mp4/TrackSelection.h>
+#include <ao/utility/ByteView.h>
 
 #include <boost/endian/buffers.hpp>
+#include <catch2/catch_message.hpp>
+#include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 
 namespace ao::test::mp4
 {
+  void replaceBe32(std::span<std::uint8_t> bytes, std::size_t offset, std::uint32_t before, std::uint32_t after)
+  {
+    CAPTURE(offset);
+    REQUIRE(offset <= bytes.size());
+    REQUIRE(bytes.size() - offset >= sizeof(before));
+    auto const field = bytes.subspan(offset, sizeof(before));
+
+    for (std::size_t i = 0; i < field.size(); ++i)
+    {
+      auto const shift = (field.size() - 1 - i) * 8;
+      REQUIRE(field[i] == static_cast<std::uint8_t>(before >> shift));
+      field[i] = static_cast<std::uint8_t>(after >> shift);
+    }
+  }
+
   void appendBe32(std::vector<std::uint8_t>& buffer, std::uint32_t value)
   {
     auto valueBuf = boost::endian::big_uint32_buf_t{};
@@ -76,6 +101,46 @@ namespace ao::test::mp4
     auto const type = std::string_view{reinterpret_cast<char const*>(atom.data() + 4), 4};
     auto const body = std::vector<std::uint8_t>{atom.begin() + 8, atom.end()};
     return makeExtendedAtom(type, body);
+  }
+
+  void disableAacEdit(std::span<std::uint8_t> fileData)
+  {
+    auto const bytes = utility::bytes::view(fileData);
+    auto const selectionRes = media::mp4::findAudioTrack(media::mp4::AtomView::root(bytes), "mp4a");
+    REQUIRE(selectionRes);
+    auto optEdit = media::mp4::OptionalAtom{};
+    REQUIRE(media::mp4::visitChildren(selectionRes->track,
+                                      [&](media::mp4::AtomView const& atom)
+                                      {
+                                        if (atom.type() == "edts")
+                                        {
+                                          REQUIRE_FALSE(optEdit);
+                                          optEdit = atom;
+                                        }
+
+                                        return true;
+                                      }));
+    REQUIRE(optEdit);
+
+    // Turn only the edit container into padding. Keep every sample table,
+    // packet and byte offset unchanged.
+    constexpr std::size_t kTypeOffset = 4;
+    constexpr auto kFreeType = std::to_array<std::uint8_t>({'f', 'r', 'e', 'e'});
+    REQUIRE(optEdit->bytes().size() >= kTypeOffset + kFreeType.size());
+    auto const offset = static_cast<std::size_t>(optEdit->bytes().data() - bytes.data()) + kTypeOffset;
+    std::ranges::copy(kFreeType, fileData.subspan(offset, kFreeType.size()).begin());
+  }
+
+  void corruptAacPacket(std::span<std::uint8_t> fileData, std::uint32_t packetIndex)
+  {
+    CAPTURE(packetIndex);
+    auto const bytes = utility::bytes::view(fileData);
+    auto const demuxerRes = media::mp4::Demuxer::parse(bytes, "mp4a");
+    REQUIRE(demuxerRes);
+    auto const payload = demuxerRes->samplePayload(packetIndex);
+    REQUIRE_FALSE(payload.empty());
+    auto const offset = static_cast<std::size_t>(payload.data() - bytes.data());
+    std::ranges::fill(fileData.subspan(offset, payload.size()), std::uint8_t{0xA5});
   }
 
   std::vector<std::uint8_t> makeAudioSampleEntryAtom(std::string_view sampleEntryType,

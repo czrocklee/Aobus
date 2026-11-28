@@ -3,12 +3,15 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 
 namespace ao::test::mp4
 {
+  void replaceBe32(std::span<std::uint8_t> bytes, std::size_t offset, std::uint32_t before, std::uint32_t after);
   void appendBe32(std::vector<std::uint8_t>& buffer, std::uint32_t value);
   void appendBe64(std::vector<std::uint8_t>& buffer, std::uint64_t value);
   void addAtom(std::vector<std::uint8_t>& buffer, std::string_view type, std::vector<std::uint8_t> const& body);
@@ -16,6 +19,10 @@ namespace ao::test::mp4
   std::vector<std::uint8_t> makeExtendedAtom(std::string_view type, std::vector<std::uint8_t> const& body);
   std::vector<std::uint8_t> makeEndOfFileAtom(std::string_view type, std::vector<std::uint8_t> const& body);
   std::vector<std::uint8_t> makeExtendedFromCompactAtom(std::vector<std::uint8_t> const& atom);
+  // Requires one edts on the selected AAC track. Replaces its type with free without moving any bytes.
+  void disableAacEdit(std::span<std::uint8_t> fileData);
+  // Requires a nonempty, in-bounds AAC packet. Overwrites only its payload.
+  void corruptAacPacket(std::span<std::uint8_t> fileData, std::uint32_t packetIndex);
   std::vector<std::uint8_t> makeAudioSampleEntryAtom(std::string_view sampleEntryType,
                                                      std::vector<std::uint8_t> const& extensions = {},
                                                      std::uint32_t sampleRate = 44100,

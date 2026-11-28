@@ -1,6 +1,6 @@
 # AAC channel-identity fixtures
 
-These short AAC-LC MP4 files exercise native output identity, not gapless playback or hardware routing.
+These short AAC-LC MP4 files exercise native output identity and the channel order of edited PCM, not hardware routing.
 They were generated offline with pinned-Nix FFmpeg 9.0.1 (GCC 16.2.0); no encoder runs in the tests.
 Each input is 12,288 frames of interleaved signed-16 PCM at 48,000 Hz.
 For source slot `c` and frame `n`, the sample is Python's `round(8192 * sin(2 * pi * (300 + 200*c) * n / 48000))`, packed little-endian.
@@ -31,8 +31,10 @@ A separately generated `5.1(side)` input produced the same encoded file and FDK 
 
 A standalone upstream x86-64 FDK-AAC 2.0.3 decoder, without Aobus code, supplied the literal PCM windows and nonzero counts in `AacDecoderChannelLayoutTest.cpp`.
 It used raw MP4 packet payloads, `TT_MP4_RAW`, WAV mapping 1, disabled channel downmix/extension, and the otherwise-default decoder parameters.
-All files contain 13 packets yielding 1,024 PCM frames each: 13,312 returned frames, including the decoder's initial delay.
-The retained MP4 duration/edit metadata is not a newly implemented AAC delay/padding trim contract.
+Each file contains 13 packets yielding 1,024 PCM frames each: 13,312 raw frames, including the decoder's initial delay.
+The raw-output tests use temporary MP4 copies that mark the selected audio track's `edts` as `free` padding without changing sample tables, payloads, or offsets.
+The original files retain a rate-one edit of 12,288 frames (256 ms) starting at media frame 1,024, with the movie and media clocks both at 48 kHz.
+All eight AudioSpecificConfigs explicitly signal SBR absence with `56 e5 00`, so even a core-only FDK provider can admit the edit.
 
 Native defaults are not identical merely because both packages are named FDK-AAC 2.0.3.
 The measured upstream Linux x86-64 build reports 1,744 added-delay frames for these fixtures; observed Intel and ARM64 macOS vcpkg `2.0.3#2` LC-only builds report 720.
@@ -41,16 +43,17 @@ For the compared Linux and Intel macOS builds, identical packet/configuration by
 That measured exactness is not a cross-architecture guarantee.
 This explains why the upstream's first returned packet is entirely silent while the fork's first packet already contains some nonzero PCM.
 
-The literal windows and nonzero counts are unchanged: their fixture phase is 304 frames after the reported native added delay, at packet 2 for 1,744 or packet 1 for 720.
-Tests require one of those measured delays and the exact packet boundary, with no sample search.
-Only the two 32-sample cross-implementation reference-window comparisons allow an absolute difference of one native signed-16 LSB; all literal values and exact nonzero counts are retained.
+The literal windows and nonzero counts use a raw fixture phase 304 frames after the reported native added delay, at packet 2 for 1,744 or packet 1 for 720.
+This phase precedes the edited program. Tests require one of those measured delays and the exact packet boundary, with no sample search.
+The literal 32-sample window check allows an absolute difference of one native signed-16 LSB; the nonzero count remains exact.
 This bound follows an observed ARM64 `front3.m4a` packet-1 sample at zero-based index 21: native and Aobus both return 21, while the x86-64 reference is 22.
 The precise architecture/compiler arithmetic cause has not been established; this is not permission to alter production PCM or decoder parameters.
-A separate file-local uninterrupted raw FDK decode supplies complete packet PCM for first-block preservation, contiguous output and flush, all compared exactly on the executing host.
-Seek checks compare against that same decode at the requested frame. Restarts at the beginning preserve its PCM exactly; the stereo mid-stream seek comparison allows low-level native noise differences after bounded preroll.
-Every integer and floating-point output-adaptation comparison also remains exact.
-It does not use Aobus channel planning or output adaptation; identified role expectations remain literal.
-This test-only phase coordinate neither changes production decoder parameters nor trims delay/padding, and does not enable vcpkg's optional HE-AAC feature.
+A separate uninterrupted raw FDK decode supplies complete packet PCM for exact same-host checks of contiguous output, flush, and output encoding adaptation. The adaptation test compares directly with the raw FDK packet, not a separate Aobus signed-16 decode.
+Raw seek checks compare against that same decode at the requested raw frame. Restarts at the beginning preserve its PCM exactly; the stereo mid-stream seek comparison allows low-level native noise differences after bounded preroll.
+On the original files, the first presented block starts at frame zero and matches the raw oracle at media frame 1,024 plus the observed native delay.
+The `back51.m4a` edited control also verifies exact integer and floating-point output adaptation at this boundary.
+The oracle does not use Aobus channel planning or output adaptation; identified role expectations remain literal.
+The tests neither change production decoder parameters nor enable vcpkg's optional HE-AAC feature.
 These fixed-point expectations still require validation on every claimed native implementation.
 
 | File             | SHA-256                                                            |

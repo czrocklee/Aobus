@@ -27,6 +27,8 @@ namespace ao::audio::test
   std::int32_t readSigned24PackedLePcmSample(std::span<std::byte const> bytes, std::size_t index);
   std::int32_t readSigned32LePcmSample(std::span<std::byte const> bytes, std::size_t index);
 
+  // Verify the next two reads from an already-ended session return empty EOF blocks.
+  void checkStableEof(DecoderSession& decoder);
   std::uint64_t readUntilStableEndOfStream(DecoderSession& decoder, std::size_t maxBlocks);
   TerminalReadResult readUntilTerminalState(DecoderSession& decoder, std::size_t maxBlocks);
 } // namespace ao::audio::test

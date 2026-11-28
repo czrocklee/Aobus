@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <semaphore>
 #include <stop_token>
 #include <utility>
@@ -31,12 +32,20 @@ namespace ao::audio::test
   {
     using std::chrono::milliseconds;
 
+    struct OutputDelayChange final
+    {
+      ::AAC_DECODER_ERROR nativeResult = AAC_DEC_UNKNOWN;
+      ::HANDLE_AACDECODER pendingDecoder = nullptr;
+      std::optional<::CStreamInfo> optChangedInfo;
+    };
+
     struct DecodeObservation final
     {
       std::size_t calls = 0;
       std::size_t stopAt = 0;
       std::size_t failAt = 0;
       std::stop_source stop{};
+      std::optional<OutputDelayChange> optDelayChange;
     };
 
     std::atomic<DecodeObservation*>& activeObservation()
@@ -91,6 +100,8 @@ namespace ao::audio::test
                                        ::INT_PCM* pcm,
                                        ::INT size,
                                        ::UINT flags) asm("__wrap_aacDecoder_DecodeFrame");
+    ::CStreamInfo* nativeStreamInfo(::HANDLE_AACDECODER decoder) asm("__real_aacDecoder_GetStreamInfo");
+    ::CStreamInfo* observedStreamInfo(::HANDLE_AACDECODER decoder) asm("__wrap_aacDecoder_GetStreamInfo");
 
     ::AAC_DECODER_ERROR observedDecode(::HANDLE_AACDECODER decoder, ::INT_PCM* pcm, ::INT size, ::UINT flags)
     {
@@ -109,10 +120,73 @@ namespace ao::audio::test
         {
           return AAC_DEC_PARSE_ERROR;
         }
+
+        if (auto& optChange = observation->optDelayChange; optChange && observation->calls == 1)
+        {
+          optChange->nativeResult = result;
+
+          if (flags == 0 && result == AAC_DEC_OK)
+          {
+            optChange->pendingDecoder = decoder;
+          }
+        }
       }
 
       return result;
     }
+
+    ::CStreamInfo* observedStreamInfo(::HANDLE_AACDECODER decoder)
+    {
+      auto* const info = nativeStreamInfo(decoder);
+
+      if (auto* const observation = activeObservation().load(); observation != nullptr && info != nullptr)
+      {
+        if (auto& optChange = observation->optDelayChange; optChange && optChange->pendingDecoder == decoder)
+        {
+          // Substitute one post-decode snapshot. The observation owns the copy
+          // through the read, and FDK still owns the unchanged channel arrays.
+          optChange->pendingDecoder = nullptr;
+          auto& changedInfo = optChange->optChangedInfo.emplace(*info);
+          ++changedInfo.outputDelay;
+          return &changedInfo;
+        }
+      }
+
+      return info;
+    }
+  }
+
+  TEST_CASE("AacDecoderSession - a changed AAC output delay rejects further presentation PCM")
+  {
+    auto const decoderPtr = ao::test::requireValue(AacDecoderSession::open(
+      ao::test::testInputPath("test/data/audio/aac-presentation/signal.m4a"), SampleEncoding::Signed16Le));
+    REQUIRE(decoderPtr->streamInfo().duration == milliseconds{1055});
+    auto const first = ao::test::requireValue(decoderPtr->readNextBlock());
+    REQUIRE(first.firstFrameIndex == 0);
+    // A partial block at the edit-relative origin is already trimmed PCM.
+    REQUIRE(first.frames > 0);
+    REQUIRE(first.frames < 1024);
+    REQUIRE(first.bytes.size() == first.frames * 2U); // Mono S16 PCM.
+    constexpr auto kFarSeekOffset = milliseconds{500};
+    REQUIRE_FALSE(decoderPtr->needsSeekWorker(kFarSeekOffset));
+
+    auto observation = DecodeObservation{};
+    auto const& delayChange = observation.optDelayChange.emplace();
+    auto guard = observe(observation); // Arm the next AU only after the trimmed read.
+    auto const failedRes = decoderPtr->readNextBlock();
+    CHECK(delayChange.nativeResult == AAC_DEC_OK);
+    CHECK(delayChange.optChangedInfo);
+    REQUIRE_FALSE(failedRes);
+    CHECK(failedRes.error().code == Error::Code::DecodeFailed);
+    // Unlike a native parse error, contradictory delay also disqualifies a short LC seek.
+    CHECK(decoderPtr->needsSeekWorker(kFarSeekOffset));
+
+    // Clearing transport buffers cannot restore the lost presentation position.
+    decoderPtr->flush();
+    auto const retryRes = decoderPtr->readNextBlock();
+    REQUIRE_FALSE(retryRes);
+    CHECK(retryRes.error().code == Error::Code::DecodeFailed);
+    CHECK(observation.calls == 1);
   }
 
   TEST_CASE("StreamingSource - a forward HE-AAC worker seek decodes only the gap from live playback", "[concurrency]")
