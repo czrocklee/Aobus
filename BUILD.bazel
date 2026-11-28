@@ -9,6 +9,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     ".bazelrc",
+    ".bazelversion",
     ".github/workflows/ci.yml",
     "VERSION.txt",
     "config/bazel/dependencies.json",

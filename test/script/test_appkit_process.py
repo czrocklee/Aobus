@@ -14,7 +14,6 @@ from unittest import mock
 from ao.graph import appkit_process
 
 
-@unittest.skipIf(os.name == "nt", "AppKit launch supervision uses a POSIX bridge")
 class AppKitProcessTests(unittest.TestCase):
     def test_success_requires_both_markers_and_successful_child_exit(self):
         for mode in ("success", "nonzero", "hang", "missing-marker", "parent-fails", "no-successor"):

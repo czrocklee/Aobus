@@ -29,7 +29,7 @@ jobs:
     outputs:
       docs-only: ${{ steps.scope.outputs.docs-only }}
       checker-reports: ${{ steps.scope.outputs.checker-reports }}
-      lint-base: ${{ github.event_name == 'pull_request' && steps.scope.outputs.sha || '' }}
+      lint-arg: ${{ github.event_name == 'pull_request' && format('--lint-base={0}', steps.scope.outputs.sha) || '--extend' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -207,11 +207,9 @@ jobs:
         env:
           AOBUS_STATE_ROOT: ${{ runner.temp }}/aobus-state
           AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
-          LINT_BASE_SHA: ${{ needs.changes.outputs.lint-base }}
+          LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
         run: |
-          lint_args=(--extend)
-          if [[ -n "$LINT_BASE_SHA" ]]; then lint_args=(--lint-base "$LINT_BASE_SHA"); fi
-          ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "${lint_args[@]}" \
+          ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "$LINT_ARG" \
             2>&1 | tee "$RUNNER_TEMP/aobus-completion.log"
 
       - name: Test native checker reports
@@ -597,15 +595,12 @@ jobs:
 
       # Reuse matching passing test results; diagnostics can request --fresh.
       - name: Check Bazel completion
-        id: build
         shell: bash
         env:
           AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
-          LINT_BASE_SHA: ${{ needs.changes.outputs.lint-base }}
+          LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
         run: |
-          lint_args=(--extend)
-          if [[ -n "$LINT_BASE_SHA" ]]; then lint_args=(--lint-base "$LINT_BASE_SHA"); fi
-          ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "${lint_args[@]}" \
+          ./ao check --native-only --path "$RUNNER_TEMP/aobus-bazel-fastbuild" --jobs "$AOBUS_CI_JOBS" "$LINT_ARG" \
             2>&1 | tee "$RUNNER_TEMP/aobus-completion.log"
 
       - name: Stop Bazel remote cache
@@ -887,17 +882,14 @@ jobs:
 
       # Reuse matching passing test results; diagnostics can request --fresh.
       - name: Check Bazel completion
-        id: build
         shell: pwsh
         env:
           AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
-          LINT_BASE_SHA: ${{ needs.changes.outputs.lint-base }}
+          LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
           CHECK_TREE: D:\aobus-bazel-fastbuild
         run: |
           New-Item -ItemType Directory -Force $env:CHECK_TREE | Out-Null
-          $lintArgs = @('--extend')
-          if ($env:LINT_BASE_SHA) { $lintArgs = @('--lint-base', $env:LINT_BASE_SHA) }
-          .\ao.bat check --native-only --desktop-tests --path "$env:CHECK_TREE" --jobs "$env:AOBUS_CI_JOBS" @lintArgs 2>&1 |
+          .\ao.bat check --native-only --desktop-tests --path "$env:CHECK_TREE" --jobs "$env:AOBUS_CI_JOBS" "$env:LINT_ARG" 2>&1 |
             Tee-Object -FilePath (Join-Path $env:CHECK_TREE 'completion.log')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

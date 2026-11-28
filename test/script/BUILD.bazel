@@ -1,49 +1,50 @@
-# Tooling unit tests and repository checks, one target per module: Bazel
-# owns isolation and parallelism, so no target runs the complete suite or
-# invokes ao check/tidy. Every unit target runs exactly one module through the
-# shared standard-library entry ao.graph.bazel_unittest, which fails a target
-# whose module collects no tests.
+# Module tests run one module each through ao.graph.bazel_unittest. Repository
+# checks use ao.portal.bazel_repository_checks to inspect the live checkout.
 #
-# Categories come from the per-module input audit (static import analysis plus
-# an empirical trace of every module's real file opens and process spawns):
-#
-# - declared unit targets: the module's only inputs are its declared sources,
-#   its imported support modules, and its library dependencies; they cache.
-# - declared-data unit targets: like the above, plus a short explicit list of
-#   repository files read through PROJECT_ROOT; the data labels keep the
-#   cache key honest on POSIX symlink runfiles and provide the files in a
-#   Windows copied tree.
-# - host-backed unit targets: the audit observed host-process spawns, physical
-#   git-state reads, or dynamic/whole-tree scans. "local" keeps them
-#   unsandboxed and "external" forces a real run, so no cached result can
-#   stand in for the checkout or tools they use. The runtime is the installed
-#   native py_runtime, and host tool discovery uses the inherited PATH.
-#
-# Host-backed targets pass the declared VERSION.txt anchor as --live-checkout.
-# On both operating systems the entry then always re-execs itself from the
-# physical checkout: Windows copies runfiles, and even on POSIX the already
-# loaded runfiles ao packages would shadow the physical checkout. The child
-# receives the plain arguments without the flag, which is the loop guard; no
-# loaded package is patched. Cacheable targets never pass the flag and run
-# straight from their declared runfiles.
-#
-# The repository checks at the bottom read the live physical checkout through
-# the declared VERSION.txt anchor resolved by the official rules_python
-# runfiles library.
+# The unit categories reflect imports, file reads, and process launches:
+# - _UNIT_MODULES use inputs supplied by their declared sources and dependencies.
+# - _DATA_MODULES also declare individual repository files in data. On POSIX,
+#   PROJECT_ROOT resolves runfile symlinks to the checkout, so an undeclared file
+#   can be read without contributing to the test cache key. On Windows, the
+#   declaration also puts the file in the copied runfiles tree.
+# - _HOST_TOOL_MODULES run tools from the host. _CHECKOUT_MODULES need Git state
+#   or scan the checkout. Both inherit PATH and use VERSION.txt to re-execute
+#   from the checkout. The local tag allows host access, and external forces
+#   a fresh test run.
 
 load("@rules_python//python:defs.bzl", "py_test")
 load("//bazel:python_libraries.bzl", "aobus_assert_unit_modules", "isolated_python_runfiles_test", "portal_initializer_runfiles_test")
 
 package(default_visibility = ["//visibility:public"])
 
-# Exercise host-specific tooling without selecting the full repository suite on macOS.
-_MACOS_TOOLING_MODULES = [
-    "test_appkit_scenarios",
-    "test_bazel_appkit_deps",
-    "test_bazel_environment",
-    "test_bazel_remote_cache",
-    "test_python_wheel_lock",
-]
+# Unlisted modules are incompatible with macOS.
+_DEFAULT_MODULE_COMPATIBILITY = select({
+    "@platforms//os:macos": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
+
+_MODULE_COMPATIBILITY = {
+    # These tooling tests also run on macOS.
+    "test_appkit_scenarios": [],
+    "test_bazel_appkit_deps": [],
+    "test_bazel_environment": [],
+    "test_bazel_remote_cache": [],
+    "test_python_wheel_lock": [],
+    # AppKit launch supervision uses a POSIX bridge.
+    "test_appkit_process": select({
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    # The offline repository fixture uses the pinned Linux Bazel.
+    "test_bazel_check_tools": ["@platforms//os:linux"],
+    # The fixtures launch native Linux Python processes.
+    "test_bazel_contract_runner": ["@platforms//os:linux"],
+    # The manifest verifier requires native Windows PowerShell and cmd.exe.
+    "test_bazel_windows_manifest": ["@platforms//os:windows"],
+    # The fixture exercises the Linux Nix portal boundary.
+    "test_nix_portal": ["@platforms//os:linux"],
+}
 
 _UNIT_ENTRY = "ao.graph.bazel_unittest"
 
@@ -94,7 +95,6 @@ _STANDALONE_REPOSITORY_UNIT_MODULES = [
     "test_name_audit",
 ]
 
-# Audited category membership; the reasons are the input audit above.
 _UNIT_MODULES = _STANDALONE_REPOSITORY_UNIT_MODULES + [
     "test_appkit_scenarios",
     "test_architecture_audit",
@@ -110,15 +110,20 @@ _UNIT_MODULES = _STANDALONE_REPOSITORY_UNIT_MODULES + [
     "test_bazel_remote_cache",
     "test_bazel_shared_headers",
     "test_bazel_unittest",
+    "test_bazel_winui_ready_cache",
     "test_dedup",
     "test_doc_check",
     "test_doc_check_boundaries",
     "test_jobs",
+    "test_native_default_commands",
+    "test_native_deps_report",
     "test_paths",
+    "test_policy_source_scope",
     "test_r2_credentials",
     "test_tidy_path_filters",
     "test_tidy_config",
     "test_uimodel_organization",
+    "test_worker_phases",
 ]
 
 _DATA_MODULES = [
@@ -129,6 +134,7 @@ _DATA_MODULES = [
     "test_bazel_check_tools",
     "test_bazel_frontend_deps",
     "test_bazel_gtk_deps",
+    "test_bazel_host",
     "test_bazel_windows_linkage",
     "test_bazel_winui_deps",
     "test_ci_cache_gates",
@@ -137,8 +143,6 @@ _DATA_MODULES = [
     "test_python_wheel_lock",
 ]
 
-# Host-process modules stay local and non-cacheable: the audit observed real
-# process spawns (Git, compilers, Bash, Python children).
 _HOST_TOOL_MODULES = [
     "test_appkit_process",
     "test_bazel",
@@ -177,13 +181,9 @@ _HOST_TOOL_MODULES = [
     "test_validation_scopes",
     "test_vcpkg_binary_cache",
     "test_windows_llvm_sdk",
-    "test_worker_phases",
     "test_workflow_hygiene",
 ]
 
-# Checkout-state modules stay local and non-cacheable: the audit observed
-# physical git-state reads or dynamic/whole-tree scans that no short data
-# list can declare.
 _CHECKOUT_MODULES = [
     "test_analyze",
     "test_bazel_check",
@@ -191,7 +191,6 @@ _CHECKOUT_MODULES = [
     "test_bazel_coverage",
     "test_bazel_environment",
     "test_bazel_hardening",
-    "test_bazel_host",
     "test_bazel_host_tools",
     "test_bazel_host_tools_projection",
     "test_bazel_lint_parameters",
@@ -205,7 +204,6 @@ _CHECKOUT_MODULES = [
     "test_bazel_validation",
     "test_bazel_windows_toolchain",
     "test_bazel_winui_codegen",
-    "test_bazel_winui_ready_cache",
     "test_bazel_winui_sdk",
     "test_build_dir",
     "test_build_env",
@@ -216,10 +214,7 @@ _CHECKOUT_MODULES = [
     "test_docs_format",
     "test_lint_test",
     "test_naming_doc",
-    "test_native_default_commands",
-    "test_native_deps_report",
     "test_perf_reports",
-    "test_policy_source_scope",
     "test_prettier",
     "test_python_check",
     "test_setup",
@@ -421,6 +416,7 @@ _REPO_DATA = {
         "//:config/dependency-contract.json",
         "//:config/nixpkgs.json",
     ],
+    "test_bazel_host": ["//:.bazelversion"],
     "test_bazel_windows_linkage": _CONTRACT_DATA,
     "test_bazel_windows_manifest": ["//bazel:verify_windows_utf8_manifest.ps1"],
     "test_bazel_winui_deps": _CONTRACT_DATA,
@@ -442,7 +438,9 @@ _REPO_DATA = {
 # The glob is the authority: a new test module must be added to exactly one
 # category list above with its audited deps; the helper fails analysis
 # instead of silently skipping or double-declaring it.
-_ALL_UNIT_MODULES = _UNIT_MODULES + _DATA_MODULES + _HOST_TOOL_MODULES + _CHECKOUT_MODULES
+_HOST_BACKED_MODULES = _HOST_TOOL_MODULES + _CHECKOUT_MODULES
+
+_ALL_UNIT_MODULES = _UNIT_MODULES + _DATA_MODULES + _HOST_BACKED_MODULES
 
 aobus_assert_unit_modules(_ALL_UNIT_MODULES)
 
@@ -451,11 +449,6 @@ _HOST_BACKED_TAGS = [
     "local",
 ]
 
-_HOST_BACKED_MODULES = _HOST_TOOL_MODULES + _CHECKOUT_MODULES
-
-# Host-backed targets declare the anchor file and the official runfiles
-# library: the entry resolves the anchor and always re-execs the physical
-# checkout, on both operating systems.
 _LIVE_CHECKOUT_ARGS = [
     "--live-checkout",
     "$(rlocationpath //:VERSION.txt)",
@@ -504,6 +497,11 @@ _WINDOWS_MANAGED_STATE = [
 # manifest verifier invokes a fake mt.cmd, not the real SDK's mt.exe.
 _WINDOWS_MODULE_ENV = {
     "test_bazel_windows_manifest": ["PATHEXT"],
+    # The CI fixture runs ao.bat through pwsh and requires the shell on Actions.
+    "test_ci_parallelism": [
+        "GITHUB_ACTIONS",
+        "PATHEXT",
+    ],
     # The native launch fixture reuses an installed managed base Python.
     "test_windows_portal": ["PATHEXT"] + _WINDOWS_MANAGED_STATE,
     # The native prerequisite script checks the actual x64 host.
@@ -530,10 +528,7 @@ _WINDOWS_MODULE_ENV = {
         main_module = _UNIT_ENTRY,
         precompile = "disabled",
         tags = _HOST_BACKED_TAGS if module in _HOST_BACKED_MODULES or module == "test_bazel_check_tools" else [],
-        target_compatible_with = ["@platforms//os:linux"] if module == "test_bazel_check_tools" else select({
-            "@platforms//os:macos": [] if module in _MACOS_TOOLING_MODULES else ["@platforms//:incompatible"],
-            "//conditions:default": [],
-        }),
+        target_compatible_with = _MODULE_COMPATIBILITY.get(module, _DEFAULT_MODULE_COMPATIBILITY),
         deps = [_ENTRY] + _DEPS.get(module, []) + (_LIVE_CHECKOUT_DEPS if module in _HOST_BACKED_MODULES or module in _DOC_WHEEL_MODULES else []) + ([_LIVE_CHECKOUT] if module in _DOC_WHEEL_MODULES and _LIVE_CHECKOUT not in _DEPS.get(module, []) else []),
     )
     for module in _ALL_UNIT_MODULES

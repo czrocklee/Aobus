@@ -31,7 +31,6 @@ _BUILTIN_DEPENDENCIES = (
 )
 
 
-@unittest.skipUnless(sys.platform == "linux", "offline repository fixture uses the pinned Linux Bazel")
 class CheckToolRepositoryTest(unittest.TestCase):
     def test_buildifier_and_prettier_watches_are_independent_in_fresh_processes(self):
         probe = (
