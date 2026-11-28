@@ -18,8 +18,8 @@ WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "ci.yml"
 RELEASE_WORKFLOW = WORKFLOW.with_name("release.yml")
 CODE_SCOPE = "needs.changes.outputs.docs-only == 'false'"
 COMPLETION_DIAGNOSTIC = "completion fixture stderr diagnostic"
-LINT_BASE_SHA = "a1" * 20
-COMPLETION_CASES = (("", ["--extend"], 0), (LINT_BASE_SHA, ["--lint-base", LINT_BASE_SHA], 37))
+PR_LINT_ARG = "--lint-base=" + "a1" * 20
+COMPLETION_CASES = (("--extend", 0), (PR_LINT_ARG, 37))
 
 
 def _job(name: str, workflow: Path = WORKFLOW) -> str:
@@ -34,13 +34,15 @@ def _step(job: str, name: str) -> str:
 
 def _field(block: str, indent: int, key: str) -> str:
     prefix = " " * indent
-    match = re.search(rf"(?m)^{prefix}{key}:[ \t]*(.*(?:\n{prefix}  .+)*)", block)
+    match = re.search(rf"(?m)^{prefix}{key}:[ \t]*(.*(?:\n(?:{prefix}  .*|[ \t]*$))*)", block)
     return match[1].strip() if match else ""
 
 
-def _windows_completion_step() -> str:
-    (step,) = (block for block in re.split(r"(?m)^      - ", _job("windows")) if _field(block, 8, "id") == "build")
-    return step
+def _run_script(step: str) -> str:
+    style, _, body = _field(step, 8, "run").partition("\n")
+    if style not in ("|", "|-", "|+"):
+        raise AssertionError("Expected a literal workflow run block")
+    return textwrap.dedent(body)
 
 
 def _condition(block: str, indent: int) -> str:
@@ -102,9 +104,8 @@ def _direct_nix_shell_lines(workflow: str) -> list[int]:
 def _run_bash(step: str, env: dict[str, str], *, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     # GitHub enables pipefail for explicit bash, but not for the Linux default shell.
     options = ["--noprofile", "--norc", "-eo", "pipefail"] if _field(step, 8, "shell") == "bash" else ["-e"]
-    body = step.split("        run: |\n", 1)[1]
     return subprocess.run(
-        ["bash", *options, "-c", textwrap.dedent(body)],
+        ["bash", *options, "-c", _run_script(step)],
         cwd=cwd,
         env={"PATH": os.environ["PATH"], **env},
         capture_output=True,
@@ -172,19 +173,28 @@ class GateRoutingTest(unittest.TestCase):
             self.assertIn(_field(step, 8, "continue-on-error"), ("", "false"))
 
     def test_native_completion_is_required(self):
-        for job in ("linux", "macos", "windows"):
+        for job, shell in (("linux", "bash"), ("macos", "bash"), ("windows", "pwsh")):
             with self.subTest(job=job):
                 native = _job(job)
                 self.assertIn(_field(native, 4, "continue-on-error"), ("", "false"))
-                gate = _windows_completion_step() if job == "windows" else _step(native, "Check Bazel completion")
+                gate = _step(native, "Check Bazel completion")
+                self.assertEqual(_field(gate, 8, "shell"), shell)
                 self.assertEqual(_condition(gate, 8), "")
                 self.assertIn(_field(gate, 8, "continue-on-error"), ("", "false"))
 
-    def test_native_lint_base_comes_only_from_verified_pr_scope(self):
+    def test_native_lint_argument_uses_verified_pr_base_or_full_scope(self):
         self.assertEqual(
-            _field(_job("changes"), 6, "lint-base"),
-            "${{ github.event_name == 'pull_request' && steps.scope.outputs.sha || '' }}",
+            _field(_job("changes"), 6, "lint-arg"),
+            "${{ github.event_name == 'pull_request' && "
+            "format('--lint-base={0}', steps.scope.outputs.sha) || '--extend' }}",
         )
+        for job in ("linux", "macos", "windows"):
+            with self.subTest(job=job):
+                step = _step(_job(job), "Check Bazel completion")
+                env = _step_env(step, {"needs.changes.outputs.lint-arg": PR_LINT_ARG})
+                self.assertEqual(env.get("LINT_ARG"), PR_LINT_ARG)
+                # Actions echoes the entire run block, including unexecuted branches.
+                self.assertNotIn("--extend", _run_script(step))
 
     def test_checker_report_probe_is_required_only_for_affected_linux_and_windows_runs(self):
         self.assertEqual(_field(_job("changes"), 6, "checker-reports"), "${{ steps.scope.outputs.checker-reports }}")
@@ -199,13 +209,6 @@ class GateRoutingTest(unittest.TestCase):
                 self.assertLess(native.index("- name: Check Bazel completion"), native.index(f"- name: {name}"))
                 self.assertLess(native.index(f"- name: {name}"), native.index("- name: Stop Bazel remote cache"))
                 self.assertIn("test/lint/check_checker_reports.py", _field(step, 8, "run"))
-
-    def test_windows_native_completion_binds_verified_lint_base(self):
-        step = _windows_completion_step()
-        self.assertEqual(_field(step, 8, "shell"), "pwsh")
-        self.assertEqual(
-            _step_env(step, {"needs.changes.outputs.lint-base": LINT_BASE_SHA}), {"LINT_BASE_SHA": LINT_BASE_SHA}
-        )
 
     def _assert_completion_output(
         self, result: subprocess.CompletedProcess[str], transcript: Path, argv: list[str], status: int
@@ -225,24 +228,25 @@ class GateRoutingTest(unittest.TestCase):
                 self.fail("Windows CI completion requires pwsh.exe on PATH")
             self.skipTest("PowerShell 7 is not installed on this Windows host")
 
-        step = _windows_completion_step()
-        run = re.search(r"(?m)^        run:[ \t]*\|[+-]?[ \t]*\n((?: {10}.*\n|[ \t]*\n)+)", step)
-        if run is None:
-            self.fail("No literal run block in Windows completion step")
+        step = _step(_job("windows"), "Check Bazel completion")
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="native check ")))
         script = root / "check.ps1"
         # Actions prepends Stop. Do not let an implicit exit footer mask lost propagation in the body.
-        script.write_text("$ErrorActionPreference = 'stop'\n" + textwrap.dedent(run[1]), encoding="utf-8")
+        script.write_text("$ErrorActionPreference = 'stop'\n" + _run_script(step), encoding="utf-8")
+        # Match ao.bat's %* forwarding. Reading %1 and shifting would split --lint-base=SHA at '='.
+        (root / "argv.py").write_text(
+            'import sys\nfor arg in sys.argv[1:]:\n    print("arg=" + arg)\n', encoding="utf-8"
+        )
         (root / "ao.bat").write_text(
-            "@echo off\n:arg\nif [%1]==[] goto done\necho(arg=%~1\nshift\ngoto arg\n"
-            f":done\necho({COMPLETION_DIAGNOSTIC} 1>&2\nexit /b %FAKE_AO_EXIT%\n",
+            '@echo off\n"%FIXTURE_PYTHON%" "%~dp0argv.py" %*\n'
+            f"echo({COMPLETION_DIAGNOSTIC} 1>&2\nexit /b %FAKE_AO_EXIT%\n",
             encoding="ascii",
             newline="\r\n",
         )
-        for base, lint_args, status in COMPLETION_CASES:
-            with self.subTest(base=base, status=status):
+        for lint_arg, status in COMPLETION_CASES:
+            with self.subTest(lint_arg=lint_arg, status=status):
                 tree = root / f"check tree {status}"
-                env = _step_env(step, {"needs.changes.outputs.lint-base": base})
+                env = _step_env(step, {"needs.changes.outputs.lint-arg": lint_arg})
                 result = subprocess.run(
                     [pwsh, "-NoProfile", "-NonInteractive", "-File", str(script)],
                     cwd=root,
@@ -250,6 +254,7 @@ class GateRoutingTest(unittest.TestCase):
                         **os.environ,
                         **env,
                         "CHECK_TREE": str(tree),
+                        "FIXTURE_PYTHON": sys.executable,
                         "AOBUS_CI_JOBS": "4",
                         "FAKE_AO_EXIT": str(status),
                     },
@@ -258,7 +263,7 @@ class GateRoutingTest(unittest.TestCase):
                     timeout=15,
                     check=False,
                 )
-                argv = ["check", "--native-only", "--desktop-tests", "--path", str(tree), "--jobs", "4", *lint_args]
+                argv = ["check", "--native-only", "--desktop-tests", "--path", str(tree), "--jobs", "4", lint_arg]
                 self._assert_completion_output(result, tree / "completion.log", argv, status)
 
     def test_release_completion_requests_full_release_lint_without_desktop_tests(self):
@@ -278,11 +283,12 @@ class GateRoutingTest(unittest.TestCase):
             ("windows", "Preserve Bazel evidence"),
         ):
             with self.subTest(job=job):
-                upload = _step(_job(job), step)
+                native = _job(job)
+                upload = _step(native, step)
                 self.assertEqual(_condition(upload, 8), "always()")
                 globs = [path.strip() for path in _field(upload, 10, "path").replace("\\", "/").splitlines()[1:]]
                 if job == "windows":
-                    tree = _field(_windows_completion_step(), 10, "CHECK_TREE").replace("\\", "/")
+                    tree = _field(_step(native, "Check Bazel completion"), 10, "CHECK_TREE").replace("\\", "/")
                     self.assertRegex(tree, r"^[A-Za-z]:/")
                     transcript = f"{tree}/completion.log"
                 else:
@@ -310,11 +316,11 @@ class GateRoutingTest(unittest.TestCase):
         portal.chmod(0o755)
         for job in ("linux", "macos"):
             step = _step(_job(job), "Check Bazel completion")
-            for base, lint_args, status in COMPLETION_CASES:
-                with self.subTest(job=job, base=base, status=status):
+            for lint_arg, status in COMPLETION_CASES:
+                with self.subTest(job=job, lint_arg=lint_arg, status=status):
                     runner_temp = root / f"{job} temp {status}"
                     runner_temp.mkdir()
-                    env = _step_env(step, {"needs.changes.outputs.lint-base": base})
+                    env = _step_env(step, {"needs.changes.outputs.lint-arg": lint_arg})
                     result = _run_bash(
                         step,
                         {
@@ -326,7 +332,7 @@ class GateRoutingTest(unittest.TestCase):
                         cwd=root,
                     )
                     tree = runner_temp / "aobus-bazel-fastbuild"
-                    argv = ["check", "--native-only", "--path", str(tree), "--jobs", "4", *lint_args]
+                    argv = ["check", "--native-only", "--path", str(tree), "--jobs", "4", lint_arg]
                     self._assert_completion_output(result, runner_temp / "aobus-completion.log", argv, status)
 
 

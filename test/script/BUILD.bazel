@@ -497,6 +497,11 @@ _WINDOWS_MANAGED_STATE = [
 # manifest verifier invokes a fake mt.cmd, not the real SDK's mt.exe.
 _WINDOWS_MODULE_ENV = {
     "test_bazel_windows_manifest": ["PATHEXT"],
+    # The CI fixture runs ao.bat through pwsh and requires the shell on Actions.
+    "test_ci_parallelism": [
+        "GITHUB_ACTIONS",
+        "PATHEXT",
+    ],
     # The native launch fixture reuses an installed managed base Python.
     "test_windows_portal": ["PATHEXT"] + _WINDOWS_MANAGED_STATE,
     # The native prerequisite script checks the actual x64 host.
