@@ -33,16 +33,13 @@ namespace ao::uimodel::test
             "#beatles)");
     }
 
-    SECTION("Multiple terms")
+    SECTION("Multiple terms join the non-empty groups directly")
     {
-      auto const resolved = resolveTrackFilter("beatles help");
+      auto const resolved = resolveTrackFilter(R"(beatles "" help live)");
       CHECK(resolved.mode == TrackFilterMode::Quick);
-      CHECK(resolved.expression ==
-            "(($title ~ \"beatles\" or $artist ~ \"beatles\" or $album ~ \"beatles\" or $albumArtist ~ "
-            "\"beatles\" or $genre ~ \"beatles\" or $composer ~ \"beatles\" or $work ~ \"beatles\" or "
-            "#beatles)) and "
-            "(($title ~ \"help\" or $artist ~ \"help\" or $album ~ \"help\" or $albumArtist ~ \"help\" or "
-            "$genre ~ \"help\" or $composer ~ \"help\" or $work ~ \"help\" or #help))");
+      CHECK(resolved.expression == resolveTrackFilter("beatles").expression + " and " +
+                                     resolveTrackFilter("help").expression + " and " +
+                                     resolveTrackFilter("live").expression);
       CHECK(query::parse(resolved.expression).has_value());
     }
 

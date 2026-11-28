@@ -68,7 +68,9 @@ The field list remains UIModel authoring policy rather than a query-language cap
 
 Text fields use substring `~`, whose text semantic is Unicode-caseless; the tag branch uses a serialized tag variable and retains exact tag identity.
 Caseless matching is locale-independent Unicode default full case folding: case-only and full-fold variants such as `Straße`/`STRASSE` match, while accent differences remain significant.
-Multiple terms are parenthesized and joined with `and`.
+The resolver wraps each term's disjunction in one pair of parentheses and joins the groups with `and`.
+The [predicate parser limits](../../reference/query/predicate-language.md#complexity-admission) apply to the whole expression; no terms are dropped.
+Sixteen short terms fit the structural token limit, but seventeen do not. Longer terms can reach the byte limit sooner.
 
 The resolver serializes each term as an expression string constant and serializes the tag branch through the core query serializer.
 The generated expression therefore preserves backslashes and both quote styles without substituting term content.

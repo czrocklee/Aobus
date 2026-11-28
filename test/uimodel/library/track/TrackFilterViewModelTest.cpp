@@ -235,16 +235,41 @@ namespace ao::uimodel::test
     REQUIRE(clearedProjectionPtr->size() == 2);
   }
 
-  TEST_CASE("TrackFilterViewModel - multiple plain text terms resolve to conjunction")
+  TEST_CASE("TrackFilterViewModel - long Quick filters match every term or report a budget error")
   {
     auto fixture = TrackFilterFixture{};
-    fixture.focusAllTracksView();
+    auto track = library::test::TrackSpec{
+      .title = "abcd", .artist = "efgh", .album = "ijkl", .work = "mn", .tags = {"o", "p", "q"}};
+    auto const matchingId = fixture.libraryFixture.addTrack(track);
+    track.tags = {"p", "q"};
+    fixture.libraryFixture.addTrack(track);
+    fixture.trackSourceCache.reloadAllTracks();
+    auto const viewId = fixture.focusAllTracksView();
 
-    fixture.viewModel.updateFilter("Beatles help");
+    SECTION("a track missing only the fifteenth term is excluded")
+    {
+      fixture.viewModel.updateFilter("a b c d e f g h i j k l m n o");
+    }
 
-    CHECK(fixture.renderLog.last().entryText == "Beatles help");
-    CHECK(fixture.renderLog.last().resolvedExpression.contains(") and ("));
-    CHECK(fixture.renderLog.last().canCreateSmartList == true);
+    SECTION("shortening an over-budget filter restores results")
+    {
+      fixture.viewModel.updateFilter("a b c d e f g h i j k l m n p o q");
+      CHECK(fixture.renderLog.last().hasError);
+      CHECK(fixture.renderLog.last().tooltip.contains("complexity"));
+      CHECK_FALSE(fixture.renderLog.last().canCreateSmartList);
+      auto const rejectedProjectionPtr = ao::test::requireValue(fixture.viewService.findTrackListProjection(viewId));
+      REQUIRE(rejectedProjectionPtr != nullptr);
+      CHECK(rejectedProjectionPtr->size() == 0);
+
+      fixture.viewModel.updateFilter("a b c d e f g h i j k l m n p o");
+    }
+
+    auto const projectionPtr = ao::test::requireValue(fixture.viewService.findTrackListProjection(viewId));
+    CHECK_FALSE(fixture.renderLog.last().hasError);
+    CHECK(fixture.renderLog.last().canCreateSmartList);
+    REQUIRE(projectionPtr != nullptr);
+    REQUIRE(projectionPtr->size() == 1);
+    CHECK(projectionPtr->trackIdAt(0) == matchingId);
   }
 
   TEST_CASE("TrackFilterViewModel - Quick filter uses full Unicode case folding")

@@ -99,7 +99,8 @@ namespace ao::uimodel
 
     for (std::size_t index = 1; index < terms.size(); ++index)
     {
-      expression = std::format("({}) and ({})", expression, buildQuickTermExpression(terms[index]));
+      expression += " and ";
+      expression += buildQuickTermExpression(terms[index]);
     }
 
     return ResolvedTrackFilter{.mode = TrackFilterMode::Quick, .expression = std::move(expression)};
