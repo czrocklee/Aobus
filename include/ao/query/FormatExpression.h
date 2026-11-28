@@ -6,13 +6,10 @@
 #include <ao/Error.h>
 #include <ao/library/TrackView.h>
 #include <ao/query/Expression.h>
-#include <ao/query/Field.h>
+#include <ao/query/FormatPlan.h>
 
-#include <cstdint>
-#include <limits>
 #include <memory>
 #include <string>
-#include <vector>
 
 namespace ao::library
 {
@@ -21,31 +18,6 @@ namespace ao::library
 
 namespace ao::query
 {
-  inline constexpr std::uint32_t kNoFormatDictionarySymbol = std::numeric_limits<std::uint32_t>::max();
-
-  enum class FormatOpCode : std::uint8_t
-  {
-    AppendLiteral,
-    AppendField,
-  };
-
-  struct FormatInstruction final
-  {
-    FormatOpCode op = FormatOpCode::AppendLiteral;
-    Field field = Field::Title;
-    std::uint32_t literalIndex = 0;
-    std::uint32_t dictionarySymbol = kNoFormatDictionarySymbol;
-  };
-
-  struct FormatPlan final
-  {
-    std::vector<FormatInstruction> instructions;
-    std::vector<std::string> literals;
-    std::vector<std::string> dictionarySymbols;
-    bool requiresDictionary = false;
-    AccessProfile accessProfile = AccessProfile::NoTrackData;
-  };
-
   /**
    * Resolves one immutable format plan against an optional dictionary context.
    *

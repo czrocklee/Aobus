@@ -62,6 +62,13 @@ cc_library(
     ],
 )
 
+# Link the same compiler but expose only text-to-scalar compilation and its plan.
+cc_library(
+    name = "scalar_format",
+    implementation_deps = [":query"],
+    deps = ["//include:scalar_format_headers"],
+)
+
 # Test-only include spelling lib/query/.... Not a public hdr of :query, and
 # not an includes entry that resolves to the workspace root.
 cc_library(

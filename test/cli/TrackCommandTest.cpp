@@ -81,6 +81,26 @@ namespace ao::cli::test
                        "track show --format supports only plain output");
   }
 
+  TEST_CASE("CLI - track show validates format expressions for an empty page")
+  {
+    auto fixture = CliFixture{};
+    fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac"});
+
+    auto const valid = fixture.run({"track", "show", "--offset", "1", "--format", "$title"});
+    REQUIRE(valid.status == 0);
+    CHECK(valid.out.empty());
+    CHECK(valid.err.empty());
+
+    auto const malformed = fixture.run({"track", "show", "--offset", "1", "--format", "$artist ="});
+    checkDomainFailure(malformed, "format error:");
+    CHECK(contains(malformed.err, "hint: format expressions"));
+
+    auto const predicate = fixture.run({"track", "show", "--offset", "1", "--format", "$year > 2000"});
+    checkDomainFailure(predicate, "format error:");
+    CHECK(contains(predicate.err, "'+' concatenation"));
+    CHECK(contains(predicate.err, "hint: format expressions"));
+  }
+
   TEST_CASE("CLI - track show resolves explicit id batches directly")
   {
     auto fixture = CliFixture{};

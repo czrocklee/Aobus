@@ -7,7 +7,7 @@
 #include "TextCell.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
-#include <ao/query/FormatExpression.h>
+#include <ao/query/FormatPlan.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibrarySnapshot.h>

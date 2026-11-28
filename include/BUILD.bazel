@@ -98,9 +98,24 @@ cc_library(
     ],
 )
 
+SCALAR_FORMAT_HEADERS = [
+    "ao/query/FieldIds.h",
+    "ao/query/FormatPlan.h",
+]
+
+cc_library(
+    name = "scalar_format_headers",
+    hdrs = SCALAR_FORMAT_HEADERS,
+    includes = ["."],
+    deps = [":utility_headers"],
+)
+
 filegroup(
     name = "query_public_headers",
-    srcs = glob(["ao/query/**/*.h"]),
+    srcs = glob(
+        ["ao/query/**/*.h"],
+        exclude = SCALAR_FORMAT_HEADERS,
+    ),
 )
 
 # Bytecode.h includes Boost.Unordered.
@@ -110,6 +125,7 @@ cc_library(
     includes = ["."],
     deps = [
         ":library_headers",
+        ":scalar_format_headers",
         "@aobus_native_deps//:boost",
     ],
 )

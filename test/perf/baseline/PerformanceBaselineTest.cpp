@@ -27,7 +27,7 @@
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackWriter.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/Parser.h>
 #include <ao/query/PlanEvaluator.h>
 #include <ao/query/QueryCompilation.h>

@@ -4,7 +4,7 @@
 #include "test/query/ExecutionPlanTestSupport.h"
 #include "test/query/PlanEvaluatorTestSupport.h"
 #include <ao/library/TrackView.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/PlanEvaluator.h>
 #include <ao/query/detail/Bytecode.h>
 

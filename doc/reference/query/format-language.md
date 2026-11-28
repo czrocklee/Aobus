@@ -6,17 +6,9 @@ id: query.format-language
 
 ## Scope and version
 
-This reference defines the current string-producing subset accepted by `ao::query::compileFormat()`.
-It shares lexical parsing and field names with the [predicate language](predicate-language.md) but has a distinct result type and validation surface.
-Evaluation behavior belongs to the [format evaluation specification](../../system/query/format-evaluation.md).
-
-The current product consumers are plain `aobus track show --format` output and the TUI terminal-title setting.
-Format expressions are not track-list presentation specs, column definitions, or filesystem path templates.
-
-## Code boundary
-
-The language belongs to the **core libraries** layer in the [system architecture](../../system/overview.md) and is refined by the [track expression architecture](../../system/query/README.md).
-Its public API is `include/ao/query/FormatExpression.h`, its implementation is `lib/query/FormatExpression.cpp`, and the CLI adapter and TUI terminal title consume it. The TUI evaluates one playing track through `rt::LibrarySnapshot::formatTrack()`, keeping storage access in the runtime.
+A format expression produces one string per track. Both `aobus track show --format` (plain output) and the TUI terminal title accept expressions such as `$artist " - " $title`.
+Formats share tokens and field names with the [predicate language](predicate-language.md). Their output is display text, not a track selection, column definition, or filesystem path template.
+See [format evaluation](../../system/query/format-evaluation.md) for how field values become text.
 
 ## Surface
 
@@ -34,7 +26,7 @@ constant            ::= boolean | unit-number | integer | string ;
 
 The shared parser applies [complexity admission](predicate-language.md#complexity-admission)
 before accepting its expression superset.
-`compileFormat()` then accepts only variables, constants, grouping, `+`, and adjacency concatenation.
+A format accepts only variables, constants, grouping, and concatenation with `+` or adjacency.
 
 Constants use predicate-language tokenization.
 Booleans format canonically as `true` or `false`; integers format in decimal; unit constants preserve their original lexeme.

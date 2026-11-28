@@ -12,6 +12,7 @@
 #include <ao/library/TrackView.h>
 #include <ao/query/Expression.h>
 #include <ao/query/FieldCatalog.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/Serializer.h>
 #include <ao/utility/String.h>
 

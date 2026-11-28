@@ -118,6 +118,7 @@ cc_library(
         "//app/include:i18n_headers",
         "//app/runtime",
         "//app/uimodel",
+        "//lib/query:scalar_format",
         "@aobus_native_deps//:ftxui",
     ],
 )

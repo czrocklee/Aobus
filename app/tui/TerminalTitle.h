@@ -7,7 +7,7 @@
 #include <ao/Error.h>
 #include <ao/async/Subscription.h>
 #include <ao/audio/Transport.h>
-#include <ao/query/FormatExpression.h>
+#include <ao/query/FormatPlan.h>
 
 #include <chrono>
 #include <cstdint>

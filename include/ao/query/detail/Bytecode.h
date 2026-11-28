@@ -12,7 +12,7 @@
 // white-box tests may include it to inspect compiled bytecode.
 
 #include <ao/library/RecordingDate.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 
 #include <boost/unordered/unordered_flat_set.hpp>
 

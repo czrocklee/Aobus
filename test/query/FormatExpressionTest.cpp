@@ -11,7 +11,8 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/TrackView.h>
 #include <ao/query/Expression.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
+#include <ao/query/FormatPlan.h>
 #include <ao/query/Parser.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -87,6 +88,30 @@ namespace ao::query::test
       return output;
     }
   } // namespace
+
+  TEST_CASE("FormatExpression - text compilation preserves parser and scalar diagnostics")
+  {
+    SECTION("Malformed text reports the parser error")
+    {
+      constexpr char const* kMalformedText = "$artist =";
+      auto const parseRes = ::ao::query::parse(kMalformedText);
+      REQUIRE_FALSE(parseRes);
+      auto const planRes = compileFormatText(kMalformedText);
+      REQUIRE_FALSE(planRes);
+      CHECK(planRes.error().code == parseRes.error().code);
+      CHECK(planRes.error().message == parseRes.error().message);
+    }
+
+    SECTION("A valid predicate reports the scalar compiler error")
+    {
+      constexpr char const* kPredicateText = "$year > 2000";
+      auto const error = compileFormatError(parseOk(kPredicateText));
+      auto const planRes = compileFormatText(kPredicateText);
+      REQUIRE_FALSE(planRes);
+      CHECK(planRes.error().code == error.code);
+      CHECK(planRes.error().message == error.message);
+    }
+  }
 
   TEST_CASE("FormatExpression - concatenates fields and literals")
   {

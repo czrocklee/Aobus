@@ -8,6 +8,7 @@
 #include <ao/query/Completion.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/Serializer.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionItem.h>

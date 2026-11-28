@@ -2,8 +2,8 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include <ao/query/Expression.h>
-#include <ao/query/Field.h>
 #include <ao/query/FieldCatalog.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/Parser.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackPresentation.h>

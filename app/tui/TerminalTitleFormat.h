@@ -4,7 +4,7 @@
 #pragma once
 
 #include <ao/Error.h>
-#include <ao/query/FormatExpression.h>
+#include <ao/query/FormatPlan.h>
 
 #include <optional>
 #include <string_view>

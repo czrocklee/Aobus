@@ -17,6 +17,9 @@
 #include <ao/library/TrackView.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
+#include <ao/query/FormatPlan.h>
+#include <ao/query/Parser.h>
 #include <ao/utility/UnicodeText.h>
 #include <ao/utility/VariantVisitor.h>
 
@@ -339,6 +342,18 @@ namespace ao::query
   Result<FormatPlan> compileFormat(Expression const& expr)
   {
     return FormatCompiler{}.compile(expr);
+  }
+
+  Result<FormatPlan> compileFormatText(std::string_view text)
+  {
+    auto parsedRes = parse(text);
+
+    if (!parsedRes)
+    {
+      return std::unexpected{std::move(parsedRes.error())};
+    }
+
+    return compileFormat(*parsedRes);
   }
 
   struct FormatBinding::Impl final

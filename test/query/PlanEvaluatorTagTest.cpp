@@ -11,7 +11,7 @@
 #include <ao/library/TrackLayout.h>
 #include <ao/library/TrackView.h>
 #include <ao/library/WriteTransaction.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/PlanEvaluator.h>
 #include <ao/query/detail/Bytecode.h>
 

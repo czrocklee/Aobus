@@ -4,8 +4,7 @@
 #include "TerminalTitleFormat.h"
 
 #include <ao/Error.h>
-#include <ao/query/FormatExpression.h>
-#include <ao/query/Parser.h>
+#include <ao/query/FormatPlan.h>
 
 #include <expected>
 #include <optional>
@@ -21,18 +20,11 @@ namespace ao::tui
       return std::nullopt;
     }
 
-    auto parsedRes = query::parse(expression);
-
-    if (!parsedRes)
-    {
-      return std::unexpected{parsedRes.error()};
-    }
-
-    auto planRes = query::compileFormat(*parsedRes);
+    auto planRes = query::compileFormatText(expression);
 
     if (!planRes)
     {
-      return std::unexpected{planRes.error()};
+      return std::unexpected{std::move(planRes.error())};
     }
 
     return std::move(*planRes);

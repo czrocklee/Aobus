@@ -5,7 +5,7 @@
 
 #include <ao/Error.h>
 #include <ao/query/Expression.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 
 #include <optional>
 #include <string_view>

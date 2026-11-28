@@ -2,7 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include <ao/query/Completion.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 
 #include <catch2/catch_test_macros.hpp>
 
