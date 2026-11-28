@@ -240,6 +240,17 @@ namespace ao::query::test
     CHECK("[b{eq}[v{m}year],[c{i}2020]]" == canonicalize(parseOk("$year=2020")));
   }
 
+  TEST_CASE("Parser - parses Boolean-prefixed barewords as string predicate operands")
+  {
+    auto const withUnderscore = parseOk("$title = TRUE_9");
+    auto const withDigit = parseOk("$title = FALSE0");
+
+    CHECK("[b{eq}[v{m}title],[c{s}TRUE_9]]" == canonicalize(withUnderscore));
+    CHECK("[b{eq}[v{m}title],[c{s}FALSE0]]" == canonicalize(withDigit));
+    CHECK(compileQuery(withUnderscore));
+    CHECK(compileQuery(withDigit));
+  }
+
   TEST_CASE("Parser - parses inequality expressions")
   {
     CHECK("[b{ne}[v{m}artist],[c{s}Bach]]" == canonicalize(parseOk("$artist!=Bach")));

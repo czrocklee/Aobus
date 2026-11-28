@@ -39,8 +39,8 @@ before accepting its expression superset.
 Constants use predicate-language tokenization.
 Booleans format canonically as `true` or `false`; integers format in decimal; unit constants preserve their original lexeme.
 String constants are validated as scalar UTF-8 and retained byte-exactly during compilation.
-Keyword strings such as `and` or `in` must be quoted. Also quote text such as
-`"TRUE_9"` to avoid the shared parser's [Boolean boundary limitation](predicate-language.md#grammar).
+Keyword strings such as `and` or `in` must be quoted. Bare `TRUE_9` and `FALSE0` are text and retain their spelling.
+To concatenate a Boolean and a number with a unit, separate the terms: `TRUE + 0.5m` renders as `true0.5m`; `TRUE0.5m` is not a valid expression.
 
 ### Supported metadata variables
 
@@ -115,7 +115,8 @@ Tag variables are rejected because tag membership is not one scalar field value.
 ## Compatibility and versioning
 
 Format plans are runtime-only and are not persisted.
-Text passed through CLI scripts is nevertheless a user-facing compatibility surface.
+Expression text in CLI scripts and the TUI’s `terminalTitleFormat` setting is a user-facing compatibility surface.
+If a saved title expression is invalid, the TUI starts with [default preferences](../persistence/application-config.md#global-tui-preferences) without rewriting the saved group.
 Changes to shared variable names, aliases, literals, or quoting rules must remain coordinated with the predicate language.
 
 Adding path-oriented helpers does not by itself make evaluator output safe as a filesystem path; any future file-organization feature requires its own collision, validation, and platform-path contract.
