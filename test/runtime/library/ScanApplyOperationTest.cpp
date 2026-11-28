@@ -459,11 +459,10 @@ namespace ao::rt::test
     auto plan = LibraryScan{ml}.buildPlan().value();
     auto operation = ScanApplyOperation{ml, std::move(plan), nullptr, nullptr};
     REQUIRE(operation.prepare());
-    REQUIRE(operation.revalidatePreparedFiles());
-    REQUIRE(operation.isReadyForMutation());
-
     auto writableRes = library::WritableMusicLibrary::acquire(ml);
     REQUIRE(writableRes);
+    REQUIRE(operation.revalidatePreparedFiles());
+    REQUIRE(operation.isReadyForMutation());
     auto transaction = writableRes->writeTransaction();
     auto firstApplyRes =
       transaction.apply([&operation](library::LibraryWrite& write) { return operation.apply(write); });

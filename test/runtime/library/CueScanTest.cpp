@@ -166,9 +166,10 @@ namespace ao::rt::test
     writeSheet(path, sheet);
     std::filesystem::last_write_time(path, time);
     REQUIRE(std::filesystem::file_size(path) == size);
-    requireRevalidation(operation, 1, 0);
     auto res = operation.run();
     REQUIRE(res);
+    CHECK(res->staleCount == 1);
+    CHECK(res->failureCount == 0);
     CHECK(res->insertedIds.empty());
     auto transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
@@ -180,11 +181,9 @@ namespace ao::rt::test
     auto operation = ScanApplyOperation{fixture.library, fixture.plan(), {}, {}};
     requirePrepared(operation);
     writeSheet(fixture.musicRoot / "image.FLAC.CUE");
-    auto revalidatedRes = operation.revalidatePreparedFiles();
-    REQUIRE(revalidatedRes);
-    CHECK(revalidatedRes->staleCount == 1);
     auto res = operation.run();
     REQUIRE(res);
+    CHECK(res->staleCount == 1);
     CHECK(res->insertedIds.empty());
     auto transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
@@ -282,7 +281,6 @@ namespace ao::rt::test
     auto operation = ScanApplyOperation{fixture.library, fixture.plan(), {}, {}};
     requirePrepared(operation);
     fixture.remove(imported.insertedIds[0]);
-    requireRevalidation(operation, 0, 0);
     auto res = operation.run();
     REQUIRE(res);
     CHECK(res->staleCount == 1);

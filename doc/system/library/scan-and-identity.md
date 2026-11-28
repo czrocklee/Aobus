@@ -54,7 +54,7 @@ The runtime-private `ScanApplyOperation::run()` is the distinct offline composit
 - A relink preserves `TrackId` and updates the track URI and manifest binding together or not at all.
 - An automatic audio-identity move requires one missing row and one new file with exactly equal non-pending audio identity. A `SpellingChanged` relink instead requires native identity that can be revalidated across phases; an eligible case-only pair without complete native proof may use the constrained audio-identity move rules.
 - A modification time crosses filesystem, manifest, plan, and backfill boundaries as one portable Unix/POSIX instant: the planner converts each inspected file's native clock to that scale, a conversion the native clock cannot express is a per-item failure, and comparisons include stored absence, so an absent stored time never equals a file's present instant.
-- Identity backfill never commits a hash for a row or file whose live size or modification time changed after snapshot.
+- After writer admission, identity backfill rejects candidates whose resolved path, size, or modification time no longer matches the hashed file. It checks the manifest row again in the write transaction.
 - Persisted manifest corruption present at open rejects the library with `CorruptData`; a post-open manifest integrity breach aborts through the fatal facility and delivers no partial plan or later row.
 - Before scan apply mutates any item, one transaction-internal preflight checks every actionable item's live manifest and Track evidence. Ordinary concurrent deletion or replacement becomes a stale-item skip; a later loss of already-admitted evidence inside that same write transaction remains an invariant breach.
 
@@ -126,11 +126,11 @@ That includes scan planning, add-file, preparation, and final revalidation, and 
 A symlink to a regular file inside the root may be read.
 Resolving before the read does not promise that the inode is unchanged between the check and the completed read.
 The directory itself must also resolve under that root; a directory outside the root is not listed.
-The listing keeps every `.cue` entry, in any ASCII case, whatever its file type, and every retained candidate is resolved and read on every scan.
+Each scan enumerates `.cue` entries in any ASCII case, resolves every candidate with a valid URI name, and reads each eligible sheet again. Unreadable and nonregular candidates are retained.
 An entry that does not resolve to a regular file, such as a FIFO or a directory, is not opened; it is an unreadable candidate.
-An external sheet must not be read beyond 4,194,304 bytes (4 MiB).
-The limit applies to the size observed before the read and to growth observed while the bytes are read.
-A sheet over the limit is unreadable.
+A size above 4,194,304 bytes (4 MiB) observed before opening makes an external sheet unreadable.
+The reader requests at most 4 MiB of sheet data from the stream. If it reaches that limit, it checks the extent of the same open file without peeking at or reading another byte.
+A confirmed extent of exactly 4 MiB is allowed; a larger sheet or an extent that cannot be confirmed is unreadable.
 A sheet applies only to audio files with its name, as the [CUE sheet reference](../../reference/media/cue-sheet.md#which-file-a-sheet-names) defines. The `FILE` name is not used.
 The nonempty candidate set with the higher precedence decides. More than one sheet in that set leaves the file undetermined, and the error names the sheets.
 A same-name candidate blocks the embedded FLAC `CUESHEET` comment and blocks importing the file whole, even when that candidate is unreadable, empty, outside the root, not a regular file, or over the read limit.
@@ -206,9 +206,9 @@ The runtime-private operation enforces `Created → Prepared → Revalidated →
 The two compositions share that state machine but not transaction ownership:
 
 - live `LibraryJobs` calls `prepare()`, submits one background command, revalidates files during that command's active pre-transaction turn, then opens the transaction and calls `apply()`;
-- offline `run()` prepares first, acquires its own writable-library lease, revalidates, applies, and commits one isolated transaction.
+- offline `run()` prepares first, acquires its own writable-library lease, revalidates the files under that lease, then opens one isolated transaction to apply and commit admitted changes. If another writer holds the lease, `run()` returns a conflict before revalidation. Retrying the same prepared operation rechecks the files after acquiring the lease.
 
-There is no nullable or mode-switching transaction branch inside `apply()`.
+Both call `apply()` with an open write transaction; it does not switch modes or acquire a writer. The writable lease serializes database writers, not external edits to media files between final revalidation and commit.
 
 Application validates the persisted library id before reporting item progress, opening media, or fingerprinting, and validates that id again in the write transaction.
 An intervening revision triggers a check for manifest spelling conflicts in the affected groups. The revision change alone is not a conflict. If final filesystem revalidation cannot confirm that a known directory peer is independent, apply checks whether that peer is still bound even when the database revision is unchanged.
@@ -295,7 +295,9 @@ Aobus never writes a guessed identity. Native IDs and the evidence authorizing a
 
 1. Under one outer `AudioIdentityBackfill` background-task lease, snapshot available pending rows and their URI, size, and modification time in a read transaction without a write-lane turn.
 2. Fingerprint files concurrently outside LMDB transactions. The default request is `clamp(hardware_concurrency / 2, 2, 4)` and is subject, like an explicit request, to the [worker-pool scheduling cap](task-execution.md#audio-identity-scheduling).
-3. Acquire one bounded background mutation per serial write-back batch, re-read every row, and commit identities for rows still available, pending, and stat-equal.
+3. After the batch receives its writer turn, resolve each hashed URI again under the music root and check for the same regular file path, size, and modification time. A different path, file type, size, or modification time, or a status check that finds the file absent, skips the candidate. An inspection error fails only that file, including when the file disappears after the status check and its size or modification time cannot be read. Then open the transaction, re-read each admitted manifest row, and commit its identity only if the row is still available, pending, and stat-equal.
+
+The backfill coordinator runs on the runtime worker pool even when the caller uses another Asio executor. Its writer grant resumes there for the final file check and the subsequent transaction. The file check runs after any wait for the writer and outside the database transaction. It does not lock the file: a change after that check is not atomic with the commit, and a replacement at the same path with the same size and modification time cannot be distinguished by these checks.
 
 The lease prevents another scan, backfill, or import preparation from overlapping the run, but it emits no `Maintenance` availability transition. Interactive authoring remains enabled between write-back batches and reports non-terminal `Busy` only while a bounded background batch is queued or active; ordinary commands use `ResourceBusy`.
 
@@ -380,13 +382,13 @@ Created segment Tracks publish like other created Tracks. A scan deletes no Trac
 - [`ScanApplyOperationTest.cpp`](../../../test/runtime/library/ScanApplyOperationTest.cpp) proves library-id binding, stale-new replay protection, atomic application, curated-metadata preservation, cover replacement on `Changed` and `Moved` items, descriptor retention, relinking, failures, progress, and cancellation.
 - [`ScanWorkMetadataTest.cpp`](../../../test/runtime/library/ScanWorkMetadataTest.cpp) distinguishes work-source precedence on new imports from preservation of file-derived and manually curated work on changed-file scans.
 - [`ScanPerformanceMetadataTest.cpp`](../../../test/runtime/library/ScanPerformanceMetadataTest.cpp) protects new credit import and preservation of complete curated Credits and independent RecordingDate on rescans.
-- [`ScanApplyFilesystemRevalidationTest.cpp`](../../../test/runtime/library/ScanApplyFilesystemRevalidationTest.cpp) proves final new, changed, and missing filesystem checks.
+- [`ScanApplyFilesystemRevalidationTest.cpp`](../../../test/runtime/library/ScanApplyFilesystemRevalidationTest.cpp) proves final filesystem checks for new, changed, moved, and missing files, including retry after an offline writer conflict.
 - [`ScanApplyDatabaseAdmissionTest.cpp`](../../../test/runtime/library/ScanApplyDatabaseAdmissionTest.cpp) proves commit-time item evidence, concurrent curation merge, deleted-Track containment, replacement safety, and moved-plan rollback.
 - [`TrackBuilderSnapshotTest.cpp`](../../../test/runtime/library/TrackBuilderSnapshotTest.cpp) proves raw credit-text ownership through source expiry and move, validation/canonicalization at reconstructed-builder admission, and conversion of scan cover bytes to counted observed descriptors before mutation.
 - [`LibraryScanWorkflowTest.cpp`](../../../test/uimodel/library/task/LibraryScanWorkflowTest.cpp) proves frontend-shared plan disposition and mutation reporting.
 - [`AudioIdentityIndexerTest.cpp`](../../../test/runtime/library/AudioIdentityIndexerTest.cpp) proves concurrency, revalidation, cancellation, skip, and failure behavior.
 - [`AudioFingerprintVerificationTest.cpp`](../../../test/runtime/library/AudioFingerprintVerificationTest.cpp) covers targeted adoption, manifest-only publication, and refusal of stale or incompatible evidence.
-- [`AudioFingerprintVerificationConcurrencyTest.cpp`](../../../test/runtime/library/AudioFingerprintVerificationConcurrencyTest.cpp) covers confirmation exclusion during backfill and queued confirmation revalidation.
+- [`AudioFingerprintVerificationConcurrencyTest.cpp`](../../../test/runtime/library/AudioFingerprintVerificationConcurrencyTest.cpp) covers confirmation exclusion during backfill and revalidation when queued confirmation or backfill receives its writer turn.
 - [`AudioIdentityTest.cpp`](../../../test/library/AudioIdentityTest.cpp) proves signature calculation and cancellation.
 
 ## Related documents

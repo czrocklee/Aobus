@@ -69,8 +69,12 @@ namespace ao::rt
   class AudioIdentityIndexer final
   {
   public:
-    using CommitBatchCallback = compat::MoveOnlyFunction<async::Task<Result<AudioIdentityBatchCommitResult>>(
-      std::vector<AudioIdentityWriteCandidate> candidates)>;
+    // The commit Task invokes this once after writer admission, before opening
+    // the transaction. It borrows the batch and cannot outlive the Task. Only
+    // Closing (not caller cancellation) may interrupt a flush.
+    using RevalidateBatch = compat::MoveOnlyFunction<std::vector<AudioIdentityWriteCandidate>(std::stop_token)>;
+    using CommitBatchCallback =
+      compat::MoveOnlyFunction<async::Task<Result<AudioIdentityBatchCommitResult>>(RevalidateBatch revalidate)>;
     using FingerprintFunction = AudioIdentityFingerprintFunction;
     using Options = AudioIdentityIndexOptions;
 
@@ -80,8 +84,8 @@ namespace ao::rt
     /// Fill pending audio identities for available manifest rows. Rows are
     /// snapshotted in bounded batches without any lock, fingerprinted
     /// concurrently, then written back serially in one transaction per batch;
-    /// every row is revalidated against the live manifest before its identity
-    /// is committed. On cooperative caller cancellation, completed hash
+    /// the granted writer checks the resolved files before its transaction
+    /// and the live manifests inside it. On cooperative caller cancellation, completed hash
     /// candidates in the current batch are submitted for revalidation while
     /// the runtime and write lane remain live. A write error takes precedence
     /// over OperationCancelled. Terminal shutdown need not flush uncommitted work.

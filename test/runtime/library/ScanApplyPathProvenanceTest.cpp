@@ -117,10 +117,6 @@ namespace ao::rt::test
       CHECK(preparedRes->failureCount == 0);
     }
 
-    auto const revalidatedRes = operation.revalidatePreparedFiles();
-    REQUIRE(revalidatedRes);
-    CHECK(revalidatedRes->staleCount == 1);
-    CHECK(revalidatedRes->failureCount == 0);
     auto const res = operation.run();
     REQUIRE(res);
     CHECK(res->staleCount == 1);
@@ -241,11 +237,6 @@ namespace ao::rt::test
       CHECK(preparedRes->staleCount == 0);
     }
 
-    auto const revalidatedRes = operation.revalidatePreparedFiles();
-    REQUIRE(revalidatedRes);
-    CHECK(revalidatedRes->failureCount == 1);
-    CHECK(revalidatedRes->staleCount == 0);
-    CHECK_FALSE(operation.isReadyForMutation());
     auto const res = operation.run();
     REQUIRE(res);
     CHECK(res->failureCount == 1);

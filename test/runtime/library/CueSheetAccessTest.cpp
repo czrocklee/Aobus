@@ -32,6 +32,9 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <istream>
+#include <sstream>
+#include <streambuf>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,6 +47,7 @@ namespace ao::rt::test
 {
   namespace
   {
+    constexpr std::size_t kMaximumCueBytes = 4'194'304;
     constexpr auto kSheet = "FILE ignored.wav WAVE\nTRACK 01 AUDIO\nTITLE First\nINDEX 01 00:00:00\n"
                             "TRACK 02 AUDIO\nTITLE Second\nINDEX 01 00:00:01\n";
 
@@ -389,7 +393,6 @@ namespace ao::rt::test
       CHECK(preparedRes->staleCount == 1);
     }
 
-    requireRevalidation(operation, 1, 0);
     auto res = operation.run();
     REQUIRE(res);
     CHECK(res->insertedIds.empty());
@@ -471,20 +474,19 @@ namespace ao::rt::test
     auto const temp = ao::test::TempDir{};
     auto const root = temp.path() / "music";
     std::filesystem::create_directories(root);
-    constexpr std::size_t kMaximumBytes = 4'194'304;
     bool acceptsSheet = false;
 
     SECTION("exact limit remains accepted")
     {
       auto text = std::string{kSheet};
-      text.resize(kMaximumBytes, ' ');
+      text.resize(kMaximumCueBytes, ' ');
       writeCueSource(root / "disc.cue", text);
       acceptsSheet = true;
     }
 
     SECTION("oversized source remains a blocking candidate")
     {
-      writeCueSource(root / "disc.cue", std::string(kMaximumBytes + 1, 'X'));
+      writeCueSource(root / "disc.cue", std::string(kMaximumCueBytes + 1, 'X'));
     }
 
     auto sheetsRes = readCueDirectory(root, root);
@@ -495,9 +497,116 @@ namespace ao::rt::test
     if (!acceptsSheet)
     {
       CHECK(sheetsRes->front().evidence.errorMessage == "CUE sheet exceeds the maximum of 4194304 bytes");
-      CHECK(sheetsRes->front().evidence.errorMessage.size() < 100);
       CHECK(sheetsRes->front().evidence.cueDiagnostic == ScanCueDiagnostic::SheetUnreadableOrMalformed);
     }
+  }
+
+  TEST_CASE("CUE access - growth after stat is rejected without reading past the byte limit")
+  {
+    // Keep the front buffer's get area empty: even when the filebuf prefetched
+    // the next byte, peek() and get() must still pass through the budget check.
+    class BudgetedInput final : public std::streambuf
+    {
+    public:
+      explicit BudgetedInput(std::streambuf& source)
+        : _source{source}
+      {
+      }
+
+      bool hasExceededBudget() const noexcept { return _exceededBudget; }
+
+    protected:
+      std::streamsize xsgetn(char* destination, std::streamsize count) override
+      {
+        _exceededBudget = _exceededBudget || count > _remaining;
+        auto const received = _source.sgetn(destination, count);
+        _remaining -= received;
+        return received;
+      }
+
+      int_type underflow() override
+      {
+        _exceededBudget = _exceededBudget || _remaining < 1;
+        return _source.sgetc();
+      }
+
+      int_type uflow() override
+      {
+        char byte = 0;
+        return xsgetn(&byte, 1) == 1 ? traits_type::to_int_type(byte) : traits_type::eof();
+      }
+
+      pos_type seekoff(off_type offset, std::ios::seekdir direction, std::ios::openmode mode) override
+      {
+        return _source.pubseekoff(offset, direction, mode);
+      }
+
+    private:
+      std::streambuf& _source;
+      std::streamsize _remaining = kMaximumCueBytes;
+      bool _exceededBudget = false;
+    };
+
+    auto const temp = ao::test::TempDir{};
+    auto const path = temp.path() / "disc.cue";
+    writeCueSource(path, kSheet);
+    auto const observedSize = std::filesystem::file_size(path);
+    std::filesystem::resize_file(path, kMaximumCueBytes + 1);
+    auto file = std::ifstream{path, std::ios::binary};
+    REQUIRE(file.is_open());
+    auto buffer = BudgetedInput{*file.rdbuf()};
+    auto stream = std::istream{&buffer};
+    auto res = readExternalCueBytes(stream, static_cast<std::size_t>(observedSize));
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::ValueTooLarge);
+    CHECK_FALSE(buffer.hasExceededBudget());
+  }
+
+  TEST_CASE("CUE access - an exact-limit read is rejected when its extent cannot be confirmed")
+  {
+    class ExtentBuffer final : public std::stringbuf
+    {
+    public:
+      ExtentBuffer(off_type seekEnd, off_type tell)
+        : std::stringbuf{std::string(kMaximumCueBytes, ' ')}, _seekEnd{seekEnd}, _tell{tell}
+      {
+      }
+
+    protected:
+      pos_type seekoff(off_type /*offset*/, std::ios::seekdir direction, std::ios::openmode /*mode*/) override
+      {
+        return direction == std::ios::end ? _seekEnd : _tell;
+      }
+
+    private:
+      off_type _seekEnd;
+      off_type _tell;
+    };
+
+    std::streamoff seekEnd = kMaximumCueBytes;
+    auto tell = seekEnd;
+
+    SECTION("end seek fails")
+    {
+      seekEnd = -1;
+    }
+
+    SECTION("tell fails after a successful seek")
+    {
+      tell = -1;
+    }
+
+    SECTION("the file has shortened since the last read")
+    {
+      seekEnd = kMaximumCueBytes - 1;
+      tell = seekEnd;
+    }
+
+    auto buffer = ExtentBuffer{seekEnd, tell};
+    auto stream = std::istream{&buffer};
+    auto res = readExternalCueBytes(stream, kMaximumCueBytes);
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::IoError);
   }
 
   TEST_CASE("readCueDirectory - directory symlink is nonregular and gets no encoding advice")

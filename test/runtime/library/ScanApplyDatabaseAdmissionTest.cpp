@@ -125,8 +125,6 @@ namespace ao::rt::test
                                      spec.tags = {"favorite"};
                                    });
 
-    requireRevalidation(operation, 0, 0);
-
     auto res = operation.run();
 
     REQUIRE(res);
@@ -160,7 +158,6 @@ namespace ao::rt::test
     requirePrepared(operation);
 
     removeTrack(library, trackId);
-    requireRevalidation(operation, 0, 0);
 
     auto res = operation.run();
 
@@ -194,7 +191,6 @@ namespace ao::rt::test
     auto replacement = library::test::makeEmptyTrackSpec("song.flac");
     replacement.title = "Replacement";
     auto const replacementTrackId = library::test::addTrack(library, replacement);
-    requireRevalidation(operation, 0, 0);
 
     auto res = operation.run();
 
@@ -241,8 +237,6 @@ namespace ao::rt::test
         }));
       REQUIRE(transaction.commit());
     }
-
-    requireRevalidation(operation, 0, 0);
 
     auto res = operation.run();
 
@@ -522,7 +516,6 @@ namespace ao::rt::test
     auto occupier = library::test::makeEmptyTrackSpec(occupiedUri);
     occupier.title = "Concurrent destination";
     auto const occupyingTrackId = library::test::addTrack(library, occupier);
-    requireRevalidation(operation, 0, 0);
 
     auto res = operation.run();
 
@@ -610,7 +603,6 @@ namespace ao::rt::test
     requirePrepared(operation);
 
     removeTrack(library, originalTrackId);
-    requireRevalidation(operation, 0, 0);
 
     auto res = operation.run();
 

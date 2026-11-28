@@ -301,31 +301,42 @@ namespace ao::rt
       async::throwOperationCancelled();
     }
 
-    if (_state == State::Prepared)
-    {
-      if (auto revalidationRes = revalidatePreparedFiles(stopToken); !revalidationRes)
-      {
-        return revalidationRes;
-      }
-    }
-
-    if (_cancelled)
-    {
-      async::throwOperationCancelled();
-    }
-
     if (_state == State::Terminal)
     {
       return _result;
     }
 
-    AO_INVARIANT(_state == State::Revalidated, "Scan apply operation is not ready for database mutation");
+    AO_INVARIANT(_state == State::Prepared, "Offline apply must own final revalidation");
+
+    if (_abortTransaction)
+    {
+      _state = State::Terminal;
+      return _result;
+    }
+
+    if (stopToken.stop_requested())
+    {
+      finishCancelled();
+      async::throwOperationCancelled();
+    }
 
     auto writableRes = library::WritableMusicLibrary::acquire(_ml);
 
     if (!writableRes)
     {
       return std::unexpected{writableRes.error()};
+    }
+
+    auto revalidationRes = revalidatePreparedFiles(stopToken);
+
+    if (_cancelled)
+    {
+      async::throwOperationCancelled();
+    }
+
+    if (!revalidationRes || !isReadyForMutation())
+    {
+      return revalidationRes;
     }
 
     auto transaction = writableRes->writeTransaction();

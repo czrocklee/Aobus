@@ -28,6 +28,7 @@
 #include <format>
 #include <fstream>
 #include <ios>
+#include <istream>
 #include <optional>
 #include <span>
 #include <string>
@@ -61,47 +62,26 @@ namespace ao::rt
 
     constexpr std::size_t kMaxExternalCueBytes = 4'194'304;
 
+    std::unexpected<Error> oversizedSheet()
+    {
+      return makeError(
+        Error::Code::ValueTooLarge, std::format("CUE sheet exceeds the maximum of {} bytes", kMaxExternalCueBytes));
+    }
+
+    std::unexpected<Error> unreadableSheet()
+    {
+      return makeError(Error::Code::IoError, "Cannot read CUE sheet; check permissions and file availability");
+    }
+
     Result<std::string> readSheetBytes(std::filesystem::path const& path, std::uint64_t fileSize)
     {
       if (fileSize > kMaxExternalCueBytes)
       {
-        return makeError(
-          Error::Code::ValueTooLarge, std::format("CUE sheet exceeds the maximum of {} bytes", kMaxExternalCueBytes));
+        return oversizedSheet();
       }
 
       auto stream = std::ifstream{path, std::ios::binary};
-
-      if (!stream)
-      {
-        return makeError(Error::Code::IoError, "Cannot read CUE sheet; check permissions and file availability");
-      }
-
-      auto bytes = std::string{};
-      bytes.reserve(static_cast<std::size_t>(fileSize));
-      constexpr std::size_t kReadBufferBytes = 8192;
-      auto buffer = std::array<char, kReadBufferBytes>{};
-
-      while (stream)
-      {
-        stream.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-        auto const count = static_cast<std::size_t>(stream.gcount());
-
-        // A file can grow after stat; retain and parse at most the same byte limit.
-        if (count > kMaxExternalCueBytes - bytes.size())
-        {
-          return makeError(
-            Error::Code::ValueTooLarge, std::format("CUE sheet exceeds the maximum of {} bytes", kMaxExternalCueBytes));
-        }
-
-        bytes.append(buffer.data(), count);
-      }
-
-      if (!stream.eof() || stream.bad())
-      {
-        return makeError(Error::Code::IoError, "Cannot read CUE sheet; check permissions and file availability");
-      }
-
-      return bytes;
+      return readExternalCueBytes(stream, static_cast<std::size_t>(fileSize));
     }
 
     CueSheetSnapshot readSheet(std::filesystem::path const& root, std::filesystem::path const& path, std::string name)
@@ -200,6 +180,50 @@ namespace ao::rt
       return std::nullopt;
     }
   } // namespace
+
+  Result<std::string> readExternalCueBytes(std::istream& stream, std::size_t sizeHint)
+  {
+    if (!stream)
+    {
+      return unreadableSheet();
+    }
+
+    auto bytes = std::string{};
+    bytes.reserve(std::min(sizeHint, kMaxExternalCueBytes));
+    constexpr std::size_t kReadBufferBytes = 8192;
+    auto buffer = std::array<char, kReadBufferBytes>{};
+
+    while (stream && bytes.size() < kMaxExternalCueBytes)
+    {
+      auto const remaining = kMaxExternalCueBytes - bytes.size();
+      stream.read(buffer.data(), static_cast<std::streamsize>(std::min(buffer.size(), remaining)));
+      bytes.append(buffer.data(), static_cast<std::size_t>(stream.gcount()));
+    }
+
+    if (stream)
+    {
+      // At the exact limit, consult the same open file's extent rather than
+      // reading beyond the budget or mistaking a growing file for a complete sheet.
+      stream.seekg(0, std::ios::end);
+      auto const end = static_cast<std::streamoff>(stream.tellg());
+
+      if (std::cmp_greater(end, kMaxExternalCueBytes))
+      {
+        return oversizedSheet();
+      }
+
+      if (std::cmp_equal(end, kMaxExternalCueBytes))
+      {
+        return bytes;
+      }
+    }
+    else if (stream.eof() && !stream.bad())
+    {
+      return bytes;
+    }
+
+    return unreadableSheet();
+  }
 
   bool isCueSheet(std::filesystem::path const& path)
   {

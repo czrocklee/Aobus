@@ -102,7 +102,8 @@ namespace ao::rt
 
             {
               auto const lock = std::scoped_lock{statePtr->mutex};
-              AO_INVARIANT(!statePtr->completion, "One-shot event has multiple waiters");
+              AO_INVARIANT(!statePtr->waitStarted, "One-shot event has multiple waiters");
+              statePtr->waitStarted = true;
 
               if (!statePtr->optTerminal)
               {
@@ -147,6 +148,7 @@ namespace ao::rt
       struct State final
       {
         std::mutex mutex;
+        bool waitStarted = false;
         std::optional<Value> optTerminal;
         compat::MoveOnlyFunction<void(Value)> completion;
       };

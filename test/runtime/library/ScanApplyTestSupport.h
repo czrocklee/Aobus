@@ -39,7 +39,4 @@ namespace ao::rt::test
   library::test::TrackSpec storedTrackSpec(library::MusicLibrary& library, TrackId trackId);
 
   void requirePrepared(ScanApplyOperation& operation);
-
-  /// Revalidates a prepared operation; it stays ready for mutation only without failures.
-  void requireRevalidation(ScanApplyOperation& operation, std::int32_t staleCount, std::int32_t failureCount);
 } // namespace ao::rt::test

@@ -49,6 +49,11 @@ namespace ao::rt
 {
   class LibrarySnapshot;
 
+  namespace test
+  {
+    class LibraryCommandsFixture;
+  }
+
   template<typename Value>
   struct Unchanged final
   {
@@ -454,6 +459,7 @@ namespace ao::rt
 
     friend class LibraryOwner;
     friend class LibraryJobs;
+    friend class test::LibraryCommandsFixture;
     friend class detail::LibraryMutationLifetimeState;
     friend class detail::LibraryMutationOwnerLease;
     friend struct detail::LibraryMutationCommandRequest;

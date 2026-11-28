@@ -304,10 +304,18 @@ namespace ao::rt
     async::Task<Result<AudioIdentityBatchCommitResult>> commitAudioIdentityBatchAsync(
       LibraryWriteLane::Submission submission,
       LibraryWriteLane::BackgroundTaskLease const* backgroundTask,
-      std::vector<AudioIdentityWriteCandidate> candidates)
+      AudioIdentityIndexer::RevalidateBatch revalidate)
     {
       AO_EXPECTS(backgroundTask != nullptr);
-      auto mutationRes = co_await LibraryWriteLane::beginBackgroundMutationAsync(submission, *backgroundTask);
+      auto candidates = std::vector<AudioIdentityWriteCandidate>{};
+      auto mutationRes = co_await LibraryWriteLane::beginBackgroundMutationAsync(
+        std::move(submission),
+        *backgroundTask,
+        [&revalidate, &candidates](std::stop_token closingStopToken) -> Result<>
+        {
+          candidates = revalidate(closingStopToken);
+          return {};
+        });
 
       if (!mutationRes)
       {
@@ -343,13 +351,14 @@ namespace ao::rt
       co_return std::move(executionRes->value);
     }
 
-    AudioIdentityIndexer::CommitBatchCallback makeAudioIdentityCommitBatch(
-      LibraryWriteLane::Submission submission,
-      LibraryWriteLane::BackgroundTaskLease const& backgroundTask)
+    async::Task<> runBackfillOnWorkerAsync(async::Task<Result<AudioIdentityIndexResult>> task,
+                                           Result<AudioIdentityIndexResult>* result,
+                                           std::stop_token stopToken)
     {
-      return [submission = std::move(submission),
-              backgroundTask = &backgroundTask](std::vector<AudioIdentityWriteCandidate> candidates) mutable
-      { return commitAudioIdentityBatchAsync(submission, backgroundTask, std::move(candidates)); };
+      AO_EXPECTS(result != nullptr);
+      async::throwIfStopRequested(stopToken);
+      setCurrentThreadName("AudioBackfill");
+      *result = co_await std::move(task);
     }
 
     AudioIdentityIndexProgressCallback makeAudioIdentityProgressReporter(LibraryTaskProgressPublisher publish,
@@ -1070,18 +1079,21 @@ namespace ao::rt
 
     try
     {
-      co_await _implPtr->asyncRuntime.resumeOnWorkerAsync(stopToken);
-      setCurrentThreadName("AudioBackfill");
-      auto commitBatch = makeAudioIdentityCommitBatch(std::move(submission), backgroundTask);
+      auto commitBatch = [submission = std::move(submission),
+                          backgroundTask = &backgroundTask](AudioIdentityIndexer::RevalidateBatch revalidate)
+      { return commitAudioIdentityBatchAsync(submission, backgroundTask, std::move(revalidate)); };
       auto progress =
         makeAudioIdentityProgressReporter(std::move(progressConversation.publish), std::move(progressCallback));
       auto failure = makeAudioIdentityFailureReporter(std::move(failureCallback));
 
-      // Fingerprinting runs without writeLane writer ownership; each
-      // bounded write-back acquires its own background mutation.
+      // Root the coordinator on the pool: a lane grant resumes on its waiter's associated
+      // executor. A worker hop alone would still inherit a foreign caller's executor.
       auto indexer = AudioIdentityIndexer{_implPtr->asyncRuntime, _implPtr->library};
-      backfillRes = co_await indexer.indexPendingAsync(
-        std::move(commitBatch), {}, std::move(progress), std::move(failure), stopToken);
+      auto task =
+        indexer.indexPendingAsync(std::move(commitBatch), {}, std::move(progress), std::move(failure), stopToken);
+      auto workers = std::vector<async::Task<>>{};
+      workers.push_back(runBackfillOnWorkerAsync(std::move(task), &backfillRes, stopToken));
+      co_await _implPtr->asyncRuntime.whenAllAsync(std::move(workers));
     }
     catch (...)
     {

@@ -14,6 +14,7 @@
 #include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/library/ScanApplyTestSupport.h"
+#include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/FileTimestamp.h>
@@ -123,9 +124,9 @@ namespace ao::rt::test
     async::Task<Result<AudioIdentityBatchCommitResult>> commitOfflineBatchAsync(
       library::MusicLibrary* musicLibrary,
       std::mutex* optCommitMutex,
-      std::vector<AudioIdentityWriteCandidate> candidates)
+      AudioIdentityIndexer::RevalidateBatch revalidate)
     {
-      REQUIRE(musicLibrary != nullptr);
+      AO_EXPECTS(musicLibrary != nullptr);
       auto commitLock = std::unique_lock<std::mutex>{};
 
       if (optCommitMutex != nullptr)
@@ -140,6 +141,7 @@ namespace ao::rt::test
         co_return std::unexpected{writableRes.error()};
       }
 
+      auto candidates = revalidate({});
       auto transaction = writableRes->writeTransaction();
       auto res = transaction.apply([&candidates](library::LibraryWrite& write)
                                    { return applyAudioIdentityBatch(write, candidates); });
@@ -160,8 +162,8 @@ namespace ao::rt::test
     AudioIdentityIndexer::CommitBatchCallback makeOfflineBatchCommit(library::MusicLibrary& library,
                                                                      std::mutex* optCommitMutex = nullptr)
     {
-      return [&library, optCommitMutex](std::vector<AudioIdentityWriteCandidate> candidates)
-      { return commitOfflineBatchAsync(&library, optCommitMutex, std::move(candidates)); };
+      return [&library, optCommitMutex](AudioIdentityIndexer::RevalidateBatch revalidate)
+      { return commitOfflineBatchAsync(&library, optCommitMutex, std::move(revalidate)); };
     }
 
     struct PendingManifestFixture final
@@ -638,6 +640,37 @@ namespace ao::rt::test
     CHECK(res->skippedCount == 1);
     CHECK(res->failureCount == 0);
     CHECK_FALSE(hasManifestIdentity(ml, "song.flac"));
+  }
+
+  TEST_CASE("AudioIdentityIndexer - write admission skips a file changed after the hash workers joined",
+            "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const root = temp.path() / "music";
+    std::filesystem::create_directories(root);
+    copyFixture(root, "a.flac");
+    copyFixture(root, "b.flac");
+    std::filesystem::permissions(
+      root / "a.flac", std::filesystem::perms::owner_write, std::filesystem::perm_options::add);
+    auto ml = library::test::makeTestMusicLibrary(root, temp.path() / "db");
+    importWithPolicy(ml, AudioIdentityPolicy::DeferNew, 2);
+
+    auto executor = InlineExecutor{};
+    auto runtime = async::Runtime{executor, 2};
+    auto indexer = AudioIdentityIndexer{runtime, ml};
+    auto commit = [&](AudioIdentityIndexer::RevalidateBatch revalidate)
+    {
+      // Both hashes are complete; only the file, not its manifest row, changes before grant.
+      std::filesystem::resize_file(root / "a.flac", 1);
+      return commitOfflineBatchAsync(&ml, nullptr, std::move(revalidate));
+    };
+    auto res = runtime.spawn(indexer.indexPendingAsync(std::move(commit))).get();
+    REQUIRE(res);
+    CHECK(res->completedCount == 1);
+    CHECK(res->skippedCount == 1);
+    CHECK(res->failureCount == 0);
+    CHECK_FALSE(hasManifestIdentity(ml, "a.flac"));
+    CHECK(hasManifestIdentity(ml, "b.flac"));
   }
 
   TEST_CASE("AudioIdentityIndexer - leaves existing identity untouched")

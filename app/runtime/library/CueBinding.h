@@ -11,8 +11,10 @@
 #include <ao/media/cue/Sheet.h>
 #include <ao/rt/library/ScanPlan.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <iosfwd>
 #include <optional>
 #include <span>
 #include <string>
@@ -45,6 +47,9 @@ namespace ao::rt
     std::string cueDetail{};
   };
 
+  // The binary stream starts at the beginning of the sheet. sizeHint only reserves
+  // space; a read at the byte limit must confirm the extent on the same stream.
+  Result<std::string> readExternalCueBytes(std::istream& stream, std::size_t sizeHint);
   bool isCueSheet(std::filesystem::path const& path);
   // Resolves every candidate under root before reading. Rejected candidates
   // remain in the snapshot so same-name precedence cannot fall back silently.
