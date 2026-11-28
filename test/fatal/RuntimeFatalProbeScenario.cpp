@@ -54,6 +54,8 @@
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/rt/projection/TrackListProjection.h>
+#include <ao/rt/resource/ResourceByteMemoryCache.h>
+#include <ao/rt/resource/ResourceBytes.h>
 #include <ao/rt/source/TrackSourceLease.h>
 #include <ao/utility/Path.h>
 #include <ao/utility/ScopedRegistration.h>
@@ -78,6 +80,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -87,6 +90,7 @@
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace ao::rt::test
 {
@@ -873,6 +877,50 @@ namespace ao::rt::test
       return 3;
     }
 
+    using ResourceProbeReadResult = Result<std::optional<std::vector<std::byte>>>;
+
+    [[noreturn]] ResourceProbeReadResult failResourceReadAllocation()
+    {
+      throw std::bad_alloc{};
+    }
+
+    async::Task<ResourceProbeReadResult> failResourceReadAllocationAsync()
+    {
+      co_return failResourceReadAllocation();
+    }
+
+    std::int32_t runResourceReaderAllocationFailure(bool const onInvoke)
+    {
+      auto executor = async::LoopExecutor{};
+      auto runtime = async::Runtime{executor, 1};
+      auto cache = ResourceByteMemoryCache{
+        runtime,
+        [onInvoke](ResourceId, std::stop_token)
+        {
+          if (onInvoke)
+          {
+            std::ignore = failResourceReadAllocation();
+          }
+
+          return failResourceReadAllocationAsync();
+        },
+      };
+      auto const waiter = cache.request(ResourceId{1},
+                                        [](ResourceBytes)
+                                        {
+                                          std::fputs("probe-resource-waiter-delivered\n", stderr);
+                                          std::fflush(stderr);
+                                        });
+
+      if (waiter)
+      {
+        // Drive callback delivery so an incorrect empty-result fallback is observable.
+        std::ignore = executor.tryRunOneTurnUntil(std::chrono::steady_clock::now() + std::chrono::seconds{5});
+      }
+
+      return 3;
+    }
+
     std::int32_t runShutdownException()
     {
       auto executor = async::LoopExecutor{};
@@ -1493,6 +1541,16 @@ namespace ao::rt::test
     if (name == "runtime-lifetime-exception")
     {
       return runLifetimeException();
+    }
+
+    if (name == "resource-byte-reader-invoke-allocation-failure")
+    {
+      return runResourceReaderAllocationFailure(true);
+    }
+
+    if (name == "resource-byte-reader-await-allocation-failure")
+    {
+      return runResourceReaderAllocationFailure(false);
     }
 
     if (name == "runtime-shutdown-exception")

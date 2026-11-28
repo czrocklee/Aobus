@@ -84,9 +84,15 @@ When runtime composes a lower operation, it follows the enclosing operation's de
 
 1. A normal miss remains a value only when the public operation defines that miss as ordinary flow.
 2. An operation with a `Result` channel propagates every recoverable lower error unless it explicitly and losslessly reclassifies one code.
-3. An operation without a recoverable channel may collapse only its documented normal miss; every unexpected lower failure remains an invariant fault and preserves diagnostic origin.
+3. An operation without a recoverable channel may collapse only its documented normal miss; unexpected lower failures remain fatal and preserve their diagnostic origin except at the optional artwork boundary below.
 4. A transactional mutation either commits its complete effective change or reports/raises its declared failure; it never reports success after silently committing a successful subset.
 5. A root library write body returns `Result<T>` through its transaction owner; any error terminalizes that root before it crosses the boundary, while an unrelated exception is rethrown only after the same rollback.
+
+The [interactive encoded-artwork byte cache](../resource/cover-art-delivery.md#failure-and-cancellation)
+may degrade to uncached empty bytes when obtaining optional artwork fails.
+Only invocation of the byte reader and execution of its returned task receive this fallback.
+Reader exceptions produce one warning per failed flight, except that cancellation and `std::bad_alloc` propagate.
+AO invariant failures still abort; this exception to the rule does not cover cache mutation, the cache's executor hop, observer callbacks, or the direct export reader.
 
 ## Failure and cancellation
 

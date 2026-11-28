@@ -35,6 +35,10 @@ namespace ao::rt
    * callback executor. A miss invokes the supplied reader; equal ids share one
    * in-flight read, while each callback interest remains independently
    * cancellable. Successful payloads are retained under entry and byte budgets.
+   * A missing payload or reader error delivers uncached empty bytes and permits
+   * retry. Ordinary reader exceptions do the same and log one warning per flight.
+   * Reader cancellation delivers nothing and leaves the flight for teardown.
+   * std::bad_alloc reaches the runtime's fatal boundary without delivery.
    *
    * A cached id invokes its ready callback synchronously inside request() and
    * returns an empty Request. Callers must establish replacement or generation

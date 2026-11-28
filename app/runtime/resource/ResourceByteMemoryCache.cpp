@@ -5,15 +5,20 @@
 
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
+#include <ao/async/OperationCancelled.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
+#include <ao/rt/Log.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <new>
 #include <optional>
 #include <stop_token>
 #include <utility>
@@ -21,6 +26,35 @@
 
 namespace ao::rt
 {
+  namespace
+  {
+    void reportReaderFailure(ResourceId const resourceId, std::exception_ptr const& failure)
+    {
+      try
+      {
+        async::rethrowException(failure);
+      }
+      catch (async::OperationCancelled const&)
+      {
+        throw;
+      }
+      catch (std::bad_alloc const&)
+      {
+        throw;
+      }
+      catch (std::exception const& error)
+      {
+        AO_AUDITED_CATCH(DiagnosticFallback);
+        APP_LOG_WARN("Resource byte reader failed for resource {}: {}", resourceId.raw(), error.what());
+      }
+      catch (...)
+      {
+        AO_AUDITED_CATCH(DiagnosticFallback);
+        APP_LOG_WARN("Resource byte reader failed for resource {}: unknown exception", resourceId.raw());
+      }
+    }
+  } // namespace
+
   ResourceByteMemoryCache::ResourceByteMemoryCache(async::Runtime& runtime,
                                                    ReadBytes readBytes,
                                                    std::size_t const maximumEntries,
@@ -98,14 +132,24 @@ namespace ao::rt
                                                           Requests::FlightToken token,
                                                           std::stop_token const stopToken)
   {
-    auto bytes = std::vector<std::byte>{};
-    auto bytesRes = co_await std::invoke(*readBytesPtr, resourceId, stopToken);
+    auto bytesRes = Result<std::optional<std::vector<std::byte>>>{};
+    auto readerFailure = std::exception_ptr{};
 
-    if (bytesRes && *bytesRes)
+    try
     {
-      bytes = std::move(**bytesRes);
+      bytesRes = co_await std::invoke(*readBytesPtr, resourceId, stopToken);
+    }
+    catch (...)
+    {
+      readerFailure = std::current_exception();
     }
 
+    if (readerFailure)
+    {
+      reportReaderFailure(resourceId, readerFailure);
+    }
+
+    auto bytes = bytesRes && *bytesRes ? std::move(**bytesRes) : std::vector<std::byte>{};
     co_await asyncRuntime->resumeOnCallbackExecutorAsync(stopToken);
     cache->complete(resourceId, token, std::move(bytes));
   }

@@ -235,7 +235,9 @@ Deleting the cache directory changes no library fact, and can change only what i
 
 GTK decode catches `Glib::Error` and publishes an empty result.
 WinUI native decode catches `hresult_error`, logs the adapter diagnostic, and retains the empty valid-resource state.
-An unexpected non-cancellation failure in GTK, runtime resource-byte, or MPRIS shared loading is reported once, completes the flight with the owner's empty result, and leaves the key eligible for retry.
+The GTK and MPRIS shared-loading contract calls for reporting unexpected non-cancellation failures once, completing the flight with the owner's empty result, and allowing retry.
+**Known limitation:** GTK decode and MPRIS URL creation recover only from `Glib::Error`; other unexpected exceptions from those workflows reach the runtime's fatal boundary instead of permitting retry.
+
 GTK image-loader, MPRIS cache, and runtime byte-cache destruction cancel their lifetime scopes before clearing shared request flights.
 The runtime byte cache also clears retained bytes before releasing its share of the reader callable; it borrows the callback runtime.
 TUI destruction cancels its settle and transform tasks and its byte interest.
@@ -245,7 +247,11 @@ Lifetime cancellation may skip flight completion because the owner clears the co
 A completion token names the exact flight that started the work, so a late completion after clear cannot retire or notify a same-key replacement flight.
 Resource or now-playing replacement rejects stale completion through the current request interest, task, or callback-scope identity.
 
-Unexpected async delivery exceptions go to the runtime diagnostic boundary.
+The runtime byte cache completes the flight with uncached empty bytes on reader absence or a returned error, so the same key can be retried.
+It does the same after issuing one warning per flight for an exception from invoking or awaiting the reader, regardless of the number of waiters.
+Cancellation, including Boost.Asio `operation_aborted`, leaves the flight for teardown without notifying waiters or issuing that warning.
+`std::bad_alloc` reaches the runtime's fatal boundary without issuing the warning or notifying waiters.
+The reader's recovery does not cover the callback-executor hop, cache mutation, or waiter callbacks. On an asynchronous miss, if a waiter throws, the coalescer continues notifying the other active waiters and then rethrows the first exception. The runtime task boundary consumes cancellation and treats any other escape as fatal. On a cache hit, the callback runs synchronously and any exception it throws propagates to the requesting caller.
 Decode or file-export failure degrades to no image/URL and logs where the adapter owns diagnostics.
 
 ### Interactive limits

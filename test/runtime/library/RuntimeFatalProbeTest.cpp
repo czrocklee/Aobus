@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <new>
 #include <string>
 #include <string_view>
 
@@ -67,6 +68,13 @@ namespace ao::rt::test
       return result;
     }
 
+    void requireFatalResourceReaderAllocationFailure(std::string_view scenario)
+    {
+      auto const result = requireFatalScenario(scenario);
+      CHECK(result.standardError.contains("resource byte cache read: " + std::string{std::bad_alloc{}.what()}));
+      CHECK_FALSE(result.standardError.contains("probe-resource-waiter-delivered"));
+    }
+
     void requireCleanScenario(std::string_view scenario)
     {
       INFO("probe: " << scenario);
@@ -82,9 +90,9 @@ namespace ao::rt::test
     // Each registered scenario runs from its own case below, so a new registry
     // entry needs a matching case and an updated count here.
 #ifdef _WIN32
-    constexpr std::size_t kFatalScenarioCount = 44;
+    constexpr std::size_t kFatalScenarioCount = 46;
 #else
-    constexpr std::size_t kFatalScenarioCount = 42;
+    constexpr std::size_t kFatalScenarioCount = 44;
 #endif
     CHECK(runtimeFatalProbeExpectations().size() == kFatalScenarioCount);
     CHECK(runtimeCleanProbeScenarios().size() == 2);
@@ -174,6 +182,16 @@ namespace ao::rt::test
   TEST_CASE("Runtime fatal roots - lifetime task exceptions retire the scope before abort", "[concurrency]")
   {
     requireFatalScenario("runtime-lifetime-exception");
+  }
+
+  TEST_CASE("Runtime fatal roots - resource reader allocation failure during invocation aborts without delivery")
+  {
+    requireFatalResourceReaderAllocationFailure("resource-byte-reader-invoke-allocation-failure");
+  }
+
+  TEST_CASE("Runtime fatal roots - resource reader allocation failure during await aborts without delivery")
+  {
+    requireFatalResourceReaderAllocationFailure("resource-byte-reader-await-allocation-failure");
   }
 
   TEST_CASE("Runtime fatal roots - shutdown does not hide task exceptions", "[concurrency]")
