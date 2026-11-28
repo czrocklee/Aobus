@@ -13,7 +13,9 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -379,6 +381,28 @@ namespace ao::uimodel::test
       auto const v = LayoutValue{std::string{"99px"}};
       CHECK(v.asInt(7) == 7);
     }
+  }
+
+  TEST_CASE("LayoutValue - integer coercion truncates finite doubles and falls back outside int64 range")
+  {
+    constexpr double kLimit = 0x1p63;
+    constexpr std::int64_t kFallback = 73;
+    constexpr auto kMin = std::numeric_limits<std::int64_t>::min();
+    constexpr auto kMax = std::numeric_limits<std::int64_t>::max();
+    constexpr auto kInfinity = std::numeric_limits<double>::infinity();
+
+    CHECK(LayoutValue{4.75}.asInt(kFallback) == 4);
+    CHECK(LayoutValue{-4.75}.asInt(kFallback) == -4);
+    CHECK(LayoutValue{kMax}.asInt(kFallback) == kMax);
+    CHECK(LayoutValue{-kLimit}.asInt(kFallback) == kMin);
+    CHECK(LayoutValue{std::nextafter(-kLimit, 0.0)}.asInt(kFallback) == kMin + 1024);
+    CHECK(LayoutValue{std::nextafter(kLimit, 0.0)}.asInt(kFallback) == kMax - 1023);
+    CHECK(LayoutValue{kLimit}.asInt(kFallback) == kFallback);
+    CHECK(LayoutValue{std::nextafter(kLimit, kInfinity)}.asInt(kFallback) == kFallback);
+    CHECK(LayoutValue{std::nextafter(-kLimit, -kInfinity)}.asInt(kFallback) == kFallback);
+    CHECK(LayoutValue{kInfinity}.asInt(kFallback) == kFallback);
+    CHECK(LayoutValue{-kInfinity}.asInt(kFallback) == kFallback);
+    CHECK(LayoutValue{std::numeric_limits<double>::quiet_NaN()}.asInt(kFallback) == kFallback);
   }
 
   TEST_CASE("LayoutValue - boolean coercion handles text and integer alternatives")

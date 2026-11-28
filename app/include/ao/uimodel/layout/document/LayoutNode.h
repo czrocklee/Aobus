@@ -47,6 +47,7 @@ namespace ao::uimodel
     }
 
     std::string asString(std::string const& defaultValue = "") const;
+    /// Truncates a stored double toward zero; nonfinite or out-of-range doubles return the fallback.
     std::int64_t asInt(std::int64_t defaultValue = 0) const;
     bool asBool(bool defaultValue = false) const;
     bool isNumber() const;

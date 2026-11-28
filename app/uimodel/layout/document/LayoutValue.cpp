@@ -45,6 +45,17 @@ namespace ao::uimodel
 
           if constexpr (std::is_arithmetic_v<T>)
           {
+            if constexpr (std::is_same_v<T, double> && std::is_same_v<Number, std::int64_t>)
+            {
+              // INT64_MAX rounds to 2^63 as a double; the upper bound is exclusive.
+              constexpr double kInt64Limit = 0x1p63;
+
+              if (!(val >= -kInt64Limit && val < kInt64Limit))
+              {
+                return defaultValue;
+              }
+            }
+
             return static_cast<Number>(val);
           }
           else if constexpr (std::is_same_v<T, std::string>)

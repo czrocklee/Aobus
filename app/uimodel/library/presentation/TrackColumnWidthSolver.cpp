@@ -43,6 +43,13 @@ namespace ao::uimodel
 
     std::int32_t normalizedMinimumWidth(TrackColumnSolveSpec const& spec)
     {
+      if (spec.minimumWidth <= 0 && spec.fixedWidth > 0 &&
+          trackColumnDefaults(spec.field).sizing == TrackColumnSizing::Flexible)
+      {
+        // Zero would drop the fixed override when converting widths back into specs.
+        return 1;
+      }
+
       return std::max(0, spec.minimumWidth);
     }
 
@@ -94,8 +101,9 @@ namespace ao::uimodel
         maximumWeight = std::max(maximumWeight, weight);
       }
 
+      // Division can round the product limit up, so equality also needs scaling.
       auto const directAllocationIsSafe =
-        std::isfinite(totalWeight) && maximumWeight <= std::numeric_limits<double>::max() / amount;
+        std::isfinite(totalWeight) && maximumWeight < std::numeric_limits<double>::max() / amount;
       double scaledTotalWeight = 0.0;
 
       if (!directAllocationIsSafe)
@@ -143,22 +151,68 @@ namespace ao::uimodel
       return shares;
     }
 
-    void growColumns(std::vector<std::int32_t>& widths,
-                     std::span<std::size_t const> indices,
-                     std::int32_t amount,
-                     std::span<TrackColumnSolveSpec const> specs)
+    std::int32_t growColumns(std::vector<std::int32_t>& widths,
+                             std::span<std::size_t const> indices,
+                             std::int32_t remaining,
+                             std::span<TrackColumnSolveSpec const> specs)
     {
-      if (amount <= 0 || indices.empty())
+      if (remaining <= 0 || indices.empty())
       {
-        return;
+        return remaining;
       }
 
-      auto const shares = allocateByWeight(indices, amount, specs);
-
-      for (std::size_t index = 0; index < indices.size(); ++index)
+      constexpr std::int32_t kMaximumWidth = std::numeric_limits<std::int32_t>::max();
+      auto active = std::vector<std::size_t>{};
+      auto const isFull = [&](std::size_t const index) { return widths[index] == kMaximumWidth; };
+      auto const removeFullColumns = [&]
       {
-        widths[indices[index]] += shares[index];
+        // Borrow the original indices until some recipient actually saturates.
+        if (active.empty())
+        {
+          active.assign(indices.begin(), indices.end());
+        }
+
+        std::erase_if(active, isFull);
+        indices = active;
+      };
+
+      if (std::ranges::any_of(indices, isFull))
+      {
+        removeFullColumns();
       }
+
+      while (remaining > 0 && !indices.empty())
+      {
+        auto const shares = allocateByWeight(indices, remaining, specs);
+        bool clamped = false;
+
+        for (std::size_t shareIndex = 0; shareIndex < indices.size(); ++shareIndex)
+        {
+          auto const index = indices[shareIndex];
+
+          if (auto const capacity = kMaximumWidth - widths[index]; shares[shareIndex] > capacity)
+          {
+            widths[index] = kMaximumWidth;
+            remaining -= capacity;
+            clamped = true;
+          }
+        }
+
+        if (!clamped)
+        {
+          for (std::size_t shareIndex = 0; shareIndex < indices.size(); ++shareIndex)
+          {
+            widths[indices[shareIndex]] += shares[shareIndex];
+          }
+
+          return 0;
+        }
+
+        // Reapportion the remaining width by weight among the recipients that still have room.
+        removeFullColumns();
+      }
+
+      return remaining;
     }
 
     std::int32_t shrinkColumns(std::vector<std::int32_t>& widths,
@@ -215,7 +269,7 @@ namespace ao::uimodel
 
       for (auto index = begin; index < end; ++index)
       {
-        if (trackColumnDefaults(specs[index].field).sizing == TrackColumnSizing::Flexible)
+        if (!hasFixedWidth(specs[index]))
         {
           indices.push_back(index);
         }
@@ -439,11 +493,10 @@ namespace ao::uimodel
 
     auto const resizedIndex = static_cast<std::size_t>(std::distance(specs.begin(), resizedIt));
     auto widths = solveTrackColumnWidths(specs, viewportWidth);
-    auto const resizedIsFlexible = trackColumnDefaults(specs[resizedIndex].field).sizing == TrackColumnSizing::Flexible;
-    auto const minTarget = normalizedMinimumWidth(specs[resizedIndex]);
+    auto const minTarget = normalizedMinimumWidth(*resizedIt);
     auto clampedTarget = std::max(targetWidth, minTarget);
 
-    if (resizedIsFlexible)
+    if (!hasFixedWidth(*resizedIt))
     {
       std::int64_t otherFixedWidth = 0;
       std::int64_t otherFlexibleMinWidth = 0;
@@ -486,14 +539,8 @@ namespace ao::uimodel
     }
     else if (delta < 0)
     {
-      if (auto const growth = -delta; !rightFlex.empty())
-      {
-        growColumns(widths, rightFlex, growth, specs);
-      }
-      else
-      {
-        growColumns(widths, leftFlex, growth, specs);
-      }
+      auto const remainingGrowth = growColumns(widths, rightFlex, -delta, specs);
+      std::ignore = growColumns(widths, leftFlex, remainingGrowth, specs);
     }
 
     return specsFromWidths(specs, widths);
