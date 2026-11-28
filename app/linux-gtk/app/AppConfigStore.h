@@ -32,13 +32,7 @@ namespace ao::gtk
   public:
     explicit AppConfigStore(std::filesystem::path const& configPath);
 
-    /**
-     * @brief A store for a session with no configuration directory to own.
-     *
-     * Everything reads as unset and every write keeps nothing, so the window
-     * opens on defaults and forgets them on exit. See
-     * `rt::ConfigStore::NoLocation` for why writes still report success.
-     */
+    /// Starts empty. Successful saves remain readable through this instance but never reach disk.
     explicit AppConfigStore(rt::ConfigStore::NoLocation /*noLocation*/);
     ~AppConfigStore();
 

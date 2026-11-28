@@ -1616,6 +1616,8 @@ namespace ao::rt
       return;
     }
 
+    // Transport canceled the start worker without completing it; retire its cursor here.
+    impl->optPendingViewStart.reset();
     impl->sessionPtr = std::move(sessionPtr);
     impl->optLastRestorableSnapshot.reset();
     impl->shuffleMode = restoredShuffleMode;

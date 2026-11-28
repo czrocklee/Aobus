@@ -78,27 +78,19 @@ namespace ao::rt
                          OpenMode mode = OpenMode::ReadWrite,
                          std::optional<std::size_t> optMaxFileBytes = std::nullopt);
 
-    /// Names the constructor below; see it for what a located-nowhere store does.
     struct NoLocation final
     {};
 
     /**
-     * @brief A store for a session that has nowhere to keep anything.
+     * @brief An in-memory store for a session without a usable backing path.
      *
-     * A frontend reaches this when the platform names no home or profile
-     * location at all. Every group reads as absent and every write succeeds
-     * having stored nothing, so the session runs on defaults and forgets them
-     * on exit rather than failing to start or writing into whatever directory
-     * it happened to be launched from.
-     *
-     * Writes report success deliberately: the session never promised to keep
-     * anything, so a caller reporting a save failure at every checkpoint would
-     * be describing a fault that is not one. Whoever builds this says so once,
-     * at the composition root where the reason is still known.
+     * The store starts empty and uses the same schemas as a file-backed store.
+     * Successful saves are visible to subsequent reads of this instance only;
+     * the store never reads or writes a file.
      */
     explicit ConfigStore(NoLocation /*noLocation*/);
 
-    /// Whether this store has somewhere to read from and write to.
+    /// Whether this store has a backing file path.
     bool hasLocation() const noexcept { return _hasLocation; }
 
     /// Whether a protected load or save has found @p group written by a newer version.

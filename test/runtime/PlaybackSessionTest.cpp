@@ -842,6 +842,36 @@ namespace ao::rt::test
     CHECK(*decodedRes == state);
   }
 
+  TEST_CASE("PlaybackSessionYamlSchema - out-of-range wire values cannot alias sort or playback settings")
+  {
+    auto const state = PlaybackSessionState{
+      .sourceListId = kAllTracksListId,
+      .sortBy = {{.field = TrackSortField::Title}},
+      .currentTrackId = TrackId{1},
+      .currentTrackUri = "first.flac",
+    };
+
+    auto const schema = PlaybackSessionYamlSchema{};
+
+    for (auto const key : std::to_array<std::string_view>({"field", "ascending", "shuffleMode", "repeatMode"}))
+    {
+      for (std::string_view const value : {"256", "-256"})
+      {
+        CAPTURE(key, value);
+        auto tree = ryml::Tree{yaml::callbacks()};
+        auto root = tree.rootref();
+        REQUIRE(schema.serialize(root, state));
+        REQUIRE(schema.deserialize(root, {}));
+        auto parent = key == "field" || key == "ascending" ? root["sortBy"][0] : root;
+        yaml::setValue(parent[yaml::toCsubstr(key)], value);
+
+        auto const res = schema.deserialize(root, {});
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == (key == "ascending" ? Error::Code::FormatRejected : Error::Code::CorruptData));
+      }
+    }
+  }
+
   TEST_CASE("PlaybackSessionYamlSchema - rejects future and unknown YAML structure")
   {
     SECTION("Version zero is rejected before interpreting its payload")
@@ -2783,6 +2813,61 @@ namespace ao::rt::test
              volumeAfter.hardwareAssisted != volumeBefore.hardwareAssisted));
     REQUIRE(runtime.savePlaybackSession());
     CHECK_FALSE(*runtime.workspaceConfigStore().contains(kPlaybackSessionConfigGroup));
+  }
+
+  TEST_CASE("PlaybackSession - only a committed restore retires an admitted start", "[concurrency]")
+  {
+    auto arm = PropertyFailArm{};
+    auto tempDir = ao::test::TempDir{};
+    auto* executor = static_cast<QueuedExecutor*>(nullptr);
+    auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
+    auto& runtime = ownerPtr->runtime();
+    runtime.addAudioProvider(std::make_unique<PropertyFailProvider>(arm));
+    auto const pending = addPlayableTrack(*ownerPtr, *executor, "Pending");
+    auto const saved = addPlayableTrack(*ownerPtr, *executor, "Saved");
+    auto const viewId = createView(runtime);
+    storeSavedSession(runtime,
+                      runtime.workspaceConfigStore(),
+                      PlaybackSessionState{.sourceListId = kAllTracksListId, .currentTrackId = saved, .volume = 0.75F});
+    auto policyPtr =
+      std::shared_ptr<TextOrderingPolicy const>{ao::test::requireValue(i18n::createIcuTextOrderingPolicy("de"))};
+    auto const capturedPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{policyPtr};
+    runtime.views().setTextOrderingPolicy(std::move(policyPtr));
+    REQUIRE(executor->tryDrainUntil([&] { return runtime.playback().snapshot().transport.ready; }));
+
+    executor->drain();
+    REQUIRE(runtime.playback().commands().startFromView(viewId, pending));
+    REQUIRE(executor->tryWaitUntilQueued());
+    // Leave the start task queued. Only its detached projection keeps the old policy.
+    runtime.views().setTextOrderingPolicy(nullptr);
+    REQUIRE_FALSE(capturedPolicyPtr.expired());
+    REQUIRE(runtime.playback().snapshot().succession.currentTrackId == kInvalidTrackId);
+
+    SECTION("installed restore releases the unadopted projection")
+    {
+      auto const res = runtime.restorePlaybackSession();
+      REQUIRE(res);
+      REQUIRE(res->restored);
+      CHECK(capturedPolicyPtr.expired());
+      executor->drain();
+      auto const snapshot = runtime.playback().snapshot();
+      CHECK(snapshot.succession.currentTrackId == saved);
+      CHECK(snapshot.transport.nowPlaying.trackId == saved);
+      CHECK(snapshot.transport.transport == audio::Transport::Idle);
+    }
+
+    SECTION("failed transport restore leaves the pending start eligible")
+    {
+      arm.arm(audio::PropertyId::Volume);
+      auto const res = runtime.restorePlaybackSession();
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::IoError);
+      CHECK_FALSE(capturedPolicyPtr.expired());
+      arm = {};
+      REQUIRE(
+        executor->tryDrainUntil([&] { return runtime.playback().snapshot().succession.currentTrackId == pending; }));
+      CHECK(runtime.playback().snapshot().transport.nowPlaying.trackId == pending);
+    }
   }
 
   TEST_CASE("PlaybackSession - restore preparation failure preserves live state")
