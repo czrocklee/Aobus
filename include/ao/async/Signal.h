@@ -10,8 +10,8 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <deque>
 #include <exception>
+#include <list>
 #include <memory>
 #include <source_location>
 #include <thread>
@@ -50,6 +50,8 @@ namespace ao::async
 
     Subscription connect(Handler handler);
     void emit(Args... args) noexcept;
+    // Emit, then disconnect all handlers, even if a callback destroyed the signal.
+    void emitAndDisconnect(Args... args) noexcept;
     void post(Executor& executor, std::decay_t<Args>... args);
     bool hasConnectedHandlers() const;
     void disconnectAll();
@@ -88,19 +90,30 @@ namespace ao::async
           return;
         }
 
-        // Index loop over a snapshotted size: a handler may connect new
-        // handlers while we emit. Unsubscribe only tombstones slots during
-        // emission so the active callable stays alive until the outermost emit
-        // returns.
+        // New connections append stable nodes beyond this emission's count.
+        // Disconnection tombstones nodes until the outermost emit returns.
         auto const guard = EmitGuard{*this};
-        auto const count = _handlers.size();
+        auto it = _handlers.begin();
 
-        for (std::size_t index = 0; index < count && _active; ++index)
+        for (auto remaining = _handlers.size(); remaining != 0 && _active; --remaining, ++it)
         {
-          if (auto& slot = _handlers[index]; slot.connected && slot.handler)
+          if (auto& slot = *it; slot.connected && slot.handler)
           {
             slot.handler(args...);
           }
+        }
+      }
+
+      // Borrow the caller's arguments so even the first delivery copy is inside the boundary.
+      void emitSynchronous(Args&... args) noexcept
+      {
+        try
+        {
+          emit(args...);
+        }
+        catch (...)
+        {
+          AO_FATAL_EXCEPTION(std::current_exception(), "signal observer");
         }
       }
 
@@ -184,22 +197,37 @@ namespace ao::async
 
       void compactIfIdle()
       {
-        if (_emitDepth == 0 && _needsCompact)
+        if (_emitDepth != 0 || _releasingHandlers)
         {
-          compactDisconnected();
+          return;
+        }
+
+        while (std::exchange(_needsCompact, false))
+        {
+          for (auto it = _handlers.begin(); it != _handlers.end();)
+          {
+            if (auto const current = it++; !current->connected)
+            {
+              _retired.splice(_retired.end(), _handlers, current);
+            }
+          }
+
+          // A capture destructor may disconnect another handler, emit, or
+          // destroy the signal. Release it outside the live registry and drain
+          // any new tombstones on the next pass instead of recursively.
+          _releasingHandlers = true;
+          _retired.clear();
+          _releasingHandlers = false;
         }
       }
 
-      void compactDisconnected()
-      {
-        std::erase_if(_handlers, [](Slot const& slot) { return !slot.connected; });
-        _needsCompact = false;
-      }
-
-      std::deque<Slot> _handlers;
+      std::list<Slot> _handlers;
+      // Construct both sentinels up front: disconnecting from a destructor must not allocate.
+      std::list<Slot> _retired;
       std::size_t _nextId = 1;
       std::size_t _emitDepth = 0;
       bool _needsCompact = false;
+      bool _releasingHandlers = false;
       bool _active = true;
       std::thread::id _ownerThread{std::this_thread::get_id()};
     };
@@ -244,15 +272,15 @@ namespace ao::async
   void Signal<Args...>::emit(Args... args) noexcept
   {
     auto const statePtr = _statePtr;
+    statePtr->emitSynchronous(args...);
+  }
 
-    try
-    {
-      statePtr->emit(args...);
-    }
-    catch (...)
-    {
-      AO_FATAL_EXCEPTION(std::current_exception(), "signal observer");
-    }
+  template<typename... Args>
+  void Signal<Args...>::emitAndDisconnect(Args... args) noexcept
+  {
+    auto const statePtr = _statePtr;
+    statePtr->emitSynchronous(args...);
+    statePtr->disconnectAll();
   }
 
   template<typename... Args>
@@ -285,6 +313,7 @@ namespace ao::async
   template<typename... Args>
   void Signal<Args...>::disconnectAll()
   {
-    _statePtr->disconnectAll();
+    auto const statePtr = _statePtr;
+    statePtr->disconnectAll();
   }
 } // namespace ao::async

@@ -82,9 +82,9 @@ namespace ao::rt::test
     // Each registered scenario runs from its own case below, so a new registry
     // entry needs a matching case and an updated count here.
 #ifdef _WIN32
-    constexpr std::size_t kFatalScenarioCount = 42;
+    constexpr std::size_t kFatalScenarioCount = 44;
 #else
-    constexpr std::size_t kFatalScenarioCount = 40;
+    constexpr std::size_t kFatalScenarioCount = 42;
 #endif
     CHECK(runtimeFatalProbeExpectations().size() == kFatalScenarioCount);
     CHECK(runtimeCleanProbeScenarios().size() == 2);
@@ -289,6 +289,16 @@ namespace ao::rt::test
   TEST_CASE("Runtime fatal roots - signal observer exceptions abort")
   {
     requireFatalScenario("signal-observer-exception");
+  }
+
+  TEST_CASE("Runtime fatal roots - signal delivery diagnoses a payload copy exception")
+  {
+    requireFatalScenario("signal-emit-payload-copy-exception");
+  }
+
+  TEST_CASE("Runtime fatal roots - terminal signal delivery diagnoses a payload copy exception")
+  {
+    requireFatalScenario("signal-terminal-payload-copy-exception");
   }
 
   TEST_CASE("Runtime fatal roots - task future completion requires a result")

@@ -14,6 +14,7 @@
 #include <expected>
 #include <functional>
 #include <limits>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <variant>
@@ -48,21 +49,23 @@ namespace ao::rt::delta
     }
 
     template<typename Range>
-    void appendCoalesced(std::vector<RegularTrackEdit>& edits, Range range)
+    void appendCoalesced(std::vector<RegularTrackEdit>& edits,
+                         std::size_t const start,
+                         std::span<TrackId const> trackIds)
     {
-      if (range.trackIds.empty())
+      if (trackIds.empty())
       {
         return;
       }
 
       if (auto* const previous = edits.empty() ? nullptr : std::get_if<Range>(&edits.back());
-          previous != nullptr && previous->start + previous->trackIds.size() == range.start)
+          previous != nullptr && previous->start + previous->trackIds.size() == start)
       {
-        previous->trackIds.append_range(range.trackIds);
+        previous->trackIds.append_range(trackIds);
         return;
       }
 
-      edits.push_back(std::move(range));
+      edits.emplace_back(Range{.start = start, .trackIds = {trackIds.begin(), trackIds.end()}});
     }
 
     using TrackIdSet = boost::unordered_flat_set<TrackId, std::hash<TrackId>>;
@@ -163,7 +166,7 @@ namespace ao::rt::delta
     {
       case RangeEditKind::Remove:
       {
-        if (start >= _previousRemoveStart || start > _size || count > _size - start)
+        if (start >= _previousRemoveStart || count > _previousRemoveStart - start)
         {
           return false;
         }
@@ -243,7 +246,7 @@ namespace ao::rt::delta
       {
         auto const index = removal->start + offset;
 
-        if (initial[index] != removal->trackIds[offset] || removed[index])
+        if (initial[index] != removal->trackIds[offset])
         {
           return std::unexpected{makeError(Error::Code::InvalidInput, "Track removal identity mismatch")};
         }
@@ -387,31 +390,44 @@ namespace ao::rt::delta
 
   void Coalescer::appendRemove(std::size_t start, std::span<TrackId const> trackIds)
   {
-    auto range = RemoveRange{.start = start, .trackIds = {trackIds.begin(), trackIds.end()}};
-
-    if (auto* const previous = _script.edits.empty() ? nullptr : std::get_if<RemoveRange>(&_script.edits.back());
-        previous != nullptr && start + range.trackIds.size() == previous->start)
+    if (trackIds.empty())
     {
-      range.trackIds.append_range(previous->trackIds);
-      _script.edits.back() = std::move(range);
       return;
     }
 
-    _script.edits.emplace_back(std::move(range));
+    // Removals arrive right to left. Append in that order and restore each range's
+    // forward payload once in take(), rather than repeatedly prepending to a vector.
+    if (auto* const previous = _script.edits.empty() ? nullptr : std::get_if<RemoveRange>(&_script.edits.back());
+        previous != nullptr && start <= previous->start && previous->start - start == trackIds.size())
+    {
+      previous->trackIds.append_range(trackIds | std::views::reverse);
+      previous->start = start;
+      return;
+    }
+
+    _script.edits.emplace_back(RemoveRange{.start = start, .trackIds = {trackIds.rbegin(), trackIds.rend()}});
   }
 
   void Coalescer::appendInsert(std::size_t start, std::span<TrackId const> trackIds)
   {
-    appendCoalesced(_script.edits, InsertRange{.start = start, .trackIds = {trackIds.begin(), trackIds.end()}});
+    appendCoalesced<InsertRange>(_script.edits, start, trackIds);
   }
 
   void Coalescer::appendUpdate(std::size_t start, std::span<TrackId const> trackIds)
   {
-    appendCoalesced(_script.edits, UpdateRange{.start = start, .trackIds = {trackIds.begin(), trackIds.end()}});
+    appendCoalesced<UpdateRange>(_script.edits, start, trackIds);
   }
 
   RegularTrackEditScript Coalescer::take()
   {
+    for (auto& edit : _script.edits)
+    {
+      if (auto* const removal = std::get_if<RemoveRange>(&edit); removal != nullptr)
+      {
+        std::ranges::reverse(removal->trackIds);
+      }
+    }
+
     return std::exchange(_script, {});
   }
 } // namespace ao::rt::delta

@@ -58,10 +58,10 @@ namespace ao::rt::delta
    * Checks edit coordinates against a running sequence size, one edit at a
    * time, without looking at any payload.
    *
-   * Canonical scripts contain descending removals, then ascending insertions,
-   * then ascending updates. Removal coordinates address the initial sequence;
-   * insertion coordinates address the sequential post-removal result; update
-   * coordinates address the final sequence.
+   * Canonical scripts contain disjoint descending removals, then ascending
+   * insertions, then ascending updates. Removals address the initial sequence,
+   * insertions address the running post-removal sequence, and updates address
+   * the final sequence.
    *
    * Every delta vocabulary in the application -- id-carrying edit scripts,
    * source batches, and row-range projection batches -- shares these rules,
@@ -95,8 +95,9 @@ namespace ao::rt::delta
   Result<std::vector<TrackId>> apply(std::vector<TrackId> initial, RegularTrackEditScript const& script);
 
   /**
-   * Diffs unique-id sequences. A longest common subsequence is retained;
-   * common members outside it are represented as remove+insert moves.
+   * Diffs unique-id sequences. A longest common subsequence excluding
+   * preferredMovedIds is retained; common members outside it are represented
+   * as remove+insert moves.
    */
   RegularTrackEditScript diff(std::span<TrackId const> from,
                               std::span<TrackId const> to,

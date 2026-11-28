@@ -52,6 +52,10 @@ Moving a subscription transfers that responsibility, and move assignment first d
 `emit(args...)` synchronously visits every still-connected slot that was present when the emission began.
 Mutations made by a handler affect any later eligible turn according to the invariants above.
 
+`emitAndDisconnect(args...)` performs the same synchronous delivery, then disconnects all slots connected at that point, including slots added during delivery.
+A handler may destroy the signal: that stops the traversal, and disconnection finishes against the retained state without accessing the destroyed owner.
+If the signal survives, it can accept new connections after this operation; the publishing service owns any terminal state.
+
 `post(executor, args...)` decays and owns its payload, then uses `Executor::defer` to schedule a later turn.
 The queued callback retains a weak reference to signal state and starts a normal synchronous emission only when that state is still active.
 A supplied executor must run that callback on the signal's construction thread.
@@ -68,8 +72,8 @@ A handler that lets an exception escape therefore enters the AO exception-aware 
 Handlers that call fallible operations contain the failure themselves, where enough context remains to choose a meaningful fallback.
 Contract-fulfilling handlers are visited in connection order; after a handler escapes, the process aborts immediately and no later-handler guarantee applies.
 
-`emit` and the deferred callback installed by `post` catch at their owning
-boundary and invoke `AO_FATAL_EXCEPTION()` with signal context.
+`emit`, `emitAndDisconnect`, and the deferred callback installed by `post` catch at their owning boundary and invoke `AO_FATAL_EXCEPTION()` with signal context.
+This includes exceptions while copying a by-value argument for delivery, but not while constructing arguments before entering the public call.
 Allocation failure while constructing or admitting a posted emission follows the enclosing executor call's exception contract; once accepted, an escaping callback or payload fault is fatal at the deferred emission boundary.
 Calling an owner-affine operation, including subscription disconnection or a posted callback's eventual emission, from another thread violates the primitive contract and enters the AO fatal backend before touching slot state.
 

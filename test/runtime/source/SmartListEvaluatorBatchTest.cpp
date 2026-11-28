@@ -9,6 +9,7 @@
 #include "test/runtime/source/SmartListEvaluatorTestSupport.h"
 #include "test/runtime/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/async/Subscription.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/source/TrackSourceDelta.h>
 #include <ao/rt/source/TrackSourceLease.h>
@@ -16,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <variant>
 #include <vector>
 
 namespace ao::rt::test
@@ -144,6 +146,88 @@ namespace ao::rt::test
     auto const& insert = std::get<delta::InsertRange>(sourceEditScript(batches.front()).edits[1]);
     CHECK(insert.start == 2);
     CHECK(insert.trackIds == std::vector{second});
+  }
+
+  TEST_CASE("SmartListEvaluator - subscribing to a sibling during invalidation immediately replays its terminal state")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const id = libraryFixture.addTrack("First");
+    auto sourcePtr = makeMutableTrackSource({id});
+    auto engine = SmartListEvaluator{libraryFixture.library()};
+    auto first = SmartListSource{TrackSourceLease{sourcePtr}, engine};
+    auto sibling = SmartListSource{TrackSourceLease{sourcePtr}, engine};
+    first.reload();
+    REQUIRE(sibling.size() == 1);
+
+    auto existing = TrackSourceBatchSpy{sibling};
+    auto lateBatches = std::vector<TrackSourceDelta>{};
+    auto lateSubscription = async::Subscription{};
+    bool replayedBeforeExisting = false;
+    auto trigger = first.subscribe(
+      [&](TrackSourceDelta const& batch)
+      {
+        if (std::holds_alternative<SourceInvalidated>(batch))
+        {
+          lateSubscription = sibling.subscribe([&](TrackSourceDelta const& late) { lateBatches.push_back(late); });
+          replayedBeforeExisting = lateBatches.size() == 1 && existing.batches.empty();
+        }
+      });
+
+    TrackSourceAccess::invalidate(*sourcePtr);
+
+    CHECK(replayedBeforeExisting);
+    CHECK_FALSE(lateSubscription);
+    REQUIRE(lateBatches.size() == 1);
+    CHECK(std::holds_alternative<SourceInvalidated>(lateBatches.front()));
+    REQUIRE(existing.batches.size() == 1);
+    CHECK(std::holds_alternative<SourceInvalidated>(existing.batches.front()));
+  }
+
+  TEST_CASE("SmartListEvaluator - nested structural edits advance each observer from its own snapshot")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const first = libraryFixture.addTrack(makeSmartListSpec("First", 2024));
+    auto const second = libraryFixture.addTrack(makeSmartListSpec("Second", 2010));
+    auto sourcePtr = makeMutableTrackSource({first, second});
+    auto engine = SmartListEvaluator{libraryFixture.library()};
+    auto publisher = SmartListSource{TrackSourceLease{sourcePtr}, engine};
+    auto sibling = SmartListSource{TrackSourceLease{sourcePtr}, engine};
+    auto filtered = SmartListSource{TrackSourceLease{sourcePtr}, engine};
+    filtered.setExpression("$year >= 2020");
+    publisher.reload();
+
+    auto earlyBatches = std::vector<TrackSourceDelta>{};
+    auto trigger = publisher.subscribe(
+      [&](TrackSourceDelta const& batch)
+      {
+        earlyBatches.push_back(batch);
+
+        if (earlyBatches.size() == 1)
+        {
+          sourcePtr->remove(second);
+        }
+      });
+    auto later = TrackSourceBatchSpy{publisher};
+    auto pending = TrackSourceBatchSpy{sibling};
+    auto unaffectedByNestedEdit = TrackSourceBatchSpy{filtered};
+
+    sourcePtr->remove(first);
+
+    auto const firstRemoval =
+      delta::RegularTrackEditScript{.edits = {delta::RemoveRange{.start = 0, .trackIds = {first}}}};
+    REQUIRE(earlyBatches.size() == 2);
+    CHECK(sourceEditScript(earlyBatches[0]) == firstRemoval);
+    CHECK(sourceEditScript(earlyBatches[1]) ==
+          delta::RegularTrackEditScript{.edits = {delta::RemoveRange{.start = 0, .trackIds = {second}}}});
+    REQUIRE(later.batches.size() == 1);
+    CHECK(std::holds_alternative<SourceReset>(later.batches.front()));
+    REQUIRE(pending.batches.size() == 1);
+    CHECK(std::holds_alternative<SourceReset>(pending.batches.front()));
+    REQUIRE(unaffectedByNestedEdit.batches.size() == 1);
+    CHECK(sourceEditScript(unaffectedByNestedEdit.batches.front()) == firstRemoval);
+    CHECK(publisher.size() == 0);
+    CHECK(sibling.size() == 0);
+    CHECK(filtered.size() == 0);
   }
 
   TEST_CASE("SmartListEvaluator - update-only batches preserve upstream order across several membership changes")

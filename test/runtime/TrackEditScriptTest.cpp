@@ -132,6 +132,33 @@ namespace ao::rt::delta::test
     }
   }
 
+  TEST_CASE("TrackEditScript - preferred moves determine which tracks are removed and reinserted")
+  {
+    auto const from = std::vector{TrackId{1}, TrackId{2}, TrackId{3}};
+    auto const to = std::vector{TrackId{1}, TrackId{3}, TrackId{2}};
+
+    SECTION("an absent preferred id adds no edit")
+    {
+      auto const expected = RegularTrackEditScript{.edits = {RemoveRange{.start = 1, .trackIds = {TrackId{2}}},
+                                                             InsertRange{.start = 2, .trackIds = {TrackId{2}}}}};
+      CHECK(diff(from, to, {}, std::array{TrackId{2}, TrackId{99}}) == expected);
+    }
+
+    SECTION("preferring the other track changes the script for the same destination")
+    {
+      auto const expected = RegularTrackEditScript{.edits = {RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
+                                                             InsertRange{.start = 1, .trackIds = {TrackId{3}}}}};
+      CHECK(diff(from, to, {}, std::array{TrackId{3}}) == expected);
+    }
+
+    SECTION("preferring every destination id retains no tracks")
+    {
+      auto const expected = RegularTrackEditScript{
+        .edits = {RemoveRange{.start = 0, .trackIds = from}, InsertRange{.start = 0, .trackIds = to}}};
+      CHECK(diff(from, to, {}, to) == expected);
+    }
+  }
+
   TEST_CASE("TrackEditScript - retained updates are coalesced at final coordinates")
   {
     auto const from = std::vector{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}};
@@ -194,15 +221,23 @@ namespace ao::rt::delta::test
     auto coalescer = Coalescer{};
     coalescer.appendRemove(4, std::array{TrackId{5}, TrackId{6}});
     coalescer.appendRemove(2, std::array{TrackId{3}, TrackId{4}});
+    coalescer.appendRemove(0, std::array{TrackId{1}});
     coalescer.appendInsert(1, std::array{TrackId{7}});
     coalescer.appendInsert(2, std::array{TrackId{8}});
-    coalescer.appendUpdate(0, std::array{TrackId{1}, TrackId{7}});
+    coalescer.appendUpdate(0, std::array{TrackId{2}});
+    coalescer.appendUpdate(1, std::array{TrackId{7}});
     auto const script = coalescer.take();
 
+    auto const expected = RegularTrackEditScript{
+      .edits = {RemoveRange{.start = 2, .trackIds = {TrackId{3}, TrackId{4}, TrackId{5}, TrackId{6}}},
+                RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
+                InsertRange{.start = 1, .trackIds = {TrackId{7}, TrackId{8}}},
+                UpdateRange{.start = 0, .trackIds = {TrackId{2}, TrackId{7}}}}};
+    CHECK(script == expected);
     REQUIRE(isValid(script, 6));
     auto const res = apply(std::vector{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}, TrackId{5}, TrackId{6}}, script);
     REQUIRE(res);
-    CHECK(*res == std::vector{TrackId{1}, TrackId{7}, TrackId{8}, TrackId{2}});
+    CHECK(*res == std::vector{TrackId{2}, TrackId{7}, TrackId{8}});
   }
 
   TEST_CASE("RangeEditValidator - enforces stage order and running bounds without payloads")
@@ -224,6 +259,14 @@ namespace ao::rt::delta::test
       auto validator = RangeEditValidator{6};
       REQUIRE(validator.tryAccept(Kind::Remove, 2, 2));
       CHECK_FALSE(validator.tryAccept(Kind::Remove, 2, 1));
+    }
+
+    SECTION("descending removal ranges cannot overlap in the initial sequence")
+    {
+      auto validator = RangeEditValidator{8};
+      REQUIRE(validator.tryAccept(Kind::Remove, 4, 2));
+      CHECK_FALSE(validator.tryAccept(Kind::Remove, 3, 2));
+      CHECK(validator.tryAccept(Kind::Remove, 2, 2));
     }
 
     SECTION("a removal after an insertion is rejected")

@@ -12,9 +12,11 @@
 #include <ao/library/ListBuilder.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/rt/ViewIds.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceCache.h>
 #include <ao/rt/source/TrackSourceDelta.h>
@@ -23,6 +25,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -138,6 +141,49 @@ namespace ao::rt::test
     CHECK_FALSE(optSecondLease);
     CHECK(optFirstLease->source().state() == TrackSourceState::Live);
     CHECK(sourceTrackIds(optFirstLease->source()) == std::vector{keptId});
+  }
+
+  TEST_CASE("TrackSourceCache - a projection opened on a pending sibling starts at its installed snapshot")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const first = libraryFixture.addTrack("First");
+    auto const second = libraryFixture.addTrack("Second");
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    auto cache = TrackSourceCache{libraryFixture.library(), changes};
+    cache.reloadAllTracks();
+
+    auto optPublishingLease = acquireAdHocSibling(cache, "true");
+    auto optSiblingLease = acquireAdHocSibling(cache, "$title != \"Absent\"");
+    auto existing = TrackSourceBatchSpy{optSiblingLease->source()};
+    auto optLateSpy = std::optional<TrackSourceBatchSpy>{};
+    auto projectionPtr = std::unique_ptr<TrackListProjection>{};
+    auto subscription = optPublishingLease->source().subscribe(
+      [&](TrackSourceDelta const&)
+      {
+        if (!projectionPtr)
+        {
+          projectionPtr =
+            std::make_unique<TrackListProjection>(kInvalidViewId, *optSiblingLease, libraryFixture.library());
+          optLateSpy.emplace(optSiblingLease->source());
+        }
+      });
+
+    REQUIRE(commandsFixture.runTask(commandsFixture.commands().deleteTrackAsync(first)));
+    REQUIRE(projectionPtr);
+    REQUIRE(optLateSpy);
+    CHECK(optLateSpy->batches.empty());
+    REQUIRE(projectionPtr->size() == 1);
+    CHECK(projectionPtr->trackIdAt(0) == second);
+    REQUIRE(existing.batches.size() == 1);
+    CHECK(sourceEditScript(existing.batches.front()) ==
+          delta::RegularTrackEditScript{.edits = {delta::RemoveRange{.start = 0, .trackIds = {first}}}});
+
+    REQUIRE(commandsFixture.runTask(commandsFixture.commands().deleteTrackAsync(second)));
+    CHECK(projectionPtr->size() == 0);
+    REQUIRE(optLateSpy->batches.size() == 1);
+    CHECK(sourceEditScript(optLateSpy->batches.front()) ==
+          delta::RegularTrackEditScript{.edits = {delta::RemoveRange{.start = 0, .trackIds = {second}}}});
   }
 
   TEST_CASE("TrackSourceCache - a delta observer may release a sibling ad-hoc lease during an upstream reset")
@@ -343,6 +389,8 @@ namespace ao::rt::test
     REQUIRE(optFirstLease->source().size() == 1);
     CHECK(sourceTrackIds(optSecondLease->source()) == std::vector{trackId});
 
+    bool siblingAlreadyInvalidated = false;
+    bool reacquiredSibling = false;
     auto firstBatches = std::vector<TrackSourceDelta>{};
     auto secondBatches = std::vector<TrackSourceDelta>{};
     auto optSecondSubscription = std::optional<async::Subscription>{};
@@ -353,10 +401,12 @@ namespace ao::rt::test
       {
         firstBatches.push_back(batch);
 
-        // Deleting the base list invalidates both dependents; releasing the
-        // sibling during that delivery must not corrupt the invalidation walk.
+        // Before releasing the sibling, verify it is already terminal and cannot be reacquired.
         if (optSecondLease)
         {
+          siblingAlreadyInvalidated =
+            optSecondLease->source().state() == TrackSourceState::Invalidated && optSecondLease->source().size() == 0;
+          reacquiredSibling = cache.acquire(SourceSpec{.baseListId = listId, .filterExpression = "true"}).has_value();
           optSecondSubscription.reset();
           optSecondLease.reset();
         }
@@ -364,6 +414,8 @@ namespace ao::rt::test
 
     REQUIRE(commandsFixture.runTask(commandsFixture.commands().deleteListAsync(listId)));
 
+    CHECK(siblingAlreadyInvalidated);
+    CHECK_FALSE(reacquiredSibling);
     REQUIRE(firstBatches.size() == 1);
     CHECK(std::holds_alternative<SourceInvalidated>(firstBatches.front()));
     CHECK(optFirstLease->source().state() == TrackSourceState::Invalidated);

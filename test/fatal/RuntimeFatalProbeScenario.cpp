@@ -1304,6 +1304,33 @@ namespace ao::rt::test
       return 3;
     }
 
+    std::int32_t runSignalPayloadCopyException(bool const terminal)
+    {
+      struct Payload final
+      {
+        Payload() = default;
+        Payload(Payload const& /*other*/) { throw std::runtime_error{"probe payload copy"}; }
+        Payload(Payload&&) noexcept = default;
+        Payload& operator=(Payload const&) = delete;
+        Payload& operator=(Payload&&) = delete;
+        ~Payload() = default;
+      };
+
+      auto signal = async::Signal<Payload>{};
+      auto subscription = signal.connect([](Payload const&) {});
+      // A prvalue enters either public call without copying. Only delivery can throw.
+      if (terminal)
+      {
+        signal.emitAndDisconnect(Payload{});
+      }
+      else
+      {
+        signal.emit(Payload{});
+      }
+
+      return 3;
+    }
+
     std::int32_t runSignalConnectOffOwner()
     {
       auto signal = async::Signal<>{};
@@ -1566,6 +1593,11 @@ namespace ao::rt::test
     if (name == "signal-observer-exception")
     {
       return runSignalObserverException();
+    }
+
+    if (name == "signal-emit-payload-copy-exception" || name == "signal-terminal-payload-copy-exception")
+    {
+      return runSignalPayloadCopyException(name == "signal-terminal-payload-copy-exception");
     }
 
     if (name == "signal-connect-off-owner")

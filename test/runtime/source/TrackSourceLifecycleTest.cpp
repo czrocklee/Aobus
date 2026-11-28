@@ -17,6 +17,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -127,6 +129,45 @@ namespace ao::rt::test
 
     REQUIRE(lateBatches.size() == 1);
     CHECK(std::holds_alternative<SourceInvalidated>(lateBatches[0]));
+  }
+
+  TEST_CASE("TrackSource - terminal delivery may release the publishing source's last lease")
+  {
+    auto sourcePtr = makeMutableTrackSource({TrackId{10}});
+    auto& source = *sourcePtr;
+    auto const weakSourcePtr = std::weak_ptr{sourcePtr};
+    auto optLease = std::optional{TrackSourceLease{std::move(sourcePtr)}};
+    auto batches = std::vector<TrackSourceDelta>{};
+    auto subscription = async::Subscription{};
+
+    SECTION("the callback releases the last lease")
+    {
+      subscription = source.subscribe(
+        [&](TrackSourceDelta const& batch)
+        {
+          batches.push_back(batch);
+          optLease.reset();
+        });
+    }
+
+    SECTION("terminal disconnection destroys the last lease held by the observer")
+    {
+      subscription = source.subscribe(
+        [lease = std::move(*optLease), &batches](TrackSourceDelta const& batch)
+        {
+          if (lease->state() == TrackSourceState::Invalidated)
+          {
+            batches.push_back(batch);
+          }
+        });
+    }
+
+    TrackSourceAccess::invalidate(source);
+
+    CHECK(weakSourcePtr.expired());
+    REQUIRE(batches.size() == 1);
+    CHECK(std::holds_alternative<SourceInvalidated>(batches.front()));
+    subscription.reset();
   }
 
   TEST_CASE("TrackSource - destruction disconnects subscribers without semantic invalidation")

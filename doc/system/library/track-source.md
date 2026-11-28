@@ -144,8 +144,13 @@ and treats an escape as fatal rather than exposing a recoverable replica transac
 Invalidation clears each source snapshot before publishing its terminal event, so an outstanding lease cannot read old size or ids.
 
 Source delivery is synchronous on the callback side.
-A handler may release any lease during delivery, including the publishing source's own last lease or a sibling's.
-The smart-list evaluator checks each pending publication before emitting it: a List retired or re-installed by nested evaluator work before its turn receives no stale batch, the remaining Lists still receive exactly their batch, and a fully retired evaluator bucket is freed only after the outermost publication unwinds.
+A handler may release any lease during delivery, including the publishing source's own last lease or a sibling's, even during terminal delivery.
+A new live subscription starts at the source snapshot visible when it connects. It does not receive a pending batch for that snapshot, even if an earlier sibling's callback connects it before the batch is published.
+During nested delivery, a regular edit whose predecessor an observer missed is delivered to that observer as a reset to the latest snapshot. The observer does not receive the superseded batch afterward.
+
+The smart-list evaluator installs every changed sibling before notifying any of them. It skips retired or superseded publications and keeps retired buckets alive until the outermost delivery returns.
+On upstream invalidation, all smart lists sharing that upstream become terminal and clear their membership before the first sibling callback. A late subscription to any of those lists receives the terminal event immediately.
+This consistency point covers siblings, not a graph-wide transaction: an order overlay, saved-list shell, or projection observes invalidation when its own upstream notifies it.
 Destroying the cache or evaluator from inside a delivery remains unsupported.
 Subscriptions release before their source or changes owner; source destruction disconnects subscribers but is not itself a semantic invalidation event.
 
