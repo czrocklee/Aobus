@@ -15,8 +15,6 @@
 #include <ao/CoreIds.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>
-#include <ao/query/Expression.h>
-#include <ao/query/Serializer.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
@@ -619,9 +617,8 @@ namespace ao::gtk::test
     {
       dialog.configurePlaylistTemplate("Playlist", "FirstTag");
       showFailure();
-      requireEntryByPlaceholder(dialog, "Visible tag used for membership").set_text("Another tag");
-      CHECK(dialog.draft().expression ==
-            query::serialize(query::VariableExpression{.type = query::VariableType::Tag, .name = "Another tag"}));
+      requireEntryByPlaceholder(dialog, "Visible tag used for membership").set_text(R"(Another "tag"\mix)");
+      CHECK(dialog.draft().expression == R"(#"Another \"tag\"\\mix")");
     }
 
     SECTION("local filter before debounce")
@@ -762,8 +759,7 @@ namespace ao::gtk::test
     CHECK(membershipTagLabel->get_visible());
     CHECK(dialog.get_title() == "New Playlist");
     CHECK(dialog.presentationId() == "list-order");
-    CHECK(dialog.draft().expression ==
-          query::serialize(query::VariableExpression{.type = query::VariableType::Tag, .name = "Road Trip"}));
+    CHECK(dialog.draft().expression == R"(#"Road Trip")");
   }
 
   TEST_CASE("SmartListDialog - retained presentation callback retires with the dialog")

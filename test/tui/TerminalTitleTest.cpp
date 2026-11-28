@@ -12,9 +12,11 @@
 #include "tui/TextCell.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Transport.h>
+#include <ao/query/FormatPlan.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/utility/UnicodeText.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -44,14 +46,26 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - compiles existing format language and empty disables")
   {
-    auto emptyRes = compileTerminalTitleFormat("");
+    auto const emptyRes = compileTerminalTitleFormat("");
     REQUIRE(emptyRes);
     CHECK_FALSE(*emptyRes);
-    auto formatRes = compileTerminalTitleFormat(R"($artist " - " $title " " %catalog)");
+    auto const formatRes = compileTerminalTitleFormat(R"($artist " - " $title " " %catalog)");
     REQUIRE(formatRes);
     CHECK(formatRes->has_value());
-    CHECK_FALSE(compileTerminalTitleFormat("$missing"));
-    CHECK_FALSE(compileTerminalTitleFormat("$year > 2000"));
+  }
+
+  TEST_CASE("TerminalTitle - forwards syntax and scalar compilation errors")
+  {
+    for (std::string_view const expression : {"$artist =", "$missing", "$year > 2000"})
+    {
+      CAPTURE(expression);
+      auto const queryRes = query::compileFormatText(expression);
+      REQUIRE_FALSE(queryRes);
+      auto const titleRes = compileTerminalTitleFormat(expression);
+      REQUIRE_FALSE(titleRes);
+      CHECK(titleRes.error().code == queryRes.error().code);
+      CHECK(titleRes.error().message == queryRes.error().message);
+    }
   }
 
   TEST_CASE("TerminalTitle - writes only changed playing titles and balances title ownership")

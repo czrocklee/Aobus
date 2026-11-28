@@ -6,16 +6,10 @@ id: query.format-evaluation
 
 ## Scope
 
-This specification defines how a parsed format expression becomes a `FormatPlan` and how that plan produces one string from one `library::TrackView`.
+Core compiles a format expression into a reusable `FormatPlan` and evaluates it against a `library::TrackView` to produce one string.
 The exact grammar and supported fields belong to the [format language reference](../../reference/query/format-language.md).
 
 This contract does not define `TrackPresentationSpec`, projected rows, UI columns, export paths, filename safety, or collision handling.
-
-## Code boundary
-
-This contract belongs to the **core libraries** layer in the [system architecture](../overview.md) and is refined by the [track expression architecture](README.md).
-The compiler and evaluator are public under `include/ao/query/` and implemented under `lib/query/`.
-The CLI reads core tracks and prints the resulting strings; the TUI evaluates the playing track through its runtime library snapshot before applying terminal-title policy.
 
 ## Terminology
 
@@ -39,11 +33,9 @@ The CLI reads core tracks and prints the resulting strings; the TUI evaluates th
 
 ## Compilation
 
-Text input passes through the shared parser's
-[complexity admission](../../reference/query/predicate-language.md#complexity-admission)
-before constructing an AST.
-
-`compileFormat(ast)` returns `Result<FormatPlan>` without reading or mutating a dictionary.
+Use `compileFormatText(text)` for source text or `compileFormat(ast)` for an already parsed expression.
+The text entry point enforces the shared parser’s [complexity limits](../../reference/query/predicate-language.md#complexity-admission) before building the AST.
+Both return `Result<FormatPlan>` without accessing a dictionary.
 Compilation flattens grouping and concatenation into ordered append instructions and deduplicates repeated literal storage without changing output order.
 
 String literals are validated and retained byte-exactly; custom key names are normalized to NFC. Both are retained as deduplicated plan-owned values.
@@ -111,15 +103,15 @@ Scripts and TUI preferences may therefore retain expression text. Changes to acc
 Plain CLI output from `track show --format` is one consumer.
 Using `--format` with JSON or YAML output is rejected by the CLI command boundary, and each selected track that can be read produces one output line.
 
-The TUI terminal-title preference is the other consumer.
-It uses the same parser and plan, evaluates the current playing track through `LibrarySnapshot::formatTrack()`, and refreshes after library changes.
+The TUI evaluates the playing track through `LibrarySnapshot::formatTrack()` and refreshes the title after library changes.
 Terminal-title code separately validates the result, replaces single-line control sequences with spaces, limits it to 512 display columns, composes optional Soul animation text, and owns terminal escape output; those steps are not format-language semantics.
 
 Interactive GTK and TUI track-list organization uses the separate [track-list presentation](../presentation/track-presentation.md) contract.
 
 ## Implementation map
 
-- [`FormatExpression.h`](../../../include/ao/query/FormatExpression.h) defines the public compilation function plus plan, binding, and evaluator values.
+- [`FormatPlan.h`](../../../include/ao/query/FormatPlan.h) exposes text compilation and the reusable plan.
+- [`FormatExpression.h`](../../../include/ao/query/FormatExpression.h) declares AST-based compilation, binding, and evaluation.
 - [`FormatExpression.cpp`](../../../lib/query/FormatExpression.cpp) owns compilation and evaluation.
 - [`TrackCommand.cpp`](../../../app/cli/TrackCommand.cpp) owns the CLI adaptation.
 - [`TerminalTitleFormat.cpp`](../../../app/tui/TerminalTitleFormat.cpp) and [`TerminalTitle.cpp`](../../../app/tui/TerminalTitle.cpp) own TUI preference compilation, runtime evaluation, title sanitization, and terminal publication.

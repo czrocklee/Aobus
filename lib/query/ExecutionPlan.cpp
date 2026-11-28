@@ -13,6 +13,7 @@
 #include <ao/library/RecordingDate.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/QueryCompilation.h>
 #include <ao/query/detail/Bytecode.h>
 #include <ao/utility/String.h>

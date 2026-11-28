@@ -5,7 +5,7 @@
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
 #include <ao/query/Expression.h>
-#include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/detail/Bytecode.h>
 
 #include <catch2/catch_message.hpp>

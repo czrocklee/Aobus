@@ -14,6 +14,7 @@
 #include <ao/library/TrackView.h>
 #include <ao/query/ExecutionPlan.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/detail/Bytecode.h>
 #include <ao/utility/UnicodeText.h>
 

@@ -8,6 +8,7 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/query/Completion.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/FormatExpression.h>
 #include <ao/query/PlanEvaluator.h>
 

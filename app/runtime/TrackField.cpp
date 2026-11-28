@@ -6,6 +6,7 @@
 #include <ao/library/Credits.h>
 #include <ao/query/Field.h>
 #include <ao/query/FieldCatalog.h>
+#include <ao/query/FieldIds.h>
 
 #include <algorithm>
 #include <array>

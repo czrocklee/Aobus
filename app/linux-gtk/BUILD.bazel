@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 load("//bazel:compiler_policy.bzl", "GRESOURCE_WARNING_COPTS", "GTK_HEADER_SSE_COPTS")
+load("//bazel:frontend_query_headers.bzl", "frontend_query_headers")
 load(":gresource.bzl", "gresource_c")
 
 package(default_visibility = ["//visibility:private"])
@@ -247,6 +248,17 @@ cc_library(
         "//app/runtime",
         "//app/uimodel",
     ],
+)
+
+frontend_query_headers(
+    name = "query_header_check",
+    testonly = True,
+    owners = [
+        ":aobus-gtk",
+        ":gtk",
+    ],
+    target_compatible_with = GTK_COMPATIBILITY,
+    visibility = ["//:__pkg__"],
 )
 
 # Tests retain both the frontend's authored app/... paths and its existing

@@ -12,6 +12,7 @@
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionAliasPolicy.h>
 #include <ao/rt/completion/VocabularyRanking.h>

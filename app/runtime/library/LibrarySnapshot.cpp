@@ -21,6 +21,7 @@
 #include <ao/library/TrackView.h>
 #include <ao/query/Field.h>
 #include <ao/query/FormatExpression.h>
+#include <ao/query/FormatPlan.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackFieldValue.h>

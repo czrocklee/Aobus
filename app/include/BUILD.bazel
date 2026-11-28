@@ -12,7 +12,6 @@ cc_library(
         "//include:async_headers",
         "//include:audio_headers",
         "//include:library_headers",
-        "//include:query_headers",
         "//include:runtime_compat_headers",
         "//include:yaml_headers",
         "@aobus_native_deps//:boost",

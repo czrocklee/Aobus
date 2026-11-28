@@ -12,6 +12,7 @@
 #include <ao/library/TrackStore.h>
 #include <ao/query/ExecutionPlan.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 #include <ao/query/PlanEvaluator.h>
 #include <ao/rt/ScopedTimer.h>
 #include <ao/rt/TrackEditScript.h>

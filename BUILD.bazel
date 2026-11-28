@@ -398,8 +398,13 @@ filegroup(
         # Builds no file; its analysis enforces the CLI link-closure boundary.
         "//app/cli:link_closure",
         "//app/tui:aobus-tui",
+        "//app/tui:cover_art_query_header_check",
+        "//app/tui:query_header_check",
     ] + select({
-        "//bazel:linux_gtk_enabled": ["//app/linux-gtk:aobus-gtk"],
+        "//bazel:linux_gtk_enabled": [
+            "//app/linux-gtk:aobus-gtk",
+            "//app/linux-gtk:query_header_check",
+        ],
         "@platforms//os:macos": ["//app/macos-appkit:aobus-appkit"],
         "@platforms//os:windows": ["//app/windows-winui:aobus-winui"],
         "//conditions:default": [],

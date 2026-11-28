@@ -4,7 +4,6 @@
 #pragma once
 
 #include <ao/library/Credits.h>
-#include <ao/query/Field.h>
 
 #include <array>
 #include <cstddef>
@@ -13,6 +12,11 @@
 #include <span>
 #include <string>
 #include <string_view>
+
+namespace ao::query
+{
+  enum class Field : std::uint8_t;
+}
 
 namespace ao::rt
 {

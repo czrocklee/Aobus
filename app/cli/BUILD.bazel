@@ -44,6 +44,7 @@ cc_library(
     ],
     implementation_deps = [
         "//include:app_version_header",
+        "//lib/query",
         "@aobus_native_deps//:rapidyaml",
     ],
     includes = ["."],

@@ -25,7 +25,7 @@
 #include <ao/library/detail/TrackViewRawAccess.h>
 #include <ao/query/Field.h>
 #include <ao/query/FormatExpression.h>
-#include <ao/query/Parser.h>
+#include <ao/query/FormatPlan.h>
 #include <ao/rt/CoreRuntime.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
@@ -1005,15 +1005,7 @@ namespace ao::cli
           throwCommandError(Error::Code::InvalidInput, "track show --format supports only plain output");
         }
 
-        auto const exprRes = query::parse(formatExpression);
-
-        if (!exprRes)
-        {
-          auto const& error = exprRes.error();
-          throwCommandError(error, "format error: {}{}", error.message, formatExpressionUsageHint());
-        }
-
-        auto planRes = query::compileFormat(*exprRes);
+        auto const planRes = query::compileFormatText(formatExpression);
 
         if (!planRes)
         {

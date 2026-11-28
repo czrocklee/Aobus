@@ -5,6 +5,7 @@
 #include "test/query/ExecutionPlanTestSupport.h"
 #include <ao/library/TrackView.h>
 #include <ao/query/Field.h>
+#include <ao/query/FieldIds.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
