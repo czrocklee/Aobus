@@ -43,7 +43,6 @@ INHERITED_SEARCH_STATE = (
 )
 
 
-@unittest.skipUnless(sys.platform == "linux", "Linux Nix portal boundary")
 class NativeNixPortalTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="nix portal ")

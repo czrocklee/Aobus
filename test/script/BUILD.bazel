@@ -17,14 +17,34 @@ load("//bazel:python_libraries.bzl", "aobus_assert_unit_modules", "isolated_pyth
 
 package(default_visibility = ["//visibility:public"])
 
-# Exercise host-specific tooling without selecting the full repository suite on macOS.
-_MACOS_TOOLING_MODULES = [
-    "test_appkit_scenarios",
-    "test_bazel_appkit_deps",
-    "test_bazel_environment",
-    "test_bazel_remote_cache",
-    "test_python_wheel_lock",
-]
+# Unlisted modules are incompatible with macOS.
+_DEFAULT_MODULE_COMPATIBILITY = select({
+    "@platforms//os:macos": ["@platforms//:incompatible"],
+    "//conditions:default": [],
+})
+
+_MODULE_COMPATIBILITY = {
+    # These tooling tests also run on macOS.
+    "test_appkit_scenarios": [],
+    "test_bazel_appkit_deps": [],
+    "test_bazel_environment": [],
+    "test_bazel_remote_cache": [],
+    "test_python_wheel_lock": [],
+    # AppKit launch supervision uses a POSIX bridge.
+    "test_appkit_process": select({
+        "@platforms//os:linux": [],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    # The offline repository fixture uses the pinned Linux Bazel.
+    "test_bazel_check_tools": ["@platforms//os:linux"],
+    # The fixtures launch native Linux Python processes.
+    "test_bazel_contract_runner": ["@platforms//os:linux"],
+    # The manifest verifier requires native Windows PowerShell and cmd.exe.
+    "test_bazel_windows_manifest": ["@platforms//os:windows"],
+    # The fixture exercises the Linux Nix portal boundary.
+    "test_nix_portal": ["@platforms//os:linux"],
+}
 
 _UNIT_ENTRY = "ao.graph.bazel_unittest"
 
@@ -503,10 +523,7 @@ _WINDOWS_MODULE_ENV = {
         main_module = _UNIT_ENTRY,
         precompile = "disabled",
         tags = _HOST_BACKED_TAGS if module in _HOST_BACKED_MODULES or module == "test_bazel_check_tools" else [],
-        target_compatible_with = ["@platforms//os:linux"] if module == "test_bazel_check_tools" else select({
-            "@platforms//os:macos": [] if module in _MACOS_TOOLING_MODULES else ["@platforms//:incompatible"],
-            "//conditions:default": [],
-        }),
+        target_compatible_with = _MODULE_COMPATIBILITY.get(module, _DEFAULT_MODULE_COMPATIBILITY),
         deps = [_ENTRY] + _DEPS.get(module, []) + (_LIVE_CHECKOUT_DEPS if module in _HOST_BACKED_MODULES or module in _DOC_WHEEL_MODULES else []) + ([_LIVE_CHECKOUT] if module in _DOC_WHEEL_MODULES and _LIVE_CHECKOUT not in _DEPS.get(module, []) else []),
     )
     for module in _ALL_UNIT_MODULES

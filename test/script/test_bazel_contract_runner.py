@@ -20,7 +20,6 @@ _COMPILER = "external/+deps+aobus_toolchain/tools/clang++"
 _POLICY = {"NIX_HARDENING_ENABLE_fixture": "stackprotector"}
 
 
-@unittest.skipUnless(sys.platform == "linux", "fixtures execute native Linux Python children")
 class BazelContractRunnerTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="ao-contract-runner-")

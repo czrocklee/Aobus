@@ -382,11 +382,11 @@ class RequiredScopeTest(unittest.TestCase):
                     self.assertTrue(probes.isdisjoint(selection.required))
 
     def test_appkit_supervision_requires_evidence_in_both_macos_partitions(self):
-        label = "//test/script:test_appkit_scenarios"
+        supervisors = {"//test/script:test_appkit_process", "//test/script:test_appkit_scenarios"}
         for native_only in (False, True):
             with self.subTest(native_only=native_only):
                 selection = completion._selection("macos", completion.Request(native_only=native_only))
-                self.assertIn(label, selection.required - selection.optional)
+                self.assertLessEqual(supervisors, selection.required - selection.optional)
 
     def test_winui_projection_is_required_only_on_windows(self):
         label = "//test/winui/projection:winui_projection_test"

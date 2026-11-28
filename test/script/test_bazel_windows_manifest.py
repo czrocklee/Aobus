@@ -1,11 +1,7 @@
-"""Static Bazel graph contracts and native Windows manifest-verifier regressions.
-
-Source inspection does not execute Bazel or prove action-cache behavior.
-"""
+"""Exercise the Windows UTF-8 manifest verifier with a stand-in for mt.exe."""
 
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +9,6 @@ from pathlib import Path
 from ao.core.paths import PROJECT_ROOT
 
 
-@unittest.skipUnless(sys.platform == "win32", "Requires native Windows PowerShell and cmd.exe")
 class WindowsManifestVerifierTests(unittest.TestCase):
     def setUp(self):
         base = Path(tempfile.gettempdir()).resolve()
