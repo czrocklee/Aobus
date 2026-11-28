@@ -106,8 +106,10 @@ namespace ao::appkit
     bool canRestoreField(std::size_t index) const noexcept;
     void restoreField(std::size_t index);
     void markTagInputPending(std::string error = {});
-    // True only when the canonical tags may replace the native draft.
+    // True only when the canonical tags may replace the native token field's draft.
+    // The token field edits nonempty names; the stored empty tag has a separate action.
     bool tryEditTags(std::vector<std::string> tags);
+    void toggleEmptyTag();
     void editList(std::string name, std::string description, std::string expression);
     uimodel::TrackCreditSections creditSections() const;
     std::vector<uimodel::TrackSegmentDisplayRow> const& segmentRows() const noexcept;

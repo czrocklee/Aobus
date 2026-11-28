@@ -15,7 +15,10 @@
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/MetadataValueCompleter.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
+
+#import <AppKit/AppKit.h>
 
 #include <algorithm>
 #include <array>
@@ -29,6 +32,7 @@
 
 namespace
 {
+  NSPasteboardType const kTagNamesPasteboardType = @"org.aobus.tag-names";
   constexpr CGFloat kPropertiesHeight = 760;
   constexpr CGFloat kListHeight = 470;
   constexpr CGFloat kDeletionHeight = 420;
@@ -65,6 +69,21 @@ namespace
     label.font = [NSFont systemFontOfSize:size];
     label.textColor = secondary != NO ? NSColor.secondaryLabelColor : NSColor.labelColor;
     return label;
+  }
+
+  NSArray<NSString*>* tagTokenValues(std::vector<std::string> const& tags)
+  {
+    auto* const values = [NSMutableArray<NSString*> array];
+
+    for (auto const& tag : tags)
+    {
+      if (!tag.empty())
+      {
+        [values addObject:nativeText(tag)];
+      }
+    }
+
+    return values;
   }
 
   NSUInteger propertySection(TrackField field)
@@ -123,6 +142,9 @@ namespace
 
 @interface AobusLibraryEditor ()<NSMenuItemValidation>
 - (void)restoreField:(NSMenuItem*)sender;
+- (void)toggleEmptyTag:(NSButton*)sender;
+- (BOOL)canToggleEmptyTag;
+- (void)refreshEmptyTagButton;
 - (NSString*)text:(MessageId)message;
 - (void)buildProperties;
 - (void)buildList;
@@ -158,6 +180,7 @@ namespace
   NSMutableArray<NSMutableArray<NSView*>*>* _rows;
   NSMutableArray<NSTextField*>* _errors;
   NSTokenField* _tags;
+  NSButton* _emptyTagButton;
   NSImage* _artwork;
   BOOL _modern;
   BOOL _renderedPreview;
@@ -593,18 +616,33 @@ namespace
   [self refreshCreditsSummary];
 
   _tags = [[NSTokenField alloc] initWithFrame:NSZeroRect];
-  auto* const tags = [NSMutableArray array];
-
-  for (auto const& tag : state.tags)
-  {
-    [tags addObject:nativeText(tag)];
-  }
-
-  _tags.objectValue = tags;
   _tags.delegate = self;
+  _tags.objectValue = tagTokenValues(state.tags);
   _tags.identifier = @"shared-tags";
   _tags.placeholderString = [self text:MessageId::AppKitAddSharedTags];
   [self addField:_tags label:[self text:MessageId::AppKitSharedTags] section:1 editable:YES];
+
+  if (std::ranges::contains(state.tags, std::string{}))
+  {
+    // The empty tag is not a token: bulk edits of the token text must not change its membership.
+    _emptyTagButton = [NSButton checkboxWithTitle:nativeText(ao::uimodel::formatTagName(""))
+                                           target:self
+                                           action:@selector(toggleEmptyTag:)];
+    _emptyTagButton.identifier = @"empty-tag-action";
+    _emptyTagButton.controlSize = _modern != NO ? NSControlSizeLarge : NSControlSizeRegular;
+    _emptyTagButton.translatesAutoresizingMaskIntoConstraints = NO;
+    auto* const row = [[NSView alloc] initWithFrame:NSZeroRect];
+    [row addSubview:_emptyTagButton];
+    [_groupStacks[1] addView:row inGravity:NSStackViewGravityLeading];
+    [NSLayoutConstraint activateConstraints:@[
+      [row.widthAnchor constraintEqualToAnchor:_groupStacks[1].widthAnchor constant:-2 * kRowInset],
+      [_emptyTagButton.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:kLabelWidth + kFieldColumnGap],
+      [_emptyTagButton.trailingAnchor constraintLessThanOrEqualToAnchor:row.trailingAnchor],
+      [_emptyTagButton.topAnchor constraintEqualToAnchor:row.topAnchor],
+      [_emptyTagButton.bottomAnchor constraintEqualToAnchor:row.bottomAnchor]
+    ]];
+    [_rows[1] addObject:row];
+  }
 }
 
 - (void)refreshCreditsSummary
@@ -922,6 +960,7 @@ namespace
   _cancel.enabled = static_cast<BOOL>(!state.busy);
   _tags.enabled = static_cast<BOOL>(!state.busy);
   _tags.editable = static_cast<BOOL>(!state.busy && !state.stale);
+  [self refreshEmptyTagButton];
   NSView* invalidRow = nil;
   NSTextField* invalidField = nil;
 
@@ -1049,6 +1088,90 @@ namespace
   {
     [self requestCloseWithCompletion:nil];
   }
+}
+
+- (NSString*)tokenField:(NSTokenField*) [[maybe_unused]] field displayStringForRepresentedObject:(id)object
+{
+  NSString* const token = object;
+  NSString* label = token;
+
+  if ([token hasPrefix:@"#\""] != NO)
+  {
+    nativeCallback(
+      [&]
+      {
+        if (auto const* bytes = token.UTF8String; bytes != nullptr)
+        {
+          label =
+            nativeText(ao::uimodel::formatTagName({bytes, [token lengthOfBytesUsingEncoding:NSUTF8StringEncoding]}));
+        }
+      });
+  }
+
+  return label;
+}
+
+- (NSString*)tokenField:(NSTokenField*) [[maybe_unused]] field editingStringForRepresentedObject:(id)object
+{
+  return object;
+}
+
+- (BOOL)tokenField:(NSTokenField*) [[maybe_unused]] field
+  writeRepresentedObjects:(NSArray<NSString*>*)names
+             toPasteboard:(NSPasteboard*)pasteboard
+{
+  // AppKit's default string uses display labels, which need not be tag names.
+  [pasteboard declareTypes:@[NSPasteboardTypeString, kTagNamesPasteboardType] owner:nil];
+
+  if ([pasteboard setString:[names componentsJoinedByString:@","] forType:NSPasteboardTypeString] == NO)
+  {
+    return NO;
+  }
+
+  return [pasteboard setPropertyList:names forType:kTagNamesPasteboardType];
+}
+
+- (NSArray<NSString*>*)tokenField:(NSTokenField*)field readFromPasteboard:(NSPasteboard*)pasteboard
+{
+  id const names = [pasteboard propertyListForType:kTagNamesPasteboardType];
+
+  if (names != nil)
+  {
+    // Returning an empty array lets AppKit insert the public text instead of the selected tokens.
+    if ([names isKindOfClass:NSArray.class] == NO || [names count] == 0)
+    {
+      return nil;
+    }
+
+    for (NSUInteger index = 0; index < [names count]; ++index)
+    {
+      if (id const name = [names objectAtIndex:index]; [name isKindOfClass:NSString.class] == NO || [name length] == 0)
+      {
+        return nil;
+      }
+    }
+
+    return names;
+  }
+
+  // Match ordinary token-field paste: split and trim external text, but never decode it as a query.
+  NSString* const text = [pasteboard stringForType:NSPasteboardTypeString];
+  auto* const tokens = [NSMutableArray<NSString*> array];
+
+  auto* const parts = [text componentsSeparatedByCharactersInSet:field.tokenizingCharacterSet];
+
+  for (NSUInteger index = 0; index < parts.count; ++index)
+  {
+    NSString* const name =
+      [parts[index] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+
+    if (name.length != 0)
+    {
+      [tokens addObject:name];
+    }
+  }
+
+  return tokens;
 }
 
 - (void)controlTextDidChange:(NSNotification*)notification
@@ -1180,19 +1303,72 @@ namespace
 
         if (accepted)
         {
-          auto* const canonical = [NSMutableArray array];
-
-          for (auto const& tag : _model->state().tags)
-          {
-            [canonical addObject:nativeText(tag)];
-          }
-
-          _tags.objectValue = canonical;
+          _tags.objectValue = tagTokenValues(_model->state().tags);
         }
 
         [self refresh];
       });
   }
+}
+
+- (BOOL)canToggleEmptyTag
+{
+  auto const& state = _model->state();
+  return static_cast<BOOL>(_confirmingDiscard == NO && _trackingFieldMenu == NO &&
+                           state.kind == ao::appkit::LibraryEditorKind::Properties && !state.busy && !state.stale &&
+                           !state.completed && !_model->creditsEditor().isEditing());
+}
+
+- (void)refreshEmptyTagButton
+{
+  if (_panel != nil && _emptyTagButton != nil)
+  {
+    auto const hasEmptyTag = std::ranges::contains(_model->state().tags, std::string{});
+    _emptyTagButton.enabled = [self canToggleEmptyTag];
+    _emptyTagButton.state = hasEmptyTag ? NSControlStateValueOn : NSControlStateValueOff;
+  }
+}
+
+- (void)toggleEmptyTag:(NSButton*)sender
+{
+  nativeCallback(
+    [&]
+    {
+      auto* const panel = _panel;
+
+      if (panel == nil || sender == nil || sender != _emptyTagButton)
+      {
+        return;
+      }
+
+      if (!sender.enabled || ![self canToggleEmptyTag])
+      {
+        // AppKit can change the checkbox state before sending its action.
+        [self refreshEmptyTagButton];
+        return;
+      }
+
+      // Settle any token edit before staging or undoing the independent removal.
+      auto const ended = [panel makeFirstResponder:nil];
+
+      if (_panel != panel || sender != _emptyTagButton)
+      {
+        return;
+      }
+
+      if (ended == NO || !sender.enabled || ![self canToggleEmptyTag])
+      {
+        [self refreshEmptyTagButton];
+        return;
+      }
+
+      _model->toggleEmptyTag();
+
+      if (_panel == panel && sender == _emptyTagButton)
+      {
+        [self refresh];
+      }
+    });
 }
 
 - (BOOL)requestClose
@@ -1236,6 +1412,7 @@ namespace
     // Let the application join this close decision when Quit arrives later.
     alert.window.preventsApplicationTerminationWhenModal = NO;
     _confirmingDiscard = YES;
+    [self refreshEmptyTagButton];
     [_creditsEditor refreshWithBlocked:YES];
     _discardAlert = alert;
     // The sheet keeps its editor alive until the nested close transaction settles.
@@ -1310,6 +1487,11 @@ namespace
 
     [buttons removeAllObjects];
   }
+
+  _emptyTagButton.target = nil;
+  _emptyTagButton.action = nullptr;
+  _emptyTagButton.enabled = NO;
+  _emptyTagButton = nil;
 
   // Detach the borrowed-field controllers before the panel tears its fields down.
   [_creditsEditor detach];
@@ -1404,6 +1586,7 @@ namespace
       [_panel makeFirstResponder:sender];
       [self dismissCompletionControllers];
       _trackingFieldMenu = YES;
+      [self refreshEmptyTagButton];
       NSMenu* const menu = sender.cell.representedObject;
       [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, sender.bounds.size.height) inView:sender];
       _trackingFieldMenu = NO;

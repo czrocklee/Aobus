@@ -27,6 +27,8 @@ For a batch, the native text fields follow the [built-in metadata rules](../pres
 
 Properties Save first asks the active native control to finish editing. If a tag token cannot be committed, the sheet retains the input and the rest of the draft without submitting a partial patch.
 
+Tag clipboard exports use raw names, not display labels or query syntax. Structured internal transfer preserves each name's boundaries even when it contains separators. Typed input and external plain-text input are never decoded as queries.
+
 Properties offers read-only category summaries and scoped edit buttons, plus a
 Credits section with all-kind and category entry points. Summaries use the first
 name and an additional-entry count, including duplicates. The Credits section

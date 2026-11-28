@@ -554,6 +554,113 @@ namespace ao::appkit::test
       fixture.finish();
     }
 
+    void verifyNativeTagPasteboard(EditorFixture& fixture, std::vector<TrackId> const& tracks)
+    {
+      auto& model = fixture.model();
+      auto const& library = fixture.session().runtime().library();
+      auto const source = std::array{tracks[0]};
+      auto const sourceNames = std::vector<std::string>{R"(#"")", R"(#"live, take)"};
+      auto const saveTarget = [&]
+      {
+        [fixture.editor() save:nil];
+        requireWaitUntil([&] { return model.state().completed; }, "The pasted tags must finish saving");
+        fixture.finish();
+      };
+      auto const openTagEditor = [&](TrackId trackId)
+      {
+        requireAdmission(model.beginProperties(std::array{trackId}), "The clipboard Properties draft must begin");
+        fixture.present();
+        auto* const field = requireTextField(fixture, @"shared-tags");
+        [field scrollRectToVisible:field.bounds];
+        [field selectText:nil];
+        auto* const editor = static_cast<NSTextView*>(field.currentEditor);
+        AO_INVARIANT([field isKindOfClass:NSTokenField.class] && [editor isKindOfClass:NSTextView.class] &&
+                       fixture.editor().window.firstResponder == editor,
+                     "Clipboard operations must use the active native token field editor");
+        [editor selectAll:nil];
+        return editor;
+      };
+
+      // Arrange committed tokens without relying on text entry to admit a comma inside a name.
+      requireAdmission(model.beginProperties(source), "The clipboard source fixture must begin");
+      AO_INVARIANT(model.tryEditTags(sourceNames), "The source fixture must admit both raw names");
+      model.save();
+      requireWaitUntil([&] { return model.state().completed; }, "The clipboard source fixture must commit");
+      model.cancel();
+      auto const before = library.snapshot().revision();
+
+      auto* const transfer = [NSPasteboard pasteboardWithUniqueName];
+      auto* const plainOnly = [NSPasteboard pasteboardWithUniqueName];
+      auto* const from = openTagEditor(source[0]);
+      // Select the attachment for the literal #"" regardless of the source's presentation order.
+      NSArray<NSString*>* const representedNames = requireTextField(fixture, @"shared-tags").objectValue;
+      auto const copyTokenIndex = [representedNames indexOfObject:nativeText(sourceNames.front())];
+      AO_INVARIANT(representedNames != nil && copyTokenIndex != NSNotFound, "The source must have the literal tag");
+      auto* const tokenText = from.textStorage;
+      auto attachmentRange = NSRange{};
+      NSUInteger tokenIndex = 0;
+
+      for (NSUInteger index = 0; index < tokenText.length; index = NSMaxRange(attachmentRange))
+      {
+        if ([tokenText attribute:NSAttachmentAttributeName atIndex:index effectiveRange:&attachmentRange] != nil &&
+            tokenIndex++ == copyTokenIndex)
+        {
+          break;
+        }
+      }
+
+      AO_INVARIANT(tokenIndex > copyTokenIndex, "The literal tag must have a selectable native token attachment");
+      from.selectedRange = attachmentRange;
+      AO_INVARIANT([from writeSelectionToPasteboard:transfer types:from.writablePasteboardTypes] != 0,
+                   "Native copy must write the selected token");
+      auto* const publicText = [transfer stringForType:NSPasteboardTypeString];
+      AO_INVARIANT([publicText isEqualToString:@"#\"\""] != 0,
+                   "Public copy must export the raw name, not its escaped display label");
+      [plainOnly declareTypes:@[NSPasteboardTypeString] owner:nil];
+      AO_INVARIANT([plainOnly setString:publicText forType:NSPasteboardTypeString] != 0,
+                   "The external clipboard must carry only the copied plain text");
+
+      // Perform the native cut operations on a unique board, not the user's general pasteboard.
+      [from selectAll:nil];
+      AO_INVARIANT([from writeSelectionToPasteboard:transfer types:from.writablePasteboardTypes] != 0,
+                   "Native cut must write both selected tokens");
+      [from deleteBackward:nil];
+      AO_INVARIANT(
+        [fixture.editor().window makeFirstResponder:nil] && model.state().dirty && model.state().tags.empty(),
+        "Cut must remove both tokens from the source draft");
+      fixture.finish();
+
+      auto* const plainTarget = openTagEditor(tracks[1]);
+      AO_INVARIANT([plainTarget readSelectionFromPasteboard:plainOnly] != 0,
+                   "The native plain-text-only paste must accept the copied name");
+      auto const literalSpelling = std::string{R"(#"#\"other")"};
+      // Plain paste still trims and skips empty components; the remaining spelling is not a query expression.
+      NSString* const externalText = [NSString stringWithFormat:@",,  %@\t,", nativeText(literalSpelling)];
+      AO_INVARIANT([plainOnly setString:externalText forType:NSPasteboardTypeString] != 0,
+                   "The other external input must remain plain text");
+      plainTarget.selectedRange = NSMakeRange(plainTarget.string.length, 0);
+      AO_INVARIANT([plainTarget readSelectionFromPasteboard:plainOnly] != 0,
+                   "The native plain-text paste must also accept a presentation-shaped name");
+      saveTarget();
+
+      auto* const directTarget = openTagEditor(tracks[2]);
+      AO_INVARIANT([directTarget readSelectionFromPasteboard:transfer] != 0,
+                   "Native paste must accept the original multi-token cut without stripping any types");
+      saveTarget();
+
+      auto const snapshot = library.snapshot();
+      AO_INVARIANT(
+        snapshot.revision() == before + 2 && std::ranges::is_permutation(snapshot.selectionTags(source), sourceNames),
+        "Only the two target saves may write; the abandoned source cut must not persist");
+      AO_INVARIANT(std::ranges::is_permutation(
+                     snapshot.selectionTags(std::array{tracks[1]}), std::array{sourceNames[0], literalSpelling}),
+                   "Plain paste must persist the exact literal names without any extra tags");
+      AO_INVARIANT(std::ranges::is_permutation(snapshot.selectionTags(std::array{tracks[2]}), sourceNames),
+                   "Direct paste must preserve both exact names, including the comma, without escaped or empty tags");
+      [plainOnly releaseGlobally];
+      [transfer releaseGlobally];
+    }
+
     void verifyCallbackExecutorSubmission(EditorFixture& fixture, TrackId trackId)
     {
       std::int32_t callbackCount = 0;
@@ -2704,28 +2811,30 @@ namespace ao::appkit::test
       return std::move(**optReply);
     }
 
+    TrackId importUntitledWav(EditorFixture& fixture, char const* name, std::size_t frameCount)
+    {
+      auto& runtime = fixture.session().runtime();
+      auto const path = runtime.musicRoot() / name;
+      auto const bytes =
+        ao::test::wav::makeWav({.sampleRate = 44'100, .audioData = std::vector<std::uint8_t>(frameCount * 2)});
+      requireAdmission(
+        utility::publishAtomically(path, std::string_view{reinterpret_cast<char const*>(bytes.data()), bytes.size()}),
+        "The synthetic WAV must be available for import");
+      auto const imported = requireAuthoringReply(
+        runtime.async(), fixture.libraryCommands().createTrackFromFileAsync(path), "The synthetic WAV must import");
+      AO_INVARIANT(imported.trackId != kInvalidTrackId && imported.title.empty(),
+                   "Import must assign a track ID without inventing a title");
+      return imported.trackId;
+    }
+
     void verifyNativeBlankTitleClear(EditorFixture& fixture)
     {
       auto& runtime = fixture.session().runtime();
       auto const& library = runtime.library();
       auto& commands = fixture.libraryCommands();
       auto& model = fixture.model();
-      auto const importUntitled = [&](char const* name, std::size_t frameCount)
-      {
-        auto const path = runtime.musicRoot() / name;
-        auto const bytes =
-          ao::test::wav::makeWav({.sampleRate = 44'100, .audioData = std::vector<std::uint8_t>(frameCount * 2)});
-        requireAdmission(
-          utility::publishAtomically(path, std::string_view{reinterpret_cast<char const*>(bytes.data()), bytes.size()}),
-          "The never-titled WAV must be available for import");
-        auto const imported = requireAuthoringReply(
-          runtime.async(), commands.createTrackFromFileAsync(path), "The never-titled WAV must import");
-        AO_INVARIANT(imported.trackId != kInvalidTrackId && imported.title.empty(),
-                     "Import must assign a track ID without inventing a title");
-        return imported.trackId;
-      };
-      auto const first = importUntitled("appkit-untitled-a.wav", 44'100);
-      auto const second = importUntitled("appkit-untitled-b.wav", 44'101);
+      auto const first = importUntitledWav(fixture, "appkit-untitled-a.wav", 44'100);
+      auto const second = importUntitledWav(fixture, "appkit-untitled-b.wav", 44'101);
       auto const targets = std::vector{first, second};
       auto const wouldRecordClear = [](TrackId trackId)
       {
@@ -2807,6 +2916,114 @@ namespace ao::appkit::test
       AO_INVARIANT(optFirst && optSecond && optFirst->title.empty() && optSecond->title.empty(),
                    "Both cleared tracks must remain present with blank titles");
     }
+
+    void verifyNativeEmptyTagToggle(EditorFixture& fixture)
+    {
+      auto& runtime = fixture.session().runtime();
+      auto const& library = runtime.library();
+      auto& model = fixture.model();
+      auto const target = std::array{importUntitledWav(fixture, "appkit-empty-tag-target.wav", 44'102)};
+      auto const control = std::array{importUntitledWav(fixture, "appkit-empty-tag-control.wav", 44'103)};
+      constexpr auto kLiteralTag = R"(#"")";
+      constexpr auto kPendingTag = "pending_empty_tag_probe";
+      auto const original = std::vector<std::string>{"", kLiteralTag};
+      auto const withoutEmpty = std::vector<std::string>{kLiteralTag, kPendingTag};
+      auto const withEmpty = std::vector<std::string>{"", kLiteralTag, kPendingTag};
+      auto bindingRes = library.bindTrackTargets(std::array{target[0], control[0]});
+      requireAdmission(bindingRes, "Both synthetic tracks must bind for empty-tag setup");
+      auto const seeded =
+        requireAuthoringReply(runtime.async(),
+                              fixture.libraryCommands().editTagsAsync(std::move(*bindingRes), original, {}),
+                              "The raw empty and literal tags must be seeded");
+      AO_INVARIANT(seeded.status == rt::AuthoringStatus::Applied, "Empty-tag setup must write both tracks");
+      auto const revision = [&]
+      {
+        auto const snapshot = library.snapshot();
+        AO_INVARIANT(std::ranges::is_permutation(snapshot.selectionTags(target), original) &&
+                       std::ranges::is_permutation(snapshot.selectionTags(control), original),
+                     "Target and control must start with exactly the two raw names");
+        return snapshot.revision();
+      }();
+
+      requireAdmission(model.beginProperties(target), "The empty-tag Properties draft must begin");
+      fixture.present();
+      auto* const window = fixture.editor().window;
+      auto* const checkbox = static_cast<NSButton*>(findControl(window.contentView, @"empty-tag-action"));
+      auto* const tags = requireTextField(fixture, @"shared-tags");
+      auto* const save = static_cast<NSButton*>(findControl(window.contentView, @"save"));
+      AO_INVARIANT([checkbox isKindOfClass:NSButton.class] && [tags isKindOfClass:NSTokenField.class] &&
+                     [save isKindOfClass:NSButton.class],
+                   "Properties must expose the empty-tag checkbox, token field, and Save");
+      auto* const literal = nativeText(kLiteralTag);
+      auto* const pending = nativeText(kPendingTag);
+      auto* const editedTokens = @[literal, pending];
+      NSArray<NSString*>* const initialTokens = tags.objectValue;
+      AO_INVARIANT(checkbox.enabled && !checkbox.hiddenOrHasHiddenAncestor && checkbox.state == NSControlStateValueOn &&
+                     [initialTokens isEqualToArray:@[literal]] && !model.state().dirty && !save.enabled,
+                   "Opening the draft must show the empty tag checked and only the literal in the token field");
+
+      // Append to the active editor without selecting away or replacing the literal token attachment.
+      [tags scrollRectToVisible:tags.bounds];
+      [tags selectText:nil];
+      auto* const editor = static_cast<NSTextView*>(tags.currentEditor);
+      AO_INVARIANT([editor isKindOfClass:NSTextView.class] && window.firstResponder == editor,
+                   "The pending tag must use the active native token field editor");
+      editor.selectedRange = NSMakeRange(editor.string.length, 0);
+      [editor insertText:pending replacementRange:editor.selectedRange];
+      AO_INVARIANT(tags.currentEditor == editor && [editor.string hasSuffix:pending] && model.state().dirty &&
+                     std::ranges::is_permutation(model.state().tags, original),
+                   "The pending text must not enter the tag draft before the checkbox click");
+
+      auto const requireDraft = [&](NSControlStateValue state, char const* obligation)
+      {
+        NSArray<NSString*>* const tokens = tags.objectValue;
+        auto const& expected = state == NSControlStateValueOn ? withEmpty : withoutEmpty;
+        AO_INVARIANT(checkbox.state == state && [tokens isEqualToArray:editedTokens] &&
+                       std::ranges::is_permutation(model.state().tags, expected) && model.state().dirty &&
+                       !model.state().busy && !model.state().completed,
+                     "{}",
+                     obligation);
+      };
+      [checkbox performClick:nil];
+      AO_INVARIANT(tags.currentEditor == nil, "Remove must end the active token edit");
+      requireDraft(
+        NSControlStateValueOff, "Remove must stage only the empty-tag removal and retain both nonempty tags");
+
+      [fixture.editor() cancel:nil];
+      requireWaitUntil([&] { return window.attachedSheet != nil; }, "The dirty draft must ask before discarding");
+      auto* const confirmation = window.attachedSheet;
+      AO_INVARIANT(!checkbox.enabled && checkbox.state == NSControlStateValueOff,
+                   "Discard confirmation must disable the live checkbox without restoring the tag");
+      // Simulate a queued action arriving after AppKit changed the checkbox state but admission closed.
+      checkbox.state = NSControlStateValueOn;
+      AO_INVARIANT(checkbox.state == NSControlStateValueOn, "The queued action must start with the flipped state");
+      AO_INVARIANT([NSApp sendAction:checkbox.action to:checkbox.target from:checkbox],
+                   "Deliver the live checkbox's action during the discard decision");
+      requireDraft(NSControlStateValueOff, "The blocked action must re-sync the checkbox without changing the draft");
+      AO_INVARIANT(!checkbox.enabled && window.attachedSheet == confirmation,
+                   "The blocked action must leave discard confirmation in control");
+      [window endSheet:confirmation returnCode:NSAlertFirstButtonReturn];
+      requireWaitUntil([&] { return window.attachedSheet == nil && checkbox.enabled; },
+                       "Keep Editing must re-enable the current checkbox");
+      requireDraft(NSControlStateValueOff, "Keep Editing must retain the removal and both nonempty tags");
+
+      [checkbox performClick:nil];
+      requireDraft(NSControlStateValueOn, "Restore must bring back only the carried empty tag");
+      [checkbox performClick:nil];
+      requireDraft(NSControlStateValueOff, "Removing again must retain the literal and newly entered tag");
+      AO_INVARIANT(save.enabled && library.snapshot().revision() == revision,
+                   "Toggling and keeping the draft must not write before Save");
+      [save performClick:nil];
+      requireWaitUntil([&] { return model.state().completed; }, "The native empty-tag Save must complete");
+      fixture.finish();
+
+      auto const snapshot = library.snapshot();
+      AO_INVARIANT(snapshot.revision() == revision + 1 &&
+                     std::ranges::is_permutation(snapshot.selectionTags(target), withoutEmpty),
+                   "Fresh storage must contain exactly the literal and pending tag after one Save");
+      AO_INVARIANT(std::ranges::is_permutation(snapshot.selectionTags(control), original),
+                   "The untouched control must retain both original raw names");
+    }
   } // namespace
 
   std::int32_t runAuthoringScenario(std::filesystem::path const& musicRoot, std::filesystem::path const& stateRoot)
@@ -2832,6 +3049,8 @@ namespace ao::appkit::test
     verifyMembershipNotifications(fixture, tracks);
     verifyRejectedTitleRecovery(fixture, tracks[0]);
     verifyNativeBlankTitleClear(fixture);
+    verifyNativeTagPasteboard(fixture, tracks);
+    verifyNativeEmptyTagToggle(fixture);
     // This step closes the shared fixture's session; it must run last.
     closeSessionAndVerifyPropertiesSave(fixture, musicRoot, stateRoot, tracks);
     return 0;
