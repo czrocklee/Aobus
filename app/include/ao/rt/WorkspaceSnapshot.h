@@ -17,6 +17,8 @@ namespace ao::rt
     std::vector<ViewId> openViews{};
     std::vector<CustomTrackPresentationPreset> customPresets{};
     std::uint64_t revision = 0;
+    /// Changes only when activeViewId changes, including leaving and returning to the same view.
+    std::uint64_t focusGeneration = 0;
 
     bool operator==(WorkspaceSnapshot const&) const = default;
   };

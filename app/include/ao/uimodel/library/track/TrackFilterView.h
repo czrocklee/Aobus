@@ -8,6 +8,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ViewIds.h>
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -16,6 +17,7 @@ namespace ao::rt
 {
   class ViewService;
   class WorkspaceService;
+  struct WorkspaceSnapshot;
 }
 
 namespace ao::uimodel
@@ -47,10 +49,12 @@ namespace ao::uimodel
 
     /// Retain an unsubmitted edit without replacing the installed filter.
     void editFilter(std::string const& rawText);
+    /// Submit the pending draft only if its view has held focus continuously.
+    void commitDraft();
     void updateFilter(std::string const& rawText);
 
   private:
-    void handleFocusedViewChanged(rt::ViewId viewId);
+    void handleFocusedViewChanged(rt::WorkspaceSnapshot const& snapshot);
     void syncCommittedFilter();
     void refresh();
 
@@ -60,6 +64,7 @@ namespace ao::uimodel
     std::function<void(TrackFilterViewState const&)> _onRender;
 
     rt::ViewId _viewId{rt::kInvalidViewId};
+    std::uint64_t _focusGeneration = 0;
     std::string _entryText;
     std::string _resolvedExpression;
     std::optional<Error> _optFilterError;

@@ -20,6 +20,7 @@
 #include <ao/rt/ViewState.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
+#include <ao/rt/WorkspaceSnapshot.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/source/TrackSourceCache.h>
 #include <ao/uimodel/library/track/TrackFilterView.h>
@@ -33,10 +34,11 @@ namespace ao::uimodel::test
 
   namespace
   {
+    template<typename Executor = InlineExecutor>
     struct TrackFilterFixture final
     {
       MusicLibraryFixture libraryFixture;
-      InlineExecutor executor;
+      Executor executor;
       LibraryChanges changes{executor, 0, "test-library"};
       TrackSourceCache trackSourceCache{libraryFixture.library(), changes};
       ViewService viewService{executor, libraryFixture.library(), trackSourceCache, changes};
@@ -75,7 +77,7 @@ namespace ao::uimodel::test
     CHECK_FALSE(otherLog.last().canCreateSmartList);
     CHECK(fixture.renderLog.last().hasError);
 
-    other.updateFilter("draft");
+    other.commitDraft();
     CHECK(fixture.renderLog.last().resolvedExpression == otherLog.last().resolvedExpression);
     CHECK_FALSE(fixture.renderLog.last().hasError);
     CHECK(fixture.renderLog.last().canCreateSmartList);
@@ -92,16 +94,11 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackFilterViewModel - queued commit notices render only changed filter state")
   {
-    auto library = MusicLibraryFixture{};
-    auto executor = QueuedExecutor{};
-    auto changes = LibraryChanges{executor, 0, "test-library"};
-    auto sources = TrackSourceCache{library.library(), changes};
-    auto views = ViewService{executor, library.library(), sources, changes};
-    auto workspace = WorkspaceService{executor, views, library.library(), changes};
-    auto log = ao::test::RenderLog<TrackFilterViewState>{};
-    auto model = TrackFilterViewModel{
-      views, workspace, ao::test::englishMessageCatalog(), [&log](auto const& state) { log.render(state); }};
-    auto const viewId = ao::test::requireValue(workspace.navigate({.target = GlobalViewKind::AllTracks}));
+    auto fixture = TrackFilterFixture<QueuedExecutor>{};
+    auto& executor = fixture.executor;
+    auto& model = fixture.viewModel;
+    auto& log = fixture.renderLog;
+    auto const viewId = fixture.focusAllTracksView();
     executor.drain();
     log.clear();
 
@@ -111,8 +108,8 @@ namespace ao::uimodel::test
     CHECK(log.states.size() == 1);
     CHECK(log.last().entryText == "first");
 
-    REQUIRE(views.setFilter(viewId, "$year >"));
-    REQUIRE(views.setFilter(viewId, "true"));
+    REQUIRE(fixture.viewService.setFilter(viewId, "$year >"));
+    REQUIRE(fixture.viewService.setFilter(viewId, "true"));
     executor.drain();
     REQUIRE(log.states.size() == 2);
     CHECK(log.last().entryText == "true");
@@ -131,6 +128,87 @@ namespace ao::uimodel::test
     CHECK(log.states.size() == 5);
     CHECK(log.last().entryText == "second draft");
     CHECK_FALSE(log.last().canCreateSmartList);
+  }
+
+  TEST_CASE("TrackFilterViewModel - committing without a draft leaves the focused filter unchanged")
+  {
+    auto fixture = TrackFilterFixture{};
+    auto const viewId = ao::test::requireValue(fixture.workspaceService.navigate(
+      {.target = FilteredListTarget{.listId = kAllTracksListId, .filterExpression = "true"}}));
+    REQUIRE(fixture.renderLog.last().entryText == "true");
+    REQUIRE(fixture.renderLog.last().canCreateSmartList);
+    fixture.renderLog.clear();
+
+    // Resolving the hydrated expression as raw input would search for the word "true".
+    fixture.viewModel.commitDraft();
+
+    CHECK(fixture.viewService.trackListState(viewId).filterExpression == "true");
+    CHECK(fixture.renderLog.empty());
+  }
+
+  TEST_CASE("TrackFilterViewModel - a pending draft cannot commit after focus moves but before notification")
+  {
+    auto fixture = TrackFilterFixture<QueuedExecutor>{};
+    auto& log = fixture.renderLog;
+    auto& workspace = fixture.workspaceService;
+    auto const second = ao::test::requireValue(
+      workspace.navigate({.target = FilteredListTarget{.listId = kAllTracksListId, .filterExpression = "true"}}));
+    auto const first = fixture.focusAllTracksView();
+    fixture.executor.drain();
+
+    fixture.viewModel.editFilter("$year = 2020");
+    REQUIRE(log.last().entryText == "$year = 2020");
+    REQUIRE_FALSE(log.last().canCreateSmartList);
+    log.clear();
+
+    REQUIRE(workspace.focusView(second));
+    REQUIRE(workspace.snapshot().activeViewId == second);
+
+    SECTION("focus stays on the second view")
+    {
+      fixture.viewModel.commitDraft();
+      CHECK(log.empty());
+      CHECK(fixture.viewService.trackListState(first).filterExpression.empty());
+      CHECK(fixture.viewService.trackListState(second).filterExpression == "true");
+      fixture.executor.drain();
+      REQUIRE(log.states.size() == 1);
+      CHECK(log.last().entryText == "true");
+    }
+
+    SECTION("focus returns before either notice is delivered")
+    {
+      REQUIRE(workspace.focusView(first));
+      REQUIRE(log.empty());
+      fixture.viewModel.commitDraft();
+      CHECK(log.empty());
+      fixture.executor.drain();
+      CHECK(fixture.viewService.trackListState(first).filterExpression.empty());
+      CHECK(fixture.viewService.trackListState(second).filterExpression == "true");
+      CHECK(log.last().entryText.empty());
+
+      fixture.viewModel.editFilter("$year = 2021");
+      fixture.viewModel.commitDraft();
+      CHECK(fixture.viewService.trackListState(first).filterExpression == "$year = 2021");
+    }
+  }
+
+  TEST_CASE("TrackFilterViewModel - a new control keeps its draft across older notices and an unrelated close")
+  {
+    auto fixture = TrackFilterFixture<QueuedExecutor>{};
+    auto const other = fixture.focusAllTracksView();
+    auto& workspace = fixture.workspaceService;
+    auto const focused = ao::test::requireValue(
+      workspace.navigate({.target = FilteredListTarget{.listId = kAllTracksListId, .filterExpression = "true"}}));
+    auto log = ao::test::RenderLog<TrackFilterViewState>{};
+    auto model = TrackFilterViewModel{
+      fixture.viewService, workspace, ao::test::messageCatalog("en"), [&log](auto const& state) { log.render(state); }};
+    REQUIRE(log.last().entryText == "true");
+    model.editFilter("$year = 2020");
+    fixture.executor.drain(); // Includes focus notices from before this control existed.
+    REQUIRE(log.last().entryText == "$year = 2020");
+    REQUIRE(workspace.closeView(other));
+    model.commitDraft();
+    CHECK(fixture.viewService.trackListState(focused).filterExpression == "$year = 2020");
   }
 
   TEST_CASE("TrackFilterViewModel - focus changes discard drafts and restore each view's committed filter")

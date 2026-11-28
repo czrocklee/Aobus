@@ -101,6 +101,25 @@ namespace ao::uimodel::test
     CHECK(conflicts.front().actionIds == std::vector<std::string>{"playback.next", "playback.playPause"});
   }
 
+  TEST_CASE("KeymapModel - conflicts count each action once even with repeated caller defaults")
+  {
+    auto const defaults = KeymapBindings{
+      {"playback.stop", {chord("Ctrl+R"), chord("Ctrl+R")}},
+      {"playback.playPause", {chord("Ctrl+P"), chord("Ctrl+L"), chord("Ctrl+P")}},
+      {"playback.next", {chord("Ctrl+P"), chord("Ctrl+L"), chord("Ctrl+L")}},
+    };
+    auto const model = KeymapModel{defaults};
+
+    auto const conflicts = model.conflicts();
+    auto const sharedActions = std::vector<std::string>{"playback.next", "playback.playPause"};
+    REQUIRE(conflicts.size() == 2);
+    CHECK(conflicts[0].chord == chord("Ctrl+L"));
+    CHECK(conflicts[0].actionIds == sharedActions);
+    CHECK(conflicts[1].chord == chord("Ctrl+P"));
+    CHECK(conflicts[1].actionIds == sharedActions);
+    CHECK(model.bindings() == defaults);
+  }
+
   TEST_CASE("KeymapModel - bind and unbind mutate the effective map")
   {
     auto model = KeymapModel{sampleDefaults()};

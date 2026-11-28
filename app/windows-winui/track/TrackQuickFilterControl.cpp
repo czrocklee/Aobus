@@ -440,9 +440,12 @@ namespace ao::winui
   void TrackQuickFilterControl::commitCurrentText()
   {
     _debounceTimer.Stop();
-    _commitDeadline = std::chrono::steady_clock::now();
-    _commitPending = true;
-    commitPendingText();
+    _commitPending = false;
+
+    if (_viewModelPtr)
+    {
+      _viewModelPtr->updateFilter(winrt::to_string(_input.Text()));
+    }
   }
 
   void TrackQuickFilterControl::commitPendingText()
@@ -466,7 +469,7 @@ namespace ao::winui
 
     if (_viewModelPtr)
     {
-      _viewModelPtr->updateFilter(winrt::to_string(_input.Text()));
+      _viewModelPtr->commitDraft();
     }
   }
 

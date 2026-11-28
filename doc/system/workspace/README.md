@@ -55,7 +55,10 @@ Workspace reads and mutations are confined to the runtime callback executor.
 An accepted state-changing command installs one complete `WorkspaceSnapshot`,
 increments its workspace-local revision once, and queues one `WorkspaceChanged`
 event containing the committed snapshot. A successful no-op changes no revision
-and publishes nothing.
+and publishes nothing. The snapshot's runtime-only `focusGeneration` advances
+only when the active view id changes. A consumer can distinguish uninterrupted
+focus from leaving and returning to the same view without treating unrelated
+workspace updates as a focus change.
 
 View creation and presentation updates finish before the aggregate commit. A
 recoverable preparation failure leaves the committed snapshot and navigation

@@ -3,6 +3,7 @@
 
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "uimodel/library/track/TrackFilterPolicy.h"
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/library/Credits.h>
 #include <ao/query/Expression.h>
@@ -190,6 +191,35 @@ namespace ao::uimodel::test
     CHECK(optResult->replaceBegin == 5);
     CHECK(optResult->replaceEnd == 9);
     CHECK(applyFirst(text, *optResult) == "road \"Alpha\" trip");
+  }
+
+  TEST_CASE("TrackFilterCompleter - decodes quoted prefixes and replaces the full term around escapes")
+  {
+    struct Case final
+    {
+      std::string_view text;
+      std::size_t cursor;
+      std::string_view prefix;
+      std::size_t replaceBegin;
+      std::size_t replaceEnd;
+    };
+
+    for (auto const& example : std::array{
+           Case{R"(go "ab\"cd" end)", 7, "ab\\", 3, 11},    // Between the backslash and the escaped quote.
+           Case{R"(go "ab\"cd" end)", 8, "ab\"", 3, 11},    // The escaped quote is part of the prefix.
+           Case{R"(go "ab cd ef)", 9, "ab cd", 3, 12},      // Unmatched quote extends to the end.
+           Case{R"(go "ab\qcd" end)", 6, "ab", 3, 11},      // Before an unknown escape.
+           Case{R"(go "ab\qcd" end)", 8, R"(ab\q)", 3, 11}, // After an unknown escape.
+           Case{"go \"ab\\", 7, "ab\\", 3, 7},              // Trailing escape.
+         })
+    {
+      CAPTURE(example.text, example.cursor);
+      auto const optToken = detail::analyzeQuickFilterCompletion(example.text, example.cursor);
+      REQUIRE(optToken);
+      CHECK(optToken->prefix == example.prefix);
+      CHECK(optToken->replaceBegin == example.replaceBegin);
+      CHECK(optToken->replaceEnd == example.replaceEnd);
+    }
   }
 
   TEST_CASE("TrackFilterCompleter - completes word prefixes without fuzzy correction")
