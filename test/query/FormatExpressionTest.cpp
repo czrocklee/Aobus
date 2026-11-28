@@ -339,6 +339,18 @@ namespace ao::query::test
     CHECK(evaluate("%\"Cafe\u0301\"", fixture) == "stored value");
   }
 
+  TEST_CASE("FormatExpression - renders empty and hex-escaped custom keys with decoded literal bytes")
+  {
+    auto present =
+      TrackFixture{TrackSpec{.customPairs = {{"", "empty-key-value"}, {"Side\u008DB", "control-key-value"}}}};
+    auto absent = TrackFixture{TrackSpec{.customPairs = {{"SideB", "other-value"}}}};
+    constexpr auto kExpression = std::string_view{R"(%[""] + "\x00\x8D" + %"Side\x8dB")"};
+    auto const literal = std::string{"\0\u008D", 3};
+
+    CHECK(evaluate(kExpression, present) == "empty-key-value" + literal + "control-key-value");
+    CHECK(evaluate(kExpression, absent) == literal);
+  }
+
   TEST_CASE("FormatExpression - marks dictionary-backed plans for binding")
   {
     auto artist = compileFormatOk(parseOk("$artist"));

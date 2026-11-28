@@ -100,8 +100,8 @@ Scripts and TUI preferences may therefore retain expression text. Changes to acc
 
 ## Frontend observations
 
-Plain CLI output from `track show --format` is one consumer.
-Using `--format` with JSON or YAML output is rejected by the CLI command boundary, and each selected track that can be read produces one output line.
+For plain output, `track show` with a nonempty `--format` expression prints each readable selected track's formatted result followed by a newline.
+JSON and YAML reject a nonempty expression. An empty option value is treated as omitted; `""` is a nonempty expression that renders an empty line in plain output.
 
 The TUI evaluates the playing track through `LibrarySnapshot::formatTrack()` and refreshes the title after library changes.
 Terminal-title code separately validates the result, replaces single-line control sequences with spaces, limits it to 512 display columns, composes optional Soul animation text, and owns terminal escape output; those steps are not format-language semantics.
@@ -119,7 +119,7 @@ Interactive GTK and TUI track-list organization uses the separate [track-list pr
 ## Test map
 
 - [`FormatExpressionTest.cpp`](../../../test/query/FormatExpressionTest.cpp) proves compilation, output, missing values, access profiles, failures, and field coverage.
-- [`TrackCommandTest.cpp`](../../../test/cli/TrackCommandTest.cpp) covers plain-output integration and structured-output rejection.
+- [`TrackCommandTest.cpp`](../../../test/cli/TrackCommandTest.cpp) checks plain formatted output, an empty `--format` value behaving like omission in JSON, and the quoted empty string expression producing a blank line in plain output but being rejected in JSON and YAML.
 - [`TerminalTitleTest.cpp`](../../../test/tui/TerminalTitleTest.cpp) proves shared-language compilation, runtime formatting, library-change refresh, sanitization, and terminal-title lifetime behavior.
 
 ## Related documents

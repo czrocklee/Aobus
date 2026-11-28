@@ -88,7 +88,7 @@ Property aliases from the predicate language are accepted.
 
 `%name`, `%"quoted name"`, and `%["quoted name"]` resolve a custom metadata key and append its stored value.
 The key is validated and normalized to NFC before plan binding, matching physical library dictionary identity.
-`%""` and `%[""]` name the actual empty dictionary text, not an omitted filter or wildcard; a bare `%` is invalid.
+`%""` and `%[""]` refer to a custom metadata key whose name is empty, not a wildcard; a bare `%` is invalid.
 An absent key appends an empty string.
 
 Tag variables are rejected because tag membership is not one scalar field value.
@@ -145,7 +145,7 @@ Representative invalid forms are:
 
 ## Test authority
 
-- [`FormatExpressionTest.cpp`](../../../test/query/FormatExpressionTest.cpp) locks supported fields, concatenation, literals, missing values, pure compilation, explicit binding, access profiles, and rejected forms.
+- [`FormatExpressionTest.cpp`](../../../test/query/FormatExpressionTest.cpp) locks supported fields, concatenation, literals, empty and escaped custom-key names, missing values, pure compilation, explicit binding, access profiles, and rejected forms.
 - [`TrackCommandTest.cpp`](../../../test/cli/TrackCommandTest.cpp) covers the `track show --format` workflow.
 - [`TerminalTitleTest.cpp`](../../../test/tui/TerminalTitleTest.cpp) locks TUI preference compilation and terminal-title evaluation through the same language.
 - [`RecordingDatePredicateTest.cpp`](../../../test/query/RecordingDatePredicateTest.cpp) locks `$recordingDate` formatting at each stored precision, empty output for absence, and its dictionary-free cold access.

@@ -120,6 +120,25 @@ namespace ao::query::test
     CHECK(matchesFullPlanWithDictionary(PlanEvaluator{}, plan, track.view(), track.dictionary()));
   }
 
+  TEST_CASE("PlanEvaluator - matches empty and hex-escaped tag names and custom keys")
+  {
+    auto present =
+      TrackFixture{TrackSpec{.tags = {"", std::string{"a\0b", 3}},
+                             .customPairs = {{"", "empty-key-value"}, {"Side\u008DB", "control-key-value"}}}};
+    auto absent = TrackFixture{TrackSpec{
+      .tags = {"rock", "a"}, .customPairs = {{"catalog", "empty-key-value"}, {"SideB", "control-key-value"}}}};
+    auto const evaluator = PlanEvaluator{};
+
+    for (auto const* expression :
+         {R"(#"")", R"(%"" = "empty-key-value")", R"(#["a\x00b"])", R"(%["Side\x8dB"] = "control-key-value")"})
+    {
+      CAPTURE(expression);
+      auto const plan = compileOk(parseOk(expression));
+      CHECK(matchesWithDictionary(evaluator, plan, present.view(), present.dictionary()));
+      CHECK_FALSE(matchesWithDictionary(evaluator, plan, absent.view(), absent.dictionary()));
+    }
+  }
+
   TEST_CASE("PlanEvaluator - compiles tag fields into bindable field loads")
   {
     auto const plan = compileOk(parseOk("#tagname"));
