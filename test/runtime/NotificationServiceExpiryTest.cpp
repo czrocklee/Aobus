@@ -200,6 +200,59 @@ namespace ao::rt::test
     CHECK(fixture.updates.back().id == createdId);
   }
 
+  TEST_CASE("NotificationService expiry - a reentrant replacement owns the current timer", "[concurrency]")
+  {
+    auto fixture = NotificationExpiryFixture{};
+    auto const key = NotificationReportKey{"runtime.operation.current"};
+    fixture.service.createOrUpdate(
+      key,
+      NotificationRequest{.message = "Initial", .lifetime = NotificationLifetime::transient(std::chrono::seconds{30})});
+    REQUIRE(fixture.service.feed().entries.size() == 1);
+    auto const id = fixture.service.feed().entries.front().id;
+    REQUIRE(fixture.sleeper.tryWaitForCallCount(1));
+    REQUIRE(fixture.sleeper.tryFire(0));
+    fixture.executor.checkQueued();
+
+    bool replaced = false;
+    auto const subscription = fixture.service.onFeedUpdated(
+      [&](NotificationFeedUpdate const& update)
+      {
+        if (update.mutationKind == NotificationFeedMutationKind::ReportUpdated && !replaced)
+        {
+          replaced = true;
+          fixture.service.createOrUpdate(
+            key,
+            NotificationRequest{
+              .message = "Latest", .lifetime = NotificationLifetime::transient(std::chrono::seconds{45})});
+        }
+      });
+    fixture.service.createOrUpdate(
+      key, NotificationRequest{.message = "Intermediate", .lifetime = NotificationLifetime::history()});
+
+    REQUIRE(fixture.updates.size() == 3);
+    CHECK(fixture.updates[1].mutationKind == NotificationFeedMutationKind::ReportUpdated);
+    CHECK(fixture.updates[2].mutationKind == NotificationFeedMutationKind::ReportUpdated);
+    CHECK(fixture.updates[1].id == id);
+    CHECK(fixture.updates[2].id == id);
+    REQUIRE(fixture.updates[1].feedPtr->entries.size() == 1);
+    CHECK(std::get<std::string>(fixture.updates[1].feedPtr->entries.front().message) == "Intermediate");
+
+    REQUIRE(fixture.sleeper.tryWaitForCallCount(2));
+    CHECK(fixture.sleeper.call(1).delay == std::chrono::seconds{45});
+    fixture.executor.drain();
+    REQUIRE(fixture.service.feed().entries.size() == 1);
+    CHECK(std::get<std::string>(fixture.service.feed().entries.front().message) == "Latest");
+    CHECK(fixture.updates.size() == 3);
+
+    REQUIRE(fixture.sleeper.tryFire(1));
+    fixture.executor.checkQueued();
+    fixture.executor.drain();
+    CHECK(fixture.service.feed().entries.empty());
+    REQUIRE(fixture.updates.size() == 4);
+    CHECK(fixture.updates.back().mutationKind == NotificationFeedMutationKind::Expired);
+    CHECK(fixture.updates.back().id == id);
+  }
+
   TEST_CASE("NotificationService expiry - queued callback is safe after service destruction", "[concurrency]")
   {
     auto sleeper = ControlledSleeper{};
