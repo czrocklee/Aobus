@@ -57,20 +57,22 @@ A multi-selection snapshot does not invent a range, a tag intersection, or a sha
 ## Refresh and publication
 
 Construction builds the initial snapshot.
-Subscription immediately receives the current snapshot.
+A subscription receives the current snapshot immediately and is already connected during this initial callback.
+The snapshot passed to a callback remains valid until the callback returns, even if the callback changes the selection or destroys the projection.
 
 Focus or tracked-view selection changes rebuild and publish a snapshot.
 A tracked-view destruction clears and publishes the snapshot.
 A library reset or inserted, deleted, or mutated track intersecting the retained selection also rebuilds and publishes.
 Unrelated track changes do not publish.
 
-Each publication occurs after final snapshot state is installed.
+Each refresh installs its snapshot before notifying observers synchronously. If an observer triggers a nested refresh, still-connected observers not yet called skip the superseded snapshot. Destroying the projection stops further delivery.
+The same rule applies to view selection: a nested change to one view does not retire another view's notification. Separate detail projections following the same view therefore do not revert to an older selection as delivery unwinds.
 
 ## Failure and lifetime
 
 Missing tracks and missing explicit views contribute no loaded values and are not fatal.
-Storage and invariant failures are not translated into projection availability; an exception escaping callback
-delivery is fatal at the owning signal boundary.
+Storage and invariant failures are not translated into projection availability.
+The immediate callback runs inside `subscribe()`; if it throws, the provisional subscription is disconnected and the exception propagates to the caller. An exception escaping a later update is fatal at the owning signal boundary.
 
 The projection releases workspace, view, and library-change subscriptions before those borrowed owners are destroyed.
 Its observer signal weak-invalidates outstanding subscriptions when the projection itself is destroyed.

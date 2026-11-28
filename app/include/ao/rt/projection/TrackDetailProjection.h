@@ -55,17 +55,14 @@ namespace ao::rt
     TrackDetailProjection& operator=(TrackDetailProjection&&) = delete;
 
     TrackDetailSnapshot snapshot() const;
+    /// The snapshot remains valid until the callback returns, even if it releases this projection.
     async::Subscription subscribe(compat::MoveOnlyFunction<void(TrackDetailSnapshot const&)> handler);
 
   private:
-    void initializeTarget(FocusedViewTarget const& target);
-    void initializeTarget(ExplicitViewTarget const& target);
-    void initializeTarget(ExplicitSelectionTarget const& target);
     void handleFocusedViewChanged(ViewId viewId);
     void handleViewDestroyed(ViewId viewId);
     void handleSelectionChanged(ViewId viewId, std::span<TrackId const> ids);
     void handleLibraryChanged(LibraryChangeSet const& changeSet);
-    void publishSnapshot();
     void refreshSnapshot(std::span<TrackId const> ids);
     TrackDetailSnapshot buildSnapshot(std::span<TrackId const> ids) const;
 

@@ -49,6 +49,7 @@ namespace ao::rt
     struct ViewEntry final
     {
       TrackListViewState state;
+      std::uint64_t selectionGeneration = 0;
       TrackSourceLease baseSourceLease;
       TrackSourceLease activeSourceLease;
       std::shared_ptr<TrackListProjection> projectionPtr;
@@ -188,7 +189,7 @@ namespace ao::rt
 
     async::Signal<TrackListProjectionChanged const&> projectionChangedSignal;
     async::Signal<ViewService::PresentationChanged const&> presentationChangedSignal;
-    async::Signal<ViewService::SelectionChanged const&> selectionChangedSignal;
+    async::Signal<std::uint64_t, ViewService::SelectionChanged const&> selectionChangedSignal;
     async::Signal<ViewService::ViewDestroyed const&> viewDestroyedSignal;
     async::Signal<ViewService::FilterErrorChanged const&> filterErrorChangedSignal;
     async::Subscription libraryChangesSubscription;
@@ -222,7 +223,16 @@ namespace ao::rt
   async::Subscription ViewService::onSelectionChanged(compat::MoveOnlyFunction<void(SelectionChanged const&)> handler)
   {
     _implPtr->ensureOnExecutor();
-    return _implPtr->selectionChangedSignal.connect(std::move(handler));
+    return _implPtr->selectionChangedSignal.connect(
+      [this, handler = std::move(handler)](std::uint64_t generation, SelectionChanged const& changed) mutable
+      {
+        // An earlier observer can replace this view's selection or close the view.
+        if (auto const it = _implPtr->views.find(changed.viewId);
+            handler && it != _implPtr->views.end() && it->second.selectionGeneration == generation)
+        {
+          handler(changed);
+        }
+      });
   }
 
   async::Subscription ViewService::onViewDestroyed(compat::MoveOnlyFunction<void(ViewDestroyed const&)> handler)
@@ -420,10 +430,9 @@ namespace ao::rt
       return missingViewError(viewId);
     }
 
+    auto const changed = SelectionChanged{.viewId = viewId, .selection = selection};
     it->second.state.selection = std::move(selection);
-
-    _implPtr->selectionChangedSignal.emit(
-      ViewService::SelectionChanged{.viewId = viewId, .selection = it->second.state.selection});
+    _implPtr->selectionChangedSignal.emit(++it->second.selectionGeneration, changed);
     return {};
   }
 

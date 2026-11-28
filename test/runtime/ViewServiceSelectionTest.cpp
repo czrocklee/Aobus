@@ -8,6 +8,8 @@
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
+#include <ao/rt/ViewState.h>
+#include <ao/rt/WorkspaceService.h>
 #include <ao/rt/source/TrackSourceCache.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -76,6 +78,104 @@ namespace ao::rt::test
 
     CHECK(views.firstVisibleSelectedTrack(viewId) == nextSelected);
     CHECK(views.trackListState(viewId).selection == selection);
+  }
+
+  TEST_CASE("ViewService - a nested selection for another view does not suppress the outer notification")
+  {
+    auto env = ViewServiceFixture{};
+    auto& service = env.service;
+    auto const outerSelection = std::vector{env.addTrack({.title = "Outer"})};
+    auto const nestedSelection = std::vector{env.addTrack({.title = "Nested"})};
+    auto const outerView = env.requireView();
+    auto const nestedView = env.requireView({.filterExpression = R"($title = "Nested")"});
+    REQUIRE(outerView != nestedView);
+    auto notifications = std::vector<ViewService::SelectionChanged>{};
+    bool nestedSelectionSucceeded = false;
+
+    auto const firstSub = service.onSelectionChanged(
+      [&](ViewService::SelectionChanged const& event)
+      {
+        if (event.viewId == outerView)
+        {
+          nestedSelectionSucceeded = service.setSelection(nestedView, nestedSelection).has_value();
+        }
+      });
+    auto const laterSub =
+      service.onSelectionChanged([&](ViewService::SelectionChanged const& event) { notifications.push_back(event); });
+
+    REQUIRE(service.setSelection(outerView, outerSelection));
+
+    CHECK(nestedSelectionSucceeded);
+    CHECK(service.trackListState(outerView).selection == outerSelection);
+    CHECK(service.trackListState(nestedView).selection == nestedSelection);
+    REQUIRE(notifications.size() == 2);
+    CHECK(notifications[0].viewId == nestedView);
+    CHECK(notifications[0].selection == nestedSelection);
+    CHECK(notifications[1].viewId == outerView);
+    CHECK(notifications[1].selection == outerSelection);
+  }
+
+  TEST_CASE("ViewService - closing a view during selection delivery skips later subscribers")
+  {
+    auto env = ViewServiceFixture{};
+    auto& service = env.service;
+    auto const selection = std::vector{env.addTrack({.title = "Selected"})};
+    auto const viewId = env.requireView();
+    auto firstSelection = std::vector<TrackId>{};
+    auto laterNotifications = std::vector<ViewService::SelectionChanged>{};
+    bool closeSucceeded = false;
+
+    auto const firstSub = service.onSelectionChanged(
+      [&](ViewService::SelectionChanged const& event)
+      {
+        if (event.viewId == viewId)
+        {
+          firstSelection = event.selection;
+          closeSucceeded = env.workspace.closeView(viewId).has_value();
+        }
+      });
+    auto const laterSub = service.onSelectionChanged([&](ViewService::SelectionChanged const& event)
+                                                     { laterNotifications.push_back(event); });
+
+    REQUIRE(service.setSelection(viewId, selection));
+
+    CHECK(firstSelection == selection);
+    CHECK(closeSucceeded);
+    CHECK_FALSE(service.findTrackListState(viewId));
+    CHECK(laterNotifications.empty());
+  }
+
+  TEST_CASE("ViewService - returning to the same selection does not revive a superseded notification")
+  {
+    auto env = ViewServiceFixture{};
+    auto& service = env.service;
+    auto const outerSelection = std::vector{env.addTrack({.title = "Outer"})};
+    auto const intermediateSelection = std::vector{env.addTrack({.title = "Intermediate"})};
+    auto const viewId = env.requireView();
+    auto laterSelections = std::vector<std::vector<TrackId>>{};
+    bool changedSelection = false;
+    bool intermediateSelectionSucceeded = false;
+    bool restoredSelectionSucceeded = false;
+
+    auto const firstSub = service.onSelectionChanged(
+      [&](ViewService::SelectionChanged const& event)
+      {
+        if (event.selection == outerSelection && !changedSelection)
+        {
+          changedSelection = true;
+          intermediateSelectionSucceeded = service.setSelection(viewId, intermediateSelection).has_value();
+          restoredSelectionSucceeded = service.setSelection(viewId, outerSelection).has_value();
+        }
+      });
+    auto const laterSub = service.onSelectionChanged([&](ViewService::SelectionChanged const& event)
+                                                     { laterSelections.push_back(event.selection); });
+
+    REQUIRE(service.setSelection(viewId, outerSelection));
+
+    CHECK(intermediateSelectionSucceeded);
+    CHECK(restoredSelectionSucceeded);
+    CHECK(service.trackListState(viewId).selection == outerSelection);
+    CHECK(laterSelections == std::vector{intermediateSelection, outerSelection});
   }
 
   TEST_CASE("ViewService - selection mutation reports missing views")

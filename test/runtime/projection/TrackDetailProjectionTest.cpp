@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -139,6 +140,167 @@ namespace ao::rt::test
     CHECK(aggregateString(projPtr->snapshot().fields[static_cast<std::size_t>(F::Title)]) == "Selected");
     CHECK(projPtr->snapshot().libraryRevision == capturedRevision);
     CHECK(env.commandsFixture.library().snapshot().revision() > capturedRevision);
+  }
+
+  TEST_CASE("TrackDetailProjection - a batch refreshes a multi-selection only when their ids intersect")
+  {
+    auto env = TrackDetailProjectionFixture{};
+    auto selected = std::vector<TrackId>{};
+    auto changed = std::vector<TrackId>{};
+
+    for (std::size_t index = 0; index < 12; ++index)
+    {
+      selected.push_back(env.addTrack("Selected " + std::to_string(index)));
+      changed.push_back(env.addTrack("Other " + std::to_string(index)));
+    }
+
+    auto projectionPtr = env.workspace.detailProjection(ExplicitSelectionTarget{selected});
+    auto const initialRevision = projectionPtr->snapshot().libraryRevision;
+    REQUIRE(env.commandsFixture.updateMetadata(changed, MetadataPatch{.optAlbum = "Other album"}));
+    CHECK(projectionPtr->snapshot().libraryRevision == initialRevision);
+
+    changed.push_back(selected.back());
+    REQUIRE(env.commandsFixture.updateMetadata(changed, MetadataPatch{.optAlbum = "Shared album"}));
+    auto const updated = projectionPtr->snapshot();
+    CHECK(updated.libraryRevision == env.commandsFixture.library().snapshot().revision());
+    CHECK(updated.trackIds == selected);
+    CHECK(updated.fields[static_cast<std::size_t>(F::Album)].mixed);
+  }
+
+  TEST_CASE("TrackDetailProjection - the initial callback observes a selection change it triggers")
+  {
+    auto env = TrackDetailProjectionFixture{};
+    auto const first = env.addTrack("First");
+    auto const second = env.addTrack("Second");
+    auto const viewId = ao::test::requireValue(env.workspace.navigate({.target = kAllTracksListId}));
+    REQUIRE(env.views.setSelection(viewId, {first}));
+    auto projectionPtr = env.workspace.detailProjection(ExplicitViewTarget{viewId});
+    auto selections = std::vector<std::vector<TrackId>>{};
+
+    auto const subscription = projectionPtr->subscribe(
+      [&](TrackDetailSnapshot const& snapshot)
+      {
+        selections.push_back(snapshot.trackIds);
+
+        if (selections.size() == 1)
+        {
+          REQUIRE(env.views.setSelection(viewId, {second}));
+          CHECK(snapshot.trackIds == std::vector{first});
+        }
+      });
+
+    CHECK(selections == std::vector<std::vector<TrackId>>{{first}, {second}});
+  }
+
+  TEST_CASE("TrackDetailProjection - throwing from the initial callback leaves no subscription")
+  {
+    auto env = TrackDetailProjectionFixture{};
+    auto const selection = std::vector{env.addTrack("Selected")};
+    auto const viewId = ao::test::requireValue(env.workspace.navigate({.target = kAllTracksListId}));
+    auto projectionPtr = env.workspace.detailProjection(ExplicitViewTarget{viewId});
+    std::size_t calls = 0;
+    REQUIRE_THROWS_AS(projectionPtr->subscribe(
+                        [&](TrackDetailSnapshot const&)
+                        {
+                          if (++calls == 1)
+                          {
+                            throw std::runtime_error{"initial observer"};
+                          }
+                        }),
+                      std::runtime_error);
+
+    REQUIRE(env.views.setSelection(viewId, selection));
+    CHECK(projectionPtr->snapshot().trackIds == selection);
+    CHECK(calls == 1);
+  }
+
+  TEST_CASE("TrackDetailProjection - the initial callback may release the projection and still read its snapshot")
+  {
+    auto env = TrackDetailProjectionFixture{};
+    auto const selection = std::vector{env.addTrack("Selected")};
+    auto projectionPtr = env.workspace.detailProjection(ExplicitSelectionTarget{selection});
+    auto argumentAfterDestruction = std::vector<TrackId>{};
+    auto subscription = projectionPtr->subscribe(
+      [&](TrackDetailSnapshot const& snapshot)
+      {
+        projectionPtr.reset();
+        argumentAfterDestruction = snapshot.trackIds;
+      });
+
+    CHECK_FALSE(projectionPtr);
+    CHECK(argumentAfterDestruction == selection);
+    subscription.reset();
+  }
+
+  TEST_CASE("TrackDetailProjection - a nested selection preserves the current argument and supersedes delivery")
+  {
+    auto env = TrackDetailProjectionFixture{};
+    auto const outerSelection = std::vector{env.addTrack("Outer")};
+    auto const nestedSelection = std::vector{env.addTrack("Nested")};
+    auto const viewId = ao::test::requireValue(env.workspace.navigate({.target = kAllTracksListId}));
+    auto const projectionPtr = env.workspace.detailProjection(ExplicitViewTarget{viewId});
+    auto const laterProjectionPtr = env.workspace.detailProjection(ExplicitViewTarget{viewId});
+    auto firstSelections = std::vector<std::vector<TrackId>>{};
+    auto laterSelections = std::vector<std::vector<TrackId>>{};
+    auto outerArgumentAfterNested = std::vector<TrackId>{};
+    std::size_t laterCountAfterNested = 0;
+    bool nestedSelectionSucceeded = false;
+
+    auto const firstSub = projectionPtr->subscribe(
+      [&](TrackDetailSnapshot const& snapshot)
+      {
+        firstSelections.push_back(snapshot.trackIds);
+
+        if (snapshot.trackIds == outerSelection)
+        {
+          nestedSelectionSucceeded = env.views.setSelection(viewId, nestedSelection).has_value();
+          laterCountAfterNested = laterSelections.size();
+          outerArgumentAfterNested = snapshot.trackIds;
+        }
+      });
+    auto const laterSub = projectionPtr->subscribe([&](TrackDetailSnapshot const& snapshot)
+                                                   { laterSelections.push_back(snapshot.trackIds); });
+
+    REQUIRE(env.views.setSelection(viewId, outerSelection));
+
+    CHECK(nestedSelectionSucceeded);
+    CHECK(outerArgumentAfterNested == outerSelection);
+    CHECK(firstSelections == std::vector<std::vector<TrackId>>{{}, outerSelection, nestedSelection});
+    CHECK(laterSelections == std::vector<std::vector<TrackId>>{{}, nestedSelection});
+    CHECK(laterCountAfterNested == 2);
+    CHECK(env.views.trackListState(viewId).selection == nestedSelection);
+    CHECK(projectionPtr->snapshot().trackIds == nestedSelection);
+    CHECK(laterProjectionPtr->snapshot().trackIds == nestedSelection);
+  }
+
+  TEST_CASE("TrackDetailProjection - destruction during a callback preserves its argument and stops delivery")
+  {
+    auto env = TrackDetailProjectionFixture{};
+    auto const selection = std::vector{env.addTrack("Selected")};
+    auto const viewId = ao::test::requireValue(env.workspace.navigate({.target = kAllTracksListId}));
+    auto projectionPtr = env.workspace.detailProjection(ExplicitViewTarget{viewId});
+    auto argumentAfterDestruction = std::vector<TrackId>{};
+    auto laterSelections = std::vector<std::vector<TrackId>>{};
+
+    auto const firstSub = projectionPtr->subscribe(
+      [&](TrackDetailSnapshot const& snapshot)
+      {
+        if (snapshot.trackIds == selection)
+        {
+          projectionPtr.reset();
+          // The callback's argument must remain valid until it returns.
+          argumentAfterDestruction = snapshot.trackIds;
+        }
+      });
+    auto const laterSub = projectionPtr->subscribe([&](TrackDetailSnapshot const& snapshot)
+                                                   { laterSelections.push_back(snapshot.trackIds); });
+
+    REQUIRE(env.views.setSelection(viewId, selection));
+
+    CHECK_FALSE(projectionPtr);
+    CHECK(argumentAfterDestruction == selection);
+    REQUIRE(laterSelections.size() == 1);
+    CHECK(laterSelections.front().empty());
   }
 
   TEST_CASE("TrackDetailProjection - outstanding subscription is safe after projection destruction")

@@ -143,11 +143,14 @@ See [outcome channels](../failure/outcome-channel.md) and the
 ## Reentrancy and teardown
 
 Synchronous observers run on the owner's stack. An observer may issue only the
-reentrant operations its service documents. It must not destroy the emitting
-owner or invoke composition-root shutdown on that stack; teardown is deferred
-to a later executor turn. Services that permit reentrant mutation, such as the
-notification feed, queue a later immutable update so every observer finishes
-the current snapshot first.
+reentrant operations its service documents. Defer owner destruction to a later
+executor turn unless the owner explicitly supports destruction from its callback.
+For example, a [track-detail observer](../library/track-detail-projection.md#refresh-and-publication)
+may release the projection, not its borrowed services. Never invoke composition-root shutdown on that stack.
+
+The service also defines what later observers see after a reentrant mutation:
+the notification feed queues every immutable update in order, while a track-detail
+projection skips a superseded snapshot.
 
 Shutdown retires frontend admission and observers before stopping the runtime
 producers they observe; the runtime graph remains alive until those producers
