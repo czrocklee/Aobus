@@ -190,27 +190,37 @@ checks. Do not let the overlay become an untracked fork or intentionally
 change unrelated stb headers in its frozen payload.
 
 The temporary [`ryml` overlay](../../config/vcpkg/ports/ryml/portfile.cmake)
-uses the `0.16.0#0` port tree from the [pinned vcpkg baseline](../../config/vcpkg/vcpkg-configuration.json).
+is based on the port tree from the [pinned vcpkg baseline](../../config/vcpkg/vcpkg-configuration.json).
 It retains the upstream source pin and native CMake packaging, including the
-existing CMake fix. The macOS and Windows overlay port applies the same
-[scalar NUL patch](../../config/vcpkg/ports/ryml/escape-scalar-nul.patch) as
-[Linux Nix](../../shell.nix).
-No released fix was found when the overlay was adopted. A baseline or registry
-pin, minimum version, or exact override alone could not select a fixed release;
-a separate custom registry is not warranted for this temporary patch.
+CMake fix. The macOS and Windows overlay applies the same
+[scalar NUL patch](../../config/vcpkg/ports/ryml/escape-scalar-nul.patch) and
+[alias expansion limit patch](../../config/vcpkg/ports/ryml/limit-alias-expansion.patch)
+as [Linux Nix](../../shell.nix), in that order.
+The official recipe does not provide these fixes. A baseline or registry pin,
+minimum version, or exact override alone cannot select the required behavior;
+a separate custom registry is not warranted for these temporary patches.
 
 Reprovision the selected macOS and Windows SDKs with `setup deps` before
-validation. The unchanged version and port revision cannot distinguish a
-patched installation from an unpatched one.
+validation. The overlay's [`port-version`](../../config/vcpkg/ports/ryml/vcpkg.json)
+distinguishes the revised recipe without changing the upstream source version.
 
-Remove the overlay and Nix patch only after unpatched official providers pass
-the [scalar emission contract](../system/persistence/yaml-adapter.md#tree-emission)
-on Linux, macOS, and Windows. Run `//test:yaml_emission_test` and the affected
-Aobus consumer tests. The interoperability test reads actual writer output with
-Python's JSON decoder and test-only PyYAML. It distinguishes NUL from literal
-backslash-zero and checks tagged, aliased keys whose escaped form exceeds the
-simple-key limit in block and flow mappings. A new version or a RapidYAML-only
-round trip is not sufficient.
+Retire each patch only when the official providers meet its contract without
+that patch on Linux, macOS, and Windows. Remove the overlay once neither patch
+is needed:
+
+- For [scalar emission](../system/persistence/yaml-adapter.md#tree-emission),
+  run `//test:yaml_emission_test` and the affected Aobus consumer tests. The
+  interoperability test reads actual writer output with Python's JSON decoder
+  and test-only PyYAML. It distinguishes NUL from literal backslash-zero and
+  checks tagged, aliased keys whose escaped form exceeds the simple-key limit
+  in block and flow mappings. A RapidYAML-only round trip is not sufficient.
+- For [bounded alias resolution](../system/persistence/yaml-adapter.md#alias-resolution),
+  move [`RymlAdapter.cpp`](../../lib/utility/RymlAdapter.cpp) from the patch's
+  `resolve_with_budget()` API to the replacement bounded API. Verify that the
+  provider still charges the caller's budget inside the resolver before each
+  copy. Run the adapter and library import regressions in `//test:utility_test`
+  and `//test:runtime_test`; confirm that valid aliases and merges still work
+  within the budget and excessive expansion is rejected.
 
 ### Windows App SDK and C++/WinRT
 

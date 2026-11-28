@@ -63,7 +63,8 @@ The application import path has two operations:
 prepare(path, import mode)
   -> enter sequenced Import Maintenance and capture the runtime instance
   -> read exact source bytes
-  -> parse and validate version 1
+  -> parse YAML and resolve aliases within the per-prepare budget
+  -> validate the exact version 1 schema and payload
   -> capture target library id + committed revision and prepare target data from one read snapshot
   -> run exact preview in one generation-bound lane turn and abort
   -> exit Maintenance and deliver Available
@@ -119,6 +120,7 @@ A `full` export opens no audio file and needs none to succeed, because a descrip
 `delta` and `metadata` omit covers entirely: a mode whose consumer reconstructs the file baseline would otherwise overwrite the art that baseline just read with a sequence the exporting database may no longer agree with.
 
 The exporter builds and serializes the complete YAML document before writing, then installs it under the [atomic file replacement](../persistence/atomic-replacement.md) contract.
+It writes literal YAML without anchors or aliases, so its output does not consume the [alias copy budget](#alias-resolution-and-input-size).
 The caller supplies an existing destination directory; if it is missing, export returns `IoError` without creating the directory or the file.
 A failure before replacement leaves the previous destination intact, or absent if it did not exist.
 Replacement installs a complete document without exposing a partial write.
@@ -312,17 +314,26 @@ After a durable commit, the command must reach `Published` or `RetiredByClosing`
 A durable import is never reported as rolled back.
 The operation matrix belongs to [library task execution](task-execution.md#cancellation).
 
-Version 1 currently defines no transfer-specific total-document byte budget beyond the exact field and core-storage limits in the format reference; a cover contributes a fixed-size row rather than its content.
+### Alias resolution and input size
+
+Each live or offline preparation sets a cumulative [alias copy budget](../persistence/yaml-adapter.md#alias-resolution) of 65,536 alias-copied nodes and 8 MiB of logical copied key and value bytes.
+Resolution charges only what it copies, before each copy, including scalar reference assignments and every reuse of an aliased scalar. Literal nodes and bytes that are not copied through aliases do not count.
+Ordinary YAML anchors, scalar and collection aliases, and map merges are supported within the budget; the resolved document must still pass the exact [version 1 validation rules](../../reference/library/format/yaml.md#validation-rules).
+For portable input, avoid merging a key that also appears explicitly in the receiving map or appears in more than one merge source. RapidYAML may replace an explicit key written before the merge or let a later merge source win. Those outcomes are not an interchange precedence rule.
+Exceeding either limit returns `FormatRejected` during preparation, before preview or mutation. No import plan is returned and no content change is published.
+
+The copy budget does not meter anchor-name lookups or merge-key comparisons. It is not a limit on total memory, CPU time, parsing, or nesting depth.
+Version 1 defines no transfer-specific total-document byte limit beyond the exact field and core-storage limits in the format reference; a cover contributes a fixed-size row rather than its content.
 Preparation reads the whole document and retains both the original bytes and the buffer used for in-place parsing; it has no configurable memory ceiling.
 Apply rereads the file in fixed-size chunks without buffering another full copy.
-Adding a limit must preserve the guarantee that the current exporter cannot produce a file the importer rejects solely for size.
+Any total-size limit must preserve the guarantee that the current exporter cannot produce a file the importer rejects solely for size.
 
 ## Persistence and versioning
 
 Version 1 is a portable interchange format, not the physical database format.
 Restore and merge always write current `MusicLibrary` records.
 An accepted document may use a canonically decomposed spelling, but export emits NFC because that is the current library admission invariant.
-Only the exact [version-1 schema](../../reference/library/format/yaml.md) is accepted. Alternative schemas labeled version 1 are unsupported, without aliases, a dual reader, or layout autodetection.
+Only the exact [version-1 schema](../../reference/library/format/yaml.md) is accepted. Alternative schemas labeled version 1 are unsupported; the importer has no field-name aliases, dual reader, or layout autodetection.
 Empty scalar text, including a present empty plain scalar, is the date's clear form.
 The importer accepts no other interchange version and provides no migration or legacy-restore path for documents written by development builds before the first release.
 Earlier physical layouts are [unsupported even when the database version matches](../../reference/library/storage/database.md#compatibility-and-versioning).
@@ -361,7 +372,7 @@ The apply step still revalidates source and target evidence, so the flag cannot 
 - [`LibraryTransfer.h`](../../../app/include/ao/rt/library/LibraryTransfer.h) defines the public transfer modes and reports.
 - [`LibraryTransferPresentation.h`](../../../app/include/ao/uimodel/library/presentation/LibraryTransferPresentation.h) and [`LibraryTransferPresentation.cpp`](../../../app/uimodel/library/presentation/LibraryTransferPresentation.cpp) own shared selector ordering, the Full export default, and restore-confirmation presentation.
 - Source-private [`LibraryYamlExporter`](../../../app/runtime/library/LibraryYamlExporter.h) and [`LibraryYamlExporter.cpp`](../../../app/runtime/library/LibraryYamlExporter.cpp) implement export modes and baselines.
-- Source-private [`LibraryYamlImporter`](../../../app/runtime/library/LibraryYamlImporter.h) and [`LibraryYamlImporter.cpp`](../../../app/runtime/library/LibraryYamlImporter.cpp) implement strict parsing and prepared mutation behavior.
+- Source-private [`LibraryYamlImporter`](../../../app/runtime/library/LibraryYamlImporter.h) and [`LibraryYamlImporter.cpp`](../../../app/runtime/library/LibraryYamlImporter.cpp) select the alias copy limits for preparation and implement strict parsing and prepared mutation behavior.
 - [`LibraryImportPlan`](../../../app/include/ao/rt/library/LibraryImportPlan.h) and [`LibraryJobs`](../../../app/include/ao/rt/library/LibraryJobs.h) define preview-bound application authorization.
 - [`LibraryWriteLane`](../../../app/runtime/library/LibraryWriteLane.h) owns sequenced Maintenance entry, generation-bound preview/apply turns, revision settlement, and workflow exit.
 - [`LibraryUri`](../../../include/ao/library/LibraryUri.h) defines canonical root-relative path evidence.
@@ -381,11 +392,12 @@ The apply step still revalidates source and target evidence, so the flag cannot 
 - [`LibraryExportImportErrorTest.cpp`](../../../test/runtime/library/LibraryExportImportErrorTest.cpp) proves scalar rejection and transactional rollback.
   It also checks preservation of the destination under an already-requested stop, both with a track record and with an empty library, plus complete replacement on success and rejection of a missing destination directory without creating it.
 - [`LibraryRestoreCapacityTest.cpp`](../../../test/runtime/library/LibraryRestoreCapacityTest.cpp) checks rollback without publication when the map fills after a successful Restore preview, and retries the Restore with a fresh plan after reopening the same library with more capacity.
-- [`LibraryYamlImporterTest.cpp`](../../../test/runtime/library/LibraryYamlImporterTest.cpp) proves title-action, recording-date, and credit preflight admission and whole-document rejection.
+- [`LibraryYamlImporterTest.cpp`](../../../test/runtime/library/LibraryYamlImporterTest.cpp) proves title-action, recording-date, and credit preflight admission and whole-document rejection. It also checks offline Restore of titles and credit sequences shared through YAML aliases.
 - [`LibraryYamlExporterTest.cpp`](../../../test/runtime/library/LibraryYamlExporterTest.cpp) proves recording-date and credits emission and delta baselines.
 - [`LibraryYamlPerformanceMetadataTest.cpp`](../../../test/runtime/library/LibraryYamlPerformanceMetadataTest.cpp) proves date-precision and list round trips, clear forms, and merge overlay preservation.
 - [`LibraryJobsTest.cpp`](../../../test/runtime/library/LibraryJobsTest.cpp) checks source/target binding, one-shot plans, cancellation before Maintenance, preview cleanup after a stop at worker admission, and mandatory callback completion after commit.
   For prepared apply, it checks that a stop requested at the Maintenance notification, before worker admission, propagates `OperationCancelled` without changing the target or publishing.
+  It checks that live Restore preview accepts exactly 8 MiB of alias-copied scalar bytes and rejects one more byte, with no change to the target content or revision and no publication. A fresh preview of smaller input succeeds.
 - The Linux [`LibraryImportApplyCancellationTest.cpp`](../../../test/linux/runtime/LibraryImportApplyCancellationTest.cpp) requests stop during a worker-side read after worker admission and before mutation submission, then checks that prepared apply commits, publishes, and returns success.
   It also requests caller stop during prepared Restore, after a table clear is staged but before commit, and checks that readers still see the old revision before commit and that Restore commits, publishes one reset, and returns success.
 - [`LibraryTransferPresentationTest.cpp`](../../../test/uimodel/library/presentation/LibraryTransferPresentationTest.cpp) proves export-option order and the Full default, both restore scopes, complete report arguments, and stable payload-mode tokens.

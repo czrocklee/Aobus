@@ -9,6 +9,7 @@ vcpkg_from_github(
     PATCHES
         cmake-fix.patch
         escape-scalar-nul.patch
+        limit-alias-expansion.patch
 )
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS

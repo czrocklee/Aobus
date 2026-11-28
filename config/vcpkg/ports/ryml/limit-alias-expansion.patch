@@ -1,0 +1,441 @@
+--- a/src/c4/yml/reference_resolver.hpp
++++ b/src/c4/yml/reference_resolver.hpp
+@@ -12,6 +12,15 @@
+  * @{
+  */
+
++/** Cumulative allowance for materializing aliases. Literal nodes are not charged. */
++struct AliasExpansionBudget
++{
++    size_t nodes;
++    size_t scalar_bytes;
++
++    void charge(Tree const* tree, id_type node, size_t key_bytes, size_t val_bytes);
++};
++
+ /** Reusable object to resolve references/aliases in a @ref Tree. */
+ struct ReferenceResolver
+ {
+@@ -49,6 +58,8 @@
+      *
+      */
+     RYML_EXPORT void resolve(Tree *tree, bool clear_anchors=true);
++    /** Resolve with a fresh copy allowance. On error discard the partial tree. */
++    RYML_EXPORT void resolve_with_budget(Tree *tree, AliasExpansionBudget budget, bool clear_anchors=true);
+
+ public:
+
+@@ -60,12 +71,15 @@
+         id_type node;
+         id_type prev_anchor;
+         id_type target;
+-        id_type parent_ref;
++        id_type parent_ref; // authored merge key, or NONE for an ordinary alias
+         id_type parent_ref_sibling;
++
++        bool in_merge_sequence() const { return parent_ref != NONE && parent_ref != node; }
+     };
+
+     void reset_(Tree *t_);
+-    void resolve_();
++    void resolve_(AliasExpansionBudget *budget);
++    void resolve_(Tree *tree, bool clear_anchors, AliasExpansionBudget *budget);
+     void gather_anchors_and_refs_();
+     void gather_anchors_and_refs_(id_type n);
+     id_type count_anchors_and_refs_(id_type n);
+--- a/src/c4/yml/reference_resolver.cpp
++++ b/src/c4/yml/reference_resolver.cpp
+@@ -30,10 +30,12 @@
+ void ReferenceResolver::gather_anchors_and_refs_(id_type n)
+ {
+     NodeType ty = m_tree->type(n);
++    // Classify merge syntax before any alias can replace an ordinary key.
++    const bool merge_key = ty.has_key() && !ty.is_key_ref() && !ty.is_key_quoted() && m_tree->key(n) == "<<";
+     // insert key refs BEFORE inserting val refs
+     if(ty.has_key())
+     {
+-        if(!ty.is_key_quoted() && m_tree->key(n) == "<<")
++        if(merge_key)
+         {
+             _c4dbgpf("node[{}]: key is <<", n);
+             if(ty.has_val())
+@@ -41,8 +43,7 @@
+                 if(ty.is_val_ref())
+                 {
+                     _c4dbgpf("node[{}]: instance[{}]: val ref, inheriting! '{}'", n, m_refs.size(), m_tree->val_ref(n));
+-                    m_refs.push({VALREF, n, NONE, NONE, NONE, NONE});
+-                    //m_refs.push({KEYREF, n, NONE, NONE, NONE, NONE});
++                    m_refs.push({VALREF, n, NONE, NONE, n, NONE});
+                 }
+                 else
+                 {
+@@ -54,10 +55,12 @@
+                 // for merging multiple inheritance targets
+                 //   <<: [ *CENTER, *BIG ]
+                 _c4dbgpf("node[{}]: is seq!", n);
++                if(!m_tree->has_children(n))
++                    m_refs.push({SEQ, n, NONE, NONE, n, NONE}); // empty merge, still consume its directive
+                 for(id_type ich = m_tree->first_child(n); ich != NONE; ich = m_tree->next_sibling(ich))
+                 {
++                    RYML_CHECK_VISIT_CB_(m_tree->m_callbacks, m_tree->is_val_ref(ich), m_tree, ich);
+                     _c4dbgpf("node[{}]: instance [{}]: val ref, inheriting multiple: {} '{}'", n, m_refs.size(), ich, m_tree->val_ref(ich));
+-                    RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !m_tree->is_container(ich), m_tree, ich);
+                     m_refs.push({VALREF, ich, NONE, NONE, n, m_tree->next_sibling(n)});
+                 }
+                 return; // don't descend into the seq
+@@ -76,7 +79,7 @@
+         }
+     }
+     // val ref
+-    if(ty.is_val_ref() && (!ty.has_key() || m_tree->key(n) != "<<"))
++    if(ty.is_val_ref() && !merge_key)
+     {
+         _c4dbgpf("node[{}]: instance[{}]: val ref: '{}'", n, m_refs.size(), m_tree->val_ref(n));
+         RYML_CHECK_VISIT_CB_(m_tree->m_callbacks, (!ty.has_val()) || m_tree->val(n).ends_with(m_tree->val_ref(n)), m_tree, n);
+@@ -176,7 +179,16 @@
+     m_refs.clear();
+ }
+
+-void ReferenceResolver::resolve_()
++void AliasExpansionBudget::charge(Tree const* tree, id_type node, size_t key_bytes, size_t val_bytes)
++{
++    if(!nodes || key_bytes > scalar_bytes || val_bytes > scalar_bytes - key_bytes)
++        RYML_ERR_VISIT_CB_(tree->callbacks(), tree, node, "YAML alias expansion exceeds the copy budget");
++    --nodes;
++    scalar_bytes -= key_bytes;
++    scalar_bytes -= val_bytes;
++}
++
++void ReferenceResolver::resolve_(AliasExpansionBudget *budget)
+ {
+     /* from the specs: "an alias node refers to the most recent
+      * node in the serialization having the specified anchor". So
+@@ -195,17 +207,23 @@
+
+     // insert the resolved references
+     _c4dbgp("modifying tree...");
++    id_type retired = NONE;
+     id_type prev_parent_ref = NONE;
+     id_type prev_parent_ref_after = NONE;
+     for(id_type i = 0, e = m_refs.size(); i < e; ++i)
+     {
+         RefData const& C4_RESTRICT refdata = m_refs[i];
+         _c4dbgpf("instance[{}:node{}]: {}/{}...", i, refdata.node, i+1, e);
++        if(refdata.type.is_seq())
++        {
++            m_tree->_retire_merge_node(refdata.node, &retired);
++            continue;
++        }
+         if( ! refdata.type.is_ref())
+             continue;
+         _c4dbgpf("instance[{}:node{}]: is reference!", i, refdata.node);
+         NodeType nty = m_tree->type(refdata.node);
+-        if(refdata.parent_ref != NONE)
++        if(refdata.in_merge_sequence())
+         {
+             _c4dbgpf("instance[{}:node{}] has parent: {}", i, refdata.node, refdata.parent_ref);
+             RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_seq(refdata.parent_ref), m_tree, refdata.node);
+@@ -215,21 +233,23 @@
+                 :
+                 prev_parent_ref_after;
+             prev_parent_ref = refdata.parent_ref;
+-            prev_parent_ref_after = m_tree->duplicate_children_no_rep(refdata.target, p, after);
+-            m_tree->remove(refdata.node);
++            prev_parent_ref_after = m_tree->_duplicate_children_no_rep(m_tree, refdata.target, p, after, budget, &retired);
++            m_tree->_retire_merge_node(refdata.node, &retired);
++            if(!m_tree->has_children(refdata.parent_ref))
++                m_tree->_retire_merge_node(refdata.parent_ref, &retired);
+         }
+         else
+         {
+             _c4dbgpf("instance[{}:node{}] has no parent", i, refdata.node, refdata.parent_ref);
+-            if(nty.has_key() && m_tree->key(refdata.node) == "<<")
++            if(refdata.parent_ref == refdata.node)
+             {
+                 _c4dbgpf("instance[{}:node{}] is inheriting", i, refdata.node);
+                 RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, nty.is_keyval(), m_tree, refdata.node);
+                 const id_type p = m_tree->parent(refdata.node);
+                 const id_type after = m_tree->prev_sibling(refdata.node);
+                 _c4dbgpf("instance[{}:node{}] p={} after={}", i, refdata.node, p, after);
+-                m_tree->duplicate_children_no_rep(refdata.target, p, after);
+-                m_tree->remove(refdata.node);
++                m_tree->_duplicate_children_no_rep(m_tree, refdata.target, p, after, budget, &retired);
++                m_tree->_retire_merge_node(refdata.node, &retired);
+             }
+             else if(refdata.type.is_key_ref())
+             {
+@@ -244,6 +264,8 @@
+                     RYML_CHECK_VISIT_CB_(m_tree->m_callbacks, m_tree->has_val(refdata.target), m_tree, refdata.target);
+                     const type_bits existing_style_flags = VAL_STYLE & m_tree->_p(refdata.target)->m_type.m_bits;
+                     static_assert((VAL_STYLE >> 1u) == (KEY_STYLE), "bad flags");
++                    if(budget)
++                        budget->charge(m_tree, refdata.node, m_tree->val(refdata.target).len, 0);
+                     m_tree->_p(refdata.node)->m_key.scalar = m_tree->val(refdata.target);
+                     m_tree->_add_flags(refdata.node, KEY | (existing_style_flags >> 1u));
+                 }
+@@ -251,6 +273,8 @@
+                 {
+                     _c4dbgpf("instance[{}:node{}] don't inherit container flags", i, refdata.node);
+                     RYML_CHECK_BASIC_CB_(m_tree->m_callbacks, m_tree->key_anchor(refdata.target) == m_tree->key_ref(refdata.node));
++                    if(budget)
++                        budget->charge(m_tree, refdata.node, m_tree->key(refdata.target).len, 0);
+                     m_tree->_p(refdata.node)->m_key.scalar = m_tree->key(refdata.target);
+                     // keys cannot be containers, so don't inherit container flags
+                     const type_bits existing_style_flags = KEY_STYLE & m_tree->_p(refdata.target)->m_type.m_bits;
+@@ -270,22 +294,37 @@
+                     // keys cannot be containers, so don't inherit container flags
+                     const type_bits existing_style_flags = (KEY_STYLE) & m_tree->_p(refdata.target)->m_type.m_bits;
+                     static_assert((KEY_STYLE << 1u) == (VAL_STYLE), "bad flags");
++                    if(budget)
++                        budget->charge(m_tree, refdata.node, 0, m_tree->key(refdata.target).len);
+                     m_tree->_p(refdata.node)->m_val.scalar = m_tree->key(refdata.target);
+                     m_tree->_add_flags(refdata.node, VAL | (existing_style_flags << 1u));
+                 }
+                 else
+                 {
+                     _c4dbgpf("instance[{}:node{}] duplicate contents", i, refdata.node);
+-                    m_tree->duplicate_contents(refdata.target, refdata.node);
++                    m_tree->_duplicate_contents(m_tree, refdata.target, refdata.node, budget);
+                 }
+             }
+         }
+         _c4dbg_tree("after insertion", *m_tree);
+     }
++    if(retired != NONE)
++        m_tree->remove(retired);
+ }
+
+ void ReferenceResolver::resolve(Tree *t_, bool clear_anchors)
+ {
++    resolve_(t_, clear_anchors, nullptr);
++}
++
++void ReferenceResolver::resolve_with_budget(Tree *t_, AliasExpansionBudget budget, bool clear_anchors)
++{
++    if(t_->size())
++        resolve_(t_, clear_anchors, &budget);
++}
++
++void ReferenceResolver::resolve_(Tree *t_, bool clear_anchors, AliasExpansionBudget *budget)
++{
+     _c4dbgp("resolving references...");
+
+     reset_(t_);
+@@ -295,29 +334,29 @@
+     gather_anchors_and_refs_();
+     if(m_refs.empty())
+         return;
+-    resolve_();
++    resolve_(budget);
+     _c4dbg_tree("resolved tree", *m_tree);
+
+     // clear anchors and refs
+     if(clear_anchors)
+     {
+         _c4dbgp("clearing anchors/refs");
+-        auto clear_ = [this]{
+-            for(auto const& C4_RESTRICT ar : m_refs)
++        // Copies can carry anchor/ref flags. Strip them from the final tree;
++        // do not reinterpret resolved key text as new alias or merge syntax.
++        for(id_type n = m_tree->root_id(); n != NONE; )
++        {
++            if(m_tree->has_anchor(n) || m_tree->is_ref(n))
++                m_tree->rem_anchor_ref(n);
++            if(m_tree->has_children(n))
+             {
+-                m_tree->rem_anchor_ref(ar.node);
+-                if(ar.parent_ref != NONE)
+-                    if(m_tree->type(ar.parent_ref) != NOTYPE)
+-                        m_tree->remove(ar.parent_ref);
++                n = m_tree->first_child(n);
++                continue;
+             }
+-        };
+-        clear_();
+-        // some of the elements injected during the resolution may
+-        // have nested anchors; these anchors will have been newly
+-        // injected during the resolution; collect again, and clear
+-        // again, to ensure those are also cleared:
+-        gather_anchors_and_refs_();
+-        clear_();
++            while(n != NONE && m_tree->next_sibling(n) == NONE)
++                n = m_tree->parent(n);
++            if(n != NONE)
++                n = m_tree->next_sibling(n);
++        }
+         _c4dbgp("clearing anchors/refs: finished");
+     }
+
+--- a/src/c4/yml/tree.hpp
++++ b/src/c4/yml/tree.hpp
+@@ -50,6 +50,7 @@
+ namespace c4 {
+ namespace yml {
+
++struct AliasExpansionBudget;
+
+ /** @cond dev */
+ template<class T>
+@@ -1279,6 +1280,14 @@
+     void duplicate_contents(id_type node, id_type where);
+     void duplicate_contents(Tree const* src, id_type node, id_type where);
+
++private:
++    friend struct ReferenceResolver;
++    id_type _duplicate(Tree const* src, id_type node, id_type parent, id_type after, AliasExpansionBudget *budget);
++    id_type _duplicate_children(Tree const* src, id_type node, id_type parent, id_type after, AliasExpansionBudget *budget);
++    id_type _duplicate_children_no_rep(Tree const* src, id_type node, id_type parent, id_type after, AliasExpansionBudget *budget, id_type *retired);
++    void _retire_merge_node(id_type node, id_type *retired);
++    void _duplicate_contents(Tree const* src, id_type node, id_type where, AliasExpansionBudget *budget);
++
+ public:
+
+     void merge_with(Tree const* src, id_type src_node=NONE, id_type dst_root=NONE);
+--- a/src/c4/yml/tree.cpp
++++ b/src/c4/yml/tree.cpp
+@@ -964,16 +964,23 @@
+
+ id_type Tree::duplicate(Tree const* src, id_type node, id_type parent, id_type after)
+ {
++    return _duplicate(src, node, parent, after, nullptr);
++}
++
++id_type Tree::_duplicate(Tree const* src, id_type node, id_type parent, id_type after, AliasExpansionBudget *budget)
++{
+     RYML_ASSERT_VISIT_CB_(m_callbacks, src != nullptr, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, node != NONE, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, parent != NONE, this, parent);
+     RYML_ASSERT_VISIT_CB_(m_callbacks,  ! src->is_root(node), src, node);
+
++    if(budget)
++        budget->charge(src, node, src->has_key(node) ? src->key(node).len : 0, src->has_val(node) ? src->val(node).len : 0);
+     id_type copy = _claim();
+
+     _copy_props(copy, src, node);
+     _set_hierarchy(copy, parent, after);
+-    duplicate_children(src, node, copy, NONE);
++    _duplicate_children(src, node, copy, NONE, budget);
+
+     return copy;
+ }
+@@ -987,6 +994,11 @@
+
+ id_type Tree::duplicate_children(Tree const* src, id_type node, id_type parent, id_type after)
+ {
++    return _duplicate_children(src, node, parent, after, nullptr);
++}
++
++id_type Tree::_duplicate_children(Tree const* src, id_type node, id_type parent, id_type after, AliasExpansionBudget *budget)
++{
+     RYML_ASSERT_VISIT_CB_(m_callbacks, src != nullptr, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, node != NONE, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, parent != NONE, this, parent);
+@@ -995,7 +1007,7 @@
+     id_type prev = after;
+     for(id_type i = src->first_child(node); i != NONE; i = src->next_sibling(i))
+     {
+-        prev = duplicate(src, i, parent, prev);
++        prev = _duplicate(src, i, parent, prev, budget);
+     }
+
+     return prev;
+@@ -1012,8 +1024,19 @@
+     RYML_ASSERT_VISIT_CB_(m_callbacks, src != nullptr, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, node != NONE, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, where != NONE, this, where);
++    _duplicate_contents(src, node, where, nullptr);
++}
++
++void Tree::_duplicate_contents(Tree const *src, id_type node, id_type where, AliasExpansionBudget *budget)
++{
++    if(budget)
++    {
++        if(src == this && src->is_container(node))
++            RYML_CHECK_VISIT_CB_(m_callbacks, node != where && !is_ancestor(where, node), this, where);
++        budget->charge(src, node, 0, src->has_val(node) ? src->val(node).len : 0);
++    }
+     _copy_props_wo_key(where, src, node);
+-    duplicate_children(src, node, where, last_child(where));
++    _duplicate_children(src, node, where, last_child(where), budget);
+ }
+
+ //-----------------------------------------------------------------------------
+@@ -1024,10 +1047,38 @@
+
+ id_type Tree::duplicate_children_no_rep(Tree const *src, id_type node, id_type parent, id_type after)
+ {
++    return _duplicate_children_no_rep(src, node, parent, after, nullptr, nullptr);
++}
++
++// All resolver targets have already been bound to node IDs. Keep replaced entries
++// addressable until the last alias has been resolved, without copying their data.
++void Tree::_retire_merge_node(id_type node, id_type *retired)
++{
++    if(!retired)
++    {
++        remove(node);
++        return;
++    }
++    if(*retired == NONE)
++    {
++        *retired = _claim(); // private holding parent, not part of the document
++        NodeData *holder = _p(*retired);
++        holder->m_type = MAP;
++        holder->m_prev_sibling = holder->m_next_sibling = NONE;
++    }
++    move(node, *retired, last_child(*retired));
++}
++
++id_type Tree::_duplicate_children_no_rep(Tree const *src, id_type node, id_type parent, id_type after, AliasExpansionBudget *budget, id_type *retired)
++{
+     RYML_ASSERT_VISIT_CB_(m_callbacks, node != NONE, src, node);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, parent != NONE, this, parent);
+     RYML_ASSERT_VISIT_CB_(m_callbacks, after == NONE || has_child(parent, after), this, parent);
+
++    // A bounded copy must not grow the very subtree it is traversing.
++    if(budget && this == src)
++        RYML_CHECK_VISIT_CB_(m_callbacks, node != parent && !is_ancestor(parent, node), this, parent);
++
+     // don't loop using pointers as there may be a relocation
+
+     // find the position where "after" is
+@@ -1055,7 +1106,7 @@
+         if(pty.is_seq())
+         {
+             _c4dbgpf("duplicate_no_rep: {} is seq", parent);
+-            prev = duplicate(src, i, parent, prev);
++            prev = _duplicate(src, i, parent, prev, budget);
+         }
+         else
+         {
+@@ -1067,6 +1118,10 @@
+                 csubstr srckey = src->key(i);
+                 for(id_type j = first_child(parent), jcount = 0; j != NONE; ++jcount, j = next_sibling(j))
+                 {
++                    // A merge directive is not a data entry, even if a copied
++                    // entry has the literal key text "<<".
++                    if(retired && key(j) == "<<" && !is_key_quoted(j) && !is_key_ref(j) && (is_val_ref(j) || is_seq(j)))
++                        continue;
+                     if(key(j) == srckey)
+                     {
+                         _c4dbgpf("duplicate_no_rep: found matching key '{}' src={}/{} dst={}/{}", srckey, node, i, parent, j);
+@@ -1080,7 +1135,7 @@
+             if(dstnode_dup == NONE) // there is no repetition; just duplicate
+             {
+                 _c4dbgpf("duplicate_no_rep: no repetition, just duplicate i={} parent={} prev={}", i, parent, prev);
+-                prev = duplicate(src, i, parent, prev);
++                prev = _duplicate(src, i, parent, prev, budget);
+             }
+             else  // yes, there is a repetition
+             {
+@@ -1091,8 +1146,8 @@
+                     _c4dbgpf("duplicate_no_dstnode_dup: replace {}/{} with {}/{}", parent, dstnode_dup, node, i);
+                     if(prev == dstnode_dup)
+                         prev = prev_sibling(dstnode_dup);
+-                    remove(dstnode_dup);
+-                    prev = duplicate(src, i, parent, prev);
++                    _retire_merge_node(dstnode_dup, retired);
++                    prev = _duplicate(src, i, parent, prev, budget);
+                 }
+                 else if(prev == NONE)
+                 {

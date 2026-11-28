@@ -252,15 +252,15 @@ namespace ao::test
     CHECK(yaml::scalarView(yaml::findChild(root, "name")) == "preserved");
   }
 
-  TEST_CASE("RymlAdapter - error callback state owns diagnostic filename")
+  TEST_CASE("RymlAdapter - parse errors report the source filename and coordinates")
   {
     auto state = yaml::ErrorCallbackState{"fixture.yaml"};
     auto tree = ryml::Tree{yaml::callbacks()};
-    auto const parsedRes = yaml::parseInArena(tree, "root: [unterminated", state);
+    auto const parsedRes = yaml::parseInArena(tree, "title: Tune\nroot: [,]\n", state);
 
     REQUIRE_FALSE(parsedRes);
     CHECK(parsedRes.error().code == Error::Code::FormatRejected);
-    CHECK(parsedRes.error().message.contains("fixture.yaml"));
+    CHECK(parsedRes.error().message.contains("fixture.yaml:2:8: ")); // The leading comma in the sequence.
     CHECK(tree.callbacks() == yaml::callbacks());
   }
 
@@ -290,5 +290,211 @@ namespace ao::test
     CHECK(resolvedRes.error().code == Error::Code::FormatRejected);
     CHECK(resolvedRes.error().message.contains("unresolved-alias.yaml"));
     CHECK(tree.callbacks() == yaml::callbacks());
+  }
+
+  TEST_CASE("RymlAdapter - alias resolution accepts exact copy credits and rejects one less")
+  {
+    auto const checkBoundary = [](std::string_view source, yaml::AliasExpansionBudget exact)
+    {
+      auto state = yaml::ErrorCallbackState{"alias-budget.yaml"};
+      auto tree = parseYaml(source);
+      REQUIRE(yaml::resolve(tree, state, exact));
+      CHECK(tree.callbacks() == yaml::callbacks());
+
+      for (auto const budget : {yaml::AliasExpansionBudget{.nodes = exact.nodes - 1, .scalarBytes = exact.scalarBytes},
+                                yaml::AliasExpansionBudget{.nodes = exact.nodes, .scalarBytes = exact.scalarBytes - 1}})
+      {
+        CAPTURE(budget.nodes, budget.scalarBytes);
+        auto fresh = parseYaml(source);
+        auto const res = yaml::resolve(fresh, state, budget);
+        REQUIRE_FALSE(res);
+        CHECK(res.error().code == Error::Code::FormatRejected);
+        INFO(res.error().message);
+        CHECK(res.error().message.contains("alias-budget.yaml: YAML alias expansion exceeds the copy budget"));
+        CHECK(fresh.callbacks() == yaml::callbacks());
+      }
+
+      return tree;
+    };
+
+    SECTION("a scalar assignment counts UTF-8 bytes without copying the source key")
+    {
+      auto const tree =
+        checkBoundary("source-title: &title 'Caf\xC3\xA9'\ncopy: *title\n", {.nodes = 1, .scalarBytes = 5});
+      auto const copy = yaml::findChild(tree.rootref(), "copy");
+      REQUIRE(copy.readable());
+      CHECK(yaml::scalarView(copy) == "Caf\xC3\xA9");
+    }
+
+    SECTION("references can copy scalar text to or from a key")
+    {
+      auto const tree =
+        checkBoundary("&field artist: &name Ada\nrecord: {*name : *field}\n", {.nodes = 2, .scalarBytes = 9});
+      auto const record = yaml::findChild(tree.rootref(), "record");
+      REQUIRE(record.readable());
+      auto const field = yaml::findChild(record, "Ada");
+      REQUIRE(field.readable());
+      CHECK(yaml::scalarView(field) == "artist");
+    }
+
+    SECTION("a key alias to a key anchor counts only the copied key")
+    {
+      auto const tree = checkBoundary("&field artist: Ada\nrecord: {*field : Mina}\n", {.nodes = 1, .scalarBytes = 6});
+      auto const artist = tree.rootref()["record"]["artist"];
+      REQUIRE(artist.readable());
+      CHECK(yaml::scalarView(artist) == "Mina");
+    }
+
+    SECTION("a quoted merge spelling is an ordinary key with an aliased value")
+    {
+      auto const tree =
+        checkBoundary("label: &label Evening\ncustom: {'<<': *label}\n", {.nodes = 1, .scalarBytes = 7});
+      auto const value = tree.rootref()["custom"]["<<"];
+      REQUIRE(value.readable());
+      CHECK(yaml::scalarView(value) == "Evening");
+    }
+
+    SECTION("a sequence alias counts its copied elements")
+    {
+      auto const tree =
+        checkBoundary("source-names: &names [Ada, Mina]\ncopy: *names\n", {.nodes = 3, .scalarBytes = 7});
+      auto const copy = yaml::findChild(tree.rootref(), "copy");
+      REQUIRE(copy.readable());
+      REQUIRE(copy.is_seq());
+      REQUIRE(copy.num_children() == 2);
+      CHECK(yaml::scalarView(copy.first_child()) == "Ada");
+      CHECK(yaml::scalarView(copy.first_child().next_sibling()) == "Mina");
+    }
+
+    SECTION("a map alias counts nested child nodes and their copied keys")
+    {
+      // The destination map, its credits sequence, and both elements are materialized.
+      auto const tree = checkBoundary(
+        "source-metadata: &metadata {credits: [Ada, Cello]}\ncopy: *metadata\n", {.nodes = 4, .scalarBytes = 15});
+      auto const copy = yaml::findChild(tree.rootref(), "copy");
+      REQUIRE(copy.readable());
+      REQUIRE(copy.is_map());
+      auto const credits = yaml::findChild(copy, "credits");
+      REQUIRE(credits.readable());
+      REQUIRE(credits.is_seq());
+      REQUIRE(credits.num_children() == 2);
+      CHECK(yaml::scalarView(credits.first_child()) == "Ada");
+      CHECK(yaml::scalarView(credits.first_child().next_sibling()) == "Cello");
+    }
+
+    SECTION("copying a resolved collection charges its materialized contents again")
+    {
+      auto const tree = checkBoundary(
+        "name: &name Ada\ncredit: &credit {artist: *name}\nrecord: *credit\n", {.nodes = 3, .scalarBytes = 12});
+      auto const artist = tree.rootref()["record"]["artist"];
+      REQUIRE(artist.readable());
+      CHECK(yaml::scalarView(artist) == "Ada");
+    }
+
+    SECTION("a merge and a scalar alias spend from the same budget")
+    {
+      auto const tree = checkBoundary("defaults: &defaults {artist: Ada}\n"
+                                      "record: {<<: *defaults}\n"
+                                      "title: &title Tune\n"
+                                      "copy: *title\n",
+                                      {.nodes = 2, .scalarBytes = 13});
+      auto const record = yaml::findChild(tree.rootref(), "record");
+      REQUIRE(record.readable());
+      auto const artist = yaml::findChild(record, "artist");
+      REQUIRE(artist.readable());
+      CHECK(yaml::scalarView(artist) == "Ada");
+      auto const copy = yaml::findChild(tree.rootref(), "copy");
+      REQUIRE(copy.readable());
+      CHECK(yaml::scalarView(copy) == "Tune");
+    }
+
+    SECTION("a copied merge result contains data entries but not the merge directive")
+    {
+      auto const tree = checkBoundary("a: &a {'<<': Ada}\nb: &b {title: Tune}\n"
+                                      "record: &r {<<: [*a, *b]}\ncopy: *r\n",
+                                      {.nodes = 5, .scalarBytes = 28});
+
+      for (auto const* name : {"record", "copy"})
+      {
+        auto const record = tree.rootref()[name];
+        REQUIRE(record.num_children() == 2);
+        CHECK(yaml::scalarView(record["<<"]) == "Ada");
+        CHECK(yaml::scalarView(record["title"]) == "Tune");
+      }
+    }
+  }
+
+  TEST_CASE("RymlAdapter - an overlapping merge preserves an anchor already bound to a later alias")
+  {
+    auto state = yaml::ErrorCallbackState{};
+    auto tree = parseYaml("defaults: &d {artist: Ada}\n"
+                          "record: {artist: &name Eve, <<: *d}\nprior: *name\n");
+
+    // The pinned resolver can detach the anchored entry here. This checks its lifetime, not merge precedence.
+    REQUIRE(yaml::resolve(tree, state, yaml::AliasExpansionBudget{.nodes = 16, .scalarBytes = 256}));
+    auto const prior = tree.rootref()["prior"];
+    REQUIRE(prior.readable());
+    CHECK(yaml::scalarView(prior) == "Eve");
+  }
+
+  TEST_CASE("RymlAdapter - a merge sequence rejects a literal scalar element")
+  {
+    auto state = yaml::ErrorCallbackState{};
+    auto tree = parseYaml("record: {<<: [Ada]}\n");
+
+    auto const res = yaml::resolve(tree, state, yaml::AliasExpansionBudget{.nodes = 4, .scalarBytes = 32});
+    REQUIRE_FALSE(res);
+    CHECK(res.error().code == Error::Code::FormatRejected);
+  }
+
+  TEST_CASE("RymlAdapter - bounded resolution rejects recursive copies before spending credits")
+  {
+    // The literal sibling would be copied first by an ordinary merge. With no credits,
+    // reaching that copy would report budget exhaustion instead of rejecting the recursion.
+    for (auto const* source :
+         {"record: &record {child: *record}\n", "record: &record {title: Tune, child: {<<: *record}}\n"})
+    {
+      CAPTURE(source);
+      auto tree = parseYaml(source);
+      auto state = yaml::ErrorCallbackState{};
+      auto const res = yaml::resolve(tree, state, yaml::AliasExpansionBudget{});
+
+      REQUIRE_FALSE(res);
+      INFO(res.error().message);
+      CHECK(res.error().code == Error::Code::FormatRejected);
+      CHECK_FALSE(res.error().message.contains("exceeds the copy budget"));
+      CHECK(tree.callbacks() == yaml::callbacks());
+    }
+  }
+
+  TEST_CASE("RymlAdapter - merges that copy nothing succeed with zero copy credits")
+  {
+    auto state = yaml::ErrorCallbackState{};
+    constexpr auto kNoCredits = yaml::AliasExpansionBudget{};
+
+    SECTION("an empty merge sequence consumes its directive")
+    {
+      auto tree = parseYaml("title: Tune\n<<: []\n");
+
+      REQUIRE(yaml::resolve(tree, state, kNoCredits));
+      REQUIRE(tree.rootref().num_children() == 1);
+      auto const title = tree.rootref()["title"];
+      REQUIRE(title.readable());
+      CHECK(yaml::scalarView(title) == "Tune");
+    }
+
+    SECTION("a merge that skips an existing key consumes its directive")
+    {
+      // Identical values keep this about copy accounting, not which value wins.
+      auto tree = parseYaml("defaults: &d {artist: Ada}\nrecord: {<<: *d, artist: Ada}\n");
+
+      REQUIRE(yaml::resolve(tree, state, kNoCredits));
+      auto const record = tree.rootref()["record"];
+      REQUIRE(record.readable());
+      REQUIRE(record.num_children() == 1);
+      auto const artist = record["artist"];
+      REQUIRE(artist.readable());
+      CHECK(yaml::scalarView(artist) == "Ada");
+    }
   }
 } // namespace ao::test

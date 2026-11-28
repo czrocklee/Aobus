@@ -697,6 +697,161 @@ namespace ao::rt::test
     CHECK(res.error().code == Error::Code::Conflict);
   }
 
+  TEST_CASE("LibraryJobs - import preparation enforces the alias copy ceilings")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const existingTrackId =
+      libraryFixture.addTrack(library::test::TrackSpec{.title = "Existing", .uri = "existing.flac"});
+    auto& storage = libraryFixture.library();
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, storage);
+    auto runtimeFixture = LibraryCommandsFixture{storage, changes, executor};
+    auto& runtime = runtimeFixture.runtime();
+    auto& jobs = runtimeFixture.jobs();
+    auto const& library = runtimeFixture.library();
+    auto const yamlPath = libraryFixture.root() / "import.yaml";
+    auto const initialRevision = storage.libraryRevision(storage.readTransaction());
+    auto publishedRevisions = std::vector<std::uint64_t>{};
+    auto const changeSub = changes.onChanged([&publishedRevisions](LibraryChangeSet const& change)
+                                             { publishedRevisions.push_back(change.libraryRevision); });
+    auto const writePayload = [&yamlPath](std::size_t references, std::string_view lastArtistYaml)
+    {
+      constexpr auto kTitleBytes = std::size_t{32} * 1024;
+      auto output = std::ofstream{yamlPath};
+      output << "version: 1\n"
+                "export-mode: full\n"
+                "library:\n"
+                "  resources: []\n"
+                "  tracks:\n"
+                "    - uri: source.flac\n"
+                "      title: &shared '"
+             << std::string(kTitleBytes, 'a')
+             << "'\n"
+                "      artist: &initial A\n";
+
+      for (std::size_t index = 0; index < references; ++index)
+      {
+        output << "    - uri: copy-" << index << ".flac\n"
+               << "      title: *shared\n";
+
+        if (index + 1 == references)
+        {
+          output << "      artist: " << lastArtistYaml << '\n';
+        }
+      }
+
+      output << "  lists: []\n";
+      output.close();
+      REQUIRE(output.good());
+    };
+
+    auto const checkUnchanged = [&]
+    {
+      CHECK(library.authoringAvailability().state == LibraryAuthoringState::Available);
+      CHECK(publishedRevisions.empty());
+      auto const read = storage.readTransaction();
+      CHECK(storage.libraryRevision(read) == initialRevision);
+      auto const manifest = storage.manifest().reader(read);
+      auto it = manifest.begin();
+      REQUIRE(it != manifest.end());
+      auto const [uri, file] = *it;
+      CHECK(uri == "existing.flac");
+      CHECK(file.trackId() == existingTrackId);
+      ++it;
+      CHECK(it == manifest.end());
+      auto const tracks = storage.tracks().reader(read);
+      CHECK(tracks.entryCount() == 1);
+      auto const optExisting = tracks.get(existingTrackId);
+      REQUIRE(optExisting);
+      CHECK(optExisting->metadata().title() == "Existing");
+    };
+
+    auto const expectPreview = [&](std::size_t expectedTracks)
+    {
+      auto const previewRes =
+        runQueuedTask(runtime, executor, jobs.prepareLibraryImportAsync(yamlPath, ImportMode::Restore));
+
+      INFO((previewRes ? "import prepared" : previewRes.error().message));
+      REQUIRE(previewRes);
+      CHECK(previewRes->report().tracksCreated == expectedTracks);
+      checkUnchanged();
+    };
+    auto const expectBudgetRejection = [&]
+    {
+      auto const rejectedRes =
+        runQueuedTask(runtime, executor, jobs.prepareLibraryImportAsync(yamlPath, ImportMode::Restore));
+
+      REQUIRE_FALSE(rejectedRes);
+      INFO(rejectedRes.error().message);
+      CHECK(rejectedRes.error().code == Error::Code::FormatRejected);
+      CHECK(rejectedRes.error().message.contains("alias expansion exceeds the copy budget"));
+      checkUnchanged();
+    };
+
+    // These independent 32 KiB title references consume exactly 8 MiB of copy credits.
+    constexpr std::size_t kTitleReferencesAtLimit = 256;
+
+    SECTION("exactly 8 MiB of copied scalar bytes is accepted")
+    {
+      writePayload(kTitleReferencesAtLimit, "A");
+      expectPreview(257);
+    }
+
+    SECTION("one more copied scalar byte is rejected and a smaller retry is accepted")
+    {
+      // The artist has the same value as the literal above, but this reference copies one byte.
+      writePayload(kTitleReferencesAtLimit, "*initial");
+      expectBudgetRejection();
+      writePayload(1, "*initial");
+      expectPreview(2);
+    }
+
+    SECTION("65,536 copied nodes are accepted, one more is rejected, and an exact retry succeeds")
+    {
+      // Each of 256 independent aliases copies one sequence and its 255 tag nodes.
+      auto tags = std::string{"[Tag0"};
+
+      for (std::size_t tag = 1; tag < 255; ++tag)
+      {
+        tags += std::format(", Tag{}", tag);
+      }
+
+      tags += ']';
+
+      auto const writeNodePayload = [&](std::string_view lastTitleYaml)
+      {
+        auto output = std::ofstream{yamlPath};
+        output << "version: 1\nexport-mode: metadata\nlibrary:\n  tracks:\n";
+
+        for (std::size_t pair = 0; pair < 256; ++pair)
+        {
+          output << "    - uri: Album-" << pair << "/a.flac\n"
+                 << "      tags: &pair" << pair << ' ' << tags << '\n';
+
+          if (pair == 255)
+          {
+            output << "      title: &last Title\n";
+          }
+
+          output << "    - uri: Album-" << pair << "/b.flac\n"
+                 << "      tags: *pair" << pair << '\n';
+        }
+
+        output << "      title: " << lastTitleYaml << "\n  lists: []\n";
+        output.close();
+        REQUIRE(output.good());
+      };
+
+      writeNodePayload("Title");
+      expectPreview(512);
+      // Same input length and resolved title, but the alias spends one additional node.
+      writeNodePayload("*last");
+      expectBudgetRejection();
+      writeNodePayload("Title");
+      expectPreview(512);
+    }
+  }
+
   TEST_CASE("LibraryJobs - cancelled import preparation never enters maintenance", "[concurrency]")
   {
     auto libraryFixture = MusicLibraryFixture{};

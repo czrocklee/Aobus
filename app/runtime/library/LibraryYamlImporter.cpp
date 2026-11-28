@@ -1740,7 +1740,12 @@ namespace ao::rt
                        std::format("Failed to parse '{}': {}", utility::pathToUtf8(path), parsedRes.error().message));
     }
 
-    if (auto const resolvedRes = yaml::resolve(preparedPtr->tree, preparedPtr->yamlErrorState); !resolvedRes)
+    // Literal records, including every record written by the exporter, spend none of this allowance.
+    constexpr auto kAliasBudget =
+      yaml::AliasExpansionBudget{.nodes = 65'536, .scalarBytes = std::size_t{8} * 1024 * 1024};
+
+    if (auto const resolvedRes = yaml::resolve(preparedPtr->tree, preparedPtr->yamlErrorState, kAliasBudget);
+        !resolvedRes)
     {
       return makeError(
         Error::Code::FormatRejected,

@@ -9,7 +9,10 @@ let
   buildifierToolchain = builtins.fromJSON (builtins.readFile ./script/ao/buildifier.json);
   prettierToolchain = builtins.fromJSON (builtins.readFile ./script/ao/prettier.json);
   aobus-prettier = pkgs.prettier.override { nodejs = pkgs.nodejs_24; };
-  rapidyamlPatch = ./config/vcpkg/ports/ryml/escape-scalar-nul.patch;
+  rapidyamlPatches = [
+    ./config/vcpkg/ports/ryml/escape-scalar-nul.patch
+    ./config/vcpkg/ports/ryml/limit-alias-expansion.patch
+  ];
   # Every local file this expression reads. The shell exports the list, and ./ao
   # hashes it with the normalized GTK debug mode to reuse a matching shell
   # without duplicating the stdenv compiler and linker flags.
@@ -20,8 +23,7 @@ let
     ./script/ao/bazel-toolchain.json
     ./script/ao/buildifier.json
     ./script/ao/prettier.json
-    rapidyamlPatch
-  ];
+  ] ++ rapidyamlPatches;
   portalFingerprint = builtins.hashString "sha256" (
     pkgs.lib.concatMapStrings (file: builtins.hashFile "sha256" file + "\n") portalInputs
     + "gtk-unstripped=${if useUnstrippedGtk then "1" else "0"}\n"
@@ -101,7 +103,7 @@ let
     ];
   });
   aobus-rapidyaml = pkgs.rapidyaml.overrideAttrs (oldAttrs: {
-    patches = (oldAttrs.patches or [ ]) ++ [ rapidyamlPatch ];
+    patches = (oldAttrs.patches or [ ]) ++ rapidyamlPatches;
   });
   aobus-icu = pkgs.icu78;
   # Nixpkgs dropped alac as unmaintained and vulnerable. Until Aobus owns its
