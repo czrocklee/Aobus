@@ -1,0 +1,89 @@
+diff --git a/cc/toolchains/impl/nested_args.bzl b/cc/toolchains/impl/nested_args.bzl
+--- a/cc/toolchains/impl/nested_args.bzl
++++ b/cc/toolchains/impl/nested_args.bzl
+@@ -33,5 +33,5 @@
+ REQUIRES_TRUE_ERR = "requires_true only works on bools"
+ REQUIRES_FALSE_ERR = "requires_false only works on bools"
+-REQUIRES_EQUAL_ERR = "requires_equal only works on strings"
++REQUIRES_EQUAL_ERR = "requires_equal only works on strings or file paths"
+ REQUIRES_EQUAL_VALUE_ERR = "When requires_equal is provided, you must also provide requires_equal_value to specify what it should be equal to"
+ FORMAT_ARGS_ERR = "format only works on string, file, or directory type variables"
+@@ -279,5 +279,5 @@
+         requires_types.setdefault(requires_equal, []).append(struct(
+             msg = REQUIRES_EQUAL_ERR,
+-            valid_types = ["string"],
++            valid_types = ["string", "file"],
+             after_option_unwrap = True,
+         ))
+diff --git a/tests/rule_based_toolchain/args/BUILD b/tests/rule_based_toolchain/args/BUILD
+--- a/tests/rule_based_toolchain/args/BUILD
++++ b/tests/rule_based_toolchain/args/BUILD
+@@ -63,4 +63,13 @@
+ util.helper_target(
+     cc_args,
++    name = "requires_source_file",
++    actions = ["//cc/toolchains/actions:cpp_compile"],
++    args = ["-DMATCHED_SOURCE"],
++    requires_equal = "//cc/toolchains/variables:source_file",
++    requires_equal_value = "src/matched.cc",
++)
++
++util.helper_target(
++    cc_args,
+     name = "iterate_over_optional",
+     actions = ["//cc/toolchains/actions:compile_actions"],
+diff --git a/tests/rule_based_toolchain/args/args_test.bzl b/tests/rule_based_toolchain/args/args_test.bzl
+--- a/tests/rule_based_toolchain/args/args_test.bzl
++++ b/tests/rule_based_toolchain/args/args_test.bzl
+@@ -20,6 +20,7 @@
+     "env_set",
+     "flag_group",
+     "flag_set",
++    "variable_with_value",
+ )
+ load(
+     "//cc/toolchains:cc_toolchain_info.bzl",
+@@ -180 +181,14 @@
+-def _with_dir_test(env, targets):
++def _requires_source_file_test(env, targets):
++    converted = env.expect.that_value(
++        convert_args(targets.requires_source_file[ArgsInfo]),
++        factory = _CONVERTED_ARGS,
++    )
++    converted.flag_sets().contains_exactly([flag_set(
++        actions = ["c++-compile"],
++        flag_groups = [flag_group(
++            flags = ["-DMATCHED_SOURCE"],
++            expand_if_equal = variable_with_value(name = "source_file", value = "src/matched.cc"),
++        )],
++    )])
++
++def _with_dir_test(env, targets):
+@@ -261,6 +275,7 @@
+     ":env_only",
+     ":env_only_requires",
+     ":env_only_requires_void",
++    ":requires_source_file",
+     ":build_setting_format",
+     ":with_dir",
+     ":with_dir_and_data",
+@@ -477,6 +492,7 @@
+     "format_dict_values_test": _format_dict_values_test,
+     "env_only_test": _env_only_test,
+     "env_only_requires_test": _env_only_requires_test,
++    "requires_source_file_test": _requires_source_file_test,
+     "with_dir_test": _with_dir_test,
+     "with_dir_and_data_test": _with_dir_and_data_test,
+     "genrule_data_with_env_format_test": _genrule_data_with_env_format_test,
+diff --git a/tests/rule_based_toolchain/nested_args/nested_args_test.bzl b/tests/rule_based_toolchain/nested_args/nested_args_test.bzl
+--- a/tests/rule_based_toolchain/nested_args/nested_args_test.bzl
++++ b/tests/rule_based_toolchain/nested_args/nested_args_test.bzl
+@@ -256,7 +256,7 @@
+         {"foo": [
+             struct(
+                 msg = REQUIRES_EQUAL_ERR,
+-                valid_types = ["string"],
++                valid_types = ["string", "file"],
+                 after_option_unwrap = True,
+             ),
+             struct(

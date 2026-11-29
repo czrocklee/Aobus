@@ -1,0 +1,30 @@
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load(":source_scope.bzl", "MATCHED_SOURCE", "gcc_asio_source_scope_test")
+
+package(default_testonly = True)
+
+# Preserve even the runtime source's full path suffix in the negative control.
+write_file(
+    name = "twin_source",
+    out = MATCHED_SOURCE,
+    content = ["static_assert(true);"],
+    tags = ["manual"],
+)
+
+cc_library(
+    name = "twin",
+    srcs = [":twin_source"],
+    tags = ["manual"],
+)
+
+gcc_asio_source_scope_test(
+    name = "source_scope_test",
+    size = "small",
+    libraries = [
+        ":twin",
+        "//app/runtime:runtime",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    twin_source = ":twin_source",
+)
