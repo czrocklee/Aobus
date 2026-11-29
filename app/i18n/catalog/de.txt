@@ -220,6 +220,7 @@ de:table {
     output_device_pending_status { "Gewünschte Ausgabe nicht verfügbar" }
     output_device_pending_named_status { "Gewünschte Ausgabe nicht verfügbar: {device}" }
     output_device_invalid_pipewire_status { "Wählen Sie die PipeWire-Ausgabe erneut aus. Die gespeicherte Auswahl ist ungültig." }
+    output_device_invalid_alsa_status { "Wählen Sie die ALSA-Ausgabe erneut aus. Die gespeicherte Auswahl ist ungültig." }
     output_device_routing_policy_toggle { "Andere Ausgaben zulassen" }
     output_device_routing_policy_fixed { "Aktivieren, um eine andere Ausgabe zu erlauben, wenn dieses Gerät beim Start fehlt oder getrennt wird. Sonst wird nur dieses Gerät genutzt." }
     output_device_routing_policy_allowed { "Das System darf eine andere Ausgabe verwenden, wenn dieses Gerät beim Start nicht verfügbar ist oder getrennt wird." }

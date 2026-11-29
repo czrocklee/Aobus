@@ -29,12 +29,15 @@
 
 namespace ao::audio::backend::test
 {
+  using detail::test::makeBackendResolvingTo;
+  using detail::test::trySelectTestMixer;
+
   TEST_CASE("AlsaExclusiveBackend - non-hardware PCM is rejected")
   {
     auto target = ::ao::audio::test::NoopRenderTarget{};
-    auto const device = Device{
-      .id = DeviceId{"null"}, .displayName = "ALSA null plugin", .description = "null", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "ALSA null plugin", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "null");
 
     auto const speakerMask = GENERATE(0U, 0x3U);
     auto const openedRes = backend.open(
@@ -74,9 +77,9 @@ namespace ao::audio::backend::test
     auto target = ::ao::audio::test::NoopRenderTarget{};
     // The null plugin opens successfully, so a regressed guard could only
     // surface the later non-hardware-PCM refusal, never this source refusal.
-    auto const device = Device{
-      .id = DeviceId{"null"}, .displayName = "ALSA null plugin", .description = "null", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "ALSA null plugin", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "null");
     auto const sourceFormat =
       SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .sampleKind = SampleKind::FloatingPoint};
 
@@ -94,9 +97,9 @@ namespace ao::audio::backend::test
     auto target = ::ao::audio::test::NoopRenderTarget{};
     // The null plugin opens successfully, so a regressed guard could only
     // surface the later non-hardware-PCM refusal, never this source refusal.
-    auto const device = Device{
-      .id = DeviceId{"null"}, .displayName = "ALSA null plugin", .description = "null", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "ALSA null plugin", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "null");
 
     SECTION("a zero sample rate is invalid geometry")
     {
@@ -236,9 +239,9 @@ namespace ao::audio::backend::test
     // The declaration is deterministically unopenable, but open() must still
     // reach the device first: a missing card reports its own output fault
     // instead of a track refusal that hides the unavailable endpoint.
-    auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "Absent card", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "hw:127,0");
 
     auto const openedRes =
       backend.open(SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24, .speakerMask = 0x1}, target);
@@ -259,9 +262,9 @@ namespace ao::audio::backend::test
     auto target = ::ao::audio::test::NoopRenderTarget{};
     // Position uncertainty must not conceal an independently failed native
     // open or turn an unavailable endpoint into a recoverable track refusal.
-    auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "Absent card", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "hw:127,0");
 
     // The channel count matches a normal stereo request, so only the assigned
     // speaker identities distinguish this source.
@@ -280,9 +283,9 @@ namespace ao::audio::backend::test
     // A failed native open must surface its own cause. Translating it into a
     // format decision is exactly how an unavailable device once turned into a
     // silent 16-bit fallback.
-    auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "Absent card", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "hw:127,0");
 
     auto const openedRes = backend.open(SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24}, target);
 
@@ -299,13 +302,14 @@ namespace ao::audio::backend::test
     auto target = ::ao::audio::test::NoopRenderTarget{};
     // Nothing is cached before a successful open, so a device that was never
     // opened predicts only from immutable policy.
-    auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "Absent card", .backendId = kBackendAlsa};
+    auto backend = makeBackendResolvingTo(device, "hw:127,0");
     auto const sourceFormat = SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24};
 
     auto const openedRes = backend.open(sourceFormat, target);
     REQUIRE_FALSE(openedRes);
+    CHECK(openedRes.error().cause == BackendOpenFailure::Cause::OutputFailure);
 
     auto const optHint = backend.prewarmFormatHint(sourceFormat);
 
@@ -321,7 +325,7 @@ namespace ao::audio::backend::test
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {50L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
-    REQUIRE(mixerPtr->tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(*mixerPtr));
     auto registry = detail::AlsaGraphRegistry{};
     std::size_t graphUpdateCount = 0U;
     auto graphSub = registry.subscribe("hw:127,0", [&](flow::Graph const&) { ++graphUpdateCount; });
@@ -349,7 +353,7 @@ namespace ao::audio::backend::test
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
-    REQUIRE(mixerPtr->tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(*mixerPtr));
     auto registry = detail::AlsaGraphRegistry{};
     auto graph = flow::Graph{};
     std::size_t graphUpdateCount = 0U;
@@ -499,7 +503,7 @@ namespace ao::audio::backend::test
 
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
-    REQUIRE(mixerPtr->tryInit(nullptr) == hardware);
+    REQUIRE(trySelectTestMixer(*mixerPtr) == hardware);
 
     if (!hardware)
     {
@@ -599,7 +603,7 @@ namespace ao::audio::backend::test
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
-    REQUIRE(mixerPtr->tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(*mixerPtr));
     auto registry = detail::AlsaGraphRegistry{};
     auto const device = Device{
       .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
@@ -646,7 +650,7 @@ namespace ao::audio::backend::test
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
-    REQUIRE(mixerPtr->tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(*mixerPtr));
     auto registry = detail::AlsaGraphRegistry{};
     auto graph = flow::Graph{};
     std::size_t graphUpdateCount = 0U;

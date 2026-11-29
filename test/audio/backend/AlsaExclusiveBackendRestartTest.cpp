@@ -4,12 +4,18 @@
 #include "lib/audio/backend/AlsaExclusiveBackend.h"
 #include "lib/audio/backend/detail/AlsaGraphRegistry.h"
 #include "lib/audio/backend/detail/AlsaMixerSession.h"
+#include "lib/audio/backend/detail/AlsaPcmLookup.h"
+#include "test/audio/backend/AlsaMixerTestSupport.h"
+#include "test/audio/backend/detail/AlsaDiscoveryScanTestSupport.h"
+#include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/Property.h>
 #include <ao/audio/RenderTarget.h>
+#include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
+#include <ao/audio/flow/Graph.h>
 #include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_message.hpp>
@@ -27,6 +33,7 @@ extern "C"
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -38,13 +45,83 @@ extern "C"
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace ao::audio::backend::test
 {
   namespace
   {
     constexpr auto kPcmName = "aobus_alsa_restart_test";
+    constexpr auto kMovedPcmName = "aobus_alsa_restart_moved";
+    constexpr auto kRouteKey = "alsa-restart-test-endpoint";
+    constexpr auto kPcmAddress = "hw:4,3";
+    constexpr auto kMovedPcmAddress = "hw:7,3";
+    constexpr auto kEndpointName = "Private ALSA endpoint";
+    constexpr auto kMovedEndpointName = "Renamed ALSA endpoint";
+    constexpr auto kPlaybackFormat = SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16};
     constexpr auto kCallbackTimeout = std::chrono::seconds{2};
+
+    bool isPrivatePcm(std::string_view name)
+    {
+      return name == kPcmName || name == kMovedPcmName;
+    }
+
+    enum class RateRefusal : std::uint8_t
+    {
+      None,
+      Connected,
+      Disconnect,
+    };
+
+    struct NativePcmScript final
+    {
+      detail::test::AlsaPcmInfoScript info{.card = 4, .device = 3};
+      RateRefusal rateRefusal = RateRefusal::None;
+      std::uint32_t rateRefusals = 0;
+      bool requireS32 = false;
+      std::optional<std::int32_t> optHwParamsStatusOnDisconnect;
+    };
+
+    struct PcmProbe final
+    {
+      std::atomic<std::uint32_t> openAttempts{0};
+      std::atomic<std::uint32_t> hwParamsQueries{0};
+      std::thread::id const owner = std::this_thread::get_id();
+      // Only the fixture owner can open a private PCM or use these scripts.
+      std::uint32_t successfulOpens = 0;
+      std::uint32_t ownerPrepares = 0;
+      std::string lastOpenedAddress{};
+      NativePcmScript* nativeScript = nullptr;
+      std::function<void()> afterOpen{};
+    };
+
+    std::atomic<PcmProbe*>& activePcmProbe()
+    {
+      static constinit std::atomic<PcmProbe*> probe{nullptr};
+      return probe;
+    }
+
+    PcmProbe* activeOwnerPcmProbe()
+    {
+      auto* const probe = activePcmProbe().load();
+      return probe != nullptr && probe->owner == std::this_thread::get_id() ? probe : nullptr;
+    }
+
+    auto observePcm(PcmProbe& probe)
+    {
+      // Cases run serially. Only this owner and its backend worker use the
+      // probe; the worker must be joined before the registration retires.
+      REQUIRE(activePcmProbe().load() == nullptr);
+      auto observation = utility::ScopedRegistration{[] { activePcmProbe().store(nullptr); }};
+      activePcmProbe().store(&probe);
+      return observation;
+    }
+
+    NativePcmScript* activeNativePcmScript()
+    {
+      auto* const probe = activeOwnerPcmProbe();
+      return probe != nullptr ? probe->nativeScript : nullptr;
+    }
 
     struct PlaybackObservation final
     {
@@ -67,6 +144,8 @@ namespace ao::audio::backend::test
 
       // Read on the worker or after it exits.
       CallbackCounts counts() const noexcept { return _counts; }
+
+      std::vector<std::string> const& routeAnchors() const noexcept { return _routeAnchors; }
 
       // Supply the entire script before starting the worker.
       void supplyPositionFrames(std::uint32_t first, std::uint32_t following = 0) noexcept
@@ -111,7 +190,7 @@ namespace ao::audio::backend::test
 
       void handleDrainComplete() noexcept override {}
 
-      void handleRouteReady(std::string_view /*routeAnchor*/) noexcept override {}
+      void handleRouteReady(std::string_view routeAnchor) noexcept override { _routeAnchors.emplace_back(routeAnchor); }
 
       void handleFormatChanged(PcmFormat const& /*format*/) noexcept override {}
 
@@ -140,6 +219,7 @@ namespace ao::audio::backend::test
 
       bool _drainWhenEmpty = false;
       CallbackCounts _counts;
+      std::vector<std::string> _routeAnchors;
       std::uint32_t _nextPositionFrames = 0;
       std::uint32_t _followingPositionFrames = 0;
       std::mutex _mutex;
@@ -147,27 +227,68 @@ namespace ao::audio::backend::test
       std::optional<PlaybackObservation> _optObservation;
     };
 
-    class NoMixerFactory final : public detail::AlsaMixerOpenFactory
-    {
-    public:
-      std::unique_ptr<detail::AlsaMixerIo> open(::snd_pcm_t* /*pcm*/) override { return nullptr; }
-    };
-
     struct PlaybackFixture final
     {
+      NativePcmScript script;
+      utility::ScopedRegistration infoObservation = detail::test::scriptPcmInfo(script.info);
+      PcmProbe pcmProbe{.nativeScript = &script};
+      // Backend destruction joins the worker before these observations retire.
+      utility::ScopedRegistration pcmObservation = observePcm(pcmProbe);
       RecordingRenderTarget target;
-      NoMixerFactory mixerFactory;
-      Device device{.id = DeviceId{kPcmName}, .displayName = "Private ALSA null PCM", .backendId = kBackendAlsa};
+      std::shared_ptr<detail::test::FakeMixerState> mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+      detail::test::FakeMixerOpenFactory mixerFactory{mixerStatePtr};
+      detail::AlsaGraphRegistry registry{};
+      flow::Graph graph{};
+      bool sawActiveGraph = false;
+      utility::ScopedRegistration graphObservation = registry.subscribe(
+        kRouteKey,
+        [this](flow::Graph const& next)
+        {
+          graph = next;
+          sawActiveGraph = sawActiveGraph || std::ranges::any_of(graph.connections, &flow::Connection::isActive);
+        });
+      Device device{.id = DeviceId{kRouteKey}, .displayName = kEndpointName, .backendId = kBackendAlsa};
+      std::optional<detail::AlsaResolvedPcm> optEndpoint{
+        detail::AlsaResolvedPcm{.address = kPcmAddress, .displayName = kEndpointName}};
+      std::vector<std::uint32_t> opensAtResolve;
       AlsaExclusiveBackend backend{device,
                                    kProfileExclusive,
-                                   detail::AlsaGraphPublisher{},
-                                   std::make_unique<detail::AlsaMixerSession>(mixerFactory)};
+                                   registry.publisher(),
+                                   std::make_unique<detail::AlsaMixerSession>(mixerFactory),
+                                   [this](DeviceId const& id)
+                                   {
+                                     opensAtResolve.push_back(pcmProbe.successfulOpens);
+                                     return id == device.id ? optEndpoint : std::nullopt;
+                                   }};
 
-      void requireOpen()
+      auto endpointIoCounts() const noexcept
       {
-        auto const res = backend.open(SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16}, target);
+        return std::tuple<std::size_t, std::uint32_t, std::uint32_t, std::uint32_t>{opensAtResolve.size(),
+                                                                                    script.info.reads.load(),
+                                                                                    pcmProbe.openAttempts.load(),
+                                                                                    pcmProbe.hwParamsQueries.load()};
+      }
+
+      PcmFormat requireOpen()
+      {
+        auto const res = backend.open(kPlaybackFormat, target);
         INFO((res ? "opened" : res.error().error.message));
         REQUIRE(res);
+        return res->clientFormat;
+      }
+
+      float readVolume() const
+      {
+        auto const res = backend.property(PropertyId::Volume);
+        REQUIRE(res);
+        return std::get<float>(*res);
+      }
+
+      flow::Node const& requireSink() const
+      {
+        auto const sink = std::ranges::find(graph.nodes, flow::NodeType::Sink, &flow::Node::type);
+        REQUIRE(sink != graph.nodes.end());
+        return *sink;
       }
     };
 
@@ -302,9 +423,9 @@ namespace ao::audio::backend::test
     }
   } // namespace
 
-  // Limit ELF interposition to a private ALSA null PCM. The type override
-  // admits that sink through the hardware-only check; ALSA still implements
-  // negotiation, mmap, pause, drop and prepare for the actual playback worker.
+  // The type override admits only the private null PCMs through the hardware
+  // check; ALSA still negotiates and drives those sinks. During scoped probes,
+  // reject all other open attempts rather than touching the host's devices.
   extern "C"
   {
     int nativePcmOpen(::snd_pcm_t** pcm,
@@ -317,6 +438,10 @@ namespace ao::audio::backend::test
                     int mode) asm("__wrap_snd_pcm_open");
     ::snd_pcm_type_t nativePcmType(::snd_pcm_t* pcm) asm("__real_snd_pcm_type");
     ::snd_pcm_type_t testPcmType(::snd_pcm_t* pcm) asm("__wrap_snd_pcm_type");
+    int nativePcmHwParamsAny(::snd_pcm_t* pcm, ::snd_pcm_hw_params_t* params) asm("__real_snd_pcm_hw_params_any");
+    int testPcmHwParamsAny(::snd_pcm_t* pcm, ::snd_pcm_hw_params_t* params) asm("__wrap_snd_pcm_hw_params_any");
+    decltype(::snd_pcm_hw_params_set_rate) nativePcmSetRate asm("__real_snd_pcm_hw_params_set_rate");
+    decltype(::snd_pcm_hw_params_set_rate) testPcmSetRate asm("__wrap_snd_pcm_hw_params_set_rate");
     ::snd_pcm_sframes_t nativePcmAvailUpdate(::snd_pcm_t* pcm) asm("__real_snd_pcm_avail_update");
     ::snd_pcm_sframes_t testPcmAvailUpdate(::snd_pcm_t* pcm) asm("__wrap_snd_pcm_avail_update");
     int nativePcmResume(::snd_pcm_t* pcm) asm("__real_snd_pcm_resume");
@@ -337,6 +462,56 @@ namespace ao::audio::backend::test
     ::snd_pcm_state_t testPcmState(::snd_pcm_t* pcm) asm("__wrap_snd_pcm_state");
     int nativePcmWait(::snd_pcm_t* pcm, int timeout) asm("__real_snd_pcm_wait");
     int testPcmWait(::snd_pcm_t* pcm, int timeout) asm("__wrap_snd_pcm_wait");
+
+    int testPcmHwParamsAny(::snd_pcm_t* pcm, ::snd_pcm_hw_params_t* params)
+    {
+      if (auto* const probe = activePcmProbe().load(); probe != nullptr)
+      {
+        ++probe->hwParamsQueries;
+      }
+
+      auto const status = nativePcmHwParamsAny(pcm, params);
+
+      if (auto* const script = activeNativePcmScript(); status >= 0 && script != nullptr && script->info.pcm == pcm)
+      {
+        if (script->optHwParamsStatusOnDisconnect)
+        {
+          script->info.status = -ENODEV;
+
+          if (*script->optHwParamsStatusOnDisconnect < 0)
+          {
+            return *script->optHwParamsStatusOnDisconnect;
+          }
+        }
+
+        // Keep real ALSA negotiation, but model hardware that offers only a wider lossless container.
+        if (script->requireS32)
+        {
+          return ::snd_pcm_hw_params_set_format(pcm, params, SND_PCM_FORMAT_S32_LE);
+        }
+      }
+
+      return status;
+    }
+
+    int testPcmSetRate(::snd_pcm_t* pcm, ::snd_pcm_hw_params_t* params, unsigned int rate, int dir)
+    {
+      if (auto* const script = activeNativePcmScript(); script != nullptr && script->info.pcm == pcm &&
+                                                        script->rateRefusal != RateRefusal::None &&
+                                                        rate == kPlaybackFormat.sampleRate && dir == 0)
+      {
+        ++script->rateRefusals;
+
+        if (script->rateRefusal == RateRefusal::Disconnect)
+        {
+          script->info.status = -ENODEV;
+        }
+
+        return -EINVAL;
+      }
+
+      return nativePcmSetRate(pcm, params, rate, dir);
+    }
 
     int testPcmWait(::snd_pcm_t* pcm, int timeout)
     {
@@ -554,6 +729,11 @@ namespace ao::audio::backend::test
 
     int testPcmPrepare(::snd_pcm_t* pcm)
     {
+      if (auto* const probe = activeOwnerPcmProbe(); probe != nullptr)
+      {
+        ++probe->ownerPrepares;
+      }
+
       if (auto* const fault = workerFault(pcm); fault != nullptr)
       {
         ++fault->prepareCalls;
@@ -589,25 +769,55 @@ namespace ao::audio::backend::test
 
     int testPcmOpen(::snd_pcm_t** pcm, char const* name, ::snd_pcm_stream_t stream, int mode)
     {
-      if (std::string_view{name} != kPcmName)
+      auto* const probe = activePcmProbe().load();
+
+      if (probe == nullptr)
       {
+        if (detail::test::tryRecordScriptedScanPcmOpen(name))
+        {
+          return -EBUSY;
+        }
+
         return nativePcmOpen(pcm, name, stream, mode);
       }
 
-      ::snd_config_t* config = nullptr;
+      ++probe->openAttempts;
+      auto const address = std::string_view{name};
 
-      if (auto const status = ::snd_config_load_string(&config, "pcm.aobus_alsa_restart_test { type null }", 0);
-          status < 0)
+      if (probe->owner != std::this_thread::get_id() || probe->nativeScript == nullptr ||
+          (address != kPcmAddress && address != kMovedPcmAddress))
+      {
+        return -ENODEV;
+      }
+
+      auto const* const privateName = address == kPcmAddress ? kPcmName : kMovedPcmName;
+      ::snd_config_t* config = nullptr;
+      constexpr auto kPrivateConfig = "pcm.aobus_alsa_restart_test { type null }\n"
+                                      "pcm.aobus_alsa_restart_moved { type null }";
+
+      if (auto const status = ::snd_config_load_string(&config, kPrivateConfig, 0); status < 0)
       {
         return status;
       }
 
-      auto const status = ::snd_pcm_open_lconf(pcm, name, stream, mode, config);
+      auto const status = ::snd_pcm_open_lconf(pcm, privateName, stream, mode, config);
       std::ignore = ::snd_config_delete(config);
 
-      if (status == 0 && registration().script != nullptr)
+      if (status == 0)
       {
-        registration().pcm.store(*pcm);
+        ++probe->successfulOpens;
+        probe->lastOpenedAddress = address;
+        probe->nativeScript->info.pcm = *pcm;
+
+        if (registration().script != nullptr)
+        {
+          registration().pcm.store(*pcm);
+        }
+
+        if (probe->afterOpen)
+        {
+          probe->afterOpen();
+        }
       }
 
       return status;
@@ -615,7 +825,7 @@ namespace ao::audio::backend::test
 
     ::snd_pcm_type_t testPcmType(::snd_pcm_t* pcm)
     {
-      return std::string_view{::snd_pcm_name(pcm)} == kPcmName ? SND_PCM_TYPE_HW : nativePcmType(pcm);
+      return isPrivatePcm(::snd_pcm_name(pcm)) ? SND_PCM_TYPE_HW : nativePcmType(pcm);
     }
   }
 
@@ -624,7 +834,8 @@ namespace ao::audio::backend::test
     auto playback = PlaybackFixture{};
     auto& target = playback.target;
     auto& backend = playback.backend;
-    playback.requireOpen();
+    auto const clientFormat = playback.requireOpen();
+    auto const endpointIoCounts = playback.endpointIoCounts();
 
     target.supplyPositionFrames(7);
     backend.start();
@@ -641,25 +852,342 @@ namespace ao::audio::backend::test
       requirePositionAdvanced(target, 13);
     };
 
+    auto const requireRetainedRestart = [&]
+    {
+      requireRestartProgress();
+      backend.stop();
+      CHECK(playback.endpointIoCounts() == endpointIoCounts);
+    };
+
     SECTION("restart on the retained stream after stop")
     {
       backend.stop();
-      requireRestartProgress();
+      requireRetainedRestart();
     }
 
     SECTION("restart after the stop and flush sequence used by a paused seek")
     {
       backend.stop();
       backend.flush();
-      requireRestartProgress();
+      requireRetainedRestart();
     }
 
-    SECTION("restart after closing and opening again")
+    SECTION("restart after reopening the same endpoint at a different address")
     {
+      REQUIRE(playback.pcmProbe.successfulOpens == 1U);
+      CHECK(playback.pcmProbe.lastOpenedAddress == kPcmAddress);
+      CHECK(std::ranges::contains(playback.opensAtResolve, 0U));
+      CHECK(std::ranges::contains(playback.opensAtResolve, 1U));
+      auto const resolveCount = playback.opensAtResolve.size();
+      CHECK(playback.requireSink().name == kEndpointName);
+      CHECK(playback.requireSink().objectPath == kRouteKey);
+
       backend.close();
-      playback.requireOpen();
+      CHECK(playback.graph == flow::Graph{});
+      playback.optEndpoint->address = kMovedPcmAddress;
+      playback.script.info.card = 7;
+      // Use the label from revalidation, not the selection or pre-open scan.
+      playback.pcmProbe.afterOpen = [&playback] { playback.optEndpoint->displayName = kMovedEndpointName; };
+      auto const reopenedClientFormat = playback.requireOpen();
+      CHECK(reopenedClientFormat == clientFormat);
+      CHECK(playback.pcmProbe.lastOpenedAddress == kMovedPcmAddress);
+      REQUIRE(playback.opensAtResolve.size() > resolveCount);
+      CHECK(playback.opensAtResolve[resolveCount] == 1U);
+      CHECK(std::ranges::contains(playback.opensAtResolve, 2U));
+      CHECK((target.routeAnchors() == std::vector<std::string>{kRouteKey, kRouteKey}));
+      CHECK(std::ranges::any_of(playback.graph.connections, &flow::Connection::isActive));
+      CHECK(playback.requireSink().name == kMovedEndpointName);
+      CHECK(playback.requireSink().objectPath == kRouteKey);
       requireRestartProgress();
     }
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - only current discovery and matching native PCM INFO admit playback")
+  {
+    auto playback = PlaybackFixture{};
+    bool expectOpen = false;
+
+    SECTION("matching playback card and nonzero device")
+    {
+      expectOpen = true;
+    }
+
+    SECTION("the stable key moves to a different address after PCM open")
+    {
+      playback.pcmProbe.afterOpen = [&playback]
+      {
+        playback.optEndpoint = detail::AlsaResolvedPcm{.address = kMovedPcmAddress, .displayName = kMovedEndpointName};
+      };
+    }
+
+    SECTION("the stable key no longer resolves after PCM open")
+    {
+      playback.pcmProbe.afterOpen = [&playback] { playback.optEndpoint.reset(); };
+    }
+
+    SECTION("failed INFO with otherwise matching metadata")
+    {
+      playback.script.info.status = -EIO;
+    }
+
+    SECTION("negative card number")
+    {
+      playback.script.info.card = -1;
+    }
+
+    SECTION("capture stream at the matching card and device")
+    {
+      playback.script.info.stream = SND_PCM_STREAM_CAPTURE;
+    }
+
+    SECTION("different card with the same device number")
+    {
+      playback.script.info.card = 5;
+    }
+
+    SECTION("same card but different device")
+    {
+      playback.script.info.device = 7;
+    }
+
+    bool sawNumericGraph = false;
+    auto numericSub = playback.registry.subscribe(
+      kPcmAddress,
+      [&](flow::Graph const& graph)
+      { sawNumericGraph = sawNumericGraph || std::ranges::any_of(graph.connections, &flow::Connection::isActive); });
+    auto const openedRes = playback.backend.open(kPlaybackFormat, playback.target);
+
+    REQUIRE(playback.pcmProbe.successfulOpens == 1U);
+    CHECK(std::ranges::contains(playback.opensAtResolve, 1U));
+    CHECK_FALSE(sawNumericGraph);
+
+    if (!playback.pcmProbe.afterOpen)
+    {
+      CHECK(playback.script.info.reads.load() > 0U);
+    }
+
+    if (expectOpen)
+    {
+      REQUIRE(openedRes);
+      CHECK(playback.sawActiveGraph);
+      CHECK(playback.target.routeAnchors() == std::vector<std::string>{kRouteKey});
+    }
+    else
+    {
+      REQUIRE_FALSE(openedRes);
+      CHECK(openedRes.error().error.code == Error::Code::DeviceNotFound);
+      CHECK(openedRes.error().cause == BackendOpenFailure::Cause::OutputFailure);
+      CHECK(playback.pcmProbe.hwParamsQueries.load() == 0U);
+      CHECK(playback.mixerStatePtr->openCount == 0U);
+      CHECK_FALSE(playback.backend.queryProperty(PropertyId::Volume).isAvailable);
+
+      playback.backend.start();
+      playback.backend.stop();
+      CHECK_FALSE(playback.sawActiveGraph);
+      CHECK(playback.target.routeAnchors().empty());
+      // Even if a worker never runs, stop would prepare an incorrectly retained PCM.
+      CHECK(playback.pcmProbe.ownerPrepares == 0U);
+      CHECK(playback.target.counts().renderCalls == 0U);
+    }
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - prewarm caches only admitted client modes without endpoint I/O")
+  {
+    auto playback = PlaybackFixture{};
+    playback.script.requireS32 = true;
+    auto& mixer = *playback.mixerStatePtr;
+    mixer.hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}});
+
+    SECTION("a readable mixer cannot rescue the disconnected PCM")
+    {
+      mixer.beforeRefresh = [&playback] { playback.script.info.status = -ENODEV; };
+    }
+
+    SECTION("a failed mixer refresh cannot admit software fallback on the disconnected PCM")
+    {
+      mixer.beforeRefresh = [&playback] { playback.script.info.status = -ENODEV; };
+      mixer.refreshSucceeds = false;
+    }
+
+    SECTION("no mixer handle cannot admit software fallback on the disconnected PCM")
+    {
+      // Admission INFO already matched when negotiation began. The fake mixer open then returns no I/O.
+      playback.script.optHwParamsStatusOnDisconnect = 0;
+      mixer.openSucceeds = false;
+    }
+
+    auto const requireHint = [&](SampleEncoding encoding)
+    {
+      auto const endpointIoCounts = playback.endpointIoCounts();
+      auto const optHint = playback.backend.prewarmFormatHint(kPlaybackFormat);
+      REQUIRE(optHint);
+      CHECK(optHint->encoding == encoding);
+      CHECK(playback.endpointIoCounts() == endpointIoCounts);
+      return *optHint;
+    };
+    auto const policyHint = requireHint(SampleEncoding::Signed16Le);
+
+    auto const rejected = playback.backend.open(kPlaybackFormat, playback.target);
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().error.code == Error::Code::DeviceNotFound);
+    CHECK(rejected.error().cause == BackendOpenFailure::Cause::OutputFailure);
+    CHECK(playback.pcmProbe.hwParamsQueries.load() > 0U);
+    CHECK(mixer.openCount == 1U);
+    CHECK(mixer.refreshCount == (mixer.openSucceeds ? 1U : 0U));
+    CHECK(mixer.inspectCount == (mixer.openSucceeds && mixer.refreshSucceeds ? 1U : 0U));
+    CHECK(mixer.closeCount == (mixer.openSucceeds ? 1U : 0U));
+    CHECK_FALSE(playback.backend.queryProperty(PropertyId::Volume).isAvailable);
+    CHECK_FALSE(playback.sawActiveGraph);
+    CHECK(playback.graph == flow::Graph{});
+    CHECK(playback.target.routeAnchors().empty());
+    playback.backend.start();
+    playback.backend.stop();
+    CHECK(playback.pcmProbe.ownerPrepares == 0U);
+    CHECK(playback.target.counts().renderCalls == 0U);
+    CHECK(requireHint(SampleEncoding::Signed16Le) == policyHint);
+
+    mixer.beforeRefresh = {};
+    mixer.refreshSucceeds = true;
+    mixer.openSucceeds = true;
+    playback.script.optHwParamsStatusOnDisconnect.reset();
+    playback.script.info.status = 0;
+    auto const clientFormat = playback.requireOpen();
+    REQUIRE(clientFormat.encoding == SampleEncoding::Signed32Le);
+    CHECK(requireHint(SampleEncoding::Signed32Le) == clientFormat);
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - only admitted hardware controls replace cached software gain")
+  {
+    auto playback = PlaybackFixture{};
+    auto& backend = playback.backend;
+    auto& mixer = *playback.mixerStatePtr;
+    playback.requireOpen();
+    REQUIRE(backend.queryProperty(PropertyId::Volume).isAvailable);
+    REQUIRE_FALSE(backend.queryProperty(PropertyId::Volume).isHardwareAssisted);
+    CHECK(playback.readVolume() == 1.0F);
+    REQUIRE(backend.set(props::kVolume, 0.25F));
+    REQUIRE(playback.readVolume() == 0.25F);
+    mixer.hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {75L}});
+    float expectedSoftwareGain = 1.0F;
+
+    SECTION("late PCM rejection keeps the prior gain")
+    {
+      auto const inspections = mixer.inspectCount;
+      auto const closes = mixer.closeCount;
+      mixer.beforeRefresh = [&playback] { playback.script.info.status = -ENODEV; };
+      playback.sawActiveGraph = false;
+
+      auto const rejected = backend.open(kPlaybackFormat, playback.target);
+      REQUIRE_FALSE(rejected);
+      CHECK(rejected.error().error.code == Error::Code::DeviceNotFound);
+      CHECK(rejected.error().cause == BackendOpenFailure::Cause::OutputFailure);
+      CHECK(mixer.inspectCount > inspections);
+      CHECK(mixer.closeCount == closes + 1U);
+      CHECK_FALSE(backend.queryProperty(PropertyId::Volume).isAvailable);
+      CHECK_FALSE(playback.sawActiveGraph);
+      CHECK(playback.target.routeAnchors() == std::vector<std::string>{kRouteKey});
+
+      mixer.beforeRefresh = {};
+      playback.script.info.status = 0;
+      expectedSoftwareGain = 0.25F;
+    }
+
+    SECTION("successful hardware admission resets the fallback to unity")
+    {
+      mixer.optHardwareMuted = true;
+      playback.requireOpen();
+      REQUIRE(backend.queryProperty(PropertyId::Volume).isHardwareAssisted);
+      // Read the initial graph before a property read can refresh and republish it.
+      auto const& sink = playback.requireSink();
+      CHECK(sink.isMuted);
+      CHECK(sink.hardwareVolumeNotUnity);
+      CHECK_FALSE(sink.softwareVolumeNotUnity);
+      CHECK(playback.readVolume() == 0.75F);
+    }
+
+    mixer.hardwareElements.clear();
+    playback.requireOpen();
+    REQUIRE(backend.queryProperty(PropertyId::Volume).isAvailable);
+    REQUIRE_FALSE(backend.queryProperty(PropertyId::Volume).isHardwareAssisted);
+    auto const& sink = playback.requireSink();
+    CHECK(sink.minSoftwareGain == expectedSoftwareGain);
+    CHECK(sink.maxSoftwareGain == expectedSoftwareGain);
+    CHECK(playback.readVolume() == expectedSoftwareGain);
+    CHECK(mixer.writeCount == 0U);
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - an exact HW refusal remains track-incompatible only while connected")
+  {
+    auto playback = PlaybackFixture{};
+
+    SECTION("the PCM retains its matching address after rejecting the exact rate")
+    {
+      playback.script.rateRefusal = RateRefusal::Connected;
+    }
+
+    SECTION("the PCM disconnects while rejecting the exact rate")
+    {
+      playback.script.rateRefusal = RateRefusal::Disconnect;
+    }
+
+    auto const openedRes = playback.backend.open(kPlaybackFormat, playback.target);
+
+    REQUIRE(playback.pcmProbe.successfulOpens == 1U);
+    REQUIRE(playback.script.rateRefusals == 1U);
+    CHECK(playback.script.info.reads.load() >= 2U); // Admission before negotiation and live recheck after refusal.
+    REQUIRE_FALSE(openedRes);
+
+    if (playback.script.rateRefusal == RateRefusal::Connected)
+    {
+      CHECK(openedRes.error().error.code == Error::Code::FormatRejected);
+      CHECK(openedRes.error().cause == BackendOpenFailure::Cause::TrackRouteIncompatible);
+    }
+    else
+    {
+      CHECK(openedRes.error().error.code == Error::Code::DeviceNotFound);
+      CHECK(openedRes.error().cause == BackendOpenFailure::Cause::OutputFailure);
+    }
+
+    CHECK_FALSE(playback.sawActiveGraph);
+    CHECK(playback.target.routeAnchors().empty());
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - failed HW initialization retains its output diagnosis after disconnect")
+  {
+    auto playback = PlaybackFixture{};
+    playback.script.optHwParamsStatusOnDisconnect = -EIO;
+    auto const opened = playback.backend.open(kPlaybackFormat, playback.target);
+
+    REQUIRE(playback.script.info.status == -ENODEV);
+    REQUIRE_FALSE(opened);
+    CHECK(opened.error().cause == BackendOpenFailure::Cause::OutputFailure);
+    CHECK(opened.error().error.code == Error::Code::InitFailed);
+    CHECK(playback.mixerStatePtr->openCount == 0U);
+    CHECK_FALSE(playback.sawActiveGraph);
+    CHECK(playback.target.routeAnchors().empty());
+  }
+
+  TEST_CASE("AlsaExclusiveBackend - a legacy numeric ID is unavailable before native PCM open")
+  {
+    auto pcmProbe = PcmProbe{};
+    auto guard = observePcm(pcmProbe);
+    auto target = RecordingRenderTarget{};
+    auto const device = Device{.id = DeviceId{"hw:2,0"},
+                               .displayName = "Legacy ALSA endpoint",
+                               .description = "not-a-pcm-address",
+                               .backendId = kBackendAlsa};
+    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+
+    auto const openedRes = backend.open(kPlaybackFormat, target);
+
+    REQUIRE_FALSE(openedRes);
+    CHECK(openedRes.error().error.code == Error::Code::DeviceNotFound);
+    CHECK(openedRes.error().cause == BackendOpenFailure::Cause::OutputFailure);
+    CHECK(pcmProbe.openAttempts.load() == 0U);
+    CHECK(target.routeAnchors().empty());
+    backend.start();
+    backend.stop();
+    CHECK(target.counts().renderCalls == 0U);
   }
 
   TEST_CASE("AlsaExclusiveBackend - PCM recovery advances playback after a recoverable availability error",

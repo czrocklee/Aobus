@@ -29,6 +29,7 @@ namespace ao::audio::backend::detail
   struct AlsaRouteState final
   {
     std::string routeAnchor;
+    std::string displayName{};
 
     // The whole opened mode, not a copy of one format: the stream node shows
     // the client byte layout and the sink node shows the confirmed endpoint

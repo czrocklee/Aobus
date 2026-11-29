@@ -13,6 +13,7 @@ extern "C"
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -121,10 +122,9 @@ namespace ao::audio::backend::detail
     /// The borrowed factory must outlive this session.
     explicit AlsaMixerSession(AlsaMixerOpenFactory& factory);
 
-    // Success selects a fresh readable hardware route; it does not certify
-    // write capability. The first explicit volume request observes that result.
-    // The PCM handle is borrowed for this call only; the session does not retain it.
-    bool tryInit(::snd_pcm_t* pcm);
+    // Commit hardware or software volume only if the PCM is still current after
+    // probing its mixer. A rejected open leaves cached application gain intact.
+    std::optional<AlsaMixerStateSnapshot> open(::snd_pcm_t* pcm, std::function_ref<bool()> isPcmCurrent);
     void close();
 
     Result<> setVolume(float volume);
@@ -136,6 +136,7 @@ namespace ao::audio::backend::detail
     float renderGain() const noexcept;
 
   private:
+    std::optional<AlsaMixerElementSnapshot> findReadableElement(AlsaMixerIo& io) const;
     std::optional<AlsaMixerElementSnapshot> refreshSelected();
     AlsaMixerStateSnapshot stateSnapshotLocked();
     void useSoftwareGainAfterHardwareUncertainty() noexcept;

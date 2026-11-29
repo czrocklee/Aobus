@@ -9,30 +9,31 @@
 #include "backend/AlsaExclusiveBackend.h"
 #include "backend/detail/AlsaDeviceDiscovery.h"
 #include "backend/detail/AlsaGraphRegistry.h"
+#include "backend/detail/AlsaNativeMonitor.h"
 #include "backend/detail/AlsaProviderMonitorHooks.h"
 #include "backend/detail/BackendDeviceRegistry.h"
 #include "backend/detail/BackendObserverDispatcher.h"
 #include <ao/Contract.h>
+// Preload Asio's GCC TSan fence guard before including Asio.
+// NOLINTNEXTLINE(misc-include-cleaner)
+#include <ao/async/detail/BoostAsioTsanPrelude.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/CallbackStackScope.h>
-#include <ao/utility/Raii.h>
 #include <ao/utility/ScopedRegistration.h>
 #include <ao/utility/ThreadName.h>
 
-#include <poll.h>
-
-extern "C"
-{
-#include <libudev.h>
-}
+#include <boost/asio/error.hpp>
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/posix/stream_descriptor.hpp>
+#include <boost/system/error_code.hpp>
+#include <boost/system/system_error.hpp>
 
 #pragma GCC diagnostic pop
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -42,9 +43,11 @@ extern "C"
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <semaphore>
 #include <stop_token>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -52,7 +55,8 @@ namespace ao::audio::backend
 {
   namespace
   {
-    constexpr auto kUdevPollTimeout = std::chrono::milliseconds{500};
+    constexpr auto kUdevRetryDelay = std::chrono::milliseconds{10};
+    constexpr auto kCatalogRecoveryInterval = std::chrono::seconds{2};
 
     void invokeHook(std::function<void()> const& hook, char const* const context) noexcept
     {
@@ -115,8 +119,13 @@ namespace ao::audio::backend
         return stopToken.stop_requested() || shutdownRequested.load(std::memory_order_acquire);
       }
 
-      void refresh(std::stop_token const& stopToken)
+      void refresh(std::stop_token const& stopToken, bool const onlyIfChanged = false)
       {
+        if (isStopping(stopToken))
+        {
+          return;
+        }
+
         auto devices = enumerateDevices();
 
         if (isStopping(stopToken))
@@ -124,7 +133,10 @@ namespace ao::audio::backend
           return;
         }
 
-        deviceRegistryPtr->publish(std::move(devices));
+        if (!onlyIfChanged || devices != deviceRegistryPtr->snapshot())
+        {
+          deviceRegistryPtr->publish(std::move(devices));
+        }
 
         if (!isStopping(stopToken) && monitorHooksPtr)
         {
@@ -137,66 +149,124 @@ namespace ao::audio::backend
         while (!isStopping(stopToken))
         {
           refreshSignal.acquire();
+          refresh(stopToken);
+        }
+      }
+
+      void nativeMonitorLoop(std::stop_token const& stopToken,
+                             int const fd,
+                             std::function_ref<boost::system::error_code()> receiveDevice)
+      {
+        namespace asio = boost::asio;
+        struct Reactor final
+        {
+          asio::io_context context;
+          asio::posix::stream_descriptor events{context};
+        };
+
+        auto optReactor = std::optional<Reactor>{};
+
+        try
+        {
+          optReactor.emplace();
+        }
+        catch (boost::system::system_error const&)
+        {
+          // Asio has no error_code overload for reactor creation (e.g. out of fds).
+          return;
+        }
+
+        auto& [context, events] = *optReactor;
+        // libudev owns the fd. Asio only waits for readiness; it must neither read nor close it.
+        auto const releaseFd = utility::ScopedRegistration{[&events] { std::ignore = events.release(); }};
+
+        if (auto ec = boost::system::error_code{}; events.assign(fd, ec))
+        {
+          return;
+        }
+
+        auto const interrupt = std::stop_callback{stopToken, [&context] { context.stop(); }};
+
+        // Cover changes between the initial catalog and enabling reception.
+        refresh(stopToken, true);
+        auto const onReady = [&](this auto const& next, boost::system::error_code const& error) -> void
+        {
+          if (error || isStopping(stopToken))
+          {
+            return;
+          }
+
+          if (auto const receiveError = receiveDevice(); !receiveError)
+          {
+            refresh(stopToken);
+          }
+          else
+          {
+            if (receiveError == asio::error::no_buffer_space)
+            {
+              refresh(stopToken, true); // Lost events, not the monitor.
+            }
+            else if (receiveError != asio::error::interrupted && receiveError != asio::error::try_again)
+            {
+              return;
+            }
+
+            std::ignore = refreshSignal.try_acquire_for(kUdevRetryDelay);
+          }
+
+          if (!isStopping(stopToken))
+          {
+            events.async_wait(asio::posix::stream_descriptor::wait_read, next);
+          }
+        };
+
+        events.async_wait(asio::posix::stream_descriptor::wait_read, onReady);
+        context.run();
+      }
+
+      void monitorLoop(std::stop_token const& stopToken)
+      {
+        bool const hasInjectedSource = monitorHooksPtr && monitorHooksPtr->openNativeSource;
+
+        if (monitorHooksPtr && monitorHooksPtr->enumerateDevices && !hasInjectedSource)
+        {
+          injectedMonitorLoop(stopToken);
+          return;
+        }
+
+        if (hasInjectedSource)
+        {
+          if (auto const optSource = monitorHooksPtr->openNativeSource(); optSource)
+          {
+            nativeMonitorLoop(stopToken, optSource->fd, optSource->receiveDevice);
+          }
+        }
+        else if (auto const monitor = detail::openAlsaNativeMonitor(); monitor)
+        {
+          nativeMonitorLoop(stopToken, monitor->fd, [&monitor] { return monitor->receiveDevice(); });
+        }
+
+        // The native monitor has been released. Keep discovery current without
+        // opening a PCM or changing routing, even when udev cannot deliver events.
+        while (!isStopping(stopToken))
+        {
+          refresh(stopToken, true);
 
           if (isStopping(stopToken))
           {
             return;
           }
 
-          refresh(stopToken);
-        }
-      }
+          auto const deadline = monitorHooksPtr && monitorHooksPtr->recoveryWaitDeadline
+                                  ? monitorHooksPtr->recoveryWaitDeadline()
+                                  : std::chrono::steady_clock::now() + kCatalogRecoveryInterval;
+          bool const signaled = refreshSignal.try_acquire_until(deadline);
 
-      void nativeMonitorLoop(std::stop_token const& stopToken)
-      {
-        auto udevPtr = utility::makeUniquePtr<::udev_unref>(::udev_new());
-
-        if (!udevPtr)
-        {
-          return;
-        }
-
-        auto monitorPtr =
-          utility::makeUniquePtr<::udev_monitor_unref>(::udev_monitor_new_from_netlink(udevPtr.get(), "udev"));
-
-        if (!monitorPtr)
-        {
-          return;
-        }
-
-        ::udev_monitor_filter_add_match_subsystem_devtype(monitorPtr.get(), "sound", nullptr);
-        ::udev_monitor_enable_receiving(monitorPtr.get());
-        auto const fd = ::udev_monitor_get_fd(monitorPtr.get());
-
-        while (!isStopping(stopToken))
-        {
-          auto fds = std::array<struct pollfd, 1>{};
-          fds[0].fd = fd;
-          fds[0].events = POLLIN;
-
-          if (::poll(fds.data(), static_cast<nfds_t>(fds.size()), static_cast<std::int32_t>(kUdevPollTimeout.count())) >
-                0 &&
-              (fds[0].revents & POLLIN) != 0)
+          if (monitorHooksPtr && monitorHooksPtr->onRecoveryWaitComplete)
           {
-            auto devPtr = utility::makeUniquePtr<::udev_device_unref>(::udev_monitor_receive_device(monitorPtr.get()));
-
-            if (devPtr)
-            {
-              refresh(stopToken);
-            }
+            monitorHooksPtr->onRecoveryWaitComplete(signaled);
           }
         }
-      }
-
-      void monitorLoop(std::stop_token const& stopToken)
-      {
-        if (monitorHooksPtr && monitorHooksPtr->enumerateDevices)
-        {
-          injectedMonitorLoop(stopToken);
-          return;
-        }
-
-        nativeMonitorLoop(stopToken);
       }
 
       void requestRefresh() noexcept

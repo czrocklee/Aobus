@@ -10,18 +10,18 @@ The application uses your selected appearance, shell layout, output device, and 
 
 ## Steps
 
-1. Open **Edit → Preferences...** or press Ctrl+Comma.
+1. Open **Edit → Settings…** or press Ctrl+Comma.
 2. On **Appearance**, choose the Classic or Modern theme.
 3. On **Playback/Output**, choose the output device used by playback.
 4. On **Layout**, choose the Classic or Modern default preset.
 5. On **Keyboard**, add or remove bindings for the listed actions.
    Resolve any reported conflicts before relying on the new chord.
    If a shortcut change fails to save, Aobus keeps the unsaved change, leaves your active shortcuts unchanged, and shows **Retry** and **Discard** at the top of the page.
-   Closing Preferences while that failed shortcut change is still pending asks whether to retry, discard, or keep editing; quitting the application does not open that prompt.
+   Closing Settings while that failed shortcut change is still pending asks whether to retry, discard, or keep editing; quitting the application does not open that prompt.
    Recognized key names are matched whatever their case, so `pgdn` and `PageDown` are the same key.
    A name Aobus does not recognize is kept exactly as written, so if you edit the configuration by hand, `F25` and `f25` remain two different bindings.
    The first save after upgrading rewrites the file, and spellings that used to differ can merge or fall back to the default binding.
-6. To change shell structure, choose **View → Edit Layout...** or use **Edit Layout...** on the Layout preference page.
+6. To change shell structure, choose **View → Edit Layout…** or use **Edit Layout…** on the Layout page in Settings.
    Apply changes to preview them, save to make the authored layout durable, or cancel to restore the pre-editor runtime state.
 7. To change a missing-cover design, select the corresponding `track.table`, `track.coverArt`, or `playback.image` component in the Layout Editor and choose `monogram`, `note`, `vinyl`, `equalizer`, or `soul` for its placeholder property.
    Group headings, track detail, and Now Playing are independent choices; this is layout authoring and has no separate preference page.

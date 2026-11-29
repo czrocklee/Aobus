@@ -682,7 +682,14 @@ namespace ao::gtk
       session.lastLibraryPath = utility::pathToUtf8(_runtime.musicRoot());
     }
 
-    session.lastOutputSelection = _runtime.playback().snapshot().transport.output.selectedDevice;
+    auto const& output = _runtime.playback().snapshot().transport.output;
+
+    // An unresolved restore is not a new confirmed route. Keep the last active
+    // tuple when that same session fallback is still waiting for reselection.
+    if (output.optPendingOutputSelection != session.lastOutputSelection)
+    {
+      session.lastOutputSelection = output.selectedDevice;
+    }
 
     if (auto const savedRes = _configStorePtr->saveAppSession(session); !savedRes)
     {

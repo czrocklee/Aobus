@@ -127,6 +127,8 @@ An empty device id requests a provider-defined default, not the first enumerated
 
 GTK and TUI save a named PipeWire device as `node:<node.name>`. A bare numeric id from an older file is not matched against live object numbers; reselect the output to save its name.
 
+For direct ALSA, the saved device id identifies a hardware playback endpoint by [topology and other identity evidence Linux reports](../../system/playback/audio-execution.md#alsa-endpoint-identity-and-channel-admission), not by its current `hw:C,D` address. The `alsa:port:v1:` prefix identifies the endpoint id format, not the YAML schema version. The id binds only to what Linux can distinguish, not necessarily to a unique physical port or unit. Restore requires a unique match to the saved id. A legacy `hw:C,D` id remains a binding but unresolved choice until the user selects an output again; restore never infers a match from the card currently occupying that slot.
+
 `allowSystemOutputReroute` has these read and write rules:
 
 - Unquoted `true` grants permission only if the same group explicitly stores `pipewire`, a `node:` id whose name is non-empty and contains no NUL, and `shared` or `exclusive`. PipeWire may then route to another sink at startup or during playback without changing the preferred name, backend or profile.
@@ -148,9 +150,9 @@ The schema stores `lastLibraryPath` as text and applies no normalization, existe
 It has no `version`. Missing fields retain the deserialize seed, unknown fields are tolerated, and duplicate or malformed known fields reject the complete candidate.
 
 GTK considers the last-active tuple only when it has no usable preference. A complete named preference, or a preferred PipeWire shared default awaiting discovery, takes precedence.
-The session fallback requires backend and profile ids; restore never synthesizes missing fields. A published backend must support the profile. A named device can await discovery, but an empty-id fallback requires an advertised compatible default.
+The session fallback requires backend and profile ids; restore never synthesizes missing fields. A published backend must support the profile. A named device can await discovery, but an empty-id fallback requires an advertised compatible default. If GTK uses the last-active ALSA selection, the [same endpoint id rules](#global-runtime-preference-group) apply: it does not resolve a legacy `hw:C,D` id to the slot's current occupant.
 
-The session records engine-confirmed identity, not consent. Its checkpoint does not write rerouting permission or change the preferred route. Restoring it grants no permission, even if the mapping contains `allowSystemOutputReroute` as an unknown key.
+The session records engine-confirmed identity, not consent. A GTK checkpoint keeps the saved last-confirmed tuple if that exact route is still pending; it does not copy other pending requests into the session. The checkpoint does not write rerouting permission or change the preferred route. Restoring the session grants no permission, even if the mapping contains `allowSystemOutputReroute` as an unknown key.
 
 ### Global TUI preferences
 

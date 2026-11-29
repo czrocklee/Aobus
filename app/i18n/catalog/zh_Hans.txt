@@ -221,6 +221,7 @@ zh_Hans:table {
     output_device_pending_status { "所选输出不可用" }
     output_device_pending_named_status { "所选输出不可用：{device}" }
     output_device_invalid_pipewire_status { "请重新选择 PipeWire 输出。保存的选择无效。" }
+    output_device_invalid_alsa_status { "请重新选择 ALSA 输出。旧格式的输出选项无法沿用。" }
     output_device_routing_policy_toggle { "允许系统使用其他输出" }
     output_device_routing_policy_fixed { "开启后，如果此设备在启动时不可用或断开连接，系统可以使用其他输出。关闭时仅使用此设备。" }
     output_device_routing_policy_allowed { "如果此设备在启动时不可用或断开连接，系统可以使用其他输出。" }

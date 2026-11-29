@@ -220,6 +220,7 @@ fr:table {
     output_device_pending_status { "Sortie demandée indisponible" }
     output_device_pending_named_status { "Sortie demandée indisponible : {device}" }
     output_device_invalid_pipewire_status { "Sélectionnez à nouveau la sortie PipeWire. Le choix enregistré n’est pas valide." }
+    output_device_invalid_alsa_status { "Sélectionnez à nouveau la sortie ALSA. Le choix enregistré n’est pas valide." }
     output_device_routing_policy_toggle { "Autoriser une autre sortie" }
     output_device_routing_policy_fixed { "Activez cette option pour autoriser une autre sortie si ce périphérique est indisponible au démarrage ou s’il est déconnecté. Sinon, seul ce périphérique est utilisé." }
     output_device_routing_policy_allowed { "Le système peut utiliser une autre sortie si ce périphérique est indisponible au démarrage ou s’il est déconnecté." }

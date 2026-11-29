@@ -29,7 +29,7 @@ namespace ao::audio::backend::test
 
     if (deviceId == nullptr || *deviceId == '\0')
     {
-      SKIP("Select an idle FL/FR hardware endpoint with AOBUS_TEST_ALSA_DEVICE_ID");
+      SKIP("Set AOBUS_TEST_ALSA_DEVICE_ID to the persistent catalog ID of an idle FL/FR endpoint, not hw:C,D");
     }
 
     auto const device = Device{.id = DeviceId{std::string{deviceId}},

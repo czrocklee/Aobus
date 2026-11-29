@@ -3,6 +3,7 @@
 
 #include "lib/audio/backend/AlsaExclusiveBackend.h"
 #include "test/audio/BackendTestSupport.h"
+#include "test/audio/backend/AlsaMixerTestSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
@@ -36,15 +37,15 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaExclusiveBackend - failed native open and close cannot authorize stereo alias reuse")
   {
-    auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
+    auto const device =
+      Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "Absent card", .backendId = kBackendAlsa};
     auto target = ::ao::audio::test::NoopRenderTarget{};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto backend = detail::test::makeBackendResolvingTo(device, "hw:127,0");
     auto const unidentified = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto identified = unidentified;
     identified.speakerMask = 0x3;
 
-    // Reach the real native open failure, not an admission guard or injected state.
+    // Only discovery is injected: the real native PCM open must fail.
     auto const openedRes =
       backend.open(SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3}, target);
 

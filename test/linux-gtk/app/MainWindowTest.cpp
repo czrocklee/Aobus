@@ -1024,6 +1024,49 @@ namespace ao::gtk::test
     CHECK(selected.profileId == audio::kProfileShared);
   }
 
+  TEST_CASE("MainWindow - a pending session-only ALSA output survives checkpoint and restart")
+  {
+    [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
+    auto tempDir = ao::test::TempDir{};
+    auto const configPath = tempDir.path() / "app.yaml";
+    auto const legacy = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendAlsa, .deviceId = audio::DeviceId{"hw:2,0"}, .profileId = audio::kProfileExclusive};
+    auto const replacement = audio::OutputDeviceSelection{.backendId = audio::BackendId{"test_backend"},
+                                                          .deviceId = audio::DeviceId{"test_device"},
+                                                          .profileId = audio::kProfileShared};
+    auto session = rt::AppSessionState{};
+    session.lastOutputSelection = legacy;
+    REQUIRE(AppConfigStore{configPath}.saveAppSession(session));
+
+    auto const launch = [&](bool const reselect)
+    {
+      auto storePtr = std::make_shared<AppConfigStore>(configPath);
+      auto ownerPtr =
+        rt::test::makeRuntime(tempDir, std::make_unique<GtkMainContextExecutor>(), &storePtr->playbackSessionStore());
+      rt::test::addReadyAudioProvider(ownerPtr->runtime());
+      auto window = makeWindow(*ownerPtr, storePtr);
+      REQUIRE(window.prepareSession());
+      REQUIRE(window.activateSession(MainWindow::PlaybackRestoreMode::Restore));
+      auto& playback = window.playback();
+      REQUIRE(playback.snapshot().transport.output.optPendingOutputSelection == legacy);
+
+      if (reselect)
+      {
+        playback.commands().setOutputDevice(replacement);
+        REQUIRE_FALSE(playback.snapshot().transport.output.optPendingOutputSelection);
+        REQUIRE(playback.snapshot().transport.output.selectedDevice == replacement);
+      }
+
+      window.saveSession();
+    };
+
+    launch(false);
+    drainGtkEvents();
+    launch(true);
+    AppConfigStore{configPath}.loadAppSession(session);
+    CHECK(session.lastOutputSelection == replacement);
+  }
+
   namespace
   {
     OutputDevicePopover& openOutputPicker(MainWindow& window)

@@ -15,6 +15,7 @@ extern "C"
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -121,6 +122,21 @@ namespace ao::audio::backend::detail
       double const span = static_cast<double>(levelDistance(range.min, range.max));
       double const normalized = static_cast<double>(levelDistance(range.min, level)) / span;
       return static_cast<float>(std::clamp(normalized, 0.0, 1.0));
+    }
+
+    AlsaMixerStateSnapshot hardwareSnapshot(AlsaMixerElementSnapshot const& element, bool applicationMuted)
+    {
+      float volume = normalizedLevel(element.rawRange, element.rawLevels.front());
+
+      if (auto const optRange = usableDecibelRange(element); optRange && !element.decibelLevels.empty())
+      {
+        volume = normalizedLevel(*optRange, element.decibelLevels.front());
+      }
+
+      return {.volume = volume,
+              .applicationMuted = applicationMuted,
+              .effectiveMuted = applicationMuted || element.optHardwareMuted.value_or(false),
+              .volumeMode = AlsaVolumeControlMode::HardwareMixer};
     }
 
     struct AlsaMixerDeleter final
@@ -320,9 +336,31 @@ namespace ao::audio::backend::detail
 
         auto mixerPtr = AlsaMixerPtr{mixer};
 
-        if (auto const cardName = std::format("hw:{}", card); ::snd_mixer_attach(mixer, cardName.c_str()) < 0 ||
-                                                              ::snd_mixer_selem_register(mixer, nullptr, nullptr) < 0 ||
-                                                              ::snd_mixer_load(mixer) < 0)
+        auto const cardName = std::format("hw:{}", card);
+        ::snd_hctl_t* hctl = nullptr;
+
+        if (::snd_mixer_attach(mixer, cardName.c_str()) < 0 ||
+            ::snd_mixer_get_hctl(mixer, cardName.c_str(), &hctl) < 0 || hctl == nullptr)
+        {
+          return nullptr;
+        }
+
+        // ALSA can configure ctl.hw independently of pcm.hw. Check the attached
+        // controls themselves; a matching name does not authorize volume writes.
+        auto* const ctl = ::snd_hctl_ctl(hctl);
+        ::snd_ctl_card_info_t* cardInfo = nullptr;
+        snd_ctl_card_info_alloca(&cardInfo);
+
+        if (ctl == nullptr || ::snd_ctl_type(ctl) != SND_CTL_TYPE_HW || ::snd_ctl_card_info(ctl, cardInfo) < 0 ||
+            ::snd_ctl_card_info_get_card(cardInfo) != card || ::snd_mixer_selem_register(mixer, nullptr, nullptr) < 0 ||
+            ::snd_mixer_load(mixer) < 0)
+        {
+          return nullptr;
+        }
+
+        // The mixer opened by card number. If that slot was recycled during attach,
+        // the original hardware PCM is disconnected; never retain the replacement's controls.
+        if (::snd_pcm_info(pcm, info) < 0 || ::snd_pcm_info_get_card(info) != card)
         {
           return nullptr;
         }
@@ -343,21 +381,14 @@ namespace ao::audio::backend::detail
   {
   }
 
-  bool AlsaMixerSession::tryInit(::snd_pcm_t* pcm)
+  std::optional<AlsaMixerElementSnapshot> AlsaMixerSession::findReadableElement(AlsaMixerIo& io) const
   {
-    auto const lock = std::scoped_lock{_handleMutex};
-    _optElementId.reset();
-    _ioPtr = _factory.open(pcm);
-
-    if (!_ioPtr || !_ioPtr->tryRefresh())
+    if (!io.tryRefresh())
     {
-      _ioPtr.reset();
-      _volumeMode.store(AlsaVolumeControlMode::SoftwareGain);
-      publishRenderGainLocked();
-      return false;
+      return std::nullopt;
     }
 
-    auto ids = _ioPtr->elementIds();
+    auto ids = io.elementIds();
     std::ranges::stable_sort(ids, {}, [](AlsaMixerElementId const& id) { return mixerRank(id.name); });
 
     for (auto const& id : ids)
@@ -367,20 +398,45 @@ namespace ao::audio::backend::detail
         continue;
       }
 
-      if (_ioPtr->inspect(id))
+      if (auto optElement = io.inspect(id); optElement)
       {
-        _optElementId = id;
-        _softwareVolume = 1.0F;
-        _volumeMode.store(AlsaVolumeControlMode::HardwareMixer);
-        publishRenderGainLocked();
-        return true;
+        return optElement;
       }
+    }
+
+    return std::nullopt;
+  }
+
+  std::optional<AlsaMixerStateSnapshot> AlsaMixerSession::open(::snd_pcm_t* pcm, std::function_ref<bool()> isPcmCurrent)
+  {
+    auto const lock = std::scoped_lock{_handleMutex};
+    _optElementId.reset();
+    _ioPtr = _factory.open(pcm);
+    auto optElement = _ioPtr ? findReadableElement(*_ioPtr) : std::nullopt;
+
+    // Even a readable control is provisional until the original PCM survives
+    // attachment and inspection. Do not discard a previous software gain on rejection.
+    if (!isPcmCurrent())
+    {
+      _ioPtr.reset();
+      _volumeMode.store(AlsaVolumeControlMode::Unavailable);
+      publishRenderGainLocked();
+      return std::nullopt;
+    }
+
+    if (optElement)
+    {
+      _optElementId = std::move(optElement->id);
+      _softwareVolume = 1.0F;
+      _volumeMode.store(AlsaVolumeControlMode::HardwareMixer);
+      publishRenderGainLocked();
+      return hardwareSnapshot(*optElement, _applicationMuted);
     }
 
     _ioPtr.reset();
     _volumeMode.store(AlsaVolumeControlMode::SoftwareGain);
     publishRenderGainLocked();
-    return false;
+    return stateSnapshotLocked();
   }
 
   void AlsaMixerSession::close()
@@ -496,35 +552,18 @@ namespace ao::audio::backend::detail
 
   AlsaMixerStateSnapshot AlsaMixerSession::stateSnapshotLocked()
   {
-    if (_volumeMode.load() != AlsaVolumeControlMode::HardwareMixer)
+    if (_volumeMode.load() == AlsaVolumeControlMode::HardwareMixer)
     {
-      return {.volume = _softwareVolume,
-              .applicationMuted = _applicationMuted,
-              .effectiveMuted = _applicationMuted,
-              .volumeMode = _volumeMode.load()};
+      if (auto const optElement = refreshSelected(); optElement)
+      {
+        return hardwareSnapshot(*optElement, _applicationMuted);
+      }
     }
 
-    auto const optSnapshot = refreshSelected();
-
-    if (!optSnapshot)
-    {
-      return {.volume = _softwareVolume,
-              .applicationMuted = _applicationMuted,
-              .effectiveMuted = _applicationMuted,
-              .volumeMode = _volumeMode.load()};
-    }
-
-    float volume = normalizedLevel(optSnapshot->rawRange, optSnapshot->rawLevels.front());
-
-    if (auto const optRange = usableDecibelRange(*optSnapshot); optRange && !optSnapshot->decibelLevels.empty())
-    {
-      volume = normalizedLevel(*optRange, optSnapshot->decibelLevels.front());
-    }
-
-    return {.volume = volume,
+    return {.volume = _softwareVolume,
             .applicationMuted = _applicationMuted,
-            .effectiveMuted = _applicationMuted || optSnapshot->optHardwareMuted.value_or(false),
-            .volumeMode = AlsaVolumeControlMode::HardwareMixer};
+            .effectiveMuted = _applicationMuted,
+            .volumeMode = _volumeMode.load()};
   }
 
   void AlsaMixerSession::useSoftwareGainAfterHardwareUncertainty() noexcept

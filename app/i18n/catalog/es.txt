@@ -220,6 +220,7 @@ es:table {
     output_device_pending_status { "Salida solicitada no disponible" }
     output_device_pending_named_status { "Salida solicitada no disponible: {device}" }
     output_device_invalid_pipewire_status { "Vuelve a elegir la salida de PipeWire. La selección guardada no es válida." }
+    output_device_invalid_alsa_status { "Vuelve a elegir la salida de ALSA. La selección guardada no es válida." }
     output_device_routing_policy_toggle { "Permitir otra salida del sistema" }
     output_device_routing_policy_fixed { "Activa esta opción para permitir otra salida si este dispositivo no está disponible al iniciar o se desconecta. Si está desactivada, solo se usa este dispositivo." }
     output_device_routing_policy_allowed { "El sistema puede usar otra salida si este dispositivo no está disponible al iniciar o si se desconecta." }

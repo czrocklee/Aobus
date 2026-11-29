@@ -1,0 +1,10 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+
+cc_binary(
+    name = "alsa_outputs",
+    srcs = ["AlsaOutputs.cpp"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//:__pkg__"],
+    deps = ["//lib/audio:alsa_discovery"],
+)
