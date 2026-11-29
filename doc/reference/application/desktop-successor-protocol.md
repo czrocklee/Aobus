@@ -115,7 +115,7 @@ Accepted equals spelling with an unrelated GTK argument preserved:
   scan-admission rules on every host.
 - [`GtkStartupPlanTest.cpp`](../../../test/linux-gtk/app/GtkStartupPlanTest.cpp)
   protects GTK-specific remainder partitioning.
-- [`DetachedProcessLauncherWindowsTest.cpp`](../../../test/desktop/DetachedProcessLauncherWindowsTest.cpp)
+- [`DetachedProcessLauncherWindowsTest.cpp`](../../../test/windows/desktop/DetachedProcessLauncherWindowsTest.cpp)
   protects exact UTF-8-to-Windows argv transport for spaces, quotes, trailing
   backslashes, and Unicode.
 - [`AppKitDesktopScenario.mm`](../../../test/macos-appkit/AppKitDesktopScenario.mm) exercises successor reentry through production startup and launcher invocation under the native supervisor; it is not an exhaustive malformed-native-option test.

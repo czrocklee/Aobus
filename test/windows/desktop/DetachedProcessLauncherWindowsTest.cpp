@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#ifdef _WIN32
-
 #include "test/TestFixtureSupport.h"
 #include <ao/desktop/DetachedProcessLauncher.h>
 #include <ao/utility/Path.h>
@@ -86,5 +84,3 @@ namespace ao::desktop::test
     CHECK(available == 0);
   }
 } // namespace ao::desktop::test
-
-#endif
