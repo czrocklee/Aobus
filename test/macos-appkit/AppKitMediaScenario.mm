@@ -5,6 +5,7 @@
 #include "app/macos-appkit/AppKitText.h"
 #include "app/macos-appkit/LibraryEditorModel.h"
 #include "app/macos-appkit/MediaPlayerAdapter.h"
+#include "test/runtime/AppRuntimeTestSupport.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/async/Executor.h>
@@ -827,6 +828,45 @@ namespace ao::appkit::test
       return handler;
     }
 
+    void exerciseUnusedOutputBackend(LibrarySession& session)
+    {
+      auto& playback = session.runtime().playback();
+      auto const status = rt::test::makeReadyAudioStatus();
+      auto const hasUnusedBackend = [&](rt::PlaybackSnapshot const& snapshot)
+      {
+        return std::ranges::any_of(snapshot.transport.output.availableBackends,
+                                   [&](auto const& backend) { return backend.descriptor.id == status.descriptor.id; });
+      };
+      auto expected = playback.snapshot();
+      AO_INVARIANT(!hasUnusedBackend(expected) && expected.transport.ready &&
+                     !expected.transport.output.optPendingOutputSelection &&
+                     expected.transport.output.selectedDevice.backendId != status.descriptor.id,
+                   "The catalog control must add a new backend alongside the active output");
+      auto* const observer =
+        [[AobusMediaPublicationObserver alloc] initWithCenter:MPNowPlayingInfoCenter.defaultCenter];
+      bool observed = false;
+      auto const subscription = playback.events().onSnapshot(
+        [&](rt::PlaybackSnapshot const& snapshot)
+        {
+          if (!observed && hasUnusedBackend(snapshot))
+          {
+            expected.transport.output.availableBackends = snapshot.transport.output.availableBackends;
+            // A Core Audio graph observation can also update quality without changing the playing subject or route.
+            expected.transport.quality = snapshot.transport.quality;
+            AO_INVARIANT(
+              snapshot == expected, "Adding an unused backend must leave the playing subject and route alone");
+            APP_LOG_INFO("AppKit catalog control: source elapsed {} -> {} ms at fake +1 s",
+                         expected.transport.elapsed.count(),
+                         snapshot.transport.elapsed.count());
+            observed = true;
+          }
+        });
+      rt::test::addReadyAudioProvider(session.runtime(), status);
+      requireWaitUntil([&] { return observed; }, "The added backend must reach a published playback snapshot");
+      AO_INVARIANT(
+        observer.publicationCount == 0, "An irrelevant output catalog update must not write native Now Playing");
+    }
+
     void exerciseNowPlayingClock(LibrarySession& session, NSWindow* window)
     {
       // The session's original adapter is retired, so this controlled-clock
@@ -882,8 +922,10 @@ namespace ao::appkit::test
                      "The adapter must publish the edited title");
       };
 
-      now += std::chrono::seconds{2};
-      // Selection changes must not move the anchor used by the next metadata publication.
+      now += std::chrono::seconds{1};
+      exerciseUnusedOutputBackend(session);
+      now += std::chrono::seconds{1};
+      // Neither the catalog nor the selection changes may move the anchor used by the next title publication.
       session.select({});
       session.select({trackId});
       rename("Media clock title");

@@ -8,6 +8,7 @@
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/audio/Transport.h>
+#include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
@@ -484,7 +485,7 @@ namespace ao::appkit
 
       for (std::size_t index = 0; index < nativeSession.commands.size(); ++index)
       {
-        if (!hasLastTransport || previousAvailable[index] != nextAdmission.available[index])
+        if (!hasSnapshot || previousAvailable[index] != nextAdmission.available[index])
         {
           auto* const command = nativeSession.commands[index].command;
           command.enabled = static_cast<BOOL>(nextAdmission.available[index]);
@@ -502,30 +503,36 @@ namespace ao::appkit
       }
 
       refreshCommandAvailability(snapshot);
-      auto const& transport = snapshot.transport;
+      auto const& next = snapshot.transport;
+      auto const clockChanged = !hasSnapshot || next.transport != currentTransport ||
+                                next.positionRevision != positionRevision || next.duration != duration;
+      auto const publicationChanged =
+        clockChanged || next.nowPlaying != nowPlaying ||
+        (next.transport == audio::Transport::Idle && next.hasDeferredResume != hasDeferredResume);
+      hasDeferredResume = next.hasDeferredResume;
 
-      auto const clockChanged = !hasLastTransport || transport.transport != lastTransport.transport ||
-                                transport.positionRevision != lastTransport.positionRevision ||
-                                transport.duration != lastTransport.duration;
+      if (!publicationChanged)
+      {
+        return;
+      }
 
       if (clockChanged)
       {
+        currentTransport = next.transport;
+        positionRevision = next.positionRevision;
+        duration = next.duration;
         // Metadata-only snapshots can carry an old elapsed sample, not a new clock anchor.
-        clockElapsed = transport.elapsed;
+        clockElapsed = next.elapsed;
         clockReceiptTime = clock();
       }
 
-      auto const coverChanged = displayedCoverId != transport.nowPlaying.coverArtId;
-      auto const publicationChanged = clockChanged || transport.nowPlaying != lastTransport.nowPlaying ||
-                                      (transport.transport == audio::Transport::Idle &&
-                                       transport.hasDeferredResume != lastTransport.hasDeferredResume);
-      lastTransport = transport;
-      hasLastTransport = true;
+      hasSnapshot = true;
+      nowPlaying = next.nowPlaying;
 
-      if (coverChanged)
+      if (displayedCoverId != nowPlaying.coverArtId)
       {
         artworkRequest.reset();
-        displayedCoverId = transport.nowPlaying.coverArtId;
+        displayedCoverId = nowPlaying.coverArtId;
         artwork = nil;
 
         if (displayedCoverId != kInvalidResourceId)
@@ -540,7 +547,7 @@ namespace ao::appkit
                                                      auto* const data = [NSData dataWithBytes:encoded.data()
                                                                                        length:encoded.size()];
                                                      artwork = [[NSImage alloc] initWithData:data];
-                                                     publishNowPlaying(lastTransport);
+                                                     publishNowPlaying();
                                                    }
                                                  });
 
@@ -552,20 +559,16 @@ namespace ao::appkit
         }
       }
 
-      if (publicationChanged || coverChanged)
-      {
-        publishNowPlaying(transport);
-      }
+      publishNowPlaying();
     }
 
-    void publishNowPlaying(rt::PlaybackTransportSnapshot const& transport) const
+    void publishNowPlaying() const
     {
       AO_EXPECTS(NSThread.isMainThread);
       auto* const center = MPNowPlayingInfoCenter.defaultCenter;
-      center.playbackState = playbackState(transport.transport);
+      center.playbackState = playbackState(currentTransport);
 
-      if (transport.nowPlaying.trackId == kInvalidTrackId ||
-          (transport.transport == audio::Transport::Idle && !transport.hasDeferredResume))
+      if (nowPlaying.trackId == kInvalidTrackId || (currentTransport == audio::Transport::Idle && !hasDeferredResume))
       {
         center.nowPlayingInfo = nil;
         return;
@@ -574,24 +577,24 @@ namespace ao::appkit
       auto* const info = [NSMutableDictionary dictionary];
       auto elapsed = std::max(clockElapsed, std::chrono::milliseconds{0});
 
-      if (transport.transport == audio::Transport::Playing)
+      if (currentTransport == audio::Transport::Playing)
       {
         elapsed += std::chrono::duration_cast<std::chrono::milliseconds>(clock() - clockReceiptTime);
       }
 
-      if (transport.duration > std::chrono::milliseconds{0})
+      if (duration > std::chrono::milliseconds{0})
       {
-        elapsed = std::min(elapsed, transport.duration);
+        elapsed = std::min(elapsed, duration);
       }
 
-      info[MPMediaItemPropertyTitle] = nativeText(transport.nowPlaying.title);
-      info[MPMediaItemPropertyArtist] = nativeText(transport.nowPlaying.artist);
-      info[MPMediaItemPropertyAlbumTitle] = nativeText(transport.nowPlaying.album);
-      info[MPMediaItemPropertyPlaybackDuration] = @(nativeSeconds(transport.duration));
+      info[MPMediaItemPropertyTitle] = nativeText(nowPlaying.title);
+      info[MPMediaItemPropertyArtist] = nativeText(nowPlaying.artist);
+      info[MPMediaItemPropertyAlbumTitle] = nativeText(nowPlaying.album);
+      info[MPMediaItemPropertyPlaybackDuration] = @(nativeSeconds(duration));
       info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(nativeSeconds(elapsed));
-      info[MPNowPlayingInfoPropertyPlaybackRate] = @(transport.transport == audio::Transport::Playing ? 1.0 : 0.0);
+      info[MPNowPlayingInfoPropertyPlaybackRate] = @(currentTransport == audio::Transport::Playing ? 1.0 : 0.0);
 
-      if (artwork != nil && displayedCoverId == transport.nowPlaying.coverArtId)
+      if (artwork != nil && displayedCoverId == nowPlaying.coverArtId)
       {
         NSImage* const capturedArtwork = [artwork copy];
         info[MPMediaItemPropertyArtwork] =
@@ -643,12 +646,16 @@ namespace ao::appkit
     async::Subscription snapshotSub;
     async::Subscription availabilitySub;
     rt::ResourceByteMemoryCache::Request artworkRequest;
-    rt::PlaybackTransportSnapshot lastTransport{};
+    audio::Transport currentTransport = audio::Transport::Idle;
+    rt::PlaybackPositionRevision positionRevision{};
+    std::chrono::milliseconds duration{0};
+    rt::NowPlayingInfo nowPlaying{};
+    bool hasDeferredResume = false;
+    bool hasSnapshot = false;
     std::chrono::steady_clock::time_point clockReceiptTime{};
     std::chrono::milliseconds clockElapsed{0};
     ResourceId displayedCoverId = kInvalidResourceId;
     NSImage* artwork = nil;
-    bool hasLastTransport = false;
     bool retired = false;
   };
 
