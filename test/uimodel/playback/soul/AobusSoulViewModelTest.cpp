@@ -8,9 +8,9 @@
 #include "test/runtime/PlaybackUiTestSupport.h"
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackMode.h>
-#include <ao/rt/PlaybackState.h>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -25,7 +25,7 @@ namespace ao::uimodel::test
 
   namespace
   {
-    rt::QualityState withChannelConfidence(rt::QualityState state, audio::ChannelConfidence const confidence)
+    audio::QualityResult withChannelConfidence(audio::QualityResult state, audio::ChannelConfidence const confidence)
     {
       state.channelConfidence = confidence;
       return state;
@@ -49,46 +49,47 @@ namespace ao::uimodel::test
 
   TEST_CASE("AobusSoulViewModel - playback signal resolves to branded aura")
   {
-    CHECK(resolveSoulAura(audio::Transport::Idle, true, rt::QualityState{.overall = audio::Quality::BitwisePerfect}) ==
-          SoulAura::Dormant);
+    CHECK(resolveSoulAura(audio::Transport::Idle,
+                          true,
+                          audio::QualityResult{.overall = audio::Quality::BitwisePerfect}) == SoulAura::Dormant);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           false,
-                          rt::QualityState{.overall = audio::Quality::BitwisePerfect}) == SoulAura::Veiled);
+                          audio::QualityResult{.overall = audio::Quality::BitwisePerfect}) == SoulAura::Veiled);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           true,
-                          withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                                 .pipelineQuality = audio::Quality::BitwisePerfect,
-                                                                 .overall = audio::Quality::BitwisePerfect},
+                          withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                                     .pipelineQuality = audio::Quality::BitwisePerfect,
+                                                                     .overall = audio::Quality::BitwisePerfect},
                                                 audio::ChannelConfidence::Verified)) == SoulAura::Radiant);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           true,
-                          withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                                 .pipelineQuality = audio::Quality::LosslessPadded,
-                                                                 .overall = audio::Quality::LosslessPadded},
+                          withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                                     .pipelineQuality = audio::Quality::LosslessPadded,
+                                                                     .overall = audio::Quality::LosslessPadded},
                                                 audio::ChannelConfidence::Verified)) == SoulAura::Flowing);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           true,
-                          withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                                 .pipelineQuality = audio::Quality::LosslessFloat,
-                                                                 .overall = audio::Quality::LosslessFloat},
+                          withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                                     .pipelineQuality = audio::Quality::LosslessFloat,
+                                                                     .overall = audio::Quality::LosslessFloat},
                                                 audio::ChannelConfidence::Verified)) == SoulAura::Flowing);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           true,
-                          rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                           .pipelineQuality = audio::Quality::LinearIntervention,
-                                           .overall = audio::Quality::LinearIntervention}) == SoulAura::Turbulent);
+                          audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                               .pipelineQuality = audio::Quality::LinearIntervention,
+                                               .overall = audio::Quality::LinearIntervention}) == SoulAura::Turbulent);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           true,
-                          rt::QualityState{.sourceQuality = audio::Quality::LossySource,
-                                           .pipelineQuality = audio::Quality::BitwisePerfect,
-                                           .overall = audio::Quality::LossySource}) == SoulAura::Veiled);
+                          audio::QualityResult{.sourceQuality = audio::Quality::LossySource,
+                                               .pipelineQuality = audio::Quality::BitwisePerfect,
+                                               .overall = audio::Quality::LossySource}) == SoulAura::Veiled);
     CHECK(resolveSoulAura(audio::Transport::Playing,
                           true,
-                          rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                           .pipelineQuality = audio::Quality::BitwisePerfect,
-                                           .overall = audio::Quality::BitwisePerfect,
-                                           .fullyVerified = false}) == SoulAura::Veiled);
-    CHECK(resolveSoulAura(audio::Transport::Playing, true, rt::QualityState{.overall = audio::Quality::Clipped}) ==
+                          audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                               .pipelineQuality = audio::Quality::BitwisePerfect,
+                                               .overall = audio::Quality::BitwisePerfect,
+                                               .fullyVerified = false}) == SoulAura::Veiled);
+    CHECK(resolveSoulAura(audio::Transport::Playing, true, audio::QualityResult{.overall = audio::Quality::Clipped}) ==
           SoulAura::Burning);
   }
 
@@ -101,9 +102,9 @@ namespace ao::uimodel::test
     {
       for (auto const transport : {audio::Transport::Playing, audio::Transport::Paused})
       {
-        auto state = withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                            .pipelineQuality = audio::Quality::BitwisePerfect,
-                                                            .overall = audio::Quality::BitwisePerfect},
+        auto state = withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                                .pipelineQuality = audio::Quality::BitwisePerfect,
+                                                                .overall = audio::Quality::BitwisePerfect},
                                            confidence);
         CHECK(resolveSoulAura(transport, true, state) == SoulAura::Radiant);
 
@@ -143,20 +144,20 @@ namespace ao::uimodel::test
   {
     CHECK(resolveSoulAura(audio::Transport::Paused,
                           true,
-                          withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                                 .pipelineQuality = audio::Quality::BitwisePerfect,
-                                                                 .overall = audio::Quality::BitwisePerfect},
+                          withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                                     .pipelineQuality = audio::Quality::BitwisePerfect,
+                                                                     .overall = audio::Quality::BitwisePerfect},
                                                 audio::ChannelConfidence::Verified)) == SoulAura::Radiant);
     CHECK(resolveSoulAura(audio::Transport::Paused,
                           true,
-                          rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                           .pipelineQuality = audio::Quality::LinearIntervention,
-                                           .overall = audio::Quality::LinearIntervention}) == SoulAura::Turbulent);
+                          audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                               .pipelineQuality = audio::Quality::LinearIntervention,
+                                               .overall = audio::Quality::LinearIntervention}) == SoulAura::Turbulent);
     CHECK(resolveSoulAura(audio::Transport::Paused,
                           false,
-                          rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                           .pipelineQuality = audio::Quality::BitwisePerfect,
-                                           .overall = audio::Quality::BitwisePerfect}) == SoulAura::Veiled);
+                          audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                               .pipelineQuality = audio::Quality::BitwisePerfect,
+                                               .overall = audio::Quality::BitwisePerfect}) == SoulAura::Veiled);
   }
 
   TEST_CASE("AobusSoulViewModel - unchanged aura snapshots do not rerender")

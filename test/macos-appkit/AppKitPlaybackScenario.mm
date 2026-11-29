@@ -19,12 +19,12 @@
 #include <ao/audio/Transport.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/PlaybackState.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackService.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
@@ -1032,7 +1032,7 @@ namespace ao::appkit::test
     // pinned by NowPlayingViewModelTest; the scenario provides it as input.
     auto const qualityFormatter = uimodel::AudioQualityFormatter{session.catalog()};
     // An assessed count-only source has unknown channel identity; an empty path has no channel note.
-    auto const unknownLayoutQuality = rt::QualityState{
+    auto const unknownLayoutQuality = audio::QualityResult{
       .sourceQuality = audio::Quality::BitwisePerfect,
       .pipelineQuality = audio::Quality::BitwisePerfect,
       .overall = audio::Quality::BitwisePerfect,

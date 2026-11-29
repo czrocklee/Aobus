@@ -13,7 +13,6 @@
 #include <ao/audio/SignalFormat.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/PlaybackState.h>
 
 #include <algorithm>
 #include <array>
@@ -220,7 +219,7 @@ namespace ao::uimodel
       return requiredMessage(catalog, MessageId::AudioFindingChannelMapping, arguments);
     }
 
-    bool hasVisibleFinding(rt::QualityState const& state)
+    bool hasVisibleFinding(audio::QualityResult const& state)
     {
       return std::ranges::any_of(state.assessments,
                                  [](auto const& assessment)
@@ -235,7 +234,7 @@ namespace ao::uimodel
                                  });
     }
 
-    bool hasFinding(rt::QualityState const& state, audio::QualityFindingKind const kind)
+    bool hasFinding(audio::QualityResult const& state, audio::QualityFindingKind const kind)
     {
       return std::ranges::any_of(
         state.assessments,
@@ -456,7 +455,7 @@ namespace ao::uimodel
     return AudioQualityCategory::Unknown;
   }
 
-  AudioQualityPresentation AudioQualityFormatter::presentation(rt::QualityState const& state) const
+  AudioQualityPresentation AudioQualityFormatter::presentation(audio::QualityResult const& state) const
   {
     auto const numericalPresentation = [this, &state]
     {

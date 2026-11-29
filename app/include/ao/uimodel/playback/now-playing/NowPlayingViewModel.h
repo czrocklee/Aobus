@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackField.h>
@@ -49,7 +50,7 @@ namespace ao::uimodel
 
   struct AudioPipelineViewState final
   {
-    rt::QualityState quality{};
+    audio::QualityResult quality{};
     std::string deviceName{};
     AudioIconKind deviceIconKind = AudioIconKind::OutputDevice;
     std::string plainTextFallback{};
@@ -97,7 +98,7 @@ namespace ao::uimodel
     i18n::MessageCatalog _textCatalog;
     rt::NowPlayingInfo _lastNowPlaying{};
     rt::OutputState _lastOutput{};
-    rt::QualityState _lastQuality{};
+    audio::QualityResult _lastQuality{};
     bool _lastReady = false;
 
     async::Subscription _snapshotSub;

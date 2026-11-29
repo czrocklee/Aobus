@@ -12,7 +12,6 @@
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/Transport.h>
 #include <ao/audio/flow/Graph.h>
-#include <ao/rt/PlaybackState.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
@@ -51,16 +50,6 @@ namespace ao::uimodel::test
             {.sourceId = "stream", .destinationId = "sink"},
           },
       };
-    }
-
-    rt::QualityState qualityState(audio::QualityResult const& result)
-    {
-      return {.sourceQuality = result.sourceQuality,
-              .pipelineQuality = result.pipelineQuality,
-              .overall = result.overall,
-              .fullyVerified = result.fullyVerified,
-              .channelConfidence = result.channelConfidence,
-              .assessments = result.assessments};
     }
   } // namespace
 
@@ -119,8 +108,7 @@ namespace ao::uimodel::test
       auto const info = (*decoderRes)->streamInfo();
       auto const graph = decodedGraph(info);
       auto const result = audio::analyzeAudioQuality(graph);
-      auto const state = qualityState(result);
-      auto const presentation = formatter.presentation(state);
+      auto const presentation = formatter.presentation(result);
 
       CHECK(result.fullyVerified);
       CHECK(result.sourceQuality == (info.isLossy ? audio::Quality::LossySource : audio::Quality::BitwisePerfect));
@@ -131,7 +119,7 @@ namespace ao::uimodel::test
       CHECK(presentation.headline == testCase.headline);
       CHECK(presentation.category == testCase.category);
       CHECK_FALSE(presentation.channelNote.empty());
-      CHECK(resolveSoulAura(audio::Transport::Playing, true, state) == testCase.aura);
+      CHECK(resolveSoulAura(audio::Transport::Playing, true, result) == testCase.aura);
     }
   }
 
@@ -148,9 +136,8 @@ namespace ao::uimodel::test
       .sourceChannelLayout = {.origin = audio::ChannelLayoutOrigin::Unknown},
     };
     auto const result = audio::analyzeAudioQuality(decodedGraph(info));
-    auto const state = qualityState(result);
     auto const formatter = AudioQualityFormatter{ao::test::englishMessageCatalog()};
-    auto const presentation = formatter.presentation(state);
+    auto const presentation = formatter.presentation(result);
 
     CHECK(result.fullyVerified);
     CHECK(result.pipelineQuality == audio::Quality::BitwisePerfect);
@@ -159,7 +146,7 @@ namespace ao::uimodel::test
     CHECK(presentation.category == AudioQualityCategory::Medal);
     CHECK(presentation.channelNote == "Channel layout not identified");
     CHECK(formatter.formatLabel(info.sourceFormat) == "44.1 kHz · 16-bit · 2 ch");
-    CHECK(resolveSoulAura(audio::Transport::Playing, true, state) == SoulAura::Radiant);
+    CHECK(resolveSoulAura(audio::Transport::Playing, true, result) == SoulAura::Radiant);
   }
 
   TEST_CASE("AudioQualityFormatter - decoded lossless delivery keeps real interventions ahead of positives")
@@ -206,8 +193,7 @@ namespace ao::uimodel::test
     }
 
     auto const result = audio::analyzeAudioQuality(graph);
-    auto const state = qualityState(result);
-    auto const presentation = AudioQualityFormatter{ao::test::englishMessageCatalog()}.presentation(state);
+    auto const presentation = AudioQualityFormatter{ao::test::englishMessageCatalog()}.presentation(result);
     CHECK(result.sourceQuality == audio::Quality::BitwisePerfect);
     CHECK(result.pipelineQuality == audio::Quality::LinearIntervention);
     CHECK(presentation.headline == expectedHeadline);
@@ -217,6 +203,6 @@ namespace ao::uimodel::test
     // source layout. Channel uncertainty does not outrank the intervention.
     CHECK(result.channelConfidence != audio::ChannelConfidence::Verified);
     CHECK_FALSE(presentation.channelNote.empty());
-    CHECK(resolveSoulAura(audio::Transport::Playing, true, state) == SoulAura::Turbulent);
+    CHECK(resolveSoulAura(audio::Transport::Playing, true, result) == SoulAura::Turbulent);
   }
 } // namespace ao::uimodel::test

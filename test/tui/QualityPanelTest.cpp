@@ -96,7 +96,7 @@ namespace ao::tui::test
 
   TEST_CASE("QualityPanel - renders empty pipeline state")
   {
-    auto state = rt::PlaybackTransportSnapshot{.quality = rt::QualityState{.overall = audio::Quality::Unknown}};
+    auto state = rt::PlaybackTransportSnapshot{.quality = audio::QualityResult{.overall = audio::Quality::Unknown}};
 
     auto const text = renderText(englishQualityPanel(state), 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
@@ -131,7 +131,7 @@ namespace ao::tui::test
               },
           },
         .quality =
-          rt::QualityState{
+          audio::QualityResult{
             .sourceQuality = audio::Quality::BitwisePerfect,
             .pipelineQuality = audio::Quality::LinearIntervention,
             .overall = audio::Quality::LinearIntervention,
@@ -250,32 +250,34 @@ namespace ao::tui::test
   TEST_CASE("QualityPanel - localizes semantic copy and preserves external names")
   {
     auto const textCatalog = ao::test::messageCatalog("de-DE");
-    auto state = rt::PlaybackTransportSnapshot{
-      .output =
-        rt::OutputState{
-          .selectedDevice = audio::OutputDeviceSelection{.backendId = audio::BackendId{"mock_backend"},
-                                                         .deviceId = audio::DeviceId{"dac"}},
-          .availableBackends = {rt::OutputBackendSnapshot{
-            .id = audio::BackendId{"mock_backend"},
-            .devices = {rt::OutputDeviceSnapshot{.id = audio::DeviceId{"dac"}, .displayName = "Dvořák DAC"}},
-          }},
-        },
-      .quality = rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                  .pipelineQuality = audio::Quality::LinearIntervention,
-                                  .overall = audio::Quality::LinearIntervention,
-                                  .assessments = {audio::NodeQualityAssessment{
-                                    .nodeName = "誰か",
-                                    .nodeType = audio::flow::NodeType::Source,
-                                    .optFormat = cdFormat(),
-                                    .findings = {audio::QualityFinding{
-                                      .kind = audio::QualityFindingKind::Resampling,
-                                      .quality = audio::Quality::LinearIntervention,
-                                      .optFromFormat = cdFormat(),
-                                      .optToFormat =
-                                        audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
-                                    }},
-                                  }}},
-    };
+    auto state =
+      rt::PlaybackTransportSnapshot{
+        .output =
+          rt::OutputState{
+            .selectedDevice = audio::OutputDeviceSelection{.backendId = audio::BackendId{"mock_backend"},
+                                                           .deviceId = audio::DeviceId{"dac"}},
+            .availableBackends = {rt::OutputBackendSnapshot{
+              .id = audio::BackendId{"mock_backend"},
+              .devices = {rt::OutputDeviceSnapshot{.id = audio::DeviceId{"dac"}, .displayName = "Dvořák DAC"}},
+            }},
+          },
+        .quality =
+          audio::QualityResult{
+            .sourceQuality = audio::Quality::BitwisePerfect,
+            .pipelineQuality = audio::Quality::LinearIntervention,
+            .overall = audio::Quality::LinearIntervention,
+            .assessments = {audio::NodeQualityAssessment{
+              .nodeName = "誰か",
+              .nodeType = audio::flow::NodeType::Source,
+              .optFormat = cdFormat(),
+              .findings = {audio::QualityFinding{
+                .kind = audio::QualityFindingKind::Resampling,
+                .quality = audio::Quality::LinearIntervention,
+                .optFromFormat = cdFormat(),
+                .optToFormat = audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
+              }},
+            }}},
+      };
 
     auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0), 96);
 
@@ -291,7 +293,7 @@ namespace ao::tui::test
 
   TEST_CASE("QualityPanel - width follows content and terminal bounds")
   {
-    auto state = rt::PlaybackTransportSnapshot{.quality = rt::QualityState{.overall = audio::Quality::Unknown}};
+    auto state = rt::PlaybackTransportSnapshot{.quality = audio::QualityResult{.overall = audio::Quality::Unknown}};
     auto const narrowColumns = englishQualityPanelColumns(state, 120);
 
     state.quality.assessments = std::vector{
@@ -310,7 +312,7 @@ namespace ao::tui::test
   {
     auto state = rt::PlaybackTransportSnapshot{
       .quality =
-        rt::QualityState{
+        audio::QualityResult{
           .sourceQuality = audio::Quality::BitwisePerfect,
           .pipelineQuality = audio::Quality::BitwisePerfect,
           .overall = audio::Quality::BitwisePerfect,

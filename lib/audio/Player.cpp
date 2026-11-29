@@ -785,12 +785,7 @@ namespace ao::audio
     playerStatus.routingPolicy = routingPolicy;
 
     playerStatus.flow = mergedGraph;
-    playerStatus.sourceQuality = qualityRes.sourceQuality;
-    playerStatus.pipelineQuality = qualityRes.pipelineQuality;
-    playerStatus.quality = qualityRes.overall;
-    playerStatus.qualityFullyVerified = qualityRes.fullyVerified;
-    playerStatus.channelConfidence = qualityRes.channelConfidence;
-    playerStatus.qualityAssessments = qualityRes.assessments;
+    playerStatus.quality = qualityRes;
 
     playerStatus.isReady = isReady();
     return playerStatus;

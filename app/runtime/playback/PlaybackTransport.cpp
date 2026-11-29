@@ -145,15 +145,7 @@ namespace ao::rt
             .optPendingOutputSelection = status.optPendingOutputSelection,
             .availableBackends = std::move(outputBackends),
           },
-        .quality =
-          QualityState{
-            .sourceQuality = status.sourceQuality,
-            .pipelineQuality = status.pipelineQuality,
-            .overall = status.quality,
-            .fullyVerified = status.qualityFullyVerified,
-            .channelConfidence = status.channelConfidence,
-            .assessments = status.qualityAssessments,
-          },
+        .quality = status.quality,
       };
     }
 

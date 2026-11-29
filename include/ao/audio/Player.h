@@ -6,12 +6,10 @@
 #include <ao/Error.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
-#include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
 #include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
-#include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
 #include <ao/audio/flow/Graph.h>
@@ -63,12 +61,7 @@ namespace ao::audio
       std::optional<OutputDeviceSelection> optPendingOutputSelection{};
       OutputRoutingPolicy routingPolicy = OutputRoutingPolicy::Fixed;
       flow::Graph flow;
-      Quality sourceQuality = Quality::Unknown;
-      Quality pipelineQuality = Quality::Unknown;
-      Quality quality = Quality::Unknown;
-      bool qualityFullyVerified = true;
-      ChannelConfidence channelConfidence = ChannelConfidence::Unknown;
-      std::vector<NodeQualityAssessment> qualityAssessments{};
+      QualityResult quality{};
       bool isReady = false;
 
       bool operator==(Status const&) const = default;

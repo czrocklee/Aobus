@@ -8,7 +8,6 @@
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/SignalFormat.h>
 #include <ao/audio/flow/Graph.h>
-#include <ao/rt/PlaybackState.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
 
 #include <catch2/catch_message.hpp>
@@ -30,7 +29,7 @@ namespace ao::uimodel::test
                                   audio::ChannelConfidence::Verified})
     {
       CAPTURE(confidence);
-      auto const state = rt::QualityState{.channelConfidence = confidence};
+      auto const state = audio::QualityResult{.channelConfidence = confidence};
       auto const presentation = formatter.presentation(state);
       CHECK(presentation.headline == "Unknown pipeline");
       CHECK(presentation.category == AudioQualityCategory::Unknown);
@@ -64,18 +63,12 @@ namespace ao::uimodel::test
     CHECK(result.pipelineQuality == audio::Quality::BitwisePerfect);
     CHECK(result.assessments.front().optFormat == graph.nodes.front().optFormat);
 
-    auto const state = rt::QualityState{.sourceQuality = result.sourceQuality,
-                                        .pipelineQuality = result.pipelineQuality,
-                                        .overall = result.overall,
-                                        .fullyVerified = result.fullyVerified,
-                                        .channelConfidence = result.channelConfidence,
-                                        .assessments = result.assessments};
     auto const formatter = AudioQualityFormatter{ao::test::englishMessageCatalog()};
-    auto const presentation = formatter.presentation(state);
+    auto const presentation = formatter.presentation(result);
     CHECK(presentation.headline == "Partially verified path");
     CHECK(presentation.category == AudioQualityCategory::Informational);
     CHECK(presentation.channelNote == "Channel layout not identified");
-    CHECK(formatter.formatLabel(*state.assessments.front().optFormat) == "48.0 kHz · 16-bit · Stereo");
+    CHECK(formatter.formatLabel(*result.assessments.front().optFormat) == "48.0 kHz · 16-bit · Stereo");
   }
 
   TEST_CASE("AudioQualityFormatter - channel conversion with equal endpoint descriptions stays generic")
@@ -125,13 +118,7 @@ namespace ao::uimodel::test
 
     auto const formatter = AudioQualityFormatter{ao::test::englishMessageCatalog()};
     CHECK(formatter.findingLabel(finding) == "Channel mapping");
-    auto const state = rt::QualityState{.sourceQuality = result.sourceQuality,
-                                        .pipelineQuality = result.pipelineQuality,
-                                        .overall = result.overall,
-                                        .fullyVerified = result.fullyVerified,
-                                        .channelConfidence = result.channelConfidence,
-                                        .assessments = result.assessments};
-    auto const presentation = formatter.presentation(state);
+    auto const presentation = formatter.presentation(result);
     CHECK(presentation.headline == "Pipeline intervention");
     CHECK(presentation.category == AudioQualityCategory::Diagnostic);
     CHECK(presentation.channelNote.empty());

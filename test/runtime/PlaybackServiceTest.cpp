@@ -16,7 +16,13 @@
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/audio/PcmFormat.h>
+#include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
+#include <ao/audio/RenderTarget.h>
+#include <ao/audio/SampleEncoding.h>
 #include <ao/audio/Transport.h>
+#include <ao/audio/flow/Graph.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
@@ -32,6 +38,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <concepts>
@@ -423,31 +430,81 @@ namespace ao::rt::test
       [&fixture] { return fixture.playbackTransport.state().transport == audio::Transport::Playing; }));
     fixture.executor.drain();
     REQUIRE(fixture.renderTarget != nullptr);
+    fixture.renderTarget->handleRouteReady("mock_anchor");
+    REQUIRE(fixture.executor.tryDrainUntil([&fixture] { return static_cast<bool>(fixture.onGraphChangedCb); }));
 
-    auto const before = playback.snapshot();
+    auto const format =
+      audio::PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = audio::SampleEncoding::Signed16Le};
+    auto graph = audio::flow::Graph{
+      .nodes = {{.id = "system-stream",
+                 .type = audio::flow::NodeType::Stream,
+                 .optFormat = format,
+                 .softwareVolumeNotUnity = true,
+                 .maxSoftwareGain = 0.5F,
+                 .minSoftwareGain = 0.5F},
+                {.id = "system-sink", .type = audio::flow::NodeType::Sink, .optFormat = format}},
+      .connections = {{.sourceId = "system-stream", .destinationId = "system-sink"}},
+    };
+    fixture.onGraphChangedCb(graph);
+    REQUIRE(fixture.executor.tryDrainUntil(
+      [&playback] { return playback.snapshot().transport.quality.overall == audio::Quality::LinearIntervention; }));
+    fixture.executor.drain();
+
+    auto expected = playback.snapshot();
+    REQUIRE(expected.transport.transport == audio::Transport::Playing);
     snapshots.clear();
     availabilityChanged = 0;
     auto output = std::array<std::byte, 4096>{};
     auto const renderRes = fixture.renderTarget->renderPcm(output);
     REQUIRE(renderRes.bytesWritten > 0);
+    REQUIRE_FALSE(renderRes.drained);
     fixture.renderTarget->handlePositionAdvanced(renderRes.positionFrames);
+    fixture.executor.drain();
+    auto const liveElapsed = playback.elapsed();
+    REQUIRE(liveElapsed > expected.transport.elapsed);
+    REQUIRE(fixture.playbackTransport.state().elapsed == expected.transport.elapsed);
+    CHECK(snapshots.empty());
 
-    playback.commands().setVolume(0.5F);
+    SECTION("normalized playback volume changes")
+    {
+      expected.transport.volume.level = 0.5F;
+      playback.commands().setVolume(0.5F);
+    }
+
+    SECTION("only a quality finding's gain changes")
+    {
+      auto& assessments = expected.transport.quality.assessments;
+      auto const stream = std::ranges::find(assessments, graph.nodes.front().id, &audio::NodeQualityAssessment::nodeId);
+      REQUIRE(stream != assessments.end());
+      auto const gain = std::ranges::find(
+        stream->findings, audio::QualityFindingKind::SoftwareVolumeModification, &audio::QualityFinding::kind);
+      REQUIRE(gain != stream->findings.end());
+      REQUIRE(gain->gain == 0.5F);
+      constexpr float kUpdatedGain = 0.25F;
+      gain->gain = kUpdatedGain;
+
+      graph.nodes.front().maxSoftwareGain = kUpdatedGain;
+      graph.nodes.front().minSoftwareGain = kUpdatedGain;
+      fixture.onGraphChangedCb(graph);
+      REQUIRE(fixture.executor.tryDrainUntil([&snapshots] { return !snapshots.empty(); }));
+      fixture.executor.drain();
+    }
 
     REQUIRE(snapshots.size() == 1);
-    CHECK(snapshots.back().transport.elapsed > before.transport.elapsed);
-    CHECK(snapshots.back().transport.positionRevision == before.transport.positionRevision);
-    CHECK(snapshots.back().transport.finalSeekRevision == before.transport.finalSeekRevision);
+    CHECK(snapshots.back() == expected);
+    CHECK(snapshots.back().transport.elapsed == liveElapsed);
     CHECK(availabilityChanged == 0);
+    CHECK(playback.snapshot() == snapshots.back());
+    CHECK(playback.snapshot().transport.elapsed == liveElapsed);
 
-    auto const afterVolume = snapshots.back();
+    auto const afterRefresh = snapshots.back();
     snapshots.clear();
     playback.commands().setShuffleMode(ShuffleMode::On);
 
     REQUIRE(snapshots.size() == 1);
     CHECK(snapshots.back().succession.shuffle == ShuffleMode::On);
-    CHECK(snapshots.back().transport.positionRevision == afterVolume.transport.positionRevision);
-    CHECK(snapshots.back().transport.finalSeekRevision == afterVolume.transport.finalSeekRevision);
+    CHECK(snapshots.back().transport.positionRevision == afterRefresh.transport.positionRevision);
+    CHECK(snapshots.back().transport.finalSeekRevision == afterRefresh.transport.finalSeekRevision);
   }
 
   TEST_CASE("PlaybackService - spontaneous lower changes coalesce at the end of one executor turn")

@@ -170,8 +170,8 @@ namespace ao::audio::test
     REQUIRE(queue.tryDrainUntil([&] { return fixture.playerPtr->status().flow.nodes.size() == 5; }));
     queue.runUntilIdle();
     auto const uncertain = fixture.playerPtr->status();
-    CHECK(uncertain.channelConfidence == ChannelConfidence::Unverified);
-    CHECK(uncertain.quality == Quality::BitwisePerfect);
+    CHECK(uncertain.quality.channelConfidence == ChannelConfidence::Unverified);
+    CHECK(uncertain.quality.overall == Quality::BitwisePerfect);
     // Source identity cannot fill missing native roles; the redundant open
     // delivery copy no longer exists in the route aggregate.
     CHECK_FALSE(uncertain.flow.nodes[3].channelDelivery.isMapped);
@@ -184,9 +184,9 @@ namespace ao::audio::test
 
     fixture.provider->callback()(graph);
     REQUIRE(queue.tryDrainUntil(
-      [&] { return fixture.playerPtr->status().channelConfidence == ChannelConfidence::Verified; }));
+      [&] { return fixture.playerPtr->status().quality.channelConfidence == ChannelConfidence::Verified; }));
     auto const mapped = fixture.playerPtr->status();
-    CHECK(mapped.quality == Quality::BitwisePerfect);
+    CHECK(mapped.quality.overall == Quality::BitwisePerfect);
     CHECK(mapped.flow.nodes[3].optFormat == NodeFormat{native});
     CHECK(mapped.flow.nodes[3].channelDelivery.nativeSpeakerMask == 0x3);
 
@@ -196,13 +196,13 @@ namespace ao::audio::test
       graph.nodes[1].channelDelivery.hasSharedConversion = true;
       fixture.provider->callback()(graph);
       REQUIRE(queue.tryDrainUntil(
-        [&] { return fixture.playerPtr->status().pipelineQuality == Quality::LinearIntervention; }));
+        [&] { return fixture.playerPtr->status().quality.pipelineQuality == Quality::LinearIntervention; }));
       fixture.playerPtr->handleRouteChanged(route, fixture.playerPtr->playbackGeneration());
       queue.runUntilIdle();
       // Positions stay proved; the ChannelMapping finding owns the conversion.
-      CHECK(fixture.playerPtr->status().channelConfidence == ChannelConfidence::Verified);
+      CHECK(fixture.playerPtr->status().quality.channelConfidence == ChannelConfidence::Verified);
       CHECK(fixture.playerPtr->status().flow.nodes[4].channelDelivery.nativeSpeakerMask == 0x30);
-      CHECK(fixture.playerPtr->status().pipelineQuality == Quality::LinearIntervention);
+      CHECK(fixture.playerPtr->status().quality.pipelineQuality == Quality::LinearIntervention);
       CHECK(fixture.playerPtr->status().flow.nodes[4].sourceChannelLayout == ChannelLayoutEvidence{});
       CHECK(fixture.playerPtr->status().flow.nodes[0].sourceChannelLayout == route.state.sourceChannelLayout);
     }
@@ -213,8 +213,8 @@ namespace ao::audio::test
       fixture.playerPtr->handleRouteChanged(route, fixture.playerPtr->playbackGeneration());
       queue.runUntilIdle();
       auto const inferred = fixture.playerPtr->status();
-      CHECK(inferred.channelConfidence == ChannelConfidence::Inferred);
-      CHECK(inferred.pipelineQuality == Quality::BitwisePerfect);
+      CHECK(inferred.quality.channelConfidence == ChannelConfidence::Inferred);
+      CHECK(inferred.quality.pipelineQuality == Quality::BitwisePerfect);
       CHECK(inferred.flow.nodes[0].sourceChannelLayout == route.state.sourceChannelLayout);
       CHECK(inferred.flow.nodes[3].channelDelivery == mapped.flow.nodes[3].channelDelivery);
     }

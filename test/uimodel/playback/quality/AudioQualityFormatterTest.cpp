@@ -13,7 +13,6 @@
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
 #include <ao/audio/flow/Graph.h>
-#include <ao/rt/PlaybackState.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -87,12 +86,12 @@ namespace ao::uimodel::test
       return englishFormatter().qualityConclusion(quality);
     }
 
-    AudioQualityPresentation audioQualityPresentation(rt::QualityState const& state)
+    AudioQualityPresentation audioQualityPresentation(audio::QualityResult const& state)
     {
       return englishFormatter().presentation(state);
     }
 
-    rt::QualityState withChannelConfidence(rt::QualityState state, audio::ChannelConfidence const confidence)
+    audio::QualityResult withChannelConfidence(audio::QualityResult state, audio::ChannelConfidence const confidence)
     {
       state.channelConfidence = confidence;
       return state;
@@ -377,19 +376,19 @@ namespace ao::uimodel::test
     SECTION("lossless clean path is bit-perfect")
     {
       auto const presentation = audioQualityPresentation(withChannelConfidence(
-        rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                         .pipelineQuality = audio::Quality::BitwisePerfect,
-                         .overall = audio::Quality::BitwisePerfect,
-                         .assessments =
-                           {
-                             audio::NodeQualityAssessment{
-                               .nodeId = "ao-source",
-                               .nodeType = audio::flow::NodeType::Source,
-                               .optFormat = sourceFormat,
-                               .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::BitPerfect,
-                                                                  .quality = audio::Quality::BitwisePerfect}},
-                             },
-                           }},
+        audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                             .pipelineQuality = audio::Quality::BitwisePerfect,
+                             .overall = audio::Quality::BitwisePerfect,
+                             .assessments =
+                               {
+                                 audio::NodeQualityAssessment{
+                                   .nodeId = "ao-source",
+                                   .nodeType = audio::flow::NodeType::Source,
+                                   .optFormat = sourceFormat,
+                                   .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::BitPerfect,
+                                                                      .quality = audio::Quality::BitwisePerfect}},
+                                 },
+                               }},
         audio::ChannelConfidence::Verified));
 
       CHECK(presentation.headline == "Bit-perfect PCM (observed software path)");
@@ -399,21 +398,22 @@ namespace ao::uimodel::test
     SECTION("padding preserves the signal")
     {
       auto const presentation = audioQualityPresentation(withChannelConfidence(
-        rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                         .pipelineQuality = audio::Quality::LosslessPadded,
-                         .overall = audio::Quality::LosslessPadded,
-                         .assessments =
-                           {
-                             audio::NodeQualityAssessment{
-                               .nodeId = "ao-engine",
-                               .nodeType = audio::flow::NodeType::Engine,
-                               .optFormat = paddedFormat,
-                               .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessPadding,
-                                                                  .quality = audio::Quality::LosslessPadded,
-                                                                  .optFromFormat = sourceFormat,
-                                                                  .optToFormat = paddedFormat}},
-                             },
-                           }},
+        audio::QualityResult{
+          .sourceQuality = audio::Quality::BitwisePerfect,
+          .pipelineQuality = audio::Quality::LosslessPadded,
+          .overall = audio::Quality::LosslessPadded,
+          .assessments =
+            {
+              audio::NodeQualityAssessment{
+                .nodeId = "ao-engine",
+                .nodeType = audio::flow::NodeType::Engine,
+                .optFormat = paddedFormat,
+                .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessPadding,
+                                                   .quality = audio::Quality::LosslessPadded,
+                                                   .optFromFormat = sourceFormat,
+                                                   .optToFormat = paddedFormat}},
+              },
+            }},
         audio::ChannelConfidence::Verified));
 
       CHECK(presentation.headline == "Signal preserved");
@@ -423,21 +423,22 @@ namespace ao::uimodel::test
     SECTION("float round trip preserves the signal")
     {
       auto const presentation = audioQualityPresentation(withChannelConfidence(
-        rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                         .pipelineQuality = audio::Quality::LosslessFloat,
-                         .overall = audio::Quality::LosslessFloat,
-                         .assessments =
-                           {
-                             audio::NodeQualityAssessment{
-                               .nodeId = "ao-sink",
-                               .nodeType = audio::flow::NodeType::Sink,
-                               .optFormat = sourceFormat,
-                               .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessRoundTrip,
-                                                                  .quality = audio::Quality::LosslessFloat,
-                                                                  .optFromFormat = floatFormat,
-                                                                  .optToFormat = sourceFormat}},
-                             },
-                           }},
+        audio::QualityResult{
+          .sourceQuality = audio::Quality::BitwisePerfect,
+          .pipelineQuality = audio::Quality::LosslessFloat,
+          .overall = audio::Quality::LosslessFloat,
+          .assessments =
+            {
+              audio::NodeQualityAssessment{
+                .nodeId = "ao-sink",
+                .nodeType = audio::flow::NodeType::Sink,
+                .optFormat = sourceFormat,
+                .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessRoundTrip,
+                                                   .quality = audio::Quality::LosslessFloat,
+                                                   .optFromFormat = floatFormat,
+                                                   .optToFormat = sourceFormat}},
+              },
+            }},
         audio::ChannelConfidence::Verified));
 
       CHECK(presentation.headline == "Signal preserved");
@@ -447,19 +448,19 @@ namespace ao::uimodel::test
     SECTION("lossy clean source is clean delivery")
     {
       auto const presentation = audioQualityPresentation(withChannelConfidence(
-        rt::QualityState{.sourceQuality = audio::Quality::LossySource,
-                         .pipelineQuality = audio::Quality::BitwisePerfect,
-                         .overall = audio::Quality::LossySource,
-                         .assessments =
-                           {
-                             audio::NodeQualityAssessment{
-                               .nodeId = "ao-source",
-                               .nodeType = audio::flow::NodeType::Source,
-                               .optFormat = sourceFormat,
-                               .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LossySource,
-                                                                  .quality = audio::Quality::LossySource}},
-                             },
-                           }},
+        audio::QualityResult{.sourceQuality = audio::Quality::LossySource,
+                             .pipelineQuality = audio::Quality::BitwisePerfect,
+                             .overall = audio::Quality::LossySource,
+                             .assessments =
+                               {
+                                 audio::NodeQualityAssessment{
+                                   .nodeId = "ao-source",
+                                   .nodeType = audio::flow::NodeType::Source,
+                                   .optFormat = sourceFormat,
+                                   .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LossySource,
+                                                                      .quality = audio::Quality::LossySource}},
+                                 },
+                               }},
         audio::ChannelConfidence::Verified));
 
       CHECK(presentation.headline == "Clean lossy delivery");
@@ -469,20 +470,20 @@ namespace ao::uimodel::test
     SECTION("resampling is diagnostic and reports rate change")
     {
       auto const presentation = audioQualityPresentation(
-        rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                         .pipelineQuality = audio::Quality::LinearIntervention,
-                         .overall = audio::Quality::LinearIntervention,
-                         .assessments = {
-                           audio::NodeQualityAssessment{
-                             .nodeId = "ao-engine",
-                             .nodeType = audio::flow::NodeType::Engine,
-                             .optFormat = resampledFormat,
-                             .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::Resampling,
-                                                                .quality = audio::Quality::LinearIntervention,
-                                                                .optFromFormat = sourceFormat,
-                                                                .optToFormat = resampledFormat}},
-                           },
-                         }});
+        audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                             .pipelineQuality = audio::Quality::LinearIntervention,
+                             .overall = audio::Quality::LinearIntervention,
+                             .assessments = {
+                               audio::NodeQualityAssessment{
+                                 .nodeId = "ao-engine",
+                                 .nodeType = audio::flow::NodeType::Engine,
+                                 .optFormat = resampledFormat,
+                                 .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::Resampling,
+                                                                    .quality = audio::Quality::LinearIntervention,
+                                                                    .optFromFormat = sourceFormat,
+                                                                    .optToFormat = resampledFormat}},
+                               },
+                             }});
 
       CHECK(presentation.headline == "Pipeline intervention");
       CHECK(presentation.category == AudioQualityCategory::Diagnostic);
@@ -493,20 +494,20 @@ namespace ao::uimodel::test
       auto const monoFormat =
         audio::PcmFormat{.sampleRate = 44100, .channels = 1, .encoding = audio::SampleEncoding::Signed16Le};
       auto const presentation = audioQualityPresentation(
-        rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                         .pipelineQuality = audio::Quality::LinearIntervention,
-                         .overall = audio::Quality::LinearIntervention,
-                         .assessments = {
-                           audio::NodeQualityAssessment{
-                             .nodeId = "ao-engine",
-                             .nodeType = audio::flow::NodeType::Engine,
-                             .optFormat = monoFormat,
-                             .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping,
-                                                                .quality = audio::Quality::LinearIntervention,
-                                                                .optFromFormat = sourceFormat,
-                                                                .optToFormat = monoFormat}},
-                           },
-                         }});
+        audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                             .pipelineQuality = audio::Quality::LinearIntervention,
+                             .overall = audio::Quality::LinearIntervention,
+                             .assessments = {
+                               audio::NodeQualityAssessment{
+                                 .nodeId = "ao-engine",
+                                 .nodeType = audio::flow::NodeType::Engine,
+                                 .optFormat = monoFormat,
+                                 .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping,
+                                                                    .quality = audio::Quality::LinearIntervention,
+                                                                    .optFromFormat = sourceFormat,
+                                                                    .optToFormat = monoFormat}},
+                               },
+                             }});
 
       CHECK(presentation.headline == "Pipeline intervention");
       CHECK(presentation.category == AudioQualityCategory::Diagnostic);
@@ -514,7 +515,7 @@ namespace ao::uimodel::test
 
     SECTION("software amplification is a warning")
     {
-      auto const presentation = audioQualityPresentation(rt::QualityState{
+      auto const presentation = audioQualityPresentation(audio::QualityResult{
         .sourceQuality = audio::Quality::BitwisePerfect,
         .pipelineQuality = audio::Quality::LinearIntervention,
         .overall = audio::Quality::LinearIntervention,
@@ -536,7 +537,7 @@ namespace ao::uimodel::test
 
     SECTION("unclassified volume is not presented as software")
     {
-      auto const presentation = audioQualityPresentation(rt::QualityState{
+      auto const presentation = audioQualityPresentation(audio::QualityResult{
         .sourceQuality = audio::Quality::BitwisePerfect,
         .pipelineQuality = audio::Quality::LinearIntervention,
         .overall = audio::Quality::LinearIntervention,
@@ -557,7 +558,7 @@ namespace ao::uimodel::test
     SECTION("hardware volume remains bit-perfect presentation")
     {
       auto const state = withChannelConfidence(
-        rt::QualityState{
+        audio::QualityResult{
           .sourceQuality = audio::Quality::BitwisePerfect,
           .pipelineQuality = audio::Quality::BitwisePerfect,
           .overall = audio::Quality::BitwisePerfect,
@@ -581,10 +582,10 @@ namespace ao::uimodel::test
     SECTION("otherwise clean unverified path is informational")
     {
       auto const presentation =
-        audioQualityPresentation(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                  .pipelineQuality = audio::Quality::BitwisePerfect,
-                                                  .overall = audio::Quality::BitwisePerfect,
-                                                  .fullyVerified = false});
+        audioQualityPresentation(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                      .pipelineQuality = audio::Quality::BitwisePerfect,
+                                                      .overall = audio::Quality::BitwisePerfect,
+                                                      .fullyVerified = false});
 
       CHECK(presentation.headline == "Partially verified path");
       CHECK(presentation.category == AudioQualityCategory::Informational);
@@ -610,11 +611,12 @@ namespace ao::uimodel::test
 
     for (auto const& testCase : kCases)
     {
-      auto state = withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                          .pipelineQuality = audio::Quality::BitwisePerfect,
-                                                          .overall = audio::Quality::BitwisePerfect,
-                                                          .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
-                                         testCase.confidence);
+      auto state =
+        withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                   .pipelineQuality = audio::Quality::BitwisePerfect,
+                                                   .overall = audio::Quality::BitwisePerfect,
+                                                   .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
+                              testCase.confidence);
       auto const presentation = audioQualityPresentation(state);
       CHECK(presentation.headline == "Bit-perfect PCM (observed software path)");
       CHECK(presentation.category == AudioQualityCategory::Medal);
@@ -658,21 +660,21 @@ namespace ao::uimodel::test
       .sampleRate = 44100, .channels = 6, .encoding = audio::SampleEncoding::Float32Le, .speakerMask = 0x3F};
 
     auto const paddedState = withChannelConfidence(
-      rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                       .pipelineQuality = audio::Quality::LosslessPadded,
-                       .overall = audio::Quality::LosslessPadded,
-                       .assessments =
-                         {
-                           audio::NodeQualityAssessment{
-                             .nodeId = "ao-engine",
-                             .nodeType = audio::flow::NodeType::Engine,
-                             .optFormat = paddedFormat,
-                             .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessPadding,
-                                                                .quality = audio::Quality::LosslessPadded,
-                                                                .optFromFormat = sourceFormat,
-                                                                .optToFormat = paddedFormat}},
-                           },
-                         }},
+      audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                           .pipelineQuality = audio::Quality::LosslessPadded,
+                           .overall = audio::Quality::LosslessPadded,
+                           .assessments =
+                             {
+                               audio::NodeQualityAssessment{
+                                 .nodeId = "ao-engine",
+                                 .nodeType = audio::flow::NodeType::Engine,
+                                 .optFormat = paddedFormat,
+                                 .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessPadding,
+                                                                    .quality = audio::Quality::LosslessPadded,
+                                                                    .optFromFormat = sourceFormat,
+                                                                    .optToFormat = paddedFormat}},
+                               },
+                             }},
       audio::ChannelConfidence::Inferred);
 
     // Numerical preservation and source-layout inference are separate claims.
@@ -684,21 +686,22 @@ namespace ao::uimodel::test
     CHECK(padded.channelNote == "Source channel layout inferred");
 
     auto const floatState = withChannelConfidence(
-      rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                       .pipelineQuality = audio::Quality::LosslessFloat,
-                       .overall = audio::Quality::LosslessFloat,
-                       .assessments =
-                         {
-                           audio::NodeQualityAssessment{
-                             .nodeId = "ao-sink",
-                             .nodeType = audio::flow::NodeType::Sink,
-                             .optFormat = sourceFormat,
-                             .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessRoundTrip,
-                                                                .quality = audio::Quality::LosslessFloat,
-                                                                .optFromFormat = floatFormat,
-                                                                .optToFormat = sourceFormat}},
-                           },
-                         }},
+      audio::QualityResult{
+        .sourceQuality = audio::Quality::BitwisePerfect,
+        .pipelineQuality = audio::Quality::LosslessFloat,
+        .overall = audio::Quality::LosslessFloat,
+        .assessments =
+          {
+            audio::NodeQualityAssessment{
+              .nodeId = "ao-sink",
+              .nodeType = audio::flow::NodeType::Sink,
+              .optFormat = sourceFormat,
+              .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::LosslessRoundTrip,
+                                                 .quality = audio::Quality::LosslessFloat,
+                                                 .optFromFormat = floatFormat,
+                                                 .optToFormat = sourceFormat}},
+            },
+          }},
       audio::ChannelConfidence::Inferred);
 
     CHECK(floatState.pipelineQuality == audio::Quality::LosslessFloat);
@@ -738,7 +741,7 @@ namespace ao::uimodel::test
                                     audio::ChannelConfidence::Inferred,
                                     audio::ChannelConfidence::Verified})
       {
-        auto const state = rt::QualityState{
+        auto const state = audio::QualityResult{
           .sourceQuality = audio::Quality::BitwisePerfect,
           .pipelineQuality = audio::Quality::LinearIntervention,
           .overall = audio::Quality::LinearIntervention,
@@ -761,17 +764,17 @@ namespace ao::uimodel::test
     // The ChannelMapping finding is the conversion authority: it keeps the
     // intervention headline even when the numerical axes disagree.
     auto const mappingState =
-      rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                       .pipelineQuality = audio::Quality::BitwisePerfect,
-                       .overall = audio::Quality::BitwisePerfect,
-                       .assessments = {
-                         audio::NodeQualityAssessment{
-                           .nodeId = "ao-engine",
-                           .nodeType = audio::flow::NodeType::Engine,
-                           .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping,
-                                                              .quality = audio::Quality::LinearIntervention}},
-                         },
-                       }};
+      audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                           .pipelineQuality = audio::Quality::BitwisePerfect,
+                           .overall = audio::Quality::BitwisePerfect,
+                           .assessments = {
+                             audio::NodeQualityAssessment{
+                               .nodeId = "ao-engine",
+                               .nodeType = audio::flow::NodeType::Engine,
+                               .findings = {audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping,
+                                                                  .quality = audio::Quality::LinearIntervention}},
+                             },
+                           }};
     auto const mapped = audioQualityPresentation(mappingState);
     CHECK(mapped.headline == "Pipeline intervention");
     CHECK(mapped.category == AudioQualityCategory::Diagnostic);
@@ -789,7 +792,7 @@ namespace ao::uimodel::test
             .kind = audio::QualityFindingKind::MixedSources,
             .sharedApps = {"Dvořák", "誰か"},
           }) == "Gemischt mit Dvořák, 誰か");
-    CHECK(formatter.presentation(rt::QualityState{.overall = audio::Quality::Unknown}).headline ==
+    CHECK(formatter.presentation(audio::QualityResult{.overall = audio::Quality::Unknown}).headline ==
           "Audiokette unbekannt");
   }
 
@@ -889,10 +892,10 @@ namespace ao::uimodel::test
     auto const layoutFinding = audio::QualityFinding{
       .kind = audio::QualityFindingKind::ChannelMapping, .optFromFormat = frontPair, .optToFormat = sidePair};
     auto const inferredState =
-      withChannelConfidence(rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                             .pipelineQuality = audio::Quality::BitwisePerfect,
-                                             .overall = audio::Quality::BitwisePerfect,
-                                             .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
+      withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                                 .pipelineQuality = audio::Quality::BitwisePerfect,
+                                                 .overall = audio::Quality::BitwisePerfect,
+                                                 .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
                             audio::ChannelConfidence::Inferred);
 
     CHECK(englishFormatter().formatLabel(sidePair) == "44.1 kHz · 16-bit · 2 ch (SL SR)");

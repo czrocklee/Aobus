@@ -120,13 +120,11 @@ namespace ao::rt::test
     // Backends may publish intermediate graph updates while a route settles.
     // The service contract is the final ready payload, not an exact event count.
     auto const& qualityEvent = routedQualityEvents.back();
+    auto const& state = qualityFixture.playbackTransport.state();
     CHECK(qualityEvent.quality.overall == audio::Quality::BitwisePerfect);
-    CHECK(qualityEvent.quality.sourceQuality == qualityFixture.playbackTransport.state().quality.sourceQuality);
-    CHECK(qualityEvent.quality.pipelineQuality == qualityFixture.playbackTransport.state().quality.pipelineQuality);
-    CHECK(qualityEvent.quality.fullyVerified == qualityFixture.playbackTransport.state().quality.fullyVerified);
-    CHECK(qualityEvent.ready == true);
-    CHECK(qualityEvent.quality.overall == qualityFixture.playbackTransport.state().quality.overall);
-    CHECK(qualityEvent.ready == qualityFixture.playbackTransport.state().ready);
+    CHECK(qualityEvent.quality == state.quality);
+    CHECK(qualityEvent.ready);
+    CHECK(qualityEvent.ready == state.ready);
   }
 
   TEST_CASE("PlaybackTransport output device - publishes channel confidence independently of numerical quality")

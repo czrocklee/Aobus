@@ -4,8 +4,8 @@
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
 
 #include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
-#include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 
@@ -443,7 +443,9 @@ namespace ao::uimodel
     return aobusSoulMixOklab(_auraFrom, _auraTo, smoothstep(_auraProgress));
   }
 
-  SoulAura resolveSoulAura(audio::Transport const transport, bool const ready, rt::QualityState const& signal) noexcept
+  SoulAura resolveSoulAura(audio::Transport const transport,
+                           bool const ready,
+                           audio::QualityResult const& signal) noexcept
   {
     if (transport != audio::Transport::Playing && transport != audio::Transport::Paused)
     {

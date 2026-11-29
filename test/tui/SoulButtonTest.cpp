@@ -5,8 +5,8 @@
 
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
-#include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/FrameClock.h>
 #include <ao/uimodel/playback/soul/AobusSoulViewModel.h>
@@ -89,11 +89,11 @@ namespace ao::tui::test
       return rt::PlaybackTransportSnapshot{
         .transport = transport,
         .ready = true,
-        .quality = rt::QualityState{.sourceQuality = audio::Quality::BitwisePerfect,
-                                    .pipelineQuality = pipeline,
-                                    .overall = pipeline,
-                                    .fullyVerified = true,
-                                    .channelConfidence = audio::ChannelConfidence::Verified},
+        .quality = audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
+                                        .pipelineQuality = pipeline,
+                                        .overall = pipeline,
+                                        .fullyVerified = true,
+                                        .channelConfidence = audio::ChannelConfidence::Verified},
       };
     }
 
