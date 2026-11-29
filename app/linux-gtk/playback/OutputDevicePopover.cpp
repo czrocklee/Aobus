@@ -6,7 +6,6 @@
 #include "OutputDeviceListItems.h"
 #include "common/AccessibleLabel.h"
 #include "layout/LayoutConstants.h"
-#include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/playback/PlaybackService.h>
@@ -30,7 +29,6 @@
 #include <pangomm/layout.h>
 
 #include <algorithm>
-#include <memory>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -38,19 +36,11 @@
 
 namespace ao::gtk
 {
-  namespace
-  {
-    std::string badgeForOutputDevice(uimodel::OutputDeviceRow const& row)
-    {
-      return row.isExclusive ? "E" : "";
-    }
-  } // namespace
-
   OutputDevicePopover::OutputDevicePopover(rt::PlaybackService& playback,
                                            i18n::MessageCatalog const& textCatalog,
                                            uimodel::OutputDeviceIntent intent,
                                            Gtk::PositionType position)
-    : _storePtr{Gio::ListStore<Glib::Object>::create()}
+    : _storePtr{Gio::ListStore<OutputDeviceRowItem>::create()}
     , _outputDeviceViewModel{playback,
                              textCatalog,
                              [this](uimodel::OutputDeviceViewState const& view) { applyState(view); },
@@ -78,7 +68,7 @@ namespace ao::gtk
     _listBox.set_show_separators(true);
     _listBox.add_css_class("ao-rich-list");
 
-    _listBox.bind_model(_storePtr, [this](auto const& itemPtr) { return createRow(itemPtr); });
+    _listBox.bind_list_store(_storePtr, [this](auto const& itemPtr) { return createRow(itemPtr->row()); });
 
     _listBox.signal_row_activated().connect(
       [this](Gtk::ListBoxRow* row)
@@ -92,10 +82,9 @@ namespace ao::gtk
         {
           auto const itemPtr = _storePtr->get_item(index);
 
-          if (auto const deviceItemPtr = std::dynamic_pointer_cast<OutputDeviceItem>(itemPtr); deviceItemPtr)
+          if (auto const& deviceRow = itemPtr->row(); deviceRow.kind == uimodel::OutputDeviceRow::Kind::DeviceProfile)
           {
-            _outputDeviceViewModel.selectOutputDevice(
-              deviceItemPtr->backendId(), deviceItemPtr->id(), deviceItemPtr->profileId());
+            _outputDeviceViewModel.selectOutputDevice(deviceRow.backendId, deviceRow.deviceId, deviceRow.profileId);
 
             popdown();
           }
@@ -133,30 +122,9 @@ namespace ao::gtk
     _routingPolicySwitch = nullptr;
     _storePtr->remove_all();
 
-    using Kind = uimodel::OutputDeviceRow::Kind;
-
     for (auto const& row : view.rows)
     {
-      switch (row.kind)
-      {
-        case Kind::BackendHeader:
-        case Kind::Status: _storePtr->append(OutputBackendItem::create(row.backendId, row.title)); break;
-        case Kind::RoutingPolicy: _storePtr->append(OutputRoutingPolicyItem::create(row)); break;
-        case Kind::DeviceProfile:
-        {
-          auto const device = audio::Device{
-            .id = row.deviceId,
-            .displayName = row.title,
-            .description = row.description,
-            .backendId = row.backendId,
-          };
-          auto const itemPtr =
-            OutputDeviceItem::create(row.backendId, device, row.profileId, badgeForOutputDevice(row));
-          itemPtr->setActive(row.isActive);
-          _storePtr->append(itemPtr);
-          break;
-        }
-      }
+      _storePtr->append(OutputDeviceRowItem::create(row));
     }
 
     if (restorePolicyFocus && _routingPolicySwitch != nullptr)
@@ -165,19 +133,18 @@ namespace ao::gtk
     }
   }
 
-  Gtk::Widget* OutputDevicePopover::createRow(Glib::RefPtr<Glib::Object> const& itemPtr)
+  Gtk::Widget* OutputDevicePopover::createRow(uimodel::OutputDeviceRow const& deviceRow)
   {
-    if (auto const policyItemPtr = std::dynamic_pointer_cast<OutputRoutingPolicyItem>(itemPtr); policyItemPtr)
+    using Kind = uimodel::OutputDeviceRow::Kind;
+
+    if (deviceRow.kind == Kind::RoutingPolicy && deviceRow.optRoutingPolicySelection)
     {
-      if (auto const& policy = policyItemPtr->row(); policy.optRoutingPolicySelection)
-      {
-        return createRoutingPolicyRow(policy, *policy.optRoutingPolicySelection);
-      }
+      return createRoutingPolicyRow(deviceRow, *deviceRow.optRoutingPolicySelection);
     }
 
-    if (auto const backendItemPtr = std::dynamic_pointer_cast<OutputBackendItem>(itemPtr); backendItemPtr)
+    if (deviceRow.kind == Kind::BackendHeader || deviceRow.kind == Kind::Status)
     {
-      auto* const header = Gtk::make_managed<Gtk::Label>(backendItemPtr->name());
+      auto* const header = Gtk::make_managed<Gtk::Label>(deviceRow.title);
       header->set_halign(Gtk::Align::FILL);
       header->set_valign(Gtk::Align::CENTER);
       header->set_xalign(0.0);
@@ -192,7 +159,7 @@ namespace ao::gtk
       return row;
     }
 
-    if (auto const deviceItemPtr = std::dynamic_pointer_cast<OutputDeviceItem>(itemPtr); deviceItemPtr)
+    if (deviceRow.kind == Kind::DeviceProfile)
     {
       auto* const rowBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL);
       rowBox->set_spacing(layout::kSpacingLarge); // 8
@@ -205,7 +172,7 @@ namespace ao::gtk
       checkIcon->set_size_request(kCheckIconWidth, -1);
       checkIcon->add_css_class("ao-output-device-check");
 
-      if (deviceItemPtr->isActive())
+      if (deviceRow.isActive)
       {
         checkIcon->set_from_icon_name("object-select-symbolic");
         rowBox->add_css_class("ao-output-device-selected-row");
@@ -218,10 +185,10 @@ namespace ao::gtk
       textBox->set_hexpand(true);
       textBox->set_valign(Gtk::Align::CENTER);
 
-      auto* const nameLabel = Gtk::make_managed<Gtk::Label>(deviceItemPtr->name());
+      auto* const nameLabel = Gtk::make_managed<Gtk::Label>(deviceRow.title);
       nameLabel->set_halign(Gtk::Align::START);
 
-      if (deviceItemPtr->id().empty())
+      if (deviceRow.deviceId.empty())
       {
         // Keep the system-routed alternative distinguishable on narrow displays.
         nameLabel->set_xalign(0.0F);
@@ -235,9 +202,9 @@ namespace ao::gtk
 
       textBox->append(*nameLabel);
 
-      if (!deviceItemPtr->description().empty())
+      if (!deviceRow.description.empty())
       {
-        auto* const descLabel = Gtk::make_managed<Gtk::Label>(deviceItemPtr->description());
+        auto* const descLabel = Gtk::make_managed<Gtk::Label>(deviceRow.description);
         descLabel->set_halign(Gtk::Align::START);
         descLabel->add_css_class("ao-menu-description");
         descLabel->set_ellipsize(Pango::EllipsizeMode::END);
@@ -246,9 +213,9 @@ namespace ao::gtk
 
       rowBox->append(*textBox);
 
-      if (!deviceItemPtr->badge().empty())
+      if (deviceRow.isExclusive)
       {
-        auto* const badge = Gtk::make_managed<Gtk::Label>(std::string{"["} + deviceItemPtr->badge() + "]");
+        auto* const badge = Gtk::make_managed<Gtk::Label>("[E]");
         badge->add_css_class("ao-output-device-badge");
         rowBox->append(*badge);
       }

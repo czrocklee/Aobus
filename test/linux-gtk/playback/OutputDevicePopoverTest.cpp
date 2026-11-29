@@ -186,6 +186,7 @@ namespace ao::gtk::test
     REQUIRE(label != nullptr);
     CHECK(label->get_text() == "Requested output unavailable");
     CHECK_FALSE(advisory->get_activatable());
+    CHECK_FALSE(advisory->get_selectable());
     REQUIRE(selections.empty());
     emitRowActivated(*list, *advisory);
     CHECK(selections.empty());
@@ -222,6 +223,10 @@ namespace ao::gtk::test
     auto& headerRow = requireRowByLabel(*listBox, "PipeWire");
     REQUIRE(headerRow.get_child() != nullptr);
     CHECK(headerRow.get_child()->has_css_class("ao-menu-header"));
+    CHECK_FALSE(headerRow.get_activatable());
+    CHECK_FALSE(headerRow.get_selectable());
+    emitRowActivated(*listBox, headerRow);
+    REQUIRE(selections.empty());
     auto& sharedRow = requireRowByLabel(*listBox, "Built-in Audio");
     REQUIRE(sharedRow.get_child() != nullptr);
     CHECK(sharedRow.get_child()->has_css_class("ao-output-device-selected-row"));
@@ -282,6 +287,7 @@ namespace ao::gtk::test
     auto* const row = rowFor(off);
     REQUIRE(row != nullptr);
     CHECK_FALSE(row->get_activatable());
+    CHECK_FALSE(row->get_selectable());
     auto const title = std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceRoutingPolicyToggle)};
     CHECK(hasAccessibleLabel(off, title));
     auto const fixedDescription =
