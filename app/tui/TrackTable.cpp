@@ -61,10 +61,9 @@ namespace ao::tui
       return fixedCell(ellipsizeToCellWidth(value, column.width), column.width, column.rightAligned);
     }
 
-    ftxui::Element columnSeparator(std::size_t const index)
+    ftxui::Element columnSeparator(std::size_t const index, std::string_view const interColumnSeparator)
     {
-      return ftxui::text(
-               std::string{index == 0 ? kTrackTableLeadingColumnSeparator : kTrackTableInterColumnSeparator}) |
+      return ftxui::text(std::string{index == 0 ? kTrackTableLeadingColumnSeparator : interColumnSeparator}) |
              ftxui::dim;
     }
 
@@ -151,7 +150,7 @@ namespace ao::tui
       for (std::size_t index = 0; index < columns.size(); ++index)
       {
         auto const& column = columns[index];
-        cells.push_back(columnSeparator(index));
+        cells.push_back(columnSeparator(index, kTrackTableHeaderColumnSeparator));
 
         auto cellPtr = trackHeaderCell(column, presentation) | style::accent() | bold;
 
@@ -201,7 +200,7 @@ namespace ao::tui
       for (std::size_t index = 0; index < columns.size(); ++index)
       {
         auto const& column = columns[index];
-        cells.push_back(columnSeparator(index));
+        cells.push_back(columnSeparator(index, kTrackTableRowColumnSeparator));
         auto const display = formatFieldDisplayText(textCatalog, column.field, track);
         auto cellPtr = fieldCell(display.text, column);
 

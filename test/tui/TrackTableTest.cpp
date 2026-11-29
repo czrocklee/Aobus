@@ -270,10 +270,11 @@ namespace ao::tui::test
                    .duration = std::chrono::seconds{125}},
     };
 
-    auto const text = renderText(trackTableView(tracks, -1, TrackId{2}, rt::defaultTrackPresentationSpec()), 180);
-    auto const header = lineContaining(text, "Title");
-    auto const first = lineContaining(text, "Alpha");
-    auto const second = lineContaining(text, "Beta");
+    auto const rendered =
+      renderElement(trackTableView(tracks, -1, TrackId{2}, rt::defaultTrackPresentationSpec()), 180);
+    auto const header = lineContaining(rendered.text, "Title");
+    auto const first = lineContaining(rendered.text, "Alpha");
+    auto const second = lineContaining(rendered.text, "Beta");
 
     REQUIRE_FALSE(header.empty());
     REQUIRE_FALSE(first.empty());
@@ -287,8 +288,9 @@ namespace ao::tui::test
           cellPosition(header, "Duration") + ftxui::string_width("Duration"));
     CHECK(cellPosition(second, "2:05") + ftxui::string_width("2:05") ==
           cellPosition(header, "Duration") + ftxui::string_width("Duration"));
-    CHECK(cellPosition(first, "│") == cellPosition(header, "│"));
-    CHECK(cellPosition(second, "│") == cellPosition(header, "│"));
+    CHECK(cellPosition(first, " ╎ ") == cellPosition(header, " | "));
+    CHECK(cellPosition(second, " ╎ ") == cellPosition(header, " | "));
+    CHECK(pixelUnder(rendered, "|", "Alpha").dim);
   }
 
   TEST_CASE("TrackTable - wide glyph titles do not shift metadata columns")
@@ -643,7 +645,7 @@ namespace ao::tui::test
     CHECK(handles[0].box.y_min == handles[0].box.y_max);
     // The handle ends at its cell; the visible rule follows its one-cell gutter.
     CHECK(rendered.screen.PixelAt(handles[0].box.x_max + 1, handles[0].box.y_min).character == " ");
-    CHECK(rendered.screen.PixelAt(handles[0].box.x_max + 2, handles[0].box.y_min).character == "│");
+    CHECK(rendered.screen.PixelAt(handles[0].box.x_max + 2, handles[0].box.y_min).character == "|");
   }
 
   TEST_CASE("TrackTable - selected row style fills the table width")
