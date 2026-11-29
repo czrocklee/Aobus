@@ -588,7 +588,7 @@ _CHECK_TOOL_DATA = {
 _PYTHON_CHECK_DATA = [
     "//:VERSION.txt",
     "//:ao_python_sources",
-    "//app/cli:generate_test_library.py",
+    "//:script/sample-library/generate_test_library.py",
     "//bazel/coverage:collect.py",
     "//:pyproject.toml",
     "//:script/ao/toolchain.json",

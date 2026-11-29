@@ -12,7 +12,7 @@ from ao.core.paths import PROJECT_ROOT, absolute_path
 from ao.core.proc import run
 from ao.portal.python_env import tool_versions
 
-DEFAULT_TARGETS = ("script/ao", "app/cli/generate_test_library.py", "test/script", "bazel/coverage")
+DEFAULT_TARGETS = ("script/ao", "script/sample-library/generate_test_library.py", "test/script", "bazel/coverage")
 
 
 @dataclass(frozen=True)
