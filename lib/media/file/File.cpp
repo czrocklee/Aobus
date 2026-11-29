@@ -64,7 +64,6 @@ namespace ao::media::file
   {
     utility::MappedFile mappedFile;
     std::unique_ptr<detail::Reader> readerPtr;
-    mutable std::optional<Result<PayloadView>> optPayloadResult;
     mutable std::optional<Result<detail::Content>> optContentResult;
   };
 
@@ -107,12 +106,7 @@ namespace ao::media::file
 
   Result<PayloadView> File::audioPayload() const
   {
-    if (!_implPtr->optPayloadResult)
-    {
-      _implPtr->optPayloadResult.emplace(_implPtr->readerPtr->audioPayload());
-    }
-
-    return *_implPtr->optPayloadResult;
+    return _implPtr->readerPtr->audioPayload();
   }
 
   Result<> File::visit(Visitor& visitor) const
