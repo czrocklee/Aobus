@@ -4,10 +4,16 @@
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "uimodel/library/track/TrackFilterPolicy.h"
+#include <ao/CoreIds.h>
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/library/Credits.h>
+#include <ao/library/DictionaryStore.h>
+#include <ao/library/MusicLibrary.h>
+#include <ao/library/TrackStore.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Parser.h>
+#include <ao/query/PlanEvaluator.h>
+#include <ao/query/QueryCompilation.h>
 #include <ao/query/Serializer.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionItem.h>
@@ -18,6 +24,7 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +55,30 @@ namespace ao::uimodel::test
       REQUIRE_FALSE(result.items.empty());
       text.replace(result.replaceBegin, result.replaceEnd - result.replaceBegin, result.items.front().insertText);
       return text;
+    }
+
+    std::vector<TrackId> matchingTrackIds(library::MusicLibrary const& storage, std::string_view expression)
+    {
+      auto const expressionRes = query::parse(expression);
+      REQUIRE(expressionRes);
+      auto const planRes = query::compileQuery(*expressionRes);
+      REQUIRE(planRes);
+      auto dictionary = library::DictionaryReadContext{storage.dictionary()};
+      auto const binding = query::PlanBinding{*planRes, dictionary};
+      auto const evaluator = query::PlanEvaluator{};
+      auto const transaction = storage.readTransaction();
+      auto const reader = storage.tracks().reader(transaction);
+      auto ids = std::vector<TrackId>{};
+
+      for (auto const& [id, track] : reader)
+      {
+        if (evaluator.matches(binding, track))
+        {
+          ids.push_back(id);
+        }
+      }
+
+      return ids;
     }
   } // namespace
 
@@ -258,6 +289,74 @@ namespace ao::uimodel::test
     CHECK(resolved.mode == TrackFilterMode::Quick);
     CHECK(resolved.expression.contains(query::serialize(query::ConstantExpression{value})));
     CHECK(query::parse(resolved.expression).has_value());
+  }
+
+  TEST_CASE("TrackFilterCompleter - accepting a control character or literal escape matches only its track")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+
+    struct Selection final
+    {
+      std::string_view prefix;
+      std::string_view title;
+      TrackId id;
+    };
+
+    auto const add = [&](std::string_view prefix, std::string_view title)
+    { return Selection{prefix, title, libraryFixture.addTrack(title)}; };
+    auto const selections = std::array{add("Nul", std::string_view{"Nul\0Song", 8}),
+                                       add("Nul", R"(Nul\x00Song)"),
+                                       add("Page", "Page\fBreak"),
+                                       add("Page", R"(Page\x0CBreak)"),
+                                       add("DEL", "DEL\x7FSong"),
+                                       add("DEL", R"(DEL\x7FSong)"),
+                                       add("NEL", "NEL\u0085Song"),
+                                       add("NEL", R"(NEL\x85Song)"),
+                                       add("Line", "Line\nBreak")};
+    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    for (auto const& [prefix, title, id] : selections)
+    {
+      CAPTURE(prefix, title);
+      auto const optResult = completer.complete(prefix, prefix.size());
+      REQUIRE(optResult);
+      auto const selected = std::ranges::find(optResult->items, title, &rt::CompletionItem::displayText);
+      REQUIRE(selected != optResult->items.end());
+
+      auto completed = std::string{prefix};
+      completed.replace(optResult->replaceBegin, optResult->replaceEnd - optResult->replaceBegin, selected->insertText);
+      auto const resolved = resolveTrackFilter(completed);
+      CHECK(resolved.mode == TrackFilterMode::Quick);
+      CHECK(matchingTrackIds(libraryFixture.library(), resolved.expression) == std::vector{id});
+    }
+  }
+
+  TEST_CASE("TrackFilterCompleter - decodes a quoted hex prefix only through the caret")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    auto const nelTitle = std::string{"NEL\u0085Song"};
+    auto const literalTitle = std::string{R"(NEL\x85Song)"};
+    libraryFixture.addTrack(nelTitle);
+    libraryFixture.addTrack(literalTitle);
+    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+    auto const text = std::string{R"(déjà "NEL\x85junk" coda)"};
+    auto const caret = std::string_view{R"(déjà "NEL\x85)"}.size();
+
+    auto const optResult = completer.complete(text, caret);
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector{nelTitle});
+    CHECK(optResult->replaceBegin == std::string_view{"déjà "}.size());
+    CHECK(optResult->replaceEnd == std::string_view{R"(déjà "NEL\x85junk")"}.size());
+    CHECK(applyFirst(text, *optResult) == R"(déjà "NEL\x85Song" coda)");
+
+    // With the last digit still after the caret, the prefix keeps its literal spelling.
+    auto const optTruncated = completer.complete(text, caret - 1);
+    REQUIRE(optTruncated);
+    CHECK(displayTexts(*optTruncated) == std::vector{literalTitle});
   }
 
   TEST_CASE("TrackFilterCompleter - uses the explicit expression boundary shared with the resolver")

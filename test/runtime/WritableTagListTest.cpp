@@ -26,6 +26,17 @@ namespace ao::rt::test
     CHECK_FALSE(writableTagForListExpression("(").has_value());
   }
 
+  TEST_CASE("WritableTagList - returns exact empty and hex-escaped tag names")
+  {
+    auto const empty = std::string{};
+    auto const embeddedNull = std::string{"a\0b", 3};
+    CHECK(writableTagForListExpression(R"(#"")") == empty);
+    CHECK(writableTagForListExpression(R"(#[""])") == empty);
+    CHECK(writableTagForListExpression(R"(#"a\x00b")") == embeddedNull);
+    CHECK_FALSE(writableTagForListExpression("#"));
+    CHECK_FALSE(writableTagForListExpression(R"(not #"")"));
+  }
+
   TEST_CASE("WritableTagList - serializes tag names without interpreting query syntax")
   {
     auto const tag = std::string{R"(旅程 "A"\B or #other)"};

@@ -242,11 +242,17 @@ namespace ao::library::test
     auto library = openTestLibrary(temp);
     auto transaction = writeTransaction(library);
     auto const id = requireIntern(transaction, "value");
+    auto const emptyId = requireIntern(transaction, "");
+    auto const& dictionary = library.dictionary();
+    CHECK_FALSE(dictionary.findText(emptyId));
     REQUIRE(transaction.commit());
 
-    CHECK(library.dictionary().getOrDefault(id) == "value");
-    CHECK(library.dictionary().getOrDefault(kInvalidDictionaryId, "fallback") == "fallback");
-    CHECK(library.dictionary().getOrDefault(DictionaryId{999}).empty());
+    CHECK(dictionary.findText(emptyId) == std::string_view{});
+    CHECK_FALSE(dictionary.findText(kInvalidDictionaryId));
+    CHECK_FALSE(dictionary.findText(DictionaryId{999}));
+    CHECK(dictionary.getOrDefault(id) == "value");
+    CHECK(dictionary.getOrDefault(kInvalidDictionaryId, "fallback") == "fallback");
+    CHECK(dictionary.getOrDefault(DictionaryId{999}).empty());
   }
 
   TEST_CASE("DictionaryStore - keeps borrowed values stable across ten thousand committed inserts")

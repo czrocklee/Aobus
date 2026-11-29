@@ -352,6 +352,15 @@ namespace ao::appkit
     }
 
     _tagInputPending = false;
+    std::erase(tags, std::string{});
+
+    // A token field's empty string is not a storage identity. Keep the independently
+    // displayed empty tag unless its own removal action was invoked.
+    if (std::ranges::contains(_state.tags, std::string{}))
+    {
+      tags.insert(tags.begin(), std::string{});
+    }
+
     auto canonical = std::vector<std::string>{};
     bool accepted = true;
 
@@ -371,6 +380,23 @@ namespace ao::appkit
     updatePropertiesDirty();
     publishChange();
     return accepted;
+  }
+
+  void LibraryEditorModel::toggleEmptyTag()
+  {
+    if (_state.kind != LibraryEditorKind::Properties || _state.busy || _state.stale || _state.completed || _closing ||
+        _form.creditsEditor().isEditing() || !std::ranges::contains(_originalTags, std::string{}))
+    {
+      return;
+    }
+
+    if (std::erase(_state.tags, std::string{}) == 0)
+    {
+      _state.tags.insert(_state.tags.begin(), std::string{});
+    }
+
+    updatePropertiesDirty();
+    publishChange();
   }
 
   void LibraryEditorModel::editList(std::string name, std::string description, std::string expression)

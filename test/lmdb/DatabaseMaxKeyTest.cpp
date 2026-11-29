@@ -42,6 +42,72 @@ namespace ao::lmdb::test
     CHECK(reader.maxKey() == 10);
   }
 
+  TEST_CASE("IntegerKeyDatabase::Reader - maxKey follows staged keys and their transaction outcome")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
+
+    auto setup = beginWriteTransaction(env);
+    auto db = openIntegerKeyDatabase(setup, "test");
+    auto initialWriter = db.writer(setup);
+    REQUIRE(initialWriter.create(10, createStringData("ten")));
+    REQUIRE(setup.commit());
+
+    {
+      auto txn = beginWriteTransaction(env);
+      auto writer = db.writer(txn);
+      auto const reader = db.reader(txn);
+      CHECK(reader.maxKey() == 10);
+      REQUIRE(writer.create(256, createStringData("high")));
+      CHECK(reader.maxKey() == 256);
+      REQUIRE(writer.create(255, createStringData("lower")));
+      CHECK(reader.maxKey() == 256);
+      REQUIRE(writer.tryDelete(256));
+      CHECK(reader.maxKey() == 255);
+      REQUIRE(writer.clear());
+      CHECK(reader.maxKey() == 0);
+      REQUIRE(writer.create(42, createStringData("committed")));
+      CHECK(reader.maxKey() == 42);
+      REQUIRE(txn.commit());
+    }
+
+    {
+      auto const txn = beginReadTransaction(env);
+      auto const reader = db.reader(txn);
+      CHECK(reader.maxKey() == 42);
+      CHECK_FALSE(reader.get(10));
+      CHECK(reader.get(42));
+    }
+
+    {
+      auto txn = beginWriteTransaction(env);
+      auto writer = db.writer(txn);
+      auto const reader = db.reader(txn);
+      REQUIRE(writer.tryDelete(42));
+      CHECK(reader.maxKey() == 0);
+      REQUIRE(writer.create(99, createStringData("aborted")));
+      CHECK(reader.maxKey() == 99);
+      txn.abort();
+    }
+
+    {
+      auto const txn = beginReadTransaction(env);
+      auto const reader = db.reader(txn);
+      CHECK(reader.maxKey() == 42);
+      CHECK(reader.get(42));
+      CHECK_FALSE(reader.get(99));
+    }
+
+    {
+      auto txn = beginWriteTransaction(env);
+      auto writer = db.writer(txn);
+      REQUIRE(writer.tryDelete(42));
+      REQUIRE(txn.commit());
+    }
+    auto const txn = beginReadTransaction(env);
+    CHECK(db.reader(txn).maxKey() == 0);
+  }
+
   TEST_CASE("IntegerKeyDatabase::Reader - maxKey after delete")
   {
     auto const temp = ao::test::TempDir{};

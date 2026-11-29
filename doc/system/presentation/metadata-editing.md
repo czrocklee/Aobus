@@ -75,6 +75,12 @@ During its own submission, the session defers availability invalidation until th
 An applied submission replaces the retained binding with that next-revision binding; a later effective commit invalidates it.
 Operational failure, stale or unavailable status, maintenance observed during submission, or mismatched post-submit availability also invalidates it.
 
+## Tag display
+
+The shared display label renders an empty tag name as `#""`. It renders any stored name that starts with `#"` as a serialized tag expression too, so the literal name `#""` stays distinct from the empty name. Other names display verbatim.
+The shared table-row formatter joins labels with `, ` in row order and returns empty text when the row has no tags.
+Joined text is lossy because a name may contain the separator. Neither a label nor joined text is edit input: use the exact [runtime tag names](../library/mutation.md#read-model) for identity and mutations.
+
 ## Commands and transitions
 
 ### Preparing a coherent Properties baseline
@@ -179,12 +185,14 @@ Any intervening effective commit makes an offered session stale instead of overw
 `applyTagEditAsync()` submits additions/removals through the targets already bound to its `TrackAuthoringSession`; it does not copy or rebind a second selected-id set.
 Its result reuses `AuthoringStatus` and carries display text only when the frontend has something to report.
 Suggested tags are a presentation aid; only the final add/remove command is authoritative.
+An existing empty-name tag can be displayed and removed. Zero-length input in an interactive tag editor does not create an empty-name tag; handling of whitespace-only input depends on the frontend.
 
 Common-tag editors in WinUI and AppKit normalize additions to NFC before checking for duplicates and diffing against the baseline. Adding a tag that only some targets carry promotes it to all targets; leaving it untouched preserves partial membership. TUI keeps partial membership explicit in its [tag draft](../frontend/tui-track-authoring.md#tags-page).
 
-The library reader ranks suggestions by descending frequency, then raw NFC bytes; the CLI uses that result without a locale. With an interactive ordering policy, GTK and TUI insert the locale key between those two comparisons. Key derivation is independent per tag: GTK treats a failure on an admitted tag as an invariant violation, whereas TUI keeps the tag and sorts it with an empty key, ignoring any partial output.
+Editors choose suggestion candidates separately from the [runtime tag inventory](../library/mutation.md#read-model), whose order the CLI keeps.
+With an interactive ordering policy, GTK and TUI sort by descending count, then locale key, then ascending name bytes. Key derivation is independent per tag: GTK treats a failure on an admitted tag as an invariant violation, whereas TUI keeps the tag and sorts it with an empty key, ignoring any partial output.
 
-GTK first caps its candidate pool at 50, then excludes common tags and tags with pending edits from that pool. TUI separates all tags carried by any target from suggestions and searches the full vocabulary before applying its suggestion display cap.
+GTK excludes the empty name before capping its candidate pool at 50, then excludes common tags and tags with pending edits from that pool. In the [TUI Tags page](../frontend/tui-track-authoring.md#tags-page), the cap applies to displayed suggestions rather than the candidate pool.
 
 The tag editor's writable saved-List chooser orders eligible List names by the
 interactive locale key and uses `ListId` for equal keys. This changes only the
@@ -252,7 +260,7 @@ tag equality, matching, stored tag bytes, or mutation semantics.
 - [`TrackPropertiesFormModel.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormModel.h) owns baseline and draft state, per-field replacement and clear, and patch construction. [`TrackPropertiesFormSpec.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormSpec.h) owns editor kinds and input decoding.
 - [`TrackCustomMetadata.cpp`](../../../app/uimodel/library/detail/TrackCustomMetadata.cpp) owns display, validation, and update/delete patches. It has no undo API.
 - [`TrackCredits.h`](../../../app/include/ao/uimodel/library/detail/TrackCredits.h) owns shared scoped list editing, typed row validation and localized messages, complete per-kind baselines, detail/summary formatting, and common-scope clear-undo eligibility. It does not own the pending offer.
-- [`TagEdit.cpp`](../../../app/uimodel/library/property/TagEdit.cpp) owns tag mutation submission and status text.
+- [`TagText.h`](../../../app/include/ao/uimodel/field/TagText.h) formats individual names for frontends and plain CLI output. [`TrackRowField.cpp`](../../../app/uimodel/field/TrackRowField.cpp) joins them for track rows; [`TagEdit.cpp`](../../../app/uimodel/library/property/TagEdit.cpp) owns tag mutation submission and status text.
 - [`TrackAuthoringSessions.h`](../../../app/include/ao/uimodel/library/track/TrackAuthoringSessions.h) owns the move-only value facade, stable targets, and bound revision; [`TrackAuthoringSession.cpp`](../../../app/uimodel/library/track/TrackAuthoringSession.cpp) owns shared asynchronous State, current-binding lifetime, invalidation, and result mapping.
 - [`LibraryCommandsTrackAuthoring.cpp`](../../../app/runtime/library/LibraryCommandsTrackAuthoring.cpp) owns metadata, tag, and combined-properties mutation commit.
 - [`TrackEditController.cpp`](../../../app/tui/TrackEditController.cpp) owns the TUI's coherent snapshot preparation, retained session, and submission, under the [TUI track-authoring specification](../frontend/tui-track-authoring.md).
@@ -270,7 +278,7 @@ tag equality, matching, stored tag bytes, or mutation semantics.
 - [`TrackPropertiesCreditsTest.cpp`](../../../test/uimodel/library/property/TrackPropertiesCreditsTest.cpp) protects sequential scope overlays, pending-baseline reopening, child cancellation, and active-child Save exclusion.
 - [`TrackPerformanceAuthoringTest.cpp`](../../../test/runtime/library/TrackPerformanceAuthoringTest.cpp) protects typed scoped mutation, retained segments, canonical NoOp, bounds, and atomicity.
 - GTK undo coverage is mapped by the [GTK track-detail specification](../frontend/gtk/track-detail.md#test-map).
-- [`TagEditTest.cpp`](../../../test/uimodel/library/property/TagEditTest.cpp) protects tag mutations and statuses.
+- [`TrackRowFieldTest.cpp`](../../../test/uimodel/field/TrackRowFieldTest.cpp) covers tag label escaping, joining, and Tags column formatting; [`TagEditTest.cpp`](../../../test/uimodel/library/property/TagEditTest.cpp) protects tag mutations and statuses.
 - [`TrackAuthoringSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSessionTest.cpp) protects stable target order, bound revision, no-op reuse, successful binding advancement, invalidation after another commit, move-only facade semantics, and a pending submission settling after moved and destroyed facades.
 - [`TrackAuthoringSnapshotTest.cpp`](../../../test/runtime/library/TrackAuthoringSnapshotTest.cpp) protects snapshot-owned target validation, ordered duplicates, foreign-storage rejection, retained-old-snapshot rejection, runtime identity, lifecycle, and maintenance gates.
 - [`TrackAuthoringSnapshotSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSnapshotSessionTest.cpp) protects same-snapshot owning form preparation, snapshot release, no-op/applied reuse, and stale-draft rejection without rebinding.

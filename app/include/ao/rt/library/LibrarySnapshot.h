@@ -97,7 +97,7 @@ namespace ao::rt
     std::optional<ListNode> listNode(ListId id) const;
     std::vector<TrackId> listOrderTrackIds(ListId id) const;
 
-    // Tags
+    // Tags: these accessors return exact dictionary text, including empty names.
 
     // Tags shared by every track in the selection (their intersection). Tracks
     // that do not exist contribute no tags, so a stale id in the selection

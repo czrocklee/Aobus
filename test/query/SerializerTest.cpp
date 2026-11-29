@@ -58,12 +58,28 @@ namespace ao::query::test
             R"(%"with\nnewline")");
     }
 
-    SECTION("Quoted names round-trip")
+    SECTION("Quoted names round-trip with stable spelling")
     {
-      auto const var = VariableExpression{.type = VariableType::Custom, .name = "Replay Gain"};
-      auto const serialized = serialize(var);
-      CHECK(serialized == R"(%"Replay Gain")");
-      CHECK(serialize(parseOk(serialized)) == serialized);
+      auto const cases = {
+        std::pair{VariableExpression{.type = VariableType::Tag, .name = ""}, R"(#"")"},
+        std::pair{VariableExpression{.type = VariableType::Custom, .name = ""}, R"(%"")"},
+        std::pair{VariableExpression{.type = VariableType::Custom, .name = "Replay Gain"}, R"(%"Replay Gain")"},
+        std::pair{VariableExpression{.type = VariableType::Tag, .name = std::string{"a\0b", 3}}, R"(#"a\x00b")"},
+        std::pair{VariableExpression{.type = VariableType::Custom, .name = "a\u008Db"}, R"(%"a\x8Db")"},
+      };
+
+      for (auto const& [variable, expected] : cases)
+      {
+        CAPTURE(expected);
+        auto const serialized = serialize(variable);
+        CHECK(serialized == expected);
+        auto const reparsed = parseOk(serialized);
+        auto const* actual = std::get_if<VariableExpression>(&reparsed);
+        REQUIRE(actual != nullptr);
+        CHECK(actual->type == variable.type);
+        CHECK(actual->name == variable.name);
+        CHECK(serialize(reparsed) == serialized);
+      }
     }
   }
 
@@ -96,17 +112,18 @@ namespace ao::query::test
 
   TEST_CASE("Serializer - round-trips string constants with control characters")
   {
-    auto const original = std::string{"quote\"\n\t\r\\slash"};
-    auto const expr = ConstantExpression{original};
-    auto const serialized = serialize(expr);
+    auto const original = std::string{"a\0\x1F\x7F", 4} + "\u0080\u009F\u00A0中\"\\\n\t\r";
+    auto const serialized = serialize(ConstantExpression{original});
+    CHECK(serialized == "\"a\\x00\\x1F\\x7F\\x80\\x9F\u00A0中"
+                        R"(\"\\\n\t\r")");
     auto const reparsed = parseOk(serialized);
-    CHECK(serialize(reparsed) == serialized);
 
     auto const* constant = std::get_if<ConstantExpression>(&reparsed);
     REQUIRE(constant != nullptr);
     auto const* value = std::get_if<std::string>(constant);
     REQUIRE(value != nullptr);
     CHECK(*value == original);
+    CHECK(serialize(reparsed) == serialized);
   }
 
   TEST_CASE("Serializer - serializes unary not")

@@ -24,7 +24,7 @@ namespace ao::gtk
   public:
     TagPopover(rt::Library const& reads,
                i18n::MessageCatalog const& textCatalog,
-               std::vector<TrackId> selectedTrackIds,
+               std::vector<TrackId> const& selectedTrackIds,
                rt::TextOrderingPolicy const* textOrderingPolicy = nullptr);
     ~TagPopover() override;
 

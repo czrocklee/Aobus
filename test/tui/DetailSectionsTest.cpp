@@ -347,7 +347,7 @@ namespace ao::tui::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const track =
-      makeTrackListEntry(catalog, rt::TrackRow{.title = "Title", .tags = "favourite", .codec = AudioCodec::Flac});
+      makeTrackListEntry(catalog, rt::TrackRow{.title = "Title", .tags = {"favourite"}, .codec = AudioCodec::Flac});
 
     for (bool const metadataExpanded : {false, true})
     {
@@ -382,7 +382,7 @@ namespace ao::tui::test
     auto row = rt::TrackRow{.title = "Title",
                             .artist = "Artist",
                             .composer = std::string(400, 'x'),
-                            .tags = "favourite",
+                            .tags = {"favourite"},
                             .sampleRate = 44100,
                             .channels = 2,
                             .bitDepth = 16,

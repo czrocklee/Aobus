@@ -20,6 +20,7 @@
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/projection/TrackDetailProjection.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/detail/TrackCustomMetadata.h>
 #include <ao/uimodel/library/property/TagEdit.h>
@@ -44,6 +45,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -598,6 +600,7 @@ namespace ao::winui
 
   void TrackPropertiesCoordinator::buildTagsSection(StackPanel const& content)
   {
+    detachTagInput();
     content.Children().Append(makeSectionHeading(i18n::requiredText(_textCatalog, i18n::MessageId::TrackFieldTags)));
 
     auto hint = TextBlock{};
@@ -621,26 +624,51 @@ namespace ao::winui
     addRow.ColumnSpacing(kRowSpacing);
 
     _tagInput = AutoSuggestBox{};
+    _tagInput.UpdateTextOnSelect(false);
     _tagInput.PlaceholderText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::TrackFieldTags)));
     _tagInput.IsEnabled(_optSession && !_sessionInvalid);
-    _tagTextChangedRevoker =
-      _tagInput.TextChanged(winrt::auto_revoke,
-                            [this](AutoSuggestBox const&, AutoSuggestBoxTextChangedEventArgs const& args)
-                            {
-                              if (acceptsFieldGesture() && args.CheckCurrent())
-                              {
-                                clearAdditionRejection(Addition::Tag);
+    _tagTextChangedRevoker = _tagInput.TextChanged(
+      winrt::auto_revoke,
+      [this](AutoSuggestBox const& sender, AutoSuggestBoxTextChangedEventArgs const& args)
+      {
+        if (acceptsFieldGesture() && args.CheckCurrent())
+        {
+          clearAdditionRejection(Addition::Tag);
+          auto const userInput = args.Reason() == AutoSuggestionBoxTextChangeReason::UserInput;
 
-                                if (args.Reason() == AutoSuggestionBoxTextChangeReason::UserInput)
-                                {
-                                  refreshTagSuggestions();
-                                }
-                              }
+          if (userInput || (_optTagPreviewValue && winrt::to_string(sender.Text()) != *_optTagPreviewValue))
+          {
+            _optTagPreviewValue.reset();
+          }
 
-                              updateDialogFeedback();
-                            });
-    _tagSubmittedRevoker = _tagInput.QuerySubmitted(
-      winrt::auto_revoke, [this](AutoSuggestBox const&, AutoSuggestBoxQuerySubmittedEventArgs const&) { addTag(); });
+          if (userInput)
+          {
+            refreshTagSuggestions();
+          }
+        }
+
+        updateDialogFeedback();
+      });
+    _tagChosenRevoker = _tagInput.SuggestionChosen(
+      winrt::auto_revoke,
+      [this](AutoSuggestBox const& sender, AutoSuggestBoxSuggestionChosenEventArgs const& args)
+      {
+        if (!acceptsFieldGesture())
+        {
+          return;
+        }
+
+        if (auto const optValue = tagSuggestionValue(args.SelectedItem()); optValue)
+        {
+          // The escaped label belongs only in the list. Editing a preview starts from the literal name.
+          _optTagPreviewValue = *optValue;
+          sender.Text(winrt::to_hstring(*optValue));
+        }
+      });
+    _tagSubmittedRevoker =
+      _tagInput.QuerySubmitted(winrt::auto_revoke,
+                               [this](AutoSuggestBox const&, AutoSuggestBoxQuerySubmittedEventArgs const& args)
+                               { addTag(args.ChosenSuggestion()); });
     addRow.Children().Append(_tagInput);
 
     _tagAddButton = Button{};
@@ -648,7 +676,7 @@ namespace ao::winui
       winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonAdd))));
     _tagAddButton.IsEnabled(_optSession && !_sessionInvalid);
     _tagAddClickRevoker =
-      _tagAddButton.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { addTag(); });
+      _tagAddButton.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { addTag({}); });
     Grid::SetColumn(_tagAddButton, 1);
     addRow.Children().Append(_tagAddButton);
     content.Children().Append(addRow);
@@ -665,7 +693,7 @@ namespace ao::winui
     _tagRemoveClickRevokers.clear();
     _tagRows.Children().Clear();
 
-    for (auto const& tag : _currentTags)
+    auto const appendTagRow = [this](std::string const& tag, bool const restore)
     {
       auto row = Grid{};
       auto textColumn = ColumnDefinition{};
@@ -676,24 +704,39 @@ namespace ao::winui
       row.ColumnDefinitions().Append(buttonColumn);
 
       auto label = TextBlock{};
-      label.Text(winrt::to_hstring(tag));
+      label.Text(winrt::to_hstring(uimodel::formatTagName(tag)));
       label.VerticalAlignment(VerticalAlignment::Center);
       row.Children().Append(label);
 
       auto remove = Button{};
-      remove.Content(winrt::box_value(
-        winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesDelete))));
-      remove.IsEnabled(_optSession && !_sessionInvalid && _interactionState == InteractionState::Editing);
+      remove.Content(winrt::box_value(winrt::to_hstring(i18n::requiredText(
+        _textCatalog, restore ? i18n::MessageId::CommonAdd : i18n::MessageId::WinUiTrackPropertiesDelete))));
+      remove.IsEnabled(acceptsFieldGesture());
+
+      if (tag.empty())
+      {
+        Automation::AutomationProperties::SetAutomationId(remove, L"empty-tag-action");
+        Automation::AutomationProperties::SetHelpText(remove, label.Text());
+      }
+
       _tagRemoveClickRevokers.push_back(remove.Click(winrt::auto_revoke,
-                                                     [this, tag](IInspectable const&, RoutedEventArgs const&)
+                                                     [this, tag, restore](IInspectable const&, RoutedEventArgs const&)
                                                      {
-                                                       if (_interactionState != InteractionState::Editing ||
-                                                           _sessionInvalid)
+                                                       if (!acceptsFieldGesture() ||
+                                                           (restore && containsText(_currentTags, tag)))
                                                        {
                                                          return;
                                                        }
 
-                                                       std::erase(_currentTags, tag);
+                                                       if (restore)
+                                                       {
+                                                         _currentTags.insert(_currentTags.begin(), tag);
+                                                       }
+                                                       else
+                                                       {
+                                                         std::erase(_currentTags, tag);
+                                                       }
+
                                                        rebuildTagRows();
                                                        updateDialogFeedback();
                                                      }));
@@ -701,6 +744,17 @@ namespace ao::winui
       row.Children().Append(remove);
       _tagRemoveButtons.push_back(remove);
       _tagRows.Children().Append(row);
+    };
+
+    // Keep an explicit way to undo the staged removal without using the text entry.
+    if (containsText(_originalTags, "") && !containsText(_currentTags, ""))
+    {
+      appendTagRow("", true);
+    }
+
+    for (auto const& tag : _currentTags)
+    {
+      appendTagRow(tag, false);
     }
   }
 
@@ -711,41 +765,83 @@ namespace ao::winui
       return;
     }
 
-    auto suggestions =
-      trackPropertyVocabularySuggestions(_completion.tags(), winrt::to_string(_tagInput.Text()), kSuggestionLimit);
-    std::erase_if(suggestions, [this](std::string const& value) { return containsText(_currentTags, value); });
-    setSuggestionItems(_tagInput, suggestions);
+    auto const suggestions = trackPropertyTagSuggestions(
+      _completion.tags(), winrt::to_string(_tagInput.Text()), _currentTags, kSuggestionLimit);
+    auto items = winrt::single_threaded_observable_vector<IInspectable>();
+
+    for (auto const& suggestion : suggestions)
+    {
+      auto row = TextBlock{};
+      row.Text(winrt::to_hstring(suggestion.label));
+      row.Tag(winrt::box_value(winrt::to_hstring(suggestion.value)));
+      items.Append(row);
+    }
+
+    _tagInput.ItemsSource(items);
+    _tagInput.IsSuggestionListOpen(!suggestions.empty());
   }
 
-  void TrackPropertiesCoordinator::addTag()
+  std::optional<std::string> TrackPropertiesCoordinator::tagSuggestionValue(IInspectable const& item) const
+  {
+    // A retired row is not a choice from this input, even if it displayed the same label.
+    if (std::uint32_t index = 0; !_tagInput || !item || !_tagInput.Items().IndexOf(item, index))
+    {
+      return std::nullopt;
+    }
+
+    auto const row = item.as<TextBlock>();
+    return winrt::to_string(winrt::unbox_value<winrt::hstring>(row.Tag()));
+  }
+
+  void TrackPropertiesCoordinator::addTag(IInspectable const& submittedItem)
   {
     if (!_tagInput || !acceptsFieldGesture())
     {
       return;
     }
 
-    auto const input = winrt::to_string(_tagInput.Text());
+    auto const text = submittedItem ? std::string{} : winrt::to_string(_tagInput.Text());
+    auto optChosenValue = tagSuggestionValue(submittedItem);
 
-    if (auto const trimmed = utility::trim(input); !trimmed.empty())
+    if (submittedItem && !optChosenValue)
     {
-      auto const addedRes = uimodel::appendCommonTag(_currentTags, trimmed);
-
-      if (!addedRes)
-      {
-        updateDialogFeedback(
-          i18n::requiredText(_textCatalog, i18n::MessageId::TrackPropertiesTextNormalizationFailed), Addition::Tag);
-        return;
-      }
-
-      if (*addedRes)
-      {
-        rebuildTagRows();
-      }
+      return; // An unavailable native item is not text input.
     }
 
+    if (!optChosenValue && _optTagPreviewValue == text)
+    {
+      optChosenValue = text;
+    }
+
+    auto const addedRes = stageTrackPropertyTag(_currentTags, text, optChosenValue);
+
+    if (!addedRes)
+    {
+      updateDialogFeedback(
+        i18n::requiredText(_textCatalog, i18n::MessageId::TrackPropertiesTextNormalizationFailed), Addition::Tag);
+      return;
+    }
+
+    if (*addedRes)
+    {
+      rebuildTagRows();
+    }
+
+    _optTagPreviewValue.reset();
     _tagInput.Text(L"");
     setSuggestionItems(_tagInput, std::span<std::string const>{});
     updateDialogFeedback();
+  }
+
+  void TrackPropertiesCoordinator::detachTagInput() noexcept
+  {
+    _tagTextChangedRevoker.revoke();
+    _tagChosenRevoker.revoke();
+    _tagSubmittedRevoker.revoke();
+    _tagAddClickRevoker.revoke();
+    _optTagPreviewValue.reset();
+    _tagInput = nullptr;
+    _tagAddButton = nullptr;
   }
 
   void TrackPropertiesCoordinator::buildCustomMetadataSection(StackPanel const& content)
@@ -1117,7 +1213,7 @@ namespace ao::winui
   {
     auto const canInteract = _interactionState == InteractionState::Editing &&
                              (!_discardPrompt || _discardPrompt.Visibility() != Visibility::Visible);
-    auto const canEdit = canInteract && _optSession && !_sessionInvalid;
+    auto const canEdit = acceptsFieldGesture();
 
     if (_creditsControlPtr)
     {
@@ -1431,9 +1527,7 @@ namespace ao::winui
     _closingRevoker.revoke();
     _primaryClickRevoker.revoke();
     _closedRevoker.revoke();
-    _tagTextChangedRevoker.revoke();
-    _tagSubmittedRevoker.revoke();
-    _tagAddClickRevoker.revoke();
+    detachTagInput();
     _tagRemoveButtons.clear();
     _tagRemoveClickRevokers.clear();
     _customKeyChangedRevoker.revoke();
@@ -1443,8 +1537,6 @@ namespace ao::winui
     _dialog = nullptr;
     _errorText = nullptr;
     _tagRows = nullptr;
-    _tagInput = nullptr;
-    _tagAddButton = nullptr;
     _customRows = nullptr;
     _customKeyInput = nullptr;
     _customValueInput = nullptr;
@@ -1474,9 +1566,7 @@ namespace ao::winui
 
     _primaryClickRevoker.revoke();
     _closedRevoker.revoke();
-    _tagTextChangedRevoker.revoke();
-    _tagSubmittedRevoker.revoke();
-    _tagAddClickRevoker.revoke();
+    detachTagInput();
     _tagRemoveButtons.clear();
     _tagRemoveClickRevokers.clear();
     _customKeyChangedRevoker.revoke();
@@ -1494,8 +1584,6 @@ namespace ao::winui
     _dialog = nullptr;
     _errorText = nullptr;
     _tagRows = nullptr;
-    _tagInput = nullptr;
-    _tagAddButton = nullptr;
     _customRows = nullptr;
     _customKeyInput = nullptr;
     _customValueInput = nullptr;

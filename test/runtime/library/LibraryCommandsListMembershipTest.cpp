@@ -16,6 +16,7 @@
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackStore.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/TrackMutation.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryChanges.h>
@@ -317,6 +318,52 @@ namespace ao::rt::test
     CHECK(fixture.storedOrder(listId) == std::vector{trackId});
     fixture.editTags(std::array{trackId}, roadTrip, {});
     CHECK(fixture.storedOrder(listId) == std::vector{trackId});
+  }
+
+  TEST_CASE("LibraryCommands List membership - Add and Remove use the exact empty or hex-escaped tag")
+  {
+    auto expression = std::string_view{};
+    auto tag = std::string{};
+
+    SECTION("Quoted empty name")
+    {
+      expression = R"(#"")";
+    }
+
+    SECTION("Hex-escaped name")
+    {
+      expression = R"(#"a\x00b")";
+      tag = std::string{"a\0b", 3};
+    }
+
+    auto fixture = ListMembershipFixture{};
+    auto const trackId = fixture.addTrack("Member");
+    auto const selected = std::array{trackId};
+    auto const listId = fixture.seedList("Playlist", expression, kInvalidListId, selected);
+
+    auto const addRes = fixture.run(fixture.commands().addTracksToListAsync(listId, fixture.bind(selected)));
+    REQUIRE(addRes);
+    CHECK(addRes->status == AuthoringStatus::Applied);
+    CHECK(addRes->reply.tag == tag);
+    CHECK(addRes->reply.tagEdit.changes ==
+          std::vector{TrackTagsChange{.trackId = trackId, .addedTags = {tag}, .removedTags = {}}});
+    CHECK(fixture.hasTag(trackId, tag));
+
+    auto const otherTags = std::array{std::string{"Keep"}};
+    fixture.editTags(selected, otherTags, {});
+    CHECK(fixture.hasTag(trackId, tag));
+    CHECK(fixture.storedOrder(listId) == std::vector{trackId});
+
+    auto const removeRes = fixture.run(fixture.commands().removeTracksFromListAsync(listId, fixture.bind(selected)));
+    REQUIRE(removeRes);
+    CHECK(removeRes->status == AuthoringStatus::Applied);
+    CHECK(removeRes->reply.tag == tag);
+    CHECK(removeRes->reply.tagEdit.changes ==
+          std::vector{TrackTagsChange{.trackId = trackId, .addedTags = {}, .removedTags = {tag}}});
+    CHECK(removeRes->reply.forgottenPositionTrackIds == std::vector{trackId});
+    CHECK_FALSE(fixture.hasTag(trackId, tag));
+    CHECK(fixture.hasTag(trackId, "Keep"));
+    CHECK(fixture.storedOrder(listId).empty());
   }
 
   TEST_CASE("LibraryCommands List membership - computed expressions reject direct membership edits")

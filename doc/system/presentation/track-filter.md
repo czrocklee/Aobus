@@ -49,7 +49,10 @@ Whitespace, opening parentheses, and unary `not`/`!` may precede that variable.
 Classification is a UI authoring boundary rather than expression validation: punctuation later in plain text does not switch modes, so values such as `P!nk`, `Live (1999)`, and `A+B` remain Quick filters.
 
 Other input resolves to `Quick`.
-Quick input splits on whitespace outside single or double quotes, removes the quote delimiters, decodes the query serializer's quoted-string escapes, and ignores empty terms.
+Quick input splits on whitespace outside single or double quotes, removes the quote delimiters, and ignores empty terms.
+Inside quotes it decodes the [shared string escapes](../../reference/query/predicate-language.md#validation-rules), including lowercase `\x` followed by two ASCII hex digits (either case) as Unicode scalar U+00HH.
+Backslashes outside quotes and unknown or incomplete escapes inside quotes stay literal.
+Inside quotes, `\\` yields one literal backslash, so `"\\x85"` searches for the literal spelling `\x85`, not U+0085.
 Every term becomes a parenthesized disjunction over:
 
 ```text
@@ -74,14 +77,16 @@ Sixteen short terms fit the structural token limit, but seventeen do not. Longer
 
 The resolver serializes each term as an expression string constant and serializes the tag branch through the core query serializer.
 The generated expression therefore preserves backslashes and both quote styles without substituting term content.
-The tolerant splitter still accepts an unmatched quote through end of input; strict authoring errors remain proposal work.
+An unmatched quote is tolerated through end of input.
 
 ## Completion
 
 `TrackFilterCompleter` applies the same mode boundary as the resolver.
 Expression-mode text delegates unchanged to `QueryExpressionCompleter`.
-Quick-mode text completes the non-empty term at the cursor from live titles, artist, album, album artist, genre, composer, work, and tag values.
-It does not include merely queryable fields such as conductor, ensemble, movement, soloist, or technical properties.
+Quick-mode text completes the non-empty term at the cursor from live title, artist, album, album artist, genre, composer, work, and tag values.
+Empty values are not suggested. The vocabulary does not include merely queryable fields such as conductor, ensemble, movement, soloist, or technical properties.
+Completion applies the same tolerant decoding to the prefix before the caret, even inside a still-open quote: `"NEL\x85` completes against `NEL` followed by U+0085, not a literal backslash and digits.
+Replacement offsets count UTF-8 bytes in the original input, not in the decoded prefix.
 
 Direct matching is ASCII-case-insensitive and has two tiers: prefixes of the complete value, then prefixes beginning after an ASCII non-alphanumeric delimiter.
 It performs neither fuzzy correction nor Unicode word segmentation, so `pinnock` may select `Trevor Pinnock`, while `innock` and misspelled `pinnok` do not.
@@ -153,6 +158,7 @@ Workspace/navigation state may retain base list, expression text, and exact pres
 Choosing Create List opens the ordinary List mutation flow using the resolved expression.
 Only a successful library mutation turns that text into durable list data.
 The saved List retains the ordinary `~` expression and needs no hidden search-policy flag.
+Quick input decoding applies only to raw filter text; it does not reinterpret or rewrite saved predicates.
 
 ## Frontend observations
 
@@ -185,8 +191,8 @@ Frontend-specific debounce timing, focus styling, popover rendering, and command
 
 ## Test map
 
-- [`TrackFilterResolutionTest.cpp`](../../../test/uimodel/library/track/TrackFilterResolutionTest.cpp) protects classification, exact mixed-quote preservation, serialized syntax, and explicit caseless expansion.
-- [`TrackFilterCompleterTest.cpp`](../../../test/uimodel/library/track/TrackFilterCompleterTest.cpp) protects the live field set, ranking, limits, replacement, escaping, and Quick/expression boundary.
+- [`TrackFilterResolutionTest.cpp`](../../../test/uimodel/library/track/TrackFilterResolutionTest.cpp) protects classification, exact mixed-quote preservation, tolerant escape decoding, and serialized caseless expansion.
+- [`TrackFilterCompleterTest.cpp`](../../../test/uimodel/library/track/TrackFilterCompleterTest.cpp) protects the live field set, ranking, limits, replacement, and the Quick/expression boundary. It checks quoted hex prefixes at the caret and verifies exact track membership after accepting values containing controls or literal escape spellings.
 - [`TrackFilterViewModelTest.cpp`](../../../test/uimodel/library/track/TrackFilterViewModelTest.cpp) protects state, end-to-end caseless Quick-filter membership, synchronous failure handling, single-render policy, and rejection of stale timer and explicit submissions before focus notifications arrive.
 - [`ViewServiceListFilterTest.cpp`](../../../test/runtime/ViewServiceListFilterTest.cpp) protects runtime replacement, transient expression errors, contextual stored-parent errors with empty projections, and List order membership that is refused until the stored parent is repaired and then ignores the quick filter.
 - Source tests under [`test/runtime/source/`](../../../test/runtime/source) protect source membership and dependency propagation.

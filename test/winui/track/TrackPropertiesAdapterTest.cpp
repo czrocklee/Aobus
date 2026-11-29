@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ao::winui::test
@@ -251,6 +252,72 @@ namespace ao::winui::test
     CHECK(trackPropertyVocabularySuggestions(vocabulary, "drive", 5) == std::vector<std::string>{"Night Drive"});
     CHECK(trackPropertyVocabularySuggestions(vocabulary, "yud", 5) == std::vector<std::string>{"宇多田光"});
     CHECK(trackPropertyVocabularySuggestions(vocabulary, "", 2) == std::vector<std::string>{"宇多田光", "Night Drive"});
+  }
+
+  TEST_CASE("TrackPropertiesAdapter - tag suggestions separate display labels from raw values")
+  {
+    auto const vocabulary = std::array{
+      rt::VocabularyEntry{.value = "", .frequency = 5},
+      rt::VocabularyEntry{.value = R"(#"")", .frequency = 4},
+      rt::VocabularyEntry{.value = "  Live  ", .frequency = 3},
+    };
+    auto draft = std::vector<std::string>{};
+    auto const suggestions = trackPropertyTagSuggestions(vocabulary, "", draft, 3);
+    REQUIRE(suggestions.size() == 2);
+    CHECK(suggestions[0].label == R"(#"#\"\"")");
+    CHECK(suggestions[0].value == R"(#"")");
+    CHECK(suggestions[1].label == "  Live  ");
+    CHECK(suggestions[1].value == "  Live  ");
+
+    SECTION("Accepting a suggestion does not store the label or trim the underlying tag")
+    {
+      auto const literal = std::string_view{suggestions[0].value};
+      auto const spaced = std::string_view{suggestions[1].value};
+      REQUIRE(stageTrackPropertyTag(draft, "Different text", literal));
+      REQUIRE(stageTrackPropertyTag(draft, suggestions[1].label, spaced));
+      auto const repeatedRes = stageTrackPropertyTag(draft, "Different text", literal);
+      REQUIRE(repeatedRes);
+      CHECK_FALSE(*repeatedRes);
+      CHECK(draft == std::vector<std::string>{R"(#"")", "  Live  "});
+    }
+
+    SECTION("Typing a label does not choose the corresponding suggestion")
+    {
+      REQUIRE(stageTrackPropertyTag(draft, suggestions[0].label, std::nullopt));
+      REQUIRE(stageTrackPropertyTag(draft, "  Live  ", std::nullopt));
+      CHECK(draft == std::vector<std::string>{R"(#"#\"\"")", "Live"});
+    }
+
+    SECTION("Text edited from a resolved suggestion stages its raw spelling with the edit")
+    {
+      auto editedText = suggestions[0].value;
+      editedText += '!';
+      REQUIRE(stageTrackPropertyTag(draft, editedText, std::nullopt));
+      CHECK(draft == std::vector<std::string>{R"(#""!)"});
+    }
+
+    SECTION("An already staged raw tag is not offered again")
+    {
+      draft.emplace_back(R"(#"")");
+      auto const remaining = trackPropertyTagSuggestions(vocabulary, "", draft, 3);
+      REQUIRE(remaining.size() == 1);
+      CHECK(remaining.front().value == "  Live  ");
+    }
+  }
+
+  TEST_CASE("TrackPropertiesAdapter - a chosen empty tag does not fall back to typed text")
+  {
+    auto draft = std::vector<std::string>{"Existing"};
+    auto const typed = std::string_view{"  Live  "};
+    auto const chosenRes = stageTrackPropertyTag(draft, typed, std::string_view{});
+    REQUIRE(chosenRes);
+    CHECK_FALSE(*chosenRes);
+    CHECK(draft == std::vector<std::string>{"Existing"});
+
+    auto const typedRes = stageTrackPropertyTag(draft, typed, std::nullopt);
+    REQUIRE(typedRes);
+    CHECK(*typedRes);
+    CHECK(draft == std::vector<std::string>{"Existing", "Live"});
   }
 
   TEST_CASE("TrackPropertiesAdapter - explicit empty custom value replaces a mixed original")

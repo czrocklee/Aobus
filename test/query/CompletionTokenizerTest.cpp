@@ -75,6 +75,9 @@ namespace ao::query::detail::test
       return left.kind == CompletionTokenKind::RangeDelimiter || right.kind == CompletionTokenKind::RangeDelimiter;
     }
 
+    constexpr auto kHexAndEmptyNamesExpression = std::string_view{R"(%["\x1B"]="\x9fF" and #""?)"};
+    constexpr auto kCompactHexExpression = std::string_view{R"(%"Side\x8dB"='a\x00B' and #[""])"};
+
     // A corpus of parser-accepted expressions spanning every lexeme kind, sigil, operator spelling, and
     // the quoted/bracketed user-variable forms. Used as a differential oracle for the tokenizer.
     constexpr auto kParserAcceptedExpressions = std::array{
@@ -105,6 +108,9 @@ namespace ao::query::detail::test
       std::string_view{"false"},
       std::string_view{R"(($artist = "Miles") or ($album = "Kind of Blue"))"},
       std::string_view{R"(%["Replay Gain"] = 0)"},
+      kHexAndEmptyNamesExpression,
+      kCompactHexExpression,
+      std::string_view{R"(%""? and %[""]?)"},
     };
   } // namespace
 
@@ -244,14 +250,50 @@ namespace ao::query::detail::test
                 {
                   {CompletionTokenKind::PartialTail, 0, 16, R"(%["Replay Gain"?)"},
                 });
+
+    auto const unclosedBracket = kHexAndEmptyNamesExpression.substr(0, 8);
+    checkTokens(unclosedBracket, {{CompletionTokenKind::PartialTail, 0, 8, unclosedBracket}});
+  }
+
+  TEST_CASE("CompletionTokenizer - classifies complete hex escapes and empty quoted names")
+  {
+    checkTokens(kHexAndEmptyNamesExpression,
+                {
+                  {CompletionTokenKind::Variable, 0, 9, R"(%["\x1B"])"},
+                  {CompletionTokenKind::RelationalOperator, 9, 10, "="},
+                  {CompletionTokenKind::StringLiteral, 10, 17, R"("\x9fF")"},
+                  {CompletionTokenKind::Whitespace, 17, 18, " "},
+                  {CompletionTokenKind::LogicalOperator, 18, 21, "and"},
+                  {CompletionTokenKind::Whitespace, 21, 22, " "},
+                  {CompletionTokenKind::Variable, 22, 25, R"(#"")"},
+                  {CompletionTokenKind::PostfixOperator, 25, 26, "?"},
+                });
+
+    checkTokens(kCompactHexExpression,
+                {
+                  {CompletionTokenKind::Variable, 0, 12, R"(%"Side\x8dB")"},
+                  {CompletionTokenKind::RelationalOperator, 12, 13, "="},
+                  {CompletionTokenKind::StringLiteral, 13, 21, R"('a\x00B')"},
+                  {CompletionTokenKind::Whitespace, 21, 22, " "},
+                  {CompletionTokenKind::LogicalOperator, 22, 25, "and"},
+                  {CompletionTokenKind::Whitespace, 25, 26, " "},
+                  {CompletionTokenKind::Variable, 26, 31, R"(#[""])"},
+                });
   }
 
   TEST_CASE("CompletionTokenizer - rejects invalid string escapes as partial tails")
   {
-    // An invalid escape (\x) must not let a later quote close the string.
-    checkTokens(R"(%"a\x"=)",
+    // A non-hex second digit must not let a later quote close the string.
+    checkTokens(R"(%"a\x8g"=)",
                 {
-                  {CompletionTokenKind::PartialTail, 0, 7, R"(%"a\x"=)"},
+                  {CompletionTokenKind::PartialTail, 0, 9, R"(%"a\x8g"=)"},
+                });
+
+    checkTokens(R"($a="\x9)",
+                {
+                  {CompletionTokenKind::Variable, 0, 2, "$a"},
+                  {CompletionTokenKind::RelationalOperator, 2, 3, "="},
+                  {CompletionTokenKind::PartialTail, 3, 7, R"("\x9)"},
                 });
 
     // Valid escapes inside a quoted user-variable name still produce a complete variable.
@@ -282,7 +324,7 @@ namespace ao::query::detail::test
                 });
   }
 
-  TEST_CASE("CompletionTokenizer - accepts every shared quoted escape")
+  TEST_CASE("CompletionTokenizer - accepts every shared short quoted escape")
   {
     constexpr auto kDoubleQuoted = std::array{
       std::string_view{R"("a\"b")"},

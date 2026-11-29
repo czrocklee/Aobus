@@ -15,6 +15,7 @@
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/yaml/Reflect.h>
 
 #include <CLI/App.hpp>
@@ -142,7 +143,7 @@ namespace ao::cli
 
       for (auto const& name : tagNames)
       {
-        std::print(os, "{} ", name);
+        std::print(os, "{} ", uimodel::formatTagName(name));
       }
 
       std::println(os);
@@ -189,7 +190,7 @@ namespace ao::cli
       std::println(os,
                    "{} tag: {} {} {} track(s){}",
                    action == "add" ? "added" : "removed",
-                   tagName,
+                   uimodel::formatTagName(tagName),
                    action == "add" ? "to" : "from",
                    reply.changes.size(),
                    dryRun ? " (dry-run)" : "");
@@ -279,7 +280,7 @@ namespace ao::cli
 
       for (auto const& [name, count] : tags)
       {
-        std::println(cli.io().out, "{}  {}", name, count);
+        std::println(cli.io().out, "{}  {}", uimodel::formatTagName(name), count);
       }
     }
   } // namespace

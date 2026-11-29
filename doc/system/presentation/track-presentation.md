@@ -36,6 +36,8 @@ Runtime presentation values, built-ins, normalization, and projection interpreta
 
 The [shared row formatter](../../../app/include/ao/uimodel/field/TrackRowField.h) supplies field text without filling in placeholders or substituting a title. The adapter supplies those choices without changing metadata or sort keys. AppKit shows the stored title, even when empty. For the table's display title, WinUI and TUI use the stored title when nonempty. Otherwise they use the filename from a resolved path, even if the filename is empty, and use a localized track-id label only if the row has no resolved path. TUI uses native path spelling, WinUI uses generic path spelling, and only a placeholder for an empty cell gets the terminal's dim dash style; a literal `-` is ordinary text.
 
+The Tags column uses the [shared tag display policy](metadata-editing.md#tag-display).
+
 The AppKit and WinUI tables build a shared display index from the projection. A group heading has a display position and points to the start of its section, but it is not a selectable or playable track. Group ranges must be nonempty, contiguous, and cover all projection rows; no groups gives a flat index. A rejected reset leaves the index unchanged. AppKit treats that rejection as an invariant failure; WinUI installs a fresh flat mapping over the same projection rows.
 
 ## Grouping and sorting

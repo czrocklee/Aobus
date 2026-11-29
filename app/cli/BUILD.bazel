@@ -51,6 +51,7 @@ cc_library(
     linkstatic = True,
     visibility = ["//test:__pkg__"],
     deps = [
+        "//app/include:uimodel_headers",
         "//app/runtime",
         "//lib:ao",
         "@aobus_native_deps//:boost",

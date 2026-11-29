@@ -10,9 +10,13 @@
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/CompletionVocabulary.h>
 #include <ao/rt/library/LibraryAuthoring.h>
+#include <ao/uimodel/field/TagText.h>
+#include <ao/uimodel/library/property/TagEdit.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
+#include <ao/utility/String.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <expected>
 #include <optional>
@@ -89,6 +93,47 @@ namespace ao::winui
     }
 
     return suggestions;
+  }
+
+  std::vector<TrackPropertyTagSuggestion> trackPropertyTagSuggestions(
+    std::span<rt::VocabularyEntry const> const vocabulary,
+    std::string_view const prefix,
+    std::span<std::string const> const stagedTags,
+    std::size_t const limit)
+  {
+    // The limit bounds the ranked window; already-staged tags leave gaps rather than admitting lower-ranked matches.
+    auto const matches = rt::selectCompletionVocabularyEntries(vocabulary, prefix, limit);
+    auto suggestions = std::vector<TrackPropertyTagSuggestion>{};
+    suggestions.reserve(matches.size());
+
+    for (auto const* const entry : matches)
+    {
+      if (!entry->value.empty() && !std::ranges::contains(stagedTags, entry->value))
+      {
+        suggestions.push_back({.label = uimodel::formatTagName(entry->value), .value = entry->value});
+      }
+    }
+
+    return suggestions;
+  }
+
+  Result<bool> stageTrackPropertyTag(std::vector<std::string>& stagedTags,
+                                     std::string_view const typedText,
+                                     std::optional<std::string_view> const optChosenValue)
+  {
+    if (optChosenValue)
+    {
+      if (optChosenValue->empty() || std::ranges::contains(stagedTags, *optChosenValue))
+      {
+        return false;
+      }
+
+      stagedTags.emplace_back(*optChosenValue);
+      return true;
+    }
+
+    auto const trimmed = utility::trim(typedText);
+    return trimmed.empty() ? Result<bool>{false} : uimodel::appendCommonTag(stagedTags, trimmed);
   }
 
   bool canPresentTrackProperties(std::span<TrackId const> const selection) noexcept

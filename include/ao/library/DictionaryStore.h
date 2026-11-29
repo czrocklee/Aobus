@@ -71,6 +71,10 @@ namespace ao::library
      */
     std::string_view getOrDefault(DictionaryId id, std::string_view defaultValue = {}) const;
 
+    /// A published ID yields its borrowed text, including an empty string, for the lifetime of this store.
+    /// A zero or unknown ID yields std::nullopt.
+    std::optional<std::string_view> findText(DictionaryId id) const;
+
     /**
      * Look up a committed ID by its canonical stored text.
      * Callers admitting external text must normalize it to NFC first.
@@ -122,8 +126,6 @@ namespace ao::library
 
       bool operator()(std::string_view str, DictionaryId id) const { return (*storage)[id.raw() - 1] == str; }
     };
-
-    std::optional<std::string_view> findText(DictionaryId id) const;
 
     // Requires _mutex. The reverse index may already contain a prepared, hidden tail.
     std::optional<DictionaryId> findPublishedId(std::string_view text) const;

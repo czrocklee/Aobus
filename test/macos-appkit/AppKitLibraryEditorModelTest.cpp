@@ -4,6 +4,7 @@
 #include "app/macos-appkit/LibraryEditorModel.h"
 #include "test/MessageCatalogTestSupport.h"
 #include "test/TestFixtureSupport.h"
+#include "test/library/TrackTestSupport.h"
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
@@ -22,10 +23,90 @@
 #include <cstddef>
 #include <iterator>
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace ao::appkit::test
 {
+  TEST_CASE("LibraryEditorModel - token edits preserve an empty tag until separately toggled")
+  {
+    auto tempDir = ao::test::TempDir{};
+    auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
+    auto* const executor = executorPtr.get();
+    auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
+    auto& runtime = ownerPtr->runtime();
+    auto const tagged = rt::test::addRuntimeTrack(*ownerPtr, library::test::TrackSpec{.tags = {"", "#\"\"", "Jazz"}});
+    auto const untagged = rt::test::addRuntimeTrack(*ownerPtr, {});
+    executor->runUntilIdle();
+    auto model = LibraryEditorModel{uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                                    runtime.async(),
+                                    runtime.notifications(),
+                                    ao::test::englishMessageCatalog(),
+                                    [] {}};
+
+    REQUIRE(model.beginProperties(std::array{tagged}));
+    REQUIRE(model.tryEditTags({"#\"\"", "Jazz"}));
+    CHECK_FALSE(model.state().dirty);
+    CHECK(model.state().tags == std::vector<std::string>{"", "#\"\"", "Jazz"});
+
+    model.toggleEmptyTag();
+    REQUIRE(model.tryEditTags({"#\"\"", "Jazz", ""}));
+    CHECK(model.state().dirty);
+    CHECK(model.state().tags == std::vector<std::string>{"#\"\"", "Jazz"});
+
+    model.toggleEmptyTag();
+    CHECK_FALSE(model.state().dirty);
+    CHECK(model.state().tags == std::vector<std::string>{"", "#\"\"", "Jazz"});
+    model.cancel();
+
+    REQUIRE(model.beginProperties(std::array{untagged}));
+    REQUIRE(model.tryEditTags({""}));
+    CHECK(model.state().tags.empty());
+    model.toggleEmptyTag();
+    CHECK_FALSE(model.state().dirty);
+    CHECK(model.state().tags.empty());
+  }
+
+  TEST_CASE("LibraryEditorModel - saving removes the empty tag without removing the literal tag")
+  {
+    auto tempDir = ao::test::TempDir{};
+    auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
+    auto* const executor = executorPtr.get();
+    auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
+    auto& runtime = ownerPtr->runtime();
+    auto const& library = runtime.library();
+    auto const originalTags = std::vector<std::string>{"", "#\"\"", "Jazz"};
+    auto const track = rt::test::addRuntimeTrack(*ownerPtr, {.tags = originalTags});
+    auto const targets = std::array{track};
+    executor->runUntilIdle();
+    auto const revision = library.snapshot().revision();
+    auto model = LibraryEditorModel{uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                                    runtime.async(),
+                                    runtime.notifications(),
+                                    ao::test::englishMessageCatalog(),
+                                    [] {}};
+    auto const closeOnExit = gsl_lite::finally(
+      [&]
+      {
+        model.shutdown();
+        ownerPtr->shutdown();
+        executor->runUntilIdle();
+      });
+
+    REQUIRE(model.beginProperties(targets));
+    model.toggleEmptyTag();
+    REQUIRE(model.state().dirty);
+    REQUIRE(std::ranges::is_permutation(library.snapshot().selectionTags(targets), originalTags));
+    model.save();
+    REQUIRE(executor->tryDrainUntil([&] { return !model.state().busy; }));
+    REQUIRE(model.state().completed);
+
+    auto const snapshot = library.snapshot();
+    CHECK(snapshot.revision() == revision + 1);
+    CHECK(std::ranges::is_permutation(snapshot.selectionTags(targets), std::vector<std::string>{"#\"\"", "Jazz"}));
+  }
+
   TEST_CASE("LibraryEditorModel - shutdown preserves a committed Properties edit with publication pending",
             "[concurrency]")
   {

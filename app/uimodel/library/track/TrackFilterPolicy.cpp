@@ -3,6 +3,7 @@
 
 #include "TrackFilterPolicy.h"
 
+#include <ao/query/Parser.h>
 #include <ao/utility/String.h>
 
 #include <cstddef>
@@ -92,37 +93,31 @@ namespace ao::uimodel::detail
       return TermByte::Literal;
     }
 
-    void appendEscaped(std::string& output, char ch)
-    {
-      switch (ch)
-      {
-        case 'n': output.push_back('\n'); break;
-        case 't': output.push_back('\t'); break;
-        case 'r': output.push_back('\r'); break;
-        case '\\': output.push_back('\\'); break;
-        case '\'': output.push_back('\''); break;
-        case '"': output.push_back('"'); break;
-        default:
-          output.push_back('\\');
-          output.push_back(ch);
-          break;
-      }
-    }
-
     std::string decodeQuickFilterTerm(std::string_view text)
     {
       auto result = std::string{};
       result.reserve(text.size());
       auto state = QuoteState{};
 
-      for (auto const ch : text)
+      while (!text.empty())
       {
-        switch (advanceQuoteState(state, ch))
+        switch (auto const ch = text.front(); advanceQuoteState(state, ch))
         {
+          case TermByte::Escaped:
+            if (auto const consumed = query::appendDecodedQuotedEscape(text, result); consumed != 0)
+            {
+              text.remove_prefix(consumed);
+              continue;
+            }
+
+            // Quick input retains unknown and unfinished escapes as literal text.
+            result.push_back('\\');
+            [[fallthrough]];
           case TermByte::Literal: result.push_back(ch); break;
-          case TermByte::Escaped: appendEscaped(result, ch); break;
           case TermByte::Syntax: break;
         }
+
+        text.remove_prefix(1);
       }
 
       if (state.escaped)

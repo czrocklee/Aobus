@@ -9,6 +9,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackRow.h>
+#include <ao/uimodel/field/TrackRowField.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/utility/Path.h>
 
@@ -96,7 +97,7 @@ namespace ao::gtk
     _text[static_cast<std::size_t>(rt::TrackField::Soloist)] = Glib::ustring{std::move(row.soloist)};
     setFilePathText(row);
 
-    _tags = Glib::ustring{std::move(row.tags)};
+    _tags = Glib::ustring{uimodel::formatTagNames(row.tags)};
     _duration = row.duration;
     _year = row.year;
     _recordingDate = row.recordingDate;

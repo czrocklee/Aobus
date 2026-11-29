@@ -60,6 +60,12 @@ namespace ao::winui
     bool operator==(TrackPropertyRowProjection const&) const = default;
   };
 
+  struct TrackPropertyTagSuggestion final
+  {
+    std::string label;
+    std::string value;
+  };
+
   TrackPropertyRowProjection projectTrackPropertyRow(uimodel::TrackPropertiesFormRow const& row,
                                                      uimodel::TrackPropertiesFormRowView const& view);
   Result<> synchronizeTrackPropertyInput(uimodel::TrackPropertiesFormModel& form,
@@ -69,6 +75,14 @@ namespace ao::winui
   std::vector<std::string> trackPropertyVocabularySuggestions(std::span<rt::VocabularyEntry const> vocabulary,
                                                               std::string_view prefix,
                                                               std::size_t limit);
+  std::vector<TrackPropertyTagSuggestion> trackPropertyTagSuggestions(std::span<rt::VocabularyEntry const> vocabulary,
+                                                                      std::string_view prefix,
+                                                                      std::span<std::string const> stagedTags,
+                                                                      std::size_t limit);
+  /// A resolved suggestion keeps its raw name; an empty choice is a no-op, not typed input.
+  Result<bool> stageTrackPropertyTag(std::vector<std::string>& stagedTags,
+                                     std::string_view typedText,
+                                     std::optional<std::string_view> optChosenValue);
   bool canPresentTrackProperties(std::span<TrackId const> selection) noexcept;
   bool canSubmitTrackProperties(uimodel::TrackPropertiesFormModel const& form, bool auxiliaryDirty);
   bool needsCustomMetadataValueUpdate(bool existed,

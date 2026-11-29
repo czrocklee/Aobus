@@ -16,10 +16,12 @@
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/ordering/TextOrderingPolicy.h>
+#include <ao/uimodel/field/TagText.h>
 #include <ao/utility/String.h>
 
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/enums.h>
+#include <glibmm/main.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
 #include <gtkmm/entry.h>
@@ -30,14 +32,18 @@
 #include <gtkmm/label.h>
 #include <gtkmm/object.h>
 #include <pangomm/layout.h>
+#include <sigc++/adaptors/track_obj.h>
 #include <sigc++/functors/mem_fun.h>
+#include <sigc++/functors/slot.h>
 #include <sigc++/signal.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
+#include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -162,8 +168,8 @@ namespace ao::gtk
     class TagChip final : public Gtk::Box
     {
     public:
-      TagChip(i18n::MessageCatalog const& textCatalog, std::string const& tag)
-        : Gtk::Box{Gtk::Orientation::HORIZONTAL, kChipSpacing}, _label{tag}
+      TagChip(i18n::MessageCatalog const& textCatalog, std::string const& label)
+        : Gtk::Box{Gtk::Orientation::HORIZONTAL, kChipSpacing}, _label{label}
       {
         set_overflow(Gtk::Overflow::HIDDEN);
 
@@ -180,7 +186,7 @@ namespace ao::gtk
         _removeBtn.set_margin_end(kRemoveBtnMarginEnd);
         _removeBtn.add_css_class("ao-tag-chip-remove");
         setTooltipAndAccessibleLabel(
-          _removeBtn, i18n::requiredFormat(textCatalog, MessageId::GtkTagRemove, {{"tag", tag}}));
+          _removeBtn, i18n::requiredFormat(textCatalog, MessageId::GtkTagRemove, {{"tag", label}}));
         append(_removeBtn);
 
         add_css_class("ao-tag-chip");
@@ -214,7 +220,7 @@ namespace ao::gtk
     {
     public:
       explicit AvailableTagChip(std::string const& tag)
-        : _tag{tag}, _label{tag}
+        : _tag{tag}, _label{uimodel::formatTagName(tag)}
       {
         _icon.set_from_icon_name("list-add-symbolic");
         _icon.set_pixel_size(kAddIconSize); // default 16px reads too heavy next to the small label
@@ -379,6 +385,11 @@ namespace ao::gtk
 
   TagEditor::~TagEditor()
   {
+    _chipRebuildConnection.disconnect();
+    _chipConnections.clear();
+    _submitConnection.disconnect();
+    _filterConnection.disconnect();
+
     for (auto* child = get_first_child(); child != nullptr;)
     {
       auto* const next = child->get_next_sibling();
@@ -431,13 +442,15 @@ namespace ao::gtk
                { child->size_allocate(Gtk::Allocation{xPosition, yPosition, childWidth, childHeight}, -1); });
   }
 
-  void TagEditor::setup(rt::Library const& reads, std::vector<TrackId> selectedTrackIds)
+  void TagEditor::setup(rt::Library const& reads, std::vector<TrackId> const& selectedTrackIds)
   {
-    _reads = &reads;
-    _selectedTrackIds = std::move(selectedTrackIds);
+    refreshTagState(reads, selectedTrackIds);
+    _chipConnections.clear(); // The old chips must not edit the new selection, even before the next render.
 
-    refreshTagState();
-    rebuildChips();
+    if (!_chipRebuildConnection.connected())
+    {
+      updateChips(true);
+    }
   }
 
   void TagEditor::buildUi()
@@ -446,8 +459,8 @@ namespace ao::gtk
 
     _addTrigger = Gtk::make_managed<AddTagTrigger>(_textCatalog);
     _addTrigger->set_parent(*this);
-    _addTrigger->signalSubmit().connect(sigc::mem_fun(*this, &TagEditor::handleAddSubmitted));
-    _addTrigger->signalFilterChanged().connect([this] { applyFilter(); });
+    _submitConnection = _addTrigger->signalSubmit().connect(sigc::mem_fun(*this, &TagEditor::handleAddSubmitted));
+    _filterConnection = _addTrigger->signalFilterChanged().connect([this] { updateChips(false); });
   }
 
   void TagEditor::insertBeforeTrigger(Gtk::Widget& child)
@@ -457,23 +470,24 @@ namespace ao::gtk
     child.insert_before(*this, *_addTrigger);
   }
 
-  void TagEditor::refreshTagState()
+  void TagEditor::refreshTagState(rt::Library const& reads, std::span<TrackId const> const selectedTrackIds)
   {
     _currentTags.clear();
     _availableTagsByFrequency.clear();
     _pendingAdds.clear();
     _pendingRemoves.clear();
 
-    if (_reads == nullptr || _selectedTrackIds.empty())
+    if (selectedTrackIds.empty())
     {
       return;
     }
 
-    auto scope = _reads->snapshot();
+    auto scope = reads.snapshot();
 
-    _currentTags = scope.selectionTags(_selectedTrackIds);
+    _currentTags = scope.selectionTags(selectedTrackIds);
 
     auto availableTags = scope.allTagsByFrequency();
+    std::erase_if(availableTags, [](auto const& tag) { return tag.first.empty(); });
 
     if (_textOrderingPolicy != nullptr)
     {
@@ -499,10 +513,30 @@ namespace ao::gtk
     }
   }
 
+  void TagEditor::updateChips(bool const rebuild)
+  {
+    if (_chipUpdateState != ChipUpdateState::Idle)
+    {
+      _chipUpdateState = ChipUpdateState::RebuildNeeded;
+      return;
+    }
+
+    _chipUpdateState = ChipUpdateState::Updating;
+
+    if (rebuild)
+    {
+      rebuildChips();
+    }
+
+    applyFilter();
+    finishChipUpdate();
+  }
+
   void TagEditor::rebuildChips()
   {
     // Remove every chip, keeping the persistent add trigger as the trailing child so its open
     // state and focus survive across rebuilds.
+    _chipConnections.clear();
     auto stale = std::vector<Gtk::Widget*>{};
 
     for (auto* child = get_first_child(); child != nullptr; child = child->get_next_sibling())
@@ -518,25 +552,16 @@ namespace ao::gtk
       child->unparent();
     }
 
-    auto const addCurrentChip = [this](std::string const& tag)
-    {
-      auto* const chip = Gtk::make_managed<TagChip>(_textCatalog, tag);
-      chip->signal_remove().connect([this, tag] { handleTagRemoveClicked(tag); });
-      insertBeforeTrigger(*chip);
-    };
-
-    auto const addAvailableChip = [this](std::string const& tag)
-    {
-      auto* const chip = Gtk::make_managed<AvailableTagChip>(tag);
-      chip->signal_clicked().connect([this, tag] { handleAvailableTagClicked(tag); });
-      insertBeforeTrigger(*chip);
-    };
+    // Parenting or hiding a chip may synchronously replace the selection. Finish reading the
+    // model before making those GTK calls; only this pass owns the names it is iterating.
+    auto current = std::vector<std::string>{};
+    auto available = _pendingRemoves; // Explicit restore actions precede ordinary suggestions.
 
     for (auto const& tag : _currentTags)
     {
       if (!std::ranges::contains(_pendingRemoves, tag))
       {
-        addCurrentChip(tag);
+        current.push_back(tag);
       }
     }
 
@@ -544,74 +569,124 @@ namespace ao::gtk
     {
       if (!std::ranges::contains(_currentTags, tag))
       {
-        addCurrentChip(tag);
+        current.push_back(tag);
       }
-    }
-
-    for (auto const& tag : _pendingRemoves)
-    {
-      addAvailableChip(tag);
     }
 
     for (auto const& [tag, freq] : _availableTagsByFrequency)
     {
-      if (std::ranges::contains(_currentTags, tag) || std::ranges::contains(_pendingRemoves, tag) ||
-          std::ranges::contains(_pendingAdds, tag))
+      if (!std::ranges::contains(_currentTags, tag) && !std::ranges::contains(_pendingRemoves, tag) &&
+          !std::ranges::contains(_pendingAdds, tag))
       {
-        continue;
+        available.push_back(tag);
       }
-
-      addAvailableChip(tag);
     }
 
-    applyFilter();
+    for (auto const& tag : current)
+    {
+      auto* const chip = Gtk::make_managed<TagChip>(_textCatalog, uimodel::formatTagName(tag));
+      insertBeforeTrigger(*chip);
+
+      if (_chipUpdateState == ChipUpdateState::RebuildNeeded)
+      {
+        return;
+      }
+
+      _chipConnections.emplace_back(chip->signal_remove().connect([this, tag] { handleTagRemoveClicked(tag); }));
+    }
+
+    for (auto const& tag : available)
+    {
+      auto* const chip = Gtk::make_managed<AvailableTagChip>(tag);
+      insertBeforeTrigger(*chip);
+
+      if (_chipUpdateState == ChipUpdateState::RebuildNeeded)
+      {
+        return;
+      }
+
+      _chipConnections.emplace_back(chip->signal_clicked().connect([this, tag] { handleAvailableTagClicked(tag); }));
+    }
+  }
+
+  void TagEditor::finishChipUpdate()
+  {
+    if (std::exchange(_chipUpdateState, ChipUpdateState::Idle) != ChipUpdateState::RebuildNeeded ||
+        _chipRebuildConnection.connected())
+    {
+      return;
+    }
+
+    _chipRebuildConnection = Glib::signal_idle().connect(sigc::track_object(
+      [this]
+      {
+        // This source is executing, not queued. A refresh during the pass needs a new idle.
+        std::ignore = _chipRebuildConnection.release();
+        updateChips(true);
+        return false;
+      },
+      *this));
   }
 
   void TagEditor::handleTagRemoveClicked(std::string const& tag)
   {
-    if (!std::ranges::contains(_pendingRemoves, tag))
+    if (std::ranges::contains(_pendingRemoves, tag))
     {
-      _pendingRemoves.push_back(tag);
+      return; // The chip can still receive clicks before the idle rebuild.
     }
 
+    _pendingRemoves.push_back(tag);
     std::erase(_pendingAdds, tag);
-
-    rebuildChips();
-
-    _tagsChanged.emit(_pendingAdds, _pendingRemoves);
+    emitDraftChange();
   }
 
   void TagEditor::handleAvailableTagClicked(std::string const& tag)
   {
     if (!std::ranges::contains(_pendingAdds, tag))
     {
-      _pendingAdds.push_back(tag);
+      addDraftTag(tag);
     }
-
-    std::erase(_pendingRemoves, tag);
-
-    rebuildChips();
-
-    _tagsChanged.emit(_pendingAdds, _pendingRemoves);
   }
 
   void TagEditor::handleAddSubmitted(std::string const& tag)
   {
-    if (tag.empty())
+    if (!tag.empty())
     {
-      return;
+      addDraftTag(tag);
     }
+  }
 
+  void TagEditor::addDraftTag(std::string const& tag)
+  {
     if (!std::ranges::contains(_pendingAdds, tag))
     {
       _pendingAdds.push_back(tag);
     }
 
     std::erase(_pendingRemoves, tag);
+    emitDraftChange();
+  }
 
-    rebuildChips();
+  void TagEditor::emitDraftChange()
+  {
+    // A listener can refresh or edit the draft before later listeners consume these spans.
+    auto const adds = _pendingAdds;
+    auto const removes = _pendingRemoves;
 
-    _tagsChanged.emit(_pendingAdds, _pendingRemoves);
+    if (_chipUpdateState != ChipUpdateState::Idle)
+    {
+      _chipUpdateState = ChipUpdateState::RebuildNeeded;
+      _tagsChanged.emit(adds, removes);
+      return;
+    }
+
+    // Even if a listener iterates the main context, do not retire chips while notifying it.
+    // Coalesce all edits and refreshes into a single rebuild scheduled after the notification.
+    auto const finish = sigc::slot<void()>{sigc::mem_fun(*this, &TagEditor::finishChipUpdate)};
+    _chipRebuildConnection.disconnect();
+    _chipUpdateState = ChipUpdateState::RebuildNeeded;
+    _tagsChanged.emit(adds, removes);
+    finish();
   }
 
   void TagEditor::applyFilter()

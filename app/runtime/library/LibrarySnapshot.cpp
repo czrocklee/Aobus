@@ -57,25 +57,18 @@ namespace ao::rt
       return std::string{dictionary.getOrDefault(id)};
     }
 
-    std::string joinResolvedTags(library::TrackView::TagProxy tags, library::DictionaryStore const& dictionary)
+    std::vector<std::string> resolveTagNames(library::TrackView::TagProxy tags,
+                                             library::DictionaryStore const& dictionary)
     {
-      auto result = std::string{};
+      auto result = std::vector<std::string>{};
+      result.reserve(tags.count());
 
       for (auto const tagId : tags)
       {
-        auto const tag = dictionary.getOrDefault(tagId);
-
-        if (tag.empty())
+        if (auto const optTag = dictionary.findText(tagId); optTag)
         {
-          continue;
+          result.emplace_back(*optTag);
         }
-
-        if (!result.empty())
-        {
-          result.append(", ");
-        }
-
-        result.append(tag);
       }
 
       return result;
@@ -159,7 +152,7 @@ namespace ao::rt
         .work = resolveDictionaryId(dictionary, work.workId()),
         .movement = resolveDictionaryId(dictionary, work.movementId()),
         .soloist = soloists.empty() ? std::string{} : resolveDictionaryId(dictionary, soloists.front().nameId),
-        .tags = joinResolvedTags(view.tags(), dictionary),
+        .tags = resolveTagNames(view.tags(), dictionary),
         .duration = property.duration(),
         .conductorCount = static_cast<std::uint16_t>(conductors.size()),
         .ensembleCount = static_cast<std::uint16_t>(ensembles.size()),
@@ -254,9 +247,9 @@ namespace ao::rt
 
       for (auto const& [tagId, count] : membershipCounts)
       {
-        if (auto const tag = dictionary.getOrDefault(tagId); !tag.empty())
+        if (auto const optTag = dictionary.findText(tagId); optTag)
         {
-          counts.emplace_back(tag, count);
+          counts.emplace_back(*optTag, count);
         }
       }
 
@@ -590,9 +583,9 @@ namespace ao::rt
 
       for (auto const tagId : view.tags())
       {
-        if (auto tag = std::string{dictionary.getOrDefault(tagId)}; !tag.empty())
+        if (auto const optTag = dictionary.findText(tagId); optTag)
         {
-          ++frequencyByTag[tag];
+          ++frequencyByTag[std::string{*optTag}];
         }
       }
     }

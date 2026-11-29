@@ -550,6 +550,27 @@ cc_test(
     deps = STORAGE_TEST_DEPS + [":library_test_support"],
 )
 
+# Linux linker wrapping keeps cursor observation out of ordinary storage and product links.
+cc_test(
+    name = "lmdb_max_key_cursor_test",
+    size = "small",
+    srcs = ["linux/lmdb/DatabaseMaxKeyCursorTest.cpp"],
+    linkopts = [
+        "-Wl,--wrap=mdb_cursor_close",
+        "-Wl,--wrap=mdb_cursor_open",
+    ],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [
+        ":common_test_support",
+        ":library_test_support",
+        "//lib/lmdb",
+        "//lib/lmdb:test_headers",
+        "//lib/utility",
+        "@aobus_native_deps//:lmdb",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
 # Only the Linux regression executable interposes the native commit and admission calls.
 cc_test(
     name = "dictionary_publication_test",

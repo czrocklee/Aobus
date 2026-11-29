@@ -13,7 +13,7 @@ Exact command and DTO fields belong to the [CLI command reference](../../referen
 
 The CLI is a non-interactive application adapter.
 `CliRuntime` composes `CoreRuntime` and exposes runtime `LibrarySnapshot`/`LibraryCommands`, scan, transfer, and low-level administrative surfaces needed by commands.
-It bypasses UIModel because it owns no reusable interactive state.
+It owns no interactive UIModel state. Plain output may reuse stateless presentation helpers such as the [shared tag label](../presentation/metadata-editing.md#tag-display).
 It also owns the synchronous boundary for asynchronous runtime tasks: `LoopExecutor` keeps callback delivery on the invocation thread, and `runTask()` drives that loop to terminal completion.
 
 Command files under `app/cli/` parse CLI11 values, invoke runtime/core owners, and encode output.

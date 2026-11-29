@@ -131,29 +131,30 @@ Every tag row starts with a three-state box showing what all captured targets wo
 A pending intent moves and colours the box immediately and names the change as `Add` or `Remove`.
 Because the box shows destination rather than origin, only partly carried tags also show the `carried/captured` fraction.
 
-Library tags that no captured target carries follow the selection's own tags.
+Suggested library tags that no captured target carries follow the selection's own tags.
 They need no separate heading because the empty box already reports their selection state.
-The editor draws at most 50 suggestions in [tag vocabulary order](../presentation/metadata-editing.md#tags) and reports how many it omitted.
-The cap applies only to displayed suggestions: draft-marked tags and exact query matches are exempt, so a lower-ranked or already edited tag remains reachable.
+Rows use the [shared tag display label](../presentation/metadata-editing.md#tag-display). The editor shows an empty-name tag only when at least one captured target carries it; it is never suggested.
+The editor displays suggestions in [tag vocabulary order](../presentation/metadata-editing.md#tags), caps them at 50, and reports how many it omitted.
+Draft-marked tags and exact query matches do not count toward the cap.
 
 The query above the list is always live rather than a second interaction mode.
 Printable input, `Backspace`, `Delete`, and caret navigation edit it; `Up`/`Down` and `PageUp`/`PageDown` move result selection.
-The query filters the complete library vocabulary by Unicode case-insensitive substring using `makeUtf8CaselessKey`; it is not part of the draft, and `Esc` drops a nonempty query before it means anything about the editor.
+The query filters the selection's tags, draft tags, and eligible library suggestions by substring before the suggestion cap is applied. Matching uses NFC and Unicode default case folding.
+The query is not part of the draft; `Esc` clears a nonempty query before requesting editor closure.
 A query wider than the modal scrolls horizontally to retain the caret and remains one line tall.
 
-Matching keys normalize to NFC and use Unicode default case folding.
-Accepting an existing tag preserves its stored spelling; creating a tag normalizes the new name to NFC without changing case.
-A decomposed or case-variant spelling therefore finds an existing tag instead of offering a duplicate row.
-Empty or ASCII-whitespace-only queries never offer creation; surrounding spaces in a nonblank new name remain part of its spelling.
+Accepting an existing tag preserves its stored spelling. A valid query offers a trailing creation row only when it is neither empty nor ASCII-whitespace-only and has no exact match after normalization and case folding.
+Creation normalizes the new name to NFC without changing case or stripping surrounding spaces.
 
-`Enter` advances only through intents that would write something:
+For tags with nonempty names, `Enter` advances only through intents that would write something:
 
 - when no target carries a tag: `AddToAll`, then baseline;
 - when every target carries it: `RemoveFromAll`, then baseline;
 - when only some carry it: `AddToAll`, `RemoveFromAll`, then baseline.
 
-A query naming no existing tag offers creation on a trailing row, so result activation prefers an existing match whenever one is selected.
-A created tag joins the captured tags rather than the suggestions.
+An empty-name tag toggles only between `RemoveFromAll` and its original membership, even when only some targets carry it. Restoring the baseline cancels the pending removal; it does not add the tag to other targets.
+
+Activating a selected existing match edits that tag rather than creating a new one. A created tag joins the captured tags rather than the suggestions.
 Committing an intent clears the query and keeps selection on that tag; `Ctrl-G` restores the selected tag to baseline.
 
 ## Tags-only editor
@@ -246,7 +247,7 @@ The general exit sources, interaction retirement, persistence checkpoints, playb
 - [`TrackPropertiesEditorTest.cpp`](../../../test/tui/TrackPropertiesEditorTest.cpp) protects modal consumption, page focus, mixed-value intent, explicit clear/restore, validation, refused Credits baselines, patch construction, confirmations, submission-state rendering, short-terminal layout, and cross-page draft preservation.
 - [`TrackCreditsEditorTest.cpp`](../../../test/tui/TrackCreditsEditorTest.cpp) protects scoped keyboard controls, empty-scope Add focus, mixed intent, validation focus, attribute preservation, and constrained layouts; [`LibraryCreditsCacheTest.cpp`](../../../test/tui/LibraryCreditsCacheTest.cpp) protects owning focused facts across redraw, focus, publication, deletion, and reset.
 - [`TrackPropertiesEditorCompletionTest.cpp`](../../../test/tui/TrackPropertiesEditorCompletionTest.cpp) protects completion request and acceptance, six-row paging, dismissal ownership, caret invalidation, and selected-candidate visibility in short terminals.
-- [`TrackPropertiesEditorTagsTest.cpp`](../../../test/tui/TrackPropertiesEditorTagsTest.cpp) protects three-state intent, Unicode matching and normalization, creation priority, query ownership, suggestion caps, wide queries, and membership counts.
+- [`TrackPropertiesEditorTagsTest.cpp`](../../../test/tui/TrackPropertiesEditorTagsTest.cpp) protects three-state intent, removal and restoration of a partly carried empty-name tag, Unicode matching and normalization, creation priority, query ownership, suggestion caps, wide queries, and membership counts.
 - [`TrackTagPopoverTest.cpp`](../../../test/tui/TrackTagPopoverTest.cpp) protects tags-only patches, query/result focus, direct cancellation, localized Close/Discard transitions, mouse and narrow-layout targets, and submission/recovery controls.
 - [`EditorMouseTest.cpp`](../../../test/tui/EditorMouseTest.cpp) protects field, tab, tag, completion, confirmation, and grapheme-position mouse routing.
 - [`ExitControllerTest.cpp`](../../../test/tui/ExitControllerTest.cpp) protects pending-state inspection before retirement, wait settlement, second-request override, reentrancy, and one exit publication.

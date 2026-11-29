@@ -26,6 +26,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/base.h>
 #pragma pop_macro("GetCurrentTime")
 
 #include <bitset>
@@ -159,7 +160,9 @@ namespace ao::winui
     void appendCustomEditor(rt::CustomMetadataItem const& item);
     void appendNewCustomEditor(std::string key, std::string value);
     void rebuildTagRows();
-    void addTag();
+    std::optional<std::string> tagSuggestionValue(winrt::Windows::Foundation::IInspectable const& item) const;
+    void addTag(winrt::Windows::Foundation::IInspectable const& submittedItem);
+    void detachTagInput() noexcept;
     void addCustomMetadata();
     void deleteCustomMetadata(std::size_t index);
     bool acceptsFieldGesture() const;
@@ -238,6 +241,7 @@ namespace ao::winui
     winrt::Microsoft::UI::Xaml::Controls::ContentDialog::PrimaryButtonClick_revoker _primaryClickRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::ContentDialog::Closed_revoker _closedRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox::TextChanged_revoker _tagTextChangedRevoker{};
+    winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox::SuggestionChosen_revoker _tagChosenRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::AutoSuggestBox::QuerySubmitted_revoker _tagSubmittedRevoker{};
     winrt::Microsoft::UI::Xaml::Controls::Button::Click_revoker _tagAddClickRevoker{};
     std::vector<winrt::Microsoft::UI::Xaml::Controls::Button> _tagRemoveButtons;
@@ -252,6 +256,7 @@ namespace ao::winui
     std::vector<CustomEditor> _customEditors;
     std::vector<std::string> _originalTags;
     std::vector<std::string> _currentTags;
+    std::optional<std::string> _optTagPreviewValue;
     bool _building = false;
     InteractionState _interactionState = InteractionState::Editing;
     bool _sessionInvalid = false;

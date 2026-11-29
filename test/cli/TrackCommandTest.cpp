@@ -76,9 +76,26 @@ namespace ao::cli::test
     CHECK(result.err.empty());
     CHECK(result.out == "Test Artist - Test Title (FLAC)\n");
 
+    auto const omittedFormat = fixture.run({"-O", "json", "track", "show", "--limit", "1"});
+    REQUIRE(omittedFormat.status == 0);
+    requireJsonLineParses(omittedFormat.out);
+    auto const emptyFormat = fixture.run({"-O", "json", "track", "show", "--limit", "1", "--format", ""});
+    REQUIRE(emptyFormat.status == 0);
+    CHECK(emptyFormat.out == omittedFormat.out);
+
+    auto constexpr kEmptyStringExpression = R"("")";
+    result = fixture.run({"track", "show", "--limit", "1", "--format", kEmptyStringExpression});
+    REQUIRE(result.status == 0);
+    CHECK(result.out == "\n");
+
     checkDomainFailure(fixture.run({"track", "show", "--format", "#fav"}), "format error:");
-    checkDomainFailure(fixture.run({"-O", "json", "track", "show", "--format", "$title"}),
-                       "track show --format supports only plain output");
+
+    for (std::string_view const format : {"json", "yaml"})
+    {
+      CAPTURE(format);
+      checkDomainFailure(fixture.run({"-O", format, "track", "show", "--format", kEmptyStringExpression}),
+                         "track show --format supports only plain output");
+    }
   }
 
   TEST_CASE("CLI - track show validates format expressions for an empty page")
