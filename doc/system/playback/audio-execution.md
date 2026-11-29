@@ -945,7 +945,7 @@ Concurrent external callers wait for the same provider-quiescence completion; re
 
 ALSA, Core Audio, and WASAPI normally join their discovery monitors during external retirement. An initiator on the monitor thread or holding the provider's dispatch turn can return without joining an independently retained monitor. A later external caller still waits for monitor exit, registry retirement, and return of admitted provider calls. This is separate from the Core Audio backend control worker's self-detach rule.
 
-- ALSA requests the monitor's stop token and wakes any refresh or retry wait, including the periodic rescan after monitor failure. Native discovery checks shutdown around its bounded udev poll and re-enumeration.
+- ALSA requests the monitor's stop token, which stops the Asio context without waiting for the udev descriptor to become readable. A separate signal wakes refresh, receive retry, and periodic rescan waits. Native discovery checks for shutdown before and after re-enumeration.
 - Core Audio closes native listener admission, unregisters listeners and waits for admitted native listener callbacks, then wakes the discovery monitor.
 - WASAPI's `IMMNotificationClient` only signals the monitor; enumeration runs off the native callback stack. Shutdown requests the monitor's stop token, signals the stop event to interrupt the native event wait or coalescing delay, and unregisters the endpoint notification client.
 

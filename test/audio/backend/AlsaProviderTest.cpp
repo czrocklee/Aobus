@@ -285,6 +285,99 @@ namespace ao::audio::backend::test
     CHECK(delivered == expected);
   }
 
+  TEST_CASE("AlsaProvider - keeps the native monitor after receive overrun", "[concurrency]")
+  {
+    auto processDeadline = rt::test::ScopedTestDeadline{};
+    constexpr char kOverrunByte = 'o';
+    constexpr char kEventByte = 'x';
+    auto pipeFds = std::array<int, 2>{};
+    REQUIRE(::pipe2(pipeFds.data(), O_NONBLOCK | O_CLOEXEC) == 0);
+    auto readEnd = utility::ScopedRegistration{[fd = pipeFds[0]] { std::ignore = ::close(fd); }};
+    auto writeEnd = utility::ScopedRegistration{[fd = pipeFds[1]] { std::ignore = ::close(fd); }};
+
+    auto const initial = std::vector{syntheticDevice()};
+    auto afterOverrun = initial;
+    afterOverrun.front().description = "hw:128,0";
+    auto afterEvent = initial;
+    afterEvent.front().description = "hw:129,0";
+    // The constructor scans first; only the monitor reads and updates this pointer afterward.
+    auto const* catalog = &initial;
+    std::size_t sourceOpens = 0;
+    bool enteredRecovery = false;
+    auto monitorExited = std::atomic_bool{false};
+    auto published = std::counting_semaphore{0};
+    auto delivered = std::vector<std::vector<Device>>{};
+
+    // The pipe supplies readiness; each byte selects a scripted receive result.
+    auto const receiveDevice = [&, fd = pipeFds[0]] -> boost::system::error_code
+    {
+      char byte = '\0';
+      auto const count = ::read(fd, &byte, sizeof(byte));
+
+      if (count < 0)
+      {
+        return {errno, boost::system::system_category()};
+      }
+
+      if (count == 1 && byte == kOverrunByte)
+      {
+        catalog = &afterOverrun;
+        return {ENOBUFS, boost::system::system_category()};
+      }
+
+      if (count == 1 && byte == kEventByte)
+      {
+        catalog = &afterEvent;
+        return {};
+      }
+
+      return boost::system::errc::make_error_code(boost::system::errc::io_error);
+    };
+
+    auto hooksPtr = std::make_shared<detail::AlsaProviderMonitorHooks>();
+    hooksPtr->enumerateDevices = [&] { return *catalog; };
+    using NativeSource = detail::AlsaProviderMonitorHooks::NativeSource;
+    hooksPtr->openNativeSource = [&] -> std::optional<NativeSource>
+    {
+      ++sourceOpens;
+      return NativeSource{.fd = pipeFds[0], .receiveDevice = receiveDevice};
+    };
+    hooksPtr->recoveryWaitDeadline = [&]
+    {
+      enteredRecovery = true;
+      return std::chrono::steady_clock::now() + std::chrono::hours{1};
+    };
+    hooksPtr->onMonitorExit = [&] { monitorExited.store(true); };
+
+    auto provider = AlsaProvider{hooksPtr};
+    auto sub = provider.subscribeDevices(
+      [&](std::vector<Device> const& devices)
+      {
+        delivered.push_back(devices);
+
+        if (devices == afterOverrun || devices == afterEvent)
+        {
+          published.release();
+        }
+      });
+    REQUIRE(sub);
+
+    REQUIRE(::write(pipeFds[1], &kOverrunByte, sizeof(kOverrunByte)) == 1);
+    REQUIRE(published.try_acquire_for(kWaitTimeout));
+    REQUIRE(provider.status().devices == afterOverrun);
+    REQUIRE(::write(pipeFds[1], &kEventByte, sizeof(kEventByte)) == 1);
+    REQUIRE(published.try_acquire_for(kWaitTimeout));
+    REQUIRE(provider.status().devices == afterEvent);
+
+    provider.shutdown(); // Keep the writer open without sending another event.
+
+    REQUIRE(monitorExited.load());
+    CHECK(sourceOpens == 1U);
+    CHECK_FALSE(enteredRecovery);
+    CHECK((delivered == std::vector{initial, afterOverrun, afterEvent}));
+    CHECK(::fcntl(pipeFds[0], F_GETFD) >= 0);
+  }
+
   TEST_CASE("AlsaProvider - initial device callback may destroy provider", "[concurrency]")
   {
     auto monitorExited = std::binary_semaphore{0};
