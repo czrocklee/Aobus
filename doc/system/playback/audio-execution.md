@@ -287,7 +287,7 @@ The current physical PCM mode cannot change without consuming or clearing lookah
 `clearNext` returns the disarmed opaque item id when the render thread has not consumed it.
 If already consumed, it returns empty and upper runtime retains matching metadata for the later advanced callback.
 An explicit start clears unconsumed lookahead only after Engine accepts the new playback generation, before it opens the backend.
-Failed inspection or rejection of a staged start does not disarm the successor; a backend open failure after acceptance does not restore it.
+An armed successor survives failed inspection or rejection of a staged start; a backend open failure after acceptance does not restore it.
 `stop`, backend replacement, and changes to the selected device's backend or device ID also clear unconsumed lookahead.
 A seek clears lookahead only after passing its initial Error and expected-item admission checks.
 Player publishes refreshed device names, descriptions, and default flags in its available-backend snapshots.
@@ -975,7 +975,13 @@ Frontend and UIModel observe executor-affine runtime snapshots and callbacks, ne
 `PlaybackInput` and Engine status contain no track title, artist, album, or cover identity.
 Runtime `PlaybackRequest` and `PlaybackState` own that application metadata.
 
-Transient Opening/Buffering/Seeking and deferred terminal changes are valid observations.
+During a start that returns normally, the scalar `Engine::transport()` can show `Opening`, but the [serialized status query](#control-and-query-serialization) used for runtime snapshots does not expose that intermediate state.
+A runtime snapshot can show `Buffering` while unpaused playback waits for positioning and preroll after a seek or a start at a nonzero offset. Terminal changes can be deferred.
+
+A completed Engine stop resets its transport to `Idle`. Runtime reports `Paused` when it holds a track for resume because a [pending output request interrupted playback](application-commit.md#snapshot-borrowing-and-output-intent) or a [Final seek reached the endpoint while paused](application-commit.md#quick-mutations-and-external-settlement).
+A [cold restore](application-commit.md#restore) also defers resume, but reports `Idle`.
+Frontend mappings handle `Seeking` and `Stopping`, but neither Engine nor runtime emits them.
+
 Frontends do not add locks around backend calls or reconstruct gapless/succession behavior.
 
 ## Implementation map

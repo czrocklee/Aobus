@@ -76,6 +76,10 @@ namespace ao::async
 
     void spawnLogged(Task<void> task, std::string_view fatalContext = "root coroutine");
     TaskHandle spawnCancellable(CancellableTask task, std::string_view fatalContext = "cancellable coroutine");
+    // Exposes the same token the worker receives; resetting the handle requests its stop.
+    TaskHandle spawnCancellable(CancellableTask task,
+                                std::stop_token& stopToken,
+                                std::string_view fatalContext = "cancellable coroutine");
 
     // Stop settles pending futures without waiting for their tasks or frames.
     template<typename T>

@@ -267,12 +267,20 @@ namespace ao::async
 
   TaskHandle Runtime::spawnCancellable(CancellableTask task, std::string_view const fatalContext)
   {
+    auto stopToken = std::stop_token{};
+    return spawnCancellable(std::move(task), stopToken, fatalContext);
+  }
+
+  TaskHandle Runtime::spawnCancellable(CancellableTask task,
+                                       std::stop_token& stopToken,
+                                       std::string_view const fatalContext)
+  {
     auto stopSource = std::stop_source{};
-    auto stopToken = stopSource.get_token();
+    stopToken = stopSource.get_token();
     // Arm cancellation before submission so unwinding also stops any work already started.
     auto handle = TaskHandle{[stopSource = std::move(stopSource)] mutable { std::ignore = stopSource.request_stop(); }};
     startCancellable(std::move(task),
-                     std::move(stopToken),
+                     stopToken,
                      [fatalContext = std::string{fatalContext}](std::exception_ptr exceptionPtr)
                      { finishFireAndForget(std::move(exceptionPtr), fatalContext); });
     return handle;

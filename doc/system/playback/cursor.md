@@ -197,7 +197,11 @@ Every active or retired commitment carries a nonzero opaque token, an issuance g
 Projection batches maintain each commitment independently with the same anchor rules as the current subject.
 
 The resolved successor determines which track may be prepared, but a successor can remain resolved without an active commitment.
-Succession reconciles lookahead when the successor changes; output-device changes and final seek may replace it with a new token even when the successor TrackId is unchanged.
+Succession reconciles lookahead when the successor changes and after projection updates.
+Unless replacement is forced, it keeps the active commitment if its `TrackId` still matches the resolved successor.
+It keeps an in-flight preparation only while the original task is pending, the successor remains eligible for the current playback occurrence, and the freshly resolved request matches the captured request, including its Now Playing fields.
+A cancelled task cannot supply a commitment, even if the successor is unchanged.
+Output-device changes and Final seeks may replace lookahead even when the successor `TrackId` is unchanged.
 
 Replacement and cancellation follow proof rather than timing assumptions:
 

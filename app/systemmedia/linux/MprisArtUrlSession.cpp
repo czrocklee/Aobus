@@ -91,10 +91,11 @@ namespace ao::systemmedia
 
   void MprisArtUrlSession::handleUrlReady(std::string url)
   {
+    auto const urlChanged = _url != url;
     _url = std::move(url);
     invalidateRequest();
 
-    if (_onUrlChanged)
+    if (urlChanged && _onUrlChanged)
     {
       _onUrlChanged();
     }

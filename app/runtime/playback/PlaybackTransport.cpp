@@ -14,6 +14,7 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
+#include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Player.h>
@@ -1948,7 +1949,7 @@ namespace ao::rt
     return admittedRes;
   }
 
-  Result<> PlaybackTransport::prepareSuccessionNextAsync(
+  Result<audio::LookaheadAdmission> PlaybackTransport::prepareSuccessionNextAsync(
     PlaybackRequest request,
     ListId const sourceListId,
     compat::MoveOnlyFunction<bool()> acceptance,
@@ -2044,8 +2045,8 @@ namespace ao::rt
     impl->ensureReady();
 
     // Signal "about to play" so the UI resets the seekbar before the
-    // blocking audio preflight freezes the main thread. Staging itself does
-    // not change the current generation, current request, or lookahead.
+    // blocking audio preflight freezes the main thread. Staging cancels in-flight
+    // preparation but preserves the current generation, request, and armed successor.
     impl->enqueueOutbound(Impl::PreparingEvent{});
 
     if (impl->isClosing())

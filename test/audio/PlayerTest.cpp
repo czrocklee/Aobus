@@ -19,6 +19,7 @@
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
+#include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/PlaybackInput.h>
@@ -1634,41 +1635,46 @@ namespace ao::audio::test
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{106}, .input = PlaybackInput{.filePath = "same-next.flac"}};
     bool firstAccepted = false;
     bool firstCompleted = false;
-    REQUIRE(player.prepareNextAsync(
+    auto releaseWorker = utility::ScopedRegistration{[gatePtr] { gatePtr->release.release(); }};
+    auto const firstAdmissionRes = player.prepareNextAsync(
       successor,
       [&]
       {
         firstAccepted = true;
         return true;
       },
-      [&](Result<Engine::PreparedNextResult>) { firstCompleted = true; }));
+      [&](Result<Engine::PreparedNextResult>) { firstCompleted = true; });
+    REQUIRE(firstAdmissionRes);
+    CHECK(firstAdmissionRes->isPending());
     REQUIRE(gatePtr->tryWaitForEntry());
 
-    bool secondAccepted = false;
-    bool secondCompleted = false;
-    REQUIRE(player.prepareNextAsync(
+    bool retiredAtAcceptance = false;
+    auto optSecondAdmission = std::optional<LookaheadAdmission>{};
+    auto optCompletion = std::optional<Result<Engine::PreparedNextResult>>{};
+    auto const secondAdmissionRes = player.prepareNextAsync(
       successor,
       [&]
       {
-        secondAccepted = true;
+        retiredAtAcceptance = optSecondAdmission && !optSecondAdmission->isPending();
         return true;
       },
-      [&](Result<Engine::PreparedNextResult> prepared)
-      {
-        REQUIRE(prepared);
-        secondCompleted = true;
-      }));
+      [&](Result<Engine::PreparedNextResult> preparedRes) { optCompletion.emplace(std::move(preparedRes)); });
+    REQUIRE(secondAdmissionRes);
+    optSecondAdmission = *secondAdmissionRes;
+    CHECK_FALSE(firstAdmissionRes->isPending());
+    CHECK(optSecondAdmission->isPending());
 
-    gatePtr->release.release();
-    REQUIRE(executor.tryDrainUntil([&] { return secondCompleted; }, std::chrono::seconds{5}));
-
-    CHECK_FALSE(firstAccepted);
-    CHECK_FALSE(firstCompleted);
-    CHECK(secondAccepted);
-
+    releaseWorker.reset();
+    REQUIRE(executor.tryDrainUntil([&] { return optCompletion.has_value(); }, std::chrono::seconds{5}));
     runtime.requestStop();
     runtime.join();
     executor.drain();
+
+    CHECK_FALSE(firstAccepted);
+    CHECK_FALSE(firstCompleted);
+    CHECK(retiredAtAcceptance);
+    CHECK(*optCompletion);
+    CHECK_FALSE(secondAdmissionRes->isPending());
   }
 
   TEST_CASE("Player - start acceptance veto completes exactly once with conflict", "[concurrency]")
@@ -1762,15 +1768,17 @@ namespace ao::audio::test
     std::uint32_t acceptanceCount = 0;
     auto completions = std::vector<Result<Engine::PreparedNextResult>>{};
 
-    REQUIRE(player.prepareNextAsync(
+    auto const admissionRes = player.prepareNextAsync(
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{111}, .input = PlaybackInput{.filePath = "fallback.flac"}},
       [&]
       {
         ++acceptanceCount;
         return false;
       },
-      [&](Result<Engine::PreparedNextResult> prepared) { completions.push_back(std::move(prepared)); }));
+      [&](Result<Engine::PreparedNextResult> preparedRes) { completions.push_back(std::move(preparedRes)); });
 
+    REQUIRE(admissionRes);
+    CHECK_FALSE(admissionRes->isPending());
     CHECK(acceptanceCount == 1);
     REQUIRE(completions.size() == 1);
     REQUIRE_FALSE(completions.front());

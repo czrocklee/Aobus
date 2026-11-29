@@ -101,6 +101,47 @@ namespace ao::systemmedia::test
     CHECK(session.urlFor(kResourceId) == "file:///tmp/synchronous.png");
   }
 
+  TEST_CASE("MprisArtUrlSession - refresh clears resolved art and an empty completion stays silent")
+  {
+    constexpr auto kFirstResourceId = ResourceId{34};
+    constexpr auto kSecondResourceId = ResourceId{35};
+    constexpr auto kFirstUrl = "file:///tmp/resolved.png";
+    auto completions = std::vector<MprisArtUrlSession::OnUrlReady>{};
+    auto notifiedUrls = std::vector<std::string>{};
+    std::int32_t cancellationCount = 0;
+    // The notification reads session during the callback, so its type cannot be deduced from this initializer.
+    // NOLINTNEXTLINE(aobus-modernize-local-initialization-style)
+    MprisArtUrlSession session{[&](ResourceId, MprisArtUrlSession::OnUrlReady complete)
+                               {
+                                 completions.push_back(complete);
+                                 return utility::ScopedRegistration{[&cancellationCount, complete = std::move(complete)]
+                                                                    {
+                                                                      ++cancellationCount;
+                                                                      complete("file:///tmp/unregister-stale.png");
+                                                                    }};
+                               },
+                               [&] { notifiedUrls.push_back(session.urlFor(kFirstResourceId)); }};
+
+    session.refresh(kFirstResourceId);
+    REQUIRE(completions.size() == 1);
+    completions[0](kFirstUrl);
+    CHECK(notifiedUrls == std::vector<std::string>{kFirstUrl});
+
+    session.refresh(kSecondResourceId);
+    REQUIRE(completions.size() == 2);
+    CHECK(cancellationCount == 1);
+    CHECK(session.urlFor(kSecondResourceId).empty());
+
+    completions[1]({});
+    CHECK(cancellationCount == 2);
+    CHECK(notifiedUrls.size() == 1);
+    CHECK(session.urlFor(kSecondResourceId).empty());
+
+    completions[1]("file:///tmp/repeated.png");
+    CHECK(notifiedUrls.size() == 1);
+    CHECK(session.urlFor(kSecondResourceId).empty());
+  }
+
   TEST_CASE("MprisArtUrlSession - clear invalidates completion before cancelling an active request")
   {
     constexpr auto kResourceId = ResourceId{43};
