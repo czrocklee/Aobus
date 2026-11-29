@@ -113,6 +113,30 @@ namespace ao::systemmedia
       std::to_array<std::string_view>({"CanPlay", "CanPause", "CanGoNext", "CanGoPrevious"});
     using ActionCapabilities = std::array<bool, kActionCapabilityNames.size()>;
 
+    struct NotificationState final
+    {
+      std::string_view playbackStatus{}; // Refers to a static MPRIS status name.
+      rt::NowPlayingInfo nowPlaying{};
+      rt::PlaybackOccurrenceId occurrenceId{};
+      std::chrono::milliseconds duration{0};
+      bool canSeek = false;
+      rt::VolumeState volume{};
+      rt::PlaybackFinalSeekRevision finalSeekRevision{};
+      rt::ShuffleMode shuffle = rt::ShuffleMode::Off;
+      rt::RepeatMode repeat = rt::RepeatMode::Off;
+    };
+
+    bool hasMetadataChange(auto const& before, rt::PlaybackTransportSnapshot const& after) noexcept
+    {
+      return after.occurrenceId != before.occurrenceId || after.nowPlaying != before.nowPlaying ||
+             after.duration != before.duration;
+    }
+
+    bool hasFinalSeekChange(rt::PlaybackFinalSeekRevision before, rt::PlaybackTransportSnapshot const& after) noexcept
+    {
+      return after.finalSeekRevision != before;
+    }
+
     MprisBridge::PlaybackSource playbackSourceFor(rt::PlaybackService& playback)
     {
       return {
@@ -233,7 +257,7 @@ namespace ao::systemmedia
     bool retired = false;
     std::vector<async::Subscription> subscriptions;
     ActionCapabilities lastActionCapabilities{};
-    rt::PlaybackSnapshot lastSnapshot;
+    NotificationState lastSnapshot;
     MprisArtUrlSession artUrlSession;
 
     Impl(async::Executor& executorRef,
@@ -249,10 +273,10 @@ namespace ao::systemmedia
       , options{std::move(optionsIn)}
       , endpoint{playback, actions, callbacks}
       , callbackStatePtr{std::make_shared<CallbackState>(CallbackState{.owner = this})}
-      , lastSnapshot{playbackSource.snapshot()}
       , artUrlSession{callbacks.requestArtUrl, [this] { emitPlayerPropertiesChanged({"Metadata"}); }}
     {
       AO_EXPECTS(executor.isCurrent(), "MPRIS construction requires the playback callback executor");
+      rememberSnapshot(playbackSource.snapshot());
       Gio::init();
     }
 
@@ -382,10 +406,32 @@ namespace ao::systemmedia
       }
     }
 
+    bool hasPlayerCapability(std::string_view name, rt::PlaybackTransportSnapshot const& state) const
+    {
+      auto const optCapability = endpoint.playerCapabilityProperty(name, state);
+      AO_INVARIANT(optCapability, "MPRIS capability '{}' must be mapped by the endpoint", name);
+      return *optCapability;
+    }
+
+    void rememberSnapshot(rt::PlaybackSnapshot const& snapshot)
+    {
+      auto const& state = snapshot.transport;
+      lastSnapshot.playbackStatus = MprisBridge::playbackStatus(state.transport);
+      lastSnapshot.nowPlaying = state.nowPlaying;
+      lastSnapshot.occurrenceId = state.occurrenceId;
+      lastSnapshot.duration = state.duration;
+      lastSnapshot.canSeek = hasPlayerCapability("CanSeek", state);
+      lastSnapshot.volume = state.volume;
+      lastSnapshot.finalSeekRevision = state.finalSeekRevision;
+      lastSnapshot.shuffle = snapshot.succession.shuffle;
+      lastSnapshot.repeat = snapshot.succession.repeat;
+    }
+
     void subscribePlayback()
     {
-      lastSnapshot = playbackSource.snapshot();
-      lastActionCapabilities = actionCapabilities(lastSnapshot.transport);
+      auto const& initial = playbackSource.snapshot();
+      rememberSnapshot(initial);
+      lastActionCapabilities = actionCapabilities(initial.transport);
       subscriptions.push_back(actions.onAvailabilityChanged([this] { publishActionCapabilityChanges(); }));
       auto snapshotSubscription = playbackSource.onSnapshot(
         [this](rt::PlaybackSnapshot const& snapshot)
@@ -395,24 +441,21 @@ namespace ao::systemmedia
             return;
           }
 
-          if (MprisBridge::playbackStatus(snapshot.transport.transport) !=
-              MprisBridge::playbackStatus(lastSnapshot.transport.transport))
+          auto const& state = snapshot.transport;
+
+          if (MprisBridge::playbackStatus(state.transport) != lastSnapshot.playbackStatus)
           {
             emitPlayerPropertiesChanged({"PlaybackStatus"});
           }
 
-          if (!retired && (snapshot.transport.nowPlaying != lastSnapshot.transport.nowPlaying ||
-                           snapshot.transport.duration != lastSnapshot.transport.duration))
+          if (!retired && (state.nowPlaying != lastSnapshot.nowPlaying || state.duration != lastSnapshot.duration))
           {
-            artUrlSession.refresh(snapshot.transport.nowPlaying.coverArtId);
+            artUrlSession.refresh(state.nowPlaying.coverArtId);
           }
 
-          if (MprisBridge::shouldEmitMetadataChanged(lastSnapshot.transport, snapshot.transport))
+          if (hasMetadataChange(lastSnapshot, state))
           {
-            auto const seekChanged = endpoint.playerCapabilityProperty("CanSeek", lastSnapshot.transport) !=
-                                     endpoint.playerCapabilityProperty("CanSeek", snapshot.transport);
-
-            if (seekChanged)
+            if (hasPlayerCapability("CanSeek", state) != lastSnapshot.canSeek)
             {
               emitPlayerPropertiesChanged({"Metadata", "CanSeek"});
             }
@@ -422,29 +465,30 @@ namespace ao::systemmedia
             }
           }
 
-          if (MprisBridge::shouldEmitSeeked(lastSnapshot.transport, snapshot.transport))
+          if (hasFinalSeekChange(lastSnapshot.finalSeekRevision, state))
           {
             auto const payload = Glib::Variant<std::tuple<std::int64_t>>::create(
-              std::tuple<std::int64_t>{MprisBridge::microsecondsFromMilliseconds(snapshot.transport.elapsed)});
+              std::tuple<std::int64_t>{MprisBridge::microsecondsFromMilliseconds(state.elapsed)});
             emitSignal(kPlayerInterface, "Seeked", payload);
           }
 
-          if (snapshot.transport.volume != lastSnapshot.transport.volume)
+          if (state.volume != lastSnapshot.volume)
           {
             emitPlayerPropertiesChanged({"Volume"});
           }
 
-          if (snapshot.succession.shuffle != lastSnapshot.succession.shuffle)
+          if (snapshot.succession.shuffle != lastSnapshot.shuffle)
           {
             emitPlayerPropertiesChanged({"Shuffle"});
           }
 
-          if (snapshot.succession.repeat != lastSnapshot.succession.repeat)
+          if (snapshot.succession.repeat != lastSnapshot.repeat)
           {
             emitPlayerPropertiesChanged({"LoopStatus"});
           }
 
-          lastSnapshot = snapshot;
+          // Cover refresh can reenter; advance this baseline only after publishing the event's signals.
+          rememberSnapshot(snapshot);
         });
 
       // A synchronous snapshot delivery may already have retired the bridge.
@@ -456,7 +500,7 @@ namespace ao::systemmedia
       subscriptions.push_back(std::move(snapshotSubscription));
       // Synchronous cover completion may retire the bridge on a failed signal;
       // all subscriptions must already exist so retirement cannot resurrect one.
-      artUrlSession.refresh(lastSnapshot.transport.nowPlaying.coverArtId);
+      artUrlSession.refresh(lastSnapshot.nowPlaying.coverArtId);
     }
 
     ActionCapabilities actionCapabilities(rt::PlaybackTransportSnapshot const& state) const
@@ -465,10 +509,7 @@ namespace ao::systemmedia
 
       for (std::size_t index = 0; index < capabilities.size(); ++index)
       {
-        auto const name = kActionCapabilityNames[index];
-        auto const optCapability = endpoint.playerCapabilityProperty(name, state);
-        AO_INVARIANT(optCapability, "MPRIS action capability '{}' must be mapped by the endpoint", name);
-        capabilities[index] = *optCapability;
+        capabilities[index] = hasPlayerCapability(kActionCapabilityNames[index], state);
       }
 
       return capabilities;
@@ -973,14 +1014,13 @@ namespace ao::systemmedia
   bool MprisBridge::shouldEmitSeeked(rt::PlaybackTransportSnapshot const& before,
                                      rt::PlaybackTransportSnapshot const& after) noexcept
   {
-    return after.finalSeekRevision != before.finalSeekRevision;
+    return hasFinalSeekChange(before.finalSeekRevision, after);
   }
 
   bool MprisBridge::shouldEmitMetadataChanged(rt::PlaybackTransportSnapshot const& before,
                                               rt::PlaybackTransportSnapshot const& after) noexcept
   {
-    return after.occurrenceId != before.occurrenceId || after.nowPlaying != before.nowPlaying ||
-           after.duration != before.duration;
+    return hasMetadataChange(before, after);
   }
 
   std::string MprisBridge::trackObjectPath(TrackId trackId, rt::PlaybackOccurrenceId occurrenceId)

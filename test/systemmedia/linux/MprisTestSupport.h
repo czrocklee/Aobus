@@ -5,6 +5,9 @@
 
 #include "test/TestFixtureSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
+#include <ao/rt/playback/PlaybackEvents.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
+#include <ao/systemmedia/linux/MprisBridge.h>
 
 #include <gio/gio.h>
 #include <sys/types.h>
@@ -31,6 +34,27 @@ namespace ao::systemmedia::test
 
     using ErrorPtr = std::unique_ptr<::GError, GErrorDeleter>;
   } // namespace detail
+
+  // The fake stays at a fixed address and outlives the bridge that subscribes to it.
+  class FakePlaybackSource final
+  {
+  public:
+    FakePlaybackSource() = default;
+    ~FakePlaybackSource() = default;
+
+    FakePlaybackSource(FakePlaybackSource const&) = delete;
+    FakePlaybackSource& operator=(FakePlaybackSource const&) = delete;
+    FakePlaybackSource(FakePlaybackSource&&) = delete;
+    FakePlaybackSource& operator=(FakePlaybackSource&&) = delete;
+
+    MprisBridge::PlaybackSource source();
+    void setSnapshot(rt::PlaybackSnapshot snapshot);
+    void publish(rt::PlaybackSnapshot snapshot);
+
+  private:
+    rt::PlaybackSnapshot _snapshot{};
+    rt::PlaybackSnapshotObserver _observer{};
+  };
 
   /** Disposable private session bus for production MPRIS integration tests.
    *
