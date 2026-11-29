@@ -4,11 +4,13 @@
 #include "backend/AlsaExclusiveBackend.h"
 
 #include "backend/detail/AlsaChannelMap.h"
+#include "backend/detail/AlsaDeviceDiscovery.h"
 #include "backend/detail/AlsaGraphRegistry.h"
 #include "backend/detail/AlsaMixerSession.h"
 #include "backend/detail/AlsaModeSelector.h"
 #include "backend/detail/AlsaPcmError.h"
 #include "backend/detail/AlsaPcmFormat.h"
+#include "backend/detail/AlsaPcmLookup.h"
 #include "backend/detail/AlsaPcmVolume.h"
 #include "backend/detail/AlsaPrewarmCache.h"
 #include "backend/detail/AudioBackendRenderProgress.h"
@@ -127,6 +129,27 @@ namespace ao::audio::backend
       return PcmFormat{.sampleRate = rate, .channels = static_cast<std::uint8_t>(channels), .encoding = *optEncoding};
     }
 
+    std::optional<std::string> readPcmAddress(::snd_pcm_t* pcm)
+    {
+      ::snd_pcm_info_t* info = nullptr;
+      snd_pcm_info_alloca(&info);
+
+      if (::snd_pcm_info(pcm, info) < 0 || ::snd_pcm_info_get_card(info) < 0 ||
+          ::snd_pcm_info_get_stream(info) != SND_PCM_STREAM_PLAYBACK)
+      {
+        return std::nullopt;
+      }
+
+      return std::format("hw:{},{}", ::snd_pcm_info_get_card(info), ::snd_pcm_info_get_device(info));
+    }
+
+    std::unexpected<BackendOpenFailure> changedEndpoint()
+    {
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::DeviceNotFound, "ALSA playback endpoint changed during open").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure}};
+    }
+
     bool isConfiguredFormat(PcmFormat const& format) noexcept
     {
       return format.sampleRate != 0U && format.channels != 0U && format.encoding != SampleEncoding::Unknown;
@@ -148,7 +171,9 @@ namespace ao::audio::backend
 
     using AlsaPcmPtr = std::unique_ptr<::snd_pcm_t, AlsaPcmDeleter>;
 
-    std::string deviceName;
+    DeviceId deviceId;
+    std::string openedDisplayName;
+    detail::AlsaPcmLookup resolvePcm;
 
     // Single authority for the configured mode. Engine's open() result, the
     // playback loop, the prewarm cache, and both graph nodes read this one
@@ -171,12 +196,16 @@ namespace ao::audio::backend
 
     detail::AlsaGraphPublisher graphPublisher;
 
-    explicit Impl(std::string name,
+    explicit Impl(DeviceId selectedId,
                   detail::AlsaGraphPublisher publisher,
-                  std::unique_ptr<detail::AlsaMixerSession> incomingMixerPtr)
-      : deviceName{std::move(name)}, mixerPtr{std::move(incomingMixerPtr)}, graphPublisher{std::move(publisher)}
+                  std::unique_ptr<detail::AlsaMixerSession> incomingMixerPtr,
+                  detail::AlsaPcmLookup lookup)
+      : deviceId{std::move(selectedId)}
+      , resolvePcm{std::move(lookup)}
+      , mixerPtr{std::move(incomingMixerPtr)}
+      , graphPublisher{std::move(publisher)}
     {
-      AO_EXPECTS(mixerPtr != nullptr);
+      AO_EXPECTS(mixerPtr != nullptr && resolvePcm);
     }
 
     void playbackLoop(std::stop_token const& stopToken) const;
@@ -185,7 +214,6 @@ namespace ao::audio::backend
     void reportPcmFailure(std::int32_t status, std::string_view operation, std::stop_token const& stopToken) const;
 
     detail::AlsaMixerStateSnapshot observeAndPublishMixerState() const;
-    void publishGraphState() const;
     void publishGraphState(detail::AlsaMixerStateSnapshot const& mixerState) const;
     void closeMixerAndClearGraph();
 
@@ -200,7 +228,8 @@ namespace ao::audio::backend
     };
 
     std::expected<NegotiatedMode, BackendOpenFailure> negotiateHwParams(::snd_pcm_t* pcm,
-                                                                        SignalFormat const& sourceFormat);
+                                                                        SignalFormat const& sourceFormat,
+                                                                        std::string_view address);
     Result<> configureSwParams(::snd_pcm_t* pcm, ::snd_pcm_uframes_t periodSize);
 
     bool tryWaitForFrames(::snd_pcm_uframes_t bufferSize,
@@ -519,11 +548,6 @@ namespace ao::audio::backend
     return mixerState;
   }
 
-  void AlsaExclusiveBackend::Impl::publishGraphState() const
-  {
-    std::ignore = observeAndPublishMixerState();
-  }
-
   void AlsaExclusiveBackend::Impl::publishGraphState(detail::AlsaMixerStateSnapshot const& mixerState) const
   {
     auto optMode = std::optional<OpenedPcmMode>{};
@@ -533,7 +557,8 @@ namespace ao::audio::backend
       optMode = optOpenedMode;
     }
 
-    graphPublisher.publish({.routeAnchor = deviceName,
+    graphPublisher.publish({.routeAnchor = deviceId.raw(),
+                            .displayName = openedDisplayName,
                             .optMode = optMode,
                             .volume = mixerState.volume,
                             .muted = mixerState.effectiveMuted,
@@ -547,7 +572,8 @@ namespace ao::audio::backend
     renderTarget = nullptr;
     optOpenedMode.reset();
     channelMap = detail::AlsaChannelMap{};
-    graphPublisher.clear(deviceName);
+    openedDisplayName.clear();
+    graphPublisher.clear(deviceId.raw());
   }
 
   Result<> AlsaExclusiveBackend::Impl::setVolumeProperty(PropertyValue const& value) const
@@ -571,7 +597,9 @@ namespace ao::audio::backend
   }
 
   std::expected<AlsaExclusiveBackend::Impl::NegotiatedMode, BackendOpenFailure>
-  AlsaExclusiveBackend::Impl::negotiateHwParams(::snd_pcm_t* pcm, SignalFormat const& sourceFormat)
+  AlsaExclusiveBackend::Impl::negotiateHwParams(::snd_pcm_t* pcm,
+                                                SignalFormat const& sourceFormat,
+                                                std::string_view address)
   {
     ::snd_pcm_hw_params_t* base = nullptr;
     snd_pcm_hw_params_alloca(&base); // macro
@@ -601,7 +629,7 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected,
                            std::format("ALSA device '{}' does not support {} Hz and Aobus has no resampler",
-                                       deviceName,
+                                       address,
                                        sourceFormat.sampleRate))
                    .error(),
         .cause = detail::alsaHwConstraintFailureCause(status)}};
@@ -613,7 +641,7 @@ namespace ao::audio::backend
         .error =
           makeError(Error::Code::FormatRejected,
                     std::format("ALSA device '{}' does not support {} channels and Aobus has no channel remapper",
-                                deviceName,
+                                address,
                                 static_cast<std::uint32_t>(sourceFormat.channels)))
             .error(),
         .cause = detail::alsaHwConstraintFailureCause(status)}};
@@ -820,10 +848,23 @@ namespace ao::audio::backend
   }
 
   AlsaExclusiveBackend::AlsaExclusiveBackend(Device const& device,
-                                             ProfileId const& /*profile*/,
+                                             ProfileId const& profile,
                                              detail::AlsaGraphPublisher graphPublisher,
                                              std::unique_ptr<detail::AlsaMixerSession> mixerPtr)
-    : _implPtr{std::make_unique<Impl>(device.id.raw(), std::move(graphPublisher), std::move(mixerPtr))}
+    : AlsaExclusiveBackend{device,
+                           profile,
+                           std::move(graphPublisher),
+                           std::move(mixerPtr),
+                           [](DeviceId const& id) { return detail::resolveAlsaPlaybackDevice(id); }}
+  {
+  }
+
+  AlsaExclusiveBackend::AlsaExclusiveBackend(Device const& device,
+                                             ProfileId const& /*profile*/,
+                                             detail::AlsaGraphPublisher graphPublisher,
+                                             std::unique_ptr<detail::AlsaMixerSession> mixerPtr,
+                                             detail::AlsaPcmLookup pcmLookup)
+    : _implPtr{std::make_unique<Impl>(device.id, std::move(graphPublisher), std::move(mixerPtr), std::move(pcmLookup))}
   {
   }
 
@@ -896,16 +937,24 @@ namespace ao::audio::backend
 
     _implPtr->fatalStreamError.store(false, std::memory_order_relaxed);
 
-    ::snd_pcm_t* pcm = nullptr;
+    auto const optSelected = _implPtr->resolvePcm(_implPtr->deviceId);
 
-    auto const openStatus = ::snd_pcm_open(&pcm, _implPtr->deviceName.c_str(), SND_PCM_STREAM_PLAYBACK, 0);
+    if (!optSelected)
+    {
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::DeviceNotFound, "Selected ALSA playback endpoint is unavailable").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure}};
+    }
+
+    ::snd_pcm_t* pcm = nullptr;
+    auto const& address = optSelected->address;
+    auto const openStatus = ::snd_pcm_open(&pcm, address.c_str(), SND_PCM_STREAM_PLAYBACK, 0);
 
     if (openStatus < 0)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(
-                   detail::alsaPcmOpenErrorCode(openStatus),
-                   std::format("Failed to open ALSA device '{}': {}", _implPtr->deviceName, ::snd_strerror(openStatus)))
+        .error = makeError(detail::alsaPcmOpenErrorCode(openStatus),
+                           std::format("Failed to open ALSA device '{}': {}", address, ::snd_strerror(openStatus)))
                    .error(),
         .cause = BackendOpenFailure::Cause::OutputFailure}};
     }
@@ -915,17 +964,31 @@ namespace ao::audio::backend
     if (::snd_pcm_type(safePcmPtr.get()) != SND_PCM_TYPE_HW)
     {
       return std::unexpected{BackendOpenFailure{
-        .error =
-          makeError(Error::Code::FormatRejected,
-                    std::format("ALSA exclusive output requires a direct hardware PCM: {}", _implPtr->deviceName))
-            .error(),
+        .error = makeError(Error::Code::FormatRejected,
+                           std::format("ALSA exclusive output requires a direct hardware PCM: {}", address))
+                   .error(),
         .cause = BackendOpenFailure::Cause::OutputFailure}};
     }
 
-    auto negotiatedRes = _implPtr->negotiateHwParams(safePcmPtr.get(), sourceFormat);
+    // The card number may have been recycled during open. Check fresh identity first,
+    // then ask the live handle, before configuring hardware or attaching its mixer.
+    auto optCurrent = _implPtr->resolvePcm(_implPtr->deviceId);
+    auto const stillConnected = [&] { return readPcmAddress(safePcmPtr.get()) == address; };
+
+    if (!optCurrent || optCurrent->address != address || !stillConnected())
+    {
+      return changedEndpoint();
+    }
+
+    auto negotiatedRes = _implPtr->negotiateHwParams(safePcmPtr.get(), sourceFormat, address);
 
     if (!negotiatedRes)
     {
+      if (negotiatedRes.error().cause == BackendOpenFailure::Cause::TrackRouteIncompatible && !stillConnected())
+      {
+        return changedEndpoint();
+      }
+
       return std::unexpected{negotiatedRes.error()};
     }
 
@@ -935,6 +998,14 @@ namespace ao::audio::backend
         BackendOpenFailure{.error = res.error(), .cause = BackendOpenFailure::Cause::OutputFailure}};
     }
 
+    auto const optMixerState = _implPtr->mixerPtr->open(safePcmPtr.get(), stillConnected);
+
+    if (!optMixerState)
+    {
+      return changedEndpoint();
+    }
+
+    _implPtr->openedDisplayName = std::move(optCurrent->displayName);
     _implPtr->channelMap = std::move(negotiatedRes->channelMap);
     _implPtr->optOpenedMode = negotiatedRes->mode;
 
@@ -943,11 +1014,9 @@ namespace ao::audio::backend
 
     _implPtr->pcmPtr = std::move(safePcmPtr);
 
-    _implPtr->mixerPtr->tryInit(_implPtr->pcmPtr.get());
+    _implPtr->publishGraphState(*optMixerState);
 
-    _implPtr->publishGraphState();
-
-    target.handleRouteReady(_implPtr->deviceName);
+    target.handleRouteReady(_implPtr->deviceId.raw());
 
     return negotiatedRes->mode;
   }

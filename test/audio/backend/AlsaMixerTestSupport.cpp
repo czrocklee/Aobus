@@ -6,9 +6,11 @@
 #include "lib/audio/backend/AlsaExclusiveBackend.h"
 #include "lib/audio/backend/detail/AlsaGraphRegistry.h"
 #include "lib/audio/backend/detail/AlsaMixerSession.h"
+#include "lib/audio/backend/detail/AlsaPcmLookup.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
+#include <ao/audio/Device.h>
 #include <ao/audio/OpenedPcmMode.h>
 #include <ao/audio/Property.h>
 #include <ao/audio/SignalFormat.h>
@@ -20,12 +22,16 @@ extern "C"
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/RenderTarget.h>
 #include <ao/audio/SampleEncoding.h>
+#include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -34,6 +40,18 @@ namespace ao::audio::backend::detail::test
 {
   namespace
   {
+    std::atomic<AlsaPcmInfoScript*>& activePcmInfo()
+    {
+      static constinit std::atomic<AlsaPcmInfoScript*> script{nullptr};
+      return script;
+    }
+
+    ::snd_pcm_info_t const*& lastScriptedInfo()
+    {
+      static thread_local ::snd_pcm_info_t const* info = nullptr;
+      return info;
+    }
+
     FakeMixerElement* findElement(std::vector<FakeMixerElement>& elements, AlsaMixerElementId const& id)
     {
       auto const it = std::ranges::find(elements, id, &FakeMixerElement::id);
@@ -169,6 +187,61 @@ namespace ao::audio::backend::detail::test
     };
   } // namespace
 
+  AlsaExclusiveBackend makeBackendResolvingTo(Device const& device, std::string pcmAddress)
+  {
+    return AlsaExclusiveBackend{
+      device,
+      kProfileExclusive,
+      AlsaGraphPublisher{},
+      std::make_unique<AlsaMixerSession>(nativeAlsaMixerOpenFactory()),
+      [key = device.id,
+       endpoint = AlsaResolvedPcm{.address = std::move(pcmAddress), .displayName = device.displayName}](
+        DeviceId const& id) -> std::optional<AlsaResolvedPcm>
+      { return id == key ? std::optional{endpoint} : std::nullopt; }};
+  }
+
+  utility::ScopedRegistration scriptPcmInfo(AlsaPcmInfoScript& script)
+  {
+    auto* const previousScript = activePcmInfo().exchange(&script);
+    auto const* const previousInfo = std::exchange(lastScriptedInfo(), nullptr);
+    return utility::ScopedRegistration{[previousScript, previousInfo]
+                                       {
+                                         lastScriptedInfo() = previousInfo;
+                                         activePcmInfo().store(previousScript);
+                                       }};
+  }
+
+  std::optional<std::int32_t> readScriptedPcmInfo(::snd_pcm_t* pcm, ::snd_pcm_info_t* info)
+  {
+    auto* const script = activePcmInfo().load();
+    lastScriptedInfo() = nullptr;
+
+    if (script == nullptr || script->pcm != pcm)
+    {
+      return std::nullopt;
+    }
+
+    ++script->reads;
+    lastScriptedInfo() = info;
+    // Fill the tuple even on failure: plausible fields must not hide a bad INFO status.
+    ::snd_pcm_info_set_device(info, script->device);
+    ::snd_pcm_info_set_stream(info, script->stream);
+    return script->status;
+  }
+
+  std::optional<std::int32_t> readScriptedPcmInfoCard(::snd_pcm_info_t const* info)
+  {
+    auto const* const script = activePcmInfo().load();
+    return script != nullptr && lastScriptedInfo() == info ? std::optional<std::int32_t>{script->card} : std::nullopt;
+  }
+
+  bool trySelectTestMixer(AlsaMixerSession& session)
+  {
+    auto const optSnapshot = session.open(nullptr, [] { return true; });
+    REQUIRE(optSnapshot);
+    return optSnapshot->volumeMode == AlsaVolumeControlMode::HardwareMixer;
+  }
+
   FakeMixerOpenFactory::FakeMixerOpenFactory(std::shared_ptr<FakeMixerState> statePtr)
     : _statePtr{std::move(statePtr)}
   {
@@ -193,7 +266,7 @@ namespace ao::audio::backend::detail::test
 
   void MixerFixture::initialize()
   {
-    REQUIRE(session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(session));
   }
 
   struct AlsaControlBackend::Impl final
@@ -207,7 +280,7 @@ namespace ao::audio::backend::detail::test
     {
       auto mixerPtr = std::make_unique<AlsaMixerSession>(factory);
       mixer = mixerPtr.get();
-      std::ignore = mixer->tryInit(nullptr);
+      std::ignore = trySelectTestMixer(*mixer);
       controlsPtr = std::make_unique<::ao::audio::backend::AlsaExclusiveBackend>(
         device, kProfileExclusive, std::move(publisher), std::move(mixerPtr));
     }
@@ -229,7 +302,7 @@ namespace ao::audio::backend::detail::test
 
   BackendOpenResult AlsaControlBackend::open(SignalFormat const& sourceFormat, RenderTarget& /*target*/)
   {
-    std::ignore = _implPtr->mixer->tryInit(nullptr);
+    std::ignore = trySelectTestMixer(*_implPtr->mixer);
     return OpenedPcmMode{.clientFormat = pcmFormat(sourceFormat, SampleEncoding::Signed16Le)};
   }
 

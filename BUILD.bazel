@@ -401,6 +401,9 @@ filegroup(
         "//app/tui:cover_art_query_header_check",
         "//app/tui:query_header_check",
     ] + select({
+        "@platforms//os:linux": ["//tool/audio:alsa_outputs"],
+        "//conditions:default": [],
+    }) + select({
         "//bazel:linux_gtk_enabled": [
             "//app/linux-gtk:aobus-gtk",
             "//app/linux-gtk:query_header_check",

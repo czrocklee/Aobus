@@ -222,6 +222,7 @@ root:table {
     output_device_pending_status { "Requested output unavailable" }
     output_device_pending_named_status { "Requested output unavailable: {device}" }
     output_device_invalid_pipewire_status { "Select the PipeWire output again. The saved choice is invalid." }
+    output_device_invalid_alsa_status { "Select the ALSA output again. The saved choice is invalid." }
     output_device_routing_policy_toggle { "Let system use other outputs" }
     output_device_routing_policy_fixed { "Enable to allow another output if this device is missing at startup or disconnects. Off uses only this device." }
     output_device_routing_policy_allowed { "The system may use another output if this device is missing at startup or disconnects." }

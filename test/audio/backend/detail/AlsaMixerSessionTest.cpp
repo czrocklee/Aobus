@@ -37,10 +37,10 @@ namespace ao::audio::backend::detail::test
     auto fixture = MixerFixture{};
     fixture.addElement({.id = {.name = "PCM", .index = 0U}, .rawRange = {.min = 0L, .max = 255L}, .rawLevels = {255L}});
 
-    REQUIRE(fixture.session.tryInit(nullptr));
-    REQUIRE(fixture.session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(fixture.session));
+    REQUIRE(trySelectTestMixer(fixture.session));
     fixture.statePtr->hardwareElements.front().active = false;
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
     fixture.session.close();
 
     CHECK(fixture.statePtr->openCount == 3U);
@@ -98,7 +98,7 @@ namespace ao::audio::backend::detail::test
     fixture.addElement({.id = {.name = "Master", .index = 0U}, .active = false, .rawLevels = {44L}});
     fixture.addElement({.id = {.name = "PCM", .index = 0U}, .rawLevels = {}});
 
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
 
     CHECK(fixture.session.volumeMode() == AlsaVolumeControlMode::SoftwareGain);
     CHECK(fixture.statePtr->writeCount == 0U);
@@ -122,7 +122,7 @@ namespace ao::audio::backend::detail::test
     CHECK(fixture.statePtr->refreshCount == 5U);
 
     fixture.session.close();
-    REQUIRE(fixture.session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.stateSnapshot().volume == 1.0F);
     CHECK(fixture.statePtr->writeCount == 3U);
   }
@@ -145,7 +145,7 @@ namespace ao::audio::backend::detail::test
     CHECK(fixture.session.stateSnapshot().volume == 1.0F);
 
     fixture.session.close();
-    REQUIRE(fixture.session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.stateSnapshot().volume == 1.0F);
     CHECK(fixture.statePtr->writeCount == 3U);
   }
@@ -387,7 +387,7 @@ namespace ao::audio::backend::detail::test
     fixture.session.close();
     fixture.statePtr->writeSucceeds = true;
 
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.volumeMode() == AlsaVolumeControlMode::SoftwareGain);
     CHECK(fixture.session.stateSnapshot().volume == 0.3F);
     CHECK(fixture.session.renderGain() == 0.3F);
@@ -410,7 +410,7 @@ namespace ao::audio::backend::detail::test
     fixture.statePtr->writeSucceeds = true;
     fixture.session.close();
 
-    REQUIRE(fixture.session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.volumeMode() == AlsaVolumeControlMode::HardwareMixer);
     REQUIRE(fixture.session.setVolume(0.4F));
     CHECK(fixture.session.stateSnapshot().volume == 0.4F);
@@ -421,7 +421,7 @@ namespace ao::audio::backend::detail::test
 
     // A successful write must not discard another element's earlier failure.
     fixture.session.close();
-    REQUIRE(fixture.session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.stateSnapshot().volume == 0.4F);
     REQUIRE(fixture.session.setVolume(0.6F));
 
@@ -437,14 +437,14 @@ namespace ao::audio::backend::detail::test
     auto factory = FakeMixerOpenFactory{statePtr};
     {
       auto firstSession = AlsaMixerSession{factory};
-      REQUIRE(firstSession.tryInit(nullptr));
+      REQUIRE(trySelectTestMixer(firstSession));
       statePtr->writeSucceeds = false;
       REQUIRE_FALSE(firstSession.setVolume(0.25F));
     }
     statePtr->writeSucceeds = true;
     auto secondSession = AlsaMixerSession{factory};
 
-    REQUIRE(secondSession.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(secondSession));
     REQUIRE(secondSession.setVolume(0.4F));
 
     CHECK(statePtr->hardwareElements.front().rawLevels == std::vector<long>{40L});
@@ -472,7 +472,7 @@ namespace ao::audio::backend::detail::test
     fixture.statePtr->hardwareElements.front().readable = true;
     fixture.session.close();
 
-    REQUIRE(fixture.session.tryInit(nullptr));
+    REQUIRE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.volumeMode() == AlsaVolumeControlMode::HardwareMixer);
     CHECK(fixture.statePtr->writeCount == 0U);
     REQUIRE(fixture.session.setVolume(0.6F));
@@ -604,7 +604,7 @@ namespace ao::audio::backend::detail::test
   {
     auto fixture = MixerFixture{};
     fixture.statePtr->openSucceeds = false;
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
     REQUIRE(fixture.session.setVolume(0.4F));
 
     auto const nanRes = fixture.session.setVolume(std::numeric_limits<float>::quiet_NaN());
@@ -636,7 +636,7 @@ namespace ao::audio::backend::detail::test
     {
     }
 
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
     CHECK(fixture.session.renderGain() == 0.25F);
     CHECK(fixture.session.setMuted(true).applicationMuted);
     REQUIRE(fixture.session.setVolume(0.75F));
@@ -684,7 +684,7 @@ namespace ao::audio::backend::detail::test
       fixture.statePtr->hardwareElements.front().readable = false;
     }
 
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
 
     CHECK(fixture.session.volumeMode() == AlsaVolumeControlMode::SoftwareGain);
     CHECK(fixture.session.stateSnapshot().volume == 1.0F);
@@ -771,7 +771,7 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaMixerSession - concurrent mute and volume changes never expose a muted-only gain", "[concurrency]")
   {
     auto fixture = MixerFixture{};
-    CHECK_FALSE(fixture.session.tryInit(nullptr));
+    CHECK_FALSE(trySelectTestMixer(fixture.session));
     REQUIRE(fixture.session.setVolume(0.25F));
     auto readerStarted = std::latch{1};
     auto optUnexpectedGain = std::optional<float>{};

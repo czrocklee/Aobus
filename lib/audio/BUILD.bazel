@@ -20,7 +20,6 @@ LINUX_BACKEND_HEADERS = [
     "backend/PipeWireMonitor.h",
     "backend/PipeWireProvider.h",
     "backend/detail/AlsaChannelMap.h",
-    "backend/detail/AlsaDeviceDiscovery.h",
     "backend/detail/AlsaGraphRegistry.h",
     "backend/detail/AlsaMixerSession.h",
     "backend/detail/AlsaModeSelector.h",
@@ -36,13 +35,42 @@ LINUX_BACKEND_HEADERS = [
     "backend/detail/PipeWireTargetLookup.h",
 ]
 
+ALSA_DISCOVERY_HEADERS = [
+    "backend/detail/AlsaDeviceDiscovery.h",
+    "backend/detail/AlsaNativeMonitor.h",
+    "backend/detail/AlsaPcmLookup.h",
+]
+
 PRIVATE_HEADERS = glob(
     ["**/*.h"],
-    exclude = LINUX_BACKEND_HEADERS,
+    exclude = LINUX_BACKEND_HEADERS + ALSA_DISCOVERY_HEADERS,
 ) + select({
     "@platforms//os:linux": LINUX_BACKEND_HEADERS,
     "//conditions:default": [],
 })
+
+# Share the native scan and monitor setup without linking the audio pipeline.
+cc_library(
+    name = "alsa_discovery",
+    srcs = [
+        "backend/detail/AlsaDeviceDiscovery.cpp",
+        "backend/detail/AlsaNativeMonitor.cpp",
+    ],
+    hdrs = ALSA_DISCOVERY_HEADERS,
+    copts = ["-iquotelib/audio"],
+    implementation_deps = [
+        "//lib/utility",
+        "@aobus_native_deps//:alsa",
+        "@aobus_native_deps//:udev",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    visibility = ["//tool/audio:__pkg__"],
+    deps = [
+        "//include:audio_headers",
+        "@aobus_native_deps//:boost",
+    ],
+)
 
 # Audio pipeline, DSP, and device backend sources, including every native backend
 # for the selected host. NullBackend is an additional sink, not a replacement
@@ -98,7 +126,6 @@ cc_library(
             "backend/PipeWireMonitor.cpp",
             "backend/PipeWireProvider.cpp",
             "backend/detail/AlsaChannelMap.cpp",
-            "backend/detail/AlsaDeviceDiscovery.cpp",
             "backend/detail/AlsaGraphRegistry.cpp",
             "backend/detail/AlsaMixerSession.cpp",
             "backend/detail/AlsaModeSelector.cpp",
@@ -153,6 +180,7 @@ cc_library(
         "@aobus_native_deps//:opus",
     ] + select({
         "@platforms//os:linux": [
+            ":alsa_discovery",
             "@aobus_native_deps//:alsa",
             "@aobus_native_deps//:pipewire",
             "@aobus_native_deps//:udev",
@@ -185,7 +213,7 @@ cc_library(
     ],
 )
 
-# Only tests may include lib/audio/... private contracts. Header globs remain
+# Test access to lib/audio/... private contracts. Header globs remain
 # package-local, preserve relative includes, and do not expose a workspace root.
 cc_library(
     name = "test_headers",
@@ -203,6 +231,7 @@ cc_library(
         "@aobus_native_deps//:boost",
     ] + select({
         "@platforms//os:linux": [
+            ":alsa_discovery",
             "@aobus_native_deps//:alsa",
             "@aobus_native_deps//:pipewire",
         ],

@@ -15,9 +15,9 @@
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/playback/output/PlaybackOutputText.h>
 
-#include <format>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,6 +30,22 @@ namespace ao::uimodel
       return output.optPendingOutputSelection ? *output.optPendingOutputSelection : output.selectedDevice;
     }
 
+    bool isLegacyAlsaDeviceId(std::string_view id) noexcept
+    {
+      constexpr auto kPrefix = std::string_view{"hw:"};
+
+      if (!id.starts_with(kPrefix))
+      {
+        return false;
+      }
+
+      id.remove_prefix(kPrefix.size());
+      auto const comma = id.find(',');
+      auto const isIndex = [](std::string_view const index)
+      { return !index.empty() && index.find_first_not_of("0123456789") == std::string_view::npos; };
+      return comma != std::string_view::npos && isIndex(id.substr(0, comma)) && isIndex(id.substr(comma + 1));
+    }
+
     std::string pendingOutputDeviceStatus(i18n::MessageCatalog const& catalog,
                                           rt::OutputState const& output,
                                           audio::OutputDeviceSelection const& pending)
@@ -38,6 +54,11 @@ namespace ao::uimodel
           !audio::pipeWireTargetNodeName(pending.deviceId.raw()))
       {
         return std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceInvalidPipeWireStatus)};
+      }
+
+      if (pending.backendId == audio::kBackendAlsa && isLegacyAlsaDeviceId(pending.deviceId.raw()))
+      {
+        return std::string{i18n::requiredText(catalog, i18n::MessageId::OutputDeviceInvalidAlsaStatus)};
       }
 
       auto name = outputDeviceName(catalog, output, pending).value_or(std::string{});
@@ -90,8 +111,13 @@ namespace ao::uimodel
         return;
       }
 
-      auto const& deviceName = hasName ? *optName : selected.deviceId.raw();
-      auto route = std::format("{}: {}", backend.label, deviceName);
+      auto route = backend.label;
+
+      if (hasName || selected.backendId != audio::kBackendAlsa)
+      {
+        route += ": ";
+        route += hasName ? *optName : selected.deviceId.raw();
+      }
 
       if (selected.profileId == audio::kProfileExclusive)
       {

@@ -112,9 +112,15 @@ Use these shipped shortcuts:
 
 Press `c` to return to the playing track in the List where playback started, or **All Tracks** if it no longer belongs to that List. If reveal changes views, run `:back` once to return with your filter intact.
 
-On Linux, press `o` to choose a named PipeWire device. When you reopen **Output Devices**, the picker highlights the current device if it is listed. If your requested device is unavailable and awaiting discovery, no row is highlighted, so pressing Enter alone does nothing.
+On Linux, press `o` to choose a named PipeWire device.
 
 By default Aobus won't play on another output if your named device is missing. To allow rerouting, navigate to **Let system use other outputs** and press Enter, or click the checkbox. See [what happens if a PipeWire device disappears](play-music.md#choose-what-happens-if-a-pipewire-device-disappears) before enabling it in **Exclusive Mode**.
+
+On Linux, if Aobus asks you to choose the ALSA output again, open **Output Devices** with `o` or `:output`, move to the intended ALSA device, and press Enter. Reconnecting does not restore an old numeric choice.
+
+If the intended output is missing and it is a USB device, try reconnecting it to the original port. A device can appear in `aplay -l` but still be absent from Aobus if its playback endpoint cannot be identified unambiguously. See [ALSA endpoint identity](../system/playback/audio-execution.md#alsa-endpoint-identity-and-channel-admission) for what Aobus can distinguish.
+
+When you reopen **Output Devices**, the picker highlights the configured device if it is listed. If a request is awaiting discovery, no row is focused and Enter does nothing. If a previously configured ALSA output is no longer listed, the picker may focus a different output instead. Aobus does not switch to it on its own; check the focused row before pressing Enter.
 
 Detail stays beside the track table while you browse. Escape closes temporary overlays but does not hide Detail.
 Credits show complete names, kinds, and optional roles. With Detail focused, Ctrl+K opens all Credits for the current selection: every marked track, or the focused track when none is marked. `1` through `9` open one of the first nine kinds, Conductor through Engineer, for the same tracks; edit Mixer, DJ-mixer, and Remixer with Ctrl+K.

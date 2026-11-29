@@ -11,16 +11,20 @@
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/Property.h>
 #include <ao/audio/SignalFormat.h>
+#include <ao/utility/ScopedRegistration.h>
 
 extern "C"
 {
 #include <alsa/asoundlib.h>
 }
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ao::audio
@@ -29,8 +33,35 @@ namespace ao::audio
   class RenderTarget;
 }
 
+namespace ao::audio::backend
+{
+  class AlsaExclusiveBackend;
+}
+
 namespace ao::audio::backend::detail::test
 {
+  // Bypass discovery without bypassing native PCM open or the raw-type guard.
+  AlsaExclusiveBackend makeBackendResolvingTo(Device const& device, std::string pcmAddress);
+
+  struct AlsaPcmInfoScript final
+  {
+    ::snd_pcm_t* pcm = nullptr;
+    std::int32_t status = 0;
+    std::int32_t card = -1;
+    std::uint32_t device = 0;
+    ::snd_pcm_stream_t stream = SND_PCM_STREAM_PLAYBACK;
+    std::atomic<std::uint32_t> reads{0};
+  };
+
+  // Dispatch for the executable's INFO wraps, only for the scoped handle and its INFO object.
+  // Join the PCM worker before changing the script or retiring the registration.
+  utility::ScopedRegistration scriptPcmInfo(AlsaPcmInfoScript& script);
+  std::optional<std::int32_t> readScriptedPcmInfo(::snd_pcm_t* pcm, ::snd_pcm_info_t* info);
+  std::optional<std::int32_t> readScriptedPcmInfoCard(::snd_pcm_info_t const* info);
+
+  // Admit a fake PCM unconditionally and report whether hardware controls were selected.
+  bool trySelectTestMixer(AlsaMixerSession& session);
+
   struct FakeMixerElement final
   {
     AlsaMixerElementId id;

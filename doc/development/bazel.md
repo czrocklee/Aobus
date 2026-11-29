@@ -2015,9 +2015,10 @@ The [root BUILD](../../BUILD.bazel) declares the completion roots other
 tools select. `//:check_tests` groups the portable default aggregate with the
 Linux GTK test, the native backend suite and the lint fixtures;
 `//:check_native_tests` is the native backend filegroup. `//:check_products` groups the CLI/TUI entrypoints, the enabled host
-product (GTK, AppKit or WinUI), the GUI probes and the performance benchmarks
-as build inputs. The filegroup does not run them; the test graph separately
-launches applicable native process probes. `//:check_runs` names the two
+product (GTK, AppKit or WinUI), the GUI probes, the performance benchmarks,
+and on Linux the [ALSA discovery diagnostic](test/test-suite.md#diagnose-alsa-output-discovery-on-linux)
+(`//tool/audio:alsa_outputs`) as build inputs. The filegroup does not run them;
+the test graph separately launches applicable native process probes. `//:check_runs` names the two
 unattended WinUI console probes; `//:check_cpp_tests` is the configured C++
 test owner set used by the native policy and lint graph tests.
 `//:native_policy_inputs` is the non-test producer that folds the native action

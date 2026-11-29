@@ -8,21 +8,28 @@
 #include "test/TestFixtureSupport.h"
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ApplicationPlaybackTestSupport.h"
+#include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
+#include <ao/uimodel/playback/output/OutputSelection.h>
 #include <ao/uimodel/playback/output/PlaybackOutputText.h>
+#include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,6 +37,68 @@ namespace ao::uimodel::test
 {
   using namespace ao::rt::test;
   using namespace ao::rt;
+
+  namespace
+  {
+    constexpr auto kAlsaDacId = "alsa:port:v1:47359d0aaf33dd9ba04fd82851402024382521124e14b484eddf41d9ff1e0b28";
+
+    audio::Device alsaDac()
+    {
+      return {.id = audio::DeviceId{kAlsaDacId},
+              .displayName = "USB DAC",
+              .description = "hw:4,0",
+              .backendId = audio::kBackendAlsa};
+    }
+
+    audio::Device alsaOnboard()
+    {
+      return {.id = audio::DeviceId{"alsa:port:v1:6526fdc23dd7845d319a78ee9969e4fca64c48b295da0331094f0a9b85af3571"},
+              .displayName = "Onboard Audio",
+              .description = "hw:2,0",
+              .backendId = audio::kBackendAlsa};
+    }
+
+    struct ChangingAlsaCatalog final : audio::BackendProvider
+    {
+      Status catalog{.descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
+                     .devices = {alsaDac()}};
+      OnDevicesChangedCallback onDevicesChanged;
+      std::unique_ptr<audio::BackendProvider> readyProviderPtr = makeReadyAudioProvider();
+
+      void shutdown() noexcept override
+      {
+        onDevicesChanged = {};
+        catalog.devices.clear();
+      }
+
+      Status status() const override { return catalog; }
+
+      utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
+      {
+        onDevicesChanged = std::move(callback);
+        onDevicesChanged(catalog.devices);
+        return {};
+      }
+
+      std::unique_ptr<audio::Backend> createBackend(audio::Device const& device,
+                                                    audio::ProfileId const& profile) override
+      {
+        return readyProviderPtr->createBackend(device, profile);
+      }
+
+      utility::ScopedRegistration subscribeGraph(std::string_view /*routeAnchor*/,
+                                                 OnGraphChangedCallback /*callback*/) override
+      {
+        return {};
+      }
+
+      void replaceDevices(std::vector<audio::Device> devices)
+      {
+        catalog.devices = std::move(devices);
+        onDevicesChanged(catalog.devices);
+      }
+    };
+  } // namespace
 
   TEST_CASE("OutputDeviceViewModel - state generation")
   {
@@ -99,6 +168,68 @@ namespace ao::uimodel::test
     CHECK_FALSE(viewModel.tryToggleOutputRoutingPolicy(request));
     CHECK(fixture.playback.snapshot().transport.output.optPendingOutputSelection == request);
     CHECK(recorded.empty());
+  }
+
+  TEST_CASE("OutputDeviceViewModel - a legacy ALSA preference stays pending and records only an explicit replacement")
+  {
+    auto fixture = ApplicationPlaybackFixture{};
+    auto defaultStatus = makePipeWireOutputStatus();
+    defaultStatus.devices.front().id = {};
+    defaultStatus.devices.front().displayName = "System Default";
+    addReadyAudioProvider(fixture.playbackTransport, std::move(defaultStatus));
+    auto const fallback = fixture.playback.snapshot().transport.output.selectedDevice;
+    REQUIRE(fallback.backendId == audio::kBackendPipeWire);
+    REQUIRE(fallback.deviceId.empty());
+    auto const legacy = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendAlsa,
+      .deviceId = audio::DeviceId{"hw:2,0"},
+      .profileId = audio::kProfileExclusive,
+    };
+    auto const dacId = audio::DeviceId{kAlsaDacId};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto log = ao::test::RenderLog<OutputDeviceViewState>{};
+    auto recorded = std::vector<audio::OutputDeviceSelection>{};
+    auto viewModel = OutputDeviceViewModel{
+      fixture.playback,
+      catalog,
+      [&log](auto const& view) { log.render(view); },
+      OutputDeviceIntent::recordedBy([&recorded](auto const& selection) { recorded.push_back(selection); }),
+    };
+
+    auto const optRestore =
+      resolveOutputDeviceSelectionToRestore(legacy, fallback, fixture.playback.snapshot().transport.output);
+    REQUIRE(optRestore == legacy);
+    fixture.commands().setOutputDevice(*optRestore);
+    addReadyAudioProvider(
+      fixture.playbackTransport,
+      {.descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
+       .devices = {alsaOnboard(), alsaDac()}});
+
+    auto const& transport = fixture.playback.snapshot().transport;
+    CHECK(transport.output.optPendingOutputSelection == legacy);
+    CHECK_FALSE(transport.ready);
+    CHECK(recorded.empty());
+    REQUIRE_FALSE(log.empty());
+    auto const& pending = log.last();
+    CHECK(pending.outputDeviceStatus == i18n::requiredText(catalog, i18n::MessageId::OutputDeviceInvalidAlsaStatus));
+    CHECK_FALSE(pending.hasActiveOutputDevice);
+    REQUIRE_FALSE(pending.rows.empty());
+    CHECK(pending.rows.front().kind == OutputDeviceRow::Kind::Status);
+    CHECK(pending.rows.front().title == pending.outputDeviceStatus);
+    CHECK_FALSE(std::ranges::any_of(pending.rows, &OutputDeviceRow::isActive));
+    auto const dacRow = std::ranges::find(pending.rows, dacId, &OutputDeviceRow::deviceId);
+    REQUIRE(dacRow != pending.rows.end());
+    REQUIRE(dacRow->kind == OutputDeviceRow::Kind::DeviceProfile);
+
+    viewModel.selectOutputDevice(dacRow->backendId, dacRow->deviceId, dacRow->profileId);
+
+    REQUIRE(recorded.size() == 1);
+    CHECK(recorded.front() == audio::OutputDeviceSelection{.backendId = audio::kBackendAlsa,
+                                                           .deviceId = dacId,
+                                                           .profileId = audio::kProfileExclusive});
+    auto const profile = audioProfilePresentation(catalog, audio::kProfileExclusive);
+    CHECK(log.last().hasActiveOutputDevice);
+    CHECK(log.last().outputDeviceStatus == "ALSA: USB DAC (" + profile.label + ")");
   }
 
   TEST_CASE("OutputDeviceViewModel - a qualified numeric PipeWire name can wait for discovery")
@@ -305,7 +436,7 @@ namespace ao::uimodel::test
     viewModel.refresh();
     REQUIRE(log.last().rows.size() == 4);
     REQUIRE(log.last().rows[2].isActive);
-    auto const dacId = audio::DeviceId{std::string(160, 'x')};
+    auto const dacId = audio::DeviceId{kAlsaDacId};
 
     viewModel.selectOutputDevice(audio::kBackendAlsa, dacId, audio::kProfileExclusive);
 
@@ -343,9 +474,7 @@ namespace ao::uimodel::test
     {
       auto status = makePipeWireOutputStatus();
       status.descriptor.id = audio::kBackendAlsa;
-      status.devices.front().backendId = audio::kBackendAlsa;
-      status.devices.front().id = dacId;
-      status.devices.front().displayName = "USB DAC";
+      status.devices.front() = alsaDac();
       addReadyAudioProvider(fixture.playbackTransport, std::move(status));
 
       auto const& view = log.last();
@@ -358,6 +487,41 @@ namespace ao::uimodel::test
       CHECK(view.outputBackendSummary == "ALSA");
       CHECK(view.outputDeviceStatus == "ALSA: USB DAC (Exclusive Mode)");
     }
+  }
+
+  TEST_CASE("OutputDeviceViewModel - an unlisted configured ALSA output hides its persistent ID")
+  {
+    auto fixture = ApplicationPlaybackFixture{};
+    auto catalogProviderPtr = std::make_unique<ChangingAlsaCatalog>();
+    auto& catalogProvider = *catalogProviderPtr;
+    fixture.playbackBootstrap.addProvider(std::move(catalogProviderPtr));
+    auto const selection = fixture.playback.snapshot().transport.output.selectedDevice;
+    REQUIRE(selection.deviceId == audio::DeviceId{kAlsaDacId});
+    REQUIRE(fixture.playback.snapshot().transport.ready);
+
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto log = ao::test::RenderLog<OutputDeviceViewState>{};
+    auto viewModel = OutputDeviceViewModel{
+      fixture.playback, catalog, [&log](auto const& view) { log.render(view); }, OutputDeviceIntent::discarded()};
+    viewModel.refresh();
+    auto const profile = audioProfilePresentation(catalog, audio::kProfileExclusive);
+    REQUIRE(log.last().outputDeviceStatus == "ALSA: USB DAC (" + profile.label + ")");
+
+    auto const alternate = alsaOnboard();
+    catalogProvider.replaceDevices({alternate});
+
+    auto const& transport = fixture.playback.snapshot().transport;
+    CHECK(transport.ready);
+    CHECK(transport.output.selectedDevice == selection);
+    CHECK_FALSE(transport.output.optPendingOutputSelection);
+    auto const& view = log.last();
+    CHECK(view.hasActiveOutputDevice);
+    CHECK(view.outputDeviceStatus == "ALSA (" + profile.label + ")");
+    CHECK_FALSE(std::ranges::contains(view.rows, selection.deviceId, &OutputDeviceRow::deviceId));
+    auto const alternateRow = std::ranges::find(view.rows, alternate.id, &OutputDeviceRow::deviceId);
+    REQUIRE(alternateRow != view.rows.end());
+    REQUIRE(alternateRow->kind == OutputDeviceRow::Kind::DeviceProfile);
+    CHECK_FALSE(alternateRow->isActive);
   }
 
   TEST_CASE("OutputDeviceViewModel - refresh with fake provider")

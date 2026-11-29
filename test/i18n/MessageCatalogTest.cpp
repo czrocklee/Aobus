@@ -105,6 +105,7 @@ namespace ao::i18n::test
     auto const fixedMessages = std::array{MessageId::OutputDevicePendingSummary,
                                           MessageId::OutputDevicePendingStatus,
                                           MessageId::OutputDeviceInvalidPipeWireStatus,
+                                          MessageId::OutputDeviceInvalidAlsaStatus,
                                           MessageId::OutputDeviceRoutingPolicyToggle,
                                           MessageId::OutputDeviceRoutingPolicyFixed,
                                           MessageId::OutputDeviceRoutingPolicyAllowed,

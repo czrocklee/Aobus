@@ -34,6 +34,7 @@
 #include <memory>
 #include <optional>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace ao::rt::test
@@ -370,6 +371,58 @@ namespace ao::rt::test
     CHECK(fixture.playbackTransport.state().transport == audio::Transport::Playing);
     CHECK(fixture.playbackTransport.state().output.selectedDevice.deviceId.empty());
     fakeit::Verify(Method(fixture.spyBackendPtr->mock(), start)).AtLeastOnce();
+  }
+
+  TEST_CASE("PlaybackTransport - a fixed ALSA output waits for its exact catalog entry")
+  {
+    auto creations = std::vector<std::pair<audio::Device, audio::ProfileId>>{};
+    auto fixture = PlaybackTransportFixture<InlineExecutor>{};
+    auto& transport = fixture.playbackTransport;
+    fixture.status.descriptor.id = audio::kBackendAlsa;
+    fixture.status.descriptor.supportedProfiles = {{.id = audio::kProfileExclusive}};
+    fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
+    fakeit::When(Method(fixture.spyBackendPtr->mock(), backendId)).AlwaysReturn(audio::kBackendAlsa);
+    fakeit::When(Method(fixture.spyBackendPtr->mock(), profileId)).AlwaysReturn(audio::kProfileExclusive);
+    // Player passes references to local selection data; copy both arguments during the call.
+    fakeit::When(Method(fixture.mockProvider, createBackend))
+      .AlwaysDo(
+        [&creations, &fixture](audio::Device const& device, audio::ProfileId const& profile)
+        {
+          creations.emplace_back(device, profile);
+          return fixture.spyBackendPtr->makeProxy();
+        });
+
+    auto const preferred = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendAlsa,
+      .deviceId = audio::DeviceId{"alsa:port:v1:47359d0aaf33dd9ba04fd82851402024382521124e14b484eddf41d9ff1e0b28"},
+      .profileId = audio::kProfileExclusive,
+    };
+    auto const onboard = audio::Device{
+      .id = audio::DeviceId{"alsa:port:v1:6526fdc23dd7845d319a78ee9969e4fca64c48b295da0331094f0a9b85af3571"},
+      .displayName = "Onboard Audio",
+      .isDefault = false,
+      .backendId = audio::kBackendAlsa};
+    auto const dac = audio::Device{
+      .id = preferred.deviceId, .displayName = "USB DAC", .isDefault = false, .backendId = audio::kBackendAlsa};
+
+    transport.setOutputDevice(preferred);
+    // A missing or ambiguous identity has no entry in the provider catalog.
+    fixture.onDevicesChangedCb({onboard});
+
+    CHECK(transport.state().output.optPendingOutputSelection == preferred);
+    CHECK(transport.state().output.selectedDevice.backendId == audio::kBackendNone);
+    CHECK_FALSE(transport.state().ready);
+    CHECK(creations.empty());
+
+    fixture.onDevicesChangedCb({onboard, dac});
+
+    CHECK(transport.state().output.selectedDevice == preferred);
+    CHECK_FALSE(transport.state().output.optPendingOutputSelection);
+    CHECK(transport.state().ready);
+    REQUIRE(creations.size() == 1);
+    auto const& [device, profile] = creations.front();
+    CHECK(device == dac);
+    CHECK(profile == audio::kProfileExclusive);
   }
 
   TEST_CASE("PlaybackTransport - a held output preserves the track and position for explicit resume")

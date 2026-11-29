@@ -121,6 +121,32 @@ On macOS, Core Audio coverage requires a logged-in console user even over SSH.
 The portal neither creates a login nor changes power policy; CI checks that
 prerequisite. Native macOS does not claim exact Homebrew Python patch parity.
 
+## Diagnose ALSA output discovery on Linux
+
+From a checkout prepared for [native Bazel](../bazel.md#direct-bazel-without-the-portal), run:
+
+```bash
+bazel run //tool/audio:alsa_outputs
+```
+
+This metadata-only diagnostic prints current numeric ALSA locations and their admitted persistent ids or reasons for omission. If no address is visible, the diagnostic cannot distinguish an absent device from one it cannot access. It does not open a physical PCM or mixer or change settings. A listed id does not prove playback will open or produce sound. See [ALSA endpoint identity](../../system/playback/audio-execution.md#alsa-endpoint-identity-and-channel-admission) for the admission rules.
+
+The command also attempts to set up its own udev sound monitor and reports success or the failing setup stage. It does not test event delivery or inspect the running application’s monitor.
+
+The separate [manual ALSA channel-observation test](../../../test/audio/backend/AlsaChannelObservationTest.cpp) opens and configures a physical PCM but does not start playback. Run it only on a device you are authorized to use. Confirm independently that the intended endpoint is idle, supports exact 48 kHz stereo with interleaved MMAP access and a lossless PCM format with at least 16 significant bits, and reports unflagged FL/FR in that order. Match the endpoint to the diagnostic’s output and copy its admitted persistent id, not the numeric address or the first id in the list. The diagnostic does not verify these hardware prerequisites.
+
+Replace `alsa:port:v1:…` below with that verified id. Exporting it makes it available to Bazel, but the export alone does not pass it to the test. The bare `--test_env` option forwards the exported value through the native test wrapper. Run on the Linux host with access to the endpoint, and let Bazel start the private audio fixtures.
+
+```bash
+export AOBUS_TEST_ALSA_DEVICE_ID='alsa:port:v1:…'
+bazel test //test:backend_test \
+  --test_filter='AlsaExclusiveBackend - native stereo observations admit matching roles and refuse conflicting roles' \
+  --test_env=AOBUS_TEST_ALSA_DEVICE_ID \
+  --test_output=all
+```
+
+The `external` test target executes afresh even when the filter and id are unchanged; build outputs may still be cached. Check the Catch2 output for passing assertions from this exact case, not just Bazel's target result. A missing or empty id skips the case and does not count as a hardware pass.
+
 ## Tooling and lint fixtures
 
 [The tooling BUILD](../../../test/script/BUILD.bazel) declares one `py_test`

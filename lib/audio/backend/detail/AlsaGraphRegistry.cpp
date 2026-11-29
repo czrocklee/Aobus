@@ -72,7 +72,7 @@ namespace ao::audio::backend::detail
       auto sink =
         flow::Node{.id = "alsa-sink",
                    .type = flow::NodeType::Sink,
-                   .name = state.routeAnchor,
+                   .name = state.displayName.empty() ? "ALSA" : state.displayName,
                    .optFormat = optSinkFormat,
                    .objectPath = state.routeAnchor,
                    .channelDelivery = state.optMode ? state.optMode->channelDelivery : ChannelDeliveryEvidence{}};

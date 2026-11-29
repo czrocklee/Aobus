@@ -508,6 +508,8 @@ A backend may admit transport without proving every speaker relationship; the re
 Requests, accepted native configuration, and current observations have the distinct authority defined by each backend below; none manufactures source identity from a zero mask.
 Private native slot permutations do not change canonical PCM identity.
 
+#### ALSA endpoint identity and channel admission
+
 ALSA exposes only direct `hw:C,D` playback endpoints, maps
 `Signed24PackedLe`, `Signed24In32Le`, and `Signed32Le` to distinct native
 formats, and verifies the applied hardware mode before returning. A plugin PCM
@@ -515,6 +517,26 @@ such as `plughw` is not an exclusive/raw endpoint because it may silently
 convert sample rate or encoding, so the exclusive backend rejects it.
 When the inspected signal has no lossless PCM candidate at all, ALSA returns
 `NotSupported` before opening the native PCM handle.
+
+A fixed ALSA selection and its graph use a persistent endpoint id. Discovery combines the topology reported by Linux and the hardware model with the driver’s playback PCM id and its card-local device number. Neither the display name nor `hw:C,D` establishes identity. USB identity includes the interface when the driver binds the card to one, and any reported serial. A change in card number alone preserves the id; moving a DAC to a port that yields a different topology requires reselection.
+
+The id distinguishes only what the reported evidence distinguishes. It does not prove which physical unit, connector, or downstream output carries the sound. For example, a same-model replacement on the same port without a distinct serial number may have the same id. If discovery derives the same id for multiple endpoints in one scan, none of them is listed or resolved. If a later scan finds a unique match, that endpoint can satisfy the saved selection even if it is a different physical unit or connector. This is an exact id match, not a fallback to a numeric slot.
+
+For both direct PCI or PCIe sound cards and PCI USB host controllers, discovery derives `pci-<slot>` from the live PCI hierarchy and rejects a conflicting reported path. A PCI root nested under another bus cannot use this rule, even when no `ID_PATH` is reported: dropping the enclosing bus could identify a different endpoint.
+
+For USB, the udev path must match the live port chain and the path of the root hub’s host controller. A non-PCI host controller must report its own `ID_PATH`. For interface-bound cards the path must also match the interface; no interface is inferred for a card attached to the USB device itself.
+
+For generic platform audio, the card's direct parent must be a platform device with an `of:` (device tree) or `acpi:` modalias. The udev path must exactly match `platform-<parent sysname>` using the live parent's sysname, and the parent's own `ID_PATH`, if present, must agree. Discovery rejects an unsupported enclosing bus rather than dropping it from the path. A platform sound card with only a `platform:` modalias does not inherit the identity of a PCI ancestor, even if udev reports a path.
+
+A PCM listed by ALSA tools such as `aplay -l` need not appear in the Aobus chooser: discovery omits endpoints with unsupported topology or missing, conflicting, or duplicate identity evidence rather than offering a numeric fallback.
+
+After the initial catalog scan, the ALSA provider rescans once after enabling the udev sound monitor. Asio waits for the monitor fd to become readable; libudev reads the event, and the provider refreshes the catalog. Shutdown interrupts the wait without waiting for a sound event.
+A reported receive-buffer overflow triggers a catalog rescan without disabling the monitor.
+If the monitor cannot start, or waiting for or receiving an event fails permanently, the provider switches to metadata-only scans until shutdown.
+It scans immediately on entering this mode, then uses an interruptible two-second wait between scans and publishes only changed catalogs.
+Silent loss of udev events does not trigger periodic scans.
+
+Each open resolves the id to a current numeric address. Before setting hardware parameters, the backend checks that fresh discovery still resolves to that address and the open hardware handle reports it. It checks the handle again after mixer setup, before publishing the route. A mismatch or lost PCM is an output failure, not a reason to skip the track or try another device. Seeking on a retained handle does not resolve the route again.
 
 After opening the handle, ALSA fixes access, the exact sample rate, and the channel count, then reads the remaining format mask and the significant-bit count each admissible format resolves.
 That snapshot lives only inside the open that produced it; it is not a device capability record and is never consulted to predict a later open.
@@ -858,10 +880,11 @@ The caller must defer teardown with a non-waiting handoff if an observer already
 ### ALSA mixer controls
 
 ALSA mixer initialization, repeated initialization, candidate rejection, and close never write shared volume or switch controls.
+Before loading the mixer, the backend verifies that the attached controls are hardware controls on the open PCM's card; a matching `hw:C` name is not enough. It discards the mixer if the PCM disconnects during setup.
 Selection checks active playback-volume capability, valid ranges, and readable playback channels without proving writability by changing their values.
 Hardware assistance describes the selected control mechanism, not a successful speculative write test.
 A cached application volume is not replayed onto a newly selected hardware mixer during open; the backend reads the device's existing volume instead.
-When no usable mixer exists, the cached software gain is applied in software.
+If the PCM remains valid but no usable mixer exists, the backend applies the cached software gain.
 A successful hardware write does not populate that software-gain cache: if a later reopen cannot select hardware, the already-applied attenuation is not applied a second time to PCM.
 
 Hardware volume observations and explicit writes first process mixer events and resolve the selected element again by name and index.
@@ -922,7 +945,7 @@ Concurrent external callers wait for the same provider-quiescence completion; re
 
 ALSA, Core Audio, and WASAPI normally join their discovery monitors during external retirement. An initiator on the monitor thread or holding the provider's dispatch turn can return without joining an independently retained monitor. A later external caller still waits for monitor exit, registry retirement, and return of admitted provider calls. This is separate from the Core Audio backend control worker's self-detach rule.
 
-- ALSA requests the monitor's stop token and wakes the injected refresh wait. Native discovery checks shutdown around its bounded udev poll and re-enumeration.
+- ALSA requests the monitor's stop token and wakes any refresh or retry wait, including the periodic rescan after monitor failure. Native discovery checks shutdown around its bounded udev poll and re-enumeration.
 - Core Audio closes native listener admission, unregisters listeners and waits for admitted native listener callbacks, then wakes the discovery monitor.
 - WASAPI's `IMMNotificationClient` only signals the monitor; enumeration runs off the native callback stack. Shutdown requests the monitor's stop token, signals the stop event to interrupt the native event wait or coalescing delay, and unregisters the endpoint notification client.
 

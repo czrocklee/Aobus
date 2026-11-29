@@ -118,7 +118,8 @@ TEST_CASE("AlsaGraphRegistry - initial subscription receives neutral graph")
   CHECK(callCount == 1);
   REQUIRE(receivedGraph.nodes.size() == 2);
   CHECK(receivedGraph.nodes[1].id == "alsa-sink");
-  CHECK(receivedGraph.nodes[1].name == "hw:0,0");
+  CHECK(receivedGraph.nodes[1].name == "ALSA");
+  CHECK(receivedGraph.nodes[1].objectPath == "hw:0,0");
   CHECK_FALSE(receivedGraph.nodes[1].hardwareVolumeNotUnity);
   CHECK_FALSE(receivedGraph.nodes[1].softwareVolumeNotUnity);
   CHECK_FALSE(receivedGraph.nodes[1].isMuted);

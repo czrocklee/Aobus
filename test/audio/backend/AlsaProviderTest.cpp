@@ -12,15 +12,25 @@
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/ScopedRegistration.h>
 
+#include <boost/asio/error.hpp>
+#include <boost/system/error_code.hpp>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <fcntl.h>
+#include <unistd.h>
 
+#include <array>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <semaphore>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -68,6 +78,211 @@ namespace ao::audio::backend::test
     CHECK_FALSE(provider.subscribeGraph("hw:127,0", [&](flow::Graph const&) { ++graphCalls; }));
     CHECK(deviceCalls == 0U);
     CHECK(graphCalls == 0U);
+  }
+
+  TEST_CASE("AlsaProvider - refreshes on native events and recovers after monitor failure", "[concurrency]")
+  {
+    enum class FailureMode : std::uint8_t
+    {
+      SetupFailure,
+      Hangup,
+      ReceiveOverrun,
+    };
+
+    enum class Catalog : std::uint8_t
+    {
+      Initial,
+      AfterEnable,
+      AfterEvent,
+      Removed,
+      Reconnected,
+      Renumbered,
+    };
+
+    auto const failureMode = GENERATE(FailureMode::SetupFailure, FailureMode::Hangup, FailureMode::ReceiveOverrun);
+    CAPTURE(static_cast<std::uint8_t>(failureMode));
+    auto processDeadline = rt::test::ScopedTestDeadline{};
+
+    constexpr char kEventByte = 'x';
+    auto pipeFds = std::array<int, 2>{};
+    REQUIRE(::pipe2(pipeFds.data(), O_NONBLOCK | O_CLOEXEC) == 0);
+    auto readEnd = utility::ScopedRegistration{[fd = pipeFds[0]] { std::ignore = ::close(fd); }};
+    auto writeEnd = utility::ScopedRegistration{[fd = pipeFds[1]] { std::ignore = ::close(fd); }};
+
+    if (failureMode == FailureMode::ReceiveOverrun)
+    {
+      readEnd.reset(); // The write end reports an error without readable data.
+    }
+
+    auto const initial = std::vector{
+      Device{.id = DeviceId{"alsa:port:v1:6f9794c141f49f0663c3c8e24f8b279bbd726a1a34015bf8f1f14a523d0d5031"},
+             .displayName = "ALSA playback endpoint",
+             .description = "hw:127,0",
+             .backendId = kBackendAlsa}};
+    auto afterEnable = initial;
+    afterEnable.front().description = "hw:128,0";
+    auto afterEvent = initial;
+    afterEvent.front().description = "hw:126,0";
+    auto renumbered = initial;
+    renumbered.front().description = "hw:129,0";
+    auto const empty = std::vector<Device>{};
+    auto startMonitor = std::binary_semaphore{0};
+    auto nativePublished = std::counting_semaphore{0};
+    auto recoveryWaiting = std::counting_semaphore{0};
+    auto catalog = std::atomic{Catalog::Initial};
+    auto delivered = std::vector<std::vector<Device>>{};
+    auto waitResults = std::vector<bool>{};
+
+    auto hooksPtr = std::make_shared<detail::AlsaProviderMonitorHooks>();
+    hooksPtr->enumerateDevices = [&]
+    {
+      switch (catalog.load())
+      {
+        case Catalog::Initial:
+        case Catalog::Reconnected: return std::vector{initial};
+        case Catalog::AfterEnable: return std::vector{afterEnable};
+        case Catalog::AfterEvent: return std::vector{afterEvent};
+        case Catalog::Removed: return std::vector{empty};
+        case Catalog::Renumbered: return std::vector{renumbered};
+      }
+
+      return std::vector{empty};
+    };
+    using NativeSource = detail::AlsaProviderMonitorHooks::NativeSource;
+    hooksPtr->openNativeSource = [&] -> std::optional<NativeSource>
+    {
+      if (!startMonitor.try_acquire_for(kWaitTimeout))
+      {
+        return std::nullopt;
+      }
+
+      if (failureMode == FailureMode::SetupFailure)
+      {
+        catalog.store(Catalog::Removed);
+        return std::nullopt;
+      }
+
+      catalog.store(Catalog::AfterEnable);
+
+      if (failureMode == FailureMode::ReceiveOverrun)
+      {
+        return NativeSource{.fd = pipeFds[1],
+                            .receiveDevice = [&] -> boost::system::error_code
+                            {
+                              if (catalog.load() == Catalog::AfterEnable)
+                              {
+                                catalog.store(Catalog::AfterEvent);
+                                return boost::asio::error::no_buffer_space;
+                              }
+
+                              catalog.store(Catalog::Removed);
+                              return boost::system::errc::make_error_code(boost::system::errc::io_error);
+                            }};
+      }
+
+      return NativeSource{.fd = pipeFds[0],
+                          .receiveDevice = [fd = pipeFds[0], &catalog] -> boost::system::error_code
+                          {
+                            char byte = '\0';
+                            auto const count = ::read(fd, &byte, sizeof(byte));
+
+                            if (count < 0)
+                            {
+                              return {errno, boost::system::system_category()};
+                            }
+
+                            if (count == 0 || byte != kEventByte)
+                            {
+                              catalog.store(Catalog::Removed);
+                              return boost::system::errc::make_error_code(boost::system::errc::io_error);
+                            }
+
+                            catalog.store(Catalog::AfterEvent);
+                            return boost::system::error_code{};
+                          }};
+    };
+    hooksPtr->recoveryWaitDeadline = [&]
+    {
+      if (waitResults.size() == 1U)
+      {
+        // With no signal pending, this wait expires after the unchanged scan.
+        catalog.store(Catalog::Reconnected);
+        return std::chrono::steady_clock::now();
+      }
+
+      // Signal-driven waits cannot expire during this test, even on a slow host.
+      auto const deadline = std::chrono::steady_clock::now() + std::chrono::hours{1};
+      recoveryWaiting.release();
+      return deadline;
+    };
+    hooksPtr->onRecoveryWaitComplete = [&](bool const signaled) { waitResults.push_back(signaled); };
+
+    auto provider = AlsaProvider{hooksPtr};
+    auto sub = provider.subscribeDevices(
+      [&](std::vector<Device> const& devices)
+      {
+        delivered.push_back(devices);
+
+        if (devices == afterEnable || devices == afterEvent)
+        {
+          nativePublished.release();
+        }
+      });
+    startMonitor.release();
+    REQUIRE(sub);
+
+    if (failureMode == FailureMode::Hangup)
+    {
+      REQUIRE(nativePublished.try_acquire_for(kWaitTimeout));
+      REQUIRE(provider.status().devices == afterEnable);
+
+      // Readability on the pipe drives a synthetic receive, not libudev itself.
+      REQUIRE(::write(pipeFds[1], &kEventByte, sizeof(kEventByte)) == 1);
+      REQUIRE(nativePublished.try_acquire_for(kWaitTimeout));
+      REQUIRE(provider.status().devices == afterEvent);
+
+      SECTION("shutdown while the writer is still open")
+      {
+        provider.shutdown();
+
+        CHECK(::fcntl(pipeFds[0], F_GETFD) >= 0);
+        CHECK(waitResults.empty());
+        CHECK((delivered == std::vector{initial, afterEnable, afterEvent}));
+        return;
+      }
+
+      SECTION("writer hangup")
+      {
+        // Closing the writer wakes the reader; simulated receive maps EOF to a terminal error.
+        writeEnd.reset();
+      }
+    }
+
+    REQUIRE(recoveryWaiting.try_acquire_for(kWaitTimeout));
+    CHECK(provider.status().devices.empty());
+
+    REQUIRE(hooksPtr->requestRefresh);
+    hooksPtr->requestRefresh(); // Scan unchanged, then let the next deadline expire.
+    REQUIRE(recoveryWaiting.try_acquire_for(kWaitTimeout));
+    CHECK(provider.status().devices == initial);
+
+    catalog.store(Catalog::Renumbered);
+    hooksPtr->requestRefresh();
+    REQUIRE(recoveryWaiting.try_acquire_for(kWaitTimeout));
+    CHECK(provider.status().devices == renumbered);
+    provider.shutdown(); // Wake the armed wait rather than waiting for its deadline.
+
+    if (failureMode != FailureMode::SetupFailure)
+    {
+      auto const nativeFd = pipeFds[failureMode == FailureMode::ReceiveOverrun ? 1U : 0U];
+      CHECK(::fcntl(nativeFd, F_GETFD) >= 0);
+    }
+
+    CHECK((waitResults == std::vector<bool>{true, false, true, true}));
+    auto const expected = failureMode == FailureMode::SetupFailure
+                            ? std::vector{initial, empty, initial, renumbered}
+                            : std::vector{initial, afterEnable, afterEvent, empty, initial, renumbered};
+    CHECK(delivered == expected);
   }
 
   TEST_CASE("AlsaProvider - initial device callback may destroy provider", "[concurrency]")

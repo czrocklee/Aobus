@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "detail/AlsaPcmLookup.h"
 #include <ao/Error.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
@@ -42,6 +43,11 @@ namespace ao::audio::backend
                          ProfileId const& profile,
                          detail::AlsaGraphPublisher graphPublisher,
                          std::unique_ptr<detail::AlsaMixerSession> mixerPtr);
+    AlsaExclusiveBackend(Device const& device,
+                         ProfileId const& profile,
+                         detail::AlsaGraphPublisher graphPublisher,
+                         std::unique_ptr<detail::AlsaMixerSession> mixerPtr,
+                         detail::AlsaPcmLookup pcmLookup);
     ~AlsaExclusiveBackend() override;
 
     AlsaExclusiveBackend(AlsaExclusiveBackend const&) = delete;

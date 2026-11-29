@@ -220,6 +220,7 @@ zh_Hant:table {
     output_device_pending_status { "所選輸出無法使用" }
     output_device_pending_named_status { "所選輸出無法使用：{device}" }
     output_device_invalid_pipewire_status { "請重新選取 PipeWire 輸出。儲存的選擇無效。" }
+    output_device_invalid_alsa_status { "請重新選取 ALSA 輸出。舊格式的輸出選項無法沿用。" }
     output_device_routing_policy_toggle { "允許系統使用其他輸出" }
     output_device_routing_policy_fixed { "開啟後，如果此裝置在啟動時無法使用或中斷連線，系統可以使用其他輸出。關閉時僅使用此裝置。" }
     output_device_routing_policy_allowed { "如果此裝置在啟動時無法使用或中斷連線，系統可以使用其他輸出。" }

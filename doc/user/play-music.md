@@ -25,7 +25,7 @@ For other frontends, see [Use the Windows desktop](use-windows-desktop.md) or [U
    If a different track starts or the same track starts again during a drag, the slider and clock show the new playback position. Release and drag again to seek.
    If the total shows `--:--`, you can still read the elapsed time, but you can't seek.
 5. Use the volume button for precision control, scroll over it for two-percentage-point changes, or middle-click it to toggle mute.
-6. Open **Edit → Preferences... → Playback/Output** to choose an output device.
+6. Open **Edit → Settings… → Playback/Output** to choose an output device.
 
 ### Reveal the current track in GTK
 
@@ -49,6 +49,16 @@ Turn on **Let system use other outputs** to allow PipeWire to choose a substitut
 With **Exclusive Mode**, Aobus still requests exclusive access: playback can fail if the substitute is busy, and other apps may be unable to use it while Aobus holds it.
 
 Choose **System Default** to follow system routing without preferring a particular device. The rerouting switch is available only for named PipeWire outputs.
+
+### Restore a direct ALSA output
+
+If Aobus asks you to choose your ALSA output again, open **Edit → Settings… → Playback/Output** and select the intended device. An old choice such as `hw:2,0` names a slot that may now belong to another device. Reconnecting alone cannot restore that choice. Aobus does not play through the new occupant or switch to the default output.
+
+If the intended output is missing from the chooser and it is a USB device, try reconnecting it to the original port. A device can appear in `aplay -l` but still be absent from Aobus if its playback endpoint cannot be identified unambiguously. If the intended output is still missing, choose another listed output explicitly if you want to play through it.
+
+When an ALSA output is configured, the output button shows **ALSA**, not the device name. A tooltip that says only **ALSA (Exclusive Mode)** gives the configured mode. Open the chooser to check whether the device is listed; neither the tooltip nor a matching row proves a stream is open.
+
+A saved choice follows the playback endpoint across card-number changes if its identity still matches uniquely. Select the device again if moving it changes the topology reported by Linux. A replacement of the same model on the same port may look identical to Aobus if there is no distinct serial number. See [ALSA endpoint identity](../system/playback/audio-execution.md#alsa-endpoint-identity-and-channel-admission) for what Aobus can distinguish.
 
 ### Inspect playback quality
 
