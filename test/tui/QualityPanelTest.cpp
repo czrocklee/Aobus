@@ -10,6 +10,7 @@
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
@@ -121,11 +122,11 @@ namespace ao::tui::test
                                                            .deviceId = audio::DeviceId{"dac"}},
             .availableBackends =
               std::vector{
-                rt::OutputBackendSnapshot{
-                  .id = audio::BackendId{"mock_backend"},
+                audio::OutputCatalogEntry{
+                  .descriptor = {.id = audio::BackendId{"mock_backend"}},
                   .devices =
                     std::vector{
-                      rt::OutputDeviceSnapshot{.id = audio::DeviceId{"dac"}, .displayName = "Studio DAC"},
+                      audio::Device{.id = audio::DeviceId{"dac"}, .displayName = "Studio DAC"},
                     },
                 },
               },
@@ -188,8 +189,9 @@ namespace ao::tui::test
           .selectedDevice = {.backendId = audio::kBackendPipeWire, .deviceId = audio::DeviceId{"dac"}},
           .availableBackends =
             {
-              {.id = audio::kBackendAlsa, .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Other DAC"}}},
-              {.id = audio::kBackendPipeWire,
+              {.descriptor = {.id = audio::kBackendAlsa},
+               .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Other DAC"}}},
+              {.descriptor = {.id = audio::kBackendPipeWire},
                .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Selected Studio Digital Audio Converter"}}},
             },
         },
@@ -209,7 +211,7 @@ namespace ao::tui::test
       .output =
         rt::OutputState{
           .selectedDevice = {.backendId = audio::kBackendPipeWire},
-          .availableBackends = {{.id = audio::kBackendPipeWire, .devices = {{.isDefault = true}}}},
+          .availableBackends = {{.descriptor = {.id = audio::kBackendPipeWire}, .devices = {{.isDefault = true}}}},
         },
     };
 
@@ -224,7 +226,7 @@ namespace ao::tui::test
     auto state = rt::PlaybackTransportSnapshot{
       .output =
         rt::OutputState{
-          .availableBackends = {{.id = audio::kBackendCoreAudio,
+          .availableBackends = {{.descriptor = {.id = audio::kBackendCoreAudio},
                                  .devices = {{.displayName = "Other backend default", .isDefault = true}}}},
         },
     };
@@ -256,9 +258,9 @@ namespace ao::tui::test
           rt::OutputState{
             .selectedDevice = audio::OutputDeviceSelection{.backendId = audio::BackendId{"mock_backend"},
                                                            .deviceId = audio::DeviceId{"dac"}},
-            .availableBackends = {rt::OutputBackendSnapshot{
-              .id = audio::BackendId{"mock_backend"},
-              .devices = {rt::OutputDeviceSnapshot{.id = audio::DeviceId{"dac"}, .displayName = "Dvořák DAC"}},
+            .availableBackends = {audio::OutputCatalogEntry{
+              .descriptor = {.id = audio::BackendId{"mock_backend"}},
+              .devices = {audio::Device{.id = audio::DeviceId{"dac"}, .displayName = "Dvořák DAC"}},
             }},
           },
         .quality =

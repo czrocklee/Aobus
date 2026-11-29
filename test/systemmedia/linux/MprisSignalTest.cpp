@@ -11,6 +11,7 @@
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/AppRuntime.h>
@@ -279,8 +280,9 @@ namespace ao::systemmedia::test
       auto const selectedDevice = playback.snapshot().transport.output.selectedDevice;
       auto const catalogContainsBackend = [&]
       {
-        return std::ranges::contains(
-          playback.snapshot().transport.output.availableBackends, backendId, &rt::OutputBackendSnapshot::id);
+        return std::ranges::any_of(playback.snapshot().transport.output.availableBackends,
+                                   [&](audio::OutputCatalogEntry const& entry)
+                                   { return entry.descriptor.id == backendId; });
       };
       REQUIRE_FALSE(catalogContainsBackend());
       rt::test::addReadyAudioProvider(runtime, {.descriptor = {.id = backendId}});
@@ -401,7 +403,7 @@ namespace ao::systemmedia::test
     playbackSource.publish(snapshot);
     checkCanSeek(true, 1);
 
-    state.output.availableBackends.push_back({.id = audio::BackendId{"catalog_only"}});
+    state.output.availableBackends.push_back({.descriptor = {.id = audio::BackendId{"catalog_only"}}});
     playbackSource.publish(snapshot);
     checkCanSeek(true, 0);
 

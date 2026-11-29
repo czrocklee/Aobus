@@ -4,6 +4,8 @@
 #include <ao/uimodel/playback/output/OutputSelection.h>
 
 #include <ao/audio/BackendIds.h>
+#include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/rt/PlaybackState.h>
 
@@ -14,17 +16,20 @@ namespace ao::uimodel
 {
   namespace
   {
-    rt::OutputBackendSnapshot const* findOutputBackend(rt::OutputState const& output,
+    audio::OutputCatalogEntry const* findOutputBackend(rt::OutputState const& output,
                                                        audio::BackendId const& backendId) noexcept
     {
-      auto const it = std::ranges::find(output.availableBackends, backendId, &rt::OutputBackendSnapshot::id);
+      auto const it = std::ranges::find_if(output.availableBackends,
+                                           [&backendId](audio::OutputCatalogEntry const& backend)
+                                           { return backend.descriptor.id == backendId; });
       return it == output.availableBackends.end() ? nullptr : &*it;
     }
 
     bool canRestoreWithPublishedBackend(audio::OutputDeviceSelection const& selection,
-                                        rt::OutputBackendSnapshot const& backend) noexcept
+                                        audio::OutputCatalogEntry const& backend) noexcept
     {
-      if (!std::ranges::contains(backend.supportedProfiles, selection.profileId, &rt::OutputProfileSnapshot::id))
+      if (!std::ranges::contains(
+            backend.descriptor.supportedProfiles, selection.profileId, &audio::ProfileDescriptor::id))
       {
         return false;
       }
@@ -36,7 +41,7 @@ namespace ao::uimodel
 
       return std::ranges::any_of(
         backend.devices,
-        [&selection](rt::OutputDeviceSnapshot const& device)
+        [&selection](audio::Device const& device)
         { return device.id.empty() && device.isDefault && rt::supportsOutputProfile(device, selection.profileId); });
     }
   } // namespace

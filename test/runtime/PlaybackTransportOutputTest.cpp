@@ -5,10 +5,12 @@
 #include "test/audio/AudioFixtureSupport.h"
 #include "test/audio/BackendTestSupport.h"
 #include "test/audio/ScriptedDecoderSession.h"
+#include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/PlaybackTransportTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/LoopExecutor.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
@@ -16,6 +18,7 @@
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/Quality.h>
@@ -497,54 +500,125 @@ namespace ao::rt::test
     REQUIRE(fixture.playbackTransport.state().output.availableBackends.front().devices.size() == 1);
   }
 
-  TEST_CASE("PlaybackTransport output device - repeated and empty device lists keep the confirmed selection")
+  TEST_CASE("PlaybackTransport output device - catalog updates preserve order and output selections")
   {
     auto fixture = PlaybackTransportFixture<InlineExecutor>{};
-    fixture.onDevicesChangedCb(fixture.status.devices);
-    auto const selected = fixture.playbackTransport.state().output.selectedDevice;
-    REQUIRE(selected.backendId == audio::BackendId{"mock_backend"});
-    std::size_t devicesChangedCount = 0;
-    auto selections = std::vector<audio::OutputDeviceSelection>{};
-    auto const devicesSub = fixture.playbackTransport.onOutputDevicesChanged([&] noexcept { ++devicesChangedCount; });
-    auto const selectionSub = fixture.playbackTransport.onOutputDeviceChanged(
-      [&](audio::OutputDeviceSelection const& selection) noexcept { selections.push_back(selection); });
+    auto& transport = fixture.playbackTransport;
+    auto const& output = transport.state().output;
+    auto const fallback = audio::OutputCatalogEntry{.descriptor = {.id = audio::BackendId{"fallback_backend"}}};
 
-    fixture.onDevicesChangedCb(fixture.status.devices);
+    fixture.status.descriptor.supportedProfiles.push_back(audio::ProfileDescriptor{.id = audio::kProfileExclusive});
+    fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
+    // Status supplies the descriptor, but the accepted callback supplies the devices.
+    auto devices = std::vector{
+      audio::Device{.id = audio::DeviceId{"usb-dac"},
+                    .displayName = "USB DAC",
+                    .description = "USB sound card",
+                    .backendId = fixture.status.descriptor.id},
+      fixture.status.devices.front(),
+    };
+    // The unselected device's backend ID must not be stamped from the enclosing descriptor.
+    devices.back().backendId = fallback.descriptor.id;
+    auto const catalog =
+      std::vector{audio::OutputCatalogEntry{.descriptor = fixture.status.descriptor, .devices = devices}, fallback};
 
-    CHECK(devicesChangedCount == 1);
-    CHECK(selections.empty());
-    CHECK(fixture.playbackTransport.state().output.selectedDevice == selected);
+    CHECK(output.availableBackends.empty());
+    fixture.onDevicesChangedCb(devices);
+    addReadyAudioProvider(transport, fallback);
+    auto const confirmed = output.selectedDevice;
+    REQUIRE(confirmed.backendId == fixture.status.descriptor.id);
+    REQUIRE(confirmed.deviceId == devices.front().id);
 
+    SECTION("with only a confirmed route")
+    {
+      REQUIRE_FALSE(output.optPendingOutputSelection);
+    }
+
+    SECTION("while a different route is pending")
+    {
+      auto const pending = audio::OutputDeviceSelection{.backendId = confirmed.backendId,
+                                                        .deviceId = audio::DeviceId{"missing-dac"},
+                                                        .profileId = audio::kProfileShared};
+      transport.setOutputDevice(pending);
+      REQUIRE(output.optPendingOutputSelection == pending);
+      REQUIRE(output.selectedDevice == confirmed);
+    }
+
+    auto const before = output;
+    REQUIRE(before.availableBackends == catalog);
+    auto updates = std::vector<OutputState>{};
+    auto const devicesSub = transport.onOutputDevicesChanged([&] noexcept { updates.push_back(output); });
+    bool selectionChanged = false;
+    auto const selectionSub = transport.onOutputDeviceChanged([&](auto const&) noexcept { selectionChanged = true; });
+
+    fixture.onDevicesChangedCb(devices);
+    devices.back().description = "Updated mock device description";
+    CHECK(output == before);
+    fixture.onDevicesChangedCb(devices);
     fixture.onDevicesChangedCb({});
 
-    CHECK(devicesChangedCount == 2);
-    CHECK(selections.empty());
-    CHECK(fixture.playbackTransport.state().output.selectedDevice == selected);
-    REQUIRE(fixture.playbackTransport.state().output.availableBackends.size() == 1);
-    CHECK(fixture.playbackTransport.state().output.availableBackends.front().devices.empty());
+    auto changed = before;
+    changed.availableBackends.front().devices = devices;
+    auto emptied = before;
+    emptied.availableBackends.front().devices.clear();
+    REQUIRE(updates.size() == 3);
+    CHECK(updates[0] == before);
+    CHECK(updates[1] == changed);
+    CHECK(updates[1] != before);
+    CHECK(updates[2] == emptied);
+    CHECK(output == emptied);
+    CHECK(before.availableBackends == catalog);
+    CHECK_FALSE(selectionChanged);
   }
 
-  TEST_CASE("PlaybackTransport output device - auto-select skips unsupported default exclusive profile")
+  TEST_CASE("PlaybackTransport output device - discovery and Play fall back to shared under different conditions")
   {
-    auto fixture = PlaybackTransportFixture<InlineExecutor>{};
-    fixture.status.devices = {
-      audio::Device{.id = audio::DeviceId{},
-                    .displayName = "System Default",
-                    .description = "PipeWire",
-                    .isDefault = true,
-                    .backendId = audio::BackendId{"mock_backend"}},
-    };
-    fixture.status.descriptor.supportedProfiles = {
-      audio::BackendProvider::ProfileDescriptor{.id = audio::kProfileExclusive},
-      audio::BackendProvider::ProfileDescriptor{.id = audio::kProfileShared},
-    };
-    fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
+    auto requestedProfiles = std::vector<audio::ProfileId>{};
+    auto fixture = PlaybackTransportFixture<async::LoopExecutor>{};
+    auto& transport = fixture.playbackTransport;
+    auto const& state = transport.state();
+    fakeit::When(Method(fixture.mockProvider, createBackend))
+      .AlwaysDo(
+        [&](audio::Device const&, audio::ProfileId const& profile)
+        {
+          requestedProfiles.push_back(profile);
+          return fixture.spyBackendPtr->makeProxy();
+        });
 
-    fixture.onDevicesChangedCb(fixture.status.devices);
+    SECTION("discovery skips exclusive for an empty default device ID")
+    {
+      fixture.status.devices.front().id = {};
+      fixture.status.descriptor.supportedProfiles = {
+        audio::ProfileDescriptor{.id = audio::kProfileExclusive},
+        audio::ProfileDescriptor{.id = audio::kProfileShared},
+      };
+      fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
+      fixture.onDevicesChangedCb(fixture.status.devices);
+      CHECK(state.output.selectedDevice.deviceId.empty());
+    }
 
-    auto const& selection = fixture.playbackTransport.state().output.selectedDevice;
-    CHECK(selection.backendId == audio::BackendId{"mock_backend"});
-    CHECK(selection.deviceId == audio::DeviceId{});
-    CHECK(selection.profileId == audio::kProfileShared);
+    SECTION("Play tries shared when discovery finds no advertised profiles")
+    {
+      fixture.status.descriptor.supportedProfiles.clear();
+      fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
+      fixture.onDevicesChangedCb(fixture.status.devices);
+      REQUIRE(state.output.availableBackends.size() == 1);
+      CHECK(state.output.availableBackends.front().descriptor.supportedProfiles.empty());
+      REQUIRE_FALSE(state.ready);
+      CHECK(state.output.selectedDevice.backendId == audio::kBackendNone);
+      CHECK_FALSE(state.output.optPendingOutputSelection);
+      REQUIRE(requestedProfiles.empty());
+
+      auto const file = audio::test::requireAudioFixture("basic_metadata.flac").string();
+      auto const request = playbackRequest(TrackId{1}, file, "Track", "Artist", std::chrono::minutes{1});
+      REQUIRE(transport.play(request, ListId{1}));
+      CHECK(state.output.selectedDevice.deviceId == fixture.status.devices.front().id);
+    }
+
+    CHECK(requestedProfiles == std::vector{audio::kProfileShared});
+    CHECK(state.ready);
+    CHECK(state.output.selectedDevice.backendId == fixture.status.descriptor.id);
+    CHECK(state.output.selectedDevice.profileId == audio::kProfileShared);
+    CHECK_FALSE(state.output.optPendingOutputSelection);
   }
 } // namespace ao::rt::test

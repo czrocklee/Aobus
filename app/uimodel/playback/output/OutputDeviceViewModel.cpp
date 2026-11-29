@@ -243,10 +243,11 @@ namespace ao::uimodel
 
     for (auto const& backend : output.availableBackends)
     {
-      auto const backendPresentation = audioBackendPresentation(_textCatalog, backend.id);
+      auto const& descriptor = backend.descriptor;
+      auto const backendPresentation = audioBackendPresentation(_textCatalog, descriptor.id);
       view.rows.push_back(OutputDeviceRow{
         .kind = OutputDeviceRow::Kind::BackendHeader,
-        .backendId = backend.id,
+        .backendId = descriptor.id,
         .deviceId = audio::DeviceId{},
         .profileId = audio::kProfileShared,
         .title = backendPresentation.label,
@@ -256,7 +257,7 @@ namespace ao::uimodel
 
       for (auto const& device : backend.devices)
       {
-        for (auto const& supportedProfile : backend.supportedProfiles)
+        for (auto const& supportedProfile : descriptor.supportedProfiles)
         {
           auto const profile = supportedProfile.id;
 
@@ -273,12 +274,12 @@ namespace ao::uimodel
             deviceTitle = i18n::requiredText(_textCatalog, i18n::MessageId::SystemDefaultOutputDevice);
           }
 
-          bool const isActive = view.hasActiveOutputDevice && backend.id == selected.backendId &&
+          bool const isActive = view.hasActiveOutputDevice && descriptor.id == selected.backendId &&
                                 profile == selected.profileId && device.id == selected.deviceId;
 
           view.rows.push_back(OutputDeviceRow{
             .kind = OutputDeviceRow::Kind::DeviceProfile,
-            .backendId = backend.id,
+            .backendId = descriptor.id,
             .deviceId = device.id,
             .profileId = profile,
             .title = std::move(deviceTitle),

@@ -537,7 +537,7 @@ def architecture_rules() -> tuple[Rule, ...]:
         ),
         Rule(
             "backend_descriptor_copy",
-            ("include/ao/audio/BackendProvider.h",),
+            ("include/ao/audio/OutputCatalog.h",),
             r"std::string[ \t]+(name|description|iconName)[ \t]*[;{]",
         ),
         Rule(

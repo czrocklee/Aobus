@@ -12,9 +12,9 @@
 #include <ao/async/Subscription.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
-#include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
 #include <ao/audio/LookaheadAdmission.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Player.h>
@@ -75,52 +75,8 @@ namespace ao::rt
       return transport == audio::Transport::Idle || transport == audio::Transport::Error;
     }
 
-    OutputProfileSnapshot toOutputProfileSnapshot(audio::BackendProvider::ProfileDescriptor const& source)
-    {
-      return OutputProfileSnapshot{.id = source.id};
-    }
-
-    OutputDeviceSnapshot toOutputDeviceSnapshot(audio::Device const& source)
-    {
-      return OutputDeviceSnapshot{.id = source.id,
-                                  .displayName = source.displayName,
-                                  .description = source.description,
-                                  .isDefault = source.isDefault,
-                                  .backendId = source.backendId};
-    }
-
-    OutputBackendSnapshot toOutputBackendSnapshot(audio::BackendProvider::Status const& source)
-    {
-      auto profiles = std::vector<OutputProfileSnapshot>{};
-      profiles.reserve(source.descriptor.supportedProfiles.size());
-
-      for (auto const& prof : source.descriptor.supportedProfiles)
-      {
-        profiles.push_back(toOutputProfileSnapshot(prof));
-      }
-
-      auto devices = std::vector<OutputDeviceSnapshot>{};
-      devices.reserve(source.devices.size());
-
-      for (auto const& dev : source.devices)
-      {
-        devices.push_back(toOutputDeviceSnapshot(dev));
-      }
-
-      return OutputBackendSnapshot{
-        .id = source.descriptor.id, .supportedProfiles = std::move(profiles), .devices = std::move(devices)};
-    }
-
     PlaybackState buildPlaybackState(audio::Player::Status const& status)
     {
-      auto outputBackends = std::vector<OutputBackendSnapshot>{};
-      outputBackends.reserve(status.availableBackends.size());
-
-      for (auto const& backendStatus : status.availableBackends)
-      {
-        outputBackends.push_back(toOutputBackendSnapshot(backendStatus));
-      }
-
       return PlaybackState{
         .transport = status.engine.transport,
         .elapsed = status.engine.elapsed,
@@ -143,7 +99,7 @@ namespace ao::rt
                 .routingPolicy = status.routingPolicy,
               },
             .optPendingOutputSelection = status.optPendingOutputSelection,
-            .availableBackends = std::move(outputBackends),
+            .availableBackends = status.availableBackends,
           },
         .quality = status.quality,
       };
@@ -155,18 +111,18 @@ namespace ao::rt
     }
 
     std::optional<audio::OutputDeviceSelection> defaultOutputDeviceSelection(
-      std::vector<OutputBackendSnapshot> const& backends)
+      std::vector<audio::OutputCatalogEntry> const& backends)
     {
       for (auto const& backend : backends)
       {
         for (auto const& device : backend.devices)
         {
-          for (auto const& profile : backend.supportedProfiles)
+          for (auto const& profile : backend.descriptor.supportedProfiles)
           {
             if (supportsOutputProfile(device, profile.id))
             {
               return audio::OutputDeviceSelection{
-                .backendId = backend.id,
+                .backendId = backend.descriptor.id,
                 .deviceId = device.id,
                 .profileId = profile.id,
               };

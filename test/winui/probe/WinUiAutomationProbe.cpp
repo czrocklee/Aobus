@@ -28,6 +28,8 @@
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
 #include <ao/audio/BackendIds.h>
+#include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
 #include <ao/desktop/LibrarySwitch.h>
@@ -1868,8 +1870,8 @@ namespace
       // snapshots its rows and before invocation, never guessing by label.
       for (auto const& backend : output.availableBackends)
       {
-        if (backend.id != silent.backendId &&
-            std::ranges::contains(backend.devices, silent.displayName, &ao::rt::OutputDeviceSnapshot::displayName))
+        if (backend.descriptor.id != silent.backendId &&
+            std::ranges::contains(backend.devices, silent.displayName, &ao::audio::Device::displayName))
         {
           fail("refusing the output picker: a platform endpoint shares the discard output's name");
           finish();

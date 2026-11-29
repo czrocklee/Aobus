@@ -20,8 +20,8 @@ namespace ao::uimodel::test
         .availableBackends =
           {
             {
-              .id = audio::BackendId{"pipewire"},
-              .supportedProfiles = {{.id = audio::kProfileShared}, {.id = audio::kProfileExclusive}},
+              .descriptor = {.id = audio::BackendId{"pipewire"},
+                             .supportedProfiles = {{.id = audio::kProfileShared}, {.id = audio::kProfileExclusive}}},
               .devices =
                 {
                   {
