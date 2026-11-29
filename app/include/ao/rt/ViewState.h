@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "TrackField.h"
 #include "TrackPresentation.h"
 #include "ViewIds.h"
 #include "VirtualListIds.h"
@@ -23,8 +22,6 @@ namespace ao::rt
     ListId listId{};
     std::string filterExpression{};
     std::optional<Error> optFilterError = std::nullopt;
-    TrackGroupKey groupBy = TrackGroupKey::None;
-    std::vector<TrackSortTerm> sortBy{};
     std::vector<TrackId> selection{};
     TrackPresentationSpec presentation{};
   };

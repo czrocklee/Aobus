@@ -201,7 +201,6 @@ namespace ao::rt::test
     auto const restoredState = restoredRuntime.views().trackListState(layout.openViews.front());
     CHECK(restoredState.listId == listId);
     CHECK(restoredState.filterExpression.empty());
-    CHECK(restoredState.groupBy == TrackGroupKey::AlbumArtist);
     CHECK(restoredState.presentation == artistSpec);
   }
 
@@ -233,7 +232,6 @@ namespace ao::rt::test
     auto const restoredState = restoredRuntime.views().trackListState(layout.openViews.front());
     CHECK(restoredState.listId == listId);
     CHECK(restoredState.filterExpression.empty());
-    CHECK(restoredState.groupBy == TrackGroupKey::None);
     CHECK(restoredState.presentation == savedPresentation);
   }
 } // namespace ao::rt::test

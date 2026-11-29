@@ -79,6 +79,5 @@ namespace ao::rt
     VolumeState volume{};
     OutputState output{};
     audio::QualityResult quality{};
-    std::uint64_t revision = 0;
   };
 } // namespace ao::rt

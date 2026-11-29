@@ -981,9 +981,9 @@ namespace
       },
       "Clicking # must start ascending on the display-number column, not flip the raw Track column");
     ao::appkit::test::settleNativeCallbacks();
-    auto const viewRes = session.runtime().views().findTrackListState(activeViewId);
-    AO_INVARIANT(viewRes);
-    auto const& effectiveSort = viewRes->sortBy;
+    auto const* numberPresentation = session.runtime().views().findTrackListPresentation(activeViewId);
+    AO_INVARIANT(numberPresentation != nullptr);
+    auto const effectiveSort = numberPresentation->effectiveSortBy();
     AO_INVARIANT(effectiveSort.size() >= 2 && effectiveSort[0].field == TrackSortField::DiscNumber &&
                    effectiveSort[0].ascending && effectiveSort[1].field == TrackSortField::TrackNumber &&
                    effectiveSort[1].ascending,

@@ -235,7 +235,6 @@ namespace ao::rt::test
 
     auto const reset = runtime.views().trackListState(viewId);
     CHECK(reset.presentation == base);
-    CHECK(reset.sortBy == base.sortBy);
     REQUIRE(requireBackNavigation(runtime) == viewId);
     CHECK(runtime.views().trackListState(viewId).presentation == sorted);
     REQUIRE(requireForwardNavigation(runtime) == viewId);

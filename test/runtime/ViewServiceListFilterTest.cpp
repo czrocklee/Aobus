@@ -61,8 +61,6 @@ namespace ao::rt::test
       CHECK(stateAfterNoOp.listId == snap.listId);
       CHECK(stateAfterNoOp.filterExpression == snap.filterExpression);
       CHECK(stateAfterNoOp.optFilterError.has_value() == snap.optFilterError.has_value());
-      CHECK(stateAfterNoOp.groupBy == snap.groupBy);
-      CHECK(stateAfterNoOp.sortBy == snap.sortBy);
       CHECK(stateAfterNoOp.selection == snap.selection);
       CHECK(stateAfterNoOp.presentation == snap.presentation);
       CHECK(env.requireProjection(result) == filteredProjectionPtr);

@@ -138,6 +138,7 @@ namespace ao::rt::test
     REQUIRE(fixture.playAndWait(current));
     auto const sequenceBeforeRejection = succession.state();
     auto const transportBeforeRejection = fixture.playbackTransport.state();
+    REQUIRE(transportBeforeRejection.occurrenceId.value != 0);
     REQUIRE(sequenceBeforeRejection.optResolvedSuccessor == successor);
     std::uint32_t changedCount = 0;
     auto const changedSubscription =
@@ -169,7 +170,7 @@ namespace ao::rt::test
     CHECK(transportAfterRejection.volume == transportBeforeRejection.volume);
     CHECK(transportAfterRejection.output == transportBeforeRejection.output);
     CHECK(transportAfterRejection.quality == transportBeforeRejection.quality);
-    CHECK(transportAfterRejection.revision == transportBeforeRejection.revision);
+    CHECK(transportAfterRejection.occurrenceId == transportBeforeRejection.occurrenceId);
 
     succession.tryMoveNext();
 
@@ -547,6 +548,7 @@ namespace ao::rt::test
     REQUIRE(fixture.playAndWait(fixture.firstTrackId));
     auto const successionBefore = fixture.successionPtr->state();
     auto const transportBefore = fixture.transport.playbackTransport.state();
+    REQUIRE(transportBefore.occurrenceId.value != 0);
     REQUIRE(fixture.successionPtr->playFromView(fixture.viewId, fixture.thirdTrackId));
     REQUIRE(gatePtr->tryWaitForEntry());
 
@@ -564,7 +566,7 @@ namespace ao::rt::test
     CHECK(fixture.successionPtr->state() == successionBefore);
     CHECK(fixture.transport.playbackTransport.state().transport == transportBefore.transport);
     CHECK(fixture.transport.playbackTransport.state().nowPlaying == transportBefore.nowPlaying);
-    CHECK(fixture.transport.playbackTransport.state().revision == transportBefore.revision);
+    CHECK(fixture.transport.playbackTransport.state().occurrenceId == transportBefore.occurrenceId);
     CHECK(fixture.transport.notificationService.feed().entries.empty());
   }
 
