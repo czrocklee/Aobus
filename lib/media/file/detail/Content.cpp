@@ -154,7 +154,7 @@ namespace ao::media::file::detail
     _content.texts[index] = value;
     // The replaced value starts the field over, so a later join compares
     // against it alone and extends a new text rather than the earlier one.
-    _content.joinedTexts[index] = JoinedText{};
+    _state.joinedTexts[index] = JoinedText{};
     return *this;
   }
 
@@ -167,10 +167,10 @@ namespace ao::media::file::detail
       return *this;
     }
 
-    if (!_content.optWorkSource || source >= *_content.optWorkSource)
+    if (!_state.optWorkSource || source >= *_state.optWorkSource)
     {
       _content.texts[static_cast<std::size_t>(TextField::Work)] = value;
-      _content.optWorkSource = source;
+      _state.optWorkSource = source;
     }
 
     return *this;
@@ -211,7 +211,7 @@ namespace ao::media::file::detail
     if (!value.empty())
     {
       _content.ownedStrings.emplace_back(value);
-      _content.orchestraCandidates.push_back(
+      _state.orchestraCandidates.push_back(
         {.name = _content.ownedStrings.back(), .precedingCredits = _content.credits.size()});
     }
 
@@ -253,8 +253,8 @@ namespace ao::media::file::detail
     return number(NumberField::MovementTotal, value);
   }
 
-  ContentBuilder::MetadataBuilder::MetadataBuilder(Content& content)
-    : _content{content}
+  ContentBuilder::MetadataBuilder::MetadataBuilder(Content& content, BuildState& state)
+    : _content{content}, _state{state}
   {
   }
 
@@ -267,7 +267,7 @@ namespace ao::media::file::detail
 
     auto const index = static_cast<std::size_t>(field);
     auto& stored = _content.texts[index];
-    auto& joined = _content.joinedTexts[index];
+    auto& joined = _state.joinedTexts[index];
 
     if (joined.values.empty() && !stored.empty())
     {
@@ -369,14 +369,14 @@ namespace ao::media::file::detail
   }
 
   ContentBuilder::ContentBuilder()
-    : _metadata{_content}, _property{_content}, _coverArt{_content}
+    : _metadata{_content, _state}, _property{_content}, _coverArt{_content}
   {
   }
 
   ContentBuilder::ContentBuilder(ContentBuilder&& other) noexcept
     : _content{std::move(other._content)}
-    , _cueSheetValues{std::move(other._cueSheetValues)}
-    , _metadata{_content}
+    , _state{std::move(other._state)}
+    , _metadata{_content, _state}
     , _property{_content}
     , _coverArt{_content}
   {
@@ -384,7 +384,7 @@ namespace ao::media::file::detail
 
   ContentBuilder& ContentBuilder::operator=(ContentBuilder&& other) noexcept
   {
-    _cueSheetValues = std::move(other._cueSheetValues);
+    _state = std::move(other._state);
     _content = std::move(other._content);
     return *this;
   }
@@ -398,7 +398,7 @@ namespace ao::media::file::detail
   void ContentBuilder::cueSheet(std::string_view value)
   {
     // An empty comment names no sheet, and a repeated copy is the same sheet.
-    if (!value.empty() && _cueSheetValues.insert(value).second)
+    if (!value.empty() && _state.cueSheetValues.insert(value).second)
     {
       _content.cueSheets.push_back(value);
     }
@@ -406,19 +406,19 @@ namespace ao::media::file::detail
 
   Content ContentBuilder::finish() &&
   {
-    if (!_content.orchestraCandidates.empty() &&
+    if (!_state.orchestraCandidates.empty() &&
         !std::ranges::any_of(_content.credits, [](auto const& entry) { return entry.kind == CreditKind::Ensemble; }))
     {
       auto merged = std::vector<CreditView>{};
-      merged.reserve(_content.credits.size() + _content.orchestraCandidates.size());
+      merged.reserve(_content.credits.size() + _state.orchestraCandidates.size());
       std::size_t candidateIndex = 0;
 
       for (std::size_t creditIndex = 0; creditIndex <= _content.credits.size(); ++creditIndex)
       {
-        while (candidateIndex < _content.orchestraCandidates.size() &&
-               _content.orchestraCandidates[candidateIndex].precedingCredits == creditIndex)
+        while (candidateIndex < _state.orchestraCandidates.size() &&
+               _state.orchestraCandidates[candidateIndex].precedingCredits == creditIndex)
         {
-          merged.push_back({.name = _content.orchestraCandidates[candidateIndex++].name, .kind = CreditKind::Ensemble});
+          merged.push_back({.name = _state.orchestraCandidates[candidateIndex++].name, .kind = CreditKind::Ensemble});
         }
 
         if (creditIndex < _content.credits.size())
@@ -430,9 +430,7 @@ namespace ao::media::file::detail
       _content.credits = std::move(merged);
     }
 
-    _content.orchestraCandidates.clear();
-    _content.joinedTexts = {};
-    _cueSheetValues.clear();
+    _state = {};
     return std::move(_content);
   }
 } // namespace ao::media::file::detail

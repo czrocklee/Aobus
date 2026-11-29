@@ -122,6 +122,23 @@ namespace ao::media::file::detail::test
     CHECK(content.texts[static_cast<std::size_t>(TextField::Artist)] == "Artist A; Artist B");
   }
 
+  TEST_CASE("ContentBuilder - a moved builder continues an unfinished artist join")
+  {
+    auto destination = ContentBuilder::makeEmpty();
+    destination.metadata().artist("Discarded").artist("Artist C");
+
+    {
+      auto source = ContentBuilder::makeEmpty();
+      source.metadata().artist(source.own("Artist A")).artist(source.own("Artist B"));
+      auto moved = ContentBuilder{std::move(source)};
+      destination = std::move(moved);
+    }
+
+    destination.metadata().artist("Artist A").artist("Artist C");
+    auto const content = std::move(destination).finish();
+    CHECK(content.texts[static_cast<std::size_t>(TextField::Artist)] == "Artist A; Artist B; Artist C");
+  }
+
   TEST_CASE("MetadataBuilder - blank and already joined values add nothing")
   {
     auto builder = ContentBuilder::makeEmpty();

@@ -52,16 +52,6 @@ namespace ao::media::file::detail
     std::size_t precedingCredits = 0;
   };
 
-  // The source values a joined text field holds, and the text they join into.
-  struct JoinedText final
-  {
-    // Every value joined so far, compared exactly as the source wrote it.
-    std::unordered_set<std::string_view> values;
-    // Created at the second value and extended in place, so a joined field's
-    // text stays valid only until the next value joins it.
-    std::string* text = nullptr;
-  };
-
   struct Content final
   {
     Content() = default;
@@ -75,8 +65,6 @@ namespace ao::media::file::detail
     void visit(Visitor& visitor) const;
 
     std::array<std::string_view, kTextFieldCount> texts;
-    // Rank of the source that supplied the current work candidate.
-    std::optional<WorkSource> optWorkSource{};
     std::array<std::uint16_t, kNumberFieldCount> numbers{};
     std::chrono::milliseconds duration{};
     Bitrate bitrate{};
@@ -89,11 +77,7 @@ namespace ao::media::file::detail
     // comment adds nothing; differing comments stay visible to binding.
     std::vector<std::string_view> cueSheets{};
     std::vector<PictureView> pictures;
-    // Source order; Orchestra candidates stay separate until whole-file precedence resolves.
     std::vector<CreditView> credits;
-    std::vector<OrchestraCandidate> orchestraCandidates;
-    // Only while building; finish() releases them.
-    std::array<JoinedText, kTextFieldCount> joinedTexts;
     std::deque<std::string> ownedStrings;
   };
 
@@ -151,10 +135,10 @@ namespace ao::media::file::detail
       std::string_view composer() const { return get(TextField::Composer); }
       std::string_view genre() const { return get(TextField::Genre); }
       std::string_view work() const { return get(TextField::Work); }
-      std::optional<WorkSource> workSource() const { return _content.optWorkSource; }
+      std::optional<WorkSource> workSource() const { return _state.optWorkSource; }
       std::string_view movement() const { return get(TextField::Movement); }
       std::span<CreditView const> credits() const { return _content.credits; }
-      std::span<OrchestraCandidate const> orchestraCandidates() const { return _content.orchestraCandidates; }
+      std::span<OrchestraCandidate const> orchestraCandidates() const { return _state.orchestraCandidates; }
 
       std::uint16_t year() const { return get(NumberField::Year); }
       std::uint16_t trackNumber() const { return get(NumberField::TrackNumber); }
@@ -167,7 +151,25 @@ namespace ao::media::file::detail
     private:
       friend class ContentBuilder;
 
-      explicit MetadataBuilder(Content& content);
+      struct JoinedText final
+      {
+        // Every value joined so far, compared exactly as the source wrote it.
+        std::unordered_set<std::string_view> values;
+        // The deque keeps the string object stable; a later join may invalidate earlier views of its bytes.
+        std::string* text = nullptr;
+      };
+
+      struct BuildState final
+      {
+        std::optional<WorkSource> optWorkSource;
+        // Candidates stay separate until whole-file Ensemble precedence resolves.
+        std::vector<OrchestraCandidate> orchestraCandidates;
+        std::array<JoinedText, kTextFieldCount> joinedTexts;
+        // Content::cueSheets retains first-seen visitation order.
+        std::unordered_set<std::string_view> cueSheetValues;
+      };
+
+      MetadataBuilder(Content& content, BuildState& state);
 
       MetadataBuilder& join(TextField field, std::string_view value);
       MetadataBuilder& number(NumberField field, std::uint16_t value);
@@ -176,6 +178,7 @@ namespace ao::media::file::detail
       std::uint16_t get(NumberField field) const { return _content.numbers[static_cast<std::size_t>(field)]; }
 
       Content& _content;
+      BuildState& _state;
     };
 
     class PropertyBuilder final
@@ -244,8 +247,7 @@ namespace ao::media::file::detail
 
   private:
     Content _content;
-    // Build-only membership; cueSheets retains the first-seen visitation order.
-    std::unordered_set<std::string_view> _cueSheetValues;
+    MetadataBuilder::BuildState _state;
     MetadataBuilder _metadata;
     PropertyBuilder _property;
     CoverArtBuilder _coverArt;
