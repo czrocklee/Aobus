@@ -11,7 +11,6 @@
 
 #include <cstdint>
 #include <memory>
-#include <string>
 #include <vector>
 
 namespace ftxui
@@ -34,7 +33,7 @@ namespace ao::tui
   {
     std::int32_t rowIndex = -1;
     ftxui::Box box{};
-    std::string presentationId{};
+    rt::TrackPresetId presentationId = rt::BuiltinPreset::Library;
   };
 
   std::int32_t presentationPanelColumns(i18n::MessageCatalog const& textCatalog,

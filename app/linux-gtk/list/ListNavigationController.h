@@ -9,6 +9,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ListMutation.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 
@@ -45,8 +46,8 @@ namespace ao::gtk
     struct Callbacks final
     {
       std::function<bool(ListId)> onListSelected = {};
-      std::function<void(ListId, std::string)> onListPresentationSaved = {};
-      std::function<std::optional<std::string>(ListId)> listPresentationCallback = {};
+      std::function<void(ListId, std::optional<rt::TrackPresetId>)> onListPresentationSaved = {};
+      std::function<std::optional<rt::TrackPresetId>(ListId)> listPresentationCallback = {};
     };
 
     ListNavigationController(Gtk::Window& parent,
@@ -84,7 +85,9 @@ namespace ao::gtk
     void openNewListDialog(ListId parentListId, std::string initialExpression = {});
     void openNewSmartListDialog();
     void openEditListDialog(ListId listId);
-    void submitListDraftFromDialog(SmartListDialog& dialog, rt::ListDraft draft, std::string presentationId);
+    void submitListDraftFromDialog(SmartListDialog& dialog,
+                                   rt::ListDraft draft,
+                                   std::optional<rt::TrackPresetId> optPresentationId);
 
     void handleDeleteListActivated();
     void handleDeleteListSubtreeActivated();

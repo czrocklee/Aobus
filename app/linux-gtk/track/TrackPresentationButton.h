@@ -5,6 +5,7 @@
 
 #include "common/MainContextCallbackScope.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/TrackPresentationPickerViewModel.h>
 
 #include <gtkmm/box.h>
@@ -55,7 +56,7 @@ namespace ao::gtk
     void queueCustomViewFinish(bool save);
     void render(uimodel::TrackPresentationPickerState const& state);
     void populatePresentationOptions(uimodel::TrackPresentationPickerState const& state);
-    void handlePresentationSelected(std::string_view presentationId);
+    void handlePresentationSelected(rt::TrackPresetId presentationId);
     void applyPresentation(uimodel::TrackPresentationSelection const& selection);
     void handleCreateCustomViewClicked();
     void showPresentationError(std::string_view message);

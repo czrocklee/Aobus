@@ -88,7 +88,6 @@ namespace ao::tui
 
     auto const panelColumns =
       columns <= 0 ? presentationPanelColumns(textCatalog, items, activePreset, keymapPlan, 0) : columns;
-    auto const activeKey = rt::trackPresetKey(activePreset);
 
     auto rows = Elements{};
     auto listRows = std::vector<SelectableListRow>{};
@@ -112,7 +111,7 @@ namespace ao::tui
       }
 
       auto rowPtr = hbox({
-        text(item.id == activeKey ? "* " : "  "),
+        text(item.id == activePreset ? "* " : "  "),
         presentationPanelRowLabel(item) | flex,
       });
 

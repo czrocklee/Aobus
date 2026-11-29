@@ -15,7 +15,7 @@ namespace ao::tui
 {
   struct TrackPresentationNavEntry final
   {
-    std::string id{};
+    rt::TrackPresetId id = rt::BuiltinPreset::Library;
     std::string label{};
     std::string detail{}; // Description, or the reason this choice is unavailable.
     bool enabled = true;

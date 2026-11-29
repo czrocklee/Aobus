@@ -234,17 +234,12 @@ namespace ao::winui::layout
         {
           auto const& entry = _state.menuItems[index];
 
-          if (entry.type == uimodel::TrackPresentationMenuItemType::CreateCustomView)
-          {
-            continue;
-          }
-
           if (entry.type == uimodel::TrackPresentationMenuItemType::Separator)
           {
-            auto const hasLaterPreset = std::ranges::any_of(
-              _state.menuItems.begin() + static_cast<std::ptrdiff_t>(index + 1),
-              _state.menuItems.end(),
-              [](auto const& candidate) { return candidate.type == uimodel::TrackPresentationMenuItemType::Preset; });
+            auto const hasLaterPreset =
+              std::ranges::any_of(_state.menuItems.begin() + static_cast<std::ptrdiff_t>(index + 1),
+                                  _state.menuItems.end(),
+                                  [](auto const& candidate) { return candidate.optId.has_value(); });
 
             if (hasLaterPreset)
             {
@@ -254,9 +249,7 @@ namespace ao::winui::layout
             continue;
           }
 
-          auto const optPresetId = rt::parseTrackPresetId(entry.id);
-
-          if (!optPresetId)
+          if (!entry.optId)
           {
             continue;
           }
@@ -272,7 +265,7 @@ namespace ao::winui::layout
 
           _itemClickRevokers.push_back(
             item.Click(winrt::auto_revoke,
-                       [this, presentationId = *optPresetId](IInspectable const&, RoutedEventArgs const&)
+                       [this, presentationId = *entry.optId](IInspectable const&, RoutedEventArgs const&)
                        { select(presentationId); }));
           _flyout.Items().Append(item);
         }
@@ -302,7 +295,7 @@ namespace ao::winui::layout
           return;
         }
 
-        auto const optSelection = _viewModelPtr->selectPresentation(rt::trackPresetKey(presentationId));
+        auto const optSelection = _viewModelPtr->selectPresentation(presentationId);
 
         if (!optSelection)
         {

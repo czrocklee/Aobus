@@ -26,7 +26,8 @@ namespace ao::uimodel::test
   TEST_CASE("TrackPresentationPickerViewModel - localizes shared eligibility copy")
   {
     auto const textCatalog = ao::test::messageCatalog("de-DE");
-    auto const eligibility = trackPresentationEligibility(textCatalog, rt::kAllTracksListId, "list-order");
+    auto const eligibility =
+      trackPresentationEligibility(textCatalog, rt::kAllTracksListId, rt::BuiltinPreset::ListOrder);
 
     CHECK_FALSE(eligibility.enabled);
     CHECK(eligibility.disabledReason.contains("gespeicherte Liste"));
@@ -44,7 +45,7 @@ namespace ao::uimodel::test
                                                      [&rendered](auto const& state) { rendered.push_back(state); }};
 
     workflow.refresh();
-    auto const optCommand = workflow.selectPresentation("albums");
+    auto const optCommand = workflow.selectPresentation(rt::BuiltinPreset::Albums);
 
     REQUIRE(rendered.size() == 1);
     CHECK_FALSE(rendered[0].enabled);
@@ -67,7 +68,7 @@ namespace ao::uimodel::test
                                                      [&rendered](auto const& state) { rendered.push_back(state); }};
 
     workflow.refresh();
-    auto const optCommand = workflow.selectPresentation("albums");
+    auto const optCommand = workflow.selectPresentation(rt::BuiltinPreset::Albums);
 
     REQUIRE(rendered.size() == 1);
     CHECK(rendered[0].enabled);
@@ -95,12 +96,12 @@ namespace ao::uimodel::test
 
     REQUIRE(rendered.size() == 1);
     auto const item = std::ranges::find(
-      rendered.front().menuItems, rt::builtinPresetKey(rt::BuiltinPreset::ListOrder), &TrackPresentationMenuItem::id);
+      rendered.front().menuItems, rt::TrackPresetId{rt::BuiltinPreset::ListOrder}, &TrackPresentationMenuItem::optId);
     REQUIRE(item != rendered.front().menuItems.end());
     CHECK_FALSE(item->enabled);
     CHECK(item->disabledReason ==
           "All Tracks has no saved order. Create a saved List to arrange the full library manually.");
-    CHECK_FALSE(workflow.selectPresentation("list-order"));
+    CHECK_FALSE(workflow.selectPresentation(rt::BuiltinPreset::ListOrder));
     CHECK(fixture.listPresentations.snapshot().empty());
   }
 
@@ -121,7 +122,7 @@ namespace ao::uimodel::test
                                                      fixture.textCatalog,
                                                      [&rendered](auto const& state) { rendered.push_back(state); }};
 
-    auto const optCommand = workflow.selectPresentation("000000000000001a");
+    auto const optCommand = workflow.selectPresentation(customId);
     REQUIRE(optCommand);
     REQUIRE(optCommand->spec.isPreset(customId));
     REQUIRE(optCommand->targetViewId == fixture.workspace.snapshot().activeViewId);
@@ -153,7 +154,7 @@ namespace ao::uimodel::test
                                                      fixture.textCatalog,
                                                      [&rendered](auto const& state) { rendered.push_back(state); }};
 
-    REQUIRE(workflow.selectPresentation("albums"));
+    REQUIRE(workflow.selectPresentation(rt::BuiltinPreset::Albums));
 
     workflow.refresh();
 
@@ -176,21 +177,21 @@ namespace ao::uimodel::test
     workflow.refresh();
     REQUIRE_FALSE(rendered.empty());
     REQUIRE(rendered.back().enabled);
-    REQUIRE(workflow.selectPresentation("albums"));
+    REQUIRE(workflow.selectPresentation(rt::BuiltinPreset::Albums));
     auto const activeViewId = fixture.workspace.snapshot().activeViewId;
     REQUIRE(fixture.workspace.closeView(activeViewId));
     REQUIRE(fixture.workspace.snapshot().activeViewId == rt::kInvalidViewId);
     REQUIRE_FALSE(fixture.viewService.findTrackListState(activeViewId));
     rendered.clear();
 
-    auto const optCommand = workflow.selectPresentation("albums");
+    auto const optCommand = workflow.selectPresentation(rt::BuiltinPreset::Albums);
 
     CHECK_FALSE(optCommand);
     CHECK(rendered.empty());
     CHECK(fixture.listPresentations.snapshot().empty());
   }
 
-  TEST_CASE("TrackPresentationPickerViewModel - ignores unknown selections without changing preferences")
+  TEST_CASE("TrackPresentationPickerViewModel - rejects an unregistered custom preset without changing preferences")
   {
     auto fixture = TrackPresentationFixture{};
     REQUIRE(fixture.workspace.navigate({.target = rt::kAllTracksListId}));
@@ -201,7 +202,7 @@ namespace ao::uimodel::test
                                                      fixture.textCatalog,
                                                      [](auto const&) {}};
 
-    auto const optCommand = workflow.selectPresentation("not-a-presentation");
+    auto const optCommand = workflow.selectPresentation(rt::CustomPresetId{0xfedcba9876543210ULL});
 
     CHECK_FALSE(optCommand);
     CHECK(fixture.listPresentations.snapshot().empty());
@@ -257,7 +258,7 @@ namespace ao::uimodel::test
     CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) == pinnedPreset);
     REQUIRE(fixture.viewService.trackListState(viewId).presentation.optColumnSort == columnSort);
 
-    auto const optReselect = workflow.selectPresentation("albums");
+    auto const optReselect = workflow.selectPresentation(rt::BuiltinPreset::Albums);
     REQUIRE(optReselect);
     CHECK(optReselect->spec == albums.spec);
     REQUIRE(fixture.workspace.setActivePresentation(optReselect->spec, {.recordHistory = false}));

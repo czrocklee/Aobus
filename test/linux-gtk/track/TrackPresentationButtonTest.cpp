@@ -10,6 +10,7 @@
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
 #include "test/linux-gtk/GtkRuntimeTestSupport.h"
 #include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
@@ -27,6 +28,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <glibmm/main.h>
 #include <glibmm/refptr.h>
+#include <gtkmm/button.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
@@ -36,6 +38,7 @@
 #include <sigc++/scoped_connection.h>
 
 #include <memory>
+#include <vector>
 
 namespace ao::gtk::test
 {
@@ -216,6 +219,35 @@ namespace ao::gtk::test
     CHECK(listPresentations.presentationIdForList(rt::kAllTracksListId) == optStored);
     window.close();
     drainGtkEvents();
+  }
+
+  TEST_CASE("TrackPresentationButton - a custom menu click applies the exact id even when labels match")
+  {
+    auto fixture = CustomViewPickerFixture{};
+    auto preset = rt::CustomTrackPresentationPreset{.label = "Focus", .spec = rt::defaultTrackPresentationSpec()};
+    preset.spec.presetId = rt::CustomPresetId{0x76543210};
+    REQUIRE(fixture.runtime.workspace().addCustomPreset(preset));
+    auto const selectedId = rt::TrackPresetId{rt::CustomPresetId{0xfedcba9876543210ULL}};
+    preset.spec.presetId = selectedId;
+    REQUIRE(fixture.runtime.workspace().addCustomPreset(preset));
+    drainGtkEvents();
+
+    auto buttons = collectAll<Gtk::Button>(fixture.openMenu());
+    std::erase_if(buttons, [](Gtk::Button const* button) { return button->get_label() != "Focus"; });
+    REQUIRE(buttons.size() == 2);
+
+    auto& views = fixture.runtime.views();
+    auto activePresetsAtSave = std::vector<rt::TrackPresetId>{};
+    auto const subscription = fixture.listPresentations.signalChanged().connect(
+      [&](ListId) { activePresetsAtSave.push_back(views.trackListState(fixture.activeViewId).presentation.presetId); });
+    emitClicked(*buttons.back());
+    CHECK(views.trackListState(fixture.activeViewId).presentation.isPreset(rt::BuiltinPreset::Library));
+    CHECK_FALSE(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId));
+    drainGtkEvents();
+
+    CHECK(views.trackListState(fixture.activeViewId).presentation.presetId == selectedId);
+    CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) == selectedId);
+    CHECK(activePresetsAtSave == std::vector{selectedId});
   }
 
   TEST_CASE("TrackPresentationButton - saves one custom draft and defers applying it")

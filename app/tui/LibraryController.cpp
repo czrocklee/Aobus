@@ -907,7 +907,7 @@ namespace ao::tui
     return std::unexpected{PresentationSelectionError{.message = libraryUnknownView(_textCatalog, key)}};
   }
 
-  PresentationSelectionResult LibraryController::setPresentation(rt::TrackPresetId const& id)
+  PresentationSelectionResult LibraryController::setPresentation(rt::TrackPresetId const id)
   {
     if (_activeViewId == rt::kInvalidViewId)
     {
@@ -922,9 +922,7 @@ namespace ao::tui
         .severity = rt::NotificationSeverity::Warning}};
     }
 
-    auto const key = rt::trackPresetKey(id);
-
-    if (auto eligibility = uimodel::trackPresentationEligibility(_textCatalog, _currentListId, key);
+    if (auto eligibility = uimodel::trackPresentationEligibility(_textCatalog, _currentListId, id);
         !eligibility.enabled)
     {
       return std::unexpected{PresentationSelectionError{.message = std::move(eligibility.disabledReason)}};
@@ -934,6 +932,7 @@ namespace ao::tui
 
     if (auto const res = _workspace.setActivePresentation(id); !res)
     {
+      auto const key = rt::trackPresetKey(id);
       // Both an unknown preset and a missing target view return NotFound.
       if (res.error().code == Error::Code::NotFound && _views.findTrackListPresentation(_activeViewId) != nullptr)
       {
@@ -968,7 +967,7 @@ namespace ao::tui
     // range is derived from the anchor and the focused row.
     reconcileMarks();
     publishSelection();
-    return libraryView(_textCatalog, key);
+    return libraryView(_textCatalog, rt::trackPresetKey(id));
   }
 
   PresentationSelectionResult LibraryController::selectSelectedPresentation()
@@ -981,7 +980,7 @@ namespace ao::tui
 
     auto const selectedIndex =
       clampSelection(static_cast<std::size_t>(std::max(0, _selectedPresentation)), _presentationEntries.size());
-    return setPresentationKey(_presentationEntries[selectedIndex].id);
+    return setPresentation(_presentationEntries[selectedIndex].id);
   }
 
   std::vector<rt::TrackField> LibraryController::sortableTrackColumns() const
@@ -1254,10 +1253,9 @@ namespace ao::tui
   void LibraryController::syncSelectedPresentation()
   {
     auto const* presentation = _views.findTrackListPresentation(_activeViewId);
-    auto const it = presentation != nullptr ? std::ranges::find(_presentationEntries,
-                                                                rt::trackPresetKey(presentation->presetId),
-                                                                &TrackPresentationNavEntry::id)
-                                            : _presentationEntries.end();
+    auto const it = presentation != nullptr
+                      ? std::ranges::find(_presentationEntries, presentation->presetId, &TrackPresentationNavEntry::id)
+                      : _presentationEntries.end();
 
     if (it == _presentationEntries.end())
     {

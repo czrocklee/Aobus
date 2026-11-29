@@ -178,7 +178,7 @@ namespace ao::gtk
 
   void SmartListDialog::populate(ListId id,
                                  rt::ListNode const& node,
-                                 std::optional<std::string> const& optPresentationId)
+                                 std::optional<rt::TrackPresetId> const& optPresentationId)
   {
     _submissionError.clear();
     _editListId = id;
@@ -195,11 +195,8 @@ namespace ao::gtk
     auto const presentationIndex = uimodel::resolveSmartListTrackPresentationIndex(
       optPresentationId, rt::builtinTrackPresentationPresets(), _customPresets);
 
-    // A nonempty stored id that resolves to Auto is unknown to the option
-    // snapshot: it stays the user's saved intent as an explicit unavailable
-    // option instead of silently becoming Auto. An empty stored id is Auto.
-    if (optPresentationId && !optPresentationId->empty() &&
-        presentationIndex == uimodel::kSmartListAutoTrackPresentationIndex)
+    // Keep a pin missing from the option snapshot instead of silently replacing it with Auto.
+    if (optPresentationId && presentationIndex == uimodel::kSmartListAutoTrackPresentationIndex)
     {
       installUnavailablePresentationOption(*optPresentationId);
     }
@@ -216,17 +213,14 @@ namespace ao::gtk
     return _editListId;
   }
 
-  std::string SmartListDialog::presentationId() const
+  std::optional<rt::TrackPresetId> SmartListDialog::presentationId() const
   {
-    // The unavailable option is still selected: the retained opaque id is
-    // the user's preference, so it round-trips unchanged. Any intentionally
-    // selected row resolves through the normal option order instead.
-    if (_optUnavailablePresentationId && _presentationDropDown.get_selected() == unavailablePresentationRow())
-    {
-      return *_optUnavailablePresentationId;
-    }
-
     auto const selected = _presentationDropDown.get_selected();
+
+    if (_optUnavailablePresentationId && selected == unavailablePresentationRow())
+    {
+      return _optUnavailablePresentationId;
+    }
 
     return uimodel::resolveSmartListTrackPresentationId(
       selected, selected != GTK_INVALID_LIST_POSITION, rt::builtinTrackPresentationPresets(), _customPresets);
@@ -544,11 +538,12 @@ namespace ao::gtk
     setContentWidget(*mainBox);
   }
 
-  void SmartListDialog::installUnavailablePresentationOption(std::string_view const unavailableId)
+  void SmartListDialog::installUnavailablePresentationOption(rt::TrackPresetId const& unavailableId)
   {
-    _optUnavailablePresentationId = std::string{unavailableId};
+    _optUnavailablePresentationId = unavailableId;
+    auto const key = rt::trackPresetKey(unavailableId);
     _presentationOptionsPtr->append(
-      i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackPresentationUnavailable, {{"id", unavailableId}}));
+      i18n::requiredFormat(_textCatalog, i18n::MessageId::TrackPresentationUnavailable, {{"id", key}}));
     _presentationDropDown.set_selected(unavailablePresentationRow());
   }
 

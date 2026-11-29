@@ -938,11 +938,13 @@ namespace
                      "An absent presentation selection must leave browsing unchanged");
         [presentation addItemWithTitle:@"Unsupported scenario presentation"];
         auto const unsupportedIndex = presentation.numberOfItems - 1;
+        auto* const unsupported = [presentation itemAtIndex:unsupportedIndex];
+        unsupported.representedObject = @1;
         [presentation selectItemAtIndex:unsupportedIndex];
         [self activateControl:presentation obligation:@"ignore an unsupported presentation selection"];
         AO_INVARIANT(presentation.indexOfSelectedItem == unsupportedIndex && _table.numberOfRows == rowCount,
                      "An unsupported presentation selection must leave browsing unchanged");
-        [presentation itemAtIndex:unsupportedIndex].representedObject = @"invalid-preset-key";
+        unsupported.representedObject = @"invalid-preset-key";
         [self activateControl:presentation obligation:@"ignore an invalid preset key"];
         AO_INVARIANT(presentation.indexOfSelectedItem == unsupportedIndex && _table.numberOfRows == rowCount,
                      "An invalid preset key must not select Auto or change the active view");

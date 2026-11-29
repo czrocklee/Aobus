@@ -1269,7 +1269,7 @@ namespace
     auto secondId = kInvalidListId;
     auto deletedId = kInvalidListId;
     auto exactWorkspaceSpec = rt::TrackPresentationSpec{};
-    constexpr auto kCustomId = rt::CustomPresetId{0xa1};
+    constexpr auto kCustomId = rt::CustomPresetId{0xfedcba98765432a1ULL};
     constexpr auto kUnavailableId = rt::CustomPresetId{0xdead};
     auto custom = rt::CustomTrackPresentationPreset{
       .label = "Native custom presentation",
@@ -1352,9 +1352,12 @@ namespace
                      readPreferences(musicRoot, runtime) == pinsBeforeReplay,
                    "Forward must restore the new plain view without changing any pin");
       auto const unknownRes = session.setPresentation(kUnavailableId);
-      AO_INVARIANT(!unknownRes && unknownRes.error().code == Error::Code::NotFound &&
+      auto const afterUnknownRes = runtime.views().findTrackListState(runtime.workspace().snapshot().activeViewId);
+      AO_INVARIANT(!unknownRes && unknownRes.error().code == Error::Code::NotFound && afterUnknownRes &&
+                     afterUnknownRes->id == forwardStateRes->id &&
+                     afterUnknownRes->presentation == forwardStateRes->presentation &&
                      readPreferences(musicRoot, runtime) == pinsBeforeReplay,
-                   "An unavailable custom preset must leave the preference map unchanged");
+                   "An unavailable custom preset must leave the active view and preference map unchanged");
       auto const autoRes = session.setPresentation(std::nullopt);
       AO_INVARIANT(
         autoRes && !readPreferences(musicRoot, runtime).contains(firstId), "Auto must clear rather than pin its spec");

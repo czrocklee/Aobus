@@ -118,7 +118,7 @@ namespace ao::tui::test
       return fixture.runtime.playback().snapshot();
     }
 
-    std::int32_t presentationIndex(LibraryController const& library, std::string_view const presentationId)
+    std::int32_t presentationIndex(LibraryController const& library, rt::TrackPresetId const& presentationId)
     {
       auto const& entries = library.presentationEntries();
       auto const it = std::ranges::find(entries, presentationId, &TrackPresentationNavEntry::id);
@@ -127,7 +127,7 @@ namespace ao::tui::test
 
     void highlightPresentation(EventController& controller,
                                LibraryController const& library,
-                               std::string_view const presentationId)
+                               rt::TrackPresetId const& presentationId)
     {
       auto const target = presentationIndex(library, presentationId);
       REQUIRE(target >= 0);
@@ -248,8 +248,7 @@ namespace ao::tui::test
       fixture.executor->drain();
 
       openList(library, listId);
-      REQUIRE(library.trySetSelectedPresentation(
-        presentationIndex(library, rt::builtinPresetKey(rt::BuiltinPreset::ListOrder))));
+      REQUIRE(library.trySetSelectedPresentation(presentationIndex(library, rt::BuiltinPreset::ListOrder)));
       REQUIRE(library.selectSelectedPresentation());
       REQUIRE(library.activePresentation().isPreset(rt::BuiltinPreset::ListOrder));
 
@@ -1641,7 +1640,7 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("p")));
     CHECK(fixture.shell.overlay() == Overlay::PresentationPanel);
 
-    auto const albumsIndex = presentationIndex(library, "albums");
+    auto const albumsIndex = presentationIndex(library, rt::BuiltinPreset::Albums);
     REQUIRE(albumsIndex >= 0);
     CHECK(controller.tryHandleEvent(ftxui::Event::Home));
 
@@ -1711,7 +1710,7 @@ namespace ao::tui::test
     {
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("p")));
       REQUIRE(fixture.shell.overlay() == Overlay::PresentationPanel);
-      highlightPresentation(controller, library, rt::builtinPresetKey(rt::BuiltinPreset::ListOrder));
+      highlightPresentation(controller, library, rt::BuiltinPreset::ListOrder);
       auto const selectedIndex = library.selectedPresentation();
       CHECK(renderPicker().contains(reason));
 
@@ -1727,18 +1726,25 @@ namespace ao::tui::test
       std::ignore = renderPicker();
       auto const& rows = fixture.hitRegions.presentationRows;
       auto const row = std::ranges::find(
-        rows, rt::builtinPresetKey(rt::BuiltinPreset::ListOrder), &PresentationRowHitRegion::presentationId);
+        rows, rt::TrackPresetId{rt::BuiltinPreset::ListOrder}, &PresentationRowHitRegion::presentationId);
       REQUIRE(row != rows.end());
 
       CHECK(controller.tryHandleEvent(clickBox(row->box)));
       CHECK(fixture.shell.overlay() == Overlay::PresentationPanel);
     }
 
-    SECTION("the command rejects an unknown presentation id")
+    SECTION("the command rejects a malformed presentation key")
     {
       enterCommand(controller, "view missing-presentation");
       expectedMessage =
         i18n::requiredFormat(textCatalog, i18n::MessageId::TuiLibraryUnknownView, {{"id", "missing-presentation"}});
+    }
+
+    SECTION("the command reports an unregistered custom preset")
+    {
+      enterCommand(controller, "view fedcba9876543210");
+      expectedMessage =
+        i18n::requiredFormat(textCatalog, i18n::MessageId::TuiLibraryUnknownView, {{"id", "fedcba9876543210"}});
     }
 
     CHECK(fixture.activityStatusViewModel.viewState().compact.text == expectedMessage);
@@ -1790,7 +1796,7 @@ namespace ao::tui::test
     {
       auto const& entries = library.presentationEntries();
       auto const entry =
-        std::ranges::find(entries, rt::builtinPresetKey(rt::BuiltinPreset::ListOrder), &TrackPresentationNavEntry::id);
+        std::ranges::find(entries, rt::TrackPresetId{rt::BuiltinPreset::ListOrder}, &TrackPresentationNavEntry::id);
       REQUIRE(entry != entries.end());
       CHECK(entry->enabled == enabled);
     };
@@ -1812,7 +1818,7 @@ namespace ao::tui::test
     {
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("p")));
       REQUIRE(fixture.shell.overlay() == Overlay::PresentationPanel);
-      highlightPresentation(controller, library, rt::builtinPresetKey(rt::BuiltinPreset::ListOrder));
+      highlightPresentation(controller, library, rt::BuiltinPreset::ListOrder);
       CHECK(controller.tryHandleEvent(ftxui::Event::Return));
       CHECK(fixture.shell.overlay() == Overlay::None);
     }
@@ -2579,11 +2585,14 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
-    auto const albumsIndex = presentationIndex(library, "albums");
+    auto const albumsIndex = presentationIndex(library, rt::BuiltinPreset::Albums);
     REQUIRE(albumsIndex >= 0);
     hitRegions.presentationButtonBox = ftxui::Box{.x_min = 20, .x_max = 29, .y_min = 23, .y_max = 23};
     hitRegions.presentationRows = {PresentationRowHitRegion{
-      .rowIndex = albumsIndex, .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12}}};
+      .rowIndex = albumsIndex,
+      .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12},
+      .presentationId = rt::BuiltinPreset::Albums,
+    }};
     auto controller = fixture.makeEvents(library);
 
     auto clickView = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 24, .y = 23};
@@ -2595,6 +2604,37 @@ namespace ao::tui::test
     CHECK(fixture.shell.overlay() == Overlay::None);
     CHECK(
       fixture.runtime.views().trackListState(library.activeViewId()).presentation.isPreset(rt::BuiltinPreset::Albums));
+  }
+
+  TEST_CASE("EventController - a stale presentation click does not select a replacement with the same label")
+  {
+    auto fixture = EventControllerFixture{};
+    auto& workspace = fixture.runtime.workspace();
+    auto const removedId = rt::CustomPresetId{1};
+    auto const remainingId = rt::CustomPresetId{2};
+    REQUIRE(workspace.addCustomPreset({.label = "Custom", .spec = {.presetId = removedId}}));
+    REQUIRE(workspace.addCustomPreset({.label = "Custom", .spec = {.presetId = remainingId}}));
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("p")));
+    REQUIRE(fixture.shell.overlay() == Overlay::PresentationPanel);
+
+    auto const rowIndex = presentationIndex(library, removedId);
+    REQUIRE(rowIndex >= 0);
+    auto const box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12};
+    fixture.hitRegions.presentationRows = {{.rowIndex = rowIndex, .box = box, .presentationId = removedId}};
+
+    REQUIRE(workspace.removeCustomPreset(removedId));
+    fixture.executor->drain();
+    REQUIRE(presentationIndex(library, remainingId) == rowIndex);
+    auto const before = library.activePresentation();
+    auto const selectedIndex = library.selectedPresentation();
+
+    CHECK(controller.tryHandleEvent(clickBox(box)));
+    CHECK(fixture.shell.overlay() == Overlay::PresentationPanel);
+    CHECK(library.selectedPresentation() == selectedIndex);
+    CHECK(library.activePresentation() == before);
+    CHECK_FALSE(fixture.listPresentations.presentationIdForList(library.currentListId()));
   }
 
   TEST_CASE("EventController - notification shortcut opens available activity details")

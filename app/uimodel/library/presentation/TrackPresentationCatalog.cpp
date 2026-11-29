@@ -86,7 +86,7 @@ namespace ao::uimodel
       auto const id = preset.presetId();
       items.push_back(TrackPresentationMenuItem{
         .type = TrackPresentationMenuItemType::Preset,
-        .id = std::string{rt::builtinPresetKey(id)},
+        .optId = id,
         .label = labelFor(id),
       });
     }
@@ -101,7 +101,7 @@ namespace ao::uimodel
       {
         items.push_back(TrackPresentationMenuItem{
           .type = TrackPresentationMenuItemType::Preset,
-          .id = rt::trackPresetKey(preset.presetId()),
+          .optId = preset.presetId(),
           .label = preset.label,
         });
       }

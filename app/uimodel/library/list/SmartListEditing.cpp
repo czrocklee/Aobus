@@ -161,18 +161,16 @@ namespace ao::uimodel
             .expression = std::move(expression)};
   }
 
-  std::size_t resolveSmartListTrackPresentationIndex(std::optional<std::string> const& optPresentationId,
+  std::size_t resolveSmartListTrackPresentationIndex(std::optional<rt::TrackPresetId> const& optPresentationId,
                                                      std::span<rt::TrackPresentationPreset const> builtinPresets,
                                                      std::span<rt::CustomTrackPresentationPreset const> customPresets)
   {
-    auto const optId = optPresentationId ? rt::parseTrackPresetId(*optPresentationId) : std::nullopt;
-
-    if (!optId)
+    if (!optPresentationId)
     {
       return kSmartListAutoTrackPresentationIndex;
     }
 
-    if (auto const* builtin = std::get_if<rt::BuiltinPreset>(&*optId); builtin != nullptr)
+    if (auto const* builtin = std::get_if<rt::BuiltinPreset>(&*optPresentationId); builtin != nullptr)
     {
       auto const it = std::ranges::find(builtinPresets, *builtin, &rt::TrackPresentationPreset::presetId);
       return it != builtinPresets.end() ? static_cast<std::size_t>(it - builtinPresets.begin()) + 1
@@ -180,13 +178,13 @@ namespace ao::uimodel
     }
 
     // Custom presentations follow the builtins in the editor's option order.
-    auto const customId = std::get<rt::CustomPresetId>(*optId);
+    auto const customId = std::get<rt::CustomPresetId>(*optPresentationId);
     auto const it = std::ranges::find(customPresets, customId, &rt::CustomTrackPresentationPreset::presetId);
     return it != customPresets.end() ? builtinPresets.size() + static_cast<std::size_t>(it - customPresets.begin()) + 1
                                      : kSmartListAutoTrackPresentationIndex;
   }
 
-  std::string resolveSmartListTrackPresentationId(
+  std::optional<rt::TrackPresetId> resolveSmartListTrackPresentationId(
     std::size_t const selectedIndex,
     bool const selectedIndexValid,
     std::span<rt::TrackPresentationPreset const> const builtinPresets,
@@ -197,12 +195,12 @@ namespace ao::uimodel
     // list is opened through ListPresentations::presentationForList.
     if (!selectedIndexValid || selectedIndex == kSmartListAutoTrackPresentationIndex)
     {
-      return {};
+      return std::nullopt;
     }
 
     if (auto const presetIndex = selectedIndex - 1; presetIndex < builtinPresets.size())
     {
-      return std::string{rt::builtinPresetKey(builtinPresets[presetIndex].presetId())};
+      return builtinPresets[presetIndex].presetId();
     }
 
     // The option order places custom presentations after the builtins, so a
@@ -211,9 +209,9 @@ namespace ao::uimodel
 
     if (customIndex < customPresets.size())
     {
-      return rt::trackPresetKey(customPresets[customIndex].presetId());
+      return customPresets[customIndex].presetId();
     }
 
-    return std::string{rt::builtinPresetKey(rt::BuiltinPreset::Library)};
+    return rt::BuiltinPreset::Library;
   }
 } // namespace ao::uimodel

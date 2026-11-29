@@ -1748,8 +1748,8 @@ namespace ao::tui::test
   TEST_CASE("Render - presentation panel renders selected and active views")
   {
     auto const items = std::vector<TrackPresentationNavEntry>{
-      {.id = "songs", .label = "Songs", .detail = "General-purpose song list."},
-      {.id = "albums", .label = "Albums", .detail = "Grouped by album."},
+      {.id = rt::BuiltinPreset::Songs, .label = "Songs", .detail = "General-purpose song list."},
+      {.id = rt::BuiltinPreset::Albums, .label = "Albums", .detail = "Grouped by album."},
     };
     auto rowHitRegions = std::vector<PresentationRowHitRegion>{};
 
@@ -1770,25 +1770,26 @@ namespace ao::tui::test
           ftxui::Color::Yellow);
   }
 
-  TEST_CASE("Render - presentation panel displays the active custom label but keeps its key for selection")
+  TEST_CASE("Render - presentation panel displays the active custom label and carries its ID for selection")
   {
+    auto const customId = rt::TrackPresetId{rt::CustomPresetId{0xabc}};
     auto const items = std::vector<TrackPresentationNavEntry>{
-      {.id = "0000000000000abc", .label = "Listening Queue"},
+      {.id = customId, .label = "Listening Queue"},
     };
     auto rowHitRegions = std::vector<PresentationRowHitRegion>{};
-    auto const rendered = renderElement(presentationPanel(items, rt::CustomPresetId{0xabc}, 0, &rowHitRegions), 48, 16);
+    auto const rendered = renderElement(presentationPanel(items, customId, 0, &rowHitRegions), 48, 16);
 
     CHECK(lineIndexContaining(rendered.text, "Listening Queue") == 0);
     CHECK(rendered.text.contains("* Listening Queue"));
     CHECK_FALSE(rendered.text.contains("0000000000000abc"));
     REQUIRE(rowHitRegions.size() == 1);
-    CHECK(rowHitRegions.front().presentationId == "0000000000000abc");
+    CHECK(rowHitRegions.front().presentationId == customId);
   }
 
   TEST_CASE("Render - presentation panel width follows content and terminal bounds")
   {
     auto const items = std::vector<TrackPresentationNavEntry>{
-      {.id = "albums",
+      {.id = rt::BuiltinPreset::Albums,
        .label = "Wide View",
        .detail = "Detailed description long enough to widen the picker beyond the default."},
     };
@@ -1798,7 +1799,7 @@ namespace ao::tui::test
     CHECK(wideColumns > kPresentationPanelColumns);
     CHECK(wideColumns <= 120);
     CHECK(presentationPanelColumns(items, rt::BuiltinPreset::Albums, 60) == 60);
-    auto const shortItems = std::vector{TrackPresentationNavEntry{.id = "songs", .label = "X"}};
+    auto const shortItems = std::vector{TrackPresentationNavEntry{.id = rt::BuiltinPreset::Songs, .label = "X"}};
     CHECK(presentationPanelColumns(shortItems, rt::BuiltinPreset::Songs, 120) < kPresentationPanelColumns);
 
     auto const rendered =
@@ -1845,7 +1846,7 @@ namespace ao::tui::test
   {
     auto rowHitRegions = std::vector<PresentationRowHitRegion>{};
     auto const items = std::vector<TrackPresentationNavEntry>{
-      {.id = "songs", .label = "Songs", .detail = "General-purpose song list."},
+      {.id = rt::BuiltinPreset::Songs, .label = "Songs", .detail = "General-purpose song list."},
     };
     auto const rendered = renderElement(presentationPanel(items, rt::BuiltinPreset::Songs, 99, &rowHitRegions), 48, 16);
 

@@ -13,7 +13,6 @@
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace ao::rt
@@ -53,7 +52,7 @@ namespace ao::uimodel
 
   TrackPresentationEligibility trackPresentationEligibility(i18n::MessageCatalog const& textCatalog,
                                                             ListId listId,
-                                                            std::string_view presentationId);
+                                                            rt::TrackPresetId const& presentationId);
 
   class TrackPresentationPickerViewModel final
   {
@@ -77,7 +76,7 @@ namespace ao::uimodel
     // applies it to the runtime and reports the outcome through
     // completeSelection(), so a failed or superseded apply leaves the stored
     // list preference untouched.
-    std::optional<TrackPresentationSelection> selectPresentation(std::string_view presentationId);
+    std::optional<TrackPresentationSelection> selectPresentation(rt::TrackPresetId const& presentationId);
     void completeSelection(TrackPresentationSelection const& selection);
 
   private:

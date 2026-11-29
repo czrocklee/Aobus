@@ -247,14 +247,9 @@ namespace ao::winui
 
     for (auto const& item : _presentationCatalog.menuItems())
     {
-      if (item.type != uimodel::TrackPresentationMenuItemType::Preset)
+      if (item.optId)
       {
-        continue;
-      }
-
-      if (auto const optId = rt::parseTrackPresetId(item.id); optId)
-      {
-        _presentationIds.push_back(optId);
+        _presentationIds.push_back(item.optId);
         _presentationInput.Items().Append(winrt::box_value(winrt::to_hstring(item.label)));
       }
     }

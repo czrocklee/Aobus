@@ -364,7 +364,7 @@ namespace ao::gtk::test
     auto const dropDowns = collectAll<Gtk::DropDown>(dialog);
     REQUIRE(dropDowns.size() == 1);
     dropDowns.front()->set_selected(1U);
-    REQUIRE_FALSE(dialog.presentationId().empty());
+    REQUIRE(dialog.presentationId());
     CHECK_FALSE(createButton->get_sensitive());
     CHECK(errorLabel->get_visible());
     CHECK(errorLabel->get_text() == expectedError);
@@ -758,7 +758,7 @@ namespace ao::gtk::test
     REQUIRE(membershipTagLabel != nullptr);
     CHECK(membershipTagLabel->get_visible());
     CHECK(dialog.get_title() == "New Playlist");
-    CHECK(dialog.presentationId() == "list-order");
+    CHECK(dialog.presentationId() == rt::TrackPresetId{rt::BuiltinPreset::ListOrder});
     CHECK(dialog.draft().expression == R"(#"Road Trip")");
   }
 
@@ -829,7 +829,8 @@ namespace ao::gtk::test
 
     // The list is assigned the custom presentation, so the editor must open
     // with that presentation selected instead of silently falling to Auto.
-    dialog.populate(listId, *optNode, std::optional<std::string>{"00000000000000a1"});
+    auto const presetId = rt::TrackPresetId{preset.presetId()};
+    dialog.populate(listId, *optNode, presetId);
     drainGtkEvents();
 
     auto const dropDowns = collectAll<Gtk::DropDown>(dialog);
@@ -847,7 +848,7 @@ namespace ao::gtk::test
 
     // The id the editor hands back for saving round-trips the custom id
     // unchanged instead of rewriting it to the Auto recommendation.
-    CHECK(dialog.presentationId() == "00000000000000a1");
+    CHECK(dialog.presentationId() == presetId);
   }
 
   TEST_CASE("SmartListDialog - a new list starts as Auto with an absent preference")
@@ -869,9 +870,7 @@ namespace ao::gtk::test
                                   cache};
     drainGtkEvents();
 
-    // Auto is absence of a preference, so an unsaved editor hands back the
-    // empty id instead of today's concrete recommendation.
-    CHECK(dialog.presentationId().empty());
+    CHECK_FALSE(dialog.presentationId());
   }
 
   TEST_CASE("SmartListDialog - shows an unknown stored presentation as an explicit unavailable option")
@@ -906,7 +905,8 @@ namespace ao::gtk::test
 
     // The stored id names no live preset, exactly like a preference left over
     // from a deleted custom presentation.
-    dialog.populate(listId, *optNode, std::optional<std::string>{"000000000000dead"});
+    auto const unavailableId = rt::TrackPresetId{rt::CustomPresetId{0xdead}};
+    dialog.populate(listId, *optNode, unavailableId);
     drainGtkEvents();
 
     auto const dropDowns = collectAll<Gtk::DropDown>(dialog);
@@ -919,10 +919,9 @@ namespace ao::gtk::test
     CHECK(dropDown->get_selected() == unavailablePosition);
     CHECK(stringListPtr->get_string(unavailablePosition) == "Unavailable: 000000000000dead (Auto)");
     CHECK(stringListPtr->get_n_items() == unavailablePosition + 1U);
-    CHECK(dialog.presentationId() == "000000000000dead");
+    CHECK(dialog.presentationId() == unavailableId);
 
-    // A rename keeps the unavailable selection, so the save still carries the
-    // original opaque id.
+    // A rename keeps the unavailable selection, so the save still carries the original id.
     auto* nameEntry = static_cast<Gtk::Entry*>(nullptr);
 
     for (auto* const entry : collectAll<Gtk::Entry>(dialog))
@@ -937,22 +936,22 @@ namespace ao::gtk::test
     REQUIRE(nameEntry != nullptr);
     nameEntry->set_text("Renamed");
     drainGtkEvents();
-    CHECK(dialog.presentationId() == "000000000000dead");
+    CHECK(dialog.presentationId() == unavailableId);
 
     // Intentionally switching to Auto clears the preference to absence.
     dropDown->set_selected(0U);
     drainGtkEvents();
-    CHECK(dialog.presentationId().empty());
+    CHECK_FALSE(dialog.presentationId());
 
     // The unavailable row stays available; reselecting it restores the id.
     dropDown->set_selected(unavailablePosition);
     drainGtkEvents();
-    CHECK(dialog.presentationId() == "000000000000dead");
+    CHECK(dialog.presentationId() == unavailableId);
 
     // A concrete builtin replaces the preference with that exact id.
     dropDown->set_selected(2U);
     drainGtkEvents();
-    CHECK(dialog.presentationId() == rt::builtinPresetKey(rt::BuiltinPreset::ListOrder));
+    CHECK(dialog.presentationId() == rt::TrackPresetId{rt::BuiltinPreset::ListOrder});
   }
 
   TEST_CASE("SmartListDialog - repopulating replaces the unavailable option without stale rows")
@@ -999,39 +998,35 @@ namespace ao::gtk::test
     auto const baseRowCount = static_cast<guint>(rt::builtinTrackPresentationPresets().size()) + 2U;
     auto const unavailablePosition = baseRowCount;
 
-    dialog.populate(listId, *optNode, std::optional<std::string>{"000000000000dead"});
+    dialog.populate(listId, *optNode, rt::TrackPresetId{rt::CustomPresetId{0xdead}});
     drainGtkEvents();
     CHECK(stringListPtr->get_n_items() == baseRowCount + 1U);
     CHECK(dropDown->get_selected() == unavailablePosition);
     CHECK(stringListPtr->get_string(unavailablePosition) == "Unavailable: 000000000000dead (Auto)");
 
     // A known custom id leaves no unavailable row behind.
-    dialog.populate(listId, *optNode, std::optional<std::string>{"00000000000001ab"});
+    auto const presetId = rt::TrackPresetId{preset.presetId()};
+    dialog.populate(listId, *optNode, presetId);
     drainGtkEvents();
     CHECK(stringListPtr->get_n_items() == baseRowCount);
     CHECK(dropDown->get_selected() == unavailablePosition - 1U);
-    CHECK(dialog.presentationId() == "00000000000001ab");
+    CHECK(dialog.presentationId() == presetId);
 
     // A different unknown id recreates exactly one unavailable row.
-    dialog.populate(listId, *optNode, std::optional<std::string>{"000000000000cafe"});
+    auto const unavailableId = rt::TrackPresetId{rt::CustomPresetId{0xcafe}};
+    dialog.populate(listId, *optNode, unavailableId);
     drainGtkEvents();
     CHECK(stringListPtr->get_n_items() == baseRowCount + 1U);
     CHECK(dropDown->get_selected() == unavailablePosition);
     CHECK(stringListPtr->get_string(unavailablePosition) == "Unavailable: 000000000000cafe (Auto)");
-    CHECK(dialog.presentationId() == "000000000000cafe");
+    CHECK(dialog.presentationId() == unavailableId);
 
-    // Absence and an explicitly empty id both count as Auto, not unavailable.
+    // An absent preference resets the selection to Auto.
     dialog.populate(listId, *optNode, std::nullopt);
     drainGtkEvents();
     CHECK(stringListPtr->get_n_items() == baseRowCount);
     CHECK(dropDown->get_selected() == 0U);
-    CHECK(dialog.presentationId().empty());
-
-    dialog.populate(listId, *optNode, std::optional<std::string>{""});
-    drainGtkEvents();
-    CHECK(stringListPtr->get_n_items() == baseRowCount);
-    CHECK(dropDown->get_selected() == 0U);
-    CHECK(dialog.presentationId().empty());
+    CHECK_FALSE(dialog.presentationId());
   }
 
   TEST_CASE("SmartListDialog - a custom presentation without a label falls back to its raw id")
@@ -1069,7 +1064,7 @@ namespace ao::gtk::test
 
     dropDown->set_selected(customPosition);
     drainGtkEvents();
-    CHECK(dialog.presentationId() == "0000000000000fee");
+    CHECK(dialog.presentationId() == rt::TrackPresetId{preset.presetId()});
   }
 
   TEST_CASE("SmartListDialog - the selected presentation option ellipsizes and keeps its full text reachable")
@@ -1102,11 +1097,11 @@ namespace ao::gtk::test
                                   kInvalidListId,
                                   cache};
 
-    auto const unavailableId = std::string{"fedcba9876543210"};
-    dialog.populate(listId, *optNode, std::optional<std::string>{unavailableId});
+    auto const unavailableId = rt::TrackPresetId{rt::CustomPresetId{0xfedcba9876543210ULL}};
+    dialog.populate(listId, *optNode, unavailableId);
     drainGtkEvents();
 
-    auto const selectedText = std::string{"Unavailable: "} + unavailableId + " (Auto)";
+    auto const selectedText = std::string{"Unavailable: fedcba9876543210 (Auto)"};
     auto const dropDowns = collectAll<Gtk::DropDown>(dialog);
     REQUIRE(dropDowns.size() == 1);
     auto* const dropDown = dropDowns.front();
