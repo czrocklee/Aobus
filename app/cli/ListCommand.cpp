@@ -315,7 +315,7 @@ namespace ao::cli
 
       for (auto const trackId : ids)
       {
-        if (auto optRow = snapshot.trackRow(trackId); optRow)
+        if (auto optRow = snapshot.trackRow(trackId, rt::TrackRowPathMode::Omit); optRow)
         {
           rows.push_back(std::move(*optRow));
         }

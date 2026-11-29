@@ -9,6 +9,7 @@
 #include <ao/async/LoopExecutor.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibraryJobs.h>
@@ -48,7 +49,8 @@ namespace ao::tui::test
                                         columnLayouts};
     std::ignore = controller.setPresentation(rt::BuiltinPreset::Songs);
     controller.setSelectedTrackIndex(0);
-    REQUIRE(controller.selectedTrackView().track->id == credited);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == credited);
     auto const& first = controller.focusedCredits()[3];
     REQUIRE(first.optValue);
     CHECK(*first.optValue == expected);
@@ -63,7 +65,8 @@ namespace ao::tui::test
     CHECK(redrawn.optValue->data() == storage);
     CHECK(*redrawn.optValue == expected);
     controller.setSelectedTrackIndex(1);
-    REQUIRE(controller.selectedTrackView().track->id == empty);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == empty);
 
     for (auto const& section : controller.focusedCredits())
     {
@@ -74,7 +77,7 @@ namespace ao::tui::test
 
     controller.setSelectedTrackIndex(0);
     CHECK(controller.focusedCredits()[3].optValue == expected);
-    std::ignore = controller.reloadActiveList();
+    controller.reloadActiveList();
     CHECK(controller.focusedCredits()[3].optValue == expected);
   }
 
@@ -118,8 +121,8 @@ namespace ao::tui::test
 
     auto const newId = rt::test::addRuntimeTrack(
       *runtimeOwnerPtr, {.title = "New", .credits = {{"New", CreditKind::Performer, "Violin"}}});
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == newId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == newId);
     CHECK(controller.focusedCredits()[3].optValue ==
           std::vector<library::Credit>{{"New", CreditKind::Performer, "Violin"}});
   }

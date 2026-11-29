@@ -5,7 +5,6 @@
 #include "test/tui/RenderTestSupport.h"
 #include "tui/Render.h"
 #include "tui/TextCell.h"
-#include "tui/TrackListEntry.h"
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
@@ -44,13 +43,12 @@ namespace ao::tui::test
     for (std::string_view const locale : {"en-US", "de-DE", "zh-Hans", "zh-Hant", "ja-JP"})
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const track = makeTrackListEntry(catalog, row);
 
       for (auto const columns : {24, 40, 56})
       {
         CAPTURE(locale, columns);
         auto const rendered = renderElement(
-          detailPane(catalog, &track, {}, columns, nullptr, 0, {.sections = {.expanded = {true, true}}}), columns, 32);
+          detailPane(catalog, &row, {}, columns, nullptr, 0, {.sections = {.expanded = {true, true}}}), columns, 32);
         INFO(rendered.text);
         auto const optTitle = findTextCells(rendered.screen, "Alpha");
         REQUIRE(optTitle);
@@ -100,12 +98,13 @@ namespace ao::tui::test
     credits[static_cast<std::size_t>(library::CreditKind::DjMixer)].optValue->push_back(
       {"Mixmaster", library::CreditKind::DjMixer, ""});
 
+    auto const track = rt::TrackRow{.title = "Alpha"};
+
     // "DJ 混音师" is wider than every Chinese field label.
     for (std::string_view const locale : {"en-US", "zh-Hans", "zh-Hant"})
     {
       CAPTURE(locale);
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const track = makeTrackListEntry(catalog, rt::TrackRow{.title = "Alpha"});
       auto const rendered = renderElement(
         detailPane(catalog, &track, {}, 40, nullptr, 0, {.sections = {.expanded = {true, true}}, .credits = &credits}),
         40,
@@ -127,8 +126,7 @@ namespace ao::tui::test
   TEST_CASE("DetailFieldLayout - missing title retains filename identity in both section states")
   {
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const row = rt::TrackRow{.optUriPath = "/music/untitled.flac"};
-    auto const track = makeTrackListEntry(catalog, row);
+    auto const track = rt::TrackRow{.optUriPath = "/music/untitled.flac"};
     auto const expanded = renderElement(detailPane(catalog, &track, {}, 40), 40, 12);
     CHECK_FALSE(expanded.text.contains("Title"));
     CHECK(expanded.text.contains("File Name"));
@@ -158,8 +156,7 @@ namespace ao::tui::test
       for (auto const columns : {24, 40})
       {
         CAPTURE(locale, columns);
-        auto row = rt::TrackRow{.optUriPath = "/music/song.flac"};
-        auto track = makeTrackListEntry(catalog, row);
+        auto track = rt::TrackRow{.optUriPath = "/music/song.flac"};
         auto const missing = renderElement(detailPane(catalog, &track, {}, columns), columns, 12);
         INFO("Missing title:\n" << missing.text);
         auto const optFilename = findTextCells(missing.screen, "song.flac");
@@ -177,8 +174,7 @@ namespace ao::tui::test
         CHECK(missing.screen.PixelAt(optFilename->x_min - 1, optFilename->y_min).character == " ");
         CHECK(missing.screen.PixelAt(optFilename->x_min - 2, optFilename->y_min).character == " ");
         CHECK_FALSE(missing.text.contains("/music/"));
-        row.title = "Real title";
-        track = makeTrackListEntry(catalog, row);
+        track.title = "Real title";
         auto const titled = renderElement(detailPane(catalog, &track, {}, columns), columns, 12);
         INFO("Metadata title:\n" << titled.text);
         auto const optTitle = findTextCells(titled.screen, "Real title");
@@ -193,12 +189,12 @@ namespace ao::tui::test
 
   TEST_CASE("DetailFieldLayout - native Unicode filenames wrap within the value column")
   {
-    auto const row = rt::TrackRow{.optUriPath = utility::pathFromUtf8("/音楽/演奏/夜空 旋律 月光 海辺 終曲.flac")};
+    auto const path = utility::pathFromUtf8("/音楽/演奏/夜空 旋律 月光 海辺 終曲.flac");
+    auto const track = rt::TrackRow{.optUriPath = path};
 
     for (std::string_view const locale : {"en-US", "ja-JP", "zh-Hans"})
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto const track = makeTrackListEntry(catalog, row);
 
       for (auto const columns : {24, 40})
       {
@@ -236,8 +232,8 @@ namespace ao::tui::test
 
         CHECK_FALSE(rendered.text.contains("音楽"));
         CHECK_FALSE(rendered.text.contains("演奏"));
-        CHECK(track.row.title.empty());
-        CHECK(track.row.optUriPath == row.optUriPath);
+        CHECK(track.title.empty());
+        CHECK(track.optUriPath == path);
       }
     }
   }
@@ -251,7 +247,7 @@ namespace ao::tui::test
                                    "字"} +
                        std::string{kWomanTechnologist} + " Tail";
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const track = makeTrackListEntry(catalog, rt::TrackRow{.title = title});
+    auto const track = rt::TrackRow{.title = title};
     auto const rendered =
       renderElement(detailPane(catalog, &track, {}, 24, nullptr, 0, {.sections = {.expanded = {true, true}}}), 24, 20);
     INFO(rendered.text);
@@ -271,6 +267,6 @@ namespace ao::tui::test
     auto const chineseOffset = rendered.text.find("文字");
     REQUIRE(chineseOffset != std::string::npos);
     CHECK(rendered.text.find("文字", chineseOffset + std::string_view{"文字"}.size()) == std::string::npos);
-    CHECK(track.row.title == title);
+    CHECK(track.title == title);
   }
 } // namespace ao::tui::test

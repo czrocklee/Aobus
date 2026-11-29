@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
 
@@ -111,6 +112,9 @@ namespace ao::rt
     std::vector<std::string> tagsToAdd{};
     std::vector<std::string> tagsToRemove{};
   };
+
+  /// Validate and normalize metadata and tags without binding targets or opening a library transaction.
+  Result<TrackPropertiesPatch> normalizeTrackPropertiesPatch(TrackPropertiesPatch const& patch);
 
   struct UpdateTrackPropertiesReply final
   {

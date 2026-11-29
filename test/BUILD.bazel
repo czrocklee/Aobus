@@ -1471,7 +1471,6 @@ cc_test(
         "tui/TrackCreditsEditorTest.cpp",
         "tui/TrackDetailLinesTest.cpp",
         "tui/TrackEditControllerTest.cpp",
-        "tui/TrackListEntryTest.cpp",
         "tui/TrackPresentationNavigationTest.cpp",
         "tui/TrackPropertiesEditorCompletionTest.cpp",
         "tui/TrackPropertiesEditorTagsTest.cpp",

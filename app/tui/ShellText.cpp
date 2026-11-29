@@ -4,11 +4,13 @@
 #include "ShellText.h"
 
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/TrackRow.h>
+#include <ao/uimodel/field/TrackRowField.h>
 
-#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace ao::tui
 {
@@ -79,6 +81,16 @@ namespace ao::tui
     return requiredFormat(catalog, MessageId::TuiPlaybackVolume, {MessageArgument{"percent", percent}});
   }
 
+  std::string trackDisplayTitle(MessageCatalog const& catalog, rt::TrackRow const& row)
+  {
+    if (auto optTitle = uimodel::trackTitleOrFilename(row); optTitle)
+    {
+      return std::move(*optTitle);
+    }
+
+    return requiredFormat(catalog, MessageId::TrackFallback, {{"id", row.id.raw()}});
+  }
+
   std::string librarySection(MessageCatalog const& catalog, std::string_view const name)
   {
     return requiredFormat(catalog, MessageId::TuiLibrarySection, {MessageArgument{"name", name}});
@@ -97,20 +109,5 @@ namespace ao::tui
   std::string libraryView(MessageCatalog const& catalog, std::string_view const id)
   {
     return requiredFormat(catalog, MessageId::TuiLibraryView, {MessageArgument{"id", id}});
-  }
-
-  std::string libraryReloadedTracks(MessageCatalog const& catalog, std::size_t const count)
-  {
-    return requiredFormat(catalog, MessageId::TuiLibraryReloadedTracks, {MessageArgument{"count", count}});
-  }
-
-  std::string libraryQuickFilterMatched(MessageCatalog const& catalog, std::size_t const count)
-  {
-    return requiredFormat(catalog, MessageId::TuiLibraryQuickFilterMatched, {MessageArgument{"count", count}});
-  }
-
-  std::string libraryExpressionFilterMatched(MessageCatalog const& catalog, std::size_t const count)
-  {
-    return requiredFormat(catalog, MessageId::TuiLibraryExpressionFilterMatched, {MessageArgument{"count", count}});
   }
 } // namespace ao::tui

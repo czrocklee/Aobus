@@ -67,6 +67,11 @@ namespace ao::tui
     return mouse.button == ftxui::Mouse::WheelDown ? 1 : 0;
   }
 
+  bool tryConsumeMouseActivation(ftxui::Mouse const& mouse, bool& mouseReady)
+  {
+    return (isLeftPress(mouse) || mouseWheelDirection(mouse) != 0) && std::exchange(mouseReady, false);
+  }
+
   bool containsMouse(ftxui::Box const& box, ftxui::Mouse const& mouse)
   {
     return !box.IsEmpty() && box.Contain(mouse.x, mouse.y);

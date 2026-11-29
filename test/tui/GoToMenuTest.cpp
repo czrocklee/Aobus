@@ -17,6 +17,7 @@
 #include <ao/CoreIds.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/input/KeymapModel.h>
@@ -64,8 +65,8 @@ namespace ao::tui::test
     {
       press(events, 't');
       fixture.executor->drain();
-      REQUIRE(library.selectedTrackView().track != nullptr);
-      CHECK(library.selectedTrackView().track->id == target);
+      REQUIRE(library.selectedTrackRow() != nullptr);
+      CHECK(library.selectedTrackRow()->id == target);
     }
 
     SECTION("Artist suffix opens exact artist results")

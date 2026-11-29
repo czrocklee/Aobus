@@ -64,10 +64,21 @@ namespace ao::tui
   using InputCompletionCallback =
     std::function<std::optional<rt::CompletionResult>(std::string_view draft, std::size_t cursor)>;
 
-  struct TrackColumnResizePreview final
+  struct TrackColumnResizeTarget final
   {
     ListId listId = kInvalidListId;
+    std::uint64_t rowsRevision = 0;
+
+    bool matches(LibraryController const& library) const noexcept;
+  };
+
+  struct TrackColumnResizePreview final
+  {
+    TrackColumnResizeTarget target{};
     std::vector<uimodel::TrackColumnState> layout{};
+
+    std::vector<uimodel::TrackColumnState> const& layoutFor(LibraryController const& library,
+                                                            uimodel::TrackColumnLayouts const& layouts) const noexcept;
   };
 
   /**
@@ -134,7 +145,6 @@ namespace ao::tui
     void switchWorkspaceFocus();
     void reportNavigationPinChange(bool previous);
     void selectNavigationFromScrollbar(std::int32_t row);
-    void reloadActiveList();
     void applyFilter(bool reportError = true);
     void toggleLists();
     void togglePinnedLists();
@@ -247,8 +257,7 @@ namespace ao::tui
       std::optional<std::int32_t> optSortClickY{};
       bool nextSortAscending = true;
       std::int32_t startColumns = 0;
-      ListId listId = kInvalidListId;
-      std::uint64_t rowsRevision = 0;
+      TrackColumnResizeTarget target{};
     };
 
     struct TrackScrollbarDrag final

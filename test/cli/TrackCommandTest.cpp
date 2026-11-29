@@ -861,7 +861,8 @@ namespace ao::cli::test
   TEST_CASE("CLI - track update reports a zero-match filter as a no-op")
   {
     auto fixture = CliFixture{};
-    auto const trackId = fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac"});
+    auto const trackId =
+      fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac", .tags = {"live"}});
     auto const noMatch = std::string{"$year > 2030"};
 
     auto result = fixture.run({"track", "update", "--filter", noMatch, "--genre", "Jazz"});
@@ -873,9 +874,9 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "updated 0 of 0 matched track(s) (dry-run)"));
 
-    // The combined path keeps tagChanges present-but-empty because tag options
-    // were requested, and the track itself is untouched.
-    result = fixture.run({"-O", "json", "track", "update", "--filter", noMatch, "--add-tag", "fav"});
+    // Disjoint add/remove options are valid with no matches and keep tagChanges present-but-empty.
+    result =
+      fixture.run({"-O", "json", "track", "update", "--filter", noMatch, "--add-tag", "fav", "--remove-tag", "live"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     requireJsonLineParses(result.out);
@@ -889,30 +890,113 @@ namespace ao::cli::test
     REQUIRE(tree.rootref()["tagChanges"].is_seq());
     CHECK(tree.rootref()["tagChanges"].num_children() == 0);
 
-    result = fixture.run({"track", "show", std::to_string(trackId.raw())});
+    result = fixture.run({"-O", "json", "track", "show", std::to_string(trackId.raw())});
     REQUIRE(result.status == 0);
-    CHECK_FALSE(contains(result.out, "Jazz"));
+    tree = parseYaml(result.out);
+    CHECK_FALSE(tree.rootref().has_child("genre"));
+    auto const tags = tree.rootref()["tags"];
+    REQUIRE(tags.is_seq());
+    REQUIRE(tags.num_children() == 1);
+    CHECK(yaml::scalarView(tags[0]) == "live");
   }
 
-  TEST_CASE("CLI - track update rejects conflicting tag edit options")
+  TEST_CASE("CLI - track update rejects conflicting normalized tags regardless of filter matches")
   {
     auto fixture = CliFixture{};
-    auto const trackId = fixture.addTrack(library::test::makeEmptyTrackSpec("track.flac"));
+    auto const trackId = fixture.addTrack(library::test::TrackSpec{.title = "Before", .uri = "track.flac"});
+    auto filter = std::string_view{};
+
+    SECTION("matching filter")
+    {
+      filter = R"($title = "Before")";
+    }
+
+    SECTION("nonmatching filter")
+    {
+      filter = R"($title = "Missing")";
+    }
 
     checkDomainFailure(fixture.run({"track",
                                     "update",
-                                    std::to_string(trackId.raw()),
+                                    "--filter",
+                                    filter,
                                     "--title",
                                     "Renamed",
                                     "--add-tag",
-                                    "fav",
+                                    "Caf\u00e9",
                                     "--remove-tag",
-                                    "fav"}),
+                                    "Cafe\u0301"}),
                        "A tag cannot be both added and removed");
 
-    auto result = fixture.run({"tag", "show", std::to_string(trackId.raw())});
+    auto const result = fixture.run({"-O", "json", "track", "show", std::to_string(trackId.raw())});
     REQUIRE(result.status == 0);
-    CHECK(contains(result.out, "no tags"));
+    auto tree = parseYaml(result.out);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "Before");
+    auto const tags = tree.rootref()["tags"];
+    REQUIRE(tags.is_seq());
+    CHECK(tags.num_children() == 0);
+  }
+
+  TEST_CASE("CLI - track update rejects NFC-colliding custom keys regardless of filter matches")
+  {
+    auto fixture = CliFixture{};
+    auto const trackId = fixture.addTrack(library::test::TrackSpec{
+      .title = "Before", .uri = "track.flac", .tags = {"live"}, .customMetadata = {{"mood", "bright"}}});
+    auto const id = std::to_string(trackId.raw());
+
+    auto const checkFilters = [&](auto... options)
+    {
+      for (auto const* const filter : {R"($title = "Before")", R"($title = "Missing")"})
+      {
+        CAPTURE(filter);
+        checkDomainFailure(fixture.run({"track",
+                                        "update",
+                                        "--filter",
+                                        filter,
+                                        "--title",
+                                        "Renamed",
+                                        "--set",
+                                        "Caf\u00e9=first",
+                                        "--set",
+                                        "Cafe\u0301=second",
+                                        options...}),
+                           "unique after NFC normalization");
+
+        auto const result = fixture.run({"-O", "json", "track", "show", id});
+        REQUIRE(result.status == 0);
+        auto const tree = parseYaml(result.out);
+        CHECK(yaml::scalarView(tree.rootref()["title"]) == "Before");
+        auto const custom = tree.rootref()["custom"];
+        REQUIRE(custom.is_map());
+        CHECK(custom.num_children() == 1);
+        CHECK(yaml::scalarView(yaml::findChild(custom, "mood")) == "bright");
+        auto const tags = tree.rootref()["tags"];
+        REQUIRE(tags.is_seq());
+        REQUIRE(tags.num_children() == 1);
+        CHECK(yaml::scalarView(tags[0]) == "live");
+      }
+    };
+
+    SECTION("metadata only")
+    {
+      checkFilters();
+    }
+
+    SECTION("metadata preview")
+    {
+      checkFilters("--dry-run");
+    }
+
+    SECTION("metadata and tags")
+    {
+      checkFilters("--add-tag", "fav", "--remove-tag", "live");
+    }
+  }
+
+  TEST_CASE("CLI - track update rejects dry-run when adding or removing tags")
+  {
+    auto fixture = CliFixture{};
+    auto const trackId = fixture.addTrack(library::test::makeEmptyTrackSpec("track.flac"));
 
     checkDomainFailure(
       fixture.run(
@@ -986,6 +1070,30 @@ namespace ao::cli::test
     result = fixture.run({"track", "show"});
     REQUIRE(result.status == 0);
     CHECK(result.out.empty());
+  }
+
+  TEST_CASE("CLI - track dump distinguishes a missing --id option from an explicit zero")
+  {
+    auto fixture = CliFixture{};
+    fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac"});
+
+    SECTION("plain")
+    {
+      auto const all = fixture.run({"track", "dump"});
+      REQUIRE(all.status == 0);
+      CHECK(all.err.empty());
+      CHECK(contains(all.out, "Title: Solo"));
+      checkDomainFailure(fixture.run({"track", "dump", "--id", "0"}), "track not found: 0");
+    }
+
+    SECTION("raw")
+    {
+      auto const all = fixture.run({"track", "dump", "--raw"});
+      REQUIRE(all.status == 0);
+      CHECK(all.err.empty());
+      CHECK(contains(all.out, "Hot Header:"));
+      checkDomainFailure(fixture.run({"track", "dump", "--raw", "--id", "0"}), "track not found: 0");
+    }
   }
 
   TEST_CASE("CLI - missing track dump id reports an error for every dump format")

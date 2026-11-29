@@ -24,7 +24,6 @@
 #include "ShellInteractionModel.h"
 #include "TerminalTrackColumnLayout.h"
 #include "TrackEditController.h"
-#include "TrackListEntry.h"
 #include "TrackPropertiesEditor.h"
 #include "TrackSection.h"
 #include "TrackTable.h"
@@ -38,9 +37,11 @@
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackService.h>
+#include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
 #include <ao/uimodel/playback/seek/PlaybackPosition.h>
@@ -150,6 +151,18 @@ namespace ao::tui
     }
   } // namespace
 
+  bool TrackColumnResizeTarget::matches(LibraryController const& library) const noexcept
+  {
+    return listId == library.currentListId() && rowsRevision == library.trackRowsRevision();
+  }
+
+  std::vector<uimodel::TrackColumnState> const& TrackColumnResizePreview::layoutFor(
+    LibraryController const& library,
+    uimodel::TrackColumnLayouts const& layouts) const noexcept
+  {
+    return target.matches(library) ? layout : layouts.layoutForList(library.currentListId());
+  }
+
   EventController::EventController(ShellInteractionModel& shell,
                                    LibraryController& library,
                                    async::Runtime& asyncRuntime,
@@ -182,7 +195,7 @@ namespace ao::tui
     , _filterCompletionCallback{std::move(bindings.filterCompletionCallback)}
     , _requestLayoutCheckpoint{std::move(bindings.requestLayoutCheckpoint)}
   {
-    _playbackActions.setSelectionAvailable(_library.selectedTrackView().track != nullptr);
+    _playbackActions.setSelectionAvailable(_library.selectedTrackRow() != nullptr);
     _trackCursorSub = _library.signalTrackCursorAvailable().connect(
       [this](bool const available) { _playbackActions.setSelectionAvailable(available); });
     _revealSub = _playback.events().onRevealTrackRequested(
@@ -378,11 +391,6 @@ namespace ao::tui
     cancelWorkspaceGestures();
     _qualityHoverVisible = false;
     _hoveredButton = HoveredButton::None;
-  }
-
-  void EventController::reloadActiveList()
-  {
-    _library.reloadActiveList();
   }
 
   void EventController::applyFilter(bool const reportError)
@@ -642,7 +650,7 @@ namespace ao::tui
 
   bool EventController::tryPlaySelectedTrack()
   {
-    if (auto const* track = _library.selectedTrackView().track;
+    if (auto const* track = _library.selectedTrackRow();
         track != nullptr && _playback.commands().startFromView(_library.activeViewId(), track->id))
     {
       return true;
@@ -835,7 +843,7 @@ namespace ao::tui
         _library.clearFilterDraft();
         applyFilter();
         break;
-      case CommandAction::Reload: reloadActiveList(); break;
+      case CommandAction::Reload: _library.reloadActiveList(); break;
       case CommandAction::Scan: _libraryScan.start(); break;
       case CommandAction::ScanCancel: _libraryScan.cancel(); break;
       case CommandAction::SelectToggle: _library.toggleFocusedMark(); break;
@@ -1243,8 +1251,10 @@ namespace ao::tui
         return true;
       }
 
+      // An intervening press abandons the preview instead of settling it with a Final.
       _workspaceGesture = std::monostate{};
       _seekSlider.reset();
+      _seekViewModel.cancelPointerSeek();
     }
 
     if (std::holds_alternative<TrackScrollbarDrag>(_workspaceGesture))
@@ -1283,7 +1293,7 @@ namespace ao::tui
     AO_EXPECTS(std::holds_alternative<TrackColumnResizeDrag>(_workspaceGesture));
     auto& drag = std::get<TrackColumnResizeDrag>(_workspaceGesture);
 
-    if (_library.currentListId() != drag.listId || _library.trackRowsRevision() != drag.rowsRevision)
+    if (!drag.target.matches(_library))
     {
       cancelColumnResize();
       return false;
@@ -1323,16 +1333,19 @@ namespace ao::tui
     }
 
     auto const columns = drag.startColumns + mouse.x - drag.startX;
-    _trackColumnResizePreview.listId = drag.listId;
-    _trackColumnResizePreview.layout = resizeTerminalTrackColumnLayout(_library.activePresentation(),
-                                                                       _trackColumnLayouts.layoutForList(drag.listId),
-                                                                       drag.field,
-                                                                       columns,
-                                                                       handleIt->availableColumns);
+    auto const listId = drag.target.listId;
+    _trackColumnResizePreview = {
+      .target = drag.target,
+      .layout = resizeTerminalTrackColumnLayout(_library.activePresentation(),
+                                                _trackColumnLayouts.layoutForList(listId),
+                                                drag.field,
+                                                columns,
+                                                handleIt->availableColumns),
+    };
 
     if (mouse.motion == ftxui::Mouse::Released)
     {
-      _trackColumnLayouts.updateLayout(drag.listId, _trackColumnResizePreview.layout);
+      _trackColumnLayouts.updateLayout(listId, _trackColumnResizePreview.layout);
       cancelColumnResize();
     }
 
@@ -1463,8 +1476,7 @@ namespace ao::tui
       .optSortClickY = canSort ? std::optional<int>{mouse.y} : std::nullopt,
       .nextSortAscending = handleIt->nextSortAscending,
       .startColumns = handleIt->columns,
-      .listId = _library.currentListId(),
-      .rowsRevision = _hitRegions.trackTableRevision,
+      .target = {.listId = _library.currentListId(), .rowsRevision = _hitRegions.trackTableRevision},
     };
     return true;
   }

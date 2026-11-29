@@ -15,6 +15,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
 #include <ftxui/component/event.hpp>
@@ -329,7 +330,7 @@ namespace ao::tui
 
     if (event == ftxui::Event::Return || event == ftxui::Event::ArrowLeft || event == ftxui::Event::ArrowRight)
     {
-      if (_library.selectedTrackView().track != nullptr)
+      if (_library.selectedTrackRow() != nullptr)
       {
         auto& expanded = sections.expanded[sections.selected];
         expanded = event == ftxui::Event::Return ? !expanded : event == ftxui::Event::ArrowRight;
@@ -407,8 +408,7 @@ namespace ao::tui
 
     if (isLeftPress(mouse) && containsMouse(_hitRegions.detailPanel.navigationBox, mouse))
     {
-      if (auto const* track = _library.selectedTrackView().track;
-          track != nullptr && track->id == _hitRegions.detailTrack)
+      if (auto const* track = _library.selectedTrackRow(); track != nullptr && track->id == _hitRegions.detailTrack)
       {
         for (std::size_t i = 0; i < _hitRegions.detailSectionBoxes.size(); ++i)
         {

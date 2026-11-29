@@ -162,7 +162,10 @@ namespace ao::tui
 
     if (event.is_mouse())
     {
-      if (!std::exchange(_mouseReady, false))
+      auto mouseEvent = event;
+      auto const& mouse = mouseEvent.mouse();
+
+      if (!tryConsumeMouseActivation(mouse, _mouseReady))
       {
         return true;
       }
@@ -172,8 +175,7 @@ namespace ao::tui
         return true;
       }
 
-      auto mouseEvent = event;
-      handleMouse(mouseEvent.mouse());
+      handleMouse(mouse);
       return true;
     }
 

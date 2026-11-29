@@ -648,8 +648,6 @@ ja:table {
     tui_library_no_views_available { "利用可能な表示はありません" }
     tui_library_presentation_view_changed { "曲の表示が変わりました。目的のリストを開いてから表示を選んでください。" }
     tui_library_presentation_apply_failed { "この表示を適用できませんでした。" }
-    tui_library_filter_cleared { "フィルターがクリアされました" }
-    tui_library_filter_applied { "フィルターが適用されました" }
     tui_library_empty_scan { "登録済みの曲がありません。{command} でライブラリをスキャンしてください。" }
     tui_library_filter_empty { "フィルターに一致する曲がありません。条件を変更するか解除してください。" }
     tui_library_filter_invalid { "フィルターを適用できません。条件を編集するか解除してください。" }
@@ -670,9 +668,6 @@ ja:table {
     tui_library_revealed_track { "{track} を表示しました" }
     tui_library_unknown_view { "不明な表示 {id}" }
     tui_library_view { "表示: {id}" }
-    tui_library_reloaded_tracks { "{count, plural, one {# 曲} other {# 曲}} を再読み込みしました" }
-    tui_library_quick_filter_matched { "クイックフィルターが {count, plural, one {# 曲} other {# 曲}} に一致しました" }
-    tui_library_expression_filter_matched { "式フィルターが {count, plural, one {# 曲} other {# 曲}} に一致しました" }
     tui_presentation_custom { "カスタム" }
     tui_presentation_custom_from { "{id} からのカスタム" }
     tui_editor_title { "曲のプロパティ" }

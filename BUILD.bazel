@@ -47,6 +47,11 @@ exports_files([
     "script/ao/macos-toolchain.json",
 ])
 
+exports_files(
+    ["script/sample-library/generate_test_library.py"],
+    visibility = ["//test/script:__pkg__"],
+)
+
 # Declared Python inventory for tooling audits; native actions use narrow inputs.
 filegroup(
     name = "ao_python_sources",

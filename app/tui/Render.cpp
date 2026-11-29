@@ -12,10 +12,10 @@
 #include "Style.h"
 #include "TextCell.h"
 #include "TrackDetailLines.h"
-#include "TrackListEntry.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/detail/TrackFieldGrid.h>
@@ -753,7 +753,7 @@ namespace ao::tui
   }
 
   ftxui::Element detailPane(i18n::MessageCatalog const& textCatalog,
-                            TrackListEntry const* selectedTrack,
+                            rt::TrackRow const* selectedTrack,
                             ftxui::Element coverElementPtr,
                             std::int32_t const columns,
                             PanelMouseRegions* const regions,
@@ -771,7 +771,7 @@ namespace ao::tui
     auto metadataPtr =
       selectedTrack == nullptr
         ? wrappedDetailText(i18n::requiredText(textCatalog, i18n::MessageId::TrackNoSelection), bodyColumns) | dim
-        : detailMetadata(textCatalog, selectedTrack->row, bodyColumns, options);
+        : detailMetadata(textCatalog, *selectedTrack, bodyColumns, options);
 
     if (regions != nullptr)
     {

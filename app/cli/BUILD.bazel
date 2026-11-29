@@ -4,17 +4,13 @@ load(":link_closure.bzl", "link_closure_guard")
 
 package(default_visibility = ["//visibility:private"])
 
-exports_files(
-    ["generate_test_library.py"],
-    visibility = ["//test/script:__pkg__"],
-)
-
 cc_library(
     name = "cli",
     srcs = [
         "CliRuntime.cpp",
         "CommandError.cpp",
         "DumpOutput.cpp",
+        "ImmediateOption.cpp",
         "InitCommand.cpp",
         "LibCommand.cpp",
         "ListCommand.cpp",
@@ -34,6 +30,7 @@ cc_library(
         "CommandRegistrations.h",
         "DryRunFlag.h",
         "DumpOutput.h",
+        "ImmediateOption.h",
         "ListCommand.h",
         "Output.h",
         "QueryHelp.h",

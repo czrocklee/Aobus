@@ -649,8 +649,6 @@ zh_Hans:table {
     tui_library_no_views_available { "无可用视图" }
     tui_library_presentation_view_changed { "曲目视图已变更。请先打开所需列表，再选择视图。" }
     tui_library_presentation_apply_failed { "无法应用此视图。" }
-    tui_library_filter_cleared { "筛选条件已清除" }
-    tui_library_filter_applied { "筛选条件已应用" }
     tui_library_empty_scan { "暂无已索引的曲目。运行 {command} 扫描此音乐库。" }
     tui_library_filter_empty { "没有曲目符合此筛选条件。请修改或清除筛选。" }
     tui_library_filter_invalid { "无法应用筛选条件。请修改或清除筛选。" }
@@ -671,9 +669,6 @@ zh_Hans:table {
     tui_library_revealed_track { "已定位 {track}" }
     tui_library_unknown_view { "未知视图 {id}" }
     tui_library_view { "视图：{id}" }
-    tui_library_reloaded_tracks { "已重新加载 {count, plural, one {# 首曲目} other {# 首曲目}}" }
-    tui_library_quick_filter_matched { "快速筛选匹配 {count, plural, one {# 首曲目} other {# 首曲目}}" }
-    tui_library_expression_filter_matched { "表达式筛选匹配 {count, plural, one {# 首曲目} other {# 首曲目}}" }
     tui_presentation_custom { "自定义" }
     tui_presentation_custom_from { "基于 {id} 的自定义视图" }
     tui_editor_title { "曲目属性" }

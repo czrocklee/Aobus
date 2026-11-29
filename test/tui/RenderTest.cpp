@@ -6,6 +6,7 @@
 #include "test/MessageCatalogTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
+#include "tui/CommandCompletion.h"
 #include "tui/CommandPalettePanel.h"
 #include "tui/CoverArt.h"
 #include "tui/HitRegions.h"
@@ -21,7 +22,6 @@
 #include "tui/StatusBar.h"
 #include "tui/Style.h"
 #include "tui/TextCell.h"
-#include "tui/TrackListEntry.h"
 #include "tui/TrackPresentationNavigation.h"
 #include "tui/TrackTable.h"
 #include <ao/AudioCodec.h>
@@ -65,17 +65,12 @@ namespace ao::tui::test
 {
   namespace
   {
-    TrackListEntry englishTrackListEntry(rt::TrackRow const& row)
-    {
-      return makeTrackListEntry(ao::test::englishMessageCatalog(), row);
-    }
-
     std::int32_t englishDetailPaneColumns(std::int32_t const terminalColumns)
     {
       return detailPaneColumns(ao::test::englishMessageCatalog(), terminalColumns, kCoverArtDefaultColumns);
     }
 
-    ftxui::Element englishDetailPane(TrackListEntry const* const selectedTrack,
+    ftxui::Element englishDetailPane(rt::TrackRow const* const selectedTrack,
                                      ftxui::Element coverElementPtr,
                                      std::int32_t const columns)
     {
@@ -243,8 +238,6 @@ namespace ao::tui::test
     CHECK(chromeText(german, i18n::MessageId::TuiShellQuickFilterFooter).contains("Enter übernehmen"));
     CHECK(chromeText(german, i18n::MessageId::TuiShellOverlayViews) == "Ansichten");
     CHECK(chromeText(german, i18n::MessageId::TuiLibraryNoSections) == "Keine Abschnitte in dieser Ansicht");
-    CHECK(libraryReloadedTracks(german, 2) == "2 Titel neu geladen");
-    CHECK(libraryQuickFilterMatched(german, 1) == "Schnellfilter fand 1 Titel");
 
     auto const pseudo = ao::test::messageCatalog("qps-ploc");
     CHECK(chromeText(pseudo, i18n::MessageId::TuiShellCommandPaletteTitle) != "Command Palette");
@@ -393,7 +386,7 @@ namespace ao::tui::test
   TEST_CASE("Render - detail sidebar shares its border and keeps controls outside its padding")
   {
     using namespace ftxui;
-    auto track = englishTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Example"});
+    auto const track = rt::TrackRow{.id = TrackId{1}, .title = "Example"};
 
     for (std::int32_t const columns : {80, 140})
     {
@@ -451,8 +444,8 @@ namespace ao::tui::test
   TEST_CASE("Render - detail pane width follows the locale, never the selection")
   {
     auto const columns = englishDetailPaneColumns(120);
-    auto const sparse = englishTrackListEntry(sparseRow());
-    auto const populated = englishTrackListEntry(fullyPopulatedRow());
+    auto const sparse = sparseRow();
+    auto const populated = fullyPopulatedRow();
     auto emptyBox = ftxui::Box{};
     auto sparseBox = ftxui::Box{};
     auto populatedBox = ftxui::Box{};
@@ -470,9 +463,8 @@ namespace ao::tui::test
   {
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto const columns = englishDetailPaneColumns(120);
-    auto row = fullyPopulatedRow();
-    row.albumArtist = "Various performers";
-    auto const populated = englishTrackListEntry(row);
+    auto populated = fullyPopulatedRow();
+    populated.albumArtist = "Various performers";
     auto paneBox = ftxui::Box{};
     auto const rendered = renderBesideWorkspace(englishDetailPane(&populated, {}, columns), paneBox);
 
@@ -495,7 +487,7 @@ namespace ao::tui::test
     // The 80x24 floor: the side pane takes half of it and no more.
     constexpr std::int32_t kMinimumTerminalColumns = 80;
     auto const columns = englishDetailPaneColumns(kMinimumTerminalColumns / 2);
-    auto const populated = englishTrackListEntry(fullyPopulatedRow());
+    auto const populated = fullyPopulatedRow();
     auto paneBox = ftxui::Box{};
     auto const rendered =
       renderBesideWorkspace(englishDetailPane(&populated, {}, columns), paneBox, kMinimumTerminalColumns, 24);
@@ -512,11 +504,11 @@ namespace ao::tui::test
   TEST_CASE("Render - detail omits optional rows a track does not carry")
   {
     auto const columns = englishDetailPaneColumns(120);
-    auto const sparse = englishTrackListEntry(sparseRow());
+    auto const sparse = sparseRow();
     auto paneBox = ftxui::Box{};
     auto const rendered = renderBesideWorkspace(englishDetailPane(&sparse, {}, columns), paneBox);
 
-    CHECK(rendered.text.contains(sparse.row.title));
+    CHECK(rendered.text.contains(sparse.title));
     CHECK_FALSE(rendered.text.contains("Title:"));
     CHECK_FALSE(rendered.text.contains("Duration:"));
     CHECK_FALSE(rendered.text.contains("Composer"));
@@ -526,12 +518,11 @@ namespace ao::tui::test
   TEST_CASE("Render - detail wraps complete identity and scrolls text independently of artwork")
   {
     using namespace ftxui;
-    auto row = fullyPopulatedRow();
-    row.title = "第一楽章 夜空の旋律 夜空の旋律 é 👩‍👩‍👧‍👦 終曲";
-    row.work = "Concerto for Harpsichord and Strings in G minor";
-    row.movement = "Allegro, con brio";
-    row.tags = {"Final tag"};
-    auto const track = englishTrackListEntry(row);
+    auto track = fullyPopulatedRow();
+    track.title = "第一楽章 夜空の旋律 夜空の旋律 é 👩‍👩‍👧‍👦 終曲";
+    track.work = "Concerto for Harpsichord and Strings in G minor";
+    track.movement = "Allegro, con brio";
+    track.tags = {"Final tag"};
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const full = renderElement(detailPane(catalog, &track, {}, 24), 24, 60);
     CHECK(full.text.contains("第一楽章"));
@@ -566,7 +557,7 @@ namespace ao::tui::test
     CHECK(artwork.y_min == coverTop.y_min);
     CHECK(artwork.y_max == coverTop.y_max);
     CHECK(bottom.text.contains("ART"));
-    auto const shortTrack = englishTrackListEntry(sparseRow());
+    auto const shortTrack = sparseRow();
     auto const shortView = renderElement(detailPane(catalog, &shortTrack, {}, 40, &regions, 999), 40, 12);
     CHECK(shortView.text.contains("Untagged"));
   }
@@ -574,7 +565,7 @@ namespace ao::tui::test
   TEST_CASE("Render - detail artwork carries no frame of its own")
   {
     auto const columns = englishDetailPaneColumns(120);
-    auto const populated = englishTrackListEntry(fullyPopulatedRow());
+    auto const populated = fullyPopulatedRow();
     auto artworkBox = ftxui::Box{};
     auto paneBox = ftxui::Box{};
     auto const optPreview = std::optional{solidPreview()};
@@ -598,7 +589,7 @@ namespace ao::tui::test
   TEST_CASE("Render - block and Kitty artwork claim the same cells")
   {
     auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto const populated = englishTrackListEntry(fullyPopulatedRow());
+    auto const populated = fullyPopulatedRow();
     auto const optPng = std::optional{std::vector{std::byte{0x89}}};
 
     // The width is whatever the terminal measured, so parity has to hold across
@@ -638,7 +629,7 @@ namespace ao::tui::test
   {
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto const columns = englishDetailPaneColumns(120);
-    auto const populated = englishTrackListEntry(fullyPopulatedRow());
+    auto const populated = fullyPopulatedRow();
     auto artworkBox = ftxui::Box{.x_min = 1, .x_max = 24, .y_min = 1, .y_max = 12};
     auto paneBox = ftxui::Box{};
     auto coverPtr = detailCoverArt(
@@ -784,8 +775,8 @@ namespace ao::tui::test
     {
       auto const textCatalog = ao::test::messageCatalog(locale);
       auto const columns = detailPaneColumns(textCatalog, kTerminalColumns / 2, kCoverArtDefaultColumns);
-      auto const sparse = makeTrackListEntry(textCatalog, sparseRow());
-      auto const populated = makeTrackListEntry(textCatalog, fullyPopulatedRow());
+      auto const sparse = sparseRow();
+      auto const populated = fullyPopulatedRow();
       auto sparseBox = ftxui::Box{};
       auto populatedBox = ftxui::Box{};
 
@@ -1684,34 +1675,42 @@ namespace ao::tui::test
     CHECK(rendered.contains("Tab complete"));
   }
 
-  TEST_CASE("Render - command palette renders completion metadata and fallback details")
+  TEST_CASE("Render - command palette shows the rebound shortcut on the canonical presentation row")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    model.applyOverrides({{"tui.shell.togglePresentationChooser", {"F7"}}});
+    auto const keymapPlan = KeymapPlan{model};
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, "preset");
+    auto optCompletion = completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {});
+    REQUIRE(optCompletion);
+    REQUIRE(optCompletion->items.size() == 1);
+    CHECK(optCompletion->items.front().insertText == "presentation ");
+    shell.setCommandCompletion(std::move(optCompletion));
+
+    auto const rendered = renderElement(commandPalettePanel(catalog, shell, keymapPlan, 72), 72, 9);
+    auto const optRow = findTextCells(rendered.screen, "track view");
+    auto const optShortcut = findTextCells(rendered.screen, "F7");
+    REQUIRE(optRow);
+    REQUIRE(optShortcut);
+    CHECK(optRow->y_min == optShortcut->y_min);
+    CHECK(optRow->x_max < optShortcut->x_min);
+    CHECK_FALSE(rendered.text.contains(":presentation"));
+  }
+
+  TEST_CASE("Render - command palette keeps fallback details on the selected non-command row")
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command);
     shell.setCommandCompletion(rt::CompletionResult{
-      .items =
-        {
-          rt::CompletionItem{.displayText = "track view",
-                             .insertText = "view ",
-                             .detail = rt::CompletionDetail::makeResolvedText(":view")},
-          rt::CompletionItem{
-            .displayText = "Aimer", .insertText = "Aimer", .detail = rt::CompletionDetail::makeResolvedText("artist")},
-        },
+      .items = {rt::CompletionItem{
+        .displayText = "Aimer", .insertText = "Aimer", .detail = rt::CompletionDetail::makeResolvedText("artist")}},
     });
-    REQUIRE(shell.tryMoveCommandCompletion(1));
 
     auto const rendered = renderElement(commandPalettePanel(shell, 48), 48, 9);
 
     CHECK(rendered.text.contains("Command Palette"));
-
-    // A command reachable by key shows that key where its detail would go, so
-    // the assertion has to be that the detail is gone. Checking for a 'v'
-    // instead passes on the word ":view" itself and would survive the hint
-    // being dropped entirely.
-    CHECK(rendered.text.contains("track view"));
-    CHECK_FALSE(rendered.text.contains(":view"));
-
-    // An item that is not a command keeps its detail.
     CHECK(rendered.text.contains("Aimer"));
     CHECK(rendered.text.contains("artist"));
     auto const optSelected = findTextCells(rendered.screen, "Aimer");

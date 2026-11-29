@@ -44,7 +44,7 @@
 
 namespace ao::rt
 {
-  namespace detail
+  namespace
   {
     Result<std::vector<std::string>> normalizeTags(std::span<std::string const> const tags)
     {
@@ -55,7 +55,7 @@ namespace ao::rt
 
       for (auto const& tag : tags)
       {
-        auto tagRes = normalizeRuntimeText(tag, "Track tag");
+        auto tagRes = detail::normalizeRuntimeText(tag, "Track tag");
 
         if (!tagRes)
         {
@@ -70,18 +70,33 @@ namespace ao::rt
 
       return normalized;
     }
+  } // namespace
 
-    Result<> validateDisjointTags(std::span<std::string const> const normalizedAdd,
-                                  std::span<std::string const> const normalizedRemove)
+  namespace detail
+  {
+    Result<NormalizedTrackTagEdit> normalizeTrackTagEdit(std::span<std::string const> const tagsToAdd,
+                                                         std::span<std::string const> const tagsToRemove)
     {
-      if (std::ranges::any_of(normalizedAdd,
-                              [normalizedRemove](auto const& tag)
-                              { return std::ranges::contains(normalizedRemove, tag); }))
+      auto addRes = normalizeTags(tagsToAdd);
+
+      if (!addRes)
+      {
+        return std::unexpected{addRes.error()};
+      }
+
+      auto removeRes = normalizeTags(tagsToRemove);
+
+      if (!removeRes)
+      {
+        return std::unexpected{removeRes.error()};
+      }
+
+      if (std::ranges::any_of(*addRes, [&](auto const& tag) { return std::ranges::contains(*removeRes, tag); }))
       {
         return makeError(Error::Code::InvalidInput, "A tag cannot be both added and removed");
       }
 
-      return {};
+      return NormalizedTrackTagEdit{.tagsToAdd = std::move(*addRes), .tagsToRemove = std::move(*removeRes)};
     }
 
     Result<std::string> normalizeRuntimeText(std::string_view const value, std::string_view const context)
@@ -214,23 +229,11 @@ namespace ao::rt
         return EditTrackTagsReply{};
       }
 
-      auto normalizedAddRes = normalizeTags(tagsToAdd);
+      auto editRes = normalizeTrackTagEdit(tagsToAdd, tagsToRemove);
 
-      if (!normalizedAddRes)
+      if (!editRes)
       {
-        return std::unexpected{normalizedAddRes.error()};
-      }
-
-      auto normalizedRemoveRes = normalizeTags(tagsToRemove);
-
-      if (!normalizedRemoveRes)
-      {
-        return std::unexpected{normalizedRemoveRes.error()};
-      }
-
-      if (auto const disjointRes = validateDisjointTags(*normalizedAddRes, *normalizedRemoveRes); !disjointRes)
-      {
-        return std::unexpected{disjointRes.error()};
+        return std::unexpected{editRes.error()};
       }
 
       auto writer = transaction.tracks();
@@ -252,7 +255,7 @@ namespace ao::rt
           continue;
         }
 
-        auto change = applyNormalizedTagPatch(*optBuilder, trackId, *normalizedAddRes, *normalizedRemoveRes);
+        auto change = applyNormalizedTagPatch(*optBuilder, trackId, editRes->tagsToAdd, editRes->tagsToRemove);
 
         if (change.addedTags.empty() && change.removedTags.empty())
         {

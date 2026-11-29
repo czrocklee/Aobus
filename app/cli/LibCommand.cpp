@@ -72,7 +72,7 @@ namespace ao::cli
     std::string createdTime{};
   };
 
-  struct LibraryTransferDto final
+  struct LibraryExportDto final
   {
     std::string action{};
     std::string path{};
@@ -149,26 +149,15 @@ namespace ao::cli
       emitDocument(os, format, toLibraryMetadataDto(ml));
     }
 
-    void printLibraryTransfer(std::ostream& os,
-                              OutputFormat format,
-                              std::string_view action,
-                              std::string const& path,
-                              std::string const& modeStr)
+    void printLibraryExport(std::ostream& os, OutputFormat format, std::string const& path, std::string const& modeStr)
     {
       if (format != OutputFormat::Plain)
       {
-        emitDocument(os, format, LibraryTransferDto{.action = std::string{action}, .path = path, .mode = modeStr});
+        emitDocument(os, format, LibraryExportDto{.action = "export", .path = path, .mode = modeStr});
         return;
       }
 
-      if (action == "export")
-      {
-        std::println(os, "Library exported to '{}' using mode '{}'.", path, modeStr);
-      }
-      else
-      {
-        std::println(os, "Library imported from '{}' using mode '{}'.", path, modeStr);
-      }
+      std::println(os, "Library exported to '{}' using mode '{}'.", path, modeStr);
     }
 
     void printLibraryImport(std::ostream& os,
@@ -258,7 +247,7 @@ namespace ao::cli
         throwCommandError(error, "export failed: {}", error.message);
       }
 
-      printLibraryTransfer(os, format, "export", path, modeStr);
+      printLibraryExport(os, format, path, modeStr);
     }
 
     void importLib(CliRuntime& cli,
@@ -698,18 +687,7 @@ namespace ao::cli
       }
     }
 
-    struct RelinkIdentity final
-    {
-      std::uint64_t payloadLength = 0;
-      utility::Hash128 signature = {};
-    };
-
-    RelinkIdentity relinkIdentityFromItem(rt::ScanItem const& item)
-    {
-      return RelinkIdentity{.payloadLength = item.audioPayloadLength, .signature = item.audioSignature};
-    }
-
-    RelinkIdentity readRelinkAudioIdentity(std::filesystem::path const& path)
+    library::AudioIdentity readRelinkAudioIdentity(std::filesystem::path const& path)
     {
       auto fileRes = media::file::File::open(path);
 
@@ -735,12 +713,7 @@ namespace ao::cli
           Error::Code::InvalidState, "fingerprinting relink candidate was cancelled: {}", utility::pathToUtf8(path));
       }
 
-      return RelinkIdentity{.payloadLength = optIdentity->payloadLength, .signature = optIdentity->signature};
-    }
-
-    bool hasSameRelinkIdentity(RelinkIdentity const& left, RelinkIdentity const& right)
-    {
-      return left.payloadLength == right.payloadLength && left.signature == right.signature;
+      return *optIdentity;
     }
 
     std::string normalizeRelinkUri(library::MusicLibrary const& ml, std::string const& input)
@@ -807,69 +780,43 @@ namespace ao::cli
       return std::format(" trackIds {}", formatTrackIdList(*optTrackIds));
     }
 
-    RelinkCandidateDto makeRelinkCandidate(rt::ScanItem const& missingItem,
-                                           std::string newUri,
-                                           std::uint64_t audioPayloadLength)
+    RelinkCandidateDto makeRelinkCandidate(rt::ScanItem const& missingItem, std::string newUri)
     {
       return RelinkCandidateDto{.oldUri = missingItem.uri,
                                 .newUri = std::move(newUri),
                                 .trackId = missingItem.trackId,
-                                .audioPayloadLength = audioPayloadLength,
+                                .audioPayloadLength = missingItem.audioPayloadLength,
                                 .optTrackIds = carrierMemberIds(missingItem)};
     }
 
     std::vector<RelinkCandidateDto> relinkCandidates(rt::ScanPlan const& plan)
     {
-      auto missingIndices = std::vector<std::size_t>{};
-      auto newIdentities = std::vector<std::pair<std::size_t, RelinkIdentity>>{};
+      auto destinations = std::vector<rt::ScanItem const*>{};
       auto const items = plan.items();
 
-      for (std::size_t index = 0; index < items.size(); ++index)
+      for (auto const& item : items)
       {
-        if (auto const& item = items[index];
-            item.classification == rt::ScanClassification::Missing && rt::hasAudioIdentity(item))
+        if (rt::isRelinkDestination(item) && rt::hasAudioIdentity(item))
         {
-          missingIndices.push_back(index);
-        }
-      }
-
-      for (std::size_t index = 0; index < items.size(); ++index)
-      {
-        auto const& item = items[index];
-
-        if (!rt::isRelinkDestination(item))
-        {
-          continue;
-        }
-
-        if (rt::hasAudioIdentity(item))
-        {
-          newIdentities.emplace_back(index, relinkIdentityFromItem(item));
+          destinations.push_back(&item);
         }
       }
 
       auto candidates = std::vector<RelinkCandidateDto>{};
 
-      for (auto const missingIndex : missingIndices)
+      for (auto const& missingItem : items)
       {
-        auto const& missingItem = items[missingIndex];
-        auto const missingIdentity = relinkIdentityFromItem(missingItem);
-
-        for (auto const& [newIndex, newIdentity] : newIdentities)
+        if (missingItem.classification != rt::ScanClassification::Missing || !rt::hasAudioIdentity(missingItem))
         {
-          if (!hasSameRelinkIdentity(missingIdentity, newIdentity))
+          continue;
+        }
+
+        for (auto const* destination : destinations)
+        {
+          if (rt::canRelinkItems(missingItem, *destination))
           {
-            continue;
+            candidates.push_back(makeRelinkCandidate(missingItem, destination->uri));
           }
-
-          auto const& newItem = items[newIndex];
-
-          if (!rt::canRelinkItems(missingItem, newItem))
-          {
-            continue;
-          }
-
-          candidates.push_back(makeRelinkCandidate(missingItem, newItem.uri, missingIdentity.payloadLength));
         }
       }
 
@@ -969,10 +916,10 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput, "new file is not unresolved: {}", newUri);
       }
 
-      auto const missingIdentity = relinkIdentityFromItem(*missingItem);
       auto const newIdentity = readRelinkAudioIdentity(newItem->fullPath);
 
-      if (!hasSameRelinkIdentity(missingIdentity, newIdentity))
+      if (newIdentity.payloadLength != missingItem->audioPayloadLength ||
+          newIdentity.signature != missingItem->audioSignature)
       {
         throwCommandError(Error::Code::InvalidInput, "audio identity mismatch: {} -> {}", oldUri, newUri);
       }
@@ -982,7 +929,7 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput, "incompatible relink carrier facts: {} -> {}", oldUri, newUri);
       }
 
-      return makeRelinkCandidate(*missingItem, newUri, missingIdentity.payloadLength);
+      return makeRelinkCandidate(*missingItem, newUri);
     }
 
     void printRelinkApply(RelinkCandidateDto const& candidate, bool dryRun, OutputFormat format, std::ostream& os)

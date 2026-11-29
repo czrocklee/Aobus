@@ -609,6 +609,37 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.editor.isActive());
   }
 
+  TEST_CASE("SettingsEditor - pointer motion and release leave the next click ready")
+  {
+    using ftxui::Event;
+    using ftxui::Mouse;
+
+    for (auto const motion : {Mouse::Moved, Mouse::Released})
+    {
+      CAPTURE(motion);
+      auto fixture = SettingsFixture{};
+      fixture.editor.open();
+      fixture.page(SettingsPage::Appearance);
+      auto const rendered = renderElement(fixture.editor.renderModal(80, 24), 80, 24);
+      auto const optBox = findTextCells(rendered.screen, "<");
+      REQUIRE(optBox);
+      auto mouse = Mouse{.button = Mouse::Left, .motion = motion, .x = optBox->x_min, .y = optBox->y_min};
+      auto const previous = fixture.preferences.dimBackdrop;
+
+      REQUIRE(fixture.editor.tryHandleEvent(Event::Mouse("", mouse)));
+      CHECK(fixture.preferences.dimBackdrop == previous);
+      mouse.motion = Mouse::Pressed;
+      auto const press = Event::Mouse("", mouse);
+      REQUIRE(fixture.editor.tryHandleEvent(press));
+      CHECK(fixture.preferences.dimBackdrop != previous);
+      REQUIRE(fixture.editor.tryHandleEvent(press));
+      CHECK(fixture.preferences.dimBackdrop != previous);
+
+      fixture.click("<");
+      CHECK(fixture.preferences.dimBackdrop == previous);
+    }
+  }
+
   TEST_CASE("SettingsEditor - mouse save failure keeps retry and discard available")
   {
     auto fixture = SettingsFixture{};
@@ -625,24 +656,31 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.editor.isActive());
   }
 
-  TEST_CASE("SettingsEditor - mouse wheel moves the keyboard list without changing bindings")
+  TEST_CASE("SettingsEditor - mouse wheel advances one keyboard row per render")
   {
     auto fixture = SettingsFixture{};
     fixture.editor.open();
     fixture.click("Keyboard");
     auto const rendered = renderElement(fixture.editor.renderModal(80, 24), 80, 24);
-    auto const optBox = findTextCells(rendered.screen, "Unbound");
+    auto const optBox = findTextCells(rendered.screen, "Workspace shortcuts");
     REQUIRE(optBox);
+    auto const descriptors = actionDescriptors();
+    REQUIRE(descriptors.size() >= 3);
+    auto const& expectedAction = descriptors[1].actionId;
+    auto const chord = *uimodel::KeyChord::parse("F12");
+    REQUIRE_FALSE(std::ranges::contains(fixture.keymap.chordsFor(expectedAction), chord));
     auto const before = fixture.keymap.toOverrides();
-    REQUIRE(fixture.editor.tryHandleEvent(ftxui::Event::Mouse(
+    auto const wheel = ftxui::Event::Mouse(
       "",
       ftxui::Mouse{
-        .button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min})));
+        .button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+    REQUIRE(fixture.editor.tryHandleEvent(wheel));
+    REQUIRE(fixture.editor.tryHandleEvent(wheel));
     CHECK(fixture.keymap.toOverrides() == before);
     fixture.click("a Add");
     REQUIRE(fixture.editor.tryHandleEvent(ftxui::Event::Character("F12")));
     fixture.click("Enter Save");
-    CHECK(fixture.keymap.toOverrides() != before);
+    CHECK(std::ranges::contains(fixture.keymap.chordsFor(expectedAction), chord));
   }
 
   TEST_CASE("SettingsEditor - searching a keyboard action preserves its binding identity")

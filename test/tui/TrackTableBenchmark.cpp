@@ -16,7 +16,6 @@
 // the Windows debug build where each allocation simply costs far more.
 
 #include "test/MessageCatalogTestSupport.h"
-#include "tui/TrackListEntry.h"
 #include "tui/TrackSection.h"
 #include "tui/TrackTable.h"
 #include <ao/CoreIds.h>
@@ -57,20 +56,19 @@ namespace ao::tui::bench
       return trackTableView(test::englishMessageCatalog(), std::forward<Args>(args)...);
     }
 
-    std::vector<TrackListEntry> manyTracks(std::size_t const count)
+    std::vector<rt::TrackRow> manyTracks(std::size_t const count)
     {
-      auto tracks = std::vector<TrackListEntry>{};
+      auto tracks = std::vector<rt::TrackRow>{};
       tracks.reserve(count);
 
       for (std::size_t index = 0; index < count; ++index)
       {
-        tracks.push_back(makeTrackListEntry(test::englishMessageCatalog(),
-                                            rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)},
-                                                         .title = std::format("Track {:05}", index),
-                                                         .artist = "Artist",
-                                                         .album = "Album",
-                                                         .duration = std::chrono::seconds{60},
-                                                         .trackNumber = static_cast<std::uint16_t>((index % 99) + 1)}));
+        tracks.push_back(rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)},
+                                      .title = std::format("Track {:05}", index),
+                                      .artist = "Artist",
+                                      .album = "Album",
+                                      .duration = std::chrono::seconds{60},
+                                      .trackNumber = static_cast<std::uint16_t>((index % 99) + 1)});
       }
 
       return tracks;

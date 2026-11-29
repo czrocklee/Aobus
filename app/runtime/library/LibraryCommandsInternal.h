@@ -43,11 +43,6 @@ namespace ao::rt
   {
     Result<std::string> normalizeRuntimeText(std::string_view value, std::string_view context);
 
-    Result<std::vector<std::string>> normalizeTags(std::span<std::string const> tags);
-
-    Result<> validateDisjointTags(std::span<std::string const> normalizedAdd,
-                                  std::span<std::string const> normalizedRemove);
-
     std::unexpected<Error> storageError(char const* action, Error const& error);
 
     std::vector<TrackId> orderTrackIdsFrom(library::ListView const& view);
@@ -58,6 +53,15 @@ namespace ao::rt
 
     delta::RegularTrackEditScript removalScriptFor(std::span<TrackId const> storedTrackIds,
                                                    std::unordered_set<TrackId> const& selectedTrackIds);
+
+    struct NormalizedTrackTagEdit final
+    {
+      std::vector<std::string> tagsToAdd;
+      std::vector<std::string> tagsToRemove;
+    };
+
+    Result<NormalizedTrackTagEdit> normalizeTrackTagEdit(std::span<std::string const> tagsToAdd,
+                                                         std::span<std::string const> tagsToRemove);
 
     TrackTagsChange applyNormalizedTagPatch(library::TrackBuilder& builder,
                                             TrackId trackId,

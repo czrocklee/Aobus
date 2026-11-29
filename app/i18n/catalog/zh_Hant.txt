@@ -648,8 +648,6 @@ zh_Hant:table {
     tui_library_no_views_available { "無可用檢視" }
     tui_library_presentation_view_changed { "曲目檢視已變更。請先開啟所需列表，再選擇檢視。" }
     tui_library_presentation_apply_failed { "無法套用此檢視。" }
-    tui_library_filter_cleared { "篩選已清除" }
-    tui_library_filter_applied { "篩選已套用" }
     tui_library_empty_scan { "尚無已索引的曲目。執行 {command} 掃描此音樂庫。" }
     tui_library_filter_empty { "沒有曲目符合此篩選條件。請修改或清除篩選。" }
     tui_library_filter_invalid { "無法套用篩選條件。請修改或清除篩選。" }
@@ -670,9 +668,6 @@ zh_Hant:table {
     tui_library_revealed_track { "已定位 {track}" }
     tui_library_unknown_view { "未知檢視 {id}" }
     tui_library_view { "檢視：{id}" }
-    tui_library_reloaded_tracks { "已重新載入 {count, plural, one {# 首曲目} other {# 首曲目}}" }
-    tui_library_quick_filter_matched { "快速篩選匹配了 {count, plural, one {# 首曲目} other {# 首曲目}}" }
-    tui_library_expression_filter_matched { "表示式篩選條件符合 {count, plural, one {# 首曲目} other {# 首曲目}}" }
     tui_presentation_custom { "自訂" }
     tui_presentation_custom_from { "以 {id} 為基礎的自訂檢視" }
     tui_editor_title { "曲目屬性" }

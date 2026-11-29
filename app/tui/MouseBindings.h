@@ -20,6 +20,8 @@ namespace ao::tui
 
   bool isLeftPress(ftxui::Mouse const& mouse);
   std::int32_t mouseWheelDirection(ftxui::Mouse const& mouse);
+  /// Only a left press or wheel step consumes an editor's last rendered hit regions.
+  bool tryConsumeMouseActivation(ftxui::Mouse const& mouse, bool& mouseReady);
   bool containsMouse(ftxui::Box const& box, ftxui::Mouse const& mouse);
   std::optional<std::size_t> mouseRowAt(std::span<ftxui::Box const> rows, ftxui::Mouse const& mouse);
   /// Records the unscrolled layout origin, for cell-to-cursor mapping and scroll bounds.

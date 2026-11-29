@@ -18,6 +18,7 @@
 #include <ao/utility/Sha256.h>
 #include <ao/yaml/RymlAdapter.h>
 
+#include <CLI/Error.hpp>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -855,6 +856,47 @@ library:
     result = target.run({"track", "show"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Test Title"));
+  }
+
+  TEST_CASE("CLI - malformed restore confirmation does not replace the target lists")
+  {
+    auto fixture = CliFixture{};
+    REQUIRE(fixture.run({"list", "create", "--name", "Exported list"}).status == 0);
+    auto const exportPath = (fixture.root() / "lists.yaml").string();
+    REQUIRE(fixture.run({"lib", "export", exportPath, "--mode", "list-only"}).status == 0);
+    REQUIRE(fixture.run({"list", "create", "--name", "Target only"}).status == 0);
+
+    for (auto const* spelling : {"--confirm-destructive-restore=",
+                                 "--confirm-destructive-restore={}",
+                                 "--lib.import.confirm-destructive-restore=",
+                                 "-h-confirm-destructive-restore={}"})
+    {
+      CAPTURE(spelling);
+      auto const result = fixture.run({"lib", "import", exportPath, "--mode", "restore", spelling});
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+    }
+
+    auto result = fixture.run({"lib",
+                               "import",
+                               exportPath,
+                               "--mode",
+                               "restore",
+                               "--confirm-destructive-restore",
+                               "-h-lib.import.confirm-destructive-restore=true"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "OPTIONS:"));
+
+    result = fixture.run({"list", "show"});
+    REQUIRE(result.status == 0);
+    CHECK(contains(result.out, "Target only"));
+
+    result = fixture.run({"lib", "import", exportPath, "--mode", "restore", "--confirm-destructive-restore=true"});
+    REQUIRE(result.status == 0);
+    result = fixture.run({"list", "show"});
+    REQUIRE(result.status == 0);
+    CHECK_FALSE(contains(result.out, "Target only"));
+    CHECK(contains(result.out, "Exported list"));
   }
 
   TEST_CASE("CLI - lib export --mode delta writes an authored title clear as a map")

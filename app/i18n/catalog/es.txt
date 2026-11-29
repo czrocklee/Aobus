@@ -648,8 +648,6 @@ es:table {
     tui_library_no_views_available { "No hay vistas disponibles" }
     tui_library_presentation_view_changed { "La vista de pistas cambió. Abre la lista que quieras y luego elige una vista." }
     tui_library_presentation_apply_failed { "No se pudo aplicar esta vista." }
-    tui_library_filter_cleared { "Filtro borrado" }
-    tui_library_filter_applied { "Filtro aplicado" }
     tui_library_empty_scan { "No hay pistas indexadas. Ejecuta {command} para escanear esta biblioteca." }
     tui_library_filter_empty { "Ninguna pista coincide con este filtro. Cámbialo o bórralo." }
     tui_library_filter_invalid { "No se pudo aplicar el filtro. Edítalo o bórralo." }
@@ -670,9 +668,6 @@ es:table {
     tui_library_revealed_track { "Mostrada {track}" }
     tui_library_unknown_view { "Vista desconocida {id}" }
     tui_library_view { "Vista: {id}" }
-    tui_library_reloaded_tracks { "Se recargaron {count, plural, one {# pista} other {# pistas}}" }
-    tui_library_quick_filter_matched { "El filtro rápido coincidió con {count, plural, one {# pista} other {# pistas}}" }
-    tui_library_expression_filter_matched { "El filtro por expresión coincidió con {count, plural, one {# pista} other {# pistas}}" }
     tui_presentation_custom { "personalizada" }
     tui_presentation_custom_from { "personalizada a partir de {id}" }
     tui_editor_title { "Propiedades de la pista" }

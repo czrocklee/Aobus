@@ -756,40 +756,42 @@ namespace ao::rt
                                                                          std::span<TrackId const> trackIds,
                                                                          TrackPropertiesPatch const& patch)
     {
-      auto normalizedPatchRes = normalizeMetadataPatch(patch.metadata);
+      auto normalizedRes = normalizeTrackPropertiesPatch(patch);
 
-      if (!normalizedPatchRes)
+      if (!normalizedRes)
       {
-        return std::unexpected{normalizedPatchRes.error()};
-      }
-
-      auto normalizedAddRes = detail::normalizeTags(patch.tagsToAdd);
-
-      if (!normalizedAddRes)
-      {
-        return std::unexpected{normalizedAddRes.error()};
-      }
-
-      auto normalizedRemoveRes = detail::normalizeTags(patch.tagsToRemove);
-
-      if (!normalizedRemoveRes)
-      {
-        return std::unexpected{normalizedRemoveRes.error()};
-      }
-
-      if (auto const disjointRes = detail::validateDisjointTags(*normalizedAddRes, *normalizedRemoveRes); !disjointRes)
-      {
-        return std::unexpected{disjointRes.error()};
+        return std::unexpected{normalizedRes.error()};
       }
 
       return applyNormalizedTrackPatch(transaction,
                                        trackIds,
-                                       *normalizedPatchRes,
-                                       *normalizedAddRes,
-                                       *normalizedRemoveRes,
+                                       normalizedRes->metadata,
+                                       normalizedRes->tagsToAdd,
+                                       normalizedRes->tagsToRemove,
                                        "Failed to update track properties");
     }
   } // namespace
+
+  Result<TrackPropertiesPatch> normalizeTrackPropertiesPatch(TrackPropertiesPatch const& patch)
+  {
+    auto metadataRes = normalizeMetadataPatch(patch.metadata);
+
+    if (!metadataRes)
+    {
+      return std::unexpected{metadataRes.error()};
+    }
+
+    auto tagsRes = detail::normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove);
+
+    if (!tagsRes)
+    {
+      return std::unexpected{tagsRes.error()};
+    }
+
+    return TrackPropertiesPatch{.metadata = std::move(*metadataRes),
+                                .tagsToAdd = std::move(tagsRes->tagsToAdd),
+                                .tagsToRemove = std::move(tagsRes->tagsToRemove)};
+  }
 
   async::Task<Result<UpdateTrackMetadataReply>> LibraryCommands::Impl::previewUpdateMetadataAsync(
     LibraryWriteLane::Submission submission,

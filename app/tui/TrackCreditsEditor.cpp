@@ -93,17 +93,18 @@ namespace ao::tui
   {
     _optCompletion.reset();
     _candidateBoxes.clear();
-    _rowIndex = model.entries().empty() ? 0 : std::min(index, model.entries().size() - 1);
-    model.focusRow(model.entries().empty() ? std::nullopt : std::optional<std::size_t>{_rowIndex});
-    _name.reset(model.entries().empty() ? "" : model.entries()[_rowIndex].name);
-    _role.reset(model.entries().empty() ? "" : model.entries()[_rowIndex].role);
+    auto const& entries = model.entries();
+    auto const rowIndex = entries.empty() ? 0 : std::min(index, entries.size() - 1);
+    model.focusRow(entries.empty() ? std::nullopt : std::optional<std::size_t>{rowIndex});
+    _name.reset(entries.empty() ? "" : entries[rowIndex].name);
+    _role.reset(entries.empty() ? "" : entries[rowIndex].role);
   }
 
   library::CreditKind TrackCreditsEditor::selectedKind(uimodel::TrackCreditsEditorModel const& model) const
   {
-    if (_rowIndex < model.entries().size())
+    if (auto const rowIndex = model.focusedRow().value_or(0); rowIndex < model.entries().size())
     {
-      return model.entries()[_rowIndex].kind;
+      return model.entries()[rowIndex].kind;
     }
 
     return model.defaultAddKind();
@@ -111,7 +112,7 @@ namespace ao::tui
 
   void TrackCreditsEditor::complete(uimodel::TrackCreditsEditorModel const& model)
   {
-    if (!_completionProvider || !model.canEdit() || _rowIndex >= model.entries().size() ||
+    if (!_completionProvider || !model.canEdit() || model.focusedRow().value_or(0) >= model.entries().size() ||
         (_control != Control::Name && _control != Control::Role))
     {
       return;
@@ -168,13 +169,13 @@ namespace ao::tui
 
       if (input.tryReplaceRange(_optCompletion->replaceBegin, _optCompletion->replaceEnd, item.insertText))
       {
-        if (_control == Control::Name)
+        if (auto const rowIndex = model.focusedRow().value_or(0); _control == Control::Name)
         {
-          model.updateName(_rowIndex, input.value());
+          model.updateName(rowIndex, input.value());
         }
         else
         {
-          model.updateRole(_rowIndex, input.value());
+          model.updateRole(rowIndex, input.value());
         }
       }
 
@@ -223,10 +224,12 @@ namespace ao::tui
       return Request::None;
     }
 
+    auto const rowIndex = model.focusedRow().value_or(0);
+
     if (event == Event::ArrowUp || event == Event::ArrowDown)
     {
-      auto const previousRowIndex = _rowIndex == 0 ? 0 : _rowIndex - 1;
-      selectRow(model, event == Event::ArrowUp ? previousRowIndex : _rowIndex + 1);
+      auto const previousRowIndex = rowIndex == 0 ? 0 : rowIndex - 1;
+      selectRow(model, event == Event::ArrowUp ? previousRowIndex : rowIndex + 1);
       return Request::None;
     }
 
@@ -241,15 +244,15 @@ namespace ao::tui
       return Request::None;
     }
 
-    if (model.canEdit() && _rowIndex < model.entries().size())
+    if (model.canEdit() && rowIndex < model.entries().size())
     {
       if (_control == Control::Name && _name.tryApplyEvent(event))
       {
-        model.updateName(_rowIndex, _name.value());
+        model.updateName(rowIndex, _name.value());
       }
       else if (_control == Control::Role && _role.tryApplyEvent(event))
       {
-        model.updateRole(_rowIndex, _role.value());
+        model.updateRole(rowIndex, _role.value());
       }
     }
 
@@ -258,7 +261,7 @@ namespace ao::tui
 
   TrackCreditsEditor::Request TrackCreditsEditor::activate(uimodel::TrackCreditsEditorModel& model)
   {
-    switch (_control)
+    switch (auto const rowIndex = model.focusedRow().value_or(0); _control)
     {
       case Control::Name:
       case Control::Role: break;
@@ -267,7 +270,7 @@ namespace ao::tui
         {
           auto const kind = static_cast<library::CreditKind>((static_cast<std::size_t>(selectedKind(model)) + 1) %
                                                              library::kCreditKindCount);
-          model.changeKind(_rowIndex, kind);
+          model.changeKind(rowIndex, kind);
         }
 
         break;
@@ -278,7 +281,7 @@ namespace ao::tui
         _control = Control::Name;
         break;
       case Control::Delete:
-        model.deleteEntry(_rowIndex);
+        model.deleteEntry(rowIndex);
 
         if (model.entries().empty())
         {
@@ -287,13 +290,13 @@ namespace ao::tui
 
         break;
       case Control::MoveUp:
-        if (_rowIndex > 0)
+        if (rowIndex > 0)
         {
-          model.moveEntry(_rowIndex, _rowIndex - 1);
+          model.moveEntry(rowIndex, rowIndex - 1);
         }
 
         break;
-      case Control::MoveDown: model.moveEntry(_rowIndex, _rowIndex + 1); break;
+      case Control::MoveDown: model.moveEntry(rowIndex, rowIndex + 1); break;
       case Control::Replace:
         model.beginReplacement();
         _control = Control::Add;
@@ -363,8 +366,9 @@ namespace ao::tui
 
       rows.push_back(std::move(rowPtr));
     };
+    auto const rowIndex = model.focusedRow().value_or(0);
     // Without a row the inputs accept no text, so they never show an active caret.
-    bool const hasRow = model.canEdit() && _rowIndex < model.entries().size();
+    bool const hasRow = model.canEdit() && rowIndex < model.entries().size();
     append(Control::Name,
            vbox({paragraph(label(MessageId::TrackCreditName)),
                  textFieldValue(_name, nullptr, _control == Control::Name && hasRow)}) |
@@ -401,7 +405,7 @@ namespace ao::tui
     if (!model.entries().empty())
     {
       header.push_back(paragraph(i18n::requiredFormat(
-        _textCatalog, MessageId::TrackCreditRowPosition, {{"row", _rowIndex + 1}, {"count", model.entries().size()}})));
+        _textCatalog, MessageId::TrackCreditRowPosition, {{"row", rowIndex + 1}, {"count", model.entries().size()}})));
     }
 
     if (!model.canEdit())
@@ -411,7 +415,7 @@ namespace ao::tui
 
     for (auto const& error : model.validationErrors())
     {
-      if (error.rowIndex == _rowIndex)
+      if (error.rowIndex == rowIndex)
       {
         header.push_back(paragraph(uimodel::formatTrackCreditValidationError(_textCatalog, error)) | style::danger());
       }

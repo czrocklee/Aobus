@@ -71,15 +71,17 @@ Exactly one top-level command is required.
 | `lib resource export`      | `<id> -o, --output-file <file>`                                                                                                      |
 
 Presence flags such as `--dry-run`, `--descendants`, `--clear-credits`, and `--confirm-destructive-restore` take no value.
-An attached `=true` means the same as the bare flag; every other attached value, including `=false`, is rejected with CLI11 argument-mismatch status `114` before the command runs.
+An attached `=true` means the same as the bare flag. Every other attached value, including `=`, `={}`, and `=false`, is rejected with CLI11 argument-mismatch status `114` before the command runs.
 `--from` and `--to` must be supplied together.
 `lib fingerprint` requires exactly one of `--pending` and `--verify <uri>`.
 `--verbose` is for `--pending` only; `--confirm` is for `--verify` only.
 The URI is a nonempty music-root-relative manifest path, not an absolute disk path or a Track id. The confirmation token must not be empty.
-`--raw` dump modes support only plain output.
+`--raw` dump modes support only plain output. `track dump` without `--id` dumps all tracks; an explicit `--id` must identify an existing track, including in raw mode.
 `--output` is reserved by the global format option, so file-destination options are `-o, --output-file`.
 An explicitly empty `--filter` expression is rejected instead of silently selecting every track.
-A `--filter` that matches no track is a successful no-op for the mutating commands, which report zero counts.
+For a valid mutating command, a `--filter` that matches no track is a successful no-op and reports zero counts.
+`track update` validates metadata and tags even when no track matches.
+For example, it rejects an update if two distinct custom keys are equal after NFC normalization or if the update both adds and removes the same tag.
 
 Track update field options are:
 
@@ -95,7 +97,7 @@ Track update field options are:
 `--set`, `--unset`, `--add-tag`, `--remove-tag`, `--credit`, and `--credit-scope` are repeatable.
 `--set` and `--unset` apply in argument order, so the last occurrence naming a custom key wins: `--set mood=calm --unset mood` removes `mood`, while `--unset mood --set mood=calm` stores `calm`.
 Each of `--set`, `--unset`, `--add-tag`, and `--remove-tag` accepts one or more text arguments per occurrence; additional arguments stop at CLI11's next option, subcommand boundary, or delimiter.
-The mandatory first argument may be option-like; use attached `--option=VALUE` to supply an option-like value unambiguously.
+The mandatory first argument may be option-like; use attached `--option=VALUE` to supply an option-like value unambiguously. On Windows, `/option:VALUE` also supplies an attached value; for example, `/set:mood=calm` stores `calm` under `mood`.
 Attached values also allow further space-separated arguments. An attached empty value supplies an empty argument rather than consuming the next token.
 Brackets and commas are literal text, not a list or escape codec: `[live]`, `[]`, `[[aabb]]`, and `a,b` retain their spelling.
 `--set` splits only at the first `=` inside its argument: `--set '[source=manual]'` stores key `[source` with value `manual]`; `--set '[mood]=bright'` stores key `[mood]` with value `bright`.
@@ -106,7 +108,7 @@ At least one field or tag option is required.
 Omitting `--title` preserves the title and its clear state; supplying nonempty text replaces the title and removes the clear. Whitespace is not trimmed.
 `--recording-date` accepts `YYYY`, `YYYY-MM`, or `YYYY-MM-DD`; surrounding whitespace is trimmed, an empty value explicitly clears the date, and an invalid literal is rejected with an InvalidInput error before any target is bound.
 Each `--credit` consumes exactly the next three literal process arguments: `KIND NAME ROLE`, including empty or option-like name and role text. Incomplete occurrences reject the command with CLI11 argument-mismatch status `114`.
-Only the space-separated triple grammar is supported; every attached `--credit=...` spelling, including boolean or empty values, is rejected with the same parse status.
+Only the space-separated triple grammar is supported; every attached value (`--credit=...` or, on Windows, `/credit:...`), including a boolean or empty value, is rejected with the same parse status.
 **Warning:** `--credit performer Name --dry-run` stores the literal role `--dry-run`; it does not request a preview.
 The same happens when the invoking shell drops an empty role: the next argument becomes the role, and the arguments after it are parsed as though the role were never there.
 Place the preview flag before the triple (`--dry-run --credit performer Name ''`) or after an explicitly supplied role (`--credit performer Name '' --dry-run`).
