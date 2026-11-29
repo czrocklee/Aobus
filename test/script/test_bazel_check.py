@@ -257,13 +257,19 @@ class CheckInvocationTest(unittest.TestCase):
             mock.patch.object(build_dir, "platform_profile", return_value=build_dir.WINDOWS_PROFILE),
             mock.patch.object(bazel_workspace.providers, "vcpkg_prefix", return_value=self.tree / "sdk"),
             mock.patch.object(bazel_workspace.bazel_environment, "windows_compiler_selection", return_value={}),
-            mock.patch.dict(os.environ, {"AOBUS_NUGET_PACKAGES_DIR": str(self.tree / "nuget")}),
+            mock.patch.dict(
+                os.environ,
+                {"AOBUS_NUGET_PACKAGES_DIR": str(self.tree / "nuget"), "AOBUS_WINDOWS_COMPLETION_DIAGNOSTICS": "1"},
+            ),
             mock.patch.object(completion, "_verify_required_checks") as verify,
         ):
             self.assertEqual(self.check("--desktop-tests", "--extend"), 0)
         self.assertEqual(self.bazel.call_args.args[0][-1], "//...")
         rc = (self.tree / "configuration" / "aobus.bazelrc").read_text(encoding="utf-8")
         self.assertIn("build --//bazel:desktop_tests=true", rc.splitlines())
+        self.assertTrue(callable(self.bazel.call_args.kwargs["observe"]))
+        trace = verify.call_args.args[0].with_name("phases.jsonl")
+        self.assertEqual(json.loads(trace.read_text(encoding="utf-8").splitlines()[-1])["phase"], "verified")
         selection = verify.call_args.args[1]
         self.assertLessEqual(
             {"//test:winui_uia_test", "//test:winui_uia_selection_test"}, selection.required - selection.optional

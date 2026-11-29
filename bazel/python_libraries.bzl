@@ -211,7 +211,14 @@ _ROLES = {
         _PORTAL,
         [":ao_python_foundations", ":ao_python_policy", ":ao_python_graph"],
     ),
-    "ao_python_completion": (["script/ao/portal/completion.py"], [":ao_python_portal"]),
+    "ao_python_completion": (
+        [
+            "script/ao/portal/completion.py",
+            "script/ao/portal/windows_completion_snapshot.py",
+            "script/ao/portal/windows_completion_watch.py",
+        ],
+        [":ao_python_portal"],
+    ),
     "ao_python_commands": (
         _COMMANDS,
         [

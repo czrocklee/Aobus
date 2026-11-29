@@ -889,6 +889,7 @@ jobs:
           AOBUS_BAZEL_REMOTE_CACHE: ${{ steps.bazel-remote.outputs.url }}
           LINT_ARG: ${{ needs.changes.outputs.lint-arg }}
           CHECK_TREE: D:\aobus-bazel-fastbuild
+          AOBUS_WINDOWS_COMPLETION_DIAGNOSTICS: "1"
         run: |
           New-Item -ItemType Directory -Force $env:CHECK_TREE | Out-Null
           .\ao.bat check --native-only --desktop-tests --path "$env:CHECK_TREE" --jobs "$env:AOBUS_CI_JOBS" "$env:LINT_ARG" 2>&1 |
