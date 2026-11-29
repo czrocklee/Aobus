@@ -445,7 +445,7 @@ namespace ao::gtk
           return;
         }
 
-        if (replyRes->status == rt::AuthoringStatus::Busy)
+        if (replyRes->status == rt::AuthoringStatus::Busy && owner->_optEditSession->isCurrent())
         {
           owner->setInteractionState(InteractionState::Editing);
           AppDialog::presentMessage(*owner,
@@ -461,9 +461,11 @@ namespace ao::gtk
         if (replyRes->status != rt::AuthoringStatus::Applied && replyRes->status != rt::AuthoringStatus::NoOp)
         {
           owner->setInteractionState(InteractionState::Editing);
+          auto const message = replyRes->status == rt::AuthoringStatus::Unavailable ? MessageId::TrackEditingUnavailable
+                                                                                    : MessageId::GtkTrackSaveStale;
           AppDialog::presentMessage(*owner,
                                     gtkText(owner->_textCatalog, MessageId::GtkTrackSaveStaleTitle),
-                                    gtkText(owner->_textCatalog, MessageId::GtkTrackSaveStale),
+                                    gtkText(owner->_textCatalog, message),
                                     {AppDialogAction{.label = gtkText(owner->_textCatalog, MessageId::CommonClose),
                                                      .responseId = Gtk::ResponseType::CLOSE,
                                                      .role = AppDialogActionRole::Cancel}},
