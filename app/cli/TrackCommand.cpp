@@ -7,6 +7,7 @@
 #include "CommandRegistrations.h"
 #include "DryRunFlag.h"
 #include "DumpOutput.h"
+#include "ImmediateOption.h"
 #include "Output.h"
 #include "QueryHelp.h"
 #include "TrackSelection.h"
@@ -41,7 +42,6 @@
 #include <CLI/App.hpp>
 #include <CLI/Error.hpp>
 #include <CLI/Option.hpp>
-#include <CLI/Version.hpp>
 #include <ryml.hpp>
 
 #include <algorithm>
@@ -498,16 +498,19 @@ namespace ao::cli
     void updateTrackProperties(CliRuntime& cli,
                                std::vector<std::uint32_t> const& rawIds,
                                std::optional<std::string> const& optFilter,
-                               rt::TrackPropertiesPatch const& patch)
+                               rt::TrackPropertiesPatch patch)
     {
       auto const& ml = cli.musicLibrary();
       auto snapshot = cli.library().snapshot();
       auto const targetIds = resolveUpdateTargets(ml, snapshot, rawIds, optFilter);
 
-      // Same zero-match rule as the metadata path; the tag side reports an
-      // empty-but-present tagChanges because tag options were requested.
       if (targetIds.empty())
       {
+        if (auto const editRes = rt::normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove); !editRes)
+        {
+          throwCommandError(editRes.error());
+        }
+
         auto const noTagChanges = rt::EditTrackTagsReply{};
         formatUpdateReply(rt::UpdateTrackMetadataReply{}, false, 0, cli.options().format, cli.io().out, &noTagChanges);
         return;
@@ -520,7 +523,8 @@ namespace ao::cli
         throwCommandError(bindingRes.error());
       }
 
-      auto const replyRes = cli.runTask(cli.core().libraryCommands().updatePropertiesAsync(*bindingRes, patch));
+      auto const replyRes =
+        cli.runTask(cli.core().libraryCommands().updatePropertiesAsync(*bindingRes, std::move(patch)));
 
       if (!replyRes)
       {
@@ -1214,30 +1218,28 @@ namespace ao::cli
       dumpPlainTrack(id, view, dictionary, os);
     }
 
-    void dumpTracks(library::MusicLibrary const& ml, std::uint32_t targetId, bool raw, std::ostream& os)
+    void dumpTracks(library::MusicLibrary const& ml, std::optional<TrackId> optTargetId, bool raw, std::ostream& os)
     {
       auto const transaction = ml.readTransaction();
       auto const reader = ml.tracks().reader(transaction);
+      auto const& dictionary = ml.dictionary();
 
-      if (auto const& dictionary = ml.dictionary(); targetId > 0)
+      if (optTargetId)
       {
-        auto const id = TrackId{targetId};
+        auto const optView = reader.get(*optTargetId, library::TrackStore::Reader::LoadMode::Both);
 
-        if (auto const optView = reader.get(id, library::TrackStore::Reader::LoadMode::Both); optView)
+        if (!optView)
         {
-          dumpTrack(id, *optView, dictionary, raw, os);
+          throwCommandError(Error::Code::NotFound, "track not found: {}", *optTargetId);
         }
-        else
-        {
-          throwCommandError(Error::Code::NotFound, "track not found: {}", targetId);
-        }
+
+        dumpTrack(*optTargetId, *optView, dictionary, raw, os);
+        return;
       }
-      else
+
+      for (auto const& [id, view] : reader)
       {
-        for (auto const& [id, view] : reader)
-        {
-          dumpTrack(id, view, dictionary, raw, os);
-        }
+        dumpTrack(id, view, dictionary, raw, os);
       }
     }
 
@@ -1351,10 +1353,6 @@ namespace ao::cli
       CLI::Option* discTotal = nullptr;
       CLI::Option* movementNumber = nullptr;
       CLI::Option* movementTotal = nullptr;
-      CLI::Option* set = nullptr;
-      CLI::Option* unset = nullptr;
-      CLI::Option* addTag = nullptr;
-      CLI::Option* removeTag = nullptr;
       CLI::Option* dryRun = nullptr;
       std::shared_ptr<std::vector<std::string>> creditValuesPtr;
       std::shared_ptr<std::vector<CustomOperand>> customOperandsPtr;
@@ -1511,19 +1509,10 @@ namespace ao::cli
       bool hasPatch = tryApplyTrackUpdateFieldOptions(options, patch);
       hasPatch = tryApplyTrackUpdateCustomOptions(options, patch) || hasPatch;
 
-      auto tagsToAdd = std::vector<std::string>{};
-      auto tagsToRemove = std::vector<std::string>{};
-
-      if (options.addTag->count() > 0)
-      {
-        tagsToAdd = *options.addTagsPtr;
-      }
-
-      if (options.removeTag->count() > 0)
-      {
-        tagsToRemove = *options.removeTagsPtr;
-      }
-
+      // Literal callbacks append even empty tag operands. Keep their buffers
+      // intact because dotted options can schedule the command callback again.
+      auto const& tagsToAdd = *options.addTagsPtr;
+      auto const& tagsToRemove = *options.removeTagsPtr;
       bool const hasTags = !tagsToAdd.empty() || !tagsToRemove.empty();
 
       if (!hasPatch && !hasTags)
@@ -1553,15 +1542,8 @@ namespace ao::cli
         cli,
         rawIds,
         optFilter,
-        rt::TrackPropertiesPatch{
-          .metadata = patch, .tagsToAdd = std::move(tagsToAdd), .tagsToRemove = std::move(tagsToRemove)});
+        rt::TrackPropertiesPatch{.metadata = std::move(patch), .tagsToAdd = tagsToAdd, .tagsToRemove = tagsToRemove});
     }
-
-    // The literal credit operands below rely on CLI11 2.7.2 internals: the
-    // protected classifier and the argv order App::_parse_arg leaves behind.
-    // Re-verify both, and the literal-argument tests, before changing this.
-    static_assert(std::string_view{CLI11_VERSION} == "2.7.2",
-                  "TrackCommand literal credit parsing was verified against CLI11 2.7.2 internals");
 
     // CLI11's protected subclassing surface keeps optional vector operands on
     // the native classifier, including numeric short-option and parent context.
@@ -1573,26 +1555,9 @@ namespace ao::cli
       {
       }
 
+      // Recheck _recognize when updating the CLI11 version pin in ImmediateOption.cpp.
       CLI::detail::Classifier classifyOperand(std::string const& argument) const { return _recognize(argument, false); }
     };
-
-    [[noreturn]] void throwLiteralArgumentError(std::string message)
-    {
-      AO_EXCEPTION_CARRIER(ForeignCallbackAdapter);
-      throw CLI::ArgumentMismatch{std::move(message)};
-    }
-
-    std::string_view recognizedLiteralToken(std::vector<std::string> const& args,
-                                            std::span<std::string const> originalArgs)
-    {
-      // CLI11 2.7.2 App::_parse_arg pops the recognized long token before its
-      // immediate zero-arity callback. Child parsing uses the same vector.
-      // Short-option remainders are processed before the next long token;
-      // none of these literal options has a short spelling. Thus the untouched
-      // remaining prefix ends immediately before this original argv slot.
-      AO_INVARIANT(args.size() < originalArgs.size(), "recognized literal option must have an original argv slot");
-      return originalArgs[args.size()];
-    }
 
     CLI::Option* addCreditOption(CLI::App& update,
                                  std::vector<std::string>& args,
@@ -1602,86 +1567,87 @@ namespace ao::cli
       // Zero arity delegates recognition to CLI11, not operand transport. The
       // raw callback deliberately ignores flag results and boolean conversion.
       return update
-        .add_option(
-          "--credit",
-          CLI::callback_t{[&args, originalArgs, creditValuesPtr](CLI::results_t const&)
-                          {
-                            if (recognizedLiteralToken(args, originalArgs).contains('='))
-                            {
-                              throwLiteralArgumentError("--credit does not accept attached values; use KIND NAME ROLE");
-                            }
-
-                            if (args.size() < 3)
-                            {
-                              throwLiteralArgumentError("--credit requires exactly three arguments: KIND NAME ROLE");
-                            }
-
-                            for (std::size_t index = 0; index < 3; ++index)
-                            {
-                              creditValuesPtr->push_back(std::move(args.back()));
-                              args.pop_back();
-                            }
-
-                            return true;
-                          }},
-          "KIND NAME ROLE; repeatable scoped replacement; empty role means absent")
-        ->expected(0)
-        ->multi_option_policy(CLI::MultiOptionPolicy::TakeAll)
-        ->trigger_on_parse();
-    }
-
-    CLI::Option* addLiteralVectorOption(TrackUpdateCommand& update,
-                                        std::string name,
-                                        std::string description,
-                                        std::vector<std::string>& args,
-                                        std::span<std::string const> originalArgs,
-                                        std::function<void(std::string)> append)
-    {
-      // The command tree owns update. Callbacks borrow it and invocation-owned
-      // argv storage; no callback retains its owning App through shared_ptr.
-      return update
-        .add_option(name,
-                    CLI::callback_t{[&update, name, &args, originalArgs, append](CLI::results_t const&)
+        .add_option("--credit",
+                    CLI::callback_t{[&args, originalArgs, creditValuesPtr](CLI::results_t const&)
                                     {
-                                      auto const token = recognizedLiteralToken(args, originalArgs);
-
-                                      if (auto const separator = token.find('='); separator != std::string_view::npos)
+                                      if (recognizedOptionToken(args, originalArgs).contains('='))
                                       {
-                                        append(std::string{token.substr(separator + 1)});
-                                      }
-                                      else
-                                      {
-                                        if (args.empty())
-                                        {
-                                          throwLiteralArgumentError(name + " requires at least one argument");
-                                        }
-
-                                        // Like CLI11's vector minimum, the first operand is mandatory
-                                        // even if option-like. Only additional operands are classified.
-                                        append(std::move(args.back()));
-                                        args.pop_back();
+                                        throwArgumentMismatch(CLI::ArgumentMismatch{
+                                          "--credit does not accept attached values; use KIND NAME ROLE"});
                                       }
 
-                                      // Track update has no required positionals, optional validators or
-                                      // operand limit. This is CLI11's native optional-vector loop.
-                                      while (!args.empty() &&
-                                             update.classifyOperand(args.back()) == CLI::detail::Classifier::NONE)
+                                      if (args.size() < 3)
                                       {
-                                        append(std::move(args.back()));
-                                        args.pop_back();
+                                        throwArgumentMismatch(CLI::ArgumentMismatch{
+                                          "--credit requires exactly three arguments: KIND NAME ROLE"});
                                       }
 
-                                      // CLI11 consumes the delimiter ending an unlimited vector, then
-                                      // resumes ordinary parsing; it is not a literal optional operand.
-                                      if (!args.empty() && update.classifyOperand(args.back()) ==
-                                                             CLI::detail::Classifier::POSITIONAL_MARK)
+                                      for (std::size_t index = 0; index < 3; ++index)
                                       {
+                                        creditValuesPtr->push_back(std::move(args.back()));
                                         args.pop_back();
                                       }
 
                                       return true;
                                     }},
-                    std::move(description))
+                    "KIND NAME ROLE; repeatable scoped replacement; empty role means absent")
+        ->expected(0)
+        ->multi_option_policy(CLI::MultiOptionPolicy::TakeAll)
+        ->trigger_on_parse();
+    }
+
+    void addLiteralVectorOption(TrackUpdateCommand& update,
+                                std::string name,
+                                std::string description,
+                                std::vector<std::string>& args,
+                                std::span<std::string const> originalArgs,
+                                std::function<void(std::string)> append)
+    {
+      // The command tree owns update. Callbacks borrow it and invocation-owned
+      // argv storage; no callback retains its owning App through shared_ptr.
+      update
+        .add_option(
+          name,
+          CLI::callback_t{
+            [&update, name, &args, originalArgs, append](CLI::results_t const&)
+            {
+              auto const token = recognizedOptionToken(args, originalArgs);
+
+              if (auto const separator = token.find('='); separator != std::string_view::npos)
+              {
+                append(std::string{token.substr(separator + 1)});
+              }
+              else
+              {
+                if (args.empty())
+                {
+                  throwArgumentMismatch(CLI::ArgumentMismatch{name + " requires at least one argument"});
+                }
+
+                // Like CLI11's vector minimum, the first operand is mandatory
+                // even if option-like. Only additional operands are classified.
+                append(std::move(args.back()));
+                args.pop_back();
+              }
+
+              // Track update has no required positionals, optional validators or
+              // operand limit. This is CLI11's native optional-vector loop.
+              while (!args.empty() && update.classifyOperand(args.back()) == CLI::detail::Classifier::NONE)
+              {
+                append(std::move(args.back()));
+                args.pop_back();
+              }
+
+              // CLI11 consumes the delimiter ending an unlimited vector, then
+              // resumes ordinary parsing; it is not a literal optional operand.
+              if (!args.empty() && update.classifyOperand(args.back()) == CLI::detail::Classifier::POSITIONAL_MARK)
+              {
+                args.pop_back();
+              }
+
+              return true;
+            }},
+          std::move(description))
         ->expected(0)
         ->multi_option_policy(CLI::MultiOptionPolicy::TakeAll)
         ->trigger_on_parse();
@@ -1739,28 +1705,29 @@ namespace ao::cli
         .discTotal = update->add_option("--disc-total", "disc total"),
         .movementNumber = update->add_option("--movement-number", "movement number"),
         .movementTotal = update->add_option("--movement-total", "movement total"),
-        .set = addLiteralVectorOption(
-          *update, "--set", "key=value ...; repeatable literal assignments", args, originalArgs, appendCustom(true)),
-        .unset = addLiteralVectorOption(
-          *update, "--unset", "key ...; repeatable literal keys", args, originalArgs, appendCustom(false)),
-        .addTag = addLiteralVectorOption(*update,
-                                         "--add-tag",
-                                         "tag ...; repeatable literal tags to add",
-                                         args,
-                                         originalArgs,
-                                         appendTo(updateAddTagsPtr)),
-        .removeTag = addLiteralVectorOption(*update,
-                                            "--remove-tag",
-                                            "tag ...; repeatable literal tags to remove",
-                                            args,
-                                            originalArgs,
-                                            appendTo(updateRemoveTagsPtr)),
-        .dryRun = addDryRunFlag(*update),
         .creditValuesPtr = creditValuesPtr,
         .customOperandsPtr = customOperandsPtr,
         .addTagsPtr = updateAddTagsPtr,
         .removeTagsPtr = updateRemoveTagsPtr,
       };
+
+      addLiteralVectorOption(
+        *update, "--set", "key=value ...; repeatable literal assignments", args, originalArgs, appendCustom(true));
+      addLiteralVectorOption(
+        *update, "--unset", "key ...; repeatable literal keys", args, originalArgs, appendCustom(false));
+      addLiteralVectorOption(*update,
+                             "--add-tag",
+                             "tag ...; repeatable literal tags to add",
+                             args,
+                             originalArgs,
+                             appendTo(updateAddTagsPtr));
+      addLiteralVectorOption(*update,
+                             "--remove-tag",
+                             "tag ...; repeatable literal tags to remove",
+                             args,
+                             originalArgs,
+                             appendTo(updateRemoveTagsPtr));
+      options.dryRun = addDryRunFlag(*update);
 
       update->callback([&cli, options] { runTrackUpdateCommand(cli, options); });
     }
@@ -1817,7 +1784,7 @@ namespace ao::cli
           }
 
           dumpTracks(cli.musicLibrary(),
-                     dumpId->count() > 0 ? dumpId->as<std::uint32_t>() : 0,
+                     dumpId->count() > 0 ? std::optional{TrackId{dumpId->as<std::uint32_t>()}} : std::nullopt,
                      dumpRaw->count() > 0,
                      cli.io().out);
         });

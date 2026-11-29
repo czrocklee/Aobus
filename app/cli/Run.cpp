@@ -6,6 +6,7 @@
 #include "CliRuntime.h"
 #include "CommandError.h"
 #include "CommandRegistrations.h"
+#include "ImmediateOption.h"
 #include "Output.h"
 #include <ao/AppVersion.h>
 #include <ao/Contract.h>
@@ -76,6 +77,7 @@ namespace ao::cli
       configureScanCommand(app, cli);
       configureTagCommand(app, cli);
       configureLibCommand(app, cli);
+      bindBooleanFlagChecks(app, args, originalArgs);
 
       app.parse(args);
       return 0;

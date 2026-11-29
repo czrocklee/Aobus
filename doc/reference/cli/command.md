@@ -71,15 +71,15 @@ Exactly one top-level command is required.
 | `lib resource export`      | `<id> -o, --output-file <file>`                                                                                                      |
 
 Presence flags such as `--dry-run`, `--descendants`, `--clear-credits`, and `--confirm-destructive-restore` take no value.
-An attached `=true` means the same as the bare flag; every other attached value, including `=false`, is rejected with CLI11 argument-mismatch status `114` before the command runs.
+An attached `=true` means the same as the bare flag. Every other attached value, including `=`, `={}`, and `=false`, is rejected with CLI11 argument-mismatch status `114` before the command runs.
 `--from` and `--to` must be supplied together.
 `lib fingerprint` requires exactly one of `--pending` and `--verify <uri>`.
 `--verbose` is for `--pending` only; `--confirm` is for `--verify` only.
 The URI is a nonempty music-root-relative manifest path, not an absolute disk path or a Track id. The confirmation token must not be empty.
-`--raw` dump modes support only plain output.
+`--raw` dump modes support only plain output. `track dump` without `--id` dumps all tracks; an explicit `--id` must identify an existing track, including in raw mode.
 `--output` is reserved by the global format option, so file-destination options are `-o, --output-file`.
 An explicitly empty `--filter` expression is rejected instead of silently selecting every track.
-A `--filter` that matches no track is a successful no-op for the mutating commands, which report zero counts.
+For a valid mutating command, a `--filter` that matches no track is a successful no-op and reports zero counts. A `track update` that both adds and removes the same tag is invalid even if no track matches.
 
 Track update field options are:
 

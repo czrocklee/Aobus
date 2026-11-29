@@ -763,30 +763,18 @@ namespace ao::rt
         return std::unexpected{normalizedPatchRes.error()};
       }
 
-      auto normalizedAddRes = detail::normalizeTags(patch.tagsToAdd);
+      auto editRes = normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove);
 
-      if (!normalizedAddRes)
+      if (!editRes)
       {
-        return std::unexpected{normalizedAddRes.error()};
-      }
-
-      auto normalizedRemoveRes = detail::normalizeTags(patch.tagsToRemove);
-
-      if (!normalizedRemoveRes)
-      {
-        return std::unexpected{normalizedRemoveRes.error()};
-      }
-
-      if (auto const disjointRes = detail::validateDisjointTags(*normalizedAddRes, *normalizedRemoveRes); !disjointRes)
-      {
-        return std::unexpected{disjointRes.error()};
+        return std::unexpected{editRes.error()};
       }
 
       return applyNormalizedTrackPatch(transaction,
                                        trackIds,
                                        *normalizedPatchRes,
-                                       *normalizedAddRes,
-                                       *normalizedRemoveRes,
+                                       editRes->tagsToAdd,
+                                       editRes->tagsToRemove,
                                        "Failed to update track properties");
     }
   } // namespace

@@ -212,6 +212,29 @@ namespace ao::cli::test
           std::vector<std::string>{"--help", "--unknown", "-.5", "-12", "-leading", "[live]"});
   }
 
+  TEST_CASE("CLI - presence flag spellings stay literal inside track update operands")
+  {
+    auto fixture = CliFixture{};
+    auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("flags.flac")).raw());
+    auto const result = fixture.run({"track",
+                                     "update",
+                                     trackArg,
+                                     "--credit",
+                                     "performer",
+                                     "Name",
+                                     "--dry-run=",
+                                     "--add-tag",
+                                     "--clear-credits={}",
+                                     "--set",
+                                     "--dry-run={}"});
+    REQUIRE(result.status == 0);
+    auto const tree = showLiteralTrack(fixture, trackArg);
+    REQUIRE(tree.rootref()["credits"].num_children() == 1);
+    CHECK(yaml::scalarView(tree.rootref()["credits"][0]["role"]) == "--dry-run=");
+    CHECK(literalTags(tree.rootref()) == std::vector<std::string>{"--clear-credits={}"});
+    CHECK(yaml::scalarView(tree.rootref()["custom"]["--dry-run"]) == "{}");
+  }
+
   TEST_CASE("CLI - native dotted options and synthetic long remainders retain raw operand context")
   {
     auto fixture = CliFixture{};

@@ -14,10 +14,9 @@ namespace ao::cli
   /**
    * Adds a presence flag whose callers test `count() > 0`.
    *
-   * CLI11 would otherwise record an attached `--flag=false` as one more
-   * occurrence, so a negating value would still enable the flag. Disabling the
-   * override rejects every attached value other than `true` with CLI11's
-   * argument-mismatch status before any command callback runs.
+   * Disabling overrides rejects negations rather than counting them as present.
+   * Run binds a spelling check to these long-only flags for CLI11's remaining
+   * exceptions: an explicitly empty value and the `{}` default-value marker.
    */
   inline CLI::Option* addBooleanFlag(CLI::App& cmd, std::string name, std::string description)
   {

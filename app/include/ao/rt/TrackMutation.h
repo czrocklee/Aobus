@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
 
@@ -11,6 +12,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -96,6 +98,16 @@ namespace ao::rt
 
     bool operator==(UpdateTrackMetadataReply const&) const = default;
   };
+
+  struct NormalizedTrackTagEdit final
+  {
+    std::vector<std::string> tagsToAdd;
+    std::vector<std::string> tagsToRemove;
+  };
+
+  /// Normalize and deduplicate each side, rejecting tags present on both. Does not access the library.
+  Result<NormalizedTrackTagEdit> normalizeTrackTagEdit(std::span<std::string const> tagsToAdd,
+                                                       std::span<std::string const> tagsToRemove);
 
   struct EditTrackTagsReply final
   {
