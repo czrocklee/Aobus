@@ -61,11 +61,15 @@ aobus -C /target -O json lib import /backup/library.yaml --mode restore --dry-ru
 
 Review `payloadVersion`, `payloadMode`, `targetScope`, the track/list create-update-delete counts, `danglingReferencesIgnored`, and `invalidFiltersKept`.
 A nonzero `invalidFiltersKept` counts List filters that do not parse or compile: those Lists restore with their filter text unchanged, and they and the Lists nested under them show no members until the filter is fixed.
-Do not continue if the root, mode, or deletion counts are unexpected.
+Do not continue if the mode, scope, or deletion counts are unexpected.
 
 ### Apply the import
 
-For a deliberate replacement:
+Before applying from the CLI, verify that you have the intended backup, that `-C` points to the right music root, and that any audio files the restore will read are as expected.
+The dry-run report summarizes changes; it does not list the affected records.
+Keep the backup, target library, and those audio files unchanged between commands. If any change, repeat the dry run and review the new report.
+
+The CLI makes a fresh plan and applies it without showing another preview. To authorize the restore, run:
 
 ```bash
 aobus -C /target lib import /backup/library.yaml --mode restore --confirm-destructive-restore

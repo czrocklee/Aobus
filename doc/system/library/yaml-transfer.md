@@ -364,8 +364,9 @@ Restore presents the shared report's version, payload mode, target scope, track/
 Import preparation, apply, and export publish their coarse file-named phases through the shared task-progress channel used by the Windows activity surface.
 
 CLI defaults import to `merge`.
-`--mode restore --dry-run` prepares and prints a plan report without committing; a non-dry-run restore additionally requires `--confirm-destructive-restore`.
-The apply step still revalidates source and target evidence, so the flag cannot authorize a changed preview.
+`--mode restore --dry-run` prints the plan report and discards the plan without committing.
+A committing CLI restore requires `--confirm-destructive-restore` and prepares a fresh plan in the same invocation.
+Apply revalidates the source bytes and target runtime, library identity, and revision against that plan, not against a separate dry run.
 
 ## Implementation map
 
