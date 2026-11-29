@@ -21,6 +21,11 @@ namespace ao::uimodel
     return lockedGatePtr != nullptr && lockedGatePtr->isActive();
   }
 
+  ShellGenerationId ShellGenerationSequence::activeId() const noexcept
+  {
+    return _activeGatePtr != nullptr ? _activeGatePtr->id() : ShellGenerationId::None;
+  }
+
   std::shared_ptr<ShellGenerationGate> ShellGenerationSequence::stage()
   {
     auto gatePtr = std::make_shared<ShellGenerationGate>(static_cast<ShellGenerationId>(_nextId));
@@ -63,11 +68,10 @@ namespace ao::uimodel
         std::format("Shell generation {} is not staged for publication", static_cast<std::uint64_t>(candidate)));
     }
 
+    auto const previousId = activeId();
     auto previousGatePtr = std::move(_activeGatePtr);
-    auto const previousId = _activeId;
 
     _activeGatePtr = std::move(candidateGatePtr);
-    _activeId = candidate;
     _activeGatePtr->setActive(true);
 
     if (previousGatePtr != nullptr)
@@ -79,7 +83,6 @@ namespace ao::uimodel
     {
       _activeGatePtr->setActive(false);
       _activeGatePtr = std::move(previousGatePtr);
-      _activeId = previousId;
 
       if (_activeGatePtr != nullptr)
       {
@@ -110,7 +113,7 @@ namespace ao::uimodel
 
   ShellGenerationId ShellGenerationSequence::retireActive() noexcept
   {
-    auto const retiredId = _activeId;
+    auto const retiredId = activeId();
 
     if (_activeGatePtr != nullptr)
     {
@@ -118,7 +121,6 @@ namespace ao::uimodel
       _activeGatePtr.reset();
     }
 
-    _activeId = ShellGenerationId::None;
     return retiredId;
   }
 } // namespace ao::uimodel

@@ -70,7 +70,7 @@ namespace ao::uimodel
   class ShellGenerationSequence final
   {
   public:
-    ShellGenerationId activeId() const noexcept { return _activeId; }
+    ShellGenerationId activeId() const noexcept;
 
     /// Begin an inactive candidate whose gate stays closed until it is published.
     std::shared_ptr<ShellGenerationGate> stage();
@@ -103,7 +103,6 @@ namespace ao::uimodel
   private:
     std::shared_ptr<ShellGenerationGate> takeStaged(ShellGenerationId candidate);
 
-    ShellGenerationId _activeId = ShellGenerationId::None;
     std::shared_ptr<ShellGenerationGate> _activeGatePtr{};
     std::vector<std::shared_ptr<ShellGenerationGate>> _stagedGatePtrs{};
     std::uint64_t _nextId = 1;
