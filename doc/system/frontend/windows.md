@@ -310,9 +310,7 @@ UIModel supplies style, monogram, and deterministic monogram foreground-color va
 - [`WinUiCreditsProbe.cpp`](../../../test/winui/probe/WinUiCreditsProbe.cpp) exercises native Credits controls, including automation-driven kind dropdown choice and row command names, parent staging, and guarded submission; the shared scoped editor/form tests own replacement and overlay semantics.
   Its Properties tag cases invoke the empty-name remove and restore controls, select suggestions through the native list, post Enter to the focused tag field, and invoke Add through its automation peer. They check exact saved names, rejection of a retired Add after reload, and one commit and publication per Save without changing unselected tracks. These paths do not exercise physical input.
 - [Library workflow tests](windows-library-workflows.md#test-map) cover scan decisions, transfer reports, committed List refresh, and native saved-order accelerators.
-- Tests under [`test/desktop/`](../../../test/desktop) protect shared
-  successor arguments, strict root planning, same-root identity, detached
-  launch, native quoting, and handle inheritance on both hosts.
+- In addition to the [shared desktop tests](../desktop-library-lifecycle.md#test-map), [`DetachedProcessLauncherWindowsTest.cpp`](../../../test/windows/desktop/DetachedProcessLauncherWindowsTest.cpp) checks Windows argument quoting and pipe handle inheritance.
 - [`DestructiveLibraryRestartTest.cpp`](../../../test/winui/app/DestructiveLibraryRestartTest.cpp)
   and [`SelectedRootCommitTest.cpp`](../../../test/winui/app/SelectedRootCommitTest.cpp)
   protect preparation failure, release-before-launch ordering, and fail-closed

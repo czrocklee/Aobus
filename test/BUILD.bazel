@@ -1704,7 +1704,11 @@ cc_test(
 
 cc_test(
     name = "desktop_test",
-    srcs = glob(["desktop/*Test.cpp"]),
+    # The native launcher case needs Win32 handles and the Windows child probe.
+    srcs = glob(["desktop/*Test.cpp"]) + select({
+        "@platforms//os:windows": ["windows/desktop/DetachedProcessLauncherWindowsTest.cpp"],
+        "//conditions:default": [],
+    }),
     copts = TEST_WARNING_COPTS,
     data = select({
         "@platforms//os:windows": [":ao_detached_process_probe"],

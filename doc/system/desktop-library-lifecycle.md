@@ -267,10 +267,9 @@ dispatcher phase admission, native application exit, and XAML diagnostics.
 
 ## Test map
 
-- Tests under [`test/desktop/`](../../test/desktop) protect the
-  protocol, pure startup and switch rules, symlink identity, detach, Windows
-  argv round trips, and the no-unrelated-handle-inheritance default on both
-  host gates.
+- Tests under [`test/desktop/`](../../test/desktop) cover successor arguments, startup and switch decisions, and launch failure for a missing executable on every host.
+  On non-Windows hosts they also check that a symlink to the active library reuses it and that the launcher returns before the child is released.
+- On Windows, [`DetachedProcessLauncherWindowsTest.cpp`](../../test/windows/desktop/DetachedProcessLauncherWindowsTest.cpp) checks the exact arguments received by the child and that it does not inherit an unrelated pipe handle.
 - [`GtkStartupPlanTest.cpp`](../../test/linux-gtk/app/GtkStartupPlanTest.cpp)
   and [`SuccessorProcessLauncherTest.cpp`](../../test/linux-gtk/platform/SuccessorProcessLauncherTest.cpp)
   protect GTK argument partitioning, environment, executable discovery, and
