@@ -52,12 +52,19 @@ namespace ao::tui::test
 
     state.set(completionResult());
     REQUIRE(state.result());
+    REQUIRE(state.tryMoveSelection(1));
+    REQUIRE(state.selection() == 1);
 
-    state.set(std::nullopt);
-    CHECK_FALSE(state.result());
-    CHECK(state.selection() == 0);
+    SECTION("missing result")
+    {
+      state.set(std::nullopt);
+    }
 
-    state.set(rt::CompletionResult{});
+    SECTION("empty result")
+    {
+      state.set(rt::CompletionResult{});
+    }
+
     CHECK_FALSE(state.result());
     CHECK(state.selection() == 0);
   }

@@ -16,6 +16,7 @@
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
@@ -129,7 +130,7 @@ namespace ao::tui::test
     CHECK(library.filterDraft() == previousFilter);
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
     REQUIRE(library.tracks().size() == 1);
-    CHECK(library.tracks().front().row.title == "First");
+    CHECK(library.tracks().front().title == "First");
     REQUIRE(library.navigateHistory(true));
     REQUIRE(library.tracks().size() == 1);
     CHECK(library.tracks().front().id == target);
@@ -152,8 +153,8 @@ namespace ao::tui::test
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Albums));
     CHECK(library.filterDraft().empty());
     CHECK(library.tracks().size() == 3);
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    CHECK(library.selectedTrackView().track->id == target);
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->id == target);
     CHECK(library.sections().size() == 2);
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
@@ -369,8 +370,8 @@ namespace ao::tui::test
     {
       REQUIRE(events.tryHandleEvent(clickBox(fixture.hitRegions.playbackMetadata.title)));
       fixture.executor->drain();
-      REQUIRE(library.selectedTrackView().track != nullptr);
-      CHECK(library.selectedTrackView().track->id == target);
+      REQUIRE(library.selectedTrackRow() != nullptr);
+      CHECK(library.selectedTrackRow()->id == target);
     }
 
     SECTION("Artist click navigates all tracks")
@@ -391,16 +392,16 @@ namespace ao::tui::test
     {
       REQUIRE(events.tryHandleEvent(clickBox(fixture.hitRegions.playbackMetadata.album)));
       CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Albums));
-      REQUIRE(library.selectedTrackView().track != nullptr);
-      CHECK(library.selectedTrackView().track->id == target);
+      REQUIRE(library.selectedTrackRow() != nullptr);
+      CHECK(library.selectedTrackRow()->id == target);
     }
 
     SECTION("Album command reveals the album group")
     {
       submitNavigation(events, "album");
       CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Albums));
-      REQUIRE(library.selectedTrackView().track != nullptr);
-      CHECK(library.selectedTrackView().track->id == target);
+      REQUIRE(library.selectedTrackRow() != nullptr);
+      CHECK(library.selectedTrackRow()->id == target);
     }
 
     CHECK(playback.snapshot().transport.nowPlaying.trackId == target);
@@ -486,7 +487,8 @@ namespace ao::tui::test
     library.toggleFocusedMark();
     auto const marked = library.tracks().front().id;
     library.moveTrackSelection(1);
-    REQUIRE(library.selectedTrackView().track->id == target);
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    REQUIRE(library.selectedTrackRow()->id == target);
     library.setFilterDraft("unfinished");
     fixture.shell.focusNavigation();
 
@@ -511,8 +513,8 @@ namespace ao::tui::test
         CHECK(runtime.workspace().snapshot().activeViewId == browsingView);
         CHECK(library.activeViewId() == browsingView);
         CHECK(library.filterDraft() == "unfinished");
-        REQUIRE(library.selectedTrackView().track != nullptr);
-        CHECK(library.selectedTrackView().track->id == target);
+        REQUIRE(library.selectedTrackRow() != nullptr);
+        CHECK(library.selectedTrackRow()->id == target);
         CHECK(library.markedIds() == std::unordered_set{marked});
         CHECK(runtime.views().trackListState(browsingView).selection == std::vector{marked});
       });
@@ -625,13 +627,13 @@ namespace ao::tui::test
 
         if (remaining.empty())
         {
-          CHECK(library.selectedTrackView().track == nullptr);
+          CHECK(library.selectedTrackRow() == nullptr);
           CHECK(available == std::vector<bool>{false});
         }
         else
         {
-          REQUIRE(library.selectedTrackView().track != nullptr);
-          CHECK(library.selectedTrackView().track->id == first);
+          REQUIRE(library.selectedTrackRow() != nullptr);
+          CHECK(library.selectedTrackRow()->id == first);
           CHECK(available.empty());
         }
       });

@@ -83,7 +83,6 @@ cc_library(
         "TrackCreditsEditor.cpp",
         "TrackDetailLines.cpp",
         "TrackEditController.cpp",
-        "TrackListEntry.cpp",
         "TrackMetadataEditor.cpp",
         "TrackPresentationNavigation.cpp",
         "TrackPropertiesEditor.cpp",

@@ -36,7 +36,6 @@
 #include "tui/StatusBar.h"
 #include "tui/TerminalTrackColumnLayout.h"
 #include "tui/TrackEditController.h"
-#include "tui/TrackListEntry.h"
 #include "tui/TrackPresentationNavigation.h"
 #include "tui/TrackPropertiesEditor.h"
 #include "tui/TrackSection.h"
@@ -53,8 +52,10 @@
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/PlaybackMode.h>
+#include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
@@ -179,7 +180,7 @@ namespace ao::tui::test
 
       for (auto const& track : library.tracks())
       {
-        titles.push_back(track.row.title);
+        titles.push_back(track.title);
       }
 
       return titles;
@@ -931,7 +932,8 @@ namespace ao::tui::test
     REQUIRE(fixture.sleeperPtr->tryFire(0));
     REQUIRE(fixture.executor->tryDrainUntil([&library] { return library.filterDraft() == "Second"; }));
     REQUIRE(library.tracks().size() == 1);
-    CHECK(library.selectedTrackView().track->row.title == "Second");
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->title == "Second");
     CHECK(fixture.shell.isInputActive());
   }
 
@@ -947,7 +949,8 @@ namespace ao::tui::test
     REQUIRE(fixture.sleeperPtr->tryFire(0));
     REQUIRE(fixture.executor->tryDrainUntil([&library] { return library.filterDraft() == "F"; }));
     REQUIRE(library.tracks().size() == 1);
-    CHECK(library.selectedTrackView().track->row.title == "First");
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->title == "First");
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Backspace));
     CHECK(fixture.shell.inputDraft().empty());
@@ -975,7 +978,8 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.shell.isInputActive());
     CHECK(library.filterDraft() == "\"宇多田光\"");
     REQUIRE(library.tracks().size() == 1);
-    CHECK(library.selectedTrackView().track->row.artist == "宇多田光");
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->artist == "宇多田光");
     CHECK(fixture.sleeperPtr->tryWaitForCancellation(0));
     CHECK_FALSE(fixture.sleeperPtr->tryFire(0));
   }
@@ -1017,7 +1021,8 @@ namespace ao::tui::test
     REQUIRE(fixture.sleeperPtr->tryFire(1));
     REQUIRE(fixture.executor->tryDrainUntil([&library] { return library.filterDraft() == "\"宇多田光\""; }));
     REQUIRE(library.tracks().size() == 1);
-    CHECK(library.selectedTrackView().track->row.artist == "宇多田光");
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->artist == "宇多田光");
     CHECK(fixture.shell.isInputActive());
   }
 
@@ -1878,8 +1883,8 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.shell.isInputActive());
     CHECK(library.filterDraft() == "First");
     CHECK(library.tracks().size() == 1);
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    CHECK(library.selectedTrackView().track->row.title == "First");
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->title == "First");
 
     enterCommand(controller, "clear");
     CHECK(library.filterDraft().empty());
@@ -1974,8 +1979,8 @@ namespace ao::tui::test
     REQUIRE(paused.transport == audio::Transport::Paused);
 
     REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    auto const cursorTrack = library.selectedTrackView().track->id;
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    auto const cursorTrack = library.selectedTrackRow()->id;
     REQUIRE(cursorTrack != paused.nowPlaying.trackId);
     fixture.observedPositionRevision = paused.positionRevision;
     enterCommand(controller, "play");
@@ -2341,8 +2346,8 @@ namespace ao::tui::test
                                         .x = hitRegions.soulButtonBox.x_min,
                                         .y = hitRegions.soulButtonBox.y_min};
     REQUIRE(library.selectedTrack() == 0);
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    auto const initialTrack = library.selectedTrackView().track->id;
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    auto const initialTrack = library.selectedTrackRow()->id;
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickSoulButton)));
     REQUIRE(fixture.tryWaitForPlayback(initialTrack));
     CHECK(currentPlayback(fixture).transport.transport == audio::Transport::Playing);
@@ -2384,9 +2389,11 @@ namespace ao::tui::test
     library.clearFilterDraft();
     REQUIRE(library.applyFilter());
     REQUIRE(actions.isEnabled(uimodel::PlaybackCommand::PlayPause));
-    REQUIRE(library.selectedTrackView().track != nullptr);
+    auto const* selectedTrack = library.selectedTrackRow();
+    REQUIRE(selectedTrack != nullptr);
+    auto const trackId = selectedTrack->id;
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(" ")));
-    REQUIRE(fixture.tryWaitForPlayback(library.selectedTrackView().track->id));
+    REQUIRE(fixture.tryWaitForPlayback(trackId));
   }
 
   TEST_CASE("EventController - transport starts the track cursor rather than marks or a group boundary")
@@ -2401,13 +2408,13 @@ namespace ao::tui::test
     auto const pairIt = std::ranges::find(library.sections(), std::size_t{2}, &TrackSection::rowCount);
     REQUIRE(pairIt != library.sections().end());
     library.setSelectedTrackIndex(static_cast<std::int32_t>(pairIt->rowBegin));
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    auto const markedTrack = library.selectedTrackView().track->id;
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    auto const markedTrack = library.selectedTrackRow()->id;
     library.toggleFocusedMark();
     auto controller = fixture.makeEvents(library);
     REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    auto const cursorTrack = library.selectedTrackView().track->id;
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    auto const cursorTrack = library.selectedTrackRow()->id;
     REQUIRE(cursorTrack != markedTrack);
     REQUIRE(cursorTrack != library.tracks().front().id);
     REQUIRE(library.selectedTrackIds() == std::vector{markedTrack});
@@ -2445,8 +2452,8 @@ namespace ao::tui::test
     REQUIRE(playback.snapshot().transport.elapsed == offset);
     REQUIRE(library.openList(browsingList));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    auto const browsedTrack = library.selectedTrackView().track->id;
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    auto const browsedTrack = library.selectedTrackRow()->id;
     REQUIRE(browsedTrack != subject);
 
     SECTION("Paused")
@@ -2473,8 +2480,8 @@ namespace ao::tui::test
     CHECK(playback.snapshot().transport.nowPlaying.sourceListId == sourceList);
     CHECK(playback.snapshot().transport.elapsed == offset);
     CHECK(library.currentListId() == browsingList);
-    REQUIRE(library.selectedTrackView().track != nullptr);
-    CHECK(library.selectedTrackView().track->id == browsedTrack);
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->id == browsedTrack);
   }
 
   TEST_CASE("EventController - unavailable transport command is gated and reported")
@@ -2505,9 +2512,9 @@ namespace ao::tui::test
     REQUIRE(views.setFilter(viewId, R"($title = "Second")"));
     auto const projectionPtr = ao::test::requireValue(views.findTrackListProjection(viewId));
     REQUIRE(projectionPtr->size() == 1);
-    auto const cursor = library.selectedTrackView();
-    REQUIRE(cursor.track != nullptr);
-    REQUIRE_FALSE(projectionPtr->indexOf(cursor.track->id));
+    auto const* cursor = library.selectedTrackRow();
+    REQUIRE(cursor != nullptr);
+    REQUIRE_FALSE(projectionPtr->indexOf(cursor->id));
     REQUIRE(controller.playbackActions().isEnabled(uimodel::PlaybackCommand::PlayPause));
     auto const notificationsBefore = notificationCount(fixture);
 
@@ -2764,14 +2771,14 @@ namespace ao::tui::test
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
     CHECK(library.activePresentation().optColumnSort == rt::TrackColumnSort{.column = rt::TrackField::Title});
     REQUIRE(library.tracks().size() == 2);
-    CHECK(library.tracks().front().row.title == "First");
-    CHECK(library.tracks().back().row.title == "Second");
+    CHECK(library.tracks().front().title == "First");
+    CHECK(library.tracks().back().title == "Second");
 
     auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 2};
     // Rows did not change, but this hit target still represents a header without the arrow.
     REQUIRE(hitRegions.trackTableRevision == library.trackRowsRevision());
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
-    REQUIRE(library.tracks().front().row.title == "First");
+    REQUIRE(library.tracks().front().title == "First");
     std::ignore = renderElement(trackTableView(library.textCatalog(),
                                                library.tracks(),
                                                library.selectedTrack(),
@@ -2787,8 +2794,8 @@ namespace ao::tui::test
     REQUIRE(title != hitRegions.trackColumnResizeHandles.end());
     REQUIRE(controller.tryHandleEvent(clickBox(title->box)));
     REQUIRE(library.tracks().size() == 2);
-    CHECK(library.tracks().front().row.title == "Second");
-    CHECK(library.tracks().back().row.title == "First");
+    CHECK(library.tracks().front().title == "Second");
+    CHECK(library.tracks().back().title == "First");
     CHECK(fixture.trackColumnResizePreview.layout.empty());
 
     auto const picker = renderText(presentationPanel(library.textCatalog(),
@@ -2977,7 +2984,7 @@ namespace ao::tui::test
 
     auto moveRight = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 25, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveRight)));
-    CHECK(resizePreview.listId == rt::kAllTracksListId);
+    CHECK(resizePreview.target.listId == rt::kAllTracksListId);
     REQUIRE_FALSE(resizePreview.layout.empty());
     CHECK(columnLayouts.snapshot().empty());
     CHECK(changedLists.empty());
@@ -2997,6 +3004,40 @@ namespace ao::tui::test
     auto moveAfterRelease = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", moveAfterRelease)));
     CHECK(changedLists.size() == 1);
+  }
+
+  TEST_CASE("EventController - a same-list refresh hides the old column preview before more input")
+  {
+    using ftxui::Mouse;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    fixture.hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
+    auto const listId = library.currentListId();
+    auto const rowsRevision = library.trackRowsRevision();
+    auto const displayedLayout = [&]
+    {
+      auto const& layout = fixture.trackColumnResizePreview.layoutFor(library, fixture.trackColumnLayouts);
+      return projectTerminalTrackColumnLayout(
+        library.activePresentation(), layout, kTitleResizeHandle.availableColumns);
+    };
+    auto const original = displayedLayout();
+
+    REQUIRE(controller.tryHandleEvent(
+      ftxui::Event::Mouse("", {.button = Mouse::Left, .motion = Mouse::Pressed, .x = 20, .y = 2})));
+    REQUIRE(controller.tryHandleEvent(
+      ftxui::Event::Mouse("", {.button = Mouse::Left, .motion = Mouse::Moved, .x = 25, .y = 2})));
+    REQUIRE(displayedLayout() != original);
+
+    library.setFilterDraft("First");
+    REQUIRE(library.applyFilter());
+    REQUIRE(library.currentListId() == listId);
+    REQUIRE(library.trackRowsRevision() != rowsRevision);
+    CHECK(displayedLayout() == original);
+
+    CHECK_FALSE(controller.tryHandleEvent(
+      ftxui::Event::Mouse("", {.button = Mouse::Left, .motion = Mouse::Released, .x = 25, .y = 2})));
+    CHECK(fixture.trackColumnLayouts.snapshot().empty());
   }
 
   TEST_CASE("EventController - column resize follows a terminal resize during the drag")
@@ -3389,7 +3430,7 @@ namespace ao::tui::test
       controller.tryHandleEvent(
         ftxui::Event::Mouse("", {.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 30, .y = 2}));
       CHECK(fixture.trackColumnLayouts.snapshot().empty());
-      CHECK(fixture.trackColumnResizePreview.listId == kInvalidListId);
+      CHECK(fixture.trackColumnResizePreview.target.listId == kInvalidListId);
     }
   }
 
@@ -3530,6 +3571,50 @@ namespace ao::tui::test
     CHECK(snapshots[0].transport.nowPlaying.trackId != before.nowPlaying.trackId);
     CHECK(snapshots[0].transport.elapsed == std::chrono::milliseconds{0});
     CHECK(snapshots[0].transport.duration == duration);
+  }
+
+  TEST_CASE("EventController - interrupting a seek drag ends its preview before handling the new press")
+  {
+    using ftxui::Mouse;
+    auto const button = GENERATE(Mouse::Left, Mouse::WheelDown);
+    auto fixture = EventControllerFixture{};
+    fixture.preferences.wheelStep = 1;
+    auto library = fixture.makeLibrary();
+    prepareSeekablePlayback(fixture, library);
+    auto& playback = fixture.runtime.playback();
+    playback.commands().pause();
+    auto const before = playback.snapshot().transport;
+    REQUIRE(library.tracks().size() == 2);
+    auto& hit = fixture.hitRegions;
+    hit.seekRailBox = {.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
+    hit.trackTableBox = {.x_min = 0, .x_max = 79, .y_min = 2, .y_max = 22};
+    hit.trackRows = {
+      {.id = library.tracks()[1].id, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}}};
+    auto controller = fixture.makeEvents(library);
+    REQUIRE(library.selectedTrack() == 0);
+
+    auto previews = std::vector<std::chrono::milliseconds>{};
+    auto previewSub = playback.events().onSeekPreview([&](std::chrono::milliseconds const elapsed) noexcept
+                                                      { previews.push_back(elapsed); });
+    auto endedPreviews = std::vector<std::pair<rt::PlaybackOccurrenceId, std::int32_t>>{};
+    auto endedSub =
+      playback.events().onSeekPreviewEnded([&](rt::PlaybackOccurrenceId const occurrenceId) noexcept
+                                           { endedPreviews.emplace_back(occurrenceId, library.selectedTrack()); });
+
+    REQUIRE(controller.tryHandleEvent(
+      ftxui::Event::Mouse("", {.button = Mouse::Left, .motion = Mouse::Pressed, .x = 30, .y = 1})));
+    REQUIRE(previews == std::vector{before.duration});
+    REQUIRE(controller.tryHandleEvent(
+      ftxui::Event::Mouse("", {.button = button, .motion = Mouse::Pressed, .x = 10, .y = 5})));
+    REQUIRE(endedPreviews.size() == 1);
+    CHECK(endedPreviews.front().first == before.occurrenceId);
+    CHECK(endedPreviews.front().second == 0);
+    CHECK(library.selectedTrack() == 1);
+
+    CHECK_FALSE(controller.tryHandleEvent(
+      ftxui::Event::Mouse("", {.button = Mouse::Left, .motion = Mouse::Released, .x = 25, .y = 1})));
+    CHECK(playback.snapshot().transport.finalSeekRevision == before.finalSeekRevision);
+    CHECK(playback.snapshot().transport.elapsed == before.elapsed);
   }
 
   TEST_CASE("EventController - replacement makes a held seek inert until a fresh gesture")
@@ -4429,7 +4514,8 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.shell.isInputActive());
     CHECK(library.filterDraft() == "First");
     REQUIRE(library.tracks().size() == 1);
-    CHECK(library.selectedTrackView().track->row.title == "First");
+    REQUIRE(library.selectedTrackRow() != nullptr);
+    CHECK(library.selectedTrackRow()->title == "First");
   }
 
   TEST_CASE("EventController - outside clicks retain side panels and disabled mouse popovers")
@@ -4694,10 +4780,10 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.shell.isNavigationFocused());
     REQUIRE(controller.tryHandleEvent(
       ftxui::Event::Mouse("", {.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 61, .y = 2})));
-    CHECK(fixture.trackColumnResizePreview.listId == library.currentListId());
+    CHECK(fixture.trackColumnResizePreview.target.listId == library.currentListId());
     fixture.hitRegions.navigationLayout = navigationGeometry(80, 0, true);
     controller.syncWorkspaceGeometry();
-    CHECK(fixture.trackColumnResizePreview.listId == kInvalidListId);
+    CHECK(fixture.trackColumnResizePreview.target.listId == kInvalidListId);
   }
 
   TEST_CASE("EventController - only explicit List visibility changes request a layout save")

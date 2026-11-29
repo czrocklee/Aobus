@@ -17,6 +17,7 @@
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -115,12 +116,16 @@ namespace ao::tui
     ftxui::Element renderModal(std::int32_t terminalColumns, std::int32_t terminalRows) const;
 
   private:
+    static constexpr std::size_t kNameField = 0;
+    static constexpr std::size_t kDescriptionField = 1;
+    static constexpr std::size_t kExpressionField = 2;
+    static constexpr std::size_t kFieldCount = kExpressionField + 1;
+
     /// One editable definition field.
     struct FieldRow final
     {
       i18n::MessageId labelId{};
       TextFieldModel input{};
-      std::string baselineText{};
       /// Only the expression row completes; the others pass their edits through.
       bool completes = false;
       /// Muted guidance shown while the field is empty; Count shows none.
@@ -161,8 +166,8 @@ namespace ao::tui
     rt::ListDraft _baseline;
     ListEditorMode _mode = ListEditorMode::New;
     std::string _parentExpression{};
-    std::vector<FieldRow> _fields{};
-    std::size_t _focusedField = 0;
+    std::array<FieldRow, kFieldCount> _fields;
+    std::size_t _focusedField = kNameField;
     CompletionProvider _completionProvider;
     std::optional<rt::CompletionResult> _optActiveCompletion{};
     CompletionPopupSelection _completionSelection{};

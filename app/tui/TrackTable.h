@@ -4,12 +4,12 @@
 #pragma once
 
 #include "TerminalTrackColumnLayout.h"
-#include "TrackListEntry.h"
 #include "TrackSection.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 
 #include <ftxui/screen/box.hpp>
 
@@ -108,13 +108,13 @@ namespace ao::tui
                                       std::span<TrackSection const> sections) noexcept;
 
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
-                                std::span<TrackListEntry const> tracks,
+                                std::span<rt::TrackRow const> tracks,
                                 std::int32_t selected,
                                 TrackId playingTrackId,
                                 rt::TrackPresentationSpec const& presentation,
                                 TrackTableViewOptions options = {});
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
-                                std::span<TrackListEntry const> tracks,
+                                std::span<rt::TrackRow const> tracks,
                                 std::span<TrackSection const> sections,
                                 std::int32_t selected,
                                 TrackId playingTrackId,

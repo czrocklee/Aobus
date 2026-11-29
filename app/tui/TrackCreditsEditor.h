@@ -76,7 +76,6 @@ namespace ao::tui
     i18n::MessageCatalog _textCatalog;
     CompletionProvider _completionProvider;
     Control _control = Control::Name;
-    std::size_t _rowIndex = 0;
     TextFieldModel _name;
     TextFieldModel _role;
     std::optional<rt::CompletionResult> _optCompletion;

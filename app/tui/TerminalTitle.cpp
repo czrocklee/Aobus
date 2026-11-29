@@ -119,25 +119,29 @@ namespace ao::tui
       return std::nullopt;
     }
 
-    auto const refreshTrack = _dirty || playingTrack != _lastTrack;
-
-    if (refreshTrack)
+    if (_dirty || playingTrack != _lastTrack)
     {
       auto optTrackTitle = playingTrack == kInvalidTrackId
                              ? std::nullopt
                              : formattedTrackTitle(_library.snapshot(), playingTrack, *_optPlan);
+      auto const trackTitleChanged = optTrackTitle != _optTrackTitle;
 
-      if (playingTrack != _lastTrack || optTrackTitle != _optTrackTitle)
+      if (playingTrack != _lastTrack || trackTitleChanged)
       {
         ++_contentRevision;
       }
 
-      _optTrackTitle = std::move(optTrackTitle);
+      if (trackTitleChanged)
+      {
+        _optTrackTitle = std::move(optTrackTitle);
+        _optComposedTitle.reset();
+      }
+
       _lastTrack = playingTrack;
       _dirty = false;
     }
 
-    if (refreshTrack || !_optComposedTitle || soulFrame != _lastSoulFrame)
+    if (!_optComposedTitle || soulFrame != _lastSoulFrame)
     {
       _optComposedTitle = composeTitle(_optTrackTitle, soulFrame);
       _lastSoulFrame = soulFrame;

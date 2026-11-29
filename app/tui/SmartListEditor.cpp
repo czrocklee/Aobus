@@ -84,27 +84,21 @@ namespace ao::tui
     , _baseline{std::move(baseline)}
     , _mode{mode}
     , _parentExpression{std::move(parentExpression)}
+    , _fields{FieldRow{.labelId = MessageId::ListFieldName, .input = TextFieldModel{_baseline.name}},
+              FieldRow{.labelId = MessageId::ListFieldDescription, .input = TextFieldModel{_baseline.description}},
+              FieldRow{.labelId = MessageId::ListFieldExpression,
+                       .input = TextFieldModel{_baseline.expression},
+                       .completes = true,
+                       .placeholderId = MessageId::TuiListExpressionPlaceholder}}
     , _completionProvider{std::move(completionProvider)}
   {
-    auto const makeField =
-      [](MessageId const labelId, std::string value, bool const completes, MessageId const placeholderId)
-    {
-      auto field = FieldRow{
-        .labelId = labelId, .input = TextFieldModel{value}, .completes = completes, .placeholderId = placeholderId};
-      field.baselineText = std::move(value);
-      return field;
-    };
-
-    _fields.push_back(makeField(MessageId::ListFieldName, _baseline.name, false, MessageId::Count));
-    _fields.push_back(makeField(MessageId::ListFieldDescription, _baseline.description, false, MessageId::Count));
-    _fields.push_back(
-      makeField(MessageId::ListFieldExpression, _baseline.expression, true, MessageId::TuiListExpressionPlaceholder));
   }
 
   bool SmartListEditor::isDirty() const noexcept
   {
-    return std::ranges::any_of(
-      _fields, [](FieldRow const& field) { return field.input.value() != field.baselineText; });
+    return _fields[kNameField].input.value() != _baseline.name ||
+           _fields[kDescriptionField].input.value() != _baseline.description ||
+           _fields[kExpressionField].input.value() != _baseline.expression;
   }
 
   bool SmartListEditor::canSubmit() const noexcept
@@ -112,7 +106,7 @@ namespace ao::tui
     // Name presence and expression validity are the same two gates the shared
     // view state applies, recomputed here so a fresh name edit takes effect
     // before the debounced preview lands.
-    return !_fields.empty() && !_fields.front().input.empty() && _viewState.expressionValid;
+    return !_fields[kNameField].input.empty() && _viewState.expressionValid;
   }
 
   void SmartListEditor::setStatus(ListEditorStatus const status, std::string diagnostic)
@@ -139,9 +133,9 @@ namespace ao::tui
   {
     return uimodel::makeSmartListDraft(_baseline.parentId,
                                        _baseline.listId,
-                                       _fields[0].input.value(),
-                                       _fields[1].input.value(),
-                                       _fields[2].input.value());
+                                       _fields[kNameField].input.value(),
+                                       _fields[kDescriptionField].input.value(),
+                                       _fields[kExpressionField].input.value());
   }
 
   void SmartListEditor::applyPreview(uimodel::SmartListEditorViewState viewState,
@@ -165,7 +159,7 @@ namespace ao::tui
       auto mouseEvent = event;
       auto const& mouse = mouseEvent.mouse();
 
-      if ((!isLeftPress(mouse) && mouseWheelDirection(mouse) == 0) || !std::exchange(_mouseReady, false))
+      if (!tryConsumeMouseActivation(mouse, _mouseReady))
       {
         return true;
       }
@@ -299,11 +293,6 @@ namespace ao::tui
 
   void SmartListEditor::moveField(std::int32_t const delta)
   {
-    if (_fields.empty())
-    {
-      return;
-    }
-
     closeCompletion();
     auto const last = static_cast<std::int32_t>(_fields.size()) - 1;
     auto const target = std::clamp(static_cast<std::int32_t>(_focusedField) + delta, 0, last);
@@ -605,8 +594,9 @@ namespace ao::tui
 
     return vbox({
       renderRow(MessageId::TuiListInheritedExpression, _parentExpression),
-      renderRow(MessageId::TuiListEffectiveExpression,
-                uimodel::combineSmartListEffectiveExpression(_parentExpression, _fields[2].input.value())),
+      renderRow(
+        MessageId::TuiListEffectiveExpression,
+        uimodel::combineSmartListEffectiveExpression(_parentExpression, _fields[kExpressionField].input.value())),
     });
   }
 

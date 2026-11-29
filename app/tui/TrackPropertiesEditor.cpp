@@ -135,7 +135,7 @@ namespace ao::tui
       auto mouseEvent = event;
       auto const& mouse = mouseEvent.mouse();
 
-      if ((!isLeftPress(mouse) && mouseWheelDirection(mouse) == 0) || !std::exchange(_mouseReady, false))
+      if (!tryConsumeMouseActivation(mouse, _mouseReady))
       {
         return true;
       }

@@ -6,7 +6,6 @@
 #include "CoverArt.h"
 #include "Style.h"
 #include "TrackDetailLines.h"
-#include "TrackListEntry.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
@@ -28,6 +27,11 @@ namespace ftxui
   class Node;
   using Element = std::shared_ptr<Node>;
 } // namespace ftxui
+
+namespace ao::rt
+{
+  struct TrackRow;
+}
 
 namespace ao::tui
 {
@@ -125,7 +129,7 @@ namespace ao::tui
   };
 
   ftxui::Element detailPane(i18n::MessageCatalog const& textCatalog,
-                            TrackListEntry const* selectedTrack,
+                            rt::TrackRow const* selectedTrack,
                             ftxui::Element coverElementPtr,
                             std::int32_t columns,
                             PanelMouseRegions* regions = nullptr,

@@ -8,7 +8,6 @@
 #include "Style.h"
 #include "TerminalTrackColumnLayout.h"
 #include "TextCell.h"
-#include "TrackListEntry.h"
 #include "TrackSection.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
@@ -75,7 +74,7 @@ namespace ao::tui
     }
 
     // Cell text plus whether the underlying value is missing. Every field
-    // formatter renders a missing value as empty text, so only the shared dash
+    // formatter renders a missing value as empty text, so only the dash
     // placeholder is dimmed; a value that legitimately reads "-" keeps its own
     // text and full emphasis.
     struct FieldDisplayText final
@@ -94,7 +93,7 @@ namespace ao::tui
 
       if (value.empty())
       {
-        return FieldDisplayText{.text = std::string{kMissingTrackFieldPlaceholder}, .missing = true};
+        return FieldDisplayText{.text = "-", .missing = true};
       }
 
       return FieldDisplayText{.text = std::move(value)};
@@ -181,7 +180,7 @@ namespace ao::tui
     }
 
     ftxui::Element trackRow(i18n::MessageCatalog const& textCatalog,
-                            TrackListEntry const& track,
+                            rt::TrackRow const& track,
                             TrackId const playingTrackId,
                             std::vector<TrackColumn> const& columns)
     {
@@ -203,7 +202,7 @@ namespace ao::tui
       {
         auto const& column = columns[index];
         cells.push_back(columnSeparator(index));
-        auto const display = formatFieldDisplayText(textCatalog, column.field, track.row);
+        auto const display = formatFieldDisplayText(textCatalog, column.field, track);
         auto cellPtr = fieldCell(display.text, column);
 
         // Only a missing value is dimmed; fitCellText already placed the dash
@@ -236,7 +235,7 @@ namespace ao::tui
     }
 
     ftxui::Element interactiveTrackRow(i18n::MessageCatalog const& textCatalog,
-                                       TrackListEntry const& track,
+                                       rt::TrackRow const& track,
                                        TrackId const playingTrackId,
                                        std::vector<TrackColumn> const& columns,
                                        TrackTableViewOptions const& options,
@@ -482,7 +481,7 @@ namespace ao::tui
   }
 
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
-                                std::span<TrackListEntry const> const tracks,
+                                std::span<rt::TrackRow const> const tracks,
                                 std::int32_t const selected,
                                 TrackId const playingTrackId,
                                 rt::TrackPresentationSpec const& presentation,
@@ -493,7 +492,7 @@ namespace ao::tui
   }
 
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
-                                std::span<TrackListEntry const> const tracks,
+                                std::span<rt::TrackRow const> const tracks,
                                 std::span<TrackSection const> const sections,
                                 std::int32_t const selected,
                                 TrackId const playingTrackId,

@@ -648,8 +648,6 @@ fr:table {
     tui_library_no_views_available { "Aucune vue disponible" }
     tui_library_presentation_view_changed { "La vue des morceaux a changé. Ouvrez la liste voulue, puis choisissez une vue." }
     tui_library_presentation_apply_failed { "Impossible d’appliquer cette vue." }
-    tui_library_filter_cleared { "Filtre effacé" }
-    tui_library_filter_applied { "Filtre appliqué" }
     tui_library_empty_scan { "Aucun morceau indexé. Lancez {command} pour analyser cette bibliothèque." }
     tui_library_filter_empty { "Aucun morceau ne correspond à ce filtre. Modifiez-le ou effacez-le." }
     tui_library_filter_invalid { "Impossible d’appliquer le filtre. Modifiez-le ou effacez-le." }
@@ -670,9 +668,6 @@ fr:table {
     tui_library_revealed_track { "Morceau affiché : {track}" }
     tui_library_unknown_view { "Vue inconnue {id}" }
     tui_library_view { "Vue : {id}" }
-    tui_library_reloaded_tracks { "{count, plural, one {# morceau rechargé} other {# morceaux rechargés}}" }
-    tui_library_quick_filter_matched { "Le filtre rapide correspond à {count, plural, one {# morceau} other {# morceaux}}" }
-    tui_library_expression_filter_matched { "Le filtre d''expression correspond à {count, plural, one {# morceau} other {# morceaux}}" }
     tui_presentation_custom { "personnalisée" }
     tui_presentation_custom_from { "personnalisée à partir de {id}" }
     tui_editor_title { "Propriétés du morceau" }

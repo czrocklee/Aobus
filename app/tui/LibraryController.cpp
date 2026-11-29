@@ -6,7 +6,6 @@
 #include "LibraryNavigation.h"
 #include "SelectionNavigation.h"
 #include "ShellText.h"
-#include "TrackListEntry.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackSection.h"
 #include <ao/Contract.h>
@@ -17,6 +16,7 @@
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
@@ -112,7 +112,7 @@ namespace ao::tui
       {
         _observedLibraryRevision = std::max(_observedLibraryRevision, changeSet.libraryRevision);
         invalidateFocusedCredits();
-        std::ignore = reloadActiveList();
+        reloadActiveList();
 
         if (changeSet.libraryReset || !changeSet.listsUpserted.empty() || !changeSet.listsDeleted.empty())
         {
@@ -179,15 +179,14 @@ namespace ao::tui
     return rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Library).spec;
   }
 
-  SelectedTrackView LibraryController::selectedTrackView() const noexcept
+  rt::TrackRow const* LibraryController::selectedTrackRow() const noexcept
   {
     if (_selectedTrack < 0 || static_cast<std::size_t>(_selectedTrack) >= _tracks.size())
     {
-      return {};
+      return nullptr;
     }
 
-    auto const& track = _tracks[static_cast<std::size_t>(_selectedTrack)];
-    return {.track = &track, .coverArtId = track.coverArtId};
+    return &_tracks[static_cast<std::size_t>(_selectedTrack)];
   }
 
   uimodel::TrackCreditSections const& LibraryController::focusedCredits() const
@@ -379,7 +378,7 @@ namespace ao::tui
       return;
     }
 
-    auto const anchorIt = std::ranges::find(_tracks, *_optVisualAnchor, &TrackListEntry::id);
+    auto const anchorIt = std::ranges::find(_tracks, *_optVisualAnchor, &rt::TrackRow::id);
 
     if (anchorIt == _tracks.end())
     {
@@ -537,7 +536,7 @@ namespace ao::tui
 
   TrackId LibraryController::focusedTrackId() const noexcept
   {
-    auto const* track = selectedTrackView().track;
+    auto const* track = selectedTrackRow();
     return track == nullptr ? kInvalidTrackId : track->id;
   }
 
@@ -549,7 +548,7 @@ namespace ao::tui
 
   bool LibraryController::containsTrackId(TrackId const trackId) const noexcept
   {
-    return std::ranges::any_of(_tracks, [trackId](TrackListEntry const& entry) { return entry.id == trackId; });
+    return std::ranges::contains(_tracks, trackId, &rt::TrackRow::id);
   }
 
   void LibraryController::clearMarkState()
@@ -821,7 +820,7 @@ namespace ao::tui
         Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
     }
 
-    return libraryRevealedTrack(_textCatalog, trackDisplayTitle(_textCatalog, _tracks[_selectedTrack].row));
+    return libraryRevealedTrack(_textCatalog, trackDisplayTitle(_textCatalog, _tracks[_selectedTrack]));
   }
 
   bool LibraryController::canNavigateBack() const
@@ -931,8 +930,7 @@ namespace ao::tui
       return std::unexpected{PresentationSelectionError{.message = std::move(eligibility.disabledReason)}};
     }
 
-    auto const selectedBefore = selectedTrackView();
-    auto const previousTrackId = selectedBefore.track == nullptr ? kInvalidTrackId : selectedBefore.track->id;
+    auto const previousTrackId = focusedTrackId();
 
     if (auto const res = _workspace.setActivePresentation(id); !res)
     {
@@ -1180,7 +1178,7 @@ namespace ao::tui
     reconcileMarks();
   }
 
-  std::string LibraryController::reloadActiveList()
+  void LibraryController::reloadActiveList()
   {
     if (auto res = refreshKeepingSelection(); !res)
     {
@@ -1190,15 +1188,14 @@ namespace ao::tui
     {
       publishSelection();
     }
-
-    return libraryReloadedTracks(_textCatalog, _tracks.size());
   }
 
-  Result<std::string> LibraryController::applyFilter()
+  Result<> LibraryController::applyFilter()
   {
     if (_activeViewId == rt::kInvalidViewId)
     {
-      return chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoActiveTrackView);
+      return makeError(
+        Error::Code::InvalidState, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoActiveTrackView));
     }
 
     auto previousExpression = std::string{};
@@ -1208,8 +1205,7 @@ namespace ao::tui
       previousExpression = stateRes->filterExpression;
     }
 
-    auto const selectedBefore = selectedTrackView();
-    auto const previousTrackId = selectedBefore.track == nullptr ? kInvalidTrackId : selectedBefore.track->id;
+    auto const previousTrackId = focusedTrackId();
     auto const previousSelectedTrack = _selectedTrack;
     auto const resolved = uimodel::resolveTrackFilter(_filterDraft);
     auto filterRes = _views.setFilter(_activeViewId, resolved.expression);
@@ -1252,15 +1248,7 @@ namespace ao::tui
     }
 
     publishSelection();
-
-    switch (resolved.mode)
-    {
-      case uimodel::TrackFilterMode::None: return chromeText(_textCatalog, i18n::MessageId::TuiLibraryFilterCleared);
-      case uimodel::TrackFilterMode::Quick: return libraryQuickFilterMatched(_textCatalog, _tracks.size());
-      case uimodel::TrackFilterMode::Expression: return libraryExpressionFilterMatched(_textCatalog, _tracks.size());
-    }
-
-    return chromeText(_textCatalog, i18n::MessageId::TuiLibraryFilterApplied);
+    return {};
   }
 
   void LibraryController::syncSelectedPresentation()
@@ -1376,7 +1364,7 @@ namespace ao::tui
           optActiveGroupIndex.reset();
         }
 
-        snapshot.tracks.push_back(makeTrackListEntry(_textCatalog, *optRow));
+        snapshot.tracks.push_back(std::move(*optRow));
       }
     }
 

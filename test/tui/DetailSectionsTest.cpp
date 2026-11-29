@@ -13,7 +13,6 @@
 #include "tui/StatusBar.h"
 #include "tui/TextCell.h"
 #include "tui/TrackEditController.h"
-#include "tui/TrackListEntry.h"
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
@@ -41,7 +40,7 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto events = fixture.makeEvents(library);
     REQUIRE(events.tryHandleEvent(Event::Character('D')));
-    auto const* track = library.selectedTrackView().track;
+    auto const* track = library.selectedTrackRow();
     REQUIRE(track != nullptr);
     auto const focusedId = track->id;
     auto const frame = renderElement(detailPane(ao::test::englishMessageCatalog(),
@@ -88,7 +87,7 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto events = fixture.makeEvents(library);
     REQUIRE(events.tryHandleEvent(ftxui::Event::Character('D')));
-    auto const* track = library.selectedTrackView().track;
+    auto const* track = library.selectedTrackRow();
     REQUIRE(track != nullptr);
     auto credits = uimodel::TrackCreditSections{};
 
@@ -230,7 +229,7 @@ namespace ao::tui::test
     fixture.shell.toggleDetail();
     fixture.shell.focusNavigation();
     fixture.hitRegions.navigationLayout = navigationGeometry(140, 0, true);
-    auto const* track = library.selectedTrackView().track;
+    auto const* track = library.selectedTrackRow();
     REQUIRE(track != nullptr);
     fixture.hitRegions.detailTrack = track->id;
     renderElement(
@@ -346,8 +345,7 @@ namespace ao::tui::test
   TEST_CASE("DetailSections - tags belong to Metadata independently of Audio Properties")
   {
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const track =
-      makeTrackListEntry(catalog, rt::TrackRow{.title = "Title", .tags = {"favourite"}, .codec = AudioCodec::Flac});
+    auto const track = rt::TrackRow{.title = "Title", .tags = {"favourite"}, .codec = AudioCodec::Flac};
 
     for (bool const metadataExpanded : {false, true})
     {
@@ -379,15 +377,14 @@ namespace ao::tui::test
 
   TEST_CASE("DetailSections - selecting an offscreen header reveals it and folding preserves identity")
   {
-    auto row = rt::TrackRow{.title = "Title",
-                            .artist = "Artist",
-                            .composer = std::string(400, 'x'),
-                            .tags = {"favourite"},
-                            .sampleRate = 44100,
-                            .channels = 2,
-                            .bitDepth = 16,
-                            .codec = AudioCodec::Flac};
-    auto const track = makeTrackListEntry(ao::test::englishMessageCatalog(), row);
+    auto const track = rt::TrackRow{.title = "Title",
+                                    .artist = "Artist",
+                                    .composer = std::string(400, 'x'),
+                                    .tags = {"favourite"},
+                                    .sampleRate = 44100,
+                                    .channels = 2,
+                                    .bitDepth = 16,
+                                    .codec = AudioCodec::Flac};
     auto regions = PanelMouseRegions{};
     auto headers = std::array<ftxui::Box, 2>{};
     auto options = DetailPaneOptions{.headerBoxes = &headers, .focused = true};

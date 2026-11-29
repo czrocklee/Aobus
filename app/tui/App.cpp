@@ -45,7 +45,6 @@
 #include "TerminalTrackColumnLayout.h"
 #include "TextCell.h"
 #include "TrackEditController.h"
-#include "TrackListEntry.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackTable.h"
 #ifdef AOBUS_HAS_SYSTEM_MEDIA
@@ -69,6 +68,7 @@
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/library/Library.h>
@@ -683,8 +683,8 @@ namespace ao::tui
         return nullptr;
       }
 
-      /// Whether a full-surface editor or an unfinished exit must keep Kitty artwork unpainted.
-      bool isKittyArtworkSuppressed() const
+      // When an editor or pending exit owns the detail cells, skip cover requests and erase any Kitty image there.
+      bool isDetailArtworkSuppressed() const
       {
         return settings.isActive() || trackEdit.isActive() || listAuthoring.isActive() ||
                exitController.phase() != ExitController::Phase::Running;
@@ -708,7 +708,7 @@ namespace ao::tui
       }
 
       void addDetailPane(ftxui::Element& mainContentPtr,
-                         TrackListEntry const* const track,
+                         rt::TrackRow const* const track,
                          ftxui::Element coverPtr,
                          std::int32_t const columns,
                          bool const suspended)
@@ -795,16 +795,10 @@ namespace ao::tui
                                     HoveredButton const hoveredButton)
       {
         tableElementPtr = style::scrollablePanelBody(std::move(tableElementPtr));
-        auto listTitle = library.currentListTitle();
-        auto viewTitle = std::string{presentationTitle};
-        auto const listLabel = chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceList);
-        auto const viewLabel = chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceView);
-        auto summary = selectionSummary(textCatalog,
-                                        library.tracks().size(),
-                                        library.selectedTrack(),
-                                        library.markedIds().size(),
-                                        library.isVisualSelectionActive());
         auto const showList = !hitRegions.navigationLayout.docked;
+        auto const listLabel =
+          showList ? chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceList) : std::string{};
+        auto const viewLabel = chromeText(textCatalog, i18n::MessageId::TuiShellWorkspaceView);
         auto const fixedColumns = 11 + cellWidth(viewLabel) + (showList ? cellWidth(listLabel) + 4 : 0);
         auto const panelColumns = hitRegions.navigationLayout.trackColumns + 2 + style::kPanelBodyPaddingColumns;
 
@@ -813,23 +807,30 @@ namespace ao::tui
           return style::titledPanel("", std::move(tableElementPtr)) | ftxui::flex;
         }
 
+        auto summary = selectionSummary(textCatalog,
+                                        library.tracks().size(),
+                                        library.selectedTrack(),
+                                        library.markedIds().size(),
+                                        library.isVisualSelectionActive());
         auto const valueColumns = std::max(0, panelColumns - fixedColumns);
         summary = ellipsizeToCellWidth(summary, std::max(0, valueColumns - 4));
         auto const titleColumns = std::max(0, valueColumns - cellWidth(summary));
-        auto const listColumns = showList ? std::min(cellWidth(listTitle), titleColumns / 2) : 0;
-        listTitle = ellipsizeToCellWidth(listTitle, listColumns);
-        viewTitle = ellipsizeToCellWidth(viewTitle, titleColumns - listColumns);
+        auto const listTitleLimit = showList ? titleColumns / 2 : 0;
+        auto const listTitle = listTitleLimit > 0 ? library.currentListTitle() : std::string{};
+        auto const listColumns = std::min(cellWidth(listTitle), listTitleLimit);
+        auto const visibleListTitle = ellipsizeToCellWidth(listTitle, listColumns);
+        auto const viewTitle = ellipsizeToCellWidth(presentationTitle, titleColumns - listColumns);
         auto panelOptions =
           style::PanelOptions{.leftFooter = {.label = viewLabel,
                                              .value = viewTitle,
                                              .box = &hitRegions.presentationButtonBox,
                                              .hovered = hoveredButton == HoveredButton::Presentation}};
 
-        if (!hitRegions.navigationLayout.docked)
+        if (showList)
         {
           panelOptions.leftFooterRight = panelOptions.leftFooter;
           panelOptions.leftFooter = {.label = listLabel,
-                                     .value = listTitle,
+                                     .value = visibleListTitle,
                                      .box = &hitRegions.libraryButtonBox,
                                      .hovered = hoveredButton == HoveredButton::Library};
         }
@@ -838,7 +839,9 @@ namespace ao::tui
         return style::titledPanel("", std::move(tableElementPtr), panelOptions) | ftxui::flex;
       }
 
-      ftxui::Element renderStatusBar(std::int32_t const terminalColumns, HoveredButton const hoveredButton)
+      ftxui::Element renderStatusBar(std::int32_t const terminalColumns,
+                                     HoveredButton const hoveredButton,
+                                     GoToMenuState const& goToState)
       {
         using namespace ftxui;
         return exitController.isWaitingForSubmittedWrite()
@@ -866,7 +869,7 @@ namespace ao::tui
                                                                          : nullptr,
                                                 .actionHitRegions = &hitRegions.statusActions,
                                                 .inputHitRegions = &hitRegions.completion,
-                                                .goToState = events.goToMenuState(),
+                                                .goToState = goToState,
                                                 .goToHitRegions = &hitRegions.goToStatus},
                              keymapPlan);
       }
@@ -877,21 +880,21 @@ namespace ao::tui
 
         auto const frameBuildScope = frameTimer.measureBuild();
 
-        auto const selectedTrackView = library.selectedTrackView();
+        auto const* const selectedTrack = library.selectedTrackRow();
         auto const terminalSize = ftxui::Terminal::Size();
         auto const terminalColumns = terminalSize.dimx;
         auto const terminalRows = terminalSize.dimy;
         auto const playbackRows = playbackBarRows(terminalRows);
         auto const mainContentRows = terminalRows - playbackRows - kStatusBarRows;
         auto const detailVisible = shell.isDetailVisible();
-        auto const coverArtVisible =
-          detailVisible && selectedTrackView.track != nullptr && isDetailPaneShowingCoverArt(mainContentRows);
+        auto const coverArtVisible = detailVisible && selectedTrack != nullptr &&
+                                     isDetailPaneShowingCoverArt(mainContentRows) && !isDetailArtworkSuppressed();
 
         // Artwork nobody can see is still a resource read and a transform, so
         // the request follows what the frame will actually show.
-        if (coverArtVisible && !trackEdit.isActive() && !listAuthoring.isActive() && !settings.isActive())
+        if (coverArtVisible)
         {
-          coverArt.request(selectedTrackView.coverArtId);
+          coverArt.request(selectedTrack->coverArtId);
         }
         else
         {
@@ -938,9 +941,7 @@ namespace ao::tui
         auto const availableTrackColumns = navigationLayout.trackColumns;
 
         syncNavigationList();
-        auto const listId = library.currentListId();
-        auto const& storedLayout = trackColumnResizePreview.listId == listId ? trackColumnResizePreview.layout
-                                                                             : trackColumnLayouts.layoutForList(listId);
+        auto const& storedLayout = trackColumnResizePreview.layoutFor(library, trackColumnLayouts);
         auto const terminalColumnLayout =
           projectTerminalTrackColumnLayout(presentation, storedLayout, availableTrackColumns);
         auto const hoveredButton = shell.isInputActive() ? HoveredButton::None : events.hoveredButton();
@@ -964,8 +965,7 @@ namespace ao::tui
                                                .focused = shell.isTracksFocused()});
         auto const presentationTitle =
           trackPresentationDisplayLabel(textCatalog, presentation.presetId, library.presentationEntries());
-        auto workspaceElementPtr = workspacePanel(std::move(tableElementPtr), presentationTitle, hoveredButton);
-        auto mainContentPtr = workspaceElementPtr;
+        auto mainContentPtr = workspacePanel(std::move(tableElementPtr), presentationTitle, hoveredButton);
         auto popoverElementPtr = ftxui::Element{};
         auto mainLayerPopover = [&](ftxui::Box const& rootAnchor,
                                     AnchoredOverlayPlacement const placement,
@@ -982,7 +982,7 @@ namespace ao::tui
         };
 
         addDetailPane(
-          mainContentPtr, selectedTrackView.track, std::move(coverElementPtr), detailPanelColumns, navigationSuspended);
+          mainContentPtr, selectedTrack, std::move(coverElementPtr), detailPanelColumns, navigationSuspended);
 
         switch (shell.overlay())
         {
@@ -1042,7 +1042,9 @@ namespace ao::tui
         // as the root layer and the backdrop rule's Live default.
         auto composedMainPtr = composeOverlay(mainContentPtr, std::move(popoverElementPtr));
         auto mainLayerPtr = composedMainPtr != nullptr ? std::move(composedMainPtr) : std::move(mainContentPtr);
-        auto statusPtr = renderStatusBar(terminalColumns, hoveredButton);
+        auto const goToActive = shell.overlay() == Overlay::GoTo;
+        auto const goToState = goToActive ? events.goToMenuState() : GoToMenuState{};
+        auto statusPtr = renderStatusBar(terminalColumns, hoveredButton, goToState);
         auto rootPtr = vbox({
           playbackBar(textCatalog,
                       PlaybackBarViewState{.playbackState = &state,
@@ -1064,7 +1066,7 @@ namespace ao::tui
                                            .albumHovered = hoveredButton == HoveredButton::PlaybackAlbum,
                                            .terminalColumns = terminalColumns}),
           std::move(mainLayerPtr) | flex,
-          shell.overlay() == Overlay::GoTo ? text("") : statusPtr,
+          goToActive ? text("") : statusPtr,
         });
 
         auto const modalBackdrop = preferences.dimBackdrop ? OverlayBackdrop::Dimmed : OverlayBackdrop::Live;
@@ -1105,21 +1107,14 @@ namespace ao::tui
           return composedPtr;
         }
 
-        if (shell.overlay() == Overlay::GoTo)
+        if (goToActive)
         {
           auto const columns = std::clamp(terminalColumns - 4, 1, 60);
           auto const rows = std::max(1, terminalRows - 4);
+          auto menuPtr = goToMenu(textCatalog, goToState, shell.overlayScroll(), columns, &hitRegions.goToMenu);
+          auto panelPtr = mousePanel(std::move(menuPtr), hitRegions.overlayPanel) | size(HEIGHT, LESS_THAN, rows);
           return composeOverlay(
-            rootPtr,
-            vbox(
-              {centerPopover(
-                 mousePanel(
-                   goToMenu(textCatalog, events.goToMenuState(), shell.overlayScroll(), columns, &hitRegions.goToMenu),
-                   hitRegions.overlayPanel) |
-                 size(HEIGHT, LESS_THAN, rows)) |
-                 flex,
-               std::move(statusPtr)}),
-            modalBackdrop);
+            rootPtr, vbox({centerPopover(std::move(panelPtr)) | flex, std::move(statusPtr)}), modalBackdrop);
         }
 
         if (shell.overlay() == Overlay::Help)
@@ -1300,14 +1295,6 @@ namespace ao::tui
       }
     }
 
-    /**
-     * @brief Brings the out-of-band Kitty image in line with the frame just drawn.
-     *
-     * The image lives outside FTXUI's own output, so a frame that no longer
-     * shows artwork has to say so here. @p surfaceTaken is that case: a
-     * full-surface editor or an exit in progress owns those cells, and the
-     * image is removed rather than left painted under them.
-     */
     bool isCoverObstructed(HitRegions const& regions, ShellInteractionModel const& shell)
     {
       return hasCoverIntersection(regions.coverBox, regions.inputPanel.box) ||
@@ -1630,6 +1617,7 @@ namespace ao::tui
         [&]
       {
         retireSystemMedia.reset();
+        coverArt.clear();
         libraryScan.retire();
         trackEdit.retire();
         listAuthoring.retire();
@@ -1780,7 +1768,7 @@ namespace ao::tui
         syncKittyCoverArt(kittyPaintState,
                           coverArt,
                           hitRegions.coverBox,
-                          frameRenderer.isKittyArtworkSuppressed() || isCoverObstructed(hitRegions, shell));
+                          frameRenderer.isDetailArtworkSuppressed() || isCoverObstructed(hitRegions, shell));
       }
     }
 

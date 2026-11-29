@@ -650,8 +650,6 @@ root:table {
     tui_library_no_views_available { "No views available" }
     tui_library_presentation_view_changed { "Track view changed. Open the List you want, then choose a view." }
     tui_library_presentation_apply_failed { "Could not apply this view." }
-    tui_library_filter_cleared { "Filter cleared" }
-    tui_library_filter_applied { "Filter applied" }
     tui_library_empty_scan { "No indexed tracks. Run {command} to scan this library." }
     tui_library_filter_empty { "No tracks match this filter. Change or clear the filter." }
     tui_library_filter_invalid { "The filter could not be applied. Edit or clear it." }
@@ -672,9 +670,6 @@ root:table {
     tui_library_revealed_track { "Revealed {track}" }
     tui_library_unknown_view { "Unknown view {id}" }
     tui_library_view { "View: {id}" }
-    tui_library_reloaded_tracks { "Reloaded {count, plural, one {# track} other {# tracks}}" }
-    tui_library_quick_filter_matched { "Quick filter matched {count, plural, one {# track} other {# tracks}}" }
-    tui_library_expression_filter_matched { "Expression filter matched {count, plural, one {# track} other {# tracks}}" }
     tui_presentation_custom { "custom" }
     tui_presentation_custom_from { "custom from {id}" }
     tui_editor_title { "Track Properties" }

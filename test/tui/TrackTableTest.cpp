@@ -6,9 +6,9 @@
 #include "test/MessageCatalogTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
 #include "tui/NavigationPanel.h"
+#include "tui/ShellText.h"
 #include "tui/Style.h"
 #include "tui/TerminalTrackColumnLayout.h"
-#include "tui/TrackListEntry.h"
 #include "tui/TrackSection.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackField.h>
@@ -30,6 +30,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <span>
 #include <string>
@@ -42,12 +43,7 @@ namespace ao::tui::test
 {
   namespace
   {
-    TrackListEntry makeTrackListEntry(rt::TrackRow const& row)
-    {
-      return ao::tui::makeTrackListEntry(ao::test::englishMessageCatalog(), row);
-    }
-
-    ftxui::Element trackTableView(std::span<TrackListEntry const> const tracks,
+    ftxui::Element trackTableView(std::span<rt::TrackRow const> const tracks,
                                   std::int32_t const selectedIndex,
                                   TrackId const playingTrackId,
                                   rt::TrackPresentationSpec const& presentation,
@@ -57,7 +53,7 @@ namespace ao::tui::test
         ao::test::englishMessageCatalog(), tracks, selectedIndex, playingTrackId, presentation, options);
     }
 
-    ftxui::Element trackTableView(std::span<TrackListEntry const> const tracks,
+    ftxui::Element trackTableView(std::span<rt::TrackRow const> const tracks,
                                   std::span<TrackSection const> const sections,
                                   std::int32_t const selectedIndex,
                                   TrackId const playingTrackId,
@@ -94,26 +90,11 @@ namespace ao::tui::test
       return static_cast<std::int32_t>(ftxui::string_width(std::string{line.substr(0, position)}));
     }
 
-    TrackListEntry trackEntry(TrackId const id,
-                              std::string title,
-                              std::string artist,
-                              std::string album,
-                              std::uint16_t const trackNumber,
-                              std::chrono::milliseconds duration)
-    {
-      return makeTrackListEntry(rt::TrackRow{.id = id,
-                                             .title = std::move(title),
-                                             .artist = std::move(artist),
-                                             .album = std::move(album),
-                                             .duration = duration,
-                                             .trackNumber = trackNumber});
-    }
-
     // The widths at which a cell's placeholder contract must hold: a roomy
     // terminal and one that squeezes every column toward its minimum.
     constexpr auto kPlaceholderTableWidths = std::to_array<std::int32_t>({120, 48});
 
-    RenderedElement renderTableAt(std::span<TrackListEntry const> const tracks,
+    RenderedElement renderTableAt(std::span<rt::TrackRow const> const tracks,
                                   rt::TrackPresentationSpec const& presentation,
                                   std::int32_t const selectedIndex,
                                   std::int32_t const columns,
@@ -150,19 +131,19 @@ namespace ao::tui::test
       return rendered.screen.PixelAt(endColumn, rowLine);
     }
 
-    std::vector<TrackListEntry> manyTracks(std::size_t const count)
+    std::vector<rt::TrackRow> manyTracks(std::size_t const count)
     {
-      auto tracks = std::vector<TrackListEntry>{};
+      auto tracks = std::vector<rt::TrackRow>{};
       tracks.reserve(count);
 
       for (std::size_t index = 0; index < count; ++index)
       {
-        tracks.push_back(trackEntry(TrackId{static_cast<std::uint32_t>(index + 1)},
-                                    std::format("Track {:05}", index),
-                                    "Artist",
-                                    "Album",
-                                    static_cast<std::uint16_t>((index % 99) + 1),
-                                    std::chrono::seconds{60}));
+        tracks.push_back(rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)},
+                                      .title = std::format("Track {:05}", index),
+                                      .artist = "Artist",
+                                      .album = "Album",
+                                      .duration = std::chrono::seconds{60},
+                                      .trackNumber = static_cast<std::uint16_t>((index % 99) + 1)});
       }
 
       return tracks;
@@ -276,9 +257,17 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - track rows keep metadata columns aligned")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1},
+                   .title = "Alpha",
+                   .artist = "Artist One",
+                   .album = "Album One",
+                   .duration = std::chrono::seconds{65}},
+      rt::TrackRow{.id = TrackId{2},
+                   .title = "Beta",
+                   .artist = "Artist Two",
+                   .album = "Album Two",
+                   .duration = std::chrono::seconds{125}},
     };
 
     auto const text = renderText(trackTableView(tracks, -1, TrackId{2}, rt::defaultTrackPresentationSpec()), 180);
@@ -304,10 +293,10 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - wide glyph titles do not shift metadata columns")
   {
-    auto const tracks = std::vector{
-      trackEntry(
-        TrackId{1}, "今日から思い出（Live in church ver.）", "Aimer", "After Dark", 8, std::chrono::seconds{376}),
-      trackEntry(TrackId{2}, "ASCII title", "Artist Two", "Album Two", 9, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{
+        .id = TrackId{1}, .title = "今日から思い出（Live in church ver.）", .artist = "Aimer", .album = "After Dark"},
+      rt::TrackRow{.id = TrackId{2}, .title = "ASCII title", .artist = "Artist Two", .album = "Album Two"},
     };
 
     auto const text = renderText(trackTableView(tracks, -1, kInvalidTrackId, rt::defaultTrackPresentationSpec()), 180);
@@ -327,9 +316,9 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - playing marker uses its own leading column")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .trackNumber = 7},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta", .trackNumber = 8},
     };
 
     auto const text = renderText(trackTableView(tracks, -1, TrackId{2}, rt::defaultTrackPresentationSpec()));
@@ -346,7 +335,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - empty state remains visible")
   {
-    auto const tracks = std::vector<TrackListEntry>{};
+    auto const tracks = std::span<rt::TrackRow const>{};
     auto const text = renderText(trackTableView(tracks, 0, kInvalidTrackId, rt::defaultTrackPresentationSpec()));
 
     CHECK(text.contains("Title"));
@@ -357,8 +346,8 @@ namespace ao::tui::test
   {
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {rt::TrackField::Title, rt::TrackField::Year, rt::TrackField::Duration}};
-    auto row = rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}, .year = 2026};
-    auto const tracks = std::vector{makeTrackListEntry(row)};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}, .year = 2026}};
 
     auto const text = renderText(trackTableView(tracks, -1, kInvalidTrackId, presentation));
 
@@ -391,7 +380,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - only manual column sorting marks a header with its direction")
   {
-    auto const tracks = std::vector{makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Alpha"})};
+    auto const tracks = std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha"}};
     auto presentation = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Songs).spec;
     auto const tableText = [&] { return renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation), 80); };
 
@@ -412,10 +401,10 @@ namespace ao::tui::test
   {
     auto const presentation =
       rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title, rt::TrackField::Duration}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "A One", .duration = std::chrono::seconds{61}}),
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{2}, .title = "A Two", .duration = std::chrono::seconds{62}}),
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{3}, .title = "B One", .duration = std::chrono::seconds{63}}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "A One", .duration = std::chrono::seconds{61}},
+      rt::TrackRow{.id = TrackId{2}, .title = "A Two", .duration = std::chrono::seconds{62}},
+      rt::TrackRow{.id = TrackId{3}, .title = "B One", .duration = std::chrono::seconds{63}},
     };
     auto const sections = std::vector{
       TrackSection{.rowBegin = 0, .rowCount = 2, .primaryText = "Album A", .secondaryText = "Artist"},
@@ -454,8 +443,8 @@ namespace ao::tui::test
   {
     auto const presentation =
       rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title, rt::TrackField::Duration}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "A One", .duration = std::chrono::seconds{61}})};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "A One", .duration = std::chrono::seconds{61}}};
     auto const sections = std::vector{TrackSection{.rowBegin = 0, .rowCount = 1, .primaryText = "Album A"}};
 
     auto const rendered = renderElement(trackTableView(tracks, sections, -1, kInvalidTrackId, presentation), 100);
@@ -472,13 +461,13 @@ namespace ao::tui::test
   {
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {rt::TrackField::Conductor, rt::TrackField::Ensemble, rt::TrackField::Soloist}};
-    auto const tracks = std::vector{makeTrackListEntry(rt::TrackRow{.id = TrackId{1},
-                                                                    .conductor = "A",
-                                                                    .ensemble = "Group",
-                                                                    .soloist = "Solo",
-                                                                    .conductorCount = 3,
-                                                                    .ensembleCount = 1,
-                                                                    .soloistCount = 2})};
+    auto const tracks = std::array{rt::TrackRow{.id = TrackId{1},
+                                                .conductor = "A",
+                                                .ensemble = "Group",
+                                                .soloist = "Solo",
+                                                .conductorCount = 3,
+                                                .ensembleCount = 1,
+                                                .soloistCount = 2}};
 
     for (auto const columns : {48, 120})
     {
@@ -494,8 +483,8 @@ namespace ao::tui::test
   {
     auto const presentation =
       rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title, rt::TrackField::Duration}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}})};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}}};
     auto const defaultText = renderText(trackTableView(tracks, -1, kInvalidTrackId, presentation), 120);
     auto const defaultHeader = lineContaining(defaultText, "Duration");
     auto const resizedLayout = TerminalTrackColumnLayout{
@@ -521,8 +510,8 @@ namespace ao::tui::test
   {
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {rt::TrackField::Title, rt::TrackField::Artist, rt::TrackField::Album}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist", .album = "Album"})};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist", .album = "Album"}};
     auto narrowHandles = std::vector<TrackColumnResizeHandle>{};
     auto wideHandles = std::vector<TrackColumnResizeHandle>{};
 
@@ -556,8 +545,8 @@ namespace ao::tui::test
   {
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {rt::TrackField::Title, rt::TrackField::Artist, rt::TrackField::Album}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist", .album = "Album"})};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist", .album = "Album"}};
     auto const narrowLayout = TerminalTrackColumnLayout{
       .columns =
         {
@@ -616,8 +605,8 @@ namespace ao::tui::test
   {
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {rt::TrackField::Title, rt::TrackField::Artist, rt::TrackField::Album}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist", .album = "Album"})};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist", .album = "Album"}};
     auto handles = std::vector<TrackColumnResizeHandle>{};
 
     auto const rendered =
@@ -639,8 +628,8 @@ namespace ao::tui::test
   {
     auto const presentation =
       rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title, rt::TrackField::Duration}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}})};
+    auto const tracks =
+      std::array{rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}}};
     auto handles = std::vector<TrackColumnResizeHandle>{};
 
     auto const rendered = renderElement(
@@ -659,9 +648,9 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - selected row style fills the table width")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha"},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta"},
     };
 
     auto const rendered = renderElement(trackTableView(tracks, 1, TrackId{2}, rt::defaultTrackPresentationSpec()), 96);
@@ -676,9 +665,9 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - an unfocused marked row reverses the terminal's own pair")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha"},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta"},
     };
     auto const markedIds = std::unordered_set{TrackId{1}};
 
@@ -701,9 +690,9 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - a marked focused row reverses the interactive pair")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha"},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta"},
     };
     auto const markedIds = std::unordered_set{TrackId{1}};
 
@@ -730,9 +719,9 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - the focused surface overrides the playing caret accent")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha"},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta"},
     };
 
     auto const focused = renderElement(trackTableView(tracks, 0, TrackId{1}, rt::defaultTrackPresentationSpec()), 96);
@@ -752,9 +741,9 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - a playing marked focused row keeps one readable pair")
   {
-    auto const tracks = std::vector{
-      trackEntry(TrackId{1}, "Alpha", "Artist One", "Album One", 7, std::chrono::seconds{65}),
-      trackEntry(TrackId{2}, "Beta", "Artist Two", "Album Two", 8, std::chrono::seconds{125}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha"},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta"},
     };
     auto const markedIds = std::unordered_set{TrackId{1}};
 
@@ -778,16 +767,13 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTable - selected row is scrolled into a short viewport")
   {
-    auto tracks = std::vector<TrackListEntry>{};
+    auto tracks = std::vector<rt::TrackRow>{};
 
     for (std::int32_t index = 0; index < 30; ++index)
     {
-      tracks.push_back(trackEntry(TrackId{static_cast<std::uint32_t>(index + 1)},
-                                  std::format("Track {:02}", index),
-                                  "Artist",
-                                  "Album",
-                                  static_cast<std::uint16_t>(index + 1),
-                                  std::chrono::seconds{60}));
+      tracks.push_back(rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)},
+                                    .title = std::format("Track {:02}", index),
+                                    .trackNumber = static_cast<std::uint16_t>(index + 1)});
     }
 
     auto const presentation =
@@ -798,12 +784,31 @@ namespace ao::tui::test
     CHECK_FALSE(rendered.text.contains("Track 00"));
   }
 
+  TEST_CASE("ShellText - track titles prefer metadata then filename then localized ID")
+  {
+    auto const& english = ao::test::englishMessageCatalog();
+    auto row =
+      rt::TrackRow{.id = TrackId{99}, .optUriPath = std::filesystem::path{"music/untitled.flac"}, .title = "Fugue"};
+    CHECK(trackDisplayTitle(english, row) == "Fugue");
+
+    row.title.clear();
+    CHECK(trackDisplayTitle(english, row) == "untitled.flac");
+
+    // A present path with no filename is not an absent path.
+    row.optUriPath = std::filesystem::path{"music/"};
+    CHECK(trackDisplayTitle(english, row).empty());
+
+    row.optUriPath.reset();
+    CHECK(trackDisplayTitle(english, row) == "Track 99");
+    CHECK(trackDisplayTitle(ao::test::messageCatalog("de-AT"), row) == "Titel 99");
+  }
+
   TEST_CASE("TrackTable - missing field values render one dim dash per column")
   {
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {
         rt::TrackField::DisplayTrackNumber, rt::TrackField::Title, rt::TrackField::Artist, rt::TrackField::Duration}};
-    auto const tracks = std::vector{makeTrackListEntry(rt::TrackRow{.id = TrackId{9}})};
+    auto const tracks = std::array{rt::TrackRow{.id = TrackId{9}}};
     auto const markedIds = std::unordered_set{TrackId{9}};
 
     // One contract across projected widths: every missing value is a single
@@ -880,15 +885,15 @@ namespace ao::tui::test
     auto const presentation = rt::TrackPresentationSpec{
       .visibleFields = {
         rt::TrackField::DisplayTrackNumber, rt::TrackField::Title, rt::TrackField::Artist, rt::TrackField::Duration}};
-    auto const tracks = std::vector{
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{1},
-                                      .title = "Named",
-                                      .artist = "-",
-                                      .duration = std::chrono::seconds{65},
-                                      .discNumber = 1,
-                                      .discTotal = 2,
-                                      .trackNumber = 2}),
-      makeTrackListEntry(rt::TrackRow{.id = TrackId{2}, .title = "Blank"}),
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1},
+                   .title = "Named",
+                   .artist = "-",
+                   .duration = std::chrono::seconds{65},
+                   .discNumber = 1,
+                   .discTotal = 2,
+                   .trackNumber = 2},
+      rt::TrackRow{.id = TrackId{2}, .title = "Blank"},
     };
     auto const markedIds = std::unordered_set{TrackId{1}};
 
@@ -950,12 +955,11 @@ namespace ao::tui::test
   {
     auto const presentation =
       rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title, rt::TrackField::Duration}};
-    auto row = rt::TrackRow{
+    auto const tracks = std::array{rt::TrackRow{
       .id = TrackId{1},
       .title = "A very long title that should still reveal the wide-terminal-tail marker",
       .duration = std::chrono::seconds{65},
-    };
-    auto const tracks = std::vector{makeTrackListEntry(row)};
+    }};
 
     auto const text = renderText(
       trackTableView(tracks, -1, kInvalidTrackId, presentation, TrackTableViewOptions{.availableColumns = 140}), 140);

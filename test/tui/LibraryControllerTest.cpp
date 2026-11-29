@@ -11,7 +11,7 @@
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "tui/LibraryNavigation.h"
 #include "tui/ListNavigationModel.h"
-#include "tui/TrackListEntry.h"
+#include "tui/ShellText.h"
 #include "tui/TrackPresentationNavigation.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/IcuTextOrdering.h>
@@ -20,6 +20,7 @@
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
@@ -89,13 +90,6 @@ namespace ao::tui::test
           runtime(), runtimeOwnerPtr->libraryCommands().createListAsync(rt::ListDraft{.name = std::move(name)})));
       }
     };
-
-    std::string requireAppliedFilter(LibraryController& controller)
-    {
-      auto res = controller.applyFilter();
-      REQUIRE(res);
-      return std::move(*res);
-    }
   } // namespace
 
   TEST_CASE("LibraryController - live locale change retains focused and marked track identities")
@@ -108,14 +102,16 @@ namespace ao::tui::test
     auto controller = fixture.makeController();
     REQUIRE(controller.setPresentation(rt::BuiltinPreset::Songs));
     controller.setSelectedTrackIndex(0);
-    REQUIRE(controller.selectedTrackView().track->id == umlaut);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == umlaut);
     controller.toggleFocusedMark();
     auto const viewId = controller.activeViewId();
     fixture.runtime().setTextOrderingPolicy(
       std::shared_ptr<rt::TextOrderingPolicy const>{ao::test::requireValue(i18n::createIcuTextOrderingPolicy("sv"))});
     controller.setTextCatalog(ao::test::messageCatalog("zh-Hans"));
     CHECK(controller.activeViewId() == viewId);
-    CHECK(controller.selectedTrackView().track->id == umlaut);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == umlaut);
     CHECK(controller.markedIds() == std::unordered_set<TrackId>{umlaut});
     REQUIRE(controller.tracks().size() == 2);
     CHECK(controller.tracks().front().id == zed);
@@ -139,7 +135,7 @@ namespace ao::tui::test
     CHECK(controller.tracks()[0].id == trackId);
 
     controller.setFilterDraft("Needle");
-    CHECK(requireAppliedFilter(controller) == "Quick filter matched 1 track");
+    REQUIRE(controller.applyFilter());
     REQUIRE(controller.tracks().size() == 1);
     CHECK(controller.tracks()[0].id == trackId);
   }
@@ -156,12 +152,13 @@ namespace ao::tui::test
     auto const viewId = controller.activeViewId();
     auto& views = fixture.runtime().views();
     controller.setFilterDraft("Keep");
-    requireAppliedFilter(controller);
+    REQUIRE(controller.applyFilter());
     auto const before = views.trackListState(viewId);
     REQUIRE(controller.tracks().size() == 3);
     controller.toggleVisualSelection();
     controller.moveTrackSelection(1);
-    REQUIRE(controller.selectedTrackView().track->id == thirdTrack);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == thirdTrack);
 
     REQUIRE(controller.sortByColumn("display-track-number"));
     CHECK(controller.tracks()[0].id == secondTrack);
@@ -179,7 +176,8 @@ namespace ao::tui::test
     CHECK(after.presentation.visibleFields == before.presentation.visibleFields);
     CHECK(after.filterExpression == before.filterExpression);
     CHECK(controller.filterDraft() == "Keep");
-    CHECK(controller.selectedTrackView().track->id == thirdTrack);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == thirdTrack);
     CHECK(controller.markedIds() == std::unordered_set<TrackId>{secondTrack, thirdTrack});
     CHECK_FALSE(controller.isVisualSelectionActive());
     CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) ==
@@ -256,7 +254,8 @@ namespace ao::tui::test
 
     CHECK(controller.activePresentation().optColumnSort == rt::TrackColumnSort{.column = rt::TrackField::Title});
     CHECK(controller.isVisualSelectionActive());
-    CHECK(controller.selectedTrackView().track->id == third);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == third);
     CHECK(controller.markedIds() == std::unordered_set<TrackId>{first, second, third});
     CHECK(controller.trackRowsRevision() == revision);
     controller.cancelVisualSelection();
@@ -548,13 +547,13 @@ namespace ao::tui::test
     auto const viewId = controller.activeViewId();
     auto const verifyPaths = [&](bool const filePathVisible)
     {
-      auto const titled = std::ranges::find(controller.tracks(), titledId, &TrackListEntry::id);
-      auto const untitled = std::ranges::find(controller.tracks(), untitledId, &TrackListEntry::id);
+      auto const titled = std::ranges::find(controller.tracks(), titledId, &rt::TrackRow::id);
+      auto const untitled = std::ranges::find(controller.tracks(), untitledId, &rt::TrackRow::id);
       REQUIRE(titled != controller.tracks().end());
       REQUIRE(untitled != controller.tracks().end());
-      CHECK(titled->row.optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
-      CHECK(untitled->row.optUriPath == optExpectedUntitled->optUriPath);
-      CHECK(trackDisplayTitle(ao::test::englishMessageCatalog(), untitled->row) == fileName);
+      CHECK(titled->optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
+      CHECK(untitled->optUriPath == optExpectedUntitled->optUriPath);
+      CHECK(trackDisplayTitle(ao::test::englishMessageCatalog(), *untitled) == fileName);
     };
     REQUIRE(controller.activePresentation().isPreset(rt::BuiltinPreset::Albums));
     verifyPaths(false);
@@ -578,7 +577,8 @@ namespace ao::tui::test
     REQUIRE(controller.setPresentation(artistId));
     CHECK(controller.activePresentation().visibleFields == std::vector{rt::TrackField::Artist});
     verifyPaths(false);
-    CHECK(controller.reloadActiveList() == "Reloaded 2 tracks");
+    controller.reloadActiveList();
+    REQUIRE(controller.tracks().size() == 2);
     verifyPaths(false);
   }
 
@@ -612,17 +612,18 @@ namespace ao::tui::test
     {
       CHECK(controller.currentListId() == listId);
       CHECK(controller.activePresentation().isPreset(rt::BuiltinPreset::Technical));
-      auto const titled = std::ranges::find(controller.tracks(), titledId, &TrackListEntry::id);
-      auto const untitled = std::ranges::find(controller.tracks(), untitledId, &TrackListEntry::id);
+      auto const titled = std::ranges::find(controller.tracks(), titledId, &rt::TrackRow::id);
+      auto const untitled = std::ranges::find(controller.tracks(), untitledId, &rt::TrackRow::id);
       REQUIRE(titled != controller.tracks().end());
       REQUIRE(untitled != controller.tracks().end());
-      CHECK(titled->row.optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
-      CHECK(untitled->row.optUriPath == optExpectedUntitled->optUriPath);
+      CHECK(titled->optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
+      CHECK(untitled->optUriPath == optExpectedUntitled->optUriPath);
     };
 
     REQUIRE(ao::test::requireValue(controller.openList(hiddenListId)));
     verifyDestination(hiddenListId, false);
-    CHECK(controller.reloadActiveList() == "Reloaded 2 tracks");
+    controller.reloadActiveList();
+    REQUIRE(controller.tracks().size() == 2);
     verifyDestination(hiddenListId, false);
 
     REQUIRE(ao::test::requireValue(controller.openList(visibleListId)));
@@ -685,14 +686,14 @@ namespace ao::tui::test
 
     auto controller = fixture.makeController();
     controller.setFilterDraft("Needle");
-    CHECK(requireAppliedFilter(controller) == "Quick filter matched 1 track");
+    REQUIRE(controller.applyFilter());
     CHECK(controller.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(controller.tracks().size() == 1);
     auto const activeViewId = controller.activeViewId();
     auto const workspaceBefore = fixture.runtime().workspace().snapshot();
     auto const viewBefore = fixture.runtime().views().trackListState(activeViewId);
 
-    CHECK(controller.reloadActiveList() == "Reloaded 1 track");
+    controller.reloadActiveList();
 
     CHECK(controller.activeViewId() == activeViewId);
     CHECK(fixture.runtime().workspace().snapshot() == workspaceBefore);
@@ -797,7 +798,7 @@ namespace ao::tui::test
     auto const closedViewId = controller.activeViewId();
     REQUIRE(fixture.runtime().workspace().closeView(closedViewId));
 
-    CHECK(controller.reloadActiveList() == "Reloaded 2 tracks");
+    controller.reloadActiveList();
 
     CHECK(controller.activeViewId() != closedViewId);
     CHECK(controller.currentListId() == rt::kAllTracksListId);
@@ -838,10 +839,10 @@ namespace ao::tui::test
     CHECK_FALSE(presentations.snapshot().contains(temporaryListId));
     CHECK_FALSE(fixture.columnLayouts.snapshot().contains(temporaryListId));
     REQUIRE(controller.tracks().size() == 1);
-    CHECK(controller.tracks()[0].row.title == "Needle");
+    CHECK(controller.tracks()[0].title == "Needle");
   }
 
-  TEST_CASE("LibraryController - expression filters report expression mode")
+  TEST_CASE("LibraryController - an expression filter limits the visible tracks")
   {
     auto fixture = LibraryControllerFixture{};
     auto const trackId = fixture.addTrack("Needle");
@@ -850,7 +851,7 @@ namespace ao::tui::test
     auto controller = fixture.makeController();
     controller.setFilterDraft("$title ~ \"Needle\"");
 
-    CHECK(requireAppliedFilter(controller) == "Expression filter matched 1 track");
+    REQUIRE(controller.applyFilter());
     REQUIRE(controller.tracks().size() == 1);
     CHECK(controller.tracks()[0].id == trackId);
   }
@@ -936,14 +937,11 @@ namespace ao::tui::test
     CHECK(selectionBefore.front() == trackId);
     controller.setFilterDraft("not-present");
 
-    CHECK(requireAppliedFilter(controller) == "Quick filter matched 0 tracks");
+    REQUIRE(controller.applyFilter());
     CHECK(controller.tracks().empty());
     CHECK(fixture.runtime().views().trackListState(activeViewId).selection.empty());
     CHECK(fixture.runtime().workspace().snapshot().activeViewId == activeViewId);
-
-    auto selected = controller.selectedTrackView();
-    CHECK(selected.track == nullptr);
-    CHECK(selected.coverArtId == kInvalidResourceId);
+    CHECK(controller.selectedTrackRow() == nullptr);
   }
 
   TEST_CASE("LibraryController - revealTrack selects a visible track")
@@ -956,8 +954,8 @@ namespace ao::tui::test
 
     CHECK(ao::test::requireValue(controller.revealTrack(secondId)) == "Revealed Second");
     CHECK(controller.selectedTrack() == 1);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == secondId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == secondId);
   }
 
   TEST_CASE("LibraryController - revealTrack opens an unfiltered view and preserves the previous filter")
@@ -973,7 +971,8 @@ namespace ao::tui::test
     CHECK(invalidRes.error().message == "No current track");
 
     controller.setFilterDraft("First");
-    CHECK(requireAppliedFilter(controller) == "Quick filter matched 1 track");
+    REQUIRE(controller.applyFilter());
+    REQUIRE(controller.tracks().size() == 1);
     auto const filteredView = controller.activeViewId();
     auto const expression = fixture.runtime().views().trackListState(filteredView).filterExpression;
     CHECK(ao::test::requireValue(controller.revealTrack(hiddenId)) == "Revealed Hidden");
@@ -983,7 +982,7 @@ namespace ao::tui::test
     REQUIRE(controller.navigateHistory(false));
     CHECK(controller.activeViewId() == filteredView);
     REQUIRE(controller.tracks().size() == 1);
-    CHECK(controller.tracks().front().row.title == "First");
+    CHECK(controller.tracks().front().title == "First");
     REQUIRE(controller.navigateHistory(true));
     CHECK(controller.tracks().size() == 2);
   }
@@ -1046,7 +1045,7 @@ namespace ao::tui::test
     auto const& views = fixture.runtime().views();
     CHECK(views.trackListState(viewB).filterExpression == filterB);
     CHECK(views.trackListState(destination).selection == std::vector{expectedTrack});
-    auto const* selected = controller.selectedTrackView().track;
+    auto const* selected = controller.selectedTrackRow();
     REQUIRE(selected != nullptr);
     CHECK(selected->id == expectedTrack);
     CHECK_FALSE(controller.canNavigateForward());
@@ -1138,8 +1137,8 @@ namespace ao::tui::test
 
     CHECK(ao::test::requireValue(controller.revealTrack(targetId)) == "Revealed A One");
     CHECK(controller.selectedTrack() == 0);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == targetId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == targetId);
   }
 
   TEST_CASE("LibraryController - setPresentation applies active workspace presentation")
@@ -1251,12 +1250,12 @@ namespace ao::tui::test
     REQUIRE(controller.tracks()[1].id == olderId);
 
     controller.moveTrackSelection(1);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    REQUIRE(controller.selectedTrackView().track->id == olderId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == olderId);
 
     CHECK(controller.setPresentation(rt::BuiltinPreset::Artists) == "View: artists");
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == olderId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == olderId);
     CHECK(controller.selectedTrack() == 0);
   }
 
@@ -1328,8 +1327,8 @@ namespace ao::tui::test
     auto const selectedIndex = delta < 0 ? 1 : 4;
     auto const expectedId = delta < 0 ? firstBoundaryId : lastBoundaryId;
     controller.setSelectedTrackIndex(selectedIndex);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    REQUIRE(controller.selectedTrackView().track->id == expectedId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == expectedId);
 
     SECTION("unmarked focus is the effective selection")
     {
@@ -1365,8 +1364,8 @@ namespace ao::tui::test
       CAPTURE(attempt);
       CHECK(controller.jumpToAdjacentSection(delta) == (delta < 0 ? "Section: Album A" : "Section: Album B"));
       CHECK(controller.selectedTrack() == selectedIndex);
-      REQUIRE(controller.selectedTrackView().track != nullptr);
-      CHECK(controller.selectedTrackView().track->id == expectedId);
+      REQUIRE(controller.selectedTrackRow() != nullptr);
+      CHECK(controller.selectedTrackRow()->id == expectedId);
       CHECK(controller.markedIds() == marksBefore);
       CHECK(controller.selectedTrackIds() == selectionBefore);
       CHECK(controller.isVisualSelectionActive() == visualBefore);
@@ -1387,8 +1386,8 @@ namespace ao::tui::test
     REQUIRE(controller.sections().size() == 1);
     REQUIRE(controller.sections()[0].rowCount == 2);
     controller.setSelectedTrackIndex(1);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    REQUIRE(controller.selectedTrackView().track->id == secondId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    REQUIRE(controller.selectedTrackRow()->id == secondId);
     REQUIRE(controller.jumpToAdjacentSection(delta) == "Section: Only Album");
     CHECK(controller.selectedTrack() == 1);
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{secondId});
@@ -1432,7 +1431,8 @@ namespace ao::tui::test
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId, secondId});
 
     controller.moveTrackSelection(1);
-    CHECK(controller.selectedTrackView().track->id == thirdId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == thirdId);
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId, secondId});
 
     auto const& published = fixture.runtime().views().trackListState(controller.activeViewId()).selection;
@@ -1620,8 +1620,8 @@ namespace ao::tui::test
     REQUIRE(controller.applyFilter());
 
     REQUIRE(controller.tracks()[2].id == bravoId);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == bravoId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == bravoId);
     CHECK(controller.isVisualSelectionActive());
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{alphaId, charlieId, bravoId});
   }
@@ -1728,8 +1728,8 @@ namespace ao::tui::test
 
     // Dropping a row above the focus moves that row up, so the range has to
     // follow the restored focus instead of the index it used to hold.
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == charlieId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == charlieId);
     CHECK(controller.isVisualSelectionActive());
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{alphaId, charlieId});
     CHECK_FALSE(controller.markedIds().contains(deltaId));
@@ -1750,7 +1750,8 @@ namespace ao::tui::test
     REQUIRE(rt::test::runRuntimeTask(
       fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(firstId)));
     rt::test::settleRuntimeCallbacks(fixture.runtime());
-    CHECK(controller.reloadActiveList() == "Reloaded 2 tracks");
+    controller.reloadActiveList();
+    REQUIRE(controller.tracks().size() == 2);
 
     // Without its anchor the range cannot be extended or cancelled coherently,
     // so it ends where it stood rather than restoring the starting set.
@@ -1784,13 +1785,15 @@ namespace ao::tui::test
 
     controller.toggleFocusedMark();
     controller.setFilterDraft("Alpha");
-    CHECK(requireAppliedFilter(controller) == "Quick filter matched 1 track");
+    REQUIRE(controller.applyFilter());
+    REQUIRE(controller.tracks().size() == 1);
     CHECK(controller.markedIds().empty());
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId});
 
     controller.toggleFocusedMark();
     controller.setFilterDraft("Alpha");
-    CHECK(requireAppliedFilter(controller) == "Quick filter matched 1 track");
+    REQUIRE(controller.applyFilter());
+    REQUIRE(controller.tracks().size() == 1);
     CHECK(controller.markedIds().contains(firstId));
   }
 
@@ -1813,8 +1816,8 @@ namespace ao::tui::test
     REQUIRE(controller.selectedTrackIds() == std::vector<TrackId>{newerId, olderId});
 
     CHECK(controller.setPresentation(rt::BuiltinPreset::Artists) == "View: artists");
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == olderId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == olderId);
     CHECK(controller.selectedTrackIds() == std::vector<TrackId>{olderId, newerId});
     CHECK(fixture.runtime().views().trackListState(controller.activeViewId()).selection ==
           std::vector<TrackId>{olderId, newerId});
@@ -1837,7 +1840,9 @@ namespace ao::tui::test
       REQUIRE(rt::test::runRuntimeTask(
         fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(secondId)));
       rt::test::settleRuntimeCallbacks(fixture.runtime());
-      CHECK(controller.reloadActiveList() == "Reloaded 1 track");
+      controller.reloadActiveList();
+      REQUIRE(controller.tracks().size() == 1);
+      CHECK(controller.tracks().front().id == firstId);
       CHECK(controller.markedIds() == std::unordered_set<TrackId>{firstId});
       CHECK(controller.selectedTrackIds() == std::vector<TrackId>{firstId});
       CHECK(fixture.runtime().views().trackListState(controller.activeViewId()).selection ==
@@ -1849,7 +1854,9 @@ namespace ao::tui::test
       REQUIRE(rt::test::runRuntimeTask(
         fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(firstId)));
       rt::test::settleRuntimeCallbacks(fixture.runtime());
-      CHECK(controller.reloadActiveList() == "Reloaded 1 track");
+      controller.reloadActiveList();
+      REQUIRE(controller.tracks().size() == 1);
+      CHECK(controller.tracks().front().id == secondId);
       CHECK(controller.markedIds() == std::unordered_set<TrackId>{secondId});
       CHECK(controller.selectedTrackIds() == std::vector<TrackId>{secondId});
       CHECK(fixture.runtime().views().trackListState(controller.activeViewId()).selection ==
@@ -1866,7 +1873,8 @@ namespace ao::tui::test
     auto controller = fixture.makeController();
 
     controller.toggleFocusedMark();
-    CHECK(controller.reloadActiveList().contains("2"));
+    controller.reloadActiveList();
+    REQUIRE(controller.tracks().size() == 2);
     CHECK(controller.markedIds().contains(firstId));
 
     controller.navigation().reveal(listId);
@@ -1904,8 +1912,8 @@ namespace ao::tui::test
     CHECK(controller.selectedTrackIds() == marked);
     CHECK(fixture.runtime().views().trackListState(viewId).selection == marked);
     CHECK(controller.selectedTrack() == 1);
-    REQUIRE(controller.selectedTrackView().track != nullptr);
-    CHECK(controller.selectedTrackView().track->id == secondId);
+    REQUIRE(controller.selectedTrackRow() != nullptr);
+    CHECK(controller.selectedTrackRow()->id == secondId);
   }
 
   TEST_CASE("LibraryController - empty library guidance uses the available scan command")
@@ -1934,7 +1942,7 @@ namespace ao::tui::test
     controller.clearFilterDraft();
     REQUIRE(controller.applyFilter());
     REQUIRE(controller.tracks().size() == 1);
-    CHECK(controller.tracks().front().row.title == "Alpha");
+    CHECK(controller.tracks().front().title == "Alpha");
   }
 
   TEST_CASE("LibraryController - empty-state guidance identifies an empty saved List")

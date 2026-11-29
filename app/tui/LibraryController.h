@@ -5,7 +5,6 @@
 
 #include "LibraryNavigation.h"
 #include "ListNavigationModel.h"
-#include "TrackListEntry.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackSection.h"
 #include <ao/CoreIds.h>
@@ -16,6 +15,7 @@
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
@@ -47,12 +47,6 @@ namespace ao::uimodel
 
 namespace ao::tui
 {
-  struct SelectedTrackView final
-  {
-    TrackListEntry const* track = nullptr;
-    ResourceId coverArtId = kInvalidResourceId;
-  };
-
   struct PresentationSelectionError final
   {
     std::string message{};
@@ -72,7 +66,7 @@ namespace ao::tui
                       uimodel::TrackColumnLayouts const& trackColumnLayouts);
 
     std::vector<TrackPresentationNavEntry> const& presentationEntries() const noexcept { return _presentationEntries; }
-    std::vector<TrackListEntry> const& tracks() const noexcept { return _tracks; }
+    std::vector<rt::TrackRow> const& tracks() const noexcept { return _tracks; }
     std::vector<TrackSection> const& sections() const noexcept { return _sections; }
     std::uint64_t trackRowsRevision() const noexcept { return _trackRowsRevision; }
     ListId currentListId() const noexcept { return _currentListId; }
@@ -93,7 +87,7 @@ namespace ao::tui
     // Borrowed from the active view (or the process-stable default); consume
     // before the active view can be replaced or destroyed.
     rt::TrackPresentationSpec const& activePresentation() const;
-    SelectedTrackView selectedTrackView() const noexcept;
+    rt::TrackRow const* selectedTrackRow() const noexcept;
     async::Signal<bool>& signalTrackCursorAvailable() noexcept { return _trackCursorAvailableSignal; }
 
     /// Borrowed owning credit sections for the focused track. Valid only for synchronous use
@@ -142,8 +136,8 @@ namespace ao::tui
     void revealActiveList();
     ListNavigationModel& navigation() noexcept { return _navigation; }
     ListNavigationModel const& navigation() const noexcept { return _navigation; }
-    std::string reloadActiveList();
-    Result<std::string> applyFilter();
+    void reloadActiveList();
+    Result<> applyFilter();
 
   private:
     Result<std::string> revealLoadedTrack(TrackId trackId);
@@ -167,7 +161,7 @@ namespace ao::tui
     struct TrackItemsSnapshot final
     {
       std::shared_ptr<rt::TrackListProjection const> projectionPtr{};
-      std::vector<TrackListEntry> tracks{};
+      std::vector<rt::TrackRow> tracks{};
       std::vector<TrackSection> sections{};
     };
 
@@ -198,7 +192,7 @@ namespace ao::tui
     std::int32_t _selectedList = 0;
     std::string _viewSyncError{};
     std::vector<TrackPresentationNavEntry> _presentationEntries{};
-    std::vector<TrackListEntry> _tracks{};
+    std::vector<rt::TrackRow> _tracks{};
     std::vector<TrackSection> _sections{};
     std::uint64_t _trackRowsRevision = 0;
     std::weak_ptr<rt::TrackListProjection const> _loadedProjectionPtr;
