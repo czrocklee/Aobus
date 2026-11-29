@@ -938,10 +938,22 @@ its own [macOS policy values](../../bazel/clang_macos_policy.bzl).
 Windows warnings come from the upstream inlets and standard features of the
 [auto-configuration](#windows-compiler-configuration), not a local bridge; the
 inlet and profile values are owned by [msvc_policy.bzl](../../bazel/msvc_policy.bzl).
-The default-policy checker requires the full warning
-contract; intentional opt-outs are not expected to pass it. With
-`aobus_warnings` enabled, GCC Release links also pass `-Werror` to LTRANS:
-compile-time warning promotion is not inherited by that late compiler stage.
+The default-policy checker requires the warning baseline; builds that disable
+the warning policy are not expected to pass.
+
+With `aobus_warnings` enabled, Linux GCC 16.2.0 keeps `-Wmismatched-new-delete`
+visible but nonfatal for the Asio runtime sources listed in the GCC policy,
+only in non-IPO `opt` builds, including sampling. The checker rejects the demotion
+if it appears outside that scope but does not require the flag. GCC Release
+omits the demotion and, with `aobus_warnings` enabled, passes `-Werror` to
+LTRANS, which does not inherit compile-time warning promotion.
+
+The diagnostic workaround addresses GCC's partial inlining of Asio's matched
+frame allocator (cf. GCC PR 103993). The separate local
+[rules_cc patch](../../bazel/rules_cc_file_equality.patch) lets toolchain
+argument conditions match a `File` by exact execution path. Remove the patch
+when no consumers need it or the pinned upstream rules_cc supports that
+comparison.
 
 External-header classification, language/ABI defaults and hardening are
 independent of warnings. The Windows configuration enables the standard

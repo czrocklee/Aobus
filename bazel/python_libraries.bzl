@@ -166,12 +166,13 @@ _CHECK_ENTRIES = [
 ]
 
 # Runtime inputs read by the role's own modules, next to their sources.
-# compiler_policy reads the shared and MSVC flag policies from the bazel
+# compiler_policy and bazel_contract read flags and exceptions from the bazel
 # package; dependency_policy reads the dependency contract and
 # windows_llvm_sdk reads its admitted LLVM manifest.
 _POLICY_DATA = [
     "script/ao/windows-llvm-sdk.json",
     "//bazel:compiler_policy.bzl",
+    "//bazel:gcc_linux_policy.bzl",
     "//bazel:msvc_policy.bzl",
     "//:config/dependency-contract.json",
 ]

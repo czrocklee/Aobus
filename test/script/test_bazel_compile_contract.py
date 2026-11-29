@@ -128,6 +128,10 @@ class BazelAqueryContractTest(unittest.TestCase):
             (*flags, *extra, "test/audio/EngineTestSupport.cpp"),
         )
 
+    @staticmethod
+    def runtime_compile(action, source="app/runtime/library/LibraryCommands.cpp"):
+        return replace(action, label="//app/runtime:runtime", argv=(*action.argv[:-1], source))
+
     def test_cpp_standard_is_required_and_later_downgrades_are_rejected(self):
         for platform in ("linux", "macos", "windows"):
             windows = platform == "windows"
@@ -361,6 +365,59 @@ class BazelAqueryContractTest(unittest.TestCase):
         self.assertTrue(compile_contract_errors([gcc], "linux", "opt"))
         with self.assertRaises(ValueError):
             compile_contract_errors([gcc], "linux", "opt", gcc_version="sixteen")
+
+    def test_gcc_asio_demotion_rejects_compiles_outside_its_scope(self):
+        gcc = self.gcc_action()
+        for condition, action, overrides in (
+            (
+                "same basename outside source path",
+                self.runtime_compile(gcc, "other/app/runtime/library/LibraryCommands.cpp"),
+                {},
+            ),
+            ("newer GCC patch", self.runtime_compile(gcc), {"gcc_version": "16.2.1"}),
+            ("debug", self.runtime_compile(self.gcc_action("dbg")), {"mode": "dbg"}),
+            ("Clang", self.runtime_compile(self.action()), {}),
+            (
+                "Release IPO",
+                self.runtime_compile(self.gcc_action(extra=["-flto=auto", "-fno-fat-lto-objects"])),
+                {"profile": "release"},
+            ),
+        ):
+            with self.subTest(condition=condition):
+                options = {"mode": "opt", "gcc_version": "16.2.0"} | overrides
+                self.assertEqual(compile_contract_errors([action], "linux", **options), [])
+                demoted = replace(action, argv=(*action.argv, "-Wno-error=mismatched-new-delete"))
+                errors = compile_contract_errors([demoted], "linux", **options)
+                self.assertTrue(any("outside its declared scope" in error for error in errors), errors)
+
+    def test_gcc_asio_demotion_allows_non_ipo_opt_and_sampling(self):
+        for profile, flags in ((None, ()), ("sampling", ("-g", "-fno-omit-frame-pointer", "-fno-lto"))):
+            with self.subTest(profile=profile):
+                gcc = self.gcc_action(extra=[*flags, "-Wno-error=mismatched-new-delete"])
+                errors = compile_contract_errors(
+                    [self.runtime_compile(gcc)], "linux", "opt", gcc_version="16.2.0", profile=profile
+                )
+                self.assertEqual(errors, [])
+
+    def test_gcc_runtime_rejects_effective_silencing_not_just_demotion(self):
+        suppressed = "-Wno-mismatched-new-delete"
+        enabled = "-Wmismatched-new-delete"
+        runtime = self.runtime_compile(self.gcc_action())
+        # Bazel may spell a main-repository label with a canonical prefix.
+        runtime = replace(runtime, label="@@" + runtime.label)
+        for flags in ((suppressed,), (enabled, suppressed), (suppressed, "-Wno-error=mismatched-new-delete")):
+            with self.subTest(flags=flags):
+                action = replace(runtime, argv=(*runtime.argv, *flags))
+                errors = compile_contract_errors([action], "linux", "opt", gcc_version="16.2.0")
+                self.assertTrue(any("must not silence -Wmismatched-new-delete" in error for error in errors), errors)
+        for reenable in (enabled, "-Werror=mismatched-new-delete"):
+            with self.subTest(reenable=reenable):
+                action = replace(runtime, argv=(*runtime.argv, suppressed, reenable))
+                self.assertEqual(compile_contract_errors([action], "linux", "opt", gcc_version="16.2.0"), [])
+
+    def test_gcc_test_owner_can_silence_mismatched_new_delete(self):
+        test_compile = self.gcc_action(extra=["-Wno-mismatched-new-delete"])
+        self.assertEqual(compile_contract_errors([test_compile], "linux", "opt", gcc_version="16.2.0"), [])
 
     def test_external_system_search_paths_preserve_quotes_and_windows_spaces(self):
         for platform, includes in (

@@ -52,6 +52,17 @@ GCOV_SOURCE_MAP_ARG = "-fprofile-prefix-map=%s/%s=%s"
 GCC16_PFR_COPTS = ["-DBOOST_PFR_USE_CPP26=0"]
 GCC15_TEST_COPTS = ["-Wno-mismatched-new-delete"]
 
+# Without LTO, GCC 16.2.0 can inline only one side of Asio's matched frame
+# allocator (cf. GCC PR 103993). Keep the warning visible and recheck on upgrade.
+GCC_ASIO_FRAME_WARNING_VERSION = "16.2.0"
+GCC_ASIO_FRAME_WARNING = "mismatched-new-delete"
+GCC_ASIO_FRAME_WARNING_SOURCES = [
+    "app/runtime/library/LibraryCommands.cpp",
+    "app/runtime/library/LibraryCommandsTrackAuthoring.cpp",
+    "app/runtime/library/LibraryCommandsTrackLifecycle.cpp",
+    "app/runtime/library/LibraryJobs.cpp",
+]
+
 POLICY = struct(
     base_compile = BASE_COMPILE_ARGS,
     cpp_standard = CPP_STANDARD_ARGS,

@@ -7,7 +7,7 @@ load("@rules_cc//cc/toolchains:tool.bzl", "cc_tool")
 load("@rules_cc//cc/toolchains:tool_map.bzl", "cc_tool_map")
 load("@rules_cc//cc/toolchains:toolchain.bzl", "cc_toolchain")
 load(":clang_linux_policy.bzl", CLANG_POLICY = "POLICY")
-load(":gcc_linux_policy.bzl", "GCC16_PFR_COPTS", "GCC_RELEASE_LINK_WARNING_ARGS", "GCOV_SOURCE_MAP_ARG", "GCOV_SOURCE_ROOTS", GCC_POLICY = "POLICY")
+load(":gcc_linux_policy.bzl", "GCC16_PFR_COPTS", "GCC_ASIO_FRAME_WARNING", "GCC_ASIO_FRAME_WARNING_SOURCES", "GCC_ASIO_FRAME_WARNING_VERSION", "GCC_RELEASE_LINK_WARNING_ARGS", "GCOV_SOURCE_MAP_ARG", "GCOV_SOURCE_ROOTS", GCC_POLICY = "POLICY")
 
 def _hardening_environment(nix_cc_wrapper, optimized):
     # Fortify makes the Nix wrapper inject -O2 and requires optimized libc headers.
@@ -193,11 +193,29 @@ def linux_toolchain(
         requires_any_of = [":is_opt"],
     )
 
+    asio_frame_args = []
     if compiler == "gcc":
         cc_feature_constraint(
             name = "is_warned_opt",
             all_of = [":opt", ":aobus_warnings"],
         )
+        if compiler_version == GCC_ASIO_FRAME_WARNING_VERSION:
+            cc_feature_constraint(
+                name = "asio_frame_warning_mode",
+                all_of = [":opt", ":aobus_warnings"],
+                none_of = [":aobus_release_ipo"],
+            )
+            for source in GCC_ASIO_FRAME_WARNING_SOURCES:
+                name = "asio_frame_warning/" + source
+                cc_args(
+                    name = name,
+                    actions = ["@rules_cc//cc/toolchains/actions:cpp_compile"],
+                    args = ["-Wno-error=" + GCC_ASIO_FRAME_WARNING],
+                    requires_any_of = [":asio_frame_warning_mode"],
+                    requires_equal = "@rules_cc//cc/toolchains/variables:source_file",
+                    requires_equal_value = source,
+                )
+                asio_frame_args.append(":" + name)
         cc_args(
             name = "release_ipo_warnings",
             actions = ["@rules_cc//cc/toolchains/actions:link_actions"],
@@ -406,7 +424,7 @@ def linux_toolchain(
             ":dbg_hardening",
             ":opt_hardening",
             ":fastbuild_hardening",
-        ],
+        ] + asio_frame_args,
         # Leave SONAME unforced, as in the standard Linux toolchain: Bazel's solib
         # alias selected at link time supplies the runtime dependency name.
         compiler = compiler,

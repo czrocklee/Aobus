@@ -2904,7 +2904,7 @@ namespace ao::tui::test
     };
     auto const rendered = renderTable();
     auto const optLabel = findTextCells(rendered.screen, "年");
-    auto const optRule = findTextCells(rendered.screen, "│");
+    auto const optRule = findTextCells(rendered.screen, "|");
     REQUIRE(optLabel);
     REQUIRE(optRule);
     REQUIRE_FALSE(hit.trackColumnResizeHandles.empty());

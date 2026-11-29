@@ -21,6 +21,8 @@ from typing import Any
 from ao.core.paths import PROJECT_ROOT
 
 UNIX_WARNING_POLICY = PROJECT_ROOT / "bazel/compiler_policy.bzl"
+GCC_LINUX_POLICY = PROJECT_ROOT / "bazel/gcc_linux_policy.bzl"
+_GCC_VERSION_PATTERN = re.compile(r"[0-9]+(?:\.[0-9]+)*")
 
 
 def _policy_literals(text: str) -> dict[str, ast.expr]:
@@ -33,6 +35,13 @@ def _policy_literals(text: str) -> dict[str, ast.expr]:
                 raise ValueError("shared policy literal must be assigned once: " + name)
             literals[name] = node.value
     return literals
+
+
+def _policy_string(literals: Mapping[str, ast.expr], name: str) -> str:
+    value = literals.get(name)
+    if not isinstance(value, ast.Constant) or not isinstance(value.value, str) or not value.value:
+        raise ValueError("shared policy requires one " + name + " string literal")
+    return value.value
 
 
 def _policy_strings(text: str, name: str) -> tuple[str, ...]:
@@ -68,6 +77,21 @@ def unix_warnings() -> frozenset[str]:
     return parse_unix_warnings(UNIX_WARNING_POLICY.read_text(encoding="utf-8"))
 
 
+@cache
+def _gcc_asio_warning_scope() -> tuple[str, str, frozenset[str]]:
+    """Read the authored version, warning name and exact source allowlist."""
+    text = GCC_LINUX_POLICY.read_text(encoding="utf-8")
+    literals = _policy_literals(text)
+    version = _policy_string(literals, "GCC_ASIO_FRAME_WARNING_VERSION")
+    if not _GCC_VERSION_PATTERN.fullmatch(version):
+        raise ValueError("GCC_ASIO_FRAME_WARNING_VERSION must be numeric: " + version)
+    return (
+        version,
+        _policy_string(literals, "GCC_ASIO_FRAME_WARNING"),
+        frozenset(_policy_strings(text, "GCC_ASIO_FRAME_WARNING_SOURCES")),
+    )
+
+
 @dataclass(frozen=True)
 class CoverageVocabulary:
     """The shared gcov/coverage flag words of the analysis predicates and oracle."""
@@ -91,17 +115,10 @@ def coverage_vocabulary() -> CoverageVocabulary:
     sanitizer ``-fsanitize`` predicate stays Starlark-only by design.
     """
     text = UNIX_WARNING_POLICY.read_text(encoding="utf-8")
-
-    def single(name: str) -> str:
-        value = _policy_literals(text).get(name)
-        if not isinstance(value, ast.Constant) or not isinstance(value.value, str) or not value.value:
-            raise ValueError("shared policy requires one " + name + " string literal")
-        return value.value
-
     return CoverageVocabulary(
         counter_flags=frozenset(_policy_strings(text, "GCOV_COUNTER_FLAGS")),
         driver_flags=frozenset(_policy_strings(text, "GCOV_DRIVER_FLAGS")),
-        atomic_update_flag=single("GCOV_ATOMIC_UPDATE_FLAG"),
+        atomic_update_flag=_policy_string(_policy_literals(text), "GCOV_ATOMIC_UPDATE_FLAG"),
         option_prefixes=_policy_strings(text, "COVERAGE_OPTION_PREFIXES"),
         unsafe_counter_prefixes=_policy_strings(text, "UNSAFE_GCOV_COUNTER_PREFIXES"),
         unsafe_counter_flags=frozenset(_policy_strings(text, "UNSAFE_GCOV_COUNTER_FLAGS")),
@@ -497,7 +514,7 @@ def compile_contract_errors(
     """
     if platform not in {"linux", "macos", "windows"} or mode not in {"dbg", "opt", "fastbuild"}:
         raise ValueError("unsupported compile-contract platform or mode")
-    if gcc_version is not None and not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", gcc_version):
+    if gcc_version is not None and not _GCC_VERSION_PATTERN.fullmatch(gcc_version):
         raise ValueError("unsupported GCC version fact: " + gcc_version)
     if profile not in {None, "release", "sampling"}:
         raise ValueError("unsupported compile-contract profile")
@@ -515,6 +532,11 @@ def compile_contract_errors(
     if windows:
         known_winui_roots = _winui_projection_roots(pair for action in first_party for pair in action.winui_projections)
     errors = [] if first_party else ["no first-party CppCompile actions matched"]
+    asio_version, asio_warning, asio_sources = _gcc_asio_warning_scope()
+    asio_demotion = f"-Wno-error={asio_warning}"
+    asio_suppression = f"-Wno-{asio_warning}"
+    # GCC's per-warning -Werror= also enables the warning; -Wno-error= does not.
+    asio_warning_switches = {f"-W{asio_warning}", f"-Werror={asio_warning}", asio_suppression}
     spa_count = 0
     for action in first_party:
         argv = action.argv
@@ -706,6 +728,24 @@ def compile_contract_errors(
                 if _last(argv, matches_spa_flag) != required:
                     problems.append("declared SPA consumer requires effective " + required)
         source = next((arg for arg in argv if arg.endswith((".cpp", ".cc", ".cxx"))), "<unknown source>")
+        # The GCC test-warning feature may silence this diagnostic on test owners, not runtime.
+        if (
+            platform == "linux"
+            and family == "gcc"
+            and action.label.lstrip("@") == "//app/runtime:runtime"
+            and _last(argv, lambda flag: flag in asio_warning_switches) == asio_suppression
+        ):
+            problems.append(f"GCC runtime compilation must not silence -W{asio_warning}")
+        # A successful compile does not prove the workaround stayed scoped.
+        if asio_demotion in argv and (
+            platform != "linux"
+            or family != "gcc"
+            or gcc_version != asio_version
+            or effective_mode != "opt"
+            or _effective_lto(argv) not in {None, "-fno-lto"}
+            or source not in asio_sources
+        ):
+            problems.append("GCC Asio frame warning demotion is outside its declared scope")
         # Native-profile policy: the target configuration carries the governed
         # IPO/sampling switches; Debug and execution configurations never do.
         if action.is_tool:
