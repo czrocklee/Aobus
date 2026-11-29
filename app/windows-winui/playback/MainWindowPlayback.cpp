@@ -4,9 +4,8 @@
 #include "playback/MainWindowPlayback.h"
 
 #include "platform/SmtcBridge.h"
-#include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
-#include <ao/uimodel/playback/transport/TransportViewModel.h>
 
 #include <winrt/Microsoft.UI.Dispatching.h>
 
@@ -20,15 +19,9 @@ namespace ao::winui
     unbind();
   }
 
-  void MainWindowPlayback::bindTransport(rt::PlaybackService& playback,
-                                         uimodel::PlaybackActions& actions,
-                                         i18n::MessageCatalog const& textCatalog)
+  void MainWindowPlayback::bindCommands(uimodel::PlaybackActions& actions) noexcept
   {
-    // A menu command has no button of its own. Keep its view model independent of the live shell generation.
-    _playPausePtr = std::make_unique<uimodel::TransportViewModel>(
-      playback, actions, textCatalog, uimodel::PlaybackCommand::PlayPause, false, [](auto const&) {});
-    _stopPtr = std::make_unique<uimodel::TransportViewModel>(
-      playback, actions, textCatalog, uimodel::PlaybackCommand::Stop, false, [](auto const&) {});
+    _actions = &actions;
   }
 
   void MainWindowPlayback::bindSystemMediaControls(HWND window,
@@ -48,23 +41,22 @@ namespace ao::winui
   void MainWindowPlayback::unbind() noexcept
   {
     _smtcPtr.reset();
-    _playPausePtr.reset();
-    _stopPtr.reset();
+    _actions = nullptr;
   }
 
   void MainWindowPlayback::playPause()
   {
-    if (_playPausePtr)
+    if (_actions != nullptr)
     {
-      _playPausePtr->handleClick();
+      _actions->tryExecute(uimodel::PlaybackCommand::PlayPause);
     }
   }
 
   void MainWindowPlayback::stop()
   {
-    if (_stopPtr)
+    if (_actions != nullptr)
     {
-      _stopPtr->handleClick();
+      _actions->tryExecute(uimodel::PlaybackCommand::Stop);
     }
   }
 } // namespace ao::winui

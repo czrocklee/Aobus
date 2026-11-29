@@ -1731,6 +1731,7 @@ cc_test(
             "winui/FrameResourceTest.cpp",
             "winui/StringResourceTest.cpp",
             "winui/WinUiErrorBoundaryTest.cpp",
+            "winui/playback/MainWindowPlaybackTest.cpp",
         ],
     ) + select({
         "@platforms//os:windows": [
@@ -1738,12 +1739,16 @@ cc_test(
             "winui/FrameResourceTest.cpp",
             "winui/StringResourceTest.cpp",
             "winui/WinUiErrorBoundaryTest.cpp",
+            "winui/playback/MainWindowPlaybackTest.cpp",
         ],
         "//conditions:default": [],
     }),
     copts = AUDIO_TEST_COPTS,
     data = ["//app/windows-winui:model_test_inputs"] + select({
-        "@platforms//os:windows": [":winui_test_inputs"],
+        "@platforms//os:windows": [
+            ":winui_test_inputs",
+            "//test/data/audio:audio_fixtures",
+        ],
         "//conditions:default": [],
     }),
     local_defines = ["'AOBUS_BAZEL_TEST_INPUTS=\"test/winui_test_inputs.txt\"'"],
@@ -1760,8 +1765,12 @@ cc_test(
         "@aobus_test_deps//:fakeit",
     ] + select({
         "@platforms//os:windows": [
+            ":async_test_support",
+            "//app/runtime",
+            "//app/uimodel",
             "//app/windows:windows_platform",
             "//app/windows-winui:error_boundary",
+            "//app/windows-winui:main_window_playback",
         ],
         "//conditions:default": [],
     }),
