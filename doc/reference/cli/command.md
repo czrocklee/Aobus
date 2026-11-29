@@ -208,10 +208,14 @@ For `lib fingerprint --verify`, `uri` is normalized and `status` is the comparis
 `stored` is omitted for `pending`. Both identity objects contain `payloadLength` in bytes and `signature` as 32 lowercase hexadecimal digits in canonical byte order.
 `confirmation` is emitted only in a preview that can adopt an identity. `updated` is `true` only after a confirmed write.
 
+For `list add` and `list remove`, `tag` preserves the tag name as decoded from the List's local filter, without NFC normalization, in both dry-run and committed output.
+The per-track `changes[].addedTags` and `changes[].removedTags` use the NFC-normalized tag identity instead.
+Neither command rewrites the stored filter.
+
 For `list delete --descendants`, `deletedLists` is a root-first sequence of `{listId, name, forgottenPositionCount, tagImpact?}` entries.
 `forgottenPositionCount` has the same meaning as in ordinary deletion.
 Only the root entry can have `tagImpact`, when its local filter is one positive writable-tag predicate.
-The impact contains `tag`, the library-wide `taggedTrackCount`, `removedFromTrackCount`, and `otherListReferences[{listId,name}]` for surviving Lists that reference the tag.
+The impact contains `tag` in NFC, the library-wide `taggedTrackCount`, `removedFromTrackCount`, and `otherListReferences[{listId,name}]` for surviving Lists that reference the tag.
 CLI deletion preserves track tags, so `removedFromTrackCount` is `0`.
 An absent impact is omitted, not `null`.
 Preview and commit expose the same entry shape.

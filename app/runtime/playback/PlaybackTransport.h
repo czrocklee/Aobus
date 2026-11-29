@@ -235,6 +235,8 @@ namespace ao::rt
                                         ListId sourceListId,
                                         compat::MoveOnlyFunction<bool()> acceptance,
                                         compat::MoveOnlyFunction<void(Result<PreparedNextToken>)> completion);
+    // Runs inline immediately before each synchronous Player staging attempt.
+    async::Subscription onSynchronousStartStaging(compat::MoveOnlyFunction<void()> handler);
     void cancelSuccessionStartPreparation();
     void cancelSuccessionLookaheadPreparation();
     PlaybackTransportSessionState playbackTransportSessionState();

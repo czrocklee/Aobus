@@ -47,10 +47,14 @@ namespace ao::uimodel
 
     ~TrackFilterViewModel() = default;
 
+    /// Identifies the focus to which the displayed text belongs, even when a focus notice is pending.
+    std::uint64_t observedFocusGeneration() const noexcept { return _focusGeneration; }
+
     /// Retain an unsubmitted edit without replacing the installed filter.
     void editFilter(std::string const& rawText);
     /// Submit the pending draft only if its view has held focus continuously.
     void commitDraft();
+    /// Submit immediately unless the displayed focus has been superseded.
     void updateFilter(std::string const& rawText);
 
   private:

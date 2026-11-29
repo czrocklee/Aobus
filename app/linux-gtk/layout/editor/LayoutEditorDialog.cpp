@@ -47,6 +47,7 @@
 #include <gtkmm/treeview.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
+#include <sigc++/adaptors/track_obj.h>
 #include <sigc++/functors/mem_fun.h>
 #include <sigc++/scoped_connection.h>
 
@@ -62,6 +63,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -224,12 +226,20 @@ namespace ao::gtk::layout::editor
     // must not depend on declaration order (gtk-lifetime.md).
     _selectionChangedConn.disconnect();
     _previewDebounceConn.disconnect();
+    _positionPreviewConn.disconnect();
     _actionRegistration.reset();
     remove_action_group("editor");
     _actionGroupPtr.reset();
     headerBar().remove(_comboPresets);
     headerBar().remove(_comboThemePresets);
     headerBar().remove(_btnReset);
+  }
+
+  void LayoutEditorDialog::on_hide()
+  {
+    _previewDebounceConn.disconnect();
+    _positionPreviewConn.disconnect();
+    AppDialog::on_hide();
   }
 
   void LayoutEditorDialog::buildUi()
@@ -580,7 +590,7 @@ namespace ao::gtk::layout::editor
         }
       }
 
-      notifyPreview();
+      schedulePositionPreview();
     }
   }
 
@@ -843,11 +853,8 @@ namespace ao::gtk::layout::editor
       return;
     }
 
-    if (_previewDebounceConn)
-    {
-      _previewDebounceConn.disconnect();
-    }
-
+    _positionPreviewConn.disconnect();
+    _previewDebounceConn.disconnect();
     stashCurrentDocument();
 
     if (auto const it = _session.find(id.raw()); it != _session.end())
@@ -960,7 +967,27 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::notifyPreview()
   {
+    _positionPreviewConn.disconnect();
     _signalApplyPreview.emit(_document);
+  }
+
+  void LayoutEditorDialog::schedulePositionPreview()
+  {
+    if (!get_visible() || _positionPreviewConn)
+    {
+      return;
+    }
+
+    // Publishing can retire the canvas that reported the position. Let it finish dispatching first.
+    _positionPreviewConn = Glib::signal_idle().connect(sigc::track_object(
+      [this]
+      {
+        // This one-shot removes itself. Release its handle before notifying listeners.
+        std::ignore = _positionPreviewConn.release();
+        notifyPreview();
+        return false;
+      },
+      *this));
   }
 
   void LayoutEditorDialog::applyPropertyChange(LayoutNode* node,
@@ -983,11 +1010,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::scheduleDebouncedPreview()
   {
-    if (_previewDebounceConn)
-    {
-      _previewDebounceConn.disconnect();
-    }
-
+    _previewDebounceConn.disconnect();
     _previewDebounceConn = _previewScheduler(
       [this] -> bool
       {
@@ -1242,10 +1265,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::updatePropertiesPanel(LayoutNode* node)
   {
-    if (_previewDebounceConn)
-    {
-      _previewDebounceConn.disconnect();
-    }
+    _previewDebounceConn.disconnect();
 
     while (auto* child = _propertiesBox.get_first_child())
     {

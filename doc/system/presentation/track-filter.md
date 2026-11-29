@@ -104,11 +104,11 @@ The runtime owns aggregate vocabulary storage and invalidation; the selected fie
 `TrackFilterViewModel` retains active `ViewId`, raw entry text, resolved expression, and optional filter error.
 No focused view disables the control and clears its state.
 
-Updating raw text resolves it immediately and calls synchronous `ViewService::setFilter()` with either an empty expression or the resolved expression.
+Submitting raw text checks whether the view last observed by the model has held workspace focus continuously. If not, the model ignores the submission without rendering or writing to either view. Otherwise, with a focused view, it resolves the text immediately and calls synchronous `ViewService::setFilter()` with either an empty expression or the resolved expression.
 On success the model reads the installed expression error from `TrackListViewState`; a command failure becomes the displayed error without replacing the preceding runtime resources.
 The model renders once for the completed call.
 Multiple surfaces may target the same view. They reconcile committed expressions and errors through projection replacement observations, reading the current view state rather than replaying stale notices.
-GTK and WinUI record an unsubmitted draft before starting the debounce timer. The timer submits it only if the view has held workspace focus continuously. Leaving and returning to the same view invalidates the old draft even before either notification arrives; closing a different view or changing presets does not. The timer never resubmits a newly focused view's displayed text.
+GTK and WinUI record an unsubmitted draft before starting the debounce timer. Leaving and returning to the same view invalidates the old input even before either notification arrives; closing a different view or changing presets does not. The timer submits only a pending draft, never the restored text of a newly focused view.
 External commits preserve a pending draft, and Create List stays disabled until submission succeeds. A focus change discards the preceding view's draft.
 A surface without a draft adopts an external committed expression as entry text; its own successful submission retains the raw Quick-mode spelling.
 
@@ -164,6 +164,7 @@ TUI routes the live `/` input and explicit `:filter` arguments through the same 
 Its live input debounces edits, accepts a highlighted candidate on Return, and keeps the literal edited text when Escape is used instead; exact timing, keys, and the intentional distinction from Command Palette submission belong to the [TUI interaction specification](../frontend/tui.md).
 If that runtime call returns Error, TUI retains its draft, active source and view, rows, sections, and selection, and presents the Error through the shared notification surface.
 WinUI projects the shared completion items into its native suggestion list without letting arrow-key navigation rewrite the literal draft.
+Restoring a view's committed expression does not start a new edit, even if the native control later reports the displayed text as user input. Restoring the predicate `true` keeps all rows in the base source; submitting `true` as new input searches for that word.
 Tab accepts the highlighted candidate and keeps focus in the filter.
 Return submits the current text immediately, first applying a chosen suggestion if present. Accepting a field, alias, non-postfix operator, or logical operator instead keeps focus without submission because another expression token is still required.
 Escape closes the native suggestion list while retaining the literal draft.
@@ -186,11 +187,12 @@ Frontend-specific debounce timing, focus styling, popover rendering, and command
 
 - [`TrackFilterResolutionTest.cpp`](../../../test/uimodel/library/track/TrackFilterResolutionTest.cpp) protects classification, exact mixed-quote preservation, serialized syntax, and explicit caseless expansion.
 - [`TrackFilterCompleterTest.cpp`](../../../test/uimodel/library/track/TrackFilterCompleterTest.cpp) protects the live field set, ranking, limits, replacement, escaping, and Quick/expression boundary.
-- [`TrackFilterViewModelTest.cpp`](../../../test/uimodel/library/track/TrackFilterViewModelTest.cpp) protects state, end-to-end caseless Quick-filter membership, synchronous failure handling, single-render policy, and rejection of draft commits with no draft or after focus moves.
+- [`TrackFilterViewModelTest.cpp`](../../../test/uimodel/library/track/TrackFilterViewModelTest.cpp) protects state, end-to-end caseless Quick-filter membership, synchronous failure handling, single-render policy, and rejection of stale timer and explicit submissions before focus notifications arrive.
 - [`ViewServiceListFilterTest.cpp`](../../../test/runtime/ViewServiceListFilterTest.cpp) protects runtime replacement, transient expression errors, contextual stored-parent errors with empty projections, and List order membership that is refused until the stored parent is repaired and then ignores the quick filter.
 - Source tests under [`test/runtime/source/`](../../../test/runtime/source) protect source membership and dependency propagation.
 - GTK Quick Filter tests plus TUI event-controller and library-controller tests protect completion acceptance, debounce/cancellation, error presentation, and frontend adaptation.
 - [`QuickFilterCompletionAdapterTest.cpp`](../../../test/winui/track/QuickFilterCompletionAdapterTest.cpp) runs on every host and protects WinUI caret/range conversion plus semantic completion-row projection without naming WinRT types.
+- The [WinUI desktop probe](../../../test/winui/probe/WinUiAutomationProbe.cpp) checks that restoring a view after a native edit preserves its committed predicate and that a subsequent edit still filters the rows.
 
 ## Related documents
 

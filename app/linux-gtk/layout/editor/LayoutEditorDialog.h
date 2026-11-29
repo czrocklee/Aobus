@@ -92,6 +92,9 @@ namespace ao::gtk::layout::editor
 
     void updateNodePosition(std::string_view nodeId, std::int32_t xPosition, std::int32_t yPosition);
 
+  protected:
+    void on_hide() override;
+
   private:
     // Tree Model columns
     struct ModelColumns : Gtk::TreeModel::ColumnRecord
@@ -122,6 +125,7 @@ namespace ao::gtk::layout::editor
                              uimodel::LayoutValue const& value,
                              bool isLayoutProp);
     void notifyPreview();
+    void schedulePositionPreview();
     void scheduleDebouncedPreview();
 
     Gtk::Widget* renderIdSection(uimodel::LayoutNode* node);
@@ -215,6 +219,7 @@ namespace ao::gtk::layout::editor
     std::map<std::string, SessionEntry, std::less<>> _session;
     std::string _currentPresetId;
     sigc::scoped_connection _previewDebounceConn;
+    sigc::scoped_connection _positionPreviewConn;
 
     sigc::signal<void(uimodel::LayoutDocument const&)> _signalApplyPreview;
     sigc::signal<void(std::string_view)> _signalThemePreview;

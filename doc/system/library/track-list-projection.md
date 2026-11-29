@@ -92,7 +92,8 @@ Storage failures are not translated into source invalidation; an exception escap
 the owning source-signal boundary.
 Internal delta and mirror violations require fail-fast contracts rather than a recovery reset.
 
-Projection delivery is synchronous on the callback side.
+Projection delivery is synchronous on the callback side. While a regular batch or reset is being broadcast, defer operations that change the same projection, such as sorting its view. Otherwise later observers can receive ranges for rows the operation has already replaced.
+A live projection connects the new observer before sending it an initial reset. Outside a broadcast, a source edit during that private reset can deliver a nested batch. An already-invalidated projection reports invalidation instead and does not connect the observer.
 A lease pins the source identity until the projection releases it, and the projection subscription releases before its source owner.
 An observer of `ProjectionSourceInvalidated` may release the last projection owner inside that callback. Destruction stops delivery to remaining observers; this permission is specific to terminal delivery.
 

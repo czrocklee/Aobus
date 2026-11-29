@@ -269,6 +269,109 @@ namespace ao::gtk::test
     CHECK(controller.editorDialog() != nullptr);
   }
 
+  TEST_CASE("ShellLayoutController - editor position previews publish once or retire at editor transitions")
+  {
+    auto fixture = ShellLayoutControllerFixture{};
+    auto& controller = fixture.controller;
+    constexpr auto kChildId = std::string_view{"positioned-child"};
+    using Position = std::pair<std::int64_t, std::int64_t>;
+    auto layout = LayoutDocument{};
+    layout.root.type = "absoluteCanvas";
+    layout.root.children.push_back(
+      LayoutNode{.id = std::string{kChildId},
+                 .type = "spacer",
+                 .layout = {{"x", LayoutValue{std::int64_t{12}}}, {"y", LayoutValue{std::int64_t{20}}}}});
+    REQUIRE(fixture.storePtr->save(layout, "classic"));
+    layout.root.children.front().layout["x"] = LayoutValue{std::int64_t{30}};
+    REQUIRE(fixture.storePtr->save(layout, "modern"));
+
+    controller.attachToWindow();
+    controller.loadLayout();
+    REQUIRE(tryPumpGtkEventsUntil([&] { return findNodeById(controller.activeLayout().root, kChildId) != nullptr; }));
+    controller.openEditor(*fixture.configStorePtr);
+    drainGtkEvents();
+    auto* const dialog = controller.editorDialog();
+    REQUIRE(dialog != nullptr);
+
+    auto const positionOf = [&](LayoutDocument const& document) -> Position
+    {
+      auto const* const node = findNodeById(document.root, kChildId);
+      REQUIRE(node != nullptr);
+      return {node->layoutOr<std::int64_t>("x", -1), node->layoutOr<std::int64_t>("y", -1)};
+    };
+    auto const generation = [&] { return controller.layoutSession().generation(); };
+    auto const initialGeneration = generation();
+    auto previews = std::vector<Position>{};
+    auto const previewConnection = sigc::scoped_connection{
+      dialog->signalApplyPreview().connect([&](LayoutDocument const& doc) { previews.push_back(positionOf(doc)); })};
+
+    REQUIRE(positionOf(dialog->document()) == Position{12, 20});
+    // This is an ordinary editor API call, outside any widget input callback.
+    dialog->updateNodePosition(kChildId, 48, 64);
+    CHECK(positionOf(dialog->document()) == Position{48, 64});
+    CHECK(generation() == initialGeneration);
+    CHECK(previews.empty());
+
+    SECTION("idle publishes the latest position once")
+    {
+      dialog->updateNodePosition(kChildId, 56, 72);
+      CHECK(positionOf(dialog->document()) == Position{56, 72});
+      CHECK(generation() == initialGeneration);
+      drainGtkEvents();
+      CHECK(previews == std::vector<Position>{{56, 72}});
+      CHECK(generation() == initialGeneration + 1);
+    }
+
+    SECTION("Apply supersedes the pending preview")
+    {
+      dialog->response(Gtk::ResponseType::APPLY);
+      CHECK(generation() == initialGeneration + 1);
+      drainGtkEvents();
+      CHECK(previews == std::vector<Position>{{48, 64}});
+      CHECK(generation() == initialGeneration + 1);
+    }
+
+    SECTION("switching presets publishes only the newly selected draft")
+    {
+      auto const classicPresetLabel =
+        i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::GtkLayoutClassicPreset);
+      auto const combos = collectAll<Gtk::ComboBoxText>(*dialog);
+      auto const preset = std::ranges::find_if(
+        combos, [&](Gtk::ComboBoxText* combo) { return combo->get_active_text().raw() == classicPresetLabel; });
+      REQUIRE(preset != combos.end());
+      (*preset)->set_active_id("modern");
+      CHECK(dialog->selectedPresetId() == "modern");
+      CHECK(generation() == initialGeneration + 1);
+      drainGtkEvents();
+      CHECK(previews == std::vector<Position>{{30, 20}});
+      CHECK(generation() == initialGeneration + 1);
+    }
+
+    SECTION("closing restores the active layout without publishing the queued draft")
+    {
+      dialog->close();
+      drainGtkEvents();
+      CHECK(controller.editorDialog() == nullptr);
+      CHECK_FALSE(controller.layoutSession().isEditMode());
+      CHECK(generation() == initialGeneration + 1);
+      CHECK(previews.empty());
+      CHECK(positionOf(controller.activeLayout()) == Position{12, 20});
+    }
+
+    SECTION("Save persists the coordinates before the preview runs")
+    {
+      dialog->response(Gtk::ResponseType::OK);
+      drainGtkEvents();
+      CHECK(controller.editorDialog() == nullptr);
+      CHECK(generation() == initialGeneration + 1);
+      CHECK(previews.empty());
+      auto const loadedRes = fixture.storePtr->load("classic");
+      REQUIRE(loadedRes);
+      REQUIRE(*loadedRes);
+      CHECK(positionOf(**loadedRes) == Position{48, 64});
+    }
+  }
+
   TEST_CASE("ShellLayoutController - editor retirement preserves a replacement beyond the old hide callback")
   {
     auto fixture = ShellLayoutControllerFixture{};

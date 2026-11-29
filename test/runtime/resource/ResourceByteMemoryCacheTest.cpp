@@ -617,6 +617,7 @@ namespace ao::rt::test
           return returnBytesAsync(expected);
         }
 
+        // Deliberately violate the ReadBytes stop-token contract to observe cancellation with live waiters.
         readStarted.set(true);
 
         if (cancelOnInvocation)

@@ -84,6 +84,7 @@ namespace ao::rt
     WorkspaceService& operator=(WorkspaceService&&) = delete;
 
     WorkspaceSnapshot snapshot() const;
+    std::uint64_t focusGeneration() const;
 
     Result<> focusView(ViewId viewId);
     Result<ViewId> navigate(NavigationRequest const& request);

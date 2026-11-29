@@ -25,7 +25,9 @@
 #include <ao/rt/source/TrackSourceCache.h>
 #include <ao/uimodel/library/track/TrackFilterView.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 namespace ao::uimodel::test
 {
@@ -146,7 +148,7 @@ namespace ao::uimodel::test
     CHECK(fixture.renderLog.empty());
   }
 
-  TEST_CASE("TrackFilterViewModel - a pending draft cannot commit after focus moves but before notification")
+  TEST_CASE("TrackFilterViewModel - submissions cannot write after focus moves but before notification")
   {
     auto fixture = TrackFilterFixture<QueuedExecutor>{};
     auto& log = fixture.renderLog;
@@ -164,32 +166,40 @@ namespace ao::uimodel::test
     REQUIRE(workspace.focusView(second));
     REQUIRE(workspace.snapshot().activeViewId == second);
 
-    SECTION("focus stays on the second view")
-    {
-      fixture.viewModel.commitDraft();
-      CHECK(log.empty());
-      CHECK(fixture.viewService.trackListState(first).filterExpression.empty());
-      CHECK(fixture.viewService.trackListState(second).filterExpression == "true");
-      fixture.executor.drain();
-      REQUIRE(log.states.size() == 1);
-      CHECK(log.last().entryText == "true");
-    }
+    auto const returnsToFirst = GENERATE(false, true);
+    CAPTURE(returnsToFirst);
 
-    SECTION("focus returns before either notice is delivered")
+    if (returnsToFirst)
     {
       REQUIRE(workspace.focusView(first));
-      REQUIRE(log.empty());
-      fixture.viewModel.commitDraft();
-      CHECK(log.empty());
-      fixture.executor.drain();
-      CHECK(fixture.viewService.trackListState(first).filterExpression.empty());
-      CHECK(fixture.viewService.trackListState(second).filterExpression == "true");
-      CHECK(log.last().entryText.empty());
-
-      fixture.viewModel.editFilter("$year = 2021");
-      fixture.viewModel.commitDraft();
-      CHECK(fixture.viewService.trackListState(first).filterExpression == "$year = 2021");
     }
+
+    SECTION("debounce submits the draft")
+    {
+      fixture.viewModel.commitDraft();
+    }
+
+    SECTION("explicit submit uses the displayed text")
+    {
+      fixture.viewModel.updateFilter("$year = 2020");
+    }
+
+    CHECK(log.empty());
+    CHECK(fixture.viewService.trackListState(first).filterExpression.empty());
+    CHECK(fixture.viewService.trackListState(second).filterExpression == "true");
+    fixture.executor.drain();
+    REQUIRE_FALSE(log.empty());
+
+    if (!returnsToFirst)
+    {
+      CHECK(log.states.size() == 1);
+    }
+
+    CHECK(log.last().entryText == (returnsToFirst ? "" : "true"));
+
+    fixture.viewModel.editFilter("$year = 2021");
+    fixture.viewModel.commitDraft();
+    CHECK(fixture.viewService.trackListState(returnsToFirst ? first : second).filterExpression == "$year = 2021");
   }
 
   TEST_CASE("TrackFilterViewModel - a new control keeps its draft across older notices and an unrelated close")
