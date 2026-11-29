@@ -6,6 +6,7 @@ import selectors
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO, TextIO
 
@@ -35,6 +36,7 @@ def run(
     append: bool = False,
     stdout: BinaryIO | None = None,
     console: TextIO | None = None,
+    observe: Callable[[str, int], None] | None = None,
 ) -> int:
     """Run a command with an exact environment when one is supplied.
 
@@ -53,6 +55,11 @@ def run(
     for the tool's natural completion; joining its builders remains tool-owned.
     POSIX status checks avoid Popen's interrupt-sensitive wait lock. A reaped
     child whose exit status was lost is an error, never a successful exit.
+
+    ``observe`` is a best-effort callback for normal execution milestones:
+    ``client-start``, ``pipe-eof`` and ``pipe-grace-expired`` carry the child's
+    PID; ``client-exit`` carries its exit code once known, possibly before EOF.
+    Exceptional cleanup emits no events.
     """
     separate = stdout is not None
     pipe_name = "stderr" if separate else "stdout"
@@ -61,6 +68,14 @@ def run(
     selector = selectors.DefaultSelector() if os.name != "nt" else None
     display = sys.stderr if console is None else console
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+
+    def notify(event: str, value: int) -> None:
+        if observe is not None:
+            try:
+                observe(event, value)
+            except Exception:
+                # Diagnostics must not interfere with process ownership.
+                pass
 
     def emit_raw(chunk: bytes, *, final: bool = False) -> None:
         if sink is not None and chunk:
@@ -108,7 +123,7 @@ def run(
             time.sleep(0.1)
         return status
 
-    def drain(child: subprocess.Popen[bytes], *, discard: bool = False) -> None:
+    def drain(child: subprocess.Popen[bytes], *, discard: bool = False) -> bool:
         pipe = getattr(child, pipe_name)
         assert pipe is not None
         pending = b""
@@ -117,6 +132,8 @@ def run(
         while True:
             chunk = pipe.read(65536)
             if chunk == b"":
+                if not discard:
+                    notify("pipe-eof", child.pid)
                 break
             if chunk:
                 idle_delay = 0.01
@@ -128,10 +145,14 @@ def run(
                         pending = lines.pop()
                         for line in lines:
                             emit(line + b"\n")
-            if poll(child) is not None:
+            if (status := poll(child)) is not None:
                 if drain_deadline is None:
                     drain_deadline = time.monotonic() + 5
+                    if not discard:
+                        notify("client-exit", status)
                 if time.monotonic() >= drain_deadline:
+                    if not discard:
+                        notify("pipe-grace-expired", child.pid)
                     break
             if chunk is None:
                 if selector is not None and not discard:
@@ -146,6 +167,7 @@ def run(
             emit_raw(b"", final=True)
         elif pending:
             emit(pending)
+        return drain_deadline is not None
 
     def settle(child: subprocess.Popen[bytes]) -> None:
         # Popen.__exit__ only briefly waits after KeyboardInterrupt. Own the
@@ -190,13 +212,17 @@ def run(
             stderr=subprocess.PIPE if separate else subprocess.STDOUT,
             bufsize=0,
         )
+        notify("client-start", child.pid)
         pipe = getattr(child, pipe_name)
         assert pipe is not None
         os.set_blocking(pipe.fileno(), False)
         if selector is not None:
             selector.register(pipe, selectors.EVENT_READ)
-        drain(child)
-        return wait(child)
+        exited_in_drain = drain(child)
+        status = wait(child)
+        if not exited_in_drain:
+            notify("client-exit", status)
+        return status
     finally:
         unwinding = sys.exception() is not None
         if child is not None and child.returncode is None:

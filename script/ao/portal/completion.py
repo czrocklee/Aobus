@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import tempfile
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -23,6 +24,7 @@ from ao.portal import (
     lint_scope,
 )
 from ao.portal.source_scope import SourceScope
+from ao.portal.windows_completion_watch import CompletionWatch
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -323,26 +325,38 @@ def _test_graph(request: Request, tree: Path, config: str, selection: _CheckSele
         options.append("--nocache_test_results")
     print(f"Bazel test graph ({config}); evidence: {attempt}", flush=True)
     log = attempt / "test.log"
+    windows = native.native_platform() == "windows"
+    diagnose = windows and os.environ.get("AOBUS_WINDOWS_COMPLETION_DIAGNOSTICS") == "1"
     try:
-        status = bazel_workspace.execute(
-            executable,
-            tree,
-            prepared,
-            "test",
-            config,
-            list(selection.targets),
-            jobs=request.jobs,
-            remote_cache=request.remote_cache,
-            isolate_rc=True,
-            options=options,
-            log=log,
-        )
-        bep = attempt / "tests.bep.json"
-        if native.native_platform() == "windows":
-            _report_wasapi(bep, tree)
-        if status == 0:
-            _verify_required_checks(bep, selection, tree=tree, fresh=request.fresh)
-        return status
+        with CompletionWatch(attempt, tree) if diagnose else nullcontext() as watch:
+            status = bazel_workspace.execute(
+                executable,
+                tree,
+                prepared,
+                "test",
+                config,
+                list(selection.targets),
+                jobs=request.jobs,
+                remote_cache=request.remote_cache,
+                isolate_rc=True,
+                options=options,
+                log=log,
+                observe=watch.observe if watch else None,
+            )
+            bep = attempt / "tests.bep.json"
+            if watch:
+                watch.phase("bazel-returned", status)
+            if windows:
+                if watch:
+                    watch.phase("wasapi-read")
+                _report_wasapi(bep, tree)
+            if status == 0:
+                if watch:
+                    watch.phase("verify-start")
+                _verify_required_checks(bep, selection, tree=tree, fresh=request.fresh)
+                if watch:
+                    watch.phase("verified")
+            return status
     finally:
         if log.is_file():
             shutil.copyfile(log, tree / "build.log")

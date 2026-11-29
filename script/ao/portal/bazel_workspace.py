@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -386,7 +386,9 @@ def execute(
     isolate_rc: bool = False,
     options: Sequence[str] = (),
     log: Path | None = None,
+    observe: Callable[[str, int], None] | None = None,
 ) -> int:
+    """Launch Bazel, optionally observing the test client's subprocess milestones."""
     native.require_supported_source()
     environment = launch_environment(isolate_rc=isolate_rc)
     if action not in {"build", "clean", "test"}:
@@ -406,6 +408,8 @@ def execute(
     output = tree / "build.log" if log is None else log
     print(f"Bazel {action} ({config}); output: {output}", flush=True)
     if action == "test":
+        if observe is not None:
+            return proc.run(argv, cwd=native.PROJECT_ROOT, env=environment, log=output, observe=observe)
         return proc.run(argv, cwd=native.PROJECT_ROOT, env=environment, log=output)
     with output.open("wb") as sink:
         return proc.run(argv, cwd=native.PROJECT_ROOT, env=environment, stdout=sink, log=sink)

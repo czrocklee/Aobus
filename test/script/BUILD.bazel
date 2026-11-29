@@ -123,6 +123,7 @@ _UNIT_MODULES = _STANDALONE_REPOSITORY_UNIT_MODULES + [
     "test_tidy_path_filters",
     "test_tidy_config",
     "test_uimodel_organization",
+    "test_windows_completion_watch",
     "test_worker_phases",
 ]
 
@@ -355,6 +356,7 @@ _DEPS = {
     "test_uimodel_organization": [_PORTAL],
     "test_validation_scopes": [_COMMANDS],
     "test_vcpkg_binary_cache": [_PORTAL],
+    "test_windows_completion_watch": ["//:ao_python_completion"],
     "test_windows_llvm_sdk": [_PORTAL],
     "test_windows_portal": [_COMMANDS],
     "test_windows_prerequisites": [],

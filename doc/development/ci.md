@@ -107,6 +107,16 @@ lint run that started. The artifact also includes per-target test logs and
 `lint/run-*` pass logs, BEPs, and receipts when produced. `run.receipt.json`
 records the selection, not the verdict; early failures may have no receipt.
 
+If Windows goes silent after the test summary, open `phases.jsonl` under that
+`checks/fastbuild/check-*` attempt. It records the direct Bazel client's PID,
+observed exit, and the portal's subsequent progress independently of the console.
+If a successful, complete BEP precedes verification by two minutes, look for
+`native-1.txt` and `python-1.txt` there for the client's thread states, Bazel
+JVM frames when available, and the portal stack. A second sample can show
+whether the wait changed. A missing exit record is not proof that the client
+is alive. The snapshots do not cancel the command or waive verification;
+they can only be retrieved if the runner reaches the artifact upload step.
+
 The best-effort job summary reads test verdicts and target-level counts from
 the check attempt's Build Event Protocol (BEP) stream. It also lists timing
 and action-cache counters per invocation and available R2 stop accounting.
