@@ -4,6 +4,7 @@
 #include "CommandPalettePanel.h"
 
 #include "Command.h"
+#include "CommandCompletionResult.h"
 #include "Keymap.h"
 #include "MouseBindings.h"
 #include "SelectableList.h"
@@ -13,8 +14,6 @@
 #include "TextCell.h"
 #include "TextField.h"
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 
 #include <ftxui/dom/elements.hpp>
@@ -23,10 +22,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace ao::tui
@@ -47,7 +47,7 @@ namespace ao::tui
     struct CommandPaletteEntryDescriptor final
     {
       std::string_view category{};
-      std::string shortcut{};
+      std::string trailing{};
     };
 
     ftxui::Element fixedText(std::string_view const value,
@@ -57,48 +57,40 @@ namespace ao::tui
       return ftxui::text(fitCellText(value, columns, alignment)) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, columns);
     }
 
-    std::optional<CommandPaletteEntryDescriptor> commandPaletteEntryDescriptor(i18n::MessageCatalog const& textCatalog,
-                                                                               rt::CompletionItem const& item,
-                                                                               KeymapPlan const& keymapPlan)
+    CommandPaletteEntryDescriptor commandPaletteEntryDescriptor(i18n::MessageCatalog const& textCatalog,
+                                                                CommandCompletionItem const& item,
+                                                                KeymapPlan const& keymapPlan)
     {
-      for (auto const& spec : commandPrefixSpecs())
+      auto descriptor = CommandPaletteEntryDescriptor{};
+
+      if (auto const* prefix = std::get_if<std::reference_wrapper<CommandPrefixSpec const>>(&item.command);
+          prefix != nullptr)
       {
-        if (item.insertText == spec.prefix && item.displayText == chromeText(textCatalog, spec.detail))
+        auto const& spec = prefix->get();
+        descriptor.category = i18n::requiredText(textCatalog, spec.category);
+
+        if (spec.optShortcutAction)
         {
-          return CommandPaletteEntryDescriptor{
-            .category = i18n::requiredText(textCatalog, spec.category),
-            .shortcut =
-              spec.optShortcutAction ? std::string{keymapPlan.shortcutFor(*spec.optShortcutAction)} : std::string{},
-          };
+          descriptor.trailing = keymapPlan.shortcutFor(*spec.optShortcutAction);
         }
       }
-
-      for (auto const& spec : commandAliasSpecs())
+      else if (auto const* alias = std::get_if<std::reference_wrapper<CommandAliasSpec const>>(&item.command);
+               alias != nullptr)
       {
-        if (item.insertText == spec.alias && item.displayText == chromeText(textCatalog, spec.detail))
-        {
-          return CommandPaletteEntryDescriptor{.category = i18n::requiredText(textCatalog, spec.category),
-                                               .shortcut = commandShortcut(keymapPlan, spec.action)};
-        }
+        auto const& spec = alias->get();
+        descriptor.category = i18n::requiredText(textCatalog, spec.category);
+        descriptor.trailing = commandShortcut(keymapPlan, spec.action);
       }
 
-      return std::nullopt;
-    }
-
-    std::string commandPaletteTrailingText(i18n::MessageCatalog const& textCatalog,
-                                           rt::CompletionItem const& item,
-                                           KeymapPlan const& keymapPlan)
-    {
-      if (auto const optDescriptor = commandPaletteEntryDescriptor(textCatalog, item, keymapPlan);
-          optDescriptor && !optDescriptor->shortcut.empty())
+      if (descriptor.trailing.empty())
       {
-        return std::string{optDescriptor->shortcut};
+        descriptor.trailing = uimodel::completionDetail(textCatalog, item.completion.detail);
       }
 
-      return uimodel::completionDetail(textCatalog, item.detail);
+      return descriptor;
     }
 
-    std::vector<SelectableListRow> commandCompletionRows(rt::CompletionResult const& completion,
+    std::vector<SelectableListRow> commandCompletionRows(CommandCompletionResult const& completion,
                                                          i18n::MessageCatalog const& textCatalog,
                                                          KeymapPlan const& keymapPlan,
                                                          std::int32_t const selectedIndex,
@@ -112,13 +104,9 @@ namespace ao::tui
 
       for (auto const& item : completion.items)
       {
-        if (auto const optDescriptor = commandPaletteEntryDescriptor(textCatalog, item, keymapPlan); optDescriptor)
-        {
-          categoryColumns = std::max(categoryColumns, cellWidth(optDescriptor->category));
-        }
-
-        trailingColumns =
-          std::max(trailingColumns, cellWidth(commandPaletteTrailingText(textCatalog, item, keymapPlan)));
+        auto const descriptor = commandPaletteEntryDescriptor(textCatalog, item, keymapPlan);
+        categoryColumns = std::max(categoryColumns, cellWidth(descriptor.category));
+        trailingColumns = std::max(trailingColumns, cellWidth(descriptor.trailing));
       }
 
       // Keep the completion label readable when category or detail text is long.
@@ -140,13 +128,14 @@ namespace ao::tui
 
         for (auto const& item : completion.items)
         {
-          hitRegions->insertions.push_back(item.insertText);
+          hitRegions->insertions.push_back(item.completion.insertText);
         }
       }
 
       for (std::size_t index = 0; index < completion.items.size(); ++index)
       {
         auto const& item = completion.items[index];
+        auto const descriptor = commandPaletteEntryDescriptor(textCatalog, item, keymapPlan);
         auto cells = Elements{};
         cells.reserve(kCommandCompletionRowCellReserve);
         auto const selected = std::cmp_equal(index, selectedIndex);
@@ -154,20 +143,16 @@ namespace ao::tui
 
         if (categoryColumns > 0)
         {
-          auto categoryPtr = fixedText(commandPaletteEntryDescriptor(textCatalog, item, keymapPlan)
-                                         .value_or(CommandPaletteEntryDescriptor{})
-                                         .category,
-                                       categoryColumns);
+          auto categoryPtr = fixedText(descriptor.category, categoryColumns);
           cells.push_back(selected ? std::move(categoryPtr) : std::move(categoryPtr) | style::accent() | dim);
           cells.push_back(text("  "));
         }
 
-        cells.push_back(fixedText(item.displayText, labelColumns) | flex);
+        cells.push_back(fixedText(item.completion.displayText, labelColumns) | flex);
 
         if (trailingColumns > 0)
         {
-          auto trailingPtr =
-            fixedText(commandPaletteTrailingText(textCatalog, item, keymapPlan), trailingColumns, CellAlignment::Right);
+          auto trailingPtr = fixedText(descriptor.trailing, trailingColumns, CellAlignment::Right);
           cells.push_back(text("  "));
           cells.push_back(selected ? std::move(trailingPtr) : std::move(trailingPtr) | style::accent());
         }

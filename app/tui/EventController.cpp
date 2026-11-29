@@ -1152,7 +1152,7 @@ namespace ao::tui
     if (!optRow || !optCompletion || hit.draft != _shell.inputDraft() || hit.cursor != _shell.inputField().cursor() ||
         hit.replaceBegin != optCompletion->replaceBegin || hit.replaceEnd != optCompletion->replaceEnd ||
         *optRow >= optCompletion->items.size() || *optRow >= hit.insertions.size() ||
-        hit.insertions[*optRow] != optCompletion->items[*optRow].insertText)
+        hit.insertions[*optRow] != optCompletion->items[*optRow].completion.insertText)
     {
       return true;
     }

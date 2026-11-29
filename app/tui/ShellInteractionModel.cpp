@@ -3,10 +3,10 @@
 
 #include "ShellInteractionModel.h"
 
+#include "CommandCompletionResult.h"
 #include "Keymap.h"
 #include "ShellText.h"
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/completion/CompletionResult.h>
 
 #include <ftxui/component/event.hpp>
 
@@ -250,7 +250,7 @@ namespace ao::tui
     return _inputTouched;
   }
 
-  std::optional<rt::CompletionResult> const& ShellInteractionModel::commandCompletion() const noexcept
+  std::optional<CommandCompletionResult> const& ShellInteractionModel::commandCompletion() const noexcept
   {
     return _completion.result();
   }
@@ -343,7 +343,7 @@ namespace ao::tui
     clearCommandCompletion();
   }
 
-  void ShellInteractionModel::setCommandCompletion(std::optional<rt::CompletionResult> optCompletion)
+  void ShellInteractionModel::setCommandCompletion(std::optional<CommandCompletionResult> optCompletion)
   {
     _completionNavigated = false;
     _completion.set(std::move(optCompletion));

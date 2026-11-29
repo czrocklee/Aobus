@@ -3,9 +3,9 @@
 
 #include "tui/CommandCompletionState.h"
 
+#include "tui/CommandCompletionResult.h"
 #include "tui/TextFieldModel.h"
 #include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,29 +17,30 @@ namespace ao::tui::test
 {
   namespace
   {
-    rt::CompletionResult completionResult()
+    CommandCompletionResult completionResult()
     {
-      return rt::CompletionResult{
+      return CommandCompletionResult{
         .replaceBegin = 5,
         .replaceEnd = 7,
         .items =
           {
-            rt::CompletionItem{
-              .displayText = "songs", .insertText = "songs", .detail = rt::CompletionDetail::makeResolvedText("view")},
-            rt::CompletionItem{.displayText = "albums",
-                               .insertText = "albums",
-                               .detail = rt::CompletionDetail::makeResolvedText("view")},
+            {.completion = {.displayText = "songs",
+                            .insertText = "songs",
+                            .detail = rt::CompletionDetail::makeResolvedText("view")}},
+            {.completion = {.displayText = "albums",
+                            .insertText = "albums",
+                            .detail = rt::CompletionDetail::makeResolvedText("view")}},
           },
       };
     }
 
-    rt::CompletionResult pageCompletionResult()
+    CommandCompletionResult pageCompletionResult()
     {
       auto result = completionResult();
 
       while (result.items.size() < 12)
       {
-        result.items.push_back(rt::CompletionItem{.displayText = "item", .insertText = "item"});
+        result.items.push_back({.completion = {.displayText = "item", .insertText = "item"}});
       }
 
       return result;
@@ -62,7 +63,7 @@ namespace ao::tui::test
 
     SECTION("empty result")
     {
-      state.set(rt::CompletionResult{});
+      state.set(CommandCompletionResult{});
     }
 
     CHECK_FALSE(state.result());

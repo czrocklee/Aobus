@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "CommandCompletionResult.h"
 #include "CommandCompletionState.h"
 #include "Keymap.h"
 #include "ListSearch.h"
@@ -10,7 +11,6 @@
 #include "TextFieldModel.h"
 #include "TrackDetailLines.h"
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/completion/CompletionResult.h>
 
 #include <ftxui/component/event.hpp>
 
@@ -87,7 +87,7 @@ namespace ao::tui
     void rememberInput();
     bool tryMoveInputHistory(std::int32_t delta);
     bool isInputTouched() const noexcept;
-    std::optional<rt::CompletionResult> const& commandCompletion() const noexcept;
+    std::optional<CommandCompletionResult> const& commandCompletion() const noexcept;
     bool isCompletionNavigated() const noexcept { return _completionNavigated; }
     std::int32_t commandCompletionSelection() const noexcept;
     ListSearch& listSearch() noexcept { return _listSearch; }
@@ -100,7 +100,7 @@ namespace ao::tui
     void insertInputText(std::string_view text);
     void backspaceInput();
     void closeInput();
-    void setCommandCompletion(std::optional<rt::CompletionResult> optCompletion);
+    void setCommandCompletion(std::optional<CommandCompletionResult> optCompletion);
     bool tryMoveCommandCompletion(std::int32_t delta);
     bool tryMoveCommandCompletionByPage(std::int32_t delta);
     bool tryApplyCommandCompletion();

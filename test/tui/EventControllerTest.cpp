@@ -16,6 +16,7 @@
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
 #include "tui/CommandCompletion.h"
+#include "tui/CommandCompletionResult.h"
 #include "tui/CommandPalettePanel.h"
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
@@ -198,18 +199,18 @@ namespace ao::tui::test
       CHECK(controller.tryHandleEvent(ftxui::Event::Return));
     }
 
-    std::optional<rt::CompletionResult> completeYuduo(std::string_view const draft, std::size_t /*unused*/)
+    std::optional<CommandCompletionResult> completeYuduo(std::string_view const draft, std::size_t /*unused*/)
     {
       if (draft != "yuduo")
       {
         return std::nullopt;
       }
 
-      return rt::CompletionResult{
+      return toCommandCompletion(rt::CompletionResult{
         .replaceBegin = 0,
         .replaceEnd = draft.size(),
         .items = {rt::CompletionItem{.displayText = "宇多田光", .insertText = "\"宇多田光\""}},
-      };
+      });
     }
 
     std::string lastNotification(EventControllerFixture const& fixture)
@@ -1088,14 +1089,14 @@ namespace ao::tui::test
     auto controller =
       fixture.makeEvents(library,
                          defaultKeymapPlan(),
-                         [](std::string_view const draft, std::size_t) -> std::optional<rt::CompletionResult>
+                         [](std::string_view const draft, std::size_t) -> std::optional<CommandCompletionResult>
                          {
                            if (draft != "de")
                            {
                              return std::nullopt;
                            }
 
-                           return rt::CompletionResult{
+                           return toCommandCompletion(rt::CompletionResult{
                              .replaceBegin = 0,
                              .replaceEnd = 2,
                              .items =
@@ -1107,7 +1108,7 @@ namespace ao::tui::test
                                                     .insertText = "devices",
                                                     .detail = rt::CompletionDetail::makeResolvedText("output devices")},
                                },
-                           };
+                           });
                          });
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character(":")));
@@ -2745,7 +2746,7 @@ namespace ao::tui::test
     {
       typeCommand(controller, "sort yea");
       REQUIRE(fixture.shell.commandCompletion());
-      REQUIRE(fixture.shell.commandCompletion()->items.front().insertText == "year");
+      REQUIRE(fixture.shell.commandCompletion()->items.front().completion.insertText == "year");
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
       CHECK_FALSE(fixture.shell.isInputActive());
       CHECK(library.activePresentation().optColumnSort == rt::TrackColumnSort{.column = Year});
@@ -2756,7 +2757,7 @@ namespace ao::tui::test
     {
       typeCommand(controller, "sort MOVEMENT");
       REQUIRE(fixture.shell.commandCompletion());
-      REQUIRE(fixture.shell.commandCompletion()->items.front().insertText == "movement-number");
+      REQUIRE(fixture.shell.commandCompletion()->items.front().completion.insertText == "movement-number");
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
       CHECK(library.activePresentation().optColumnSort == rt::TrackColumnSort{.column = Movement});
     }
@@ -2765,7 +2766,7 @@ namespace ao::tui::test
     {
       typeCommand(controller, "sort MOVEMENT");
       REQUIRE(fixture.shell.commandCompletion());
-      REQUIRE(fixture.shell.commandCompletion()->items.front().insertText == "movement-number");
+      REQUIRE(fixture.shell.commandCompletion()->items.front().completion.insertText == "movement-number");
       REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
       REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowUp));
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
@@ -2792,7 +2793,7 @@ namespace ao::tui::test
       CHECK(fixture.shell.isInputActive());
       CHECK(fixture.shell.inputDraft() == "sort ");
       REQUIRE(fixture.shell.commandCompletion());
-      CHECK(fixture.shell.commandCompletion()->items.front().insertText == "movement-number");
+      CHECK(fixture.shell.commandCompletion()->items.front().completion.insertText == "movement-number");
       CHECK_FALSE(library.activePresentation().optColumnSort);
     }
   }
@@ -4045,23 +4046,21 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto controller = fixture.makeEvents(library);
-    fixture.shell.beginInput(ShellInputMode::Command, "set");
-    fixture.shell.setCommandCompletion(
-      rt::CompletionResult{.replaceBegin = 0,
-                           .replaceEnd = 3,
-                           .items = {rt::CompletionItem{.displayText = "settings", .insertText = "settings"}}});
+    auto const& textCatalog = library.textCatalog();
+    auto const complete = [&textCatalog](std::string_view const draft, std::size_t const cursor)
+    { return completeCommandDraft(textCatalog, draft, cursor, {}, 1); };
+    auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
+    typeCommand(controller, "set");
     auto const rendered = renderElement(
       mousePanel(
-        commandPalettePanel(
-          ao::test::englishMessageCatalog(), fixture.shell, defaultKeymapPlan(), 60, &fixture.hitRegions.completion),
+        commandPalettePanel(textCatalog, fixture.shell, defaultKeymapPlan(), 60, &fixture.hitRegions.completion),
         fixture.hitRegions.inputPanel),
       60,
       15);
     REQUIRE(fixture.hitRegions.completion.rows.size() == 1);
     auto const box = fixture.hitRegions.completion.rows.front();
     CHECK_FALSE(box.IsEmpty());
-    CHECK(rendered.text.contains("settings"));
+    CHECK(rendered.text.contains(i18n::requiredText(textCatalog, i18n::MessageId::SettingsTitle)));
     auto const click = ftxui::Event::Mouse(
       "", ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = box.x_min, .y = box.y_min});
     REQUIRE(controller.tryHandleEvent(click));
@@ -4075,10 +4074,11 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
     fixture.shell.beginInput(ShellInputMode::QuickFilter, "old");
-    fixture.shell.setCommandCompletion(
-      rt::CompletionResult{.replaceBegin = 0,
-                           .replaceEnd = 3,
-                           .items = {rt::CompletionItem{.displayText = "older", .insertText = "older"}}});
+    fixture.shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
+      .replaceBegin = 0,
+      .replaceEnd = 3,
+      .items = {rt::CompletionItem{.displayText = "older", .insertText = "older"}},
+    }));
     auto const rendered = renderElement(mousePanel(quickFilterCompletionPanel(ao::test::englishMessageCatalog(),
                                                                               fixture.shell,
                                                                               defaultKeymapPlan(),
@@ -4090,12 +4090,29 @@ namespace ao::tui::test
                                         15);
     auto const optBox = findTextCells(rendered.screen, "older");
     REQUIRE(optBox);
-    fixture.shell.insertInputText("x");
+
+    auto expectedDraft = std::string_view{"old"};
+
+    SECTION("the draft changed")
+    {
+      fixture.shell.insertInputText("x");
+      expectedDraft = "oldx";
+    }
+
+    SECTION("only the insertion at the painted row changed")
+    {
+      REQUIRE(fixture.shell.commandCompletion());
+      auto refreshed = *fixture.shell.commandCompletion();
+      refreshed.items.front().completion.insertText = "oldest";
+      fixture.shell.setCommandCompletion(std::move(refreshed));
+    }
+
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse(
       "",
       ftxui::Mouse{
         .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min})));
-    CHECK(fixture.shell.inputDraft() == "oldx");
+    CHECK(fixture.shell.isInputActive());
+    CHECK(fixture.shell.inputDraft() == expectedDraft);
   }
 
   TEST_CASE("EventController - one stable mode button cycles every playback preset")
@@ -4347,16 +4364,18 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto controller = fixture.makeEvents(
-      library,
-      defaultKeymapPlan(),
-      [](std::string_view draft, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        return rt::CompletionResult{.replaceBegin = 0,
-                                    .replaceEnd = draft.size(),
-                                    .items = {rt::CompletionItem{.displayText = "output", .insertText = "output"},
-                                              rt::CompletionItem{.displayText = "detail", .insertText = "detail"}}};
-      });
+    auto controller =
+      fixture.makeEvents(library,
+                         defaultKeymapPlan(),
+                         [](std::string_view draft, std::size_t)
+                         {
+                           return toCommandCompletion(rt::CompletionResult{
+                             .replaceBegin = 0,
+                             .replaceEnd = draft.size(),
+                             .items = {rt::CompletionItem{.displayText = "output", .insertText = "output"},
+                                       rt::CompletionItem{.displayText = "detail", .insertText = "detail"}},
+                           });
+                         });
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(":")));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("detail")));
 
@@ -4428,7 +4447,7 @@ namespace ao::tui::test
       fixture.makeEvents(library,
                          defaultKeymapPlan(),
                          {},
-                         [&](std::string_view, std::size_t cursor) -> std::optional<rt::CompletionResult>
+                         [&](std::string_view, std::size_t cursor) -> std::optional<CommandCompletionResult>
                          {
                            seenCursor = cursor;
                            return std::nullopt;

@@ -4,6 +4,7 @@
 #include "CommandCompletion.h"
 
 #include "Command.h"
+#include "CommandCompletionResult.h"
 #include "ShellText.h"
 #include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
@@ -18,6 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <span>
@@ -40,7 +42,7 @@ namespace ao::tui
       return prefix;
     }
 
-    bool tryAppendItem(std::vector<rt::CompletionItem>& items,
+    bool tryAppendItem(std::vector<CommandCompletionItem>& items,
                        std::size_t const limit,
                        std::string displayText,
                        std::string insertText,
@@ -51,12 +53,12 @@ namespace ao::tui
         return false;
       }
 
-      items.push_back(rt::CompletionItem{
-        .displayText = std::move(displayText),
-        .insertText = std::move(insertText),
-        .detail = rt::CompletionDetail::makeResolvedText(std::move(detail)),
-        .rank = static_cast<std::uint32_t>(items.size()),
-      });
+      items.push_back(CommandCompletionItem{.completion = {
+                                              .displayText = std::move(displayText),
+                                              .insertText = std::move(insertText),
+                                              .detail = rt::CompletionDetail::makeResolvedText(std::move(detail)),
+                                              .rank = static_cast<std::uint32_t>(items.size()),
+                                            }});
       return true;
     }
 
@@ -120,7 +122,7 @@ namespace ao::tui
       return MatchRank::Subsequence;
     }
 
-    void appendCommandItems(std::vector<rt::CompletionItem>& items,
+    void appendCommandItems(std::vector<CommandCompletionItem>& items,
                             i18n::MessageCatalog const& textCatalog,
                             std::string_view const query,
                             std::size_t const limit)
@@ -128,18 +130,18 @@ namespace ao::tui
       struct Candidate final
       {
         CommandAction action;
-        rt::CompletionItem item;
+        CommandCompletionItem item;
         MatchRank rank;
       };
 
       auto candidates = std::vector<Candidate>{};
       auto const queryKey = commandSearchKey(query);
 
-      auto append = [&](CommandAction action, std::string_view spelling, i18n::MessageId label)
+      auto append = [&](auto const& spec, std::string_view spelling)
       {
-        auto const name = chromeText(textCatalog, label);
+        auto const name = chromeText(textCatalog, spec.detail);
         auto const rank = std::min(commandMatchRank(spelling, queryKey), commandMatchRank(name, queryKey));
-        auto const existing = std::ranges::find(candidates, action, &Candidate::action);
+        auto const existing = std::ranges::find(candidates, spec.action, &Candidate::action);
 
         if (existing != candidates.end())
         {
@@ -147,22 +149,23 @@ namespace ao::tui
           return;
         }
 
-        candidates.push_back(Candidate{
-          .action = action,
-          .item = {.displayText = name,
-                   .insertText = std::string{spelling},
-                   .detail = rt::CompletionDetail::makeResolvedText(":" + std::string{commandDisplayText(spelling)})},
-          .rank = rank});
+        candidates.push_back(Candidate{.action = spec.action,
+                                       .item = {.completion = {.displayText = name,
+                                                               .insertText = std::string{spelling},
+                                                               .detail = rt::CompletionDetail::makeResolvedText(
+                                                                 ":" + std::string{commandDisplayText(spelling)})},
+                                                .command = std::cref(spec)},
+                                       .rank = rank});
       };
 
       for (auto const& spec : commandPrefixSpecs())
       {
-        append(spec.action, spec.prefix, spec.detail);
+        append(spec, spec.prefix);
       }
 
       for (auto const& spec : commandAliasSpecs())
       {
-        append(spec.action, spec.alias, spec.detail);
+        append(spec, spec.alias);
       }
 
       std::ranges::stable_sort(candidates, {}, &Candidate::rank);
@@ -177,12 +180,12 @@ namespace ao::tui
           break;
         }
 
-        candidate.item.rank = static_cast<std::uint32_t>(items.size());
+        candidate.item.completion.rank = static_cast<std::uint32_t>(items.size());
         items.push_back(std::move(candidate.item));
       }
     }
 
-    void appendPresentationItems(std::vector<rt::CompletionItem>& items,
+    void appendPresentationItems(std::vector<CommandCompletionItem>& items,
                                  i18n::MessageCatalog const& textCatalog,
                                  CommandCompletionContext const& context,
                                  std::string_view const prefix,
@@ -227,7 +230,7 @@ namespace ao::tui
       }
     }
 
-    void appendSortColumnItems(std::vector<rt::CompletionItem>& items,
+    void appendSortColumnItems(std::vector<CommandCompletionItem>& items,
                                i18n::MessageCatalog const& textCatalog,
                                std::span<rt::TrackField const> const columns,
                                std::string_view const prefix,
@@ -250,34 +253,34 @@ namespace ao::tui
       }
     }
 
-    std::optional<rt::CompletionResult> buildResult(std::size_t const replaceBegin,
-                                                    std::size_t const replaceEnd,
-                                                    std::vector<rt::CompletionItem> items)
+    std::optional<CommandCompletionResult> buildResult(std::size_t const replaceBegin,
+                                                       std::size_t const replaceEnd,
+                                                       std::vector<CommandCompletionItem> items)
     {
       if (items.empty())
       {
         return std::nullopt;
       }
 
-      return rt::CompletionResult{
+      return CommandCompletionResult{
         .replaceBegin = replaceBegin,
         .replaceEnd = replaceEnd,
         .items = std::move(items),
       };
     }
 
-    std::optional<rt::CompletionResult> completeFilter(CommandCompletionContext const& context,
-                                                       std::string_view const filter,
-                                                       std::size_t const offset,
-                                                       std::size_t const cursor,
-                                                       std::size_t const limit)
+    std::optional<CommandCompletionResult> completeFilter(CommandCompletionContext const& context,
+                                                          std::string_view const filter,
+                                                          std::size_t const offset,
+                                                          std::size_t const cursor,
+                                                          std::size_t const limit)
     {
       if (!context.filterCompleter)
       {
         return std::nullopt;
       }
 
-      auto optResult = context.filterCompleter(filter, cursor, limit);
+      auto optResult = toCommandCompletion(context.filterCompleter(filter, cursor, limit));
 
       if (!optResult)
       {
@@ -290,18 +293,36 @@ namespace ao::tui
     }
   } // namespace
 
-  std::optional<rt::CompletionResult> completeCommandDraft(i18n::MessageCatalog const& textCatalog,
-                                                           std::string_view const draft,
-                                                           std::size_t const cursor,
-                                                           CommandCompletionContext const& context,
-                                                           std::size_t const limit)
+  std::optional<CommandCompletionResult> toCommandCompletion(std::optional<rt::CompletionResult> optResult)
+  {
+    if (!optResult)
+    {
+      return std::nullopt;
+    }
+
+    auto result = CommandCompletionResult{.replaceBegin = optResult->replaceBegin, .replaceEnd = optResult->replaceEnd};
+    result.items.reserve(optResult->items.size());
+
+    for (auto& item : optResult->items)
+    {
+      result.items.push_back(CommandCompletionItem{.completion = std::move(item)});
+    }
+
+    return result;
+  }
+
+  std::optional<CommandCompletionResult> completeCommandDraft(i18n::MessageCatalog const& textCatalog,
+                                                              std::string_view const draft,
+                                                              std::size_t const cursor,
+                                                              CommandCompletionContext const& context,
+                                                              std::size_t const limit)
   {
     if (cursor > draft.size())
     {
       return std::nullopt;
     }
 
-    auto items = std::vector<rt::CompletionItem>{};
+    auto items = std::vector<CommandCompletionItem>{};
     items.reserve(limit);
 
     for (auto const& spec : commandPrefixSpecs())

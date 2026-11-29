@@ -5,6 +5,7 @@
 
 #include "test/MessageCatalogTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
+#include "tui/CommandCompletionResult.h"
 #include "tui/Keymap.h"
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
@@ -252,11 +253,11 @@ namespace ao::tui::test
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "filter $ar = Aimer");
-    shell.setCommandCompletion(rt::CompletionResult{
+    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
       .replaceBegin = 7,
       .replaceEnd = 10,
       .items = {rt::CompletionItem{.displayText = "$artist", .insertText = "$artist"}},
-    });
+    }));
     REQUIRE(shell.tryApplyCommandCompletion());
     CHECK(shell.inputDraft() == "filter $artist = Aimer");
     CHECK(shell.inputField().cursor() == 14);
