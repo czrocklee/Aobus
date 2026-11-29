@@ -162,6 +162,60 @@ namespace ao::cli::test
     }
   }
 
+#ifdef _WIN32
+  TEST_CASE("CLI - Windows attached tag operands leave dry-run active without writing")
+  {
+    auto fixture = CliFixture{};
+    auto const trackArg = std::to_string(
+      fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "slash-preview.flac", .tags = {"kept"}}).raw());
+
+    checkDomainFailure(fixture.run({"track", "update", trackArg, "--title", "Changed", "/add-tag:live", "--dry-run"}),
+                       "--dry-run does not support tag changes yet");
+    auto const tree = showLiteralTrack(fixture, trackArg);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "Kept");
+    CHECK(literalTags(tree.rootref()) == std::vector<std::string>{"kept"});
+  }
+
+  TEST_CASE("CLI - Windows attached vectors retain embedded separators and empty operands")
+  {
+    auto fixture = CliFixture{};
+    auto const trackArg =
+      std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("slash-vector.flac")).raw());
+
+    auto const result =
+      fixture.run({"track", "update", trackArg, "/set:key=a:b=c", "/add-tag:[a:b=c]", "/add-tag:", "--title", "After"});
+    REQUIRE(result.status == 0);
+    CHECK(result.err.empty());
+    auto const tree = showLiteralTrack(fixture, trackArg);
+    auto const custom = tree.rootref()["custom"];
+    REQUIRE(custom.has_child("key"));
+    CHECK(yaml::scalarView(custom["key"]) == "a:b=c");
+    CHECK(literalTags(tree.rootref()) == std::vector<std::string>{"", "[a:b=c]"});
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "After");
+  }
+
+  TEST_CASE("CLI - Windows attached credit operands reject even with a valid following triple")
+  {
+    auto fixture = CliFixture{};
+    auto const trackArg =
+      std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "slash-credit.flac"}).raw());
+
+    for (auto const* attached : {"/credit:performer", "/credit:"})
+    {
+      CAPTURE(attached);
+      auto const result =
+        fixture.run({"track", "update", trackArg, "--title", "Changed", attached, "performer", "Name", "Role"});
+      CHECK(result.status == static_cast<int>(CLI::ExitCodes::ArgumentMismatch));
+      CHECK(result.out.empty());
+      CHECK(contains(result.err, "--credit does not accept attached values"));
+    }
+
+    auto const tree = showLiteralTrack(fixture, trackArg);
+    CHECK(yaml::scalarView(tree.rootref()["title"]) == "Kept");
+    CHECK(tree.rootref()["credits"].num_children() == 0);
+  }
+#endif
+
   TEST_CASE("CLI - literal vectors use native short root numeric and delimiter context")
   {
     auto fixture = CliFixture{};

@@ -1570,7 +1570,7 @@ namespace ao::cli
         .add_option("--credit",
                     CLI::callback_t{[&args, originalArgs, creditValuesPtr](CLI::results_t const&)
                                     {
-                                      if (recognizedOptionToken(args, originalArgs).contains('='))
+                                      if (attachedOptionValue(args, originalArgs))
                                       {
                                         throwArgumentMismatch(CLI::ArgumentMismatch{
                                           "--credit does not accept attached values; use KIND NAME ROLE"});
@@ -1611,11 +1611,9 @@ namespace ao::cli
           CLI::callback_t{
             [&update, name, &args, originalArgs, append](CLI::results_t const&)
             {
-              auto const token = recognizedOptionToken(args, originalArgs);
-
-              if (auto const separator = token.find('='); separator != std::string_view::npos)
+              if (auto const optValue = attachedOptionValue(args, originalArgs); optValue)
               {
-                append(std::string{token.substr(separator + 1)});
+                append(std::string{*optValue});
               }
               else
               {

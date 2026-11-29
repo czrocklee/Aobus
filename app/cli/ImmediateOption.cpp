@@ -10,6 +10,7 @@
 #include <CLI/Option.hpp>
 #include <CLI/Version.hpp>
 
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -22,11 +23,13 @@ namespace ao::cli
   // changes the recognized name, but the remaining prefix still ends before its original slot.
   static_assert(std::string_view{CLI11_VERSION} == "2.7.2", "Recheck CLI11's parse cursor and operand classifier");
 
-  std::string_view recognizedOptionToken(std::vector<std::string> const& remaining,
-                                         std::span<std::string const> original)
+  std::optional<std::string_view> attachedOptionValue(std::vector<std::string> const& remaining,
+                                                      std::span<std::string const> original)
   {
     AO_INVARIANT(remaining.size() < original.size(), "recognized option must have an original argv slot");
-    return original[remaining.size()];
+    auto const token = std::string_view{original[remaining.size()]};
+    auto const separator = token.find(token.starts_with('/') ? ':' : '=');
+    return separator == std::string_view::npos ? std::nullopt : std::optional{token.substr(separator + 1)};
   }
 
   [[noreturn]] void throwArgumentMismatch(CLI::ArgumentMismatch error)
@@ -51,9 +54,8 @@ namespace ao::cli
         [flag, &remaining, original](std::string const&)
         {
           // CLI11 treats both an attached empty value and {} as the bare flag's default.
-          auto const token = recognizedOptionToken(remaining, original);
-
-          if (token.ends_with('=') || token.ends_with("={}") || token.ends_with(':') || token.ends_with(":{}"))
+          if (auto const optValue = attachedOptionValue(remaining, original);
+              optValue && (optValue->empty() || *optValue == "{}"))
           {
             throwArgumentMismatch(CLI::ArgumentMismatch::FlagOverride(flag->get_single_name()));
           }

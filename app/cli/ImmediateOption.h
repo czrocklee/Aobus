@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,8 +17,9 @@ namespace CLI
 
 namespace ao::cli
 {
-  std::string_view recognizedOptionToken(std::vector<std::string> const& remaining,
-                                         std::span<std::string const> original);
+  // An attached empty operand is present, unlike a bare option.
+  std::optional<std::string_view> attachedOptionValue(std::vector<std::string> const& remaining,
+                                                      std::span<std::string const> original);
   [[noreturn]] void throwArgumentMismatch(CLI::ArgumentMismatch error);
   void bindBooleanFlagChecks(CLI::App& app,
                              std::vector<std::string> const& remaining,
