@@ -8,6 +8,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PlaybackInput.h>
 #include <ao/compat/MoveOnlyFunction.h>
@@ -115,6 +116,8 @@ namespace ao::rt
       std::string trackUri{};
       // Zero identifies a whole file; a CUE ordinal identifies one carrier member.
       std::uint16_t trackOrdinal = 0;
+
+      bool operator==(PlaybackRequest const&) const = default;
     };
 
     // PlaybackTransport takes exclusive ownership of its direct audio collaborator.
@@ -231,10 +234,11 @@ namespace ao::rt
                                           ListId sourceListId,
                                           compat::MoveOnlyFunction<bool()> acceptance,
                                           compat::MoveOnlyFunction<void(Result<PreparedPlaybackStart>)> completion);
-    Result<> prepareSuccessionNextAsync(PlaybackRequest request,
-                                        ListId sourceListId,
-                                        compat::MoveOnlyFunction<bool()> acceptance,
-                                        compat::MoveOnlyFunction<void(Result<PreparedNextToken>)> completion);
+    Result<audio::LookaheadAdmission> prepareSuccessionNextAsync(
+      PlaybackRequest request,
+      ListId sourceListId,
+      compat::MoveOnlyFunction<bool()> acceptance,
+      compat::MoveOnlyFunction<void(Result<PreparedNextToken>)> completion);
     // Runs inline immediately before each synchronous Player staging attempt.
     async::Subscription onSynchronousStartStaging(compat::MoveOnlyFunction<void()> handler);
     void cancelSuccessionStartPreparation();

@@ -13,6 +13,7 @@
 #include <ao/Error.h>
 #include <ao/async/Executor.h>
 #include <ao/async/Signal.h>
+#include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Transport.h>
@@ -93,7 +94,8 @@ namespace ao::rt
       TrackId trackId = kInvalidTrackId;
       ListId sourceListId = kInvalidListId;
       PlaybackOccurrenceId occurrenceId{};
-      audio::PlaybackInput input{};
+      PlaybackTransport::PlaybackRequest request{};
+      audio::LookaheadAdmission admission{};
       // Bounded per shuffle retry chain, not across the lifetime of the playing occurrence.
       std::size_t attemptCount = 0;
       ShuffleHistory::OnExhaustion onExhaustion = ShuffleHistory::OnExhaustion::DiscardCandidate;
@@ -451,8 +453,7 @@ namespace ao::rt
 
       if (sourceInvalidated)
       {
-        auto const optDisarmedToken = transport.clearPreparedNext();
-        sessionPtr->invalidatePreparedNext(optDisarmedToken);
+        disarmLookahead();
         captureRestorableSnapshot();
       }
       else
@@ -515,7 +516,7 @@ namespace ao::rt
       }
 
       pending.trackId = *optRetry;
-      return tryPrepareLookahead(std::move(pending));
+      return tryPrepareLookahead(std::move(pending), playbackRequestForTrack(library, *optRetry));
     }
 
     bool tryRetryPreparationFailure(PendingLookahead pending)
@@ -564,17 +565,16 @@ namespace ao::rt
       return true;
     }
 
-    enum class LookaheadAdmission : std::uint8_t
+    enum class LookaheadTrigger : std::uint8_t
     {
       ResolvedSuccessor,
       AfterInstalledFailure,
     };
 
     bool tryPrepareLookahead(PendingLookahead pending,
-                             LookaheadAdmission const admission = LookaheadAdmission::ResolvedSuccessor)
+                             Result<PlaybackTransport::PlaybackRequest> requestRes,
+                             LookaheadTrigger const trigger = LookaheadTrigger::ResolvedSuccessor)
     {
-      auto requestRes = playbackRequestForTrack(library, pending.trackId);
-
       if (requestRes &&
           std::ranges::any_of(failedLookaheadInputs,
                               [&](FailedLookahead const& failed)
@@ -582,7 +582,7 @@ namespace ao::rt
       {
         // Only the installed failure itself can reroll on a suppressed input. A fresh
         // admission (for example after a seek) doesn't change the foreground reservation.
-        return admission == LookaheadAdmission::AfterInstalledFailure && tryRetryLookahead(std::move(pending));
+        return trigger == LookaheadTrigger::AfterInstalledFailure && tryRetryLookahead(std::move(pending));
       }
 
       ++pending.attemptCount;
@@ -593,7 +593,7 @@ namespace ao::rt
                requestRes.error().code != Error::Code::Conflict && tryRetryPreparationFailure(std::move(pending));
       }
 
-      pending.input = requestRes->input;
+      pending.request = *requestRes;
       auto const sourceListId = pending.sourceListId;
       auto pendingPtr = std::make_shared<PendingLookahead>(std::move(pending));
       auto const pendingWeakPtr = std::weak_ptr{pendingPtr};
@@ -631,20 +631,28 @@ namespace ao::rt
         return tryCompleteLookahead(pendingPtr, std::unexpected{admittedRes.error()});
       }
 
+      if (pendingLookaheadPtr == pendingPtr)
+      {
+        pendingPtr->admission = std::move(*admittedRes);
+      }
+
       return true;
+    }
+
+    void disarmLookahead()
+    {
+      pendingLookaheadPtr.reset();
+      optInstalledLookahead.reset();
+      auto const optDisarmedToken = transport.clearPreparedNext();
+
+      if (sessionPtr)
+      {
+        sessionPtr->invalidatePreparedNext(optDisarmedToken);
+      }
     }
 
     bool tryReprepareNext(bool const force)
     {
-      if (!sessionPtr)
-      {
-        cancelPendingLookahead();
-        std::ignore = transport.clearPreparedNext();
-        return false;
-      }
-
-      auto& session = *sessionPtr;
-      auto& registry = session.preparedNextRegistry();
       auto const occurrenceId = transport.state().occurrenceId;
 
       if (lookaheadOccurrenceId != occurrenceId)
@@ -653,36 +661,55 @@ namespace ao::rt
         lookaheadOccurrenceId = occurrenceId;
       }
 
-      auto optSuccessor = session.cursor().semanticTuple().optResolvedSuccessor;
+      auto const optSuccessor = sessionPtr ? sessionPtr->cursor().semanticTuple().optResolvedSuccessor : std::nullopt;
 
-      if (!force && optSuccessor)
+      if (!optSuccessor)
+      {
+        disarmLookahead();
+        return false;
+      }
+
+      auto& session = *sessionPtr;
+      auto const successor = *optSuccessor;
+
+      if (auto const& registry = session.preparedNextRegistry(); !force)
       {
         if (auto const optActiveToken = registry.activeToken(); optActiveToken)
         {
           if (auto const optAnchor = registry.anchorFor(*optActiveToken);
-              optAnchor && optAnchor->trackId() == *optSuccessor)
+              optAnchor && optAnchor->trackId() == successor)
           {
             return true;
           }
         }
       }
 
-      cancelPendingLookahead();
-      optInstalledLookahead.reset();
-      auto const optDisarmedToken = transport.clearPreparedNext();
-      registry.invalidate(optDisarmedToken);
+      auto const canReuse = !force && pendingLookaheadPtr && pendingLookaheadPtr->admission.isPending() &&
+                            isLookaheadCandidateCurrent(*pendingLookaheadPtr);
 
-      if (!optSuccessor)
+      if (!canReuse)
       {
-        return false;
+        // Disarm an obsolete commitment before library I/O: render can still latch it.
+        disarmLookahead();
       }
 
-      auto const successor = *optSuccessor;
-      auto const sourceListId = session.cursor().launchSpec().sourceListId;
+      auto requestRes = playbackRequestForTrack(library, successor);
+
+      if (canReuse)
+      {
+        if (requestRes && pendingLookaheadPtr->request == *requestRes)
+        {
+          return true;
+        }
+
+        disarmLookahead();
+      }
+
       return tryPrepareLookahead(PendingLookahead{.trackId = successor,
-                                                  .sourceListId = sourceListId,
+                                                  .sourceListId = session.cursor().launchSpec().sourceListId,
                                                   .occurrenceId = occurrenceId,
-                                                  .failedPreparationTrackIds = {}});
+                                                  .failedPreparationTrackIds = {}},
+                                 std::move(requestRes));
     }
 
     Result<> startTrack(TrackId const trackId, ShuffleHistory::TransitionOrigin const origin)
@@ -1048,13 +1075,15 @@ namespace ao::rt
             // Repeat One can retain the commitment across a projection gap. Its input still
             // failed for this occurrence, even if there is no eligible retry right now.
             failedLookaheadInputs.push_back(
-              {.trackId = optInstalled->trackId, .input = std::move(optInstalled->input)});
+              {.trackId = optInstalled->trackId, .input = std::move(optInstalled->request.input)});
 
             if (optInstalled->attemptCount < kMaxConsecutivePlaybackFailures &&
                 isLookaheadCandidateCurrent(*optInstalled))
             {
               optInstalled->onExhaustion = ShuffleHistory::OnExhaustion::KeepCandidate;
-              tryPrepareLookahead(std::move(*optInstalled), LookaheadAdmission::AfterInstalledFailure);
+              auto requestRes = playbackRequestForTrack(library, optInstalled->trackId);
+              tryPrepareLookahead(
+                std::move(*optInstalled), std::move(requestRes), LookaheadTrigger::AfterInstalledFailure);
             }
           }
 

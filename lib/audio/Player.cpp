@@ -15,6 +15,7 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
+#include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
@@ -1181,9 +1182,9 @@ namespace ao::audio
     return _implPtr->enginePtr->setNext(item);
   }
 
-  Result<> Player::prepareNextAsync(Engine::PlaybackItem const& item,
-                                    PreparationAcceptance acceptance,
-                                    PreparedNextCompletion completion)
+  Result<LookaheadAdmission> Player::prepareNextAsync(Engine::PlaybackItem const& item,
+                                                      PreparationAcceptance acceptance,
+                                                      PreparedNextCompletion completion)
   {
     _implPtr->ensureOnExecutor();
     _implPtr->cancelLookaheadPreparation();
@@ -1231,11 +1232,12 @@ namespace ao::audio
                               [](detail::TrackPreparation&& ready, Engine& engine)
                               { return std::move(ready).adoptNext(engine); });
 
-      return {};
+      return LookaheadAdmission{};
     }
 
     auto* const runtime = _implPtr->asyncRuntime;
     auto const callbackGatePtr = _implPtr->gatePtr;
+    auto admissionToken = std::stop_token{};
     _implPtr->lookaheadPreparationTask = runtime->spawnCancellable(
       [runtime,
        callbackGatePtr,
@@ -1252,8 +1254,9 @@ namespace ao::audio
           std::move(completion),
           [](detail::TrackPreparation&& ready, Engine& engine) { return std::move(ready).adoptNext(engine); },
           stopToken);
-      });
-    return {};
+      },
+      admissionToken);
+    return LookaheadAdmission{std::move(admissionToken)};
   }
 
   void Player::cancelStartPreparation()

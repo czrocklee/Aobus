@@ -3,7 +3,11 @@
 
 #include "runtime/playback/PlaybackSuccession.h"
 #include "test/TestFixtureSupport.h"
+#include "test/audio/EngineTestSupport.h"
+#include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/PlaybackSuccessionBaseTestSupport.h"
+#include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
+#include "test/runtime/PlaybackTestSupport.h"
 #include <ao/Error.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/ListMutation.h>
@@ -17,10 +21,13 @@
 #include <ao/rt/library/LibraryCommands.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <variant>
 
 namespace ao::rt::test
@@ -54,6 +61,93 @@ namespace ao::rt::test
     CHECK(noOpRes->status == AuthoringStatus::NoOp);
     CHECK(succession.state().optResolvedSuccessor == fixture.thirdTrackId);
     CHECK(changedCount == 1);
+  }
+
+  TEST_CASE(
+    "PlaybackSuccession - pending lookahead survives unrelated edits and publishes the successor's launch title",
+    "[concurrency]")
+  {
+    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto fixture = playback_succession::PlaybackSuccessionTransportFixture{
+      playback_succession::PlaybackSuccessionTransportFixtureConfig{
+        .blockingGatePtr = gatePtr, .blockedFileName = "transport-playable-1.flac"}};
+    auto release = playback_succession::PreparationReleaseGuard{gatePtr};
+    fixture.buildThreeTrackManualView();
+    auto& succession = *fixture.successionPtr;
+    auto& transport = fixture.transport.playbackTransport;
+    // Give B a single pending admission, independent of the launch projection's initial reset.
+    succession.setRepeatMode(RepeatMode::One);
+    REQUIRE(fixture.playAndWait(fixture.firstTrackId));
+    succession.setRepeatMode(RepeatMode::Off);
+    REQUIRE(gatePtr->tryWaitForEntry());
+    REQUIRE(succession.state().optResolvedSuccessor == fixture.secondTrackId);
+
+    auto const releaseAndAdvance = [&]
+    {
+      release.release();
+      fixture.settleLookaheadPreparation();
+      auto optWinner = std::optional<PlaybackTransport::NowPlayingChanged>{};
+      auto const sub = transport.onNowPlayingChanged([&](auto const& event) { optWinner = event; });
+      REQUIRE(fixture.transport.renderTarget);
+      auto output = std::array<std::byte, 4096>{};
+      REQUIRE(tryDriveRenderUntil(
+        *fixture.transport.renderTarget, fixture.transport.executor, output, [&] { return optWinner.has_value(); }));
+      REQUIRE(optWinner->trackId == fixture.secondTrackId);
+      REQUIRE(optWinner->optPreparedNextToken);
+    };
+
+    SECTION("an unrelated projection update keeps the pending decoder work")
+    {
+      auto const editRes = fixture.commandsFixture.updateMetadata(
+        std::array{fixture.thirdTrackId}, MetadataPatch{.optTitle = "Edited third"});
+      REQUIRE(editRes);
+      REQUIRE(editRes->changes.size() == 1);
+      REQUIRE(editRes->changes.front().trackId == fixture.thirdTrackId);
+      releaseAndAdvance();
+      // Only B's original inspection and its output decoder; a restart adds another inspection.
+      CHECK(gatePtr->createdPtr->load() == 2);
+    }
+
+    SECTION("an edit to the pending successor is reflected in the winning request")
+    {
+      REQUIRE(fixture.commandsFixture.updateMetadata(
+        std::array{fixture.secondTrackId}, MetadataPatch{.optTitle = "Edited second"}));
+      releaseAndAdvance();
+      CHECK(transport.state().nowPlaying.title == "Edited second");
+    }
+  }
+
+  TEST_CASE("PlaybackSuccession - pending lookahead cancelled by rejected staging can be prepared on the next update",
+            "[concurrency]")
+  {
+    auto fixture = PlaybackSuccessionFixture{};
+    fixture.buildThreeTrackManualView();
+    fixture.removePlayableFile(fixture.thirdTrackId);
+    REQUIRE(fixture.playAndWait(fixture.firstTrackId));
+    auto& succession = *fixture.successionPtr;
+    // Force a new B preparation, then reach Player's synchronous staging without pumping its owner.
+    succession.setRepeatMode(RepeatMode::All);
+    auto const rejectedRes = fixture.playbackTransport.playTrack(fixture.thirdTrackId, fixture.listId);
+    REQUIRE_FALSE(rejectedRes);
+    REQUIRE(rejectedRes.error().code == Error::Code::IoError);
+    REQUIRE(succession.state().optResolvedSuccessor == fixture.secondTrackId);
+
+    // Without a refresh, the empty slot proves staging cancelled B. A token after the edit
+    // must therefore come from a new preparation, not the original one.
+    auto const refresh = GENERATE(false, true);
+
+    if (refresh)
+    {
+      REQUIRE(fixture.commandsFixture.updateMetadata(
+        std::array{fixture.thirdTrackId}, MetadataPatch{.optTitle = "Edited third"}));
+    }
+
+    // Fence inspection and output preparation on the single worker before checking installation.
+    auto& runtime = fixture.asyncRuntime;
+    runQueuedTask(runtime, fixture.executor, runtime.resumeOnCallbackExecutorAsync());
+    runQueuedTask(runtime, fixture.executor, runtime.resumeOnCallbackExecutorAsync());
+    CHECK(fixture.playbackTransport.state().nowPlaying.trackId == fixture.firstTrackId);
+    CHECK(fixture.playbackTransport.clearPreparedNext().has_value() == refresh);
   }
 
   TEST_CASE("PlaybackSuccession - smart membership changes retain current audio and a gap anchor")

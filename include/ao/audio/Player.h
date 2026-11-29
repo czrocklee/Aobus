@@ -9,6 +9,7 @@
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
+#include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
@@ -112,10 +113,13 @@ namespace ao::audio
     Result<Engine::PreparedNextResult> prepareNext(Engine::PlaybackItem const& item);
     /// Admits best-effort lookahead preparation. Success reports admission only;
     /// an acceptance veto completes once with `Conflict`, while cancellation,
-    /// replacement, or teardown may suppress completion.
-    Result<> prepareNextAsync(Engine::PlaybackItem const& item,
-                              PreparationAcceptance acceptance,
-                              PreparedNextCompletion completion);
+    /// replacement, or teardown may suppress completion. The admission ceases to
+    /// be pending before settlement callbacks run, or immediately on cancellation.
+    /// A lookahead settled inline is never returned as pending. The receipt tracks
+    /// Player's registration, not whether the async runtime is still running.
+    Result<LookaheadAdmission> prepareNextAsync(Engine::PlaybackItem const& item,
+                                                PreparationAcceptance acceptance,
+                                                PreparedNextCompletion completion);
     void cancelStartPreparation();
     void cancelLookaheadPreparation();
     std::optional<Engine::PlaybackItemId> clearPreparedNext();
