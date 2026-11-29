@@ -72,33 +72,33 @@ namespace ao::rt
     }
   } // namespace
 
-  Result<NormalizedTrackTagEdit> normalizeTrackTagEdit(std::span<std::string const> const tagsToAdd,
-                                                       std::span<std::string const> const tagsToRemove)
-  {
-    auto addRes = normalizeTags(tagsToAdd);
-
-    if (!addRes)
-    {
-      return std::unexpected{addRes.error()};
-    }
-
-    auto removeRes = normalizeTags(tagsToRemove);
-
-    if (!removeRes)
-    {
-      return std::unexpected{removeRes.error()};
-    }
-
-    if (std::ranges::any_of(*addRes, [&](auto const& tag) { return std::ranges::contains(*removeRes, tag); }))
-    {
-      return makeError(Error::Code::InvalidInput, "A tag cannot be both added and removed");
-    }
-
-    return NormalizedTrackTagEdit{.tagsToAdd = std::move(*addRes), .tagsToRemove = std::move(*removeRes)};
-  }
-
   namespace detail
   {
+    Result<NormalizedTrackTagEdit> normalizeTrackTagEdit(std::span<std::string const> const tagsToAdd,
+                                                         std::span<std::string const> const tagsToRemove)
+    {
+      auto addRes = normalizeTags(tagsToAdd);
+
+      if (!addRes)
+      {
+        return std::unexpected{addRes.error()};
+      }
+
+      auto removeRes = normalizeTags(tagsToRemove);
+
+      if (!removeRes)
+      {
+        return std::unexpected{removeRes.error()};
+      }
+
+      if (std::ranges::any_of(*addRes, [&](auto const& tag) { return std::ranges::contains(*removeRes, tag); }))
+      {
+        return makeError(Error::Code::InvalidInput, "A tag cannot be both added and removed");
+      }
+
+      return NormalizedTrackTagEdit{.tagsToAdd = std::move(*addRes), .tagsToRemove = std::move(*removeRes)};
+    }
+
     Result<std::string> normalizeRuntimeText(std::string_view const value, std::string_view const context)
     {
       auto normalizedRes = utility::normalizeUtf8Nfc(value);

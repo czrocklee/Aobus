@@ -756,28 +756,42 @@ namespace ao::rt
                                                                          std::span<TrackId const> trackIds,
                                                                          TrackPropertiesPatch const& patch)
     {
-      auto normalizedPatchRes = normalizeMetadataPatch(patch.metadata);
+      auto normalizedRes = normalizeTrackPropertiesPatch(patch);
 
-      if (!normalizedPatchRes)
+      if (!normalizedRes)
       {
-        return std::unexpected{normalizedPatchRes.error()};
-      }
-
-      auto editRes = normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove);
-
-      if (!editRes)
-      {
-        return std::unexpected{editRes.error()};
+        return std::unexpected{normalizedRes.error()};
       }
 
       return applyNormalizedTrackPatch(transaction,
                                        trackIds,
-                                       *normalizedPatchRes,
-                                       editRes->tagsToAdd,
-                                       editRes->tagsToRemove,
+                                       normalizedRes->metadata,
+                                       normalizedRes->tagsToAdd,
+                                       normalizedRes->tagsToRemove,
                                        "Failed to update track properties");
     }
   } // namespace
+
+  Result<TrackPropertiesPatch> normalizeTrackPropertiesPatch(TrackPropertiesPatch const& patch)
+  {
+    auto metadataRes = normalizeMetadataPatch(patch.metadata);
+
+    if (!metadataRes)
+    {
+      return std::unexpected{metadataRes.error()};
+    }
+
+    auto tagsRes = detail::normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove);
+
+    if (!tagsRes)
+    {
+      return std::unexpected{tagsRes.error()};
+    }
+
+    return TrackPropertiesPatch{.metadata = std::move(*metadataRes),
+                                .tagsToAdd = std::move(tagsRes->tagsToAdd),
+                                .tagsToRemove = std::move(tagsRes->tagsToRemove)};
+  }
 
   async::Task<Result<UpdateTrackMetadataReply>> LibraryCommands::Impl::previewUpdateMetadataAsync(
     LibraryWriteLane::Submission submission,

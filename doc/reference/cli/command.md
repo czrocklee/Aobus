@@ -79,7 +79,9 @@ The URI is a nonempty music-root-relative manifest path, not an absolute disk pa
 `--raw` dump modes support only plain output. `track dump` without `--id` dumps all tracks; an explicit `--id` must identify an existing track, including in raw mode.
 `--output` is reserved by the global format option, so file-destination options are `-o, --output-file`.
 An explicitly empty `--filter` expression is rejected instead of silently selecting every track.
-For a valid mutating command, a `--filter` that matches no track is a successful no-op and reports zero counts. A `track update` that both adds and removes the same tag is invalid even if no track matches.
+For a valid mutating command, a `--filter` that matches no track is a successful no-op and reports zero counts.
+`track update` validates metadata and tags even when no track matches.
+For example, it rejects an update if two distinct custom keys are equal after NFC normalization or if the update both adds and removes the same tag.
 
 Track update field options are:
 

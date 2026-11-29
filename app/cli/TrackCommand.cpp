@@ -121,8 +121,7 @@ namespace ao::cli
       return true;
     }
 
-    std::vector<TrackId> resolveUpdateTargets(library::MusicLibrary const& ml,
-                                              rt::LibrarySnapshot& snapshot,
+    std::vector<TrackId> resolveUpdateTargets(CliRuntime& cli,
                                               std::vector<std::uint32_t> const& rawIds,
                                               std::optional<std::string> const& optFilter)
     {
@@ -133,6 +132,7 @@ namespace ao::cli
 
       if (!rawIds.empty())
       {
+        auto snapshot = cli.library().snapshot();
         return requireTrackIds(snapshot, rawIds);
       }
 
@@ -146,7 +146,7 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput, "track update requires a non-empty --filter expression");
       }
 
-      return queryMatchingTrackIds(ml, *optFilter);
+      return queryMatchingTrackIds(cli.musicLibrary(), *optFilter);
     }
 
     std::vector<TrackId> resolveShowTargets(library::MusicLibrary const& ml,
@@ -431,28 +431,15 @@ namespace ao::cli
       std::println(os, "deleted track: {}{}", reply.trackId, dryRun ? " (dry-run)" : "");
     }
 
-    void updateTracks(CliRuntime& cli,
-                      std::vector<std::uint32_t> const& rawIds,
-                      std::optional<std::string> const& optFilter,
-                      rt::MetadataPatch const& patch,
-                      bool dryRun)
+    void updateTrackMetadata(CliRuntime& cli,
+                             std::vector<TrackId> const& targetIds,
+                             rt::MetadataPatch patch,
+                             bool dryRun)
     {
-      auto const& ml = cli.musicLibrary();
-      auto snapshot = cli.library().snapshot();
-      auto const targetIds = resolveUpdateTargets(ml, snapshot, rawIds, optFilter);
-
-      // A filter that matches nothing is a successful no-op, not an authoring
-      // error: the runtime refuses to bind an empty target set, so report zero
-      // counts without submitting a mutation.
-      if (targetIds.empty())
-      {
-        formatUpdateReply(rt::UpdateTrackMetadataReply{}, dryRun, 0, cli.options().format, cli.io().out);
-        return;
-      }
-
       if (dryRun)
       {
-        auto const replyRes = cli.runTask(cli.core().libraryCommands().previewUpdateMetadataAsync(targetIds, patch));
+        auto const replyRes =
+          cli.runTask(cli.core().libraryCommands().previewUpdateMetadataAsync(targetIds, std::move(patch)));
 
         if (!replyRes)
         {
@@ -471,7 +458,8 @@ namespace ao::cli
         throwCommandError(bindingRes.error());
       }
 
-      auto const replyRes = cli.runTask(cli.core().libraryCommands().updateMetadataAsync(*bindingRes, patch));
+      auto const replyRes =
+        cli.runTask(cli.core().libraryCommands().updateMetadataAsync(*bindingRes, std::move(patch)));
 
       if (!replyRes)
       {
@@ -495,27 +483,8 @@ namespace ao::cli
 
     // Applies one atomic metadata-and-tag edit. There is no preview form for
     // the combined properties mutation, so the caller rejects --dry-run first.
-    void updateTrackProperties(CliRuntime& cli,
-                               std::vector<std::uint32_t> const& rawIds,
-                               std::optional<std::string> const& optFilter,
-                               rt::TrackPropertiesPatch patch)
+    void updateTrackProperties(CliRuntime& cli, std::vector<TrackId> const& targetIds, rt::TrackPropertiesPatch patch)
     {
-      auto const& ml = cli.musicLibrary();
-      auto snapshot = cli.library().snapshot();
-      auto const targetIds = resolveUpdateTargets(ml, snapshot, rawIds, optFilter);
-
-      if (targetIds.empty())
-      {
-        if (auto const editRes = rt::normalizeTrackTagEdit(patch.tagsToAdd, patch.tagsToRemove); !editRes)
-        {
-          throwCommandError(editRes.error());
-        }
-
-        auto const noTagChanges = rt::EditTrackTagsReply{};
-        formatUpdateReply(rt::UpdateTrackMetadataReply{}, false, 0, cli.options().format, cli.io().out, &noTagChanges);
-        return;
-      }
-
       auto const bindingRes = cli.library().bindTrackTargets(targetIds);
 
       if (!bindingRes)
@@ -1505,15 +1474,11 @@ namespace ao::cli
 
     void runTrackUpdateCommand(CliRuntime& cli, TrackUpdateCliOptions const& options)
     {
-      auto patch = rt::MetadataPatch{};
-      bool hasPatch = tryApplyTrackUpdateFieldOptions(options, patch);
-      hasPatch = tryApplyTrackUpdateCustomOptions(options, patch) || hasPatch;
-
-      // Literal callbacks append even empty tag operands. Keep their buffers
-      // intact because dotted options can schedule the command callback again.
-      auto const& tagsToAdd = *options.addTagsPtr;
-      auto const& tagsToRemove = *options.removeTagsPtr;
-      bool const hasTags = !tagsToAdd.empty() || !tagsToRemove.empty();
+      // Copy the literal operands: dotted options can schedule this callback again.
+      auto patch = rt::TrackPropertiesPatch{.tagsToAdd = *options.addTagsPtr, .tagsToRemove = *options.removeTagsPtr};
+      bool hasPatch = tryApplyTrackUpdateFieldOptions(options, patch.metadata);
+      hasPatch = tryApplyTrackUpdateCustomOptions(options, patch.metadata) || hasPatch;
+      bool const hasTags = !patch.tagsToAdd.empty() || !patch.tagsToRemove.empty();
 
       if (!hasPatch && !hasTags)
       {
@@ -1532,17 +1497,29 @@ namespace ao::cli
       auto const optFilter =
         options.filter->count() > 0 ? std::optional{options.filter->as<std::string>()} : std::nullopt;
 
-      if (!hasTags)
+      auto const targetIds = resolveUpdateTargets(cli, rawIds, optFilter);
+
+      if (targetIds.empty())
       {
-        updateTracks(cli, rawIds, optFilter, patch, dryRun);
+        // Empty selections cannot be bound, but invalid patch input is still an error.
+        if (auto const normalizedRes = rt::normalizeTrackPropertiesPatch(patch); !normalizedRes)
+        {
+          throwCommandError(normalizedRes.error());
+        }
+
+        auto const noTagChanges = rt::EditTrackTagsReply{};
+        formatUpdateReply({}, dryRun, 0, cli.options().format, cli.io().out, hasTags ? &noTagChanges : nullptr);
         return;
       }
 
-      updateTrackProperties(
-        cli,
-        rawIds,
-        optFilter,
-        rt::TrackPropertiesPatch{.metadata = std::move(patch), .tagsToAdd = tagsToAdd, .tagsToRemove = tagsToRemove});
+      if (hasTags)
+      {
+        updateTrackProperties(cli, targetIds, std::move(patch));
+      }
+      else
+      {
+        updateTrackMetadata(cli, targetIds, std::move(patch.metadata), dryRun);
+      }
     }
 
     // CLI11's protected subclassing surface keeps optional vector operands on

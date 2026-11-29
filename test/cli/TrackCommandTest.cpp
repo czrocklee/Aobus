@@ -937,6 +937,62 @@ namespace ao::cli::test
     CHECK(tags.num_children() == 0);
   }
 
+  TEST_CASE("CLI - track update rejects NFC-colliding custom keys regardless of filter matches")
+  {
+    auto fixture = CliFixture{};
+    auto const trackId = fixture.addTrack(library::test::TrackSpec{
+      .title = "Before", .uri = "track.flac", .tags = {"live"}, .customMetadata = {{"mood", "bright"}}});
+    auto const id = std::to_string(trackId.raw());
+
+    auto const checkFilters = [&](auto... options)
+    {
+      for (auto const* const filter : {R"($title = "Before")", R"($title = "Missing")"})
+      {
+        CAPTURE(filter);
+        checkDomainFailure(fixture.run({"track",
+                                        "update",
+                                        "--filter",
+                                        filter,
+                                        "--title",
+                                        "Renamed",
+                                        "--set",
+                                        "Caf\u00e9=first",
+                                        "--set",
+                                        "Cafe\u0301=second",
+                                        options...}),
+                           "unique after NFC normalization");
+
+        auto const result = fixture.run({"-O", "json", "track", "show", id});
+        REQUIRE(result.status == 0);
+        auto const tree = parseYaml(result.out);
+        CHECK(yaml::scalarView(tree.rootref()["title"]) == "Before");
+        auto const custom = tree.rootref()["custom"];
+        REQUIRE(custom.is_map());
+        CHECK(custom.num_children() == 1);
+        CHECK(yaml::scalarView(yaml::findChild(custom, "mood")) == "bright");
+        auto const tags = tree.rootref()["tags"];
+        REQUIRE(tags.is_seq());
+        REQUIRE(tags.num_children() == 1);
+        CHECK(yaml::scalarView(tags[0]) == "live");
+      }
+    };
+
+    SECTION("metadata only")
+    {
+      checkFilters();
+    }
+
+    SECTION("metadata preview")
+    {
+      checkFilters("--dry-run");
+    }
+
+    SECTION("metadata and tags")
+    {
+      checkFilters("--add-tag", "fav", "--remove-tag", "live");
+    }
+  }
+
   TEST_CASE("CLI - track update rejects dry-run when adding or removing tags")
   {
     auto fixture = CliFixture{};

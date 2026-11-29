@@ -12,7 +12,6 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -99,16 +98,6 @@ namespace ao::rt
     bool operator==(UpdateTrackMetadataReply const&) const = default;
   };
 
-  struct NormalizedTrackTagEdit final
-  {
-    std::vector<std::string> tagsToAdd;
-    std::vector<std::string> tagsToRemove;
-  };
-
-  /// Normalize and deduplicate each side, rejecting tags present on both. Does not access the library.
-  Result<NormalizedTrackTagEdit> normalizeTrackTagEdit(std::span<std::string const> tagsToAdd,
-                                                       std::span<std::string const> tagsToRemove);
-
   struct EditTrackTagsReply final
   {
     std::vector<TrackTagsChange> changes{};
@@ -123,6 +112,9 @@ namespace ao::rt
     std::vector<std::string> tagsToAdd{};
     std::vector<std::string> tagsToRemove{};
   };
+
+  /// Validate and normalize metadata and tags without binding targets or opening a library transaction.
+  Result<TrackPropertiesPatch> normalizeTrackPropertiesPatch(TrackPropertiesPatch const& patch);
 
   struct UpdateTrackPropertiesReply final
   {
