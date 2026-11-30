@@ -24,7 +24,6 @@
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 #include <ao/uimodel/library/property/TrackPropertiesPreparation.h>
-#include <ao/uimodel/library/track/TrackAuthoring.h>
 #include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 
 #include <algorithm>
@@ -288,15 +287,13 @@ namespace ao::appkit
       _form.restoreFieldEdit(field.spec.field);
       field.changed = false;
     }
-    else if (auto valueRes = uimodel::parseTrackPropertiesFieldInput(field.spec.editorKind, field.text); valueRes)
+    else if (uimodel::applyTrackPropertiesFieldText(_form, field.spec.field, field.text))
     {
-      _form.setFieldInput(field.spec.field, std::move(*valueRes));
       field.changed = _form.hasFieldChange(field.spec.field);
     }
     else
     {
-      // Retain invalid native text for correction, never the previous valid replacement for retry.
-      _form.restoreFieldEdit(field.spec.field);
+      // The draft withdrew this edit; keep the raw native text for correction.
       field.optInputError.emplace(uimodel::trackPropertiesInputHint(_catalog, field.spec.editorKind));
     }
 

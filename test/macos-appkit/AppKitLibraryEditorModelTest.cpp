@@ -8,6 +8,7 @@
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/library/Library.h>
@@ -105,6 +106,46 @@ namespace ao::appkit::test
     auto const snapshot = library.snapshot();
     CHECK(snapshot.revision() == revision + 1);
     CHECK(std::ranges::is_permutation(snapshot.selectionTags(targets), std::vector<std::string>{"#\"\"", "Jazz"}));
+  }
+
+  TEST_CASE("LibraryEditorModel - an invalid year keeps its raw spelling until corrected to the baseline")
+  {
+    auto tempDir = ao::test::TempDir{};
+    auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
+    auto* const executor = executorPtr.get();
+    auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
+    auto& runtime = ownerPtr->runtime();
+    auto const track = rt::test::addRuntimeTrack(*ownerPtr, {.year = 2003});
+    executor->runUntilIdle();
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto model = LibraryEditorModel{
+      uimodel::LibraryEditing{ownerPtr->libraryCommands()}, runtime.async(), runtime.notifications(), catalog, [] {}};
+    auto const closeOnExit = gsl_lite::finally(
+      [&]
+      {
+        model.shutdown();
+        ownerPtr->shutdown();
+        executor->runUntilIdle();
+      });
+    REQUIRE(model.beginProperties(std::array{track}));
+    auto const year = std::ranges::find(
+      model.state().fields, rt::TrackField::Year, [](LibraryEditorField const& row) { return row.spec.field; });
+    REQUIRE(year != model.state().fields.end());
+    auto const index = static_cast<std::size_t>(year - model.state().fields.begin());
+    model.editField(index, "065535");
+    model.editField(index, "0655350");
+    model.save();
+    REQUIRE_FALSE(model.state().busy);
+    CHECK(model.state().optInvalidField == rt::TrackField::Year);
+    CHECK(model.state().error == i18n::requiredText(catalog, i18n::MessageId::TrackNumberInvalid));
+    CHECK(year->text == "0655350");
+    CHECK(model.state().dirty);
+
+    model.editField(index, "02003");
+    CHECK(year->text == "2003");
+    CHECK_FALSE(model.state().dirty);
+    CHECK_FALSE(model.state().optInvalidField);
+    CHECK(model.state().error.empty());
   }
 
   TEST_CASE("LibraryEditorModel - shutdown preserves a committed Properties edit with publication pending",

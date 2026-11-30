@@ -785,8 +785,12 @@ namespace ao::gtk::test
       genre->set_text("Classical");
       auto* const year = findEntryForLabel(dialog, fieldLabel(MessageId::TrackFieldYear));
       REQUIRE(year != nullptr);
+      REQUIRE(year->grab_focus());
+      year->set_text("2024");
+      REQUIRE(save->is_sensitive());
       year->set_text("65536");
-      genre->grab_focus();
+      REQUIRE(genre->grab_focus());
+      CHECK(year->get_text() == "65536");
       CHECK_FALSE(save->is_sensitive());
       dialog.response(Gtk::ResponseType::OK);
       drainGtkEvents();

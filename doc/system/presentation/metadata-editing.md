@@ -100,7 +100,9 @@ Session ownership, subscriptions, native installation, and teardown remain front
 
 ### Built-in metadata
 
-The shared field codec decodes input, and the form builds a typed `MetadataPatch` from accepted edits. `rowView()` still describes the captured baseline. Untouched or restored mixed fields contribute no patch. A user-entered replacement for a mixed field does, even if it equals the first target's value; a replacement equal to a common original is omitted.
+For raw text entered in Properties, UIModel chooses the codec from the field and stages the decoded value. Invalid text withdraws the previous edit for that field only; the frontend keeps the text for correction. A valid input result does not mean the draft has changes or can be saved. Controls that already have a typed value can stage it directly.
+
+The form builds a typed `MetadataPatch` from accepted edits. `rowView()` describes the captured baseline. Untouched or restored mixed fields contribute no patch. A user-entered replacement for a mixed field does, even if it equals the first target's value; a replacement equal to a common original is omitted.
 
 In a multi-track draft, empty text, numeric zero, or an absent recording date withdraws the replacement for that field, whether its baseline was common or mixed. The blank editor can still show the captured value or mixed marker as a placeholder; losing focus must not promote that placeholder to input. Only a distinct Clear action naming the field and target count stages a clear on every bound track. It supersedes earlier input for that field. Restoring the field discards its replacement or clear and preserves other draft edits; it never restores the superseded text.
 
@@ -258,7 +260,7 @@ tag equality, matching, stored tag bytes, or mutation semantics.
 - [`TrackDetailProjection.cpp`](../../../app/runtime/projection/TrackDetailProjection.cpp) builds and observes live snapshots.
 - [`TrackFieldGrid.cpp`](../../../app/uimodel/library/detail/TrackFieldGrid.cpp) and [`TrackFieldGrid.h`](../../../app/include/ao/uimodel/library/detail/TrackFieldGrid.h) own field selection and visibility.
 - [`TrackAuthoring.h`](../../../app/include/ao/uimodel/library/track/TrackAuthoring.h) owns edit decoding, writable-field classification, patch construction, and inline mixed-value protection.
-- [`TrackPropertiesFormModel.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormModel.h) owns baseline and draft state, per-field replacement and clear, and patch construction. [`TrackPropertiesFormSpec.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormSpec.h) owns editor kinds and input decoding.
+- [`TrackPropertiesFormModel.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormModel.h) owns baseline and draft state, per-field replacement and clear, and patch construction. [`TrackPropertiesFormSpec.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormSpec.h) owns editor kinds and the operation that decodes and stages raw field input.
 - [`TrackCustomMetadata.cpp`](../../../app/uimodel/library/detail/TrackCustomMetadata.cpp) owns display, validation, and update/delete patches. It has no undo API.
 - [`TrackCredits.h`](../../../app/include/ao/uimodel/library/detail/TrackCredits.h) owns shared scoped list editing, typed row validation and localized messages, complete per-kind baselines, detail/summary formatting, and common-scope clear-undo eligibility. It does not own the pending offer.
 - [`TagText.h`](../../../app/include/ao/uimodel/field/TagText.h) formats individual names for frontends and plain CLI output. [`TrackRowField.cpp`](../../../app/uimodel/field/TrackRowField.cpp) joins them for track rows; [`TagEdit.cpp`](../../../app/uimodel/library/property/TagEdit.cpp) owns tag mutation submission and status text.

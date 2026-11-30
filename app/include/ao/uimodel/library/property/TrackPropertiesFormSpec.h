@@ -19,6 +19,8 @@ namespace ao::i18n
 
 namespace ao::uimodel
 {
+  class TrackPropertiesFormModel;
+
   enum class TrackPropertiesFormEditorKind : std::uint8_t
   {
     Text,
@@ -44,6 +46,8 @@ namespace ao::uimodel
   };
 
   Result<TrackFieldEditValue> parseTrackPropertiesFieldInput(TrackPropertiesFormEditorKind kind, std::string_view text);
+  /// Decode user input for this field and stage it in the draft. Invalid input withdraws only this field's edit.
+  Result<> applyTrackPropertiesFieldText(TrackPropertiesFormModel& form, rt::TrackField field, std::string_view text);
   /// Localized syntax hint for the constrained scalar editors (empty for ordinary text).
   std::string_view trackPropertiesInputHint(i18n::MessageCatalog const& textCatalog,
                                             TrackPropertiesFormEditorKind kind);

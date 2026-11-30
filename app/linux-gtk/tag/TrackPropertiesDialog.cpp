@@ -629,21 +629,18 @@ namespace ao::gtk
       return;
     }
 
-    auto const text = entry.get_text().raw();
-    auto inputRes = uimodel::parseTrackPropertiesFieldInput(editor.kind, text);
+    auto const inputRes = uimodel::applyTrackPropertiesFieldText(_formModel, editor.field, entry.get_text().raw());
     editor.invalid = !inputRes;
 
     if (inputRes)
     {
       entry.remove_css_class("error");
       entry.set_tooltip_text("");
-      _formModel.setFieldInput(editor.field, std::move(*inputRes));
     }
     else
     {
       entry.add_css_class("error");
       entry.set_tooltip_text(std::string{uimodel::trackPropertiesInputHint(_textCatalog, editor.kind)});
-      _formModel.restoreFieldEdit(editor.field);
     }
 
     updateSaveEnabled();
