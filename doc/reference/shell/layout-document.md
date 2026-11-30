@@ -159,6 +159,7 @@ Missing, unknown, and recursive template references may produce diagnostic nodes
 
 The file ceiling is checked before YAML parsing and before atomic replacement with serialized output.
 Tree-limit exhaustion returns `ValueTooLarge`.
+YAML decoding and encoding also reject a node tree deeper than `64`, so the store never writes a preset it cannot read back.
 Allocation failures during preparation follow the [shared exception-carrier rules](../../system/failure/exception-carriers.md#language-and-asynchronous-transport) rather than being translated to `ResourceExhausted`.
 
 ## Compatibility and versioning

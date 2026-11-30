@@ -16,6 +16,7 @@
 #include <optional>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 
 namespace ao::gtk
@@ -45,28 +46,29 @@ namespace ao::gtk
   Result<bool> ShellLayoutStore::isNewerFile(std::filesystem::path const& path) const
   {
     auto store = rt::ConfigStore{path, rt::ConfigStore::OpenMode::ReadOnly, _limits.maxFileBytes};
-    auto doc = uimodel::LayoutDocument{};
+    auto const presentRes = store.contains(kShellLayoutConfigGroup);
 
-    if (auto const loadedRes = uimodel::loadLayout(store, kShellLayoutConfigGroup, doc); !loadedRes)
+    if (!presentRes)
     {
-      if (store.hasNewerGroup(kShellLayoutConfigGroup))
+      // Unparseable content is removable; unreadable or oversized files are not.
+      if (presentRes.error().code == Error::Code::FormatRejected)
       {
-        return true;
+        return false;
       }
 
-      // Only rejected content carries these codes. Any other failure, such as
-      // a file this build cannot open or one above its size ceiling, leaves
-      // the version unread. A file this build cannot parse counts as rejected
-      // content, so a newer preset is kept only while it stays YAML this
-      // build parses.
-      if (auto const code = loadedRes.error().code;
-          code != Error::Code::FormatRejected && code != Error::Code::NotSupported)
-      {
-        return std::unexpected{loadedRes.error()};
-      }
+      return std::unexpected{presentRes.error()};
     }
 
-    return false;
+    if (!*presentRes)
+    {
+      return false;
+    }
+
+    // The bytes are loaded. ConfigStore checks the protected version before interpreting
+    // the group's payload, so a rejected v1 payload must not prevent an explicit Reset.
+    auto doc = uimodel::LayoutDocument{};
+    std::ignore = uimodel::loadLayout(store, kShellLayoutConfigGroup, doc);
+    return store.hasNewerGroup(kShellLayoutConfigGroup);
   }
 
   Result<std::optional<uimodel::LayoutDocument>> ShellLayoutStore::load(std::string_view presetId) const

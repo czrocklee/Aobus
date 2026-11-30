@@ -25,16 +25,17 @@ namespace ao::uimodel
     static constexpr std::size_t kDefaultMaxFileBytes = std::size_t{256} * 1024;
     static constexpr std::size_t kDefaultMaxAuthoredEntries = 4096;
     static constexpr std::size_t kDefaultMaxEffectiveEntries = 2048;
-    static constexpr std::size_t kDefaultMaxDepth = 64;
+    // YAML decoding and encoding reject a deeper node tree; preparation budgets default to it.
+    static constexpr std::size_t kMaxDepth = 64;
     static constexpr std::size_t kDefaultMaxAuthoredValueBytes = std::size_t{256} * 1024;
     static constexpr std::size_t kDefaultMaxEffectiveValueBytes = std::size_t{512} * 1024;
 
     std::size_t maxFileBytes = kDefaultMaxFileBytes;
     LayoutTreeLimits authored{.maxEntries = kDefaultMaxAuthoredEntries,
-                              .maxDepth = kDefaultMaxDepth,
+                              .maxDepth = kMaxDepth,
                               .maxValueBytes = kDefaultMaxAuthoredValueBytes};
     LayoutTreeLimits effective{.maxEntries = kDefaultMaxEffectiveEntries,
-                               .maxDepth = kDefaultMaxDepth,
+                               .maxDepth = kMaxDepth,
                                .maxValueBytes = kDefaultMaxEffectiveValueBytes};
   };
 
