@@ -100,7 +100,7 @@ Session ownership, subscriptions, native installation, and teardown remain front
 
 ### Built-in metadata
 
-The shared field codec decodes input, and the form builds a typed `MetadataPatch` from accepted edits. `rowView()` still describes the captured baseline. An ordinary model edit without replacement intent never writes a mixed field. A user-entered replacement does, even if it equals the first target's value; a replacement equal to a common original is omitted.
+The shared field codec decodes input, and the form builds a typed `MetadataPatch` from accepted edits. `rowView()` still describes the captured baseline. Untouched or restored mixed fields contribute no patch. A user-entered replacement for a mixed field does, even if it equals the first target's value; a replacement equal to a common original is omitted.
 
 In a multi-track draft, empty text, numeric zero, or an absent recording date withdraws the replacement for that field, whether its baseline was common or mixed. The blank editor can still show the captured value or mixed marker as a placeholder; losing focus must not promote that placeholder to input. Only a distinct Clear action naming the field and target count stages a clear on every bound track. It supersedes earlier input for that field. Restoring the field discards its replacement or clear and preserves other draft edits; it never restores the superseded text.
 
@@ -108,8 +108,9 @@ Text fields preserve whitespace: a title consisting of spaces is a replacement, 
 
 These rules apply to writable built-in fields in multi-track Properties. For one track, erasing a value clears the field. A valid spelling that decodes to the original value (for example, `02003` for year `2003`) is not an edit and does not enable Save on its own. Staging or withdrawing an edit writes nothing until Save. Inline editors, Credits scopes, and custom metadata have separate rules.
 
+A named clear on a non-Title field is omitted from the patch when its typed value matches the captured common baseline.
 Title baselines aggregate text only, even when some blank titles have a [recorded clear](../../reference/library/model/track.md#curated-metadata) and others do not.
-`clearFieldEdit()` on Title stages an empty title patch even against a common empty baseline. GTK and WinUI offer the named Clear control for Title even with one bound track; other single-track fields keep their ordinary editors.
+A named Title clear emits an empty title patch even against a common empty baseline. GTK and WinUI offer the named Clear control for Title even with one bound track; other single-track fields keep their ordinary editors.
 Ordinary input supersedes the staged clear; untouched or restored fields emit no title patch.
 At Save, a track that already has the requested title text and clear state needs no title update.
 

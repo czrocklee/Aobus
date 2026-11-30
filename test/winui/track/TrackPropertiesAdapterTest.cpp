@@ -354,10 +354,10 @@ namespace ao::winui::test
 
   TEST_CASE("TrackPropertiesAdapter - active credit child blocks tags and ordinary field submission")
   {
-    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     form.addField(rt::TrackField::Title, true);
     form.loadFirstTrackField(rt::TrackField::Title, std::string{"Before"});
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     REQUIRE(canSubmitTrackProperties(form, false));
     auto sections = uimodel::TrackCreditSections{};
     sections[static_cast<std::size_t>(library::CreditKind::Soloist)].optValue = std::vector<library::Credit>{};
@@ -377,10 +377,10 @@ namespace ao::winui::test
 
   TEST_CASE("TrackPropertiesAdapter - accepting credits stages one typed scope with the ordinary draft")
   {
-    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     form.addField(rt::TrackField::Title, true);
     form.loadFirstTrackField(rt::TrackField::Title, std::string{"Before"});
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     auto sections = uimodel::TrackCreditSections{};
     sections[static_cast<std::size_t>(library::CreditKind::Soloist)].optValue = std::vector<library::Credit>{};
     auto& editor = form.creditsEditor();

@@ -217,24 +217,6 @@ namespace ao::uimodel
     return false;
   }
 
-  void TrackPropertiesFormModel::setEditValue(rt::TrackField field, TrackFieldEditValue editValue)
-  {
-    if (auto* const state = findField(field); state != nullptr)
-    {
-      state->currentEditValue = std::move(editValue);
-      state->editIntent = TrackPropertiesFormFieldState::EditIntent::Ordinary;
-    }
-  }
-
-  void TrackPropertiesFormModel::setExplicitFieldEdit(rt::TrackField field, TrackFieldEditValue value)
-  {
-    if (auto* const state = findField(field); state != nullptr)
-    {
-      state->currentEditValue = std::move(value);
-      state->editIntent = TrackPropertiesFormFieldState::EditIntent::ExplicitReplacement;
-    }
-  }
-
   void TrackPropertiesFormModel::setFieldInput(rt::TrackField field, TrackFieldEditValue value)
   {
     if (_targetCount == 0)
@@ -248,7 +230,11 @@ namespace ao::uimodel
       return;
     }
 
-    setExplicitFieldEdit(field, std::move(value));
+    if (auto* const state = findField(field); state != nullptr)
+    {
+      state->currentEditValue = std::move(value);
+      state->editIntent = TrackPropertiesFormFieldState::EditIntent::ExplicitReplacement;
+    }
   }
 
   void TrackPropertiesFormModel::restoreFieldEdit(rt::TrackField field)

@@ -414,7 +414,7 @@ namespace ao::uimodel::test
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     REQUIRE(loadTrackPropertiesFormBaseline(commands.library().snapshot(), std::array{first, second}, spec, form));
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Conductor)));
     form.creditsEditor().updateName(0, "Staged");
     REQUIRE(form.acceptCreditsEdit());
@@ -440,6 +440,7 @@ namespace ao::uimodel::test
     CHECK(snapshot.trackCredits(second) ==
           std::vector<library::Credit>{{"A", K::Conductor, "Guest"}, {"P2", K::Performer, "Voice"}});
     CHECK(std::get<std::string>(snapshot.trackField(first, rt::TrackField::Title)) == "Before");
+    CHECK(std::get<std::string>(snapshot.trackField(second, rt::TrackField::Title)) == "Before");
   }
 
   TEST_CASE("TrackCredits - failed validation retains row text attributes errors and focus")

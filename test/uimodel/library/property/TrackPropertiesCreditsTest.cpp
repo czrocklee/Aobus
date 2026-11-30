@@ -30,12 +30,11 @@ namespace ao::uimodel::test
     auto storage = rt::test::MusicLibraryFixture{};
     auto changes = rt::test::makeStateOnlyLibraryChanges(storage.library());
     auto commands = rt::test::LibraryCommandsFixture{storage.library(), changes};
-    auto const first = commands.addTrack({.title = "Before",
-                                          .credits = {{"A", K::Conductor, "Guest"}, {"P1", K::Performer, "Piano"}},
-                                          .uri = "first.flac"});
-    auto const second = commands.addTrack({.title = "Before",
-                                           .credits = {{"A", K::Conductor, "Guest"}, {"P2", K::Performer, "Voice"}},
-                                           .uri = "second.flac"});
+    auto const firstCredits = std::vector<library::Credit>{{"A", K::Conductor, "Guest"}, {"P1", K::Performer, "Piano"}};
+    auto const secondCredits =
+      std::vector<library::Credit>{{"A", K::Conductor, "Guest"}, {"P2", K::Performer, "Voice"}};
+    auto const first = commands.addTrack({.title = "Before", .credits = firstCredits, .uri = "first.flac"});
+    auto const second = commands.addTrack({.title = "Before", .credits = secondCredits, .uri = "second.flac"});
     auto const ids = std::array{first, second, first};
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
@@ -50,7 +49,7 @@ namespace ao::uimodel::test
     auto const revision = session.boundRevision();
     CHECK(form.creditSections()[3].mixed);
     CHECK_FALSE(form.rowView(rt::TrackField::Conductor).editable);
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Conductor)));
     CHECK_FALSE(form.canSave());
     CHECK_FALSE(form.buildPatch().optTitle);
@@ -74,14 +73,21 @@ namespace ao::uimodel::test
     CHECK(form.buildPatch().optTitle == "After");
     CHECK(form.creditSections()[0].optValue == std::vector<library::Credit>{{"New conductor", K::Conductor, "Guest"}});
     CHECK(form.rowView(rt::TrackField::Conductor).text == "A");
-    REQUIRE(commands.library().snapshot().trackCredits(first));
-    CHECK(commands.library().snapshot().trackCredits(first)->front().name == "A");
+    {
+      auto const before = commands.library().snapshot();
+      CHECK(before.revision() == revision);
+      CHECK(before.trackCredits(first) == firstCredits);
+      CHECK(before.trackCredits(second) == secondCredits);
+      CHECK(std::get<std::string>(before.trackField(first, rt::TrackField::Title)) == "Before");
+      CHECK(std::get<std::string>(before.trackField(second, rt::TrackField::Title)) == "Before");
+    }
     CHECK(session.boundRevision() == revision);
     auto const submittedRes = commands.runTask(session.submitMetadataAsync(form.buildPatch()));
     REQUIRE(submittedRes);
     CHECK(submittedRes->status == rt::AuthoringStatus::Applied);
     CHECK(session.boundRevision() == revision + 1);
     auto snapshot = commands.library().snapshot();
+    CHECK(snapshot.revision() == revision + 1);
     CHECK(snapshot.trackCredits(first) == std::vector<library::Credit>{{"New conductor", K::Conductor, "Guest"},
                                                                        {"New soloist", K::Soloist, "Violin"},
                                                                        {"P1", K::Performer, "Piano"}});
@@ -102,7 +108,7 @@ namespace ao::uimodel::test
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     REQUIRE(loadTrackPropertiesFormBaseline(commands.library().snapshot(), std::array{id}, spec, form));
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Soloist)));
     form.creditsEditor().addEntry(K::Soloist);
     form.creditsEditor().updateName(0, " e\xcc\x81 ");
@@ -137,7 +143,9 @@ namespace ao::uimodel::test
     REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Soloist)));
     CHECK(form.creditsEditor().entries() == std::vector<library::Credit>{{"\xc3\xa9", K::Soloist, "Violin"}});
     form.cancelCreditsEdit();
-    CHECK(form.buildPatch().optTitle == "After");
+    auto const retained = form.buildPatch();
+    CHECK(retained.optTitle == "After");
+    CHECK(retained.optCredits == patch.optCredits);
     CHECK(commands.library().snapshot().trackCredits(id) == std::vector<library::Credit>{});
   }
 
@@ -191,14 +199,17 @@ namespace ao::uimodel::test
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     REQUIRE(loadTrackPropertiesFormBaseline(commands.library().snapshot(), std::array{id}, spec, form));
-    CHECK(form.rowView(rt::TrackField::Conductor).text == "A +1");
-    form.setExplicitFieldEdit(rt::TrackField::Conductor, std::string{"Cannot overwrite hidden role"});
+    auto const preview = form.rowView(rt::TrackField::Conductor);
+    CHECK(preview.text == "A +1");
+    CHECK_FALSE(preview.editable);
+    form.setFieldInput(rt::TrackField::Conductor, std::string{"Cannot overwrite hidden role"});
     CHECK_FALSE(form.canSave());
     CHECK_FALSE(form.buildPatch().optCredits);
     REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Conductor)));
     form.creditsEditor().clearScope();
     REQUIRE(form.acceptCreditsEdit());
     REQUIRE(form.pendingCredits());
+    CHECK(form.pendingCredits()->kinds == trackCreditScope(K::Conductor));
     CHECK(form.pendingCredits()->entries.empty());
     REQUIRE(form.beginCreditsEdit(trackCreditScope(K::Conductor)));
     form.creditsEditor().addEntry(K::Conductor);
@@ -255,7 +266,7 @@ namespace ao::uimodel::test
     form.creditsEditor().addEntry(K::Conductor);
     form.creditsEditor().updateName(0, "Draft");
     REQUIRE(form.acceptCreditsEdit());
-    form.setEditValue(rt::TrackField::Title, std::string{"Draft title"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"Draft title"});
     auto otherRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds());
     REQUIRE(otherRes);
     auto const otherSubmitRes = fixture.runTask(otherRes->submitMetadataAsync(

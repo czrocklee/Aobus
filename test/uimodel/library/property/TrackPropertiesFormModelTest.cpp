@@ -99,7 +99,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackPropertiesFormModel - merges multi-track field state")
   {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 4};
     model.addField(rt::TrackField::Title, true);
     model.loadFirstTrackField(rt::TrackField::Title, textRaw("Same"));
 
@@ -116,15 +116,15 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackPropertiesFormModel - writes changed metadata edits")
   {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     model.addField(rt::TrackField::Title, true);
     model.addField(rt::TrackField::Year, true);
 
     model.loadFirstTrackField(rt::TrackField::Title, textRaw("Old Title"));
     model.loadFirstTrackField(rt::TrackField::Year, numberRaw(1999));
 
-    model.setEditValue(rt::TrackField::Title, textEdit("New Title"));
-    model.setEditValue(rt::TrackField::Year, numberEdit(2024));
+    model.setFieldInput(rt::TrackField::Title, textEdit("New Title"));
+    model.setFieldInput(rt::TrackField::Year, numberEdit(2024));
 
     CHECK(model.canSave());
 
@@ -137,7 +137,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackPropertiesFormModel - exposes row view and save state")
   {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     model.addField(rt::TrackField::Title, true);
     model.addField(rt::TrackField::FilePath, false);
 
@@ -150,7 +150,7 @@ namespace ao::uimodel::test
     CHECK_FALSE(initialTitle.mixed);
     CHECK_FALSE(model.canSave());
 
-    model.setEditValue(rt::TrackField::Title, textEdit("New Title"));
+    model.setFieldInput(rt::TrackField::Title, textEdit("New Title"));
 
     CHECK(model.canSave());
 
@@ -159,29 +159,9 @@ namespace ao::uimodel::test
     CHECK(*patch.optTitle == "New Title");
   }
 
-  TEST_CASE("TrackPropertiesFormModel - keeps mixed multi-track edits out of patches")
+  TEST_CASE("TrackPropertiesFormModel - skips unchanged, disabled, and incompatible input")
   {
-    auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto model = TrackPropertiesFormModel{textCatalog};
-    model.addField(rt::TrackField::Title, true);
-
-    model.loadFirstTrackField(rt::TrackField::Title, textRaw("First"));
-    CHECK(model.tryMergeTrackField(rt::TrackField::Title, textRaw("Second")));
-
-    auto const view = model.rowView(rt::TrackField::Title);
-    CHECK(view.mixed);
-    CHECK(view.text == i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues));
-
-    model.setEditValue(rt::TrackField::Title, textEdit("Replacement"));
-    CHECK_FALSE(model.canSave());
-
-    auto const patch = model.buildPatch();
-    CHECK_FALSE(patch.optTitle);
-  }
-
-  TEST_CASE("TrackPropertiesFormModel - skips unchanged, read-only, and incompatible edits")
-  {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     model.addField(rt::TrackField::Title, true);
     model.addField(rt::TrackField::Artist, false);
     model.addField(rt::TrackField::Year, true);
@@ -190,23 +170,23 @@ namespace ao::uimodel::test
     model.loadFirstTrackField(rt::TrackField::Artist, textRaw("Artist"));
     model.loadFirstTrackField(rt::TrackField::Year, numberRaw(2000));
 
-    // An edit equal to the loaded value, an edit to a read-only row, and an
-    // edit whose variant does not match the field all leave the patch alone.
-    model.setEditValue(rt::TrackField::Title, textEdit("Title"));
-    model.setEditValue(rt::TrackField::Artist, textEdit("Another Artist"));
-    model.setEditValue(rt::TrackField::Year, textEdit("not a number"));
-
+    model.setFieldInput(rt::TrackField::Title, textEdit("Title"));
+    model.setFieldInput(rt::TrackField::Artist, textEdit("Another Artist"));
+    model.setFieldInput(rt::TrackField::Year, textEdit("not a number"));
     CHECK_FALSE(model.canSave());
+    CHECK_FALSE(model.buildPatch().optTitle);
 
+    model.setFieldInput(rt::TrackField::Title, textEdit("Changed"));
     auto const patch = model.buildPatch();
-    CHECK_FALSE(patch.optTitle);
+    CHECK(patch.optTitle == "Changed");
     CHECK_FALSE(patch.optArtist);
     CHECK_FALSE(patch.optYear);
   }
 
-  TEST_CASE("TrackPropertiesFormModel - explicit replacement writes mixed fields including first-target equality")
+  TEST_CASE("TrackPropertiesFormModel - input matching the first mixed value writes until restored")
   {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto const& textCatalog = ao::test::englishMessageCatalog();
+    auto model = TrackPropertiesFormModel{textCatalog, 2};
     model.addField(rt::TrackField::Title, true);
     model.addField(rt::TrackField::Album, true);
     model.addField(rt::TrackField::Year, true);
@@ -218,19 +198,26 @@ namespace ao::uimodel::test
     CHECK_FALSE(model.tryMergeTrackField(rt::TrackField::Album, textRaw("Old")));
     CHECK(model.tryMergeTrackField(rt::TrackField::Year, numberRaw(2002)));
 
-    model.setExplicitFieldEdit(rt::TrackField::Title, textEdit("First"));
-    model.setExplicitFieldEdit(rt::TrackField::Album, textEdit("New"));
-    model.setExplicitFieldEdit(rt::TrackField::Year, numberEdit(0));
+    auto const view = model.rowView(rt::TrackField::Title);
+    CHECK(view.mixed);
+    CHECK(view.text == i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues));
+    CHECK_FALSE(model.canSave());
+    CHECK_FALSE(model.buildPatch().optTitle);
+
+    model.setFieldInput(rt::TrackField::Title, textEdit("First"));
+    model.setFieldInput(rt::TrackField::Album, textEdit("New"));
+    model.clearFieldEdit(rt::TrackField::Year);
 
     CHECK(model.canSave());
 
     auto const patch = model.buildPatch();
-    REQUIRE(patch.optTitle);
-    CHECK(*patch.optTitle == "First");
-    REQUIRE(patch.optAlbum);
-    CHECK(*patch.optAlbum == "New");
-    REQUIRE(patch.optYear);
-    CHECK(*patch.optYear == 0);
+    CHECK(patch.optTitle == "First");
+    CHECK(patch.optAlbum == "New");
+    CHECK(patch.optYear == 0);
+
+    model.restoreFieldEdit(rt::TrackField::Title);
+    CHECK(model.rowView(rt::TrackField::Title).mixed);
+    CHECK_FALSE(model.buildPatch().optTitle);
   }
 
   TEST_CASE("TrackPropertiesFormModel - erasing batch input withdraws only that field's pending edit")
@@ -306,9 +293,9 @@ namespace ao::uimodel::test
     CHECK_FALSE(form.buildPatch().optTitle);
   }
 
-  TEST_CASE("TrackPropertiesFormModel - explicit replacement omits a common no-op and rejects read-only fields")
+  TEST_CASE("TrackPropertiesFormModel - batch input omits a common no-op and rejects disabled fields")
   {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 2};
     model.addField(rt::TrackField::Title, true);
     model.addField(rt::TrackField::Artist, false);
 
@@ -316,8 +303,10 @@ namespace ao::uimodel::test
     model.loadFirstTrackField(rt::TrackField::Artist, textRaw("Original Artist"));
     CHECK_FALSE(model.tryMergeTrackField(rt::TrackField::Title, textRaw("Same")));
 
-    model.setExplicitFieldEdit(rt::TrackField::Title, textEdit("Same"));
-    model.setExplicitFieldEdit(rt::TrackField::Artist, textEdit("Changed Artist"));
+    model.setFieldInput(rt::TrackField::Title, textEdit("Together"));
+    REQUIRE(model.buildPatch().optTitle == "Together");
+    model.setFieldInput(rt::TrackField::Title, textEdit("Same"));
+    model.setFieldInput(rt::TrackField::Artist, textEdit("Changed Artist"));
 
     CHECK_FALSE(model.canSave());
 
@@ -326,35 +315,20 @@ namespace ao::uimodel::test
     CHECK_FALSE(patch.optArtist);
   }
 
-  TEST_CASE("TrackPropertiesFormModel - later edits replace explicit intent without changing the baseline")
+  TEST_CASE("TrackPropertiesFormModel - later input replaces the draft without changing the captured title")
   {
-    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto model = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     model.addField(rt::TrackField::Title, true);
     model.loadFirstTrackField(rt::TrackField::Title, textRaw("Original"));
-    model.setExplicitFieldEdit(rt::TrackField::Title, textEdit("Explicit"));
-    REQUIRE(model.buildPatch().optTitle == "Explicit");
+    model.setFieldInput(rt::TrackField::Title, textEdit("First draft"));
+    REQUIRE(model.buildPatch().optTitle == "First draft");
 
-    SECTION("An ordinary edit replaces the previous explicit value")
-    {
-      model.setEditValue(rt::TrackField::Title, textEdit("Later"));
-      CHECK(model.buildPatch().optTitle == "Later");
-      CHECK(model.rowView(rt::TrackField::Title).text == "Original");
-    }
+    model.setFieldInput(rt::TrackField::Title, textEdit("Later"));
+    CHECK(model.buildPatch().optTitle == "Later");
+    CHECK(model.rowView(rt::TrackField::Title).text == "Original");
 
-    SECTION("Restoring a common value clears the patch")
-    {
-      model.setEditValue(rt::TrackField::Title, textEdit("Original"));
-      CHECK_FALSE(model.canSave());
-      CHECK_FALSE(model.buildPatch().optTitle);
-    }
-
-    SECTION("An ordinary edit resumes preservation of a mixed baseline")
-    {
-      REQUIRE(model.tryMergeTrackField(rt::TrackField::Title, textRaw("Different")));
-      model.setEditValue(rt::TrackField::Title, textEdit("Later"));
-      CHECK_FALSE(model.canSave());
-      CHECK_FALSE(model.buildPatch().optTitle);
-      CHECK(model.rowView(rt::TrackField::Title).mixed);
-    }
+    model.setFieldInput(rt::TrackField::Title, textEdit("Original"));
+    CHECK_FALSE(model.canSave());
+    CHECK_FALSE(model.buildPatch().optTitle);
   }
 } // namespace ao::uimodel::test
