@@ -38,7 +38,7 @@ namespace ao::gtk::layout
     {
     public:
       SplitComponent(LayoutBuildContext& ctx, LayoutNode const& node)
-        : _state{ctx.session.stateFor(ctx.buildSnapshot, ctx.surface, node, kSplitComponentType)}
+        : _state{ctx.session.stateFor(ctx.buildSnapshot, ctx.surface, node)}
       {
         if (node.children.size() != 2)
         {
