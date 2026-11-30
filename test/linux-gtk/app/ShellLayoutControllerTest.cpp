@@ -45,6 +45,7 @@
 #include <glibmm/refptr.h>
 #include <gtkmm/application.h>
 #include <gtkmm/applicationwindow.h>
+#include <gtkmm/button.h>
 #include <gtkmm/comboboxtext.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/label.h>
@@ -1165,7 +1166,8 @@ namespace ao::gtk::test
     prefs.lastLayoutPreset = "classic";
     configStore->saveAppPrefs(prefs);
     auto layoutStorePtr = std::make_shared<ShellLayoutStore>(tempDir / "layouts");
-    REQUIRE(layoutStorePtr->save(panelLayoutDocument(), "classic"));
+    auto const document = panelLayoutDocument();
+    REQUIRE(layoutStorePtr->save(document, "classic"));
     auto componentStateStorePtr = std::make_shared<ShellLayoutComponentStateStore>(componentStateDir);
 
     {
@@ -1188,13 +1190,21 @@ namespace ao::gtk::test
       allocationHost.allocateChild(1000, 400);
       auto* const paned = findWidget<Gtk::Paned>(controller.host());
       REQUIRE(paned != nullptr);
+      auto* const handle = findWidgetByClass<Gtk::Button>(controller.host(), "ao-detail-handle");
+      REQUIRE(handle != nullptr);
+      emitClicked(*handle);
       paned->set_position(400);
     }
 
-    auto persistedStore = ShellLayoutComponentStateStore{componentStateDir};
-    auto optState = persistedStore.load("classic");
+    auto const persistedStore = ShellLayoutComponentStateStore{componentStateDir};
+    auto const optState = persistedStore.load("classic");
     REQUIRE(optState);
-    REQUIRE(optState->components.contains("main-paned"));
-    CHECK(optState->components.at("main-paned").state.at("positionPercent").asDouble() == 0.4);
+    auto const optSplit = resolveComponentState(*optState, document.root.children.front());
+    auto const optDetail = resolveComponentState(*optState, document.root.children.back());
+    REQUIRE(optSplit);
+    REQUIRE(optDetail);
+    CHECK(optSplit->state.at("positionPercent").asDouble() == 0.4);
+    CHECK(optDetail->state.at("size").asInt() == 150);
+    CHECK_FALSE(optDetail->state.at("revealed").asBool(true));
   }
 } // namespace ao::gtk::test

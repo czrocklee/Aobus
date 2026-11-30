@@ -38,17 +38,16 @@ namespace ao::uimodel
   ComponentStateBinding::ComponentStateBinding(LayoutSession& session,
                                                LayoutBuildSnapshot const& snapshot,
                                                LayoutSurface const surface,
-                                               LayoutNode const& node,
-                                               std::string_view const type)
+                                               LayoutNode const& node)
     : _session{&session}
     , _componentId{node.id}
-    , _type{type}
+    , _type{node.type}
     , _presetId{snapshot.presetId()}
     , _baselineHash{componentBaselineHash(node)}
     , _generation{snapshot.generation()}
     , _persistable{!snapshot.isEditMode() && surface == LayoutSurface::Main && !node.id.empty() &&
                    !snapshot.presetId().empty() && session._componentStateStore != nullptr}
-    , _optRestored{resolveComponentState(snapshot.componentState(), node.id, node.type, _baselineHash)}
+    , _optRestored{resolveComponentState(snapshot.componentState(), _componentId, _type, _baselineHash)}
   {
   }
 
@@ -123,10 +122,9 @@ namespace ao::uimodel
 
   ComponentStateBinding LayoutSession::stateFor(LayoutBuildSnapshot const& snapshot,
                                                 LayoutSurface const surface,
-                                                LayoutNode const& node,
-                                                std::string_view const type)
+                                                LayoutNode const& node)
   {
-    return ComponentStateBinding{*this, snapshot, surface, node, type};
+    return ComponentStateBinding{*this, snapshot, surface, node};
   }
 
   void LayoutSession::advanceGeneration(std::uint64_t const generation)

@@ -7,9 +7,12 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
+#include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/track/TrackAuthoring.h>
 
+#include <expected>
 #include <string_view>
+#include <utility>
 
 namespace ao::uimodel
 {
@@ -54,6 +57,26 @@ namespace ao::uimodel
     }
 
     return makeError(Error::Code::InvalidInput, "Unknown track property editor kind.");
+  }
+
+  Result<> applyTrackPropertiesFieldText(TrackPropertiesFormModel& form,
+                                         rt::TrackField const field,
+                                         std::string_view const text)
+  {
+    auto const* const definition = rt::trackFieldDefinition(field);
+    auto const kind = definition != nullptr && isEditableMetadataRow(*definition)
+                        ? editorKindFor(*definition)
+                        : TrackPropertiesFormEditorKind::ReadonlyText;
+    auto valueRes = parseTrackPropertiesFieldInput(kind, text);
+
+    if (!valueRes)
+    {
+      form.restoreFieldEdit(field);
+      return std::unexpected{std::move(valueRes.error())};
+    }
+
+    form.setFieldInput(field, std::move(*valueRes));
+    return {};
   }
 
   std::string_view trackPropertiesInputHint(i18n::MessageCatalog const& textCatalog, TrackPropertiesFormEditorKind kind)

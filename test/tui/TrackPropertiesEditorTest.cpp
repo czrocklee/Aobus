@@ -532,16 +532,26 @@ namespace ao::tui::test
       CHECK_FALSE(patch.metadata.optYear);
     }
 
-    SECTION("A replaced mixed field converges every target")
+    SECTION("Typing the mixed marker is a literal replacement, even while another field is invalid")
     {
       focusRow(editor, "Title");
-      typeText(editor, "Flamenco Sketches");
+      typeText(editor, "<Multiple Values>");
+      REQUIRE(editor.buildPatch().metadata.optTitle == "<Multiple Values>");
+
+      focusRow(editor, "Year");
+      typeText(editor, "065535");
+      REQUIRE(editor.buildPatch().metadata.optYear == 65535);
+      typeText(editor, "0");
 
       auto const patch = editor.buildPatch();
-
-      REQUIRE(patch.metadata.optTitle);
-      CHECK(*patch.metadata.optTitle == "Flamenco Sketches");
       CHECK_FALSE(patch.metadata.optYear);
+      CHECK(patch.metadata.optTitle == "<Multiple Values>");
+      CHECK(frame(editor).contains("0655350"));
+      CHECK_FALSE(editor.canApply());
+
+      editor.tryHandleEvent(ftxui::Event::Backspace);
+      CHECK(editor.buildPatch().metadata.optYear == 65535);
+      CHECK(editor.canApply());
     }
 
     SECTION("A cleared mixed number writes the codec's clear value")

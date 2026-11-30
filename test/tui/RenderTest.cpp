@@ -1179,7 +1179,7 @@ namespace ao::tui::test
       {
         auto const rendered = renderElement(
           ftxui::vbox(
-            {qualityPanel(textCatalog, rt::PlaybackTransportSnapshot{}, keymapPlan, columns),
+            {qualityPanel(textCatalog, rt::PlaybackTransportSnapshot{}, keymapPlan, columns).elementPtr,
              statusBar(textCatalog,
                        StatusBarViewState{.activityStatus = &activity, .terminalColumns = columns, .shell = &shell},
                        keymapPlan)}),
@@ -1307,7 +1307,8 @@ namespace ao::tui::test
     CHECK_FALSE(help.contains("d  :detail"));
     CHECK_FALSE(help.contains("Enter run"));
 
-    auto const quality = renderText(qualityPanel(textCatalog, rt::PlaybackTransportSnapshot{}, keymapPlan, 100), 100);
+    auto const quality =
+      renderText(qualityPanel(textCatalog, rt::PlaybackTransportSnapshot{}, keymapPlan, 100).elementPtr, 100);
     auto const output =
       renderText(outputDevicePanel(textCatalog, uimodel::OutputDeviceViewState{}, -1, keymapPlan, nullptr, 100), 100);
     auto const presentation = renderText(presentationPanel(textCatalog, {}, {}, 0, keymapPlan, nullptr, 100), 100);

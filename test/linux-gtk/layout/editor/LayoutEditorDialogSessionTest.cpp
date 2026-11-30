@@ -53,7 +53,7 @@ namespace ao::gtk::layout::editor::test
     {
       DialogSessionFixture()
       {
-        LayoutRuntime::registerStandardComponents(
+        registerStandardComponents(
           registry,
           ownerPtr->runtime(),
           uimodel::LibraryEditing{ownerPtr->libraryCommands()},

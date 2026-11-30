@@ -177,8 +177,7 @@ namespace ao::gtk::layout
       };
 
       CollapsibleSplitComponent(i18n::MessageCatalog textCatalog, LayoutBuildContext& ctx, LayoutNode const& node)
-        : _textCatalog{std::move(textCatalog)}
-        , _state{ctx.session.stateFor(ctx.buildSnapshot, ctx.surface, node, kCollapsibleSplitComponentType)}
+        : _textCatalog{std::move(textCatalog)}, _state{ctx.session.stateFor(ctx.buildSnapshot, ctx.surface, node)}
       {
         if (node.children.size() != 2)
         {

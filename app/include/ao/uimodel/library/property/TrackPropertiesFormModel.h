@@ -92,13 +92,6 @@ namespace ao::uimodel
     void loadFirstTrackField(rt::TrackField field, rt::TrackFieldRawValue rawValue);
     bool tryMergeTrackField(rt::TrackField field, rt::TrackFieldRawValue const& rawValue);
 
-    // Low-level typed edits bypass target-count and batch-absence policy. Use the input, restore,
-    // and clear operations above for user-facing edits.
-    /// Stages an edit that preserves mixed fields, even after an explicit replacement.
-    void setEditValue(rt::TrackField field, TrackFieldEditValue editValue);
-    /// Stages an edit that can replace a mixed field, including with typed absence.
-    void setExplicitFieldEdit(rt::TrackField field, TrackFieldEditValue value);
-
     // Credits baseline is captured with ordinary fields and the owner's binding.
     std::optional<rt::CreditReplacement> const& pendingCredits() const noexcept;
     TrackCreditSections creditSections() const;

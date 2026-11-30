@@ -48,7 +48,7 @@ namespace ao::uimodel::test
     CHECK(form.rowView(rt::TrackField::Title).mixed);
     CHECK(form.rowView(rt::TrackField::Title).editable);
     CHECK_FALSE(form.canSave());
-    form.setExplicitFieldEdit(rt::TrackField::Title, std::string{"Draft"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"Draft"});
     CHECK(form.buildPatch().optTitle == "Draft");
     CHECK(form.rowView(rt::TrackField::Title).mixed);
   }
@@ -78,7 +78,7 @@ namespace ao::uimodel::test
     CHECK(invalidatedCount == 0);
     CHECK(fixture.title(fixture.trackIds().front()) == "Old Title");
 
-    form.setEditValue(rt::TrackField::Title, std::string{"Committed"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"Committed"});
     submitRes = fixture.runTask(session.submitMetadataAsync(form.buildPatch()));
     REQUIRE(submitRes);
     CHECK(submitRes->status == rt::AuthoringStatus::Applied);
@@ -95,7 +95,7 @@ namespace ao::uimodel::test
     CHECK(otherSubmitRes->status == rt::AuthoringStatus::Applied);
     CHECK_FALSE(session.isCurrent());
     CHECK(invalidatedCount == 1);
-    form.setEditValue(rt::TrackField::Title, std::string{"Stale draft"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"Stale draft"});
 
     submitRes = fixture.runTask(session.submitMetadataAsync(form.buildPatch()));
     REQUIRE(submitRes);
@@ -176,7 +176,7 @@ namespace ao::uimodel::test
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, fixture.trackIds(), spec, form));
-    form.setEditValue(rt::TrackField::Title, std::string{"Unsaved draft"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"Unsaved draft"});
     auto const rejectedRes = prepareTrackProperties(fixture.editing(), snapshot, fixture.trackIds(), spec, form);
 
     REQUIRE_FALSE(rejectedRes);

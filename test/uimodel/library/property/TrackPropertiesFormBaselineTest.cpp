@@ -125,6 +125,7 @@ namespace ao::uimodel::test
     auto fixture = BaselineFixture{};
     auto const firstId = fixture.addTrack({.title = "", .uri = "first.flac", .year = 0});
     auto const secondId = fixture.addTrack({.title = "", .uri = "second.flac", .year = 0});
+    auto const datedId = fixture.addTrack({.title = "Dated", .uri = "dated.flac", .year = 1999});
     auto const ids = std::array{firstId, secondId};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
@@ -140,9 +141,21 @@ namespace ao::uimodel::test
     CHECK_FALSE(year.mixed);
     CHECK(year.text.empty());
 
-    form.setEditValue(rt::TrackField::Title, textEdit(""));
-    form.setEditValue(rt::TrackField::Year, numberEdit(0));
+    // Single-target empty input is a replacement, compared with the captured value.
+    REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{firstId}, spec, form));
+    form.setFieldInput(rt::TrackField::Title, textEdit(""));
+    form.setFieldInput(rt::TrackField::Year, numberEdit(0));
+    auto const unchanged = form.buildPatch();
+    CHECK_FALSE(unchanged.optTitle);
+    CHECK_FALSE(unchanged.optYear);
     CHECK_FALSE(form.canSave());
+
+    REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{datedId}, spec, form));
+    form.setFieldInput(rt::TrackField::Title, textEdit(""));
+    form.setFieldInput(rt::TrackField::Year, numberEdit(0));
+    auto const erased = form.buildPatch();
+    CHECK(erased.optTitle == "");
+    CHECK(erased.optYear == 0);
   }
 
   TEST_CASE("loadTrackPropertiesFormBaseline keeps read-only rows out of patches")
@@ -154,9 +167,11 @@ namespace ao::uimodel::test
     auto snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{trackId}, spec, form));
-    form.setExplicitFieldEdit(rt::TrackField::FilePath, textEdit("replacement.flac"));
+    form.setFieldInput(rt::TrackField::FilePath, textEdit("replacement.flac"));
 
-    CHECK_FALSE(form.rowView(rt::TrackField::FilePath).editable);
+    auto const view = form.rowView(rt::TrackField::FilePath);
+    CHECK_FALSE(view.editable);
+    CHECK(view.text == std::get<std::string>(snapshot.trackField(trackId, rt::TrackField::FilePath)));
     CHECK_FALSE(form.canSave());
     auto const patch = form.buildPatch();
     CHECK_FALSE(patch.optTitle);
@@ -174,10 +189,10 @@ namespace ao::uimodel::test
     auto snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, ids, spec, form));
-    form.setEditValue(rt::TrackField::Title, textEdit("Replacement"));
+    CHECK(form.rowView(rt::TrackField::Title).mixed);
     CHECK_FALSE(form.buildPatch().optTitle);
 
-    form.setExplicitFieldEdit(rt::TrackField::Title, textEdit("Replacement"));
+    form.setFieldInput(rt::TrackField::Title, textEdit("Replacement"));
     auto const patch = form.buildPatch();
     REQUIRE(patch.optTitle);
     CHECK(*patch.optTitle == "Replacement");
@@ -191,7 +206,7 @@ namespace ao::uimodel::test
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto snapshot = fixture.commands.library().snapshot();
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{trackId}, spec, form));
-    form.setEditValue(rt::TrackField::Title, textEdit("Pending"));
+    form.setFieldInput(rt::TrackField::Title, textEdit("Pending"));
 
     SECTION("the first target is missing")
     {
@@ -267,8 +282,8 @@ namespace ao::uimodel::test
     auto snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{firstId}, spec, form));
-    form.setEditValue(rt::TrackField::Title, textEdit("Pending"));
-    REQUIRE(form.canSave());
+    form.setFieldInput(rt::TrackField::Title, textEdit("Pending"));
+    REQUIRE(form.buildPatch().optTitle == "Pending");
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{secondId}, spec, form));
     CHECK(form.rowView(rt::TrackField::Title).text == "Second");
@@ -290,7 +305,7 @@ namespace ao::uimodel::test
     CHECK(form.targetCount() == 3);
     CHECK(form.rowView(rt::TrackField::Title).text == "Second");
     CHECK_FALSE(form.rowView(rt::TrackField::Title).mixed);
-    form.setEditValue(rt::TrackField::Title, textEdit("Second"));
+    form.setFieldInput(rt::TrackField::Title, textEdit("Second"));
     CHECK_FALSE(form.canSave());
 
     auto const orderedIds = std::array{secondId, firstId, secondId};

@@ -5,7 +5,6 @@
 
 #include "layout/runtime/LayoutBuildContext.h"
 #include "layout/runtime/LayoutComponent.h"
-#include "layout/runtime/LayoutRuntime.h"
 #include <ao/Error.h>
 
 #include <gtkmm/box.h>
@@ -22,7 +21,6 @@ namespace ao::uimodel
 
 namespace ao::gtk::layout
 {
-  class ComponentRegistry;
   /**
    * @brief A GTK widget that hosts a dynamic layout.
    */
@@ -69,7 +67,7 @@ namespace ao::gtk::layout
       std::uint64_t _generation = 0;
     };
 
-    explicit LayoutHost(ComponentRegistry const& registry);
+    LayoutHost();
 
     /**
      * @brief Build a detached replacement without moving shared widgets.
@@ -92,7 +90,6 @@ namespace ao::gtk::layout
     void clearLayout();
 
   private:
-    LayoutRuntime _runtime;
     std::unique_ptr<LayoutComponent> _activeComponentPtr;
     std::uint64_t _lastPublishedGeneration = 0;
   };

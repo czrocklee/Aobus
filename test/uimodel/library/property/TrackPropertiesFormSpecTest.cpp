@@ -4,7 +4,11 @@
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 
 #include "test/MessageCatalogTestSupport.h"
+#include <ao/Error.h>
+#include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackMutation.h>
+#include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -70,6 +74,50 @@ namespace ao::uimodel::test
     auto const res = parseTrackPropertiesFieldInput(TrackPropertiesFormEditorKind::ReadonlyText, "replacement");
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::InvalidInput);
+  }
+
+  TEST_CASE("TrackPropertiesFormSpec - invalid text withdraws only the edit for that field")
+  {
+    using F = rt::TrackField;
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 2};
+    form.addField(F::Title, true);
+    form.addField(F::Year, true);
+    form.addField(F::RecordingDate, true);
+    REQUIRE(applyTrackPropertiesFieldText(form, F::Title, "  Title  "));
+    REQUIRE(applyTrackPropertiesFieldText(form, F::Year, " 02024 "));
+    REQUIRE(applyTrackPropertiesFieldText(form, F::RecordingDate, "2000-02-29"));
+    CHECK(form.buildPatch().optYear == 2024);
+    CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{2000, 2, 29});
+
+    auto const numberRes = applyTrackPropertiesFieldText(form, F::Year, "65536");
+    REQUIRE_FALSE(numberRes);
+    CHECK(numberRes.error().code == Error::Code::FormatRejected);
+    CHECK_FALSE(form.buildPatch().optYear);
+    CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{2000, 2, 29});
+
+    auto const dateRes = applyTrackPropertiesFieldText(form, F::RecordingDate, "2001-02-29");
+    REQUIRE_FALSE(dateRes);
+    CHECK(dateRes.error().code == Error::Code::InvalidInput);
+    CHECK_FALSE(form.buildPatch().optRecordingDate);
+    CHECK(form.buildPatch().optTitle == "  Title  ");
+    REQUIRE(applyTrackPropertiesFieldText(form, F::RecordingDate, "2001-02"));
+    CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{2001, 2, 0});
+  }
+
+  TEST_CASE("TrackPropertiesFormSpec - text validation is neither binding nor permission to edit a read-only field")
+  {
+    using F = rt::TrackField;
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    form.addField(F::Title, true);
+    REQUIRE(applyTrackPropertiesFieldText(form, F::Title, "Valid text"));
+    CHECK_FALSE(form.buildPatch().optTitle);
+
+    for (auto const field : {F::FilePath, F::Conductor})
+    {
+      auto const res = applyTrackPropertiesFieldText(form, field, "Replacement");
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::InvalidInput);
+    }
   }
 
   TEST_CASE("TrackPropertiesFormSpec - owns labels from a temporary locale catalog")

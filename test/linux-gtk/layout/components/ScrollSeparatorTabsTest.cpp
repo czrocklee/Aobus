@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/linux-gtk/layout/LayoutTestSupport.h"
 #include <ao/uimodel/layout/document/LayoutDocument.h>
@@ -26,7 +27,6 @@ namespace ao::gtk::layout::test
   {
     auto fixture = LayoutRuntimeFixture{};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("scroll with 1 child builds Gtk::ScrolledWindow")
     {
@@ -41,7 +41,7 @@ namespace ao::gtk::layout::test
 
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const sw = dynamic_cast<Gtk::ScrolledWindow*>(&compPtr->widget());
 
       REQUIRE(sw != nullptr);
@@ -67,7 +67,7 @@ namespace ao::gtk::layout::test
       doc.root.type = "scroll";
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const sw = dynamic_cast<Gtk::ScrolledWindow*>(&compPtr->widget());
 
       REQUIRE(sw != nullptr);
@@ -85,13 +85,12 @@ namespace ao::gtk::layout::test
   {
     auto fixture = LayoutRuntimeFixture{};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     auto doc = LayoutDocument{};
     doc.root.type = "separator";
     doc.root.props["orientation"] = LayoutValue{std::string{"vertical"}};
 
-    auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+    auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
     auto* const sep = dynamic_cast<Gtk::Separator*>(&compPtr->widget());
 
     REQUIRE(sep != nullptr);
@@ -102,7 +101,6 @@ namespace ao::gtk::layout::test
   {
     auto fixture = LayoutRuntimeFixture{};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("tabs with children builds Gtk::Stack")
     {
@@ -121,7 +119,7 @@ namespace ao::gtk::layout::test
       c2.layout["title"] = LayoutValue{std::string{"Second Tab"}};
       doc.root.children.push_back(c2);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = dynamic_cast<Gtk::Box*>(&compPtr->widget());
 
       REQUIRE(box != nullptr);
@@ -164,7 +162,7 @@ namespace ao::gtk::layout::test
       c1.layout["title"] = LayoutValue{std::string{"Spacer Tab"}};
       doc.root.children.push_back(c1);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(compPtr != nullptr);
 

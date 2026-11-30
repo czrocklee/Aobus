@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2025 Aobus Contributors
 
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "layout/document/LayoutPresets.h"
 #include "test/linux-gtk/layout/LayoutTestSupport.h"
@@ -188,7 +189,7 @@ namespace ao::gtk::layout::editor::test
       doc.root.type = "template";
       doc.root.props["templateId"] = LayoutValue{std::string{"playback.compactControls"}};
 
-      auto const compPtr = fixture.layoutRuntime().build(fixture.context(), preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(fixture.context(), preparedLayout(doc));
 
       REQUIRE(compPtr != nullptr);
 
@@ -207,7 +208,7 @@ namespace ao::gtk::layout::editor::test
       doc.root.type = "template";
       doc.root.props["templateId"] = LayoutValue{std::string{"selfRef"}};
 
-      auto const compPtr = fixture.layoutRuntime().build(fixture.context(), preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(fixture.context(), preparedLayout(doc));
 
       REQUIRE(compPtr != nullptr);
       CHECK(ao::gtk::layout::test::containsLayoutErrorPlaceholder(compPtr->widget()));

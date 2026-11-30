@@ -15,15 +15,15 @@
 
 namespace ao::gtk::layout
 {
-  LayoutRuntime::LayoutRuntime(ComponentRegistry const& registry)
-    : _registry{registry}
+  std::unique_ptr<LayoutComponent> buildLayoutTree(LayoutBuildContext& ctx, uimodel::PreparedLayout const& layout)
   {
+    return ctx.registry.create(ctx, layout.effectiveRoot());
   }
 
-  void LayoutRuntime::registerStandardComponents(ComponentRegistry& registry,
-                                                 rt::AppRuntime& runtime,
-                                                 uimodel::LibraryEditing editing,
-                                                 ShellLayoutCollaborators const& collaborators)
+  void registerStandardComponents(ComponentRegistry& registry,
+                                  rt::AppRuntime& runtime,
+                                  uimodel::LibraryEditing editing,
+                                  ShellLayoutCollaborators const& collaborators)
   {
     registerContainerComponents(registry, collaborators.textCatalog);
     registerPlaybackComponents(registry,
@@ -50,10 +50,5 @@ namespace ao::gtk::layout
     registerTrackEditorComponents(
       registry, runtime, editing, collaborators.tagEditController, collaborators.textCatalog);
     registerStatusComponents(registry, runtime, collaborators.textCatalog);
-  }
-
-  std::unique_ptr<LayoutComponent> LayoutRuntime::build(LayoutBuildContext& ctx, uimodel::PreparedLayout const& layout)
-  {
-    return _registry.create(ctx, layout.effectiveRoot());
   }
 } // namespace ao::gtk::layout

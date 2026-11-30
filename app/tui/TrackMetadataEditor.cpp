@@ -504,25 +504,22 @@ namespace ao::tui
 
   void TrackMetadataEditor::noteRowEdited(MetadataRow& row)
   {
-    auto valueRes = uimodel::parseTrackPropertiesFieldInput(row.spec.editorKind, row.input.value());
-    row.invalid = !valueRes;
-
-    if (!valueRes)
-    {
-      // Keep invalid input available to fix, but never keep a stale edit in the patch.
-      _form.restoreFieldEdit(row.spec.field);
-      row.intent = FieldIntent::Replacement;
-      return;
-    }
-
     if (!row.mixed && row.input.value() == row.baselineText)
     {
       _form.restoreFieldEdit(row.spec.field);
       row.intent = FieldIntent::Unchanged;
+      row.invalid = false;
       return;
     }
 
-    _form.setFieldInput(row.spec.field, std::move(*valueRes));
+    row.invalid = !uimodel::applyTrackPropertiesFieldText(_form, row.spec.field, row.input.value());
+
+    if (row.invalid)
+    {
+      // The form withdrew the previous edit. Keep the raw input available to fix.
+      row.intent = FieldIntent::Replacement;
+      return;
+    }
 
     if (!_form.hasFieldChange(row.spec.field))
     {

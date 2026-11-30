@@ -3,13 +3,11 @@
 
 #include <ao/winui/track/TrackPropertiesAdapter.h>
 
-#include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/CompletionVocabulary.h>
-#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/field/TagText.h>
 #include <ao/uimodel/library/property/TagEdit.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
@@ -18,12 +16,10 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace ao::winui
@@ -60,20 +56,12 @@ namespace ao::winui
     }
     else if (text == row.text)
     {
-      // Hydration, including a mixed placeholder, is never input.
+      // Restore the hydrated baseline; a mixed marker lives in the placeholder, not in this text.
       form.restoreFieldEdit(row.field);
     }
     else
     {
-      auto valueRes = uimodel::parseTrackPropertiesFieldInput(row.controlKind, text);
-
-      if (!valueRes)
-      {
-        form.restoreFieldEdit(row.field);
-        return std::unexpected{valueRes.error()};
-      }
-
-      form.setFieldInput(row.field, std::move(*valueRes));
+      return uimodel::applyTrackPropertiesFieldText(form, row.field, text);
     }
 
     return {};
@@ -151,22 +139,6 @@ namespace ao::winui
                                       std::string_view const value) noexcept
   {
     return !existed || !optOriginalValue || *optOriginalValue != value;
-  }
-
-  TrackPropertiesCommitState projectTrackPropertiesCommitState(rt::AuthoringStatus const status,
-                                                               bool const bindingCurrent) noexcept
-  {
-    switch (status)
-    {
-      case rt::AuthoringStatus::Applied:
-      case rt::AuthoringStatus::NoOp: return TrackPropertiesCommitState::Accepted;
-      case rt::AuthoringStatus::Busy:
-        return bindingCurrent ? TrackPropertiesCommitState::Busy : TrackPropertiesCommitState::Stale;
-      case rt::AuthoringStatus::Stale: return TrackPropertiesCommitState::Stale;
-      case rt::AuthoringStatus::Unavailable: return TrackPropertiesCommitState::Unavailable;
-    }
-
-    AO_FATAL("Unknown track-authoring status");
   }
 
   TrackPropertiesRetryFeedback projectTrackPropertiesRetryFeedback(TrackPropertiesRetryFeedback const previous,

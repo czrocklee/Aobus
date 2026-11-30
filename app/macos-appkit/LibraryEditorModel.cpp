@@ -24,7 +24,6 @@
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 #include <ao/uimodel/library/property/TrackPropertiesPreparation.h>
-#include <ao/uimodel/library/track/TrackAuthoring.h>
 #include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 
 #include <algorithm>
@@ -288,15 +287,13 @@ namespace ao::appkit
       _form.restoreFieldEdit(field.spec.field);
       field.changed = false;
     }
-    else if (auto valueRes = uimodel::parseTrackPropertiesFieldInput(field.spec.editorKind, field.text); valueRes)
+    else if (uimodel::applyTrackPropertiesFieldText(_form, field.spec.field, field.text))
     {
-      _form.setFieldInput(field.spec.field, std::move(*valueRes));
       field.changed = _form.hasFieldChange(field.spec.field);
     }
     else
     {
-      // Retain invalid native text for correction, never the previous valid replacement for retry.
-      _form.restoreFieldEdit(field.spec.field);
+      // The draft withdrew this edit; keep the raw native text for correction.
       field.optInputError.emplace(uimodel::trackPropertiesInputHint(_catalog, field.spec.editorKind));
     }
 
@@ -533,10 +530,11 @@ namespace ao::appkit
                                           .tagsToAdd = std::move(changes.tagsToAdd),
                                           .tagsToRemove = std::move(changes.tagsToRemove)};
 
+    // The busy callback can retire the editor and release its session.
+    auto submission = _optTrackSession->submitPropertiesAsync(std::move(patch));
     _state.busy = true;
     publishChange();
-    _asyncRuntime.spawnLogged(submitPropertiesAsync(this, _optTrackSession->submitPropertiesAsync(std::move(patch))),
-                              "AppKit track properties save");
+    _asyncRuntime.spawnLogged(submitPropertiesAsync(this, std::move(submission)), "AppKit track properties save");
   }
 
   void LibraryEditorModel::cancel()
@@ -573,33 +571,33 @@ namespace ao::appkit
     _onChange();
   }
 
-  void LibraryEditorModel::finishStatus(rt::AuthoringStatus status)
+  void LibraryEditorModel::finishAccepted()
+  {
+    _state.busy = false;
+    _state.completed = true;
+    _state.dirty = false;
+    _state.error.clear();
+    publishChange();
+  }
+
+  void LibraryEditorModel::finishBusy(bool const retryable)
   {
     _state.busy = false;
 
-    switch (status)
+    if (retryable)
     {
-      case rt::AuthoringStatus::Applied:
-      case rt::AuthoringStatus::NoOp:
-        _state.completed = true;
-        _state.dirty = false;
-        _state.error.clear();
-        break;
-      case rt::AuthoringStatus::Busy:
-        if (!_state.stale)
-        {
-          _state.error = std::string{i18n::requiredText(_catalog, i18n::MessageId::AppKitEditorBusy)};
-        }
-
-        break;
-      case rt::AuthoringStatus::Stale:
-      case rt::AuthoringStatus::Unavailable:
-        _state.stale = true;
-        _state.optInvalidField.reset();
-        _state.error = std::string{i18n::requiredText(_catalog, i18n::MessageId::AppKitEditorStale)};
-        break;
+      _state.error = i18n::requiredText(_catalog, i18n::MessageId::AppKitEditorBusy);
     }
 
+    publishChange();
+  }
+
+  void LibraryEditorModel::finishStale()
+  {
+    _state.busy = false;
+    _state.stale = true;
+    _state.optInvalidField.reset();
+    _state.error = i18n::requiredText(_catalog, i18n::MessageId::AppKitEditorStale);
     publishChange();
   }
 
@@ -616,7 +614,21 @@ namespace ao::appkit
     {
       if (res)
       {
-        owner->finishStatus(res->status);
+        auto const state = uimodel::projectTrackPropertiesCommitState(res->status, !owner->_state.stale);
+
+        if (state == uimodel::TrackPropertiesCommitState::Accepted)
+        {
+          owner->finishAccepted();
+        }
+        else if (res->status == rt::AuthoringStatus::Busy)
+        {
+          // If invalidation already published a reopen instruction, keep it.
+          owner->finishBusy(state == uimodel::TrackPropertiesCommitState::Busy);
+        }
+        else
+        {
+          owner->finishStale();
+        }
       }
       else
       {
@@ -649,7 +661,7 @@ namespace ao::appkit
       if (res)
       {
         owner->_state.savedListId = *res;
-        owner->finishStatus(rt::AuthoringStatus::Applied);
+        owner->finishAccepted();
       }
       else
       {
@@ -691,7 +703,7 @@ namespace ao::appkit
       }
       else
       {
-        owner->finishStatus(rt::AuthoringStatus::Applied);
+        owner->finishAccepted();
       }
     }
   }
@@ -710,7 +722,15 @@ namespace ao::appkit
       {
         // Format before the synchronous change callback; reentrant shutdown retires the post.
         auto const notification = uimodel::listMembershipEditNotification(owner->_catalog, *res);
-        owner->finishStatus(res->status);
+
+        switch (res->status)
+        {
+          case rt::AuthoringStatus::Applied:
+          case rt::AuthoringStatus::NoOp: owner->finishAccepted(); break;
+          case rt::AuthoringStatus::Busy: owner->finishBusy(!owner->_state.stale); break;
+          case rt::AuthoringStatus::Stale:
+          case rt::AuthoringStatus::Unavailable: owner->finishStale(); break;
+        }
 
         if (owner->_closing)
         {

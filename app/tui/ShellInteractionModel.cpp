@@ -298,8 +298,11 @@ namespace ao::tui
 
   void ShellInteractionModel::scrollOverlay(std::int32_t const delta, std::int32_t const lastRow)
   {
-    _overlayScroll = static_cast<std::int32_t>(
-      std::clamp<std::int64_t>(static_cast<std::int64_t>(_overlayScroll) + delta, 0, std::max(0, lastRow)));
+    auto const maxRow = std::max(0, lastRow);
+    // An overlay can lose rows between input events.
+    auto const currentRow = std::clamp(_overlayScroll, 0, maxRow);
+    _overlayScroll =
+      static_cast<std::int32_t>(std::clamp<std::int64_t>(static_cast<std::int64_t>(currentRow) + delta, 0, maxRow));
   }
 
   void ShellInteractionModel::beginInput(ShellInputMode const mode, std::string draft)

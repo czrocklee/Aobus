@@ -40,14 +40,27 @@ namespace ao::uimodel
   using TrackTagSubmitResult = rt::AuthoringResult<rt::EditTrackTagsReply>;
   using TrackPropertiesSubmitResult = rt::AuthoringResult<rt::UpdateTrackPropertiesReply>;
 
+  enum class TrackPropertiesCommitState : std::uint8_t
+  {
+    Accepted,
+    Busy,
+    Stale,
+    Unavailable,
+  };
+
+  /// Only a Busy refusal depends on whether the draft is still bound; an accepted write stays accepted.
+  TrackPropertiesCommitState projectTrackPropertiesCommitState(rt::AuthoringStatus status,
+                                                               bool bindingCurrent) noexcept;
+
   /**
    * Platform-neutral lifetime for one stable set of authoring targets.
    *
    * The session owns the runtime binding and becomes stale on maintenance,
    * runtime replacement, or any intervening effective library commit. A stale
    * session never silently rebinds its draft to newer projection state.
-   * Submitted operations retain the session State, but the command owner
-   * remains borrowed and must outlive every such operation.
+   * Await submissions on the library's callback executor, where invalidation
+   * also runs. The returned tasks retain the session state, but the command
+   * owner is borrowed and must outlive them.
    */
   class [[nodiscard]] TrackAuthoringSession final
   {

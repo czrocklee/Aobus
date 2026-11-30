@@ -100,7 +100,9 @@ Session ownership, subscriptions, native installation, and teardown remain front
 
 ### Built-in metadata
 
-The shared field codec decodes input, and the form builds a typed `MetadataPatch` from accepted edits. `rowView()` still describes the captured baseline. An ordinary model edit without replacement intent never writes a mixed field. A user-entered replacement does, even if it equals the first target's value; a replacement equal to a common original is omitted.
+For raw text entered in Properties, UIModel chooses the codec from the field and stages the decoded value. Invalid text withdraws the previous edit for that field only; the frontend keeps the text for correction. A valid input result does not mean the draft has changes or can be saved. Controls that already have a typed value can stage it directly.
+
+The form builds a typed `MetadataPatch` from accepted edits. `rowView()` describes the captured baseline. Untouched or restored mixed fields contribute no patch. A user-entered replacement for a mixed field does, even if it equals the first target's value; a replacement equal to a common original is omitted.
 
 In a multi-track draft, empty text, numeric zero, or an absent recording date withdraws the replacement for that field, whether its baseline was common or mixed. The blank editor can still show the captured value or mixed marker as a placeholder; losing focus must not promote that placeholder to input. Only a distinct Clear action naming the field and target count stages a clear on every bound track. It supersedes earlier input for that field. Restoring the field discards its replacement or clear and preserves other draft edits; it never restores the superseded text.
 
@@ -108,8 +110,9 @@ Text fields preserve whitespace: a title consisting of spaces is a replacement, 
 
 These rules apply to writable built-in fields in multi-track Properties. For one track, erasing a value clears the field. A valid spelling that decodes to the original value (for example, `02003` for year `2003`) is not an edit and does not enable Save on its own. Staging or withdrawing an edit writes nothing until Save. Inline editors, Credits scopes, and custom metadata have separate rules.
 
+A named clear on a non-Title field is omitted from the patch when its typed value matches the captured common baseline.
 Title baselines aggregate text only, even when some blank titles have a [recorded clear](../../reference/library/model/track.md#curated-metadata) and others do not.
-`clearFieldEdit()` on Title stages an empty title patch even against a common empty baseline. GTK and WinUI offer the named Clear control for Title even with one bound track; other single-track fields keep their ordinary editors.
+A named Title clear emits an empty title patch even against a common empty baseline. GTK and WinUI offer the named Clear control for Title even with one bound track; other single-track fields keep their ordinary editors.
 Ordinary input supersedes the staged clear; untouched or restored fields emit no title patch.
 At Save, a track that already has the requested title text and clear state needs no title update.
 
@@ -208,7 +211,7 @@ Sequential accepted scopes overlay one pending replacement: union masks, replace
 Reopening reads pending values where staged and the captured baseline elsewhere; child Cancel preserves prior accepted scopes and ordinary dirty fields without rereading storage.
 An active child blocks parent Save and programmatic patch submission, including when only ordinary metadata or tags are dirty.
 Save submits the staged changes through the retained session. When the form exposes tags, it submits one composed `TrackPropertiesPatch`: runtime applies metadata, Credits, and tags in one transaction and publishes at most one revision and changeset. GTK Properties submits metadata and Credits without a tag patch; the GTK tag editor is separate.
-The form closes after a submitted `Applied` or `NoOp`. `Busy` preserves the draft for retry; a stale or unavailable session cannot retry with the same binding. A `Result` error leaves the failed draft available for inspection without representing any part as committed.
+`Applied` and `NoOp` remain accepted even if another commit invalidates the binding before the editor receives the reply. A live editor closes on acceptance. Only a `Busy` refusal depends on whether the binding is still current: the same draft can retry if current, but needs reopening or reloading otherwise. Explicit `Stale` and `Unavailable` are distinct refusals; neither permits retry on the same binding. A `Result` error leaves the failed draft available for inspection without representing any part as committed. Each frontend owns callback admission, messages and dismissal; a retired editor does not present a late result.
 
 ## Failure and cancellation
 
@@ -257,7 +260,7 @@ tag equality, matching, stored tag bytes, or mutation semantics.
 - [`TrackDetailProjection.cpp`](../../../app/runtime/projection/TrackDetailProjection.cpp) builds and observes live snapshots.
 - [`TrackFieldGrid.cpp`](../../../app/uimodel/library/detail/TrackFieldGrid.cpp) and [`TrackFieldGrid.h`](../../../app/include/ao/uimodel/library/detail/TrackFieldGrid.h) own field selection and visibility.
 - [`TrackAuthoring.h`](../../../app/include/ao/uimodel/library/track/TrackAuthoring.h) owns edit decoding, writable-field classification, patch construction, and inline mixed-value protection.
-- [`TrackPropertiesFormModel.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormModel.h) owns baseline and draft state, per-field replacement and clear, and patch construction. [`TrackPropertiesFormSpec.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormSpec.h) owns editor kinds and input decoding.
+- [`TrackPropertiesFormModel.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormModel.h) owns baseline and draft state, per-field replacement and clear, and patch construction. [`TrackPropertiesFormSpec.h`](../../../app/include/ao/uimodel/library/property/TrackPropertiesFormSpec.h) owns editor kinds and the operation that decodes and stages raw field input.
 - [`TrackCustomMetadata.cpp`](../../../app/uimodel/library/detail/TrackCustomMetadata.cpp) owns display, validation, and update/delete patches. It has no undo API.
 - [`TrackCredits.h`](../../../app/include/ao/uimodel/library/detail/TrackCredits.h) owns shared scoped list editing, typed row validation and localized messages, complete per-kind baselines, detail/summary formatting, and common-scope clear-undo eligibility. It does not own the pending offer.
 - [`TagText.h`](../../../app/include/ao/uimodel/field/TagText.h) formats individual names for frontends and plain CLI output. [`TrackRowField.cpp`](../../../app/uimodel/field/TrackRowField.cpp) joins them for track rows; [`TagEdit.cpp`](../../../app/uimodel/library/property/TagEdit.cpp) owns tag mutation submission and status text.
@@ -279,12 +282,12 @@ tag equality, matching, stored tag bytes, or mutation semantics.
 - [`TrackPerformanceAuthoringTest.cpp`](../../../test/runtime/library/TrackPerformanceAuthoringTest.cpp) protects typed scoped mutation, retained segments, canonical NoOp, bounds, and atomicity.
 - GTK undo coverage is mapped by the [GTK track-detail specification](../frontend/gtk/track-detail.md#test-map).
 - [`TrackRowFieldTest.cpp`](../../../test/uimodel/field/TrackRowFieldTest.cpp) covers tag label escaping, joining, and Tags column formatting; [`TagEditTest.cpp`](../../../test/uimodel/library/property/TagEditTest.cpp) protects tag mutations and statuses.
-- [`TrackAuthoringSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSessionTest.cpp) protects stable target order, bound revision, no-op reuse, successful binding advancement, invalidation after another commit, move-only facade semantics, and a pending submission settling after moved and destroyed facades.
+- [`TrackAuthoringSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSessionTest.cpp) protects stable target order, bound revision, no-op reuse, successful binding advancement, invalidation after another commit, and a pending submission settling after its move-only facade is moved or destroyed. It also checks how each Properties save status is classified with a current or invalid binding.
 - [`TrackAuthoringSnapshotTest.cpp`](../../../test/runtime/library/TrackAuthoringSnapshotTest.cpp) protects snapshot-owned target validation, ordered duplicates, foreign-storage rejection, retained-old-snapshot rejection, runtime identity, lifecycle, and maintenance gates.
 - [`TrackAuthoringSnapshotSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSnapshotSessionTest.cpp) protects same-snapshot owning form preparation, snapshot release, no-op/applied reuse, and stale-draft rejection without rebinding.
 - [`LibraryCommandsTest.cpp`](../../../test/runtime/library/LibraryCommandsTest.cpp) protects committed multi-target behavior, including preservation of untouched fields after reopening for batches that edit only cold metadata or both record sides.
 - [`LibraryCommandsTrackPropertiesTest.cpp`](../../../test/runtime/library/LibraryCommandsTrackPropertiesTest.cpp) protects combined metadata/tag publication and rollback when a later target exceeds the cold-record size limit.
-- [`TrackPropertiesAdapterTest.cpp`](../../../test/winui/track/TrackPropertiesAdapterTest.cpp) protects WinUI control projection, mixed values, edit parsing, command availability, commit-state mapping, and tag/custom-key completion without WinRT.
+- [`TrackPropertiesAdapterTest.cpp`](../../../test/winui/track/TrackPropertiesAdapterTest.cpp) protects WinUI control projection, mixed values, edit parsing, command availability, retry feedback, and tag/custom-key completion without WinRT.
 
 ## Related documents
 

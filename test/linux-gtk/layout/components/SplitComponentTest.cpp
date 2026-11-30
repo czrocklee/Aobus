@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "ContainerTestHelpers.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/linux-gtk/GtkLayoutTestSupport.h"
 #include "test/linux-gtk/layout/LayoutTestSupport.h"
@@ -28,7 +29,6 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("split with 2 children builds Gtk::Paned")
     {
@@ -42,7 +42,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -68,7 +68,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -89,7 +89,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -109,7 +109,6 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("split persisted percent overrides layout percent after allocation")
     {
@@ -131,7 +130,7 @@ namespace ao::gtk::layout::test
       };
       fixture.setComponentState("classic", state);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -162,7 +161,7 @@ namespace ao::gtk::layout::test
       };
       fixture.setComponentState("classic", state);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -194,7 +193,7 @@ namespace ao::gtk::layout::test
       };
       fixture.setComponentState("classic", state);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -225,7 +224,7 @@ namespace ao::gtk::layout::test
       };
       fixture.setComponentState("classic", state);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
       REQUIRE(paned != nullptr);
 
@@ -239,7 +238,7 @@ namespace ao::gtk::layout::test
       state.components["main-paned"].state["positionPercent"] = LayoutValue{-0.5};
       fixture.setComponentState("classic", state);
 
-      auto const lowPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const lowPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const lowPaned = splitPaned(*lowPtr);
       REQUIRE(lowPaned != nullptr);
 
@@ -255,7 +254,6 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("split saves user percent and rebuild restores it")
     {
@@ -271,7 +269,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
       {
-        auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
         auto* const paned = splitPaned(*compPtr);
 
         REQUIRE(paned != nullptr);
@@ -287,7 +285,7 @@ namespace ao::gtk::layout::test
 
       fixture.setComponentState("classic", stateStore.document());
 
-      auto const rebuiltPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const rebuiltPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const rebuiltPaned = splitPaned(*rebuiltPtr);
 
       REQUIRE(rebuiltPaned != nullptr);
@@ -310,7 +308,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const paned = splitPaned(*compPtr);
 
       REQUIRE(paned != nullptr);
@@ -337,7 +335,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
       {
-        auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
         auto* const paned = splitPaned(*compPtr);
         REQUIRE(paned != nullptr);
 

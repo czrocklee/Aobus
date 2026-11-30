@@ -34,7 +34,7 @@ Platform-neutral document and state policy live under `app/include/ao/uimodel/la
 - The active preset is `classic` or `modern`; an empty or unknown requested preset falls back to `classic`.
 - A customized preset file overrides its matching built-in document; absence uses the built-in document.
 - Component state is selected by the same preset id as the authored document.
-- Every GTK root is built from a `PreparedLayout`; raw authored documents cannot enter `LayoutRuntime`.
+- Every GTK root is built from a `PreparedLayout`, never directly from a raw authored document.
 - UIModel bounded template expansion completes before the GTK registry creates the root component.
 - One host owns at most one active component tree.
 - A rebuild prepares a detached tree and reserves shared-widget slots before committing a replacement.
@@ -78,7 +78,8 @@ Preparation recursively replaces it with the referenced template, overlays a non
 Missing, unknown, or recursive references produce a bounded error node.
 Authored and produced entries, owned string bytes, and depth are charged against the limits in the [layout document reference](../../reference/shell/layout-document.md).
 
-`LayoutHost::prepare()` builds a detached root through `LayoutRuntime` and the `ComponentRegistry` against a `LayoutBuildSnapshot` for the next component-state generation.
+`LayoutHost::prepare()` builds a detached root against a `LayoutBuildSnapshot` for the next component-state generation.
+The build context supplies one component registry for the root, its children, and its tooltip; a tooltip changes the surface, not the registry.
 The controller applies or advances that generation before `LayoutHost::commit()` retires the old tree, so teardown from the predecessor cannot write into successor state.
 The host then installs the prepared root.
 `TrackPageHost::stack()` is a shell-owned singleton that may occur as either `track.table` or `workspace.withDetailPane`; the window-owned List navigation panel is hosted by `library.listTree`, while its controller initializes and refreshes the view independently of layout construction.

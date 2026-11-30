@@ -119,7 +119,7 @@ namespace ao::uimodel::test
       auto const optSnapshot = session.buildSnapshot(state, editMode);
       REQUIRE(optSnapshot);
       session.apply({}, state, optSnapshot->generation());
-      auto binding = session.stateFor(*optSnapshot, surface, node, "split");
+      auto binding = session.stateFor(*optSnapshot, surface, node);
 
       CHECK_FALSE(binding.canWrite());
       binding.write(positionState(0.42));
@@ -212,7 +212,7 @@ namespace ao::uimodel::test
     auto const optModern = session.buildSnapshot(modernState, false);
     REQUIRE(optModern);
     CHECK(optModern->presetId() == "modern");
-    auto binding = session.stateFor(*optModern, LayoutSurface::Main, node, "split");
+    auto binding = session.stateFor(*optModern, LayoutSurface::Main, node);
 
     session.apply({}, modernState, optModern->generation());
     CHECK(session.presetId() == "modern");
@@ -224,7 +224,7 @@ namespace ao::uimodel::test
     CHECK(store.saved().front().second.preset == "modern");
   }
 
-  TEST_CASE("ComponentStateBinding - matching state restores and writes through the session store")
+  TEST_CASE("ComponentStateBinding - restored panel writes keep the original node identity")
   {
     auto store = RecordingStateStore{};
     auto session = LayoutSession{&store};
@@ -236,11 +236,25 @@ namespace ao::uimodel::test
     REQUIRE(optSnapshot);
     session.apply(document, state, optSnapshot->generation());
 
-    auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, node, "split");
-    REQUIRE(binding.restored());
-    CHECK(binding.restored()->state.at("positionPercent").asDouble() == 0.25);
-    REQUIRE(binding.canWrite());
+    auto binding = [&]
+    {
+      auto buildNode = node;
+      auto bound = session.stateFor(*optSnapshot, LayoutSurface::Main, buildNode);
+      REQUIRE(bound.restored());
+      CHECK(bound.restored()->state.at("positionPercent").asDouble() == 0.25);
 
+      buildNode.id.front() = 'x';
+      buildNode.type.front() = 'x';
+      buildNode.props["position"] = LayoutValue{std::int64_t{480}};
+      bound.write(positionState(0.375));
+      REQUIRE(store.saved().size() == 1);
+      auto const optEntry = resolveComponentState(store.saved().back().second, node);
+      REQUIRE(optEntry);
+      REQUIRE(optEntry->state.at("positionPercent").asDouble() == 0.375);
+      return bound;
+    }();
+
+    REQUIRE(binding.canWrite());
     binding.write(positionState(0.5));
     REQUIRE(session.componentState().components.contains("library-panel"));
     auto const& active = session.componentState().components.at("library-panel");
@@ -249,10 +263,10 @@ namespace ao::uimodel::test
     CHECK(active.baselineHash == componentBaselineHash(node));
     CHECK(active.state.at("positionPercent").asDouble() == 0.5);
 
-    REQUIRE(store.saved().size() == 1);
-    CHECK(store.saved().front().first == "modern");
-    REQUIRE(store.saved().front().second.components.contains("library-panel"));
-    auto const& saved = store.saved().front().second.components.at("library-panel");
+    REQUIRE(store.saved().size() == 2);
+    CHECK(store.saved().back().first == "modern");
+    REQUIRE(store.saved().back().second.components.contains("library-panel"));
+    auto const& saved = store.saved().back().second.components.at("library-panel");
     CHECK(saved.type == "split");
     CHECK(saved.stateVersion == kStateEntryVersion);
     CHECK(saved.baselineHash == componentBaselineHash(node));
@@ -268,19 +282,29 @@ namespace ao::uimodel::test
     auto const optStaleSnapshot = session.buildSnapshot(classicState, false);
     REQUIRE(optStaleSnapshot);
     session.apply({}, classicState, optStaleSnapshot->generation());
-    auto stale = session.stateFor(*optStaleSnapshot, LayoutSurface::Main, node, "split");
+    auto stale = session.stateFor(*optStaleSnapshot, LayoutSurface::Main, node);
     REQUIRE(stale.canWrite());
 
     auto const* const successorPreset = GENERATE("classic", "modern");
     auto const successorState = LayoutComponentStateDocument{.preset = successorPreset};
     auto const optSuccessor = session.buildSnapshot(successorState, false);
     REQUIRE(optSuccessor);
+    auto staged = session.stateFor(*optSuccessor, LayoutSurface::Main, node);
+    CHECK_FALSE(staged.canWrite());
+    staged.write(positionState(0.25));
+    CHECK(session.componentState().components.empty());
+    CHECK(store.saved().empty());
+
     session.apply({}, successorState, optSuccessor->generation());
 
     CHECK_FALSE(stale.canWrite());
     stale.write(positionState(0.42));
     CHECK(session.componentState().components.empty());
     CHECK(store.saved().empty());
+    REQUIRE(staged.canWrite());
+    staged.write(positionState(0.5));
+    REQUIRE(store.saved().size() == 1);
+    CHECK(store.saved().front().first == successorPreset);
   }
 
   TEST_CASE("ComponentStateBinding - static eligibility prerequisites independently suppress writes")
@@ -315,7 +339,7 @@ namespace ao::uimodel::test
       auto const optSnapshot = session.buildSnapshot(classicState, false);
       REQUIRE(optSnapshot);
       session.apply({}, LayoutComponentStateDocument{.preset = "modern"}, optSnapshot->generation());
-      auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, node, "split");
+      auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, node);
 
       CHECK_FALSE(binding.canWrite());
       binding.write(positionState(0.42));
@@ -330,7 +354,7 @@ namespace ao::uimodel::test
       auto const optSnapshot = session.buildSnapshot(state, false);
       REQUIRE(optSnapshot);
       session.apply({}, state, optSnapshot->generation());
-      auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, node, "split");
+      auto binding = session.stateFor(*optSnapshot, LayoutSurface::Main, node);
 
       CHECK_FALSE(binding.canWrite());
       binding.write(positionState(0.42));
@@ -338,21 +362,50 @@ namespace ao::uimodel::test
     }
   }
 
-  TEST_CASE("LayoutSession - panel-size promotion moves runtime state into authored defaults")
+  TEST_CASE("LayoutSession - both panel types restore saved state and promote only geometry")
   {
-    auto session = LayoutSession{};
+    auto store = RecordingStateStore{};
+    auto session = LayoutSession{&store};
     auto document = panelLayout();
-    auto state = panelState(document);
-    applyCandidate(session, "modern", document, state);
+    document.root.children.push_back(splitNode("detail-panel"));
+    document.root.children.back().type = "collapsibleSplit";
+    auto const& split = document.root.children.front();
+    auto const& detail = document.root.children.back();
+    auto state = LayoutComponentStateDocument{.preset = "modern"};
+    auto const optBuild = session.buildSnapshot(state, false);
+    REQUIRE(optBuild);
+    session.apply(document, state, optBuild->generation());
+    session.stateFor(*optBuild, LayoutSurface::Main, split).write(positionState(0.68));
+    session.stateFor(*optBuild, LayoutSurface::Main, detail)
+      .write({{"size", LayoutValue{std::int64_t{320}}}, {"revealed", LayoutValue{false}}});
+
+    REQUIRE(store.saved().size() == 2);
+    auto const& saved = store.saved().back().second;
+    auto const optRebuild = session.buildSnapshot(saved, false);
+    REQUIRE(optRebuild);
+    auto const splitBinding = session.stateFor(*optRebuild, LayoutSurface::Main, split);
+    auto const detailBinding = session.stateFor(*optRebuild, LayoutSurface::Main, detail);
+    REQUIRE(splitBinding.restored());
+    REQUIRE(detailBinding.restored());
+    CHECK(splitBinding.restored()->state.at("positionPercent").asDouble() == 0.68);
+    CHECK(detailBinding.restored()->state.at("size").asInt() == 320);
+    CHECK_FALSE(detailBinding.restored()->state.at("revealed").asBool(true));
+    session.apply(document, saved, optRebuild->generation());
 
     auto const optPromotion = session.preparePanelSizePromotion();
     REQUIRE(optPromotion);
     CHECK(optPromotion->componentState.preset == "modern");
-    CHECK(optPromotion->componentState.components.empty());
-    REQUIRE(optPromotion->layout.root.children.size() == 1);
-    auto const& split = optPromotion->layout.root.children.front();
-    CHECK_FALSE(split.props.contains("position"));
-    CHECK(split.props.at("initialPositionPercent").asDouble() == 0.68);
+    REQUIRE(optPromotion->layout.root.children.size() == 2);
+    auto const& promotedSplit = optPromotion->layout.root.children.front();
+    auto const& promotedDetail = optPromotion->layout.root.children.back();
+    CHECK_FALSE(promotedSplit.props.contains("position"));
+    CHECK(promotedSplit.props.at("initialPositionPercent").asDouble() == 0.68);
+    CHECK(promotedDetail.props.at("position").asInt() == 320);
+    CHECK(optPromotion->componentState.components.size() == 1);
+    auto const optRemaining = resolveComponentState(optPromotion->componentState, promotedDetail);
+    REQUIRE(optRemaining);
+    CHECK_FALSE(optRemaining->state.contains("size"));
+    CHECK_FALSE(optRemaining->state.at("revealed").asBool(true));
   }
 
   TEST_CASE("LayoutSession - panel-size promotion reports no work without promotable state")

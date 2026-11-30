@@ -83,8 +83,7 @@ namespace ao::uimodel
     ComponentStateBinding(LayoutSession& session,
                           LayoutBuildSnapshot const& snapshot,
                           LayoutSurface surface,
-                          LayoutNode const& node,
-                          std::string_view type);
+                          LayoutNode const& node);
 
     LayoutSession* _session = nullptr;
     std::string _componentId;
@@ -129,10 +128,7 @@ namespace ao::uimodel
                                                      bool editMode,
                                                      LayoutNodeMovedFn onNodeMoved = {}) const;
 
-    ComponentStateBinding stateFor(LayoutBuildSnapshot const& snapshot,
-                                   LayoutSurface surface,
-                                   LayoutNode const& node,
-                                   std::string_view type);
+    ComponentStateBinding stateFor(LayoutBuildSnapshot const& snapshot, LayoutSurface surface, LayoutNode const& node);
 
     void advanceGeneration(std::uint64_t generation);
     void apply(LayoutDocument layout, LayoutComponentStateDocument componentState, std::uint64_t generation);

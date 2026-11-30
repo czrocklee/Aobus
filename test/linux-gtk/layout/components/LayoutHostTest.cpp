@@ -8,6 +8,7 @@
 #include "app/linux-gtk/layout/component/ComponentRegistrations.h"
 #include "app/linux-gtk/layout/runtime/ActionRegistry.h"
 #include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
 #include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "layout/document/LayoutPresets.h"
@@ -31,6 +32,7 @@
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/library/Library.h>
 #include <ao/uimodel/layout/component/LayoutComponentState.h>
+#include <ao/uimodel/layout/component/LayoutSurface.h>
 #include <ao/uimodel/layout/document/LayoutDocument.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/layout/document/LayoutPreparation.h>
@@ -50,6 +52,8 @@
 
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace ao::gtk::layout::test
@@ -60,6 +64,21 @@ namespace ao::gtk::layout::test
 
   namespace
   {
+    class ProbeLabel final : public LayoutComponent
+    {
+    public:
+      ProbeLabel(std::string const& id, std::string const& text)
+        : _label{text}
+      {
+        _label.add_css_class(id);
+      }
+
+      Gtk::Widget& widget() override { return _label; }
+
+    private:
+      Gtk::Label _label;
+    };
+
     std::unique_ptr<LayoutComponent> makeFailingComponent(LayoutBuildContext& /*context*/, LayoutNode const& /*node*/)
     {
       throw std::runtime_error{"Test exception"};
@@ -85,7 +104,7 @@ namespace ao::gtk::layout::test
                                   .session = session,
                                   .buildSnapshot = std::move(buildSnapshot)};
 
-    auto host = LayoutHost{registry};
+    auto host = LayoutHost{};
     // LayoutHost does not own LayoutSession advancement. This lower-level
     // fixture deliberately models the caller-owned apply-before-commit order.
     auto install = [&](LayoutDocument const& document)
@@ -195,7 +214,7 @@ namespace ao::gtk::layout::test
       auto window2 = Gtk::Window{};
       auto const tempDir2 = ao::test::TempDir{};
       auto ownerPtr = makeRuntime(tempDir2);
-      LayoutRuntime::registerStandardComponents(
+      registerStandardComponents(
         registry2,
         ownerPtr->runtime(),
         uimodel::LibraryEditing{ownerPtr->libraryCommands()},
@@ -214,7 +233,7 @@ namespace ao::gtk::layout::test
       auto doc = LayoutDocument{};
       doc.root.type = "status.message";
 
-      auto host2 = LayoutHost{registry2};
+      auto host2 = LayoutHost{};
       auto prepared = ao::test::requireValue(prepareLayout(doc));
       auto tree = ao::test::requireValue(host2.prepare(ctx2, prepared));
       session2.apply(std::move(doc), {}, tree.generation());
@@ -225,6 +244,63 @@ namespace ao::gtk::layout::test
       CHECK(label->get_text().raw() ==
             i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::CommonReady));
     }
+  }
+
+  TEST_CASE("LayoutHost - each prepare uses its context registry for the root, children and tooltip")
+  {
+    [[maybe_unused]] auto const appPtr = ao::gtk::test::ensureGtkApplication();
+    auto registerComponents = [](ComponentRegistry& registry, std::string const& name)
+    {
+      registerBoxComponent(registry);
+      registry.registerSharedComponent("label",
+                                       [name](LayoutBuildContext& ctx, LayoutNode const& node)
+                                       {
+                                         return std::make_unique<ProbeLabel>(
+                                           node.id, name + (ctx.surface == LayoutSurface::Main ? "/Main" : "/Tooltip"));
+                                       });
+    };
+    auto registryA = ComponentRegistry{};
+    auto registryB = ComponentRegistry{};
+    registerComponents(registryA, "A");
+    registerComponents(registryB, "B");
+    auto const actionsA = ActionRegistry{registryA.schema()};
+    auto const actionsB = ActionRegistry{registryB.schema()};
+
+    auto window = Gtk::Window{};
+    auto session = LayoutSession{};
+    auto host = LayoutHost{};
+    auto install = [&](ComponentRegistry const& registry, ActionRegistry const& actions, LayoutDocument const& doc)
+    {
+      auto ctx = LayoutBuildContext{.registry = registry,
+                                    .actionRegistry = actions,
+                                    .parentWindow = window,
+                                    .session = session,
+                                    .buildSnapshot = session.buildSnapshot().value()};
+      auto tree = ao::test::requireValue(host.prepare(ctx, preparedLayout(doc)));
+      session.apply(doc, {}, tree.generation());
+      host.commit(std::move(tree));
+    };
+    auto checkProbe = [&](std::string_view const id, std::string_view const expected)
+    {
+      auto const* label = ao::gtk::test::findWidgetByClass<Gtk::Label>(host, id);
+      REQUIRE(label != nullptr);
+      CHECK(label->get_text().raw() == expected);
+    };
+
+    auto doc = LayoutDocument{};
+    doc.root = LayoutNode{.type = "box",
+                          .children = {{.id = "probe-child", .type = "label"}},
+                          .optTooltip = BoxedLayoutNode{LayoutNode{.id = "probe-tooltip", .type = "label"}}};
+    install(registryA, actionsA, doc);
+    checkProbe("probe-child", "A/Main");
+    checkProbe("probe-tooltip", "A/Tooltip");
+    install(registryB, actionsB, doc);
+    checkProbe("probe-child", "B/Main");
+    checkProbe("probe-tooltip", "B/Tooltip");
+
+    doc.root = LayoutNode{.id = "probe-root", .type = "label"};
+    install(registryB, actionsB, doc);
+    checkProbe("probe-root", "B/Main");
   }
 
   TEST_CASE("LayoutHost - shared track stack handoff is atomic across layout replacement")
@@ -285,7 +361,7 @@ namespace ao::gtk::layout::test
                                       .parentWindow = window,
                                       .session = session,
                                       .buildSnapshot = std::move(buildSnapshot)};
-    auto host = LayoutHost{registry};
+    auto host = LayoutHost{};
     auto prepare = [&](LayoutDocument const& document)
     {
       auto optSnapshot = session.buildSnapshot();

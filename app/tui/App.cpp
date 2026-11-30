@@ -990,14 +990,13 @@ namespace ao::tui
           case Overlay::None: break;
           case Overlay::QualityPanel:
           {
-            auto const panelColumns = qualityPanelColumns(textCatalog, state, keymapPlan, terminalColumns);
-            popoverElementPtr = mainLayerPopover(hitRegions.soulButtonBox,
-                                                 AnchoredOverlayPlacement::Below,
-                                                 panelColumns,
-                                                 0,
-                                                 mousePanel(qualityPanel(textCatalog, state, keymapPlan, panelColumns),
-                                                            hitRegions.overlayPanel,
-                                                            shell.overlayScroll()));
+            auto panel = qualityPanel(textCatalog, state, keymapPlan, terminalColumns);
+            popoverElementPtr =
+              mainLayerPopover(hitRegions.soulButtonBox,
+                               AnchoredOverlayPlacement::Below,
+                               panel.columns,
+                               0,
+                               mousePanel(std::move(panel.elementPtr), hitRegions.overlayPanel, shell.overlayScroll()));
             break;
           }
           case Overlay::OutputDevices:
@@ -1030,13 +1029,12 @@ namespace ao::tui
         if (!shell.isInputActive() && shell.overlay() == Overlay::None && popoverElementPtr == nullptr &&
             !shell.isNavigationFocused() && events.isQualityHoverVisible())
         {
-          auto const panelColumns = qualityPanelColumns(textCatalog, state, keymapPlan, terminalColumns);
-          popoverElementPtr = mainLayerPopover(
-            hitRegions.soulButtonBox,
-            AnchoredOverlayPlacement::Below,
-            panelColumns,
-            0,
-            qualityPanel(textCatalog, state, keymapPlan, panelColumns) | reflect(hitRegions.qualityHoverBox));
+          auto panel = qualityPanel(textCatalog, state, keymapPlan, terminalColumns);
+          popoverElementPtr = mainLayerPopover(hitRegions.soulButtonBox,
+                                               AnchoredOverlayPlacement::Below,
+                                               panel.columns,
+                                               0,
+                                               std::move(panel.elementPtr) | reflect(hitRegions.qualityHoverBox));
         }
 
         // Anchored menus over live content, so they take the same composition

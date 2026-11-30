@@ -9,7 +9,7 @@
 #include "track/TrackQuickFilter.h"
 #include <ao/CoreIds.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
-#include <ao/uimodel/library/track/TrackPageRoute.h>
+#include <ao/uimodel/library/list/ListActions.h>
 
 #include <gtkmm/widget.h>
 #include <sigc++/scoped_connection.h>
@@ -47,7 +47,7 @@ namespace ao::gtk::layout
         _createSmartListConn = _widget.signalCreateSmartListRequested().connect(
           [createSmartList = createSmartListFromExpression, pageHost](std::string const& expression)
           {
-            auto const parentListId = uimodel::smartListParentIdFromPage(pageHost->activeListId());
+            auto const parentListId = uimodel::parentForNewSmartList(pageHost->activeListId());
             createSmartList(parentListId, expression);
           });
       }

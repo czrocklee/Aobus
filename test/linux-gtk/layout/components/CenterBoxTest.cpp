@@ -3,6 +3,7 @@
 
 #include <gtkmm/centerbox.h>
 
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/linux-gtk/layout/LayoutTestSupport.h"
 #include <ao/uimodel/layout/document/LayoutDocument.h>
@@ -23,7 +24,6 @@ namespace ao::gtk::layout::test
     auto const vertical = GENERATE(false, true);
     auto fixture = LayoutRuntimeFixture{};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     auto doc = LayoutDocument{};
     doc.root.type = "centerBox";
@@ -47,7 +47,7 @@ namespace ao::gtk::layout::test
     endChild.layout["slot"] = LayoutValue{std::string{"end"}};
     doc.root.children.push_back(endChild);
 
-    auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+    auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
     auto* const cb = dynamic_cast<Gtk::CenterBox*>(&compPtr->widget());
 
     REQUIRE(cb != nullptr);

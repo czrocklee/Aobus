@@ -50,7 +50,6 @@ namespace ao::gtk::layout
   class ComponentRegistry;
   struct LayoutBuildContext;
   class LayoutComponent;
-  class LayoutRuntime;
 }
 
 namespace ao::gtk::layout::test
@@ -119,7 +118,6 @@ namespace ao::gtk::layout::test
                            bool editMode = false,
                            uimodel::LayoutNodeMovedFn onNodeMoved = {});
     void advanceGeneration();
-    LayoutRuntime& layoutRuntime();
 
     FakeTrackDetailScope& attachTrackDetailScope(rt::TrackDetailSnapshot snap = {});
 

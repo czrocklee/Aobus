@@ -5,10 +5,11 @@
 
 #include "test/MessageCatalogTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/library/Credits.h>
+#include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionService.h>
-#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
@@ -65,6 +66,25 @@ namespace ao::winui::test
       CHECK(projected.text.empty());
       CHECK(projected.enabled);
     }
+  }
+
+  TEST_CASE("TrackPropertiesAdapter - typing the mixed title placeholder stores it literally")
+  {
+    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 2};
+    constexpr auto kTitle = rt::TrackField::Title;
+    form.addField(kTitle, true);
+    form.loadFirstTrackField(kTitle, std::string{"First"});
+    REQUIRE(form.tryMergeTrackField(kTitle, std::string{"Second"}));
+    auto const row = projectTrackPropertyRow({.field = kTitle, .label = "Title"}, form.rowView(kTitle));
+    REQUIRE(row.text.empty());
+    REQUIRE_FALSE(row.placeholder.empty());
+
+    REQUIRE(synchronizeTrackPropertyInput(form, row, row.text, false));
+    CHECK_FALSE(form.buildPatch().optTitle);
+    REQUIRE(synchronizeTrackPropertyInput(form, row, row.placeholder, false));
+    CHECK(form.buildPatch().optTitle == row.placeholder);
+    REQUIRE(synchronizeTrackPropertyInput(form, row, row.text, false));
+    CHECK_FALSE(form.buildPatch().optTitle);
   }
 
   TEST_CASE("TrackPropertiesAdapter - batch album inputs preserve until replaced or explicitly cleared")
@@ -162,55 +182,36 @@ namespace ao::winui::test
     CHECK(single.buildPatch().optYear == 0);
   }
 
-  TEST_CASE("TrackPropertiesAdapter - invalid input withdraws only its prior field edit")
+  TEST_CASE("TrackPropertiesAdapter - invalid date input withdraws only the date edit")
   {
     auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
-    constexpr auto kYear = rt::TrackField::Year;
+    constexpr auto kDate = rt::TrackField::RecordingDate;
     constexpr auto kTitle = rt::TrackField::Title;
-    form.addField(kYear, true);
-    form.loadFirstTrackField(kYear, std::uint16_t{2003});
+    form.addField(kDate, true);
+    form.loadFirstTrackField(kDate, library::RecordingDate{1981, 5, 0});
     form.addField(kTitle, true);
     form.loadFirstTrackField(kTitle, std::string{"Before"});
-    auto const year = projectTrackPropertyRow(
-      {.field = kYear, .label = "Year", .editorKind = uimodel::TrackPropertiesFormEditorKind::Number},
-      form.rowView(kYear));
+    auto const date = projectTrackPropertyRow(
+      {.field = kDate, .label = "Recording date", .editorKind = uimodel::TrackPropertiesFormEditorKind::Date},
+      form.rowView(kDate));
     auto const title = projectTrackPropertyRow({.field = kTitle, .label = "Title"}, form.rowView(kTitle));
 
     REQUIRE(synchronizeTrackPropertyInput(form, title, "After", false));
-    REQUIRE(synchronizeTrackPropertyInput(form, year, "2010", false));
-    REQUIRE(form.buildPatch().optYear == 2010);
+    REQUIRE(synchronizeTrackPropertyInput(form, date, "2000-02-29", false));
+    REQUIRE(form.buildPatch().optRecordingDate == (library::RecordingDate{2000, 2, 29}));
 
-    REQUIRE_FALSE(synchronizeTrackPropertyInput(form, year, "2010x", false));
-    auto const invalid = form.buildPatch();
-    CHECK_FALSE(invalid.optYear);
-    CHECK(invalid.optTitle == "After");
-
-    REQUIRE(synchronizeTrackPropertyInput(form, year, "2011", false));
-    auto const corrected = form.buildPatch();
-    CHECK(corrected.optYear == 2011);
-    CHECK(corrected.optTitle == "After");
+    auto const invalidRes = synchronizeTrackPropertyInput(form, date, "2001-02-29", false);
+    REQUIRE_FALSE(invalidRes);
+    CHECK(invalidRes.error().code == Error::Code::InvalidInput);
+    auto const patch = form.buildPatch();
+    CHECK_FALSE(patch.optRecordingDate);
+    CHECK(patch.optTitle == "After");
   }
 
   TEST_CASE("TrackPropertiesAdapter - presentation requires a nonempty selection")
   {
     CHECK_FALSE(canPresentTrackProperties({}));
     CHECK(canPresentTrackProperties(std::array{TrackId{7}}));
-  }
-
-  TEST_CASE("TrackPropertiesAdapter - projects authoring commit states for a current binding")
-  {
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Applied, true) ==
-          TrackPropertiesCommitState::Accepted);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::NoOp, true) == TrackPropertiesCommitState::Accepted);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Busy, true) == TrackPropertiesCommitState::Busy);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Stale, true) == TrackPropertiesCommitState::Stale);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Unavailable, true) ==
-          TrackPropertiesCommitState::Unavailable);
-  }
-
-  TEST_CASE("TrackPropertiesAdapter - Busy needs reload when the binding is no longer current")
-  {
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Busy, false) == TrackPropertiesCommitState::Stale);
   }
 
   TEST_CASE("TrackPropertiesAdapter - blocked input defers Busy retry until the draft is submit ready")
@@ -354,10 +355,10 @@ namespace ao::winui::test
 
   TEST_CASE("TrackPropertiesAdapter - active credit child blocks tags and ordinary field submission")
   {
-    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     form.addField(rt::TrackField::Title, true);
     form.loadFirstTrackField(rt::TrackField::Title, std::string{"Before"});
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     REQUIRE(canSubmitTrackProperties(form, false));
     auto sections = uimodel::TrackCreditSections{};
     sections[static_cast<std::size_t>(library::CreditKind::Soloist)].optValue = std::vector<library::Credit>{};
@@ -377,10 +378,10 @@ namespace ao::winui::test
 
   TEST_CASE("TrackPropertiesAdapter - accepting credits stages one typed scope with the ordinary draft")
   {
-    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
+    auto form = uimodel::TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
     form.addField(rt::TrackField::Title, true);
     form.loadFirstTrackField(rt::TrackField::Title, std::string{"Before"});
-    form.setEditValue(rt::TrackField::Title, std::string{"After"});
+    form.setFieldInput(rt::TrackField::Title, std::string{"After"});
     auto sections = uimodel::TrackCreditSections{};
     sections[static_cast<std::size_t>(library::CreditKind::Soloist)].optValue = std::vector<library::Credit>{};
     auto& editor = form.creditsEditor();

@@ -3,6 +3,9 @@
 
 #include "ContainerTestHelpers.h"
 #include "app/linux-gtk/app/GtkStyleRuntime.h"
+#include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutHost.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "layout/document/LayoutPresets.h"
@@ -36,14 +39,12 @@ namespace ao::gtk::layout::test
   {
     auto fixture = LayoutRuntimeFixture{};
     auto& ctx = fixture.context();
-    auto& registry = fixture.components();
     auto& window = fixture.window();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("default layout builds a box root")
     {
       auto const doc = makeDefaultLayout();
-      auto const rootComponentPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const rootComponentPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(rootComponentPtr != nullptr);
 
@@ -66,7 +67,7 @@ namespace ao::gtk::layout::test
       child2.props["orientation"] = LayoutValue{std::string{"vertical"}};
       doc.root.children.push_back(child2);
 
-      auto const rootComponentPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const rootComponentPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(rootComponentPtr != nullptr);
 
@@ -81,7 +82,7 @@ namespace ao::gtk::layout::test
       auto doc = LayoutDocument{};
       doc.root.type = "nonexistent.component";
 
-      auto const rootComponentPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const rootComponentPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(rootComponentPtr != nullptr);
 
@@ -98,7 +99,7 @@ namespace ao::gtk::layout::test
       doc.root.type = "box";
       doc.root.layout["cssClasses"] = LayoutValue{std::string{"ao-test-class"}};
 
-      auto const rootComponentPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const rootComponentPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(rootComponentPtr != nullptr);
       auto* const box = dynamic_cast<Gtk::Box*>(&rootComponentPtr->widget());
@@ -128,10 +129,10 @@ namespace ao::gtk::layout::test
     SECTION("Playback bar groups carry ao-grouping-region (via template expansion)")
     {
       // This exercises the same path as the real app: default layout with
-      // template reference node, expanded through LayoutRuntime::build().
+      // template reference node, expanded during layout preparation.
       auto doc = makeDefaultLayout();
       doc.templates = makeDefaultLayout().templates;
-      auto const fullLayoutPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const fullLayoutPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(fullLayoutPtr != nullptr);
       // Find the playback row child within the root box.
@@ -159,7 +160,7 @@ namespace ao::gtk::layout::test
       doc.root.type = "box";
       doc.root.props["orientation"] = LayoutValue{std::string{"vertical"}};
 
-      auto host = LayoutHost{registry};
+      auto host = LayoutHost{};
       ctx.buildSnapshot = fixture.session().buildSnapshot().value();
       auto pending = ao::test::requireValue(host.prepare(ctx, preparedLayout(doc)));
       fixture.session().advanceGeneration(pending.generation());
@@ -184,7 +185,7 @@ namespace ao::gtk::layout::test
       GtkStyleRuntime::instance().initialize();
 
       auto const doc = makeBuiltInLayout(LayoutPresetId::Modern);
-      auto const rootComponentPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const rootComponentPtr = buildLayoutTree(ctx, preparedLayout(doc));
       REQUIRE(rootComponentPtr != nullptr);
 
       window.add_css_class("ao-theme-modern");

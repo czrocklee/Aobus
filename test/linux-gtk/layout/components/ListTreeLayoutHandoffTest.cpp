@@ -120,7 +120,7 @@ namespace ao::gtk::layout::test
                                       .parentWindow = window,
                                       .session = session,
                                       .buildSnapshot = session.buildSnapshot().value()};
-    auto host = LayoutHost{registry};
+    auto host = LayoutHost{};
     auto document = uimodel::LayoutDocument{};
     document.root.type = "library.listTree";
     auto const prepared = ao::test::requireValue(uimodel::prepareLayout(document));

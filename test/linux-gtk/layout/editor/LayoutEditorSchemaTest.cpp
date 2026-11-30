@@ -34,7 +34,7 @@ namespace ao::gtk::layout::editor::test
     auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = ao::gtk::test::makeRuntime(tempDir);
     auto registry = ComponentRegistry{};
-    LayoutRuntime::registerStandardComponents(
+    registerStandardComponents(
       registry,
       ownerPtr->runtime(),
       uimodel::LibraryEditing{ownerPtr->libraryCommands()},

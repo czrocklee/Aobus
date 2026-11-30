@@ -53,6 +53,7 @@ namespace ao::gtk::test
   Gtk::Label* findLabelByText(Gtk::Widget& root, std::string const& text);
   std::vector<std::string> directChildLabelTextsByClass(Gtk::Widget& container, std::string_view cssClass);
   Gtk::Button* findButtonByLabel(Gtk::Widget& root, std::string const& labelText);
+  Gtk::Entry& requireEntryByPlaceholder(Gtk::Widget& root, std::string_view placeholder);
   /// Returns the first process-wide toplevel AppDialog whose title is exactly @p title, or nullptr.
   AppDialog* findAppDialogByTitle(std::string_view title);
   bool hasCssClass(Gtk::Widget const& widget, std::string_view cssClass);

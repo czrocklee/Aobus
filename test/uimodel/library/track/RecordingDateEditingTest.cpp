@@ -6,7 +6,6 @@
 #include <ao/rt/TrackMutation.h>
 #include <ao/uimodel/field/TrackFieldFormatter.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
-#include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 #include <ao/uimodel/library/track/TrackAuthoring.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -51,47 +50,46 @@ namespace ao::uimodel::test
     CHECK_FALSE(patch.optRecordingDate);
   }
 
-  TEST_CASE("RecordingDateEditing - property drafts compare exact dates and explicitly replace mixed precision")
+  TEST_CASE("RecordingDateEditing - single-track input can refine or erase a year-only date")
   {
-    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    form.addField(rt::TrackField::RecordingDate, true);
-    form.loadFirstTrackField(rt::TrackField::RecordingDate, rt::TrackFieldRawValue{library::RecordingDate{1981, 0, 0}});
-    CHECK(form.rowView(rt::TrackField::RecordingDate).text == "1981");
+    auto const field = rt::TrackField::RecordingDate;
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
+    form.addField(field, true);
+    form.loadFirstTrackField(field, library::RecordingDate{1981, 0, 0});
+    CHECK(form.rowView(field).text == "1981");
     CHECK_FALSE(form.canSave());
-    form.setEditValue(rt::TrackField::RecordingDate, TrackFieldEditValue{library::RecordingDate{1981, 5, 12}});
+    form.setFieldInput(field, library::RecordingDate{1981, 5, 12});
     CHECK(form.canSave());
     CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{1981, 5, 12});
-    CHECK(form.tryMergeTrackField(
-      rt::TrackField::RecordingDate, rt::TrackFieldRawValue{library::RecordingDate{1981, 5, 12}}));
-    CHECK(form.rowView(rt::TrackField::RecordingDate).mixed);
-    CHECK_FALSE(form.buildPatch().optRecordingDate);
-    form.setExplicitFieldEdit(rt::TrackField::RecordingDate, TrackFieldEditValue{library::RecordingDate{1981, 0, 0}});
-    CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{1981, 0, 0});
-    form.setExplicitFieldEdit(rt::TrackField::RecordingDate, TrackFieldEditValue{library::RecordingDate{}});
-    REQUIRE(form.buildPatch().optRecordingDate);
-    CHECK_FALSE(form.buildPatch().optRecordingDate->isPresent());
+    form.setFieldInput(field, library::RecordingDate{});
+    CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{});
   }
 
-  TEST_CASE("RecordingDateEditing - property specification uses a typed date editor and absent clear is unchanged")
+  TEST_CASE("RecordingDateEditing - mixed precision is retained until replacement or a named clear")
   {
-    auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
-    bool found = false;
+    auto const field = rt::TrackField::RecordingDate;
+    auto const yearOnly = library::RecordingDate{1981, 0, 0};
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 2};
+    form.addField(field, true);
+    form.loadFirstTrackField(field, yearOnly);
+    REQUIRE(form.tryMergeTrackField(field, library::RecordingDate{1981, 5, 12}));
+    CHECK(form.rowView(field).mixed);
+    CHECK_FALSE(form.buildPatch().optRecordingDate);
+    form.setFieldInput(field, yearOnly);
+    CHECK(form.buildPatch().optRecordingDate == yearOnly);
+    form.setFieldInput(field, library::RecordingDate{});
+    CHECK_FALSE(form.buildPatch().optRecordingDate);
+    form.clearFieldEdit(field);
+    CHECK(form.buildPatch().optRecordingDate == library::RecordingDate{});
+  }
 
-    for (auto const& row : spec.metadataRows)
-    {
-      if (row.field == rt::TrackField::RecordingDate)
-      {
-        found = true;
-        CHECK(row.editorKind == TrackPropertiesFormEditorKind::Date);
-        CHECK(row.label == "Recording Date");
-      }
-    }
-
-    CHECK(found);
-    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    form.addField(rt::TrackField::RecordingDate, true);
-    form.loadFirstTrackField(rt::TrackField::RecordingDate, rt::TrackFieldRawValue{});
-    form.setEditValue(rt::TrackField::RecordingDate, TrackFieldEditValue{library::RecordingDate{}});
+  TEST_CASE("RecordingDateEditing - erasing an already absent single-track date leaves no patch")
+  {
+    auto const field = rt::TrackField::RecordingDate;
+    auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog(), 1};
+    form.addField(field, true);
+    form.loadFirstTrackField(field, rt::TrackFieldRawValue{});
+    form.setFieldInput(field, library::RecordingDate{});
     CHECK_FALSE(form.canSave());
     CHECK_FALSE(form.buildPatch().optRecordingDate);
   }
