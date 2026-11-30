@@ -25,8 +25,8 @@
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/resource/ResourceByteMemoryCache.h>
 #include <ao/uimodel/library/LibraryEditing.h>
+#include <ao/uimodel/library/list/ListActions.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
-#include <ao/uimodel/library/track/TrackPageRoute.h>
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 
 #include <gtkmm/stack.h>
@@ -522,7 +522,7 @@ namespace ao::gtk
     page->signalCreateSmartListRequested().connect(
       [this, page](std::string const& expression)
       {
-        auto const parentId = ao::uimodel::smartListParentIdFromPage(page->listId());
+        auto const parentId = uimodel::parentForNewSmartList(page->listId());
         _listNavigation.createSmartListFromExpression(parentId, expression);
       });
 

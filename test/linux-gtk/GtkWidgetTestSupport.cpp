@@ -5,6 +5,7 @@
 
 #include "app/AppDialog.h"
 
+#include <catch2/catch_test_macros.hpp>
 #include <glib-object.h>
 #include <gtk/gtk.h>
 #include <gtkmm/button.h>
@@ -72,6 +73,15 @@ namespace ao::gtk::test
     }
 
     return nullptr;
+  }
+
+  Gtk::Entry& requireEntryByPlaceholder(Gtk::Widget& root, std::string_view const placeholder)
+  {
+    auto const entries = collectAll<Gtk::Entry>(root);
+    auto const it = std::ranges::find_if(
+      entries, [placeholder](Gtk::Entry const* entry) { return entry->get_placeholder_text().raw() == placeholder; });
+    REQUIRE(it != entries.end());
+    return **it;
   }
 
   AppDialog* findAppDialogByTitle(std::string_view const title)

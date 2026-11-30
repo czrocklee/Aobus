@@ -78,7 +78,6 @@ cc_library(
         "library/track/TrackFilterCompleter.cpp",
         "library/track/TrackFilterPolicy.cpp",
         "library/track/TrackFilterViewModel.cpp",
-        "library/track/TrackPageRoute.cpp",
         "library/track/TrackSelectionSummary.cpp",
         "playback/command/PlaybackActions.cpp",
         "playback/command/PlaybackCommand.cpp",

@@ -41,13 +41,11 @@
 #include <gtkmm/window.h>
 #include <pangomm/layout.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 
 namespace ao::gtk::test
 {
@@ -60,15 +58,6 @@ namespace ao::gtk::test
       auto const modelPtr = std::dynamic_pointer_cast<Gio::ListModel>(preview->get_model());
       REQUIRE(modelPtr);
       return modelPtr;
-    }
-
-    Gtk::Entry& requireEntryByPlaceholder(SmartListDialog& dialog, std::string_view const placeholder)
-    {
-      auto const entries = collectAll<Gtk::Entry>(dialog);
-      auto const it = std::ranges::find_if(
-        entries, [placeholder](Gtk::Entry const* entry) { return entry->get_placeholder_text().raw() == placeholder; });
-      REQUIRE(it != entries.end());
-      return **it;
     }
   } // namespace
 

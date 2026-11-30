@@ -5,6 +5,7 @@
 
 #include "app/ThemeCoordinator.h"
 #include "list/ListNavigationController.h"
+#include "list/SmartListDialog.h"
 #include "runtime/PlaybackSessionState.h"
 #include "runtime/PlaybackSessionYamlSchema.h"
 #include "tag/TagEditController.h"
@@ -249,6 +250,30 @@ namespace ao::gtk::test
       CHECK(current->viewId == viewId);
       CHECK(current->pagePtr->listId() == rt::kAllTracksListId);
       CHECK(host.activeListId() == rt::kAllTracksListId);
+    }
+
+    SECTION("a smart list request uses the emitting page rather than the visible page")
+    {
+      auto const listId = ao::test::requireValue(
+        runGtkTask(runtime, fixture.owner().libraryCommands().createListAsync(rt::ListDraft{.name = "Favorites"})));
+      auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = listId}));
+      REQUIRE(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
+      listNavigation.rebuildTree(cache);
+      host.rebuild(cache);
+      drainGtkEvents();
+
+      auto const* const entry = host.find(viewId);
+      REQUIRE(entry != nullptr);
+      REQUIRE(host.currentVisible() != nullptr);
+      REQUIRE(host.activeListId() == rt::kAllTracksListId);
+      entry->pagePtr->signalCreateSmartListRequested().emit("$year = 2020");
+      auto* const dialog = dynamic_cast<SmartListDialog*>(findAppDialogByTitle("New List"));
+      REQUIRE(dialog != nullptr);
+      auto const draft = dialog->draft();
+      CHECK(draft.parentId == listId);
+      CHECK(draft.expression == "$year = 2020");
+      dialog->close();
+      drainGtkEvents();
     }
 
     SECTION("only explicit header sorts show an arrow and reset direction when changing columns")

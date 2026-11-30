@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "app/AppDialog.h"
 #include "app/ShellLayoutCollaborators.h"
 #include "app/ThemeCoordinator.h"
 #include "app/linux-gtk/image/CoverArtView.h"
@@ -36,6 +37,7 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
 #include <ao/rt/AppRuntime.h>
+#include <ao/rt/ListNode.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackMutation.h>
@@ -1785,7 +1787,7 @@ namespace ao::gtk::layout::test
     fixture.window().unset_child();
   }
 
-  TEST_CASE("track.quickFilter - wires create smart list action")
+  TEST_CASE("track.quickFilter - creates smart lists under the page active at click time")
   {
     [[maybe_unused]] auto const appPtr = ao::gtk::test::ensureGtkApplication();
     auto fixture = ao::gtk::test::GtkRuntimeFixture{};
@@ -1826,13 +1828,9 @@ namespace ao::gtk::layout::test
     pageHost.rebuild(cache);
     drainGtkEvents();
 
-    auto capturedParentId = kInvalidListId;
-    auto capturedExpression = std::string{};
+    listNavigation.rebuildTree(cache);
     auto const createSmartListFromExpression = [&](ListId parentListId, std::string expression)
-    {
-      capturedParentId = parentListId;
-      capturedExpression = std::move(expression);
-    };
+    { listNavigation.createSmartListFromExpression(parentListId, std::move(expression)); };
 
     auto registry = ComponentRegistry{};
     LayoutRuntime::registerStandardComponents(registry,
@@ -1876,10 +1874,33 @@ namespace ao::gtk::layout::test
     auto* const createButton = findWidgetByClass<Gtk::Button>(*filter, "ao-quick-filter-create");
     REQUIRE(createButton != nullptr);
 
-    emitClicked(*createButton);
-    drainGtkEvents();
+    auto const createList = [&](std::string const& name)
+    {
+      emitClicked(*createButton);
+      AppDialog* const dialog = ao::gtk::test::findAppDialogByTitle("New List");
+      REQUIRE(dialog != nullptr);
+      ao::gtk::test::requireEntryByPlaceholder(*dialog, "List name").set_text(name);
+      auto* const submit = findButtonByLabel(*dialog, "Create");
+      REQUIRE(submit != nullptr);
+      REQUIRE(tryPumpGtkEventsUntil([&] { return submit->get_sensitive(); }));
+      emitClicked(*submit);
+      REQUIRE(tryPumpGtkEventsUntil([] { return ao::gtk::test::findAppDialogByTitle("New List") == nullptr; }));
 
-    CHECK(capturedParentId == kInvalidListId);
-    CHECK(capturedExpression == R"($artist = "Muse")");
+      auto const lists = runtime.library().snapshot().lists();
+      auto const saved = std::ranges::find(lists, name, &rt::ListNode::name);
+      REQUIRE(saved != lists.end());
+      return *saved;
+    };
+
+    auto const favorites = createList("Favorites");
+    CHECK(favorites.parentId == kInvalidListId);
+    CHECK(favorites.expression == R"($artist = "Muse")");
+
+    REQUIRE(runtime.workspace().navigate(
+      {.target = rt::FilteredListTarget{.listId = favorites.id, .filterExpression = "$year = 2020"}}));
+    drainGtkEvents();
+    auto const child = createList("Favorites 2020");
+    CHECK(child.parentId == favorites.id);
+    CHECK(child.expression == "$year = 2020");
   }
 } // namespace ao::gtk::layout::test
