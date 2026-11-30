@@ -394,7 +394,7 @@ namespace ao::tui
            i18n::requiredFormat(textCatalog, MessageId::TuiEditorApplied, {{"count", changedCount}}));
     }
 
-    void presentBusy()
+    void presentBusy(bool const retryable)
     {
       if (!optEditor)
       {
@@ -402,10 +402,7 @@ namespace ao::tui
         return;
       }
 
-      // A Busy refusal leaves the binding intact, so the draft goes back to
-      // being submittable instead of demanding a reload first.
-      auto const stillCurrent = optSession && optSession->isCurrent();
-      optEditor->setStatus(stillCurrent ? TrackEditorStatus::Ready : TrackEditorStatus::Stale,
+      optEditor->setStatus(retryable ? TrackEditorStatus::Ready : TrackEditorStatus::Stale,
                            std::string{i18n::requiredText(textCatalog, MessageId::TuiEditorBusy)});
       requestRefresh();
     }
@@ -424,13 +421,21 @@ namespace ao::tui
 
     void presentResult(uimodel::TrackPropertiesSubmitResult const& result)
     {
-      switch (result.status)
+      auto const state =
+        uimodel::projectTrackPropertiesCommitState(result.status, optSession && optSession->isCurrent());
+
+      if (state == uimodel::TrackPropertiesCommitState::Accepted)
       {
-        case rt::AuthoringStatus::Applied:
-        case rt::AuthoringStatus::NoOp: presentApplied(countDistinctChangedTracks(result.reply)); return;
-        case rt::AuthoringStatus::Busy: presentBusy(); return;
-        case rt::AuthoringStatus::Stale:
-        case rt::AuthoringStatus::Unavailable: presentStale(); return;
+        presentApplied(countDistinctChangedTracks(result.reply));
+      }
+      else if (result.status == rt::AuthoringStatus::Busy)
+      {
+        // A later publication can require reload without changing why the write was refused.
+        presentBusy(state == uimodel::TrackPropertiesCommitState::Busy);
+      }
+      else
+      {
+        presentStale();
       }
     }
 

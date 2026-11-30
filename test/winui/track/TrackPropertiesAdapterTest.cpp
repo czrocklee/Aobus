@@ -10,7 +10,6 @@
 #include <ao/library/RecordingDate.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionService.h>
-#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
@@ -213,22 +212,6 @@ namespace ao::winui::test
   {
     CHECK_FALSE(canPresentTrackProperties({}));
     CHECK(canPresentTrackProperties(std::array{TrackId{7}}));
-  }
-
-  TEST_CASE("TrackPropertiesAdapter - projects authoring commit states for a current binding")
-  {
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Applied, true) ==
-          TrackPropertiesCommitState::Accepted);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::NoOp, true) == TrackPropertiesCommitState::Accepted);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Busy, true) == TrackPropertiesCommitState::Busy);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Stale, true) == TrackPropertiesCommitState::Stale);
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Unavailable, true) ==
-          TrackPropertiesCommitState::Unavailable);
-  }
-
-  TEST_CASE("TrackPropertiesAdapter - Busy needs reload when the binding is no longer current")
-  {
-    CHECK(projectTrackPropertiesCommitState(rt::AuthoringStatus::Busy, false) == TrackPropertiesCommitState::Stale);
   }
 
   TEST_CASE("TrackPropertiesAdapter - blocked input defers Busy retry until the draft is submit ready")

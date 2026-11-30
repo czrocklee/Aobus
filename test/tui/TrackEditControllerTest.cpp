@@ -7,6 +7,7 @@
 #include "test/TestFixtureSupport.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/AppRuntimeTestSupport.h"
+#include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
@@ -19,7 +20,10 @@
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/ordering/TextOrderingPolicy.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
@@ -27,9 +31,11 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
 
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <cstddef>
 #include <format>
@@ -80,9 +86,10 @@ namespace ao::tui::test
       bool _failUnkeyedTag;
     };
 
-    std::unique_ptr<async::Executor> makeQueuedExecutor(rt::test::QueuedExecutor*& executor)
+    template<typename Executor>
+    std::unique_ptr<async::Executor> makeTestExecutor(Executor*& executor)
     {
-      auto ownerPtr = std::make_unique<rt::test::QueuedExecutor>();
+      auto ownerPtr = std::make_unique<Executor>();
       executor = ownerPtr.get();
       return ownerPtr;
     }
@@ -97,12 +104,12 @@ namespace ao::tui::test
       return ftxui::Event::CtrlR;
     }
 
+    template<typename Executor = rt::test::QueuedExecutor>
     struct EditFixture final
     {
       ao::test::TempDir tempDir{};
-      rt::test::QueuedExecutor* executor = nullptr;
-      std::unique_ptr<rt::AppRuntimeOwner> runtimeOwnerPtr{
-        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor))};
+      Executor* executor = nullptr;
+      std::unique_ptr<rt::AppRuntimeOwner> runtimeOwnerPtr{rt::test::makeRuntime(tempDir, makeTestExecutor(executor))};
       rt::AppRuntime& runtime = runtimeOwnerPtr->runtime();
       std::size_t refreshCount = 0;
       std::size_t settledCount = 0;
@@ -545,6 +552,99 @@ namespace ao::tui::test
     // Only the included field is written; the rest keep each target's own value.
     CHECK(fixture.trackSpec(firstId).title == "First");
     CHECK(fixture.trackSpec(secondId).title == "Second");
+  }
+
+  TEST_CASE("TrackEditController - a later publication does not replace the pending write result", "[concurrency]")
+  {
+    using enum rt::AuthoringStatus;
+    auto const outcome = GENERATE(Applied, NoOp, Busy);
+    auto const retireBeforeDelivery = GENERATE(false, true);
+    CAPTURE(outcome, retireBeforeDelivery);
+    auto fixture = EditFixture<rt::test::ManualExecutor>{};
+    auto& queue = *fixture.executor;
+    auto const& library = fixture.runtime.library();
+    auto const original = std::string{"Caf\u00e9"};
+    // The decomposed spelling is a real text edit but normalizes to the stored album.
+    auto const draft = outcome == NoOp ? std::string{"Cafe\u0301"} : std::string{"Blue"};
+    auto const id = fixture.addTrack({.album = original});
+    auto controller = fixture.makeController();
+    REQUIRE(controller.tryOpen({id}));
+    clearField(controller, "Album");
+    controller.tryHandleEvent(ftxui::Event::Character(draft));
+    REQUIRE(controller.activeEditor()->canApply());
+    REQUIRE(controller.activeEditor()->buildPatch().metadata.optAlbum == draft);
+    auto const revision = library.authoringAvailability().libraryRevision;
+    queue.runUntilIdle();
+    controller.tryHandleEvent(applyEvent());
+    queue.checkQueued();
+
+    if (outcome != Busy)
+    {
+      // Let Properties enter the write lane first. Applied publishes; NoOp only returns a result.
+      REQUIRE(queue.tryRunOne());
+
+      if (outcome == Applied)
+      {
+        REQUIRE(queue.tryDrainUntil([&] { return library.authoringAvailability().libraryRevision == revision + 1; }));
+      }
+
+      queue.checkQueued();
+    }
+
+    auto const queuedBeforeList = queue.queuedCount();
+    auto listDonePtr = std::make_shared<std::atomic_bool>(false);
+    auto listWrite = fixture.runtime.async().spawn(rt::test::flagCompletionAsync(
+      listDonePtr, fixture.runtimeOwnerPtr->libraryCommands().createListAsync(rt::ListDraft{.name = "Other"})));
+    REQUIRE(queue.tryWaitUntilQueuedCount(queuedBeforeList + 1));
+    auto const listRevision = revision + (outcome == Applied ? 2 : 1);
+    REQUIRE(library.snapshot().revision() == listRevision);
+
+    if (outcome == Busy)
+    {
+      // Enter the save while the list owns the lane, before delivering its publication.
+      REQUIRE(queue.tryRunOne());
+      REQUIRE(queue.tryWaitUntilQueuedCount(2));
+    }
+
+    REQUIRE(queue.tryDrainUntil([&] { return library.authoringAvailability().libraryRevision == listRevision; }));
+    REQUIRE(controller.hasPendingSubmission());
+    REQUIRE(controller.activeEditor() != nullptr);
+    REQUIRE(controller.activeEditor()->status() == TrackEditorStatus::Submitting);
+
+    if (retireBeforeDelivery)
+    {
+      controller.retire();
+    }
+
+    auto const refreshCount = fixture.refreshCount;
+    REQUIRE(queue.tryDrainUntil([&] { return !controller.hasPendingSubmission() && listDonePtr->load(); }));
+    REQUIRE(listWrite.get());
+    CHECK(fixture.settledCount == 1);
+    CHECK(fixture.trackSpec(id).album == (outcome == Applied ? draft : original));
+
+    if (retireBeforeDelivery)
+    {
+      CHECK_FALSE(controller.isActive());
+      CHECK_FALSE(fixture.hasNotifications());
+      CHECK(fixture.refreshCount == refreshCount);
+    }
+    else if (outcome == Busy)
+    {
+      auto const* const editor = controller.activeEditor();
+      REQUIRE(editor != nullptr);
+      CHECK(editor->status() == TrackEditorStatus::Stale);
+      CHECK_FALSE(editor->canApply());
+      CHECK(editor->buildPatch().metadata.optAlbum == draft);
+      CHECK(editor->diagnostic() == "The library is busy; try again");
+      CHECK(renderElement(editor->render(), 80, 24).text.contains("The library changed; reload to edit again"));
+      CHECK_FALSE(fixture.hasNotifications());
+    }
+    else
+    {
+      CHECK_FALSE(controller.isActive());
+      REQUIRE(fixture.runtime.notifications().feed().entries.size() == 1);
+      CHECK(fixture.lastMessage() == (outcome == NoOp ? "No changes were needed" : "Updated 1 track"));
+    }
   }
 
   TEST_CASE("TrackEditController - batch scalar edits preserve originals unless explicitly replaced or cleared")

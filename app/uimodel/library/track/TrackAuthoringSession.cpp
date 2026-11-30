@@ -28,6 +28,22 @@
 
 namespace ao::uimodel
 {
+  TrackPropertiesCommitState projectTrackPropertiesCommitState(rt::AuthoringStatus const status,
+                                                               bool const bindingCurrent) noexcept
+  {
+    switch (status)
+    {
+      case rt::AuthoringStatus::Applied:
+      case rt::AuthoringStatus::NoOp: return TrackPropertiesCommitState::Accepted;
+      case rt::AuthoringStatus::Busy:
+        return bindingCurrent ? TrackPropertiesCommitState::Busy : TrackPropertiesCommitState::Stale;
+      case rt::AuthoringStatus::Stale: return TrackPropertiesCommitState::Stale;
+      case rt::AuthoringStatus::Unavailable: return TrackPropertiesCommitState::Unavailable;
+    }
+
+    AO_FATAL("Unknown track-authoring status");
+  }
+
   struct TrackAuthoringSession::State final
   {
     State(LibraryEditing const editingValue, rt::BoundTrackTargets targetsValue)

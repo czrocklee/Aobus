@@ -19,10 +19,12 @@
 #include "track/TrackPropertiesCoordinator.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/Executor.h>
 #include <ao/async/LifetimeScope.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
+#include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
 #include <ao/library/FileManifestBuilder.h>
@@ -74,12 +76,14 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -97,6 +101,178 @@ namespace
   using ao::library::Credit;
   using ao::library::CreditKind;
   using winrt::Windows::Foundation::IInspectable;
+
+  // Wraps the runtime's single XAML executor so Save steps can hold callbacks without a second worker pool.
+  class ProbeCallbackExecutor final : public ao::async::Executor
+  {
+  public:
+    ProbeCallbackExecutor(winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher,
+                          std::function<void()> onHeldCallback)
+      : _dispatcher{dispatcher}
+      , _inner{std::move(dispatcher)}
+      , _wakeStatePtr{std::make_shared<WakeState>(std::move(onHeldCallback))}
+    {
+    }
+
+    ~ProbeCallbackExecutor() override { _wakeStatePtr->retire(); }
+
+    ProbeCallbackExecutor(ProbeCallbackExecutor const&) = delete;
+    ProbeCallbackExecutor& operator=(ProbeCallbackExecutor const&) = delete;
+    ProbeCallbackExecutor(ProbeCallbackExecutor&&) = delete;
+    ProbeCallbackExecutor& operator=(ProbeCallbackExecutor&&) = delete;
+
+    bool isCurrent() const noexcept override { return _inner.isCurrent(); }
+    void dispatch(ao::compat::MoveOnlyFunction<void()> task) override { enqueue(std::move(task), false); }
+    void defer(ao::compat::MoveOnlyFunction<void()> task) override { enqueue(std::move(task), true); }
+
+    void holdCallbacks()
+    {
+      auto const lock = std::scoped_lock{_mutex};
+      _holding = true;
+    }
+
+    void releaseHeldCallbacks()
+    {
+      auto held = std::deque<ao::compat::MoveOnlyFunction<void()>>{};
+
+      {
+        auto const lock = std::scoped_lock{_mutex};
+        _holding = false;
+        held.swap(_heldTasks);
+      }
+
+      for (auto& task : held)
+      {
+        _inner.defer(std::move(task));
+      }
+    }
+
+    bool tryRunOneHeldCallback()
+    {
+      auto task = ao::compat::MoveOnlyFunction<void()>{};
+      bool notifyRemaining = false;
+
+      {
+        auto const lock = std::scoped_lock{_mutex};
+
+        if (_heldTasks.empty())
+        {
+          return false;
+        }
+
+        task = std::move(_heldTasks.front());
+        _heldTasks.pop_front();
+        notifyRemaining = !_heldTasks.empty();
+      }
+
+      task();
+
+      if (notifyRemaining)
+      {
+        wakeDispatcher();
+      }
+
+      return true;
+    }
+
+    bool hasHeldCallback() const
+    {
+      auto const lock = std::scoped_lock{_mutex};
+      return !_heldTasks.empty();
+    }
+
+    void beginClosing()
+    {
+      _wakeStatePtr->retire();
+      _inner.beginClosing();
+      releaseHeldCallbacks();
+    }
+
+    void completeClosing() noexcept { _inner.completeClosing(); }
+
+  private:
+    struct WakeState final
+    {
+      explicit WakeState(std::function<void()> callbackValue)
+        : onHeld{std::move(callbackValue)}
+      {
+      }
+
+      void notify() const
+      {
+        if (!retired && onHeld)
+        {
+          onHeld();
+        }
+      }
+
+      void retire() noexcept { retired = true; }
+
+      std::function<void()> onHeld;
+      bool retired = false;
+    };
+
+    void wakeDispatcher() const
+    {
+      auto statePtr = _wakeStatePtr;
+      std::ignore = _dispatcher.TryEnqueue([statePtr = std::move(statePtr)] { statePtr->notify(); });
+    }
+
+    ao::compat::MoveOnlyFunction<void()> holdIfHolding(ao::compat::MoveOnlyFunction<void()> task)
+    {
+      bool wake = false;
+
+      {
+        auto const lock = std::scoped_lock{_mutex};
+
+        if (!_holding)
+        {
+          return task;
+        }
+
+        wake = _heldTasks.empty();
+        _heldTasks.push_back(std::move(task));
+      }
+
+      if (wake)
+      {
+        wakeDispatcher();
+      }
+
+      return {};
+    }
+
+    void enqueue(ao::compat::MoveOnlyFunction<void()> task, bool const deferred)
+    {
+      if (!task)
+      {
+        return;
+      }
+
+      auto passthrough = holdIfHolding(std::move(task));
+
+      if (!passthrough)
+      {
+        return;
+      }
+
+      if (deferred)
+      {
+        _inner.defer(std::move(passthrough));
+      }
+      else
+      {
+        _inner.dispatch(std::move(passthrough));
+      }
+    }
+
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue _dispatcher{nullptr};
+    ao::winui::DispatcherQueueExecutor _inner;
+    std::shared_ptr<WakeState> _wakeStatePtr;
+    mutable std::mutex _mutex;
+    std::deque<ao::compat::MoveOnlyFunction<void()>> _heldTasks;
+    bool _holding = false;
+  };
 
   class TempRoot final
   {
@@ -197,7 +373,7 @@ namespace
       _optCatalog = std::move(*catalogRes);
       _window = Window{};
       _window.Title(L"Aobus scoped Credits workflow probe");
-      auto executorPtr = std::make_unique<ao::winui::DispatcherQueueExecutor>(_window.DispatcherQueue());
+      auto executorPtr = std::make_unique<ProbeCallbackExecutor>(_window.DispatcherQueue(), [this] { next(); });
       auto* executor = executorPtr.get();
       auto runtimeRes = ao::rt::AppRuntimeOwner::open({
         .executorPtr = std::move(executorPtr),
@@ -2839,7 +3015,25 @@ namespace
           invokeButton(remove);
           _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
         });
-      _steps.emplace_back([this] { saveProperties(); });
+      _steps.emplace_back(
+        [this]
+        {
+          _runtimeExecutor->holdCallbacks();
+          invokeDialogButton(L"PrimaryButton");
+          _ready = [this] { return _runtimeExecutor->hasHeldCallback() || _dialogClosed; };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          // A worker-started submission can already have committed before its result reaches the UI.
+          auto const snapshot = _runtime->library().snapshot();
+          check(_runtimeExecutor->hasHeldCallback() && !_dialogClosed &&
+                  snapshot.revision() == _emptyTagBaselineRevision &&
+                  std::ranges::contains(snapshot.selectionTags(std::array{_outsideTrackId}), ""),
+                "Save waits for its first dispatcher turn before removing the stored tag");
+          _runtimeExecutor->releaseHeldCallbacks();
+          _ready = [this] { return _dialogClosed; };
+        });
       _steps.emplace_back(
         [this]
         {
@@ -2856,6 +3050,44 @@ namespace
                   _publications.back().libraryRevision == snapshot.revision() &&
                   _publications.back().tracksMutated == std::vector{_outsideTrackId},
                 "only the captured track is published for this tag Save");
+
+          _emptyTagBaselineRevision = snapshot.revision();
+          _emptyTagBaselinePublications = _publications.size();
+          openProperties({_trackId});
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          invokeButton(emptyTagAction(MessageId::WinUiTrackPropertiesDelete));
+          _ready = [this] { return _workflowDialog.IsPrimaryButtonEnabled(); };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          _runtimeExecutor->holdCallbacks();
+          invokeDialogButton(L"PrimaryButton");
+          _ready = [this] { return _runtimeExecutor->hasHeldCallback() || _dialogClosed; };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          check(_runtimeExecutor->hasHeldCallback() && !_dialogClosed &&
+                  _runtime->library().snapshot().revision() == _emptyTagBaselineRevision,
+                "Save queues its entry hop before mutating storage");
+          check(_runtimeExecutor->tryRunOneHeldCallback(), "releasing the first held Save turn starts the write");
+          _ready = [this] { return _runtimeExecutor->hasHeldCallback() || _dialogClosed; };
+        });
+      _steps.emplace_back(
+        [this]
+        {
+          // End the probe here so finish() tears down an admitted Save whose publication is still held pending.
+          auto const snapshot = _runtime->library().snapshot();
+          check(_runtimeExecutor->hasHeldCallback() && _coordinatorPtr->isActive() && !_dialogClosed &&
+                  snapshot.revision() == _emptyTagBaselineRevision + 1 &&
+                  _publications.size() == _emptyTagBaselinePublications &&
+                  std::ranges::is_permutation(
+                    snapshot.selectionTags(std::array{_trackId}), std::to_array<std::string_view>({R"(#"")", "Thé"})),
+                "cleanup begins with a committed Save still awaiting held publication");
         });
     }
 
@@ -3193,7 +3425,7 @@ namespace
     std::unique_ptr<ao::rt::AppRuntimeOwner> _runtimeOwnerPtr;
     ao::rt::AppRuntime* _runtime = nullptr;
     // Owned by AppRuntime, valid until completeClosing followed by runtime destruction.
-    ao::winui::DispatcherQueueExecutor* _runtimeExecutor = nullptr;
+    ProbeCallbackExecutor* _runtimeExecutor = nullptr;
     std::unique_ptr<ao::winui::TrackDetailControl> _detailPtr;
     std::unique_ptr<ao::winui::TrackPropertiesCoordinator> _coordinatorPtr;
     ao::TrackId _trackId{};

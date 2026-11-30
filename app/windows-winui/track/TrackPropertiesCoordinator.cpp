@@ -1458,6 +1458,8 @@ namespace ao::winui
     async::Task<Result<uimodel::TrackPropertiesSubmitResult>> submission,
     std::stop_token const stopToken)
   {
+    // Start the lazy submission on the same dispatcher as invalidation. Only the reply belongs to the dialog.
+    co_await runtime->resumeOnCallbackExecutorAsync();
     auto res = co_await std::move(submission);
     co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
 
@@ -1485,9 +1487,9 @@ namespace ao::winui
 
     auto const bindingCurrent = !_sessionInvalid && _optSession && _optSession->isCurrent();
 
-    switch (projectTrackPropertiesCommitState(res->status, bindingCurrent))
+    switch (uimodel::projectTrackPropertiesCommitState(res->status, bindingCurrent))
     {
-      case TrackPropertiesCommitState::Accepted:
+      case uimodel::TrackPropertiesCommitState::Accepted:
         setInteractionState(InteractionState::Closing);
 
         if (_dialog)
@@ -1496,12 +1498,12 @@ namespace ao::winui
         }
 
         return;
-      case TrackPropertiesCommitState::Busy:
+      case uimodel::TrackPropertiesCommitState::Busy:
         _retryFeedback = TrackPropertiesRetryFeedback::Deferred;
         setInteractionState(InteractionState::Editing);
         return;
-      case TrackPropertiesCommitState::Stale:
-      case TrackPropertiesCommitState::Unavailable:
+      case uimodel::TrackPropertiesCommitState::Stale:
+      case uimodel::TrackPropertiesCommitState::Unavailable:
         _sessionInvalid = true;
         setInteractionState(InteractionState::Editing);
         return;

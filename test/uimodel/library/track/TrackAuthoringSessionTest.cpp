@@ -104,6 +104,23 @@ namespace ao::uimodel::test
     CHECK(sessionRes->isCurrent());
   }
 
+  TEST_CASE("Track Properties save - only a Busy refusal depends on whether the binding is still current")
+  {
+    using Status = rt::AuthoringStatus;
+    using State = TrackPropertiesCommitState;
+
+    for (bool const current : {true, false})
+    {
+      CHECK(projectTrackPropertiesCommitState(Status::Applied, current) == State::Accepted);
+      CHECK(projectTrackPropertiesCommitState(Status::NoOp, current) == State::Accepted);
+      CHECK(projectTrackPropertiesCommitState(Status::Stale, current) == State::Stale);
+      CHECK(projectTrackPropertiesCommitState(Status::Unavailable, current) == State::Unavailable);
+    }
+
+    CHECK(projectTrackPropertiesCommitState(Status::Busy, true) == State::Busy);
+    CHECK(projectTrackPropertiesCommitState(Status::Busy, false) == State::Stale);
+  }
+
   TEST_CASE("TrackAuthoringSession - semantic no-op keeps the binding usable")
   {
     auto fixture = TrackAuthoringFixture{1};

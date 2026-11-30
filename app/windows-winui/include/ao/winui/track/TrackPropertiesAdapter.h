@@ -6,7 +6,6 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/TrackField.h>
-#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormSpec.h>
 
@@ -25,14 +24,6 @@ namespace ao::rt
 
 namespace ao::winui
 {
-  enum class TrackPropertiesCommitState : std::uint8_t
-  {
-    Accepted,
-    Busy,
-    Stale,
-    Unavailable,
-  };
-
   enum class TrackPropertiesRetryFeedback : std::uint8_t
   {
     None,
@@ -88,8 +79,6 @@ namespace ao::winui
   bool needsCustomMetadataValueUpdate(bool existed,
                                       std::optional<std::string> const& optOriginalValue,
                                       std::string_view value) noexcept;
-  TrackPropertiesCommitState projectTrackPropertiesCommitState(rt::AuthoringStatus status,
-                                                               bool bindingCurrent) noexcept;
   // A Busy completion seeds Deferred; only a submit-ready draft can offer a retry.
   TrackPropertiesRetryFeedback projectTrackPropertiesRetryFeedback(TrackPropertiesRetryFeedback previous,
                                                                    bool bindingCurrent,

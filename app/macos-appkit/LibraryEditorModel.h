@@ -11,7 +11,6 @@
 #include <ao/library/Credits.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
-#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
@@ -134,7 +133,9 @@ namespace ao::appkit
     void setTagInputError(std::string error);
     void updatePropertiesDirty();
     void publishChange() const;
-    void finishStatus(rt::AuthoringStatus status);
+    void finishAccepted();
+    void finishBusy(bool retryable);
+    void finishStale();
     static async::Task<void> submitPropertiesAsync(
       LibraryEditorModel* owner,
       async::Task<Result<uimodel::TrackPropertiesSubmitResult>> submission);

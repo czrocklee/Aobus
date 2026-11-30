@@ -8,8 +8,10 @@
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>
+#include <ao/rt/NotificationService.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
@@ -24,6 +26,7 @@
 #include <cstddef>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -146,6 +149,187 @@ namespace ao::appkit::test
     CHECK_FALSE(model.state().dirty);
     CHECK_FALSE(model.state().optInvalidField);
     CHECK(model.state().error.empty());
+  }
+
+  TEST_CASE("LibraryEditorModel - a Properties save settles after a competing publication", "[concurrency]")
+  {
+    auto storage = rt::test::MusicLibraryFixture{};
+    auto const originalTitle = std::string{"Caf\u00e9"};
+    auto const target = storage.addTrack(originalTitle);
+    auto executor = rt::test::ManualExecutor{};
+    auto changes = rt::test::makeLibraryChanges(executor, storage.library());
+    auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
+    auto editing = uimodel::LibraryEditing{fixture.commands()};
+    auto& runtime = fixture.runtime();
+    auto notifications = rt::NotificationService{runtime};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto model = LibraryEditorModel{editing, runtime, notifications, catalog, [] {}};
+    auto list = LibraryEditorModel{editing, runtime, notifications, catalog, [] {}};
+    auto const closeOnExit = gsl_lite::finally(
+      [&]
+      {
+        model.shutdown();
+        list.shutdown();
+        fixture.beginClosing();
+        runtime.requestStop();
+        runtime.join();
+        executor.runUntilIdle();
+      });
+
+    REQUIRE(model.beginProperties(std::array{target}));
+    auto const title = std::ranges::find(
+      model.state().fields, rt::TrackField::Title, [](LibraryEditorField const& row) { return row.spec.field; });
+    REQUIRE(title != model.state().fields.end());
+    auto const index = static_cast<std::size_t>(title - model.state().fields.begin());
+    REQUIRE_FALSE(model.state().dirty);
+    auto draft = std::string{"Draft"};
+    auto const saveTitle = [&]
+    {
+      model.editField(index, draft);
+      REQUIRE(title->text == draft);
+      REQUIRE(model.state().dirty);
+      model.save();
+    };
+    REQUIRE(list.beginList());
+    list.editList("Unrelated", "", "");
+
+    auto const revision = fixture.library().authoringAvailability().libraryRevision;
+    auto const reopen = i18n::requiredText(catalog, i18n::MessageId::AppKitPropertiesStale);
+    auto expectedError = std::string{reopen};
+    bool titleChanged = false;
+
+    SECTION("Busy keeps the Properties reopen instruction from invalidation")
+    {
+      saveTitle();
+      REQUIRE(executor.tryWaitUntilQueued());
+      list.save();
+      REQUIRE(executor.tryWaitUntilQueuedCount(2));
+      // Enter Properties with the list write still holding the lane; park the Busy reply behind publication.
+      REQUIRE(executor.tryRunOne());
+      REQUIRE(executor.tryWaitUntilQueuedCount(2));
+    }
+
+    SECTION("an explicit Stale reply replaces the Properties instruction with the generic one")
+    {
+      list.save();
+      REQUIRE(executor.tryWaitUntilQueued());
+      saveTitle();
+      REQUIRE(executor.tryWaitUntilQueuedCount(2));
+      expectedError = i18n::requiredText(catalog, i18n::MessageId::AppKitEditorStale);
+    }
+
+    SECTION("a later revision cannot turn an accepted write into a refusal")
+    {
+      SECTION("Applied publishes the title change")
+      {
+        saveTitle();
+        REQUIRE(executor.tryDrainUntil(
+          [&] { return fixture.library().authoringAvailability().libraryRevision == revision + 1; }));
+        titleChanged = true;
+      }
+
+      SECTION("NoOp accepts a different spelling without publishing a title change")
+      {
+        draft = "Cafe\u0301";
+        saveTitle();
+        executor.checkQueued();
+        REQUIRE(executor.tryRunOne());
+      }
+
+      // Queue the list publication behind the track command reply, ahead of the model's final executor hop.
+      executor.checkQueued();
+      REQUIRE(model.state().busy);
+      list.save();
+      REQUIRE(executor.tryWaitUntilQueuedCount(2));
+      expectedError.clear();
+    }
+
+    REQUIRE(executor.tryDrainUntil([&] { return model.state().stale; }));
+    REQUIRE(model.state().busy);
+    CHECK(model.state().error == reopen);
+    REQUIRE(executor.tryDrainUntil([&] { return !model.state().busy && !list.state().busy; }));
+    REQUIRE(list.state().completed);
+    auto const accepted = expectedError.empty();
+    CHECK(model.state().error == expectedError);
+    CHECK(model.state().completed == accepted);
+    CHECK(model.state().dirty == !accepted);
+
+    if (!accepted)
+    {
+      CHECK(model.state().stale);
+    }
+
+    CHECK(title->text == draft);
+    auto const snapshot = fixture.library().snapshot();
+    auto const optRow = snapshot.trackRow(target);
+    REQUIRE(optRow);
+    CHECK(optRow->title == (titleChanged ? draft : originalTitle));
+    CHECK(snapshot.revision() == revision + (titleChanged ? 2U : 1U));
+  }
+
+  TEST_CASE("LibraryEditorModel - a Properties save commits after shutdown in its busy callback", "[concurrency]")
+  {
+    auto storage = rt::test::MusicLibraryFixture{};
+    auto const target = storage.addTrack("Before");
+    auto executor = rt::test::ManualExecutor{};
+    auto changes = rt::test::makeLibraryChanges(executor, storage.library());
+    auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
+    auto& runtime = fixture.runtime();
+    auto notifications = rt::NotificationService{runtime};
+    bool retired = false;
+    std::size_t lateChanges = 0;
+    auto optModel = std::optional<LibraryEditorModel>{};
+    optModel.emplace(uimodel::LibraryEditing{fixture.commands()},
+                     runtime,
+                     notifications,
+                     ao::test::englishMessageCatalog(),
+                     [&]
+                     {
+                       if (retired)
+                       {
+                         ++lateChanges;
+                       }
+                       else if (optModel->state().busy)
+                       {
+                         retired = true;
+                         optModel->shutdown();
+                       }
+                     });
+    auto& model = *optModel;
+    auto const closeOnExit = gsl_lite::finally(
+      [&]
+      {
+        model.shutdown();
+        fixture.beginClosing();
+        runtime.requestStop();
+        runtime.join();
+        executor.runUntilIdle();
+      });
+    auto const& library = fixture.library();
+    auto const revision = library.snapshot().revision();
+    REQUIRE(model.beginProperties(std::array{target}));
+    auto const title = std::ranges::find(
+      model.state().fields, rt::TrackField::Title, [](LibraryEditorField const& row) { return row.spec.field; });
+    REQUIRE(title != model.state().fields.end());
+    model.editField(static_cast<std::size_t>(title - model.state().fields.begin()), "Saved");
+    model.save();
+    REQUIRE(retired);
+    REQUIRE(library.snapshot().revision() == revision);
+
+    REQUIRE(executor.tryDrainUntil([&] { return library.authoringAvailability().libraryRevision == revision + 1; }));
+    // Deliver the command reply and the final editor hop while the runtime is still open.
+    executor.checkQueued();
+    REQUIRE(executor.tryRunOne());
+    executor.checkQueued();
+    REQUIRE(executor.tryRunOne());
+
+    auto const snapshot = library.snapshot();
+    auto const optRow = snapshot.trackRow(target);
+    REQUIRE(optRow);
+    CHECK(optRow->title == "Saved");
+    CHECK(snapshot.revision() == revision + 1);
+    CHECK(lateChanges == 0);
+    CHECK_FALSE(model.state().completed);
   }
 
   TEST_CASE("LibraryEditorModel - shutdown preserves a committed Properties edit with publication pending",

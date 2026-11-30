@@ -3,13 +3,11 @@
 
 #include <ao/winui/track/TrackPropertiesAdapter.h>
 
-#include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/CompletionVocabulary.h>
-#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/uimodel/field/TagText.h>
 #include <ao/uimodel/library/property/TagEdit.h>
 #include <ao/uimodel/library/property/TrackPropertiesFormModel.h>
@@ -141,22 +139,6 @@ namespace ao::winui
                                       std::string_view const value) noexcept
   {
     return !existed || !optOriginalValue || *optOriginalValue != value;
-  }
-
-  TrackPropertiesCommitState projectTrackPropertiesCommitState(rt::AuthoringStatus const status,
-                                                               bool const bindingCurrent) noexcept
-  {
-    switch (status)
-    {
-      case rt::AuthoringStatus::Applied:
-      case rt::AuthoringStatus::NoOp: return TrackPropertiesCommitState::Accepted;
-      case rt::AuthoringStatus::Busy:
-        return bindingCurrent ? TrackPropertiesCommitState::Busy : TrackPropertiesCommitState::Stale;
-      case rt::AuthoringStatus::Stale: return TrackPropertiesCommitState::Stale;
-      case rt::AuthoringStatus::Unavailable: return TrackPropertiesCommitState::Unavailable;
-    }
-
-    AO_FATAL("Unknown track-authoring status");
   }
 
   TrackPropertiesRetryFeedback projectTrackPropertiesRetryFeedback(TrackPropertiesRetryFeedback const previous,

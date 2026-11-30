@@ -211,7 +211,7 @@ Sequential accepted scopes overlay one pending replacement: union masks, replace
 Reopening reads pending values where staged and the captured baseline elsewhere; child Cancel preserves prior accepted scopes and ordinary dirty fields without rereading storage.
 An active child blocks parent Save and programmatic patch submission, including when only ordinary metadata or tags are dirty.
 Save submits the staged changes through the retained session. When the form exposes tags, it submits one composed `TrackPropertiesPatch`: runtime applies metadata, Credits, and tags in one transaction and publishes at most one revision and changeset. GTK Properties submits metadata and Credits without a tag patch; the GTK tag editor is separate.
-The form closes after a submitted `Applied` or `NoOp`. `Busy` preserves the draft for retry; a stale or unavailable session cannot retry with the same binding. A `Result` error leaves the failed draft available for inspection without representing any part as committed.
+`Applied` and `NoOp` remain accepted even if another commit invalidates the binding before the editor receives the reply. A live editor closes on acceptance. Only a `Busy` refusal depends on whether the binding is still current: the same draft can retry if current, but needs reopening or reloading otherwise. Explicit `Stale` and `Unavailable` are distinct refusals; neither permits retry on the same binding. A `Result` error leaves the failed draft available for inspection without representing any part as committed. Each frontend owns callback admission, messages and dismissal; a retired editor does not present a late result.
 
 ## Failure and cancellation
 
@@ -282,12 +282,12 @@ tag equality, matching, stored tag bytes, or mutation semantics.
 - [`TrackPerformanceAuthoringTest.cpp`](../../../test/runtime/library/TrackPerformanceAuthoringTest.cpp) protects typed scoped mutation, retained segments, canonical NoOp, bounds, and atomicity.
 - GTK undo coverage is mapped by the [GTK track-detail specification](../frontend/gtk/track-detail.md#test-map).
 - [`TrackRowFieldTest.cpp`](../../../test/uimodel/field/TrackRowFieldTest.cpp) covers tag label escaping, joining, and Tags column formatting; [`TagEditTest.cpp`](../../../test/uimodel/library/property/TagEditTest.cpp) protects tag mutations and statuses.
-- [`TrackAuthoringSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSessionTest.cpp) protects stable target order, bound revision, no-op reuse, successful binding advancement, invalidation after another commit, move-only facade semantics, and a pending submission settling after moved and destroyed facades.
+- [`TrackAuthoringSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSessionTest.cpp) protects stable target order, bound revision, no-op reuse, successful binding advancement, invalidation after another commit, and a pending submission settling after its move-only facade is moved or destroyed. It also checks how each Properties save status is classified with a current or invalid binding.
 - [`TrackAuthoringSnapshotTest.cpp`](../../../test/runtime/library/TrackAuthoringSnapshotTest.cpp) protects snapshot-owned target validation, ordered duplicates, foreign-storage rejection, retained-old-snapshot rejection, runtime identity, lifecycle, and maintenance gates.
 - [`TrackAuthoringSnapshotSessionTest.cpp`](../../../test/uimodel/library/track/TrackAuthoringSnapshotSessionTest.cpp) protects same-snapshot owning form preparation, snapshot release, no-op/applied reuse, and stale-draft rejection without rebinding.
 - [`LibraryCommandsTest.cpp`](../../../test/runtime/library/LibraryCommandsTest.cpp) protects committed multi-target behavior, including preservation of untouched fields after reopening for batches that edit only cold metadata or both record sides.
 - [`LibraryCommandsTrackPropertiesTest.cpp`](../../../test/runtime/library/LibraryCommandsTrackPropertiesTest.cpp) protects combined metadata/tag publication and rollback when a later target exceeds the cold-record size limit.
-- [`TrackPropertiesAdapterTest.cpp`](../../../test/winui/track/TrackPropertiesAdapterTest.cpp) protects WinUI control projection, mixed values, edit parsing, command availability, commit-state mapping, and tag/custom-key completion without WinRT.
+- [`TrackPropertiesAdapterTest.cpp`](../../../test/winui/track/TrackPropertiesAdapterTest.cpp) protects WinUI control projection, mixed values, edit parsing, command availability, retry feedback, and tag/custom-key completion without WinRT.
 
 ## Related documents
 
