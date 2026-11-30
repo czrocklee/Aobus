@@ -286,8 +286,6 @@ namespace ao::rt
       .id = id,
       .listId = initial.listId,
       .filterExpression = initial.filterExpression,
-      .groupBy = presentation.groupBy,
-      .sortBy = presentation.effectiveSortBy(),
       .presentation = presentation,
     };
     auto resources = std::move(*resourcesRes);
@@ -402,8 +400,6 @@ namespace ao::rt
     }
 
     entry.state.presentation = spec;
-    entry.state.groupBy = spec.groupBy;
-    entry.state.sortBy = spec.effectiveSortBy();
     entry.projectionPtr->setPresentation(spec);
 
     try
@@ -469,7 +465,7 @@ namespace ao::rt
     return PlaybackLaunchSpec{
       .sourceListId = state.listId,
       .quickFilterExpression = state.filterExpression,
-      .order = TrackOrderSpec{.sortBy = state.sortBy},
+      .order = TrackOrderSpec{.sortBy = state.presentation.effectiveSortBy()},
     };
   }
 

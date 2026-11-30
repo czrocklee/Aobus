@@ -8,7 +8,6 @@
 #include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
 
-#include <glibmm/object.h>
 #include <glibmm/refptr.h>
 #include <gtkmm/enums.h>
 #include <gtkmm/listbox.h>
@@ -36,6 +35,8 @@ namespace ao::rt
 
 namespace ao::gtk
 {
+  class OutputDeviceRowItem;
+
   class OutputDevicePopover final : public Gtk::Popover
   {
   public:
@@ -56,13 +57,13 @@ namespace ao::gtk
 
   private:
     void applyState(uimodel::OutputDeviceViewState const& view);
-    Gtk::Widget* createRow(Glib::RefPtr<Glib::Object> const& itemPtr);
+    Gtk::Widget* createRow(uimodel::OutputDeviceRow const& deviceRow);
     Gtk::Widget* createRoutingPolicyRow(uimodel::OutputDeviceRow const& policy,
                                         audio::OutputDeviceSelection const& expectedSelection);
     void queueRoutingPolicyChange(audio::OutputDeviceSelection const& expectedSelection);
 
     Gtk::ListBox _listBox;
-    Glib::RefPtr<Gio::ListStore<Glib::Object>> _storePtr{};
+    Glib::RefPtr<Gio::ListStore<OutputDeviceRowItem>> _storePtr{};
     Gtk::Switch* _routingPolicySwitch = nullptr;
     bool _retired = false;
     uimodel::OutputDeviceViewModel _outputDeviceViewModel;

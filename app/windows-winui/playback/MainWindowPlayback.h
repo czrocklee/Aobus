@@ -15,11 +15,6 @@ namespace ao::async
   class Runtime;
 }
 
-namespace ao::i18n
-{
-  class MessageCatalog;
-}
-
 namespace ao::rt
 {
   class PlaybackService;
@@ -29,7 +24,6 @@ namespace ao::rt
 namespace ao::uimodel
 {
   class PlaybackActions;
-  class TransportViewModel;
 }
 
 namespace ao::winui
@@ -48,9 +42,7 @@ namespace ao::winui
     MainWindowPlayback(MainWindowPlayback&&) = delete;
     MainWindowPlayback& operator=(MainWindowPlayback&&) = delete;
 
-    void bindTransport(rt::PlaybackService& playback,
-                       uimodel::PlaybackActions& actions,
-                       i18n::MessageCatalog const& textCatalog);
+    void bindCommands(uimodel::PlaybackActions& actions) noexcept;
     void bindSystemMediaControls(HWND window,
                                  rt::PlaybackService& playback,
                                  uimodel::PlaybackActions& actions,
@@ -62,7 +54,7 @@ namespace ao::winui
 
   private:
     std::unique_ptr<SmtcBridge> _smtcPtr;
-    std::unique_ptr<uimodel::TransportViewModel> _playPausePtr;
-    std::unique_ptr<uimodel::TransportViewModel> _stopPtr;
+    // Session-owned; bound at frame activation and cleared before the session is released.
+    uimodel::PlaybackActions* _actions = nullptr;
   };
 } // namespace ao::winui

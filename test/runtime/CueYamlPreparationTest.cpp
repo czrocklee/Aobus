@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "CueYamlTestSupport.h"
-#include "runtime/library/LibraryYamlImportOperation.h"
 #include "runtime/library/LibraryYamlImporter.h"
 #include "test/TestFixtureSupport.h"
 #include "test/library/MusicLibraryTestSupport.h"
@@ -102,16 +101,16 @@ namespace ao::rt::test
     };
 
     void checkRejected(library::MusicLibrary& library,
-                       LibraryYamlImportOperation& operation,
-                       LibraryYamlImportOperation::PreparedImport const& prepared,
+                       LibraryYamlImporter& importer,
+                       LibraryYamlImporter::PreparedImport const& prepared,
                        bool preview = false)
     {
       auto const revision = library.libraryRevision(library.readTransaction());
       {
         auto transaction = library::test::writeTransaction(library);
-        auto const res = transaction.apply(
-          [&](library::LibraryWrite& write)
-          { return preview ? operation.preview(prepared, write) : operation.apply(prepared, write); });
+        auto const res =
+          transaction.apply([&](library::LibraryWrite& write)
+                            { return preview ? importer.preview(prepared, write) : importer.apply(prepared, write); });
         REQUIRE_FALSE(res);
         CHECK(res.error().code == Error::Code::InvalidState);
       }
@@ -135,14 +134,13 @@ namespace ao::rt::test
     }
 
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
 
     library::test::mutateTrack(fixture.library,
                                sameCarrier ? fixture.ids.back() : fixture.keptId,
                                [](library::TrackBuilder& builder) { builder.metadata().title("Intervening edit"); });
-    checkRejected(fixture.library, operation, *preparedRes);
+    checkRejected(fixture.library, importer, *preparedRes);
     fixture.checkTracks(
       sameCarrier ? "Kept" : "Intervening edit", "Opening", sameCarrier ? "Intervening edit" : "Tail");
   }
@@ -152,8 +150,7 @@ namespace ao::rt::test
     auto fixture = CueYamlPreparationFixture{};
     fixture.writeDocument(cueDocument(cueRecord(7, 88200, 44100, 176400, 44100, "      title: Added\n")));
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
 
     {
@@ -165,7 +162,7 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    checkRejected(fixture.library, operation, *preparedRes);
+    checkRejected(fixture.library, importer, *preparedRes);
     CHECK(carrierIds(fixture.library) == std::vector<TrackId>{fixture.ids.front()});
     auto transaction = fixture.library.readTransaction();
     auto const reader = fixture.library.tracks().reader(transaction);
@@ -184,8 +181,7 @@ namespace ao::rt::test
     auto fixture = CueYamlPreparationFixture{};
     fixture.writeCarrierMerge();
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
 
     auto const retitle = [&](std::string_view title)
@@ -197,7 +193,7 @@ namespace ao::rt::test
     fixture.checkTracks("Kept", "Temporary edit");
     retitle("Opening");
     fixture.checkTracks();
-    checkRejected(fixture.library, operation, *preparedRes);
+    checkRejected(fixture.library, importer, *preparedRes);
     fixture.checkTracks();
   }
 
@@ -209,13 +205,12 @@ namespace ao::rt::test
       library::test::TrackSpec{.title = "Original title", .album = "Original album", .uri = "song.flac"});
     fixture.writeDocument(cueDocument("    - uri: song.flac\n      album: Imported album\n"));
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
 
     library::test::mutateTrack(
       fixture.library, targetId, [](library::TrackBuilder& builder) { builder.metadata().title("Intervening title"); });
-    checkRejected(fixture.library, operation, *preparedRes);
+    checkRejected(fixture.library, importer, *preparedRes);
 
     auto transaction = fixture.library.readTransaction();
     auto const optTrack = fixture.library.tracks().reader(transaction).get(targetId);
@@ -229,8 +224,7 @@ namespace ao::rt::test
     auto fixture = CueYamlPreparationFixture{};
     fixture.writeCarrierMerge();
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
     constexpr auto kSignature = utility::Hash128{.bytes = {std::byte{0x41}}};
     {
@@ -247,7 +241,7 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    checkRejected(fixture.library, operation, *preparedRes);
+    checkRejected(fixture.library, importer, *preparedRes);
     fixture.checkTracks();
     auto transaction = fixture.library.readTransaction();
     auto const optManifest = fixture.library.manifest().reader(transaction).get("disc.flac");
@@ -262,8 +256,7 @@ namespace ao::rt::test
     fixture.writeDocument(
       std::format("version: {}\nexport-mode: list-only\nlibrary:\n  lists: []\n", kYamlFormatVersion));
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Restore, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Restore, false);
     REQUIRE(preparedRes);
 
     auto const interveningId = [&]
@@ -276,8 +269,8 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
       return *res;
     }();
-    checkRejected(fixture.library, operation, *preparedRes, true);
-    checkRejected(fixture.library, operation, *preparedRes);
+    checkRejected(fixture.library, importer, *preparedRes, true);
+    checkRejected(fixture.library, importer, *preparedRes);
     fixture.checkTracks();
     auto transaction = fixture.library.readTransaction();
     auto const optList = fixture.library.lists().reader(transaction).get(interveningId);
@@ -292,8 +285,7 @@ namespace ao::rt::test
     auto fixture = CueYamlPreparationFixture{};
     fixture.writeCarrierMerge();
     auto importer = LibraryYamlImporter{fixture.library};
-    auto operation = LibraryYamlImportOperation{importer};
-    auto const preparedRes = operation.prepare(fixture.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = importer.prepare(fixture.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
     auto const revision = fixture.library.libraryRevision(fixture.library.readTransaction());
 
@@ -301,7 +293,7 @@ namespace ao::rt::test
     {
       auto transaction = library::test::writeTransaction(fixture.library);
       auto const res =
-        transaction.apply([&](library::LibraryWrite& write) { return operation.preview(*preparedRes, write); });
+        transaction.apply([&](library::LibraryWrite& write) { return importer.preview(*preparedRes, write); });
       REQUIRE(res);
       CHECK(res->tracksUpdated == 1);
       transaction.abort();
@@ -311,7 +303,7 @@ namespace ao::rt::test
 
     auto transaction = library::test::writeTransaction(fixture.library);
     auto const res =
-      transaction.apply([&](library::LibraryWrite& write) { return operation.apply(*preparedRes, write); });
+      transaction.apply([&](library::LibraryWrite& write) { return importer.apply(*preparedRes, write); });
     REQUIRE(res);
     CHECK(res->tracksUpdated == 1);
     REQUIRE(transaction.commit());
@@ -330,13 +322,11 @@ namespace ao::rt::test
     REQUIRE(source.ids == target.ids);
     source.writeCarrierMerge();
     auto sourceImporter = LibraryYamlImporter{source.library};
-    auto sourceOperation = LibraryYamlImportOperation{sourceImporter};
-    auto const preparedRes = sourceOperation.prepare(source.documentPath, ImportMode::Merge, false);
+    auto const preparedRes = sourceImporter.prepare(source.documentPath, ImportMode::Merge, false);
     REQUIRE(preparedRes);
 
     auto targetImporter = LibraryYamlImporter{target.library};
-    auto targetOperation = LibraryYamlImportOperation{targetImporter};
-    checkRejected(target.library, targetOperation, *preparedRes);
+    checkRejected(target.library, targetImporter, *preparedRes);
     target.checkTracks();
   }
 } // namespace ao::rt::test

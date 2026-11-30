@@ -6,10 +6,9 @@
 #include "ViewIds.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
-#include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
-#include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
 
@@ -21,33 +20,7 @@
 
 namespace ao::rt
 {
-  struct OutputProfileSnapshot final
-  {
-    audio::ProfileId id{};
-
-    bool operator==(OutputProfileSnapshot const&) const = default;
-  };
-
-  struct OutputDeviceSnapshot final
-  {
-    audio::DeviceId id{};
-    std::string displayName{};
-    std::string description{};
-    bool isDefault = false;
-    audio::BackendId backendId{};
-    bool operator==(OutputDeviceSnapshot const&) const = default;
-  };
-
-  struct OutputBackendSnapshot final
-  {
-    audio::BackendId id{};
-    std::vector<OutputProfileSnapshot> supportedProfiles{};
-    std::vector<OutputDeviceSnapshot> devices{};
-
-    bool operator==(OutputBackendSnapshot const&) const = default;
-  };
-
-  inline bool supportsOutputProfile(OutputDeviceSnapshot const& device, audio::ProfileId const& profile)
+  inline bool supportsOutputProfile(audio::Device const& device, audio::ProfileId const& profile)
   {
     return profile != audio::kProfileExclusive || !device.id.empty();
   }
@@ -80,21 +53,9 @@ namespace ao::rt
   {
     audio::OutputDeviceSelection selectedDevice{}; // Engine-confirmed configuration, not a persisted request.
     std::optional<audio::OutputDeviceSelection> optPendingOutputSelection{};
-    std::vector<OutputBackendSnapshot> availableBackends{};
+    std::vector<audio::OutputCatalogEntry> availableBackends{};
 
     bool operator==(OutputState const&) const = default;
-  };
-
-  struct QualityState final
-  {
-    audio::Quality sourceQuality = audio::Quality::Unknown;
-    audio::Quality pipelineQuality = audio::Quality::Unknown;
-    audio::Quality overall = audio::Quality::Unknown;
-    bool fullyVerified = true;
-    audio::ChannelConfidence channelConfidence = audio::ChannelConfidence::Unknown;
-    std::vector<audio::NodeQualityAssessment> assessments{};
-
-    bool operator==(QualityState const&) const = default;
   };
 
   /** Runtime identity of one installed playback subject occurrence. */
@@ -117,7 +78,6 @@ namespace ao::rt
     NowPlayingInfo nowPlaying{};
     VolumeState volume{};
     OutputState output{};
-    QualityState quality{};
-    std::uint64_t revision = 0;
+    audio::QualityResult quality{};
   };
 } // namespace ao::rt

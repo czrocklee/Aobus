@@ -281,7 +281,7 @@ namespace winrt::Aobus::implementation
       _shellOutputDevicePtr->bind(playback);
     }
 
-    _playback.bindTransport(playback, actions, _session->textCatalog());
+    _playback.bindCommands(actions);
 
     // System media controls are optional; a failure here must not disable the shell's transport commands.
     try

@@ -281,24 +281,26 @@ namespace ao::gtk::layout
       // Keep metadata values useful in narrow detail panes; the tooltip retains the complete key.
       static constexpr std::int32_t kKeyLabelMaxWidthChars = 12;
 
-      bool shouldShowRow(BuiltInRow const& row, rt::TrackDetailSnapshot const& snap) const
+      void updateMetadataRowVisibility(BuiltInRow& row, rt::TrackDetailSnapshot const& snap) const
       {
         auto const text = uimodel::formatTrackFieldDisplayText(
           _textCatalog, row.field, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true);
-        return shouldShowTrackFieldGridMetadataFieldRow(
+        auto const show = shouldShowTrackFieldGridMetadataFieldRow(
           TrackFieldGridMetadataFieldVisibility{.metadataExpanded = _metadataExpanded,
                                                 .showEmptyMetadata = _showEmptyMetadata,
                                                 .editorEditing = row.valueEditor.isEditing(),
                                                 .hasDisplayText = !text.empty()});
+        row.labelSlot.set_visible(show);
+        row.valueSlot.set_visible(show);
       }
 
-      bool shouldShowCompositeRow(CompositeBuiltInRow const& row, rt::TrackDetailSnapshot const& snap) const
+      void updateMetadataRowVisibility(CompositeBuiltInRow& row, rt::TrackDetailSnapshot const& snap) const
       {
         auto const primText = uimodel::formatTrackFieldDisplayText(
           _textCatalog, row.primaryField, snap, uimodel::kCompositeMixedTrackText, false);
         auto const secText = uimodel::formatTrackFieldDisplayText(
           _textCatalog, row.secondaryField, snap, uimodel::kCompositeMixedTrackText, false);
-        return shouldShowCompositeMetadataRow(CompositeMetadataVisibility{
+        auto const show = shouldShowCompositeMetadataRow(CompositeMetadataVisibility{
           .metadataExpanded = _metadataExpanded,
           .showEmptyMetadata = _showEmptyMetadata,
           .primaryEditorEditing = row.primaryEditor.isEditing(),
@@ -306,6 +308,8 @@ namespace ao::gtk::layout
           .hasPrimaryDisplayText = !primText.empty(),
           .hasSecondaryDisplayText = !secText.empty(),
         });
+        row.labelSlot.set_visible(show);
+        row.valueSlot.set_visible(show);
       }
 
       void updateHeaderLabels(rt::TrackDetailSnapshot const& snap)
@@ -378,16 +382,12 @@ namespace ao::gtk::layout
 
         for (auto& row : _metadataRows)
         {
-          bool const show = shouldShowRow(row, snap);
-          row.labelSlot.set_visible(show);
-          row.valueSlot.set_visible(show);
+          updateMetadataRowVisibility(row, snap);
         }
 
         for (auto& row : _compositeRows)
         {
-          bool const show = shouldShowCompositeRow(row, snap);
-          row.labelSlot.set_visible(show);
-          row.valueSlot.set_visible(show);
+          updateMetadataRowVisibility(row, snap);
         }
 
         _metadataActionSlot.set_visible(_metadataExpanded);
@@ -470,6 +470,11 @@ namespace ao::gtk::layout
 
       void handleSnapshot(rt::TrackDetailSnapshot const& snap)
       {
+        if (_optEditSnapshot && _optEditSnapshot->trackIds != snap.trackIds)
+        {
+          invalidateEditSession();
+        }
+
         for (auto& row : _metadataRows)
         {
           updateBuiltInRow(row, snap);
@@ -492,6 +497,14 @@ namespace ao::gtk::layout
       bool matchesSelection(std::vector<TrackId> const& trackIds) const
       {
         return _scope != nullptr && _scope->snapshot().trackIds == trackIds;
+      }
+
+      // Enter or focus-leave may reach the editor after a new selection reaches the grid but before its retirement
+      // idle.
+      bool canCommitEdit() const
+      {
+        return !_editRetirement.connected() && _optEditSnapshot && matchesSelection(_optEditSnapshot->trackIds) &&
+               _optEditSession && _optEditSession->isCurrent();
       }
 
       void configureBuiltInRow(BuiltInRow& row, bool isTechnical = false)
@@ -527,7 +540,15 @@ namespace ao::gtk::layout
           row.valueEditor.signalCommitted().connect(
             [this, field = row.field]
             {
-              handleBuiltInEdited(field);
+              if (canCommitEdit())
+              {
+                handleBuiltInEdited(field);
+              }
+              else
+              {
+                restoreFieldEditor(field);
+              }
+
               clearEditSession();
             });
           row.valueEditor.signalCanceled().connect(
@@ -535,13 +556,7 @@ namespace ao::gtk::layout
             {
               clearEditSession();
 
-              if (auto* row = findBuiltInRow(field); row != nullptr)
-              {
-                if (_scope != nullptr)
-                {
-                  updateBuiltInRow(*row, _scope->snapshot());
-                }
-              }
+              restoreFieldEditor(field);
             });
         }
       }
@@ -587,7 +602,15 @@ namespace ao::gtk::layout
             editor.signalCommitted().connect(
               [this, field]
               {
-                handleCompositeEdited(field);
+                if (canCommitEdit())
+                {
+                  handleCompositeEdited(field);
+                }
+                else
+                {
+                  restoreFieldEditor(field);
+                }
+
                 clearEditSession();
               });
             editor.signalCanceled().connect(
@@ -595,13 +618,7 @@ namespace ao::gtk::layout
               {
                 clearEditSession();
 
-                if (auto* row = findCompositeBuiltInRow(field); row != nullptr)
-                {
-                  if (_scope != nullptr)
-                  {
-                    updateCompositeRow(*row, _scope->snapshot());
-                  }
-                }
+                restoreFieldEditor(field);
               });
           }
         };
@@ -715,7 +732,7 @@ namespace ao::gtk::layout
 
       void handleBuiltInEdited(rt::TrackField field)
       {
-        auto* row = findBuiltInRow(field);
+        auto* row = findMetadataRow(field);
 
         if (row == nullptr || !row->editable || row->valueEditor.isEditing() || !_optEditSnapshot || !_optEditSession)
         {
@@ -830,21 +847,22 @@ namespace ao::gtk::layout
         row.editor.signalCommitted().connect(
           [this, key = row.key]
           {
-            handleCustomEdited(key);
+            if (canCommitEdit())
+            {
+              handleCustomEdited(key);
+            }
+            else
+            {
+              restoreCustomEditor(key);
+            }
+
             clearEditSession();
           });
         row.editor.signalCanceled().connect(
           [this, key = row.key]
           {
             clearEditSession();
-
-            if (auto* row = findCustomRow(key); row != nullptr)
-            {
-              if (_scope != nullptr)
-              {
-                updateCustomRows(_scope->snapshot());
-              }
-            }
+            restoreCustomEditor(key);
           });
 
         row.deleteButton.set_icon_name("user-trash-symbolic");
@@ -859,6 +877,19 @@ namespace ao::gtk::layout
         row.partialIcon.set_from_icon_name("dialog-warning-symbolic");
         row.partialIcon.set_opacity(kLabelOpacity);
         row.partialIcon.set_tooltip_text(gtkText(_textCatalog, MessageId::TrackMissingOnSome));
+      }
+
+      void restoreCustomEditor(std::string const& key)
+      {
+        if (auto* row = findCustomRow(key); row != nullptr && _scope != nullptr)
+        {
+          auto const& items = _scope->snapshot().customMetadata;
+
+          if (auto it = std::ranges::find(items, key, &rt::CustomMetadataItem::key); it != items.end())
+          {
+            updateCustomRow(*row, *it);
+          }
+        }
       }
 
       void updateCustomRow(CustomRow& row, rt::CustomMetadataItem const& item)
@@ -1086,7 +1117,7 @@ namespace ao::gtk::layout
 
       void setFieldEditorText(rt::TrackField const field, std::string const& text)
       {
-        if (auto* const row = findBuiltInRow(field); row != nullptr)
+        if (auto* const row = findMetadataRow(field); row != nullptr)
         {
           row->valueEditor.setText(text);
           return;
@@ -1107,15 +1138,17 @@ namespace ao::gtk::layout
 
         auto const& snapshot = _scope->snapshot();
 
-        if (auto* const row = findBuiltInRow(field); row != nullptr)
+        if (auto* const row = findMetadataRow(field); row != nullptr)
         {
           updateBuiltInRow(*row, snapshot);
+          updateMetadataRowVisibility(*row, snapshot);
           return;
         }
 
         if (auto* const row = findCompositeBuiltInRow(field); row != nullptr)
         {
           updateCompositeRow(*row, snapshot);
+          updateMetadataRowVisibility(*row, snapshot);
         }
       }
 
@@ -1316,23 +1349,28 @@ namespace ao::gtk::layout
 
         _optEditSnapshot.emplace(std::move(snapshot));
         _optEditSession.emplace(std::move(*sessionRes));
-        _editSessionInvalidatedSubscription = _optEditSession->onInvalidated(
-          [this]
-          {
-            Glib::signal_idle().connect_once(sigc::track_object(
-              [this]
-              {
-                if (_optEditSession && !_optEditSession->isCurrent())
-                {
-                  _editCoordinator.cancelActive();
-                }
-              },
-              _wrapper));
-          });
+        _editSessionInvalidatedSubscription = _optEditSession->onInvalidated([this] { invalidateEditSession(); });
+      }
+
+      void invalidateEditSession()
+      {
+        // Revoke commit immediately, but let observer delivery unwind before closing the editor.
+        // A switch back to the original tracks cannot revive this draft: only finishing the edit clears its idle.
+        if (!_editRetirement.connected())
+        {
+          _editRetirement = Glib::signal_idle().connect(sigc::track_object(
+            [this]
+            {
+              _editCoordinator.cancelActive();
+              return false;
+            },
+            _wrapper));
+        }
       }
 
       void clearEditSession()
       {
+        _editRetirement.disconnect();
         _editSessionInvalidatedSubscription = {};
         _optEditSession.reset();
         _optEditSnapshot.reset();
@@ -1344,25 +1382,10 @@ namespace ao::gtk::layout
                                                         { handleCustomAdded(std::move(key), std::move(value)); });
       }
 
-      BuiltInRow* findBuiltInRow(rt::TrackField field)
+      BuiltInRow* findMetadataRow(rt::TrackField field)
       {
-        for (auto& row : _metadataRows)
-        {
-          if (row.field == field)
-          {
-            return &row;
-          }
-        }
-
-        for (auto& row : _technicalRows)
-        {
-          if (row.field == field)
-          {
-            return &row;
-          }
-        }
-
-        return nullptr;
+        auto const it = std::ranges::find(_metadataRows, field, &BuiltInRow::field);
+        return it == _metadataRows.end() ? nullptr : &*it;
       }
 
       CompositeBuiltInRow* findCompositeBuiltInRow(rt::TrackField field)
@@ -1402,6 +1425,7 @@ namespace ao::gtk::layout
       TrackDetailUndoController* _detailUndo;
       std::optional<uimodel::TrackAuthoringSession> _optEditSession;
       async::Subscription _editSessionInvalidatedSubscription;
+      sigc::scoped_connection _editRetirement;
       std::optional<rt::TrackDetailSnapshot> _optEditSnapshot;
       std::deque<BuiltInRow> _metadataRows;
       std::deque<CompositeBuiltInRow> _compositeRows;

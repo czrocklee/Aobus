@@ -16,7 +16,6 @@
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>
 #include <ao/async/Runtime.h>
-#include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/AppRuntime.h>
@@ -174,37 +173,6 @@ namespace ao::systemmedia::test
       REQUIRE(res);
       return *res;
     }
-
-    class FakePlaybackSource final
-    {
-    public:
-      MprisBridge::PlaybackSource source()
-      {
-        return {
-          .snapshot = [this] -> rt::PlaybackSnapshot const& { return _snapshot; },
-          .onSnapshot =
-            [this](rt::PlaybackSnapshotObserver observer)
-          {
-            _observer = std::move(observer);
-            return async::Subscription{[this] { _observer = nullptr; }};
-          },
-          .elapsed = [this] { return _snapshot.transport.elapsed; },
-        };
-      }
-
-      void setSnapshot(rt::PlaybackSnapshot snapshot) { _snapshot = std::move(snapshot); }
-
-      void publish(rt::PlaybackSnapshot snapshot)
-      {
-        _snapshot = std::move(snapshot);
-        REQUIRE(_observer);
-        _observer(_snapshot);
-      }
-
-    private:
-      rt::PlaybackSnapshot _snapshot{};
-      rt::PlaybackSnapshotObserver _observer{};
-    };
 
     rt::PlaybackSnapshot playbackSnapshot(TrackId const trackId,
                                           ResourceId const resourceId,

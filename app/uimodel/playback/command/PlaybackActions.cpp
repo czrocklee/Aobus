@@ -163,11 +163,26 @@ namespace ao::uimodel
     async::Subscription deltaSub;
   };
 
+  PlaybackActions::NotificationInputs::NotificationInputs(rt::PlaybackSnapshot const& snapshot) noexcept
+    : transport{snapshot.transport.transport}
+    , ready{snapshot.transport.ready}
+    , nowPlayingTrackId{snapshot.transport.nowPlaying.trackId}
+    , hasDeferredResume{snapshot.transport.hasDeferredResume}
+    , hasPendingOutputSelection{snapshot.transport.output.optPendingOutputSelection.has_value()}
+    , currentTrackId{snapshot.succession.currentTrackId}
+    , sourceState{snapshot.succession.sourceState}
+    , hasNext{snapshot.succession.hasNext}
+    , hasPrevious{snapshot.succession.hasPrevious}
+    , shuffle{snapshot.succession.shuffle}
+    , repeat{snapshot.succession.repeat}
+  {
+  }
+
   PlaybackActions::PlaybackActions(rt::PlaybackService& playback, std::function<bool()> playSelection)
     : _playback{playback}
     , _commands{playback.commands()}
     , _playSelection{std::move(playSelection)}
-    , _lastSnapshot{playback.snapshot()}
+    , _lastNotificationInputs{playback.snapshot()}
   {
     _snapshotSub =
       _playback.events().onSnapshot([this](rt::PlaybackSnapshot const& snapshot) { handleSnapshot(snapshot); });
@@ -302,10 +317,8 @@ namespace ao::uimodel
 
   void PlaybackActions::handleSnapshot(rt::PlaybackSnapshot const& snapshot)
   {
-    auto const& before = _lastSnapshot.transport;
-    auto const& beforeSuccession = _lastSnapshot.succession;
-    auto const& after = snapshot.transport;
-    auto const& afterSuccession = snapshot.succession;
+    auto const after = NotificationInputs{snapshot};
+    auto const before = std::exchange(_lastNotificationInputs, after);
 
     auto changed = std::array<bool, kCommandCount>{};
     auto const mark = [&changed](std::initializer_list<PlaybackCommand> const commands)
@@ -333,7 +346,7 @@ namespace ao::uimodel
             PlaybackCommand::CycleRepeat});
     }
 
-    if (after.nowPlaying.trackId != before.nowPlaying.trackId)
+    if (after.nowPlayingTrackId != before.nowPlayingTrackId)
     {
       mark({PlaybackCommand::Play,
             PlaybackCommand::Pause,
@@ -344,30 +357,26 @@ namespace ao::uimodel
     }
 
     if (after.hasDeferredResume != before.hasDeferredResume ||
-        after.output.optPendingOutputSelection.has_value() != before.output.optPendingOutputSelection.has_value())
+        after.hasPendingOutputSelection != before.hasPendingOutputSelection)
     {
       mark({PlaybackCommand::Play, PlaybackCommand::PlayPause});
     }
 
-    if (afterSuccession.hasNext != beforeSuccession.hasNext ||
-        afterSuccession.hasPrevious != beforeSuccession.hasPrevious ||
-        afterSuccession.currentTrackId != beforeSuccession.currentTrackId ||
-        afterSuccession.sourceState != beforeSuccession.sourceState)
+    if (after.hasNext != before.hasNext || after.hasPrevious != before.hasPrevious ||
+        after.currentTrackId != before.currentTrackId || after.sourceState != before.sourceState)
     {
       mark({PlaybackCommand::Next, PlaybackCommand::Previous});
     }
 
-    if (afterSuccession.shuffle != beforeSuccession.shuffle)
+    if (after.shuffle != before.shuffle)
     {
       mark({PlaybackCommand::ToggleShuffle});
     }
 
-    if (afterSuccession.repeat != beforeSuccession.repeat)
+    if (after.repeat != before.repeat)
     {
       mark({PlaybackCommand::CycleRepeat});
     }
-
-    _lastSnapshot = snapshot;
 
     bool anyChanged = false;
 

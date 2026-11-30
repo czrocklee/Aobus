@@ -47,14 +47,18 @@
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/projection/TrackDetailSnapshot.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/track/TrackAuthoringSessions.h>
 #include <ao/uimodel/presentation/CoverArtPlaceholder.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <giomm/menu.h>
+#include <glibmm/main.h>
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
 #include <gtkmm/entry.h>
@@ -69,6 +73,7 @@
 #include <gtkmm/window.h>
 #include <pangomm/layout.h>
 #include <sigc++/functors/slot.h>
+#include <sigc++/scoped_connection.h>
 
 #include <algorithm>
 #include <array>
@@ -123,6 +128,15 @@ namespace ao::gtk::layout::test
     library::test::TrackSpec trackSpecFor(rt::AppRuntime& runtime, TrackId const trackId)
     {
       return rt::test::runtimeTrackSpec(runtime, trackId);
+    }
+
+    track_field_grid::DetailFieldEditor& fieldEditorWithText(Gtk::Widget& root, std::string_view const text)
+    {
+      auto const editors = collectAll<track_field_grid::DetailFieldEditor>(root);
+      auto const it =
+        std::ranges::find_if(editors, [text](auto const* editor) { return editor->text().raw() == text; });
+      REQUIRE(it != editors.end());
+      return **it;
     }
 
     bool hasNotification(rt::NotificationService& notifications,
@@ -777,6 +791,287 @@ namespace ao::gtk::layout::test
     CHECK(spec.customMetadata.front() == std::pair{std::string{"Mood"}, std::string{"Bright"}});
   }
 
+  TEST_CASE("TrackFieldGrid - revealing a different track retires the opening title draft")
+  {
+    auto first = kInvalidTrackId;
+    auto second = kInvalidTrackId;
+    auto fixture = LayoutRuntimeFixture{
+      "io.github.aobus.detail_reveal_test",
+      [&](library::MusicLibrary& lib)
+      {
+        first = library::test::addTrackWithUniqueFixtureUri(lib, {.title = "First title", .album = "First album"});
+        second = library::test::addTrackWithUniqueFixtureUri(lib, {.title = "Second title", .album = "Second album"});
+      }};
+    auto& runtime = fixture.runtime();
+    auto& window = fixture.window();
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto cache = TrackRowCache{runtime.library(), catalog};
+    auto stack = Gtk::Stack{};
+    auto theme = ThemeCoordinator{};
+    auto tags = TagEditController{window,
+                                  runtime.async(),
+                                  fixture.editing(),
+                                  runtime.completion(),
+                                  runtime.notifications(),
+                                  runtime.textOrderingPolicy(),
+                                  catalog,
+                                  {},
+                                  theme};
+    auto lists = ListNavigationController{window, runtime, fixture.editing(), catalog, {}, theme};
+    auto columns = TrackColumnLayouts{runtime.library().changes()};
+    auto host = TrackPageHost{stack,
+                              runtime.async(),
+                              fixture.editing(),
+                              runtime.playback(),
+                              runtime.views(),
+                              runtime.workspace(),
+                              tags,
+                              lists,
+                              columns,
+                              catalog,
+                              runtime.resourceBytes()};
+    auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
+    host.rebuild(cache);
+    auto const componentPtr =
+      fixture.create(LayoutNode{.type = "track.detailScope", .children = {LayoutNode{.type = "track.fieldGrid"}}});
+    auto& root = componentPtr->widget();
+    auto content = Gtk::Box{Gtk::Orientation::HORIZONTAL};
+    auto detailPane = Gtk::ScrolledWindow{};
+    detailPane.set_hexpand(true);
+    detailPane.set_child(root);
+    content.append(stack);
+    content.append(detailPane);
+    window.set_child(content);
+    window.set_default_size(1000, 640);
+    window.present();
+    auto* const page = host.currentVisible();
+    REQUIRE(page != nullptr);
+    REQUIRE(tryPumpGtkEventsUntil([&] { return page->pagePtr->get_mapped() && root.get_mapped(); }));
+
+    auto const reveal = [&](TrackId id)
+    {
+      runtime.playback().commands().revealTrack(id, viewId, rt::kAllTracksListId);
+      CAPTURE(id.raw());
+      REQUIRE(page->pagePtr->selectionController().selectedTrackIds() == std::vector{id});
+      REQUIRE(runtime.views().trackListState(viewId).selection == std::vector{id});
+    };
+    reveal(first);
+    drainGtkEvents();
+    auto& title = fieldEditorWithText(root, "First title");
+    auto& album = fieldEditorWithText(root, "First album");
+    auto const revision = runtime.library().snapshot().revision();
+    emitClicked(title.editButton());
+    REQUIRE(title.isEditing());
+    REQUIRE(title.entry().get_mapped());
+    auto* const focus = window.get_focus();
+    REQUIRE(focus != nullptr);
+    REQUIRE((focus == &title.entry() || focus->is_ancestor(title.entry())));
+    title.entry().set_text("Draft from first");
+
+    auto selectionAtCommit = std::vector<TrackId>{};
+    auto committed = sigc::scoped_connection{
+      title.signalCommitted().connect([&] { selectionAtCommit = runtime.views().trackListState(viewId).selection; })};
+    reveal(second);
+    REQUIRE(album.text().raw() == "Second album");
+    CAPTURE(revision, selectionAtCommit.empty(), title.isEditing(), title.text().raw());
+    REQUIRE(runtime.library().snapshot().revision() == revision);
+
+    auto const activateDraft = [&](TrackId selected)
+    {
+      REQUIRE(title.isEditing());
+      REQUIRE(title.text().raw() == "Draft from first");
+      REQUIRE(selectionAtCommit.empty());
+      REQUIRE(title.entry().get_mapped());
+      ao::gtk::test::emitActivate(title.entry());
+      REQUIRE(selectionAtCommit == std::vector{selected});
+    };
+
+    SECTION("Enter before the retirement idle")
+    {
+      if (title.isEditing())
+      {
+        activateDraft(second);
+      }
+    }
+
+    SECTION("return to the opening track before Enter")
+    {
+      reveal(first);
+      REQUIRE(album.text().raw() == "First album");
+      REQUIRE(runtime.library().snapshot().revision() == revision);
+      activateDraft(first);
+      REQUIRE(tryPumpGtkEventsUntil(
+        [&] { return title.text().raw() == "First title" || runtime.library().snapshot().revision() != revision; }));
+      REQUIRE(runtime.library().snapshot().revision() == revision);
+      reveal(second);
+    }
+
+    SECTION("let the selection settle without Enter")
+    {
+      drainGtkEvents();
+      REQUIRE_FALSE(title.isEditing());
+    }
+
+    committed.disconnect();
+    REQUIRE(tryPumpGtkEventsUntil(
+      [&] { return title.text().raw() == "Second title" || runtime.library().snapshot().revision() != revision; }));
+    auto const storedTitle = [&](TrackId id) { return runtime.library().snapshot().trackRow(id).value().title; };
+    CHECK(storedTitle(first) == "First title");
+    CHECK(storedTitle(second) == "Second title");
+    CHECK(title.text().raw() == "Second title");
+
+    emitClicked(title.editButton());
+    REQUIRE(title.isEditing());
+    REQUIRE(title.entry().get_mapped());
+    title.entry().set_text("Edited second");
+    ao::gtk::test::emitActivate(title.entry());
+    REQUIRE(tryPumpGtkEventsUntil([&] { return storedTitle(second) == "Edited second"; }));
+    CHECK(storedTitle(first) == "First title");
+    window.unset_child();
+  }
+
+  TEST_CASE("TrackFieldGrid - a selection change rejects drafts in retained composite and custom editors")
+  {
+    auto first = kInvalidTrackId;
+    auto second = kInvalidTrackId;
+    auto fixture = LayoutRuntimeFixture{
+      "io.github.aobus.detail_retained_editor_test",
+      [&](library::MusicLibrary& lib)
+      {
+        first = library::test::addTrackWithUniqueFixtureUri(
+          lib,
+          {.title = "First track", .customMetadata = {{"Mood", "Bright"}}, .movementNumber = 2, .movementTotal = 7});
+        second = library::test::addTrackWithUniqueFixtureUri(
+          lib,
+          {.title = "Second track", .customMetadata = {{"Mood", "Calm"}}, .movementNumber = 3, .movementTotal = 9});
+      }};
+    auto& runtime = fixture.runtime();
+    auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
+    REQUIRE(runtime.views().setSelection(viewId, {first}));
+    auto const componentPtr =
+      fixture.create(LayoutNode{.type = "track.detailScope", .children = {LayoutNode{.type = "track.fieldGrid"}}});
+    REQUIRE(componentPtr != nullptr);
+    auto& root = componentPtr->widget();
+    auto& window = fixture.window();
+    window.set_child(root);
+    window.set_default_size(480, 640);
+    window.present();
+    drainGtkEvents();
+    auto const& title = fieldEditorWithText(root, "First track");
+
+    auto const verifyDraft = [&](std::string const& firstText,
+                                 std::string const& secondText,
+                                 std::string const& staleDraft,
+                                 std::string const& freshDraft,
+                                 auto const& storedValue)
+    {
+      auto* const openingEditor = &fieldEditorWithText(root, firstText);
+      REQUIRE(openingEditor->editButton().get_mapped());
+      emitClicked(openingEditor->editButton());
+      REQUIRE(openingEditor->isEditing());
+      openingEditor->entry().set_text(staleDraft);
+      auto const revision = runtime.library().snapshot().revision();
+
+      // Selection delivery is synchronous. Don't dispatch the retirement idle
+      // before Enter reaches the retained editor with its opening draft.
+      REQUIRE(runtime.views().setSelection(viewId, {second}));
+      REQUIRE(title.text().raw() == "Second track");
+      auto& editor = fieldEditorWithText(root, staleDraft);
+      REQUIRE(&editor == openingEditor);
+      REQUIRE(editor.isEditing());
+      REQUIRE(editor.entry().get_mapped());
+      ao::gtk::test::emitActivate(editor.entry());
+
+      REQUIRE_FALSE(editor.isEditing());
+      REQUIRE(editor.text().raw() == secondText);
+      CHECK(runtime.library().snapshot().revision() == revision);
+      CHECK(storedValue(first) == firstText);
+      CHECK(storedValue(second) == secondText);
+
+      emitClicked(editor.editButton());
+      REQUIRE(editor.isEditing());
+      REQUIRE(editor.entry().get_mapped());
+      editor.entry().set_text(freshDraft);
+      ao::gtk::test::emitActivate(editor.entry());
+      REQUIRE(tryPumpGtkEventsUntil([&] { return storedValue(second) == freshDraft; }));
+      CHECK(storedValue(first) == firstText);
+      CHECK(runtime.library().snapshot().revision() == revision + 1);
+    };
+
+    SECTION("composite primary editor")
+    {
+      auto const storedNumber = [&](TrackId id) { return std::to_string(trackSpecFor(runtime, id).movementNumber); };
+      verifyDraft("2", "3", "4", "5", storedNumber);
+    }
+
+    SECTION("composite secondary editor")
+    {
+      auto const storedTotal = [&](TrackId id) { return std::to_string(trackSpecFor(runtime, id).movementTotal); };
+      verifyDraft("7", "9", "11", "12", storedTotal);
+    }
+
+    SECTION("custom editor with the same key on both tracks")
+    {
+      verifyDraft("Bright",
+                  "Calm",
+                  "Draft mood",
+                  "Fresh mood",
+                  [&](TrackId id) { return runtime.library().snapshot().trackCustomMetadataValue(id, "Mood"); });
+    }
+
+    window.unset_child();
+  }
+
+  TEST_CASE("TrackFieldGrid - retiring an edit hides a field that is empty on the new selection")
+  {
+    auto first = kInvalidTrackId;
+    auto second = kInvalidTrackId;
+    auto fixture = LayoutRuntimeFixture{"io.github.aobus.detail_empty_after_retirement_test",
+                                        [&](library::MusicLibrary& lib)
+                                        {
+                                          first = library::test::addTrackWithUniqueFixtureUri(
+                                            lib, {.title = "First", .album = "Opening album", .movementNumber = 23});
+                                          second = library::test::addTrackWithUniqueFixtureUri(
+                                            lib, {.title = "Second", .album = ""});
+                                        }};
+    auto& runtime = fixture.runtime();
+    auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
+    REQUIRE(runtime.views().setSelection(viewId, {first}));
+    auto const componentPtr =
+      fixture.create(LayoutNode{.type = "track.detailScope", .children = {LayoutNode{.type = "track.fieldGrid"}}});
+    auto& root = componentPtr->widget();
+    fixture.window().set_child(root);
+    fixture.window().present();
+    drainGtkEvents();
+    auto const revision = runtime.library().snapshot().revision();
+    auto& title = fieldEditorWithText(root, "First");
+
+    auto const retire = [&](std::string_view displayed)
+    {
+      auto& editor = fieldEditorWithText(root, displayed);
+      REQUIRE(editor.editButton().get_mapped());
+      emitClicked(editor.editButton());
+      REQUIRE(editor.isEditing());
+      REQUIRE(runtime.views().setSelection(viewId, {second}));
+      REQUIRE(tryPumpGtkEventsUntil([&] { return title.text().raw() == "Second" && !editor.isEditing(); }));
+      CHECK(editor.text().empty());
+      CHECK_FALSE(editor.get_mapped());
+      CHECK(runtime.library().snapshot().revision() == revision);
+    };
+
+    SECTION("album")
+    {
+      retire("Opening album");
+    }
+
+    SECTION("movement number without a total")
+    {
+      retire("23");
+    }
+
+    fixture.window().unset_child();
+  }
+
   TEST_CASE("TrackFieldGrid - a stale authoring session cancels the active editor")
   {
     auto trackId = kInvalidTrackId;
@@ -808,6 +1103,92 @@ namespace ao::gtk::layout::test
 
     CHECK_FALSE(titleEditor->isEditing());
     CHECK(titleEditor->text().raw() == "Before");
+    fixture.window().unset_child();
+  }
+
+  TEST_CASE("TrackFieldGrid - deferred invalidation leaves a replacement scalar editor usable")
+  {
+    auto track = kInvalidTrackId;
+    auto fixture = LayoutRuntimeFixture{"io.github.aobus.detail_late_idle_test",
+                                        [&](library::MusicLibrary& lib)
+                                        {
+                                          track = library::test::addTrackWithUniqueFixtureUri(
+                                            lib, {.title = "Original title", .album = "Original album"});
+                                        }};
+    auto& runtime = fixture.runtime();
+    auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
+    REQUIRE(runtime.views().setSelection(viewId, {track}));
+    auto const componentPtr =
+      fixture.create(LayoutNode{.type = "track.detailScope", .children = {LayoutNode{.type = "track.fieldGrid"}}});
+    auto& root = componentPtr->widget();
+    fixture.window().set_child(root);
+    fixture.window().set_default_size(480, 640);
+    fixture.window().present();
+    drainGtkEvents();
+    auto& title = fieldEditorWithText(root, "Original title");
+    auto& album = fieldEditorWithText(root, "Original album");
+    REQUIRE(title.editButton().get_mapped());
+    emitClicked(title.editButton());
+    REQUIRE(title.isEditing());
+
+    auto const revision = runtime.library().snapshot().revision();
+    auto turns = std::vector<std::string_view>{};
+    auto open = sigc::scoped_connection{};
+    auto sentinel = sigc::scoped_connection{};
+    auto availabilitySub = runtime.library().onAuthoringAvailabilityChanged(
+      [&](rt::LibraryAuthoringAvailability const& availability)
+      {
+        if (!turns.empty() || availability.libraryRevision == revision)
+        {
+          return;
+        }
+
+        turns.emplace_back("availability");
+        // runGtkTask pumps GTK. Switch after availability delivery unwinds but
+        // before the grid's default idle; leave E1 unchanged so it has nothing to submit.
+        open = Glib::signal_idle().connect(
+          [&]
+          {
+            if (title.isEditing() && album.editButton().get_mapped())
+            {
+              emitClicked(album.editButton());
+
+              if (!title.isEditing() && album.isEditing())
+              {
+                album.entry().set_text("Replacement draft");
+                turns.emplace_back("opened album");
+              }
+            }
+
+            return false;
+          },
+          Glib::PRIORITY_HIGH_IDLE);
+        sentinel = Glib::signal_idle().connect(
+          [&]
+          {
+            turns.emplace_back("sentinel");
+            return false;
+          },
+          Glib::PRIORITY_LOW);
+      });
+    REQUIRE(runGtkTask(runtime, fixture.owner().libraryCommands().createListAsync(rt::ListDraft{.name = "Unrelated"})));
+    REQUIRE(tryPumpGtkEventsUntil([&] { return !turns.empty() && turns.back() == "sentinel"; }));
+    REQUIRE(turns == std::vector<std::string_view>{"availability", "opened album", "sentinel"});
+    REQUIRE(album.isEditing());
+    REQUIRE(album.text().raw() == "Replacement draft");
+    {
+      auto const snapshot = runtime.library().snapshot();
+      CHECK(snapshot.revision() == revision + 1);
+      auto const before = snapshot.trackRow(track).value();
+      CHECK(before.title == "Original title");
+      CHECK(before.album == "Original album");
+    }
+    ao::gtk::test::emitActivate(album.entry());
+    REQUIRE(tryPumpGtkEventsUntil(
+      [&] { return runtime.library().snapshot().trackRow(track).value().album == "Replacement draft"; }));
+    auto const after = runtime.library().snapshot().trackRow(track).value();
+    CHECK(after.title == "Original title");
+    CHECK(after.album == "Replacement draft");
     fixture.window().unset_child();
   }
 

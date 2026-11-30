@@ -3,9 +3,9 @@
 
 #include "CommandCompletionState.h"
 
+#include "CommandCompletionResult.h"
 #include "SelectionNavigation.h"
 #include "TextFieldModel.h"
-#include <ao/rt/completion/CompletionResult.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -30,7 +30,7 @@ namespace ao::tui
     }
   } // namespace
 
-  void CommandCompletionState::set(std::optional<rt::CompletionResult> optResult)
+  void CommandCompletionState::set(std::optional<CommandCompletionResult> optResult)
   {
     if (!optResult || optResult->items.empty())
     {
@@ -75,7 +75,7 @@ namespace ao::tui
     auto const index = static_cast<std::size_t>(std::max<std::int32_t>(0, _selection)) % _optResult->items.size();
     auto const& result = *_optResult;
 
-    if (auto const& item = result.items[index];
+    if (auto const& item = result.items[index].completion;
         !draft.tryReplaceRange(result.replaceBegin, result.replaceEnd, item.insertText))
     {
       clear();

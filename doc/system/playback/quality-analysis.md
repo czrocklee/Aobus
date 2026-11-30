@@ -15,7 +15,7 @@ Decoder output guarantees belong to the [decoder session specification](decoder-
 ## Code boundary
 
 This contract spans the Core audio, application runtime, and UIModel layers from the [system architecture](../overview.md) under the ownership and dependency rules in the [audio quality architecture](quality.md).
-Its behavioral implementation is centered on [`QualityAnalyzer.cpp`](../../../lib/audio/QualityAnalyzer.cpp). Runtime carries the accepted result in `QualityState`; UIModel interprets that evidence for presentation without redefining analyzer severity.
+Its behavioral implementation is centered on [`QualityAnalyzer.cpp`](../../../lib/audio/QualityAnalyzer.cpp). Runtime carries the accepted `audio::QualityResult`; UIModel interprets that evidence for presentation without redefining analyzer severity.
 
 ## Terminology
 
@@ -164,7 +164,7 @@ It produces Unknown state when no playback path exists, or a partially verified 
 The analyzer never invents sample rate, channel, precision, volume provenance, or external application names.
 
 Route-generation rejection, callback marshalling, and publication lifetime belong to the [audio quality architecture](quality.md).
-Provider graph changes may publish intermediate results while a route settles; behaviorally, `QualityChanged.ready` distinguishes whether Player currently has a usable selected output, and every accepted event agrees with the refreshed runtime snapshot.
+Provider graph changes may produce intermediate results while a route settles. Readiness reports whether Player has a usable selected output, independently of what the graph proves.
 
 Software amplification remains `LinearIntervention` in analysis and becomes a Warning in UIModel.
 `Quality::Clipped` is reserved for independently observed sample-level clipping; the current graph analyzer does not emit it merely from gain metadata.
@@ -178,9 +178,8 @@ Classification or proof changes require analyzer tests and affected UIModel regr
 
 ## Frontend observations
 
-`PlaybackState::quality` mirrors source axis, pipeline axis, overall severity, confidence, and ordered assessments.
-`PlaybackService::QualityChanged` publishes that same state plus route readiness on the callback executor.
-Consumers may observe more than one event during route settlement and must render the latest accepted snapshot rather than rely on an exact event count.
+Frontends receive the `audio::QualityResult` in the public snapshot's `transport.quality`, not a separate quality event. An empty result is Unknown with no assessments, not proof of a verified route.
+Consumers may observe more than one snapshot during route settlement and must render the latest accepted snapshot rather than rely on an exact update count.
 
 UIModel derives a delivery-focused headline from the separate source, pipeline, and confidence evidence rather than using `overall` alone. The detailed [headline precedence](quality-values.md#structured-headline-precedence) and [Soul aura and motion](quality-values.md#soul-aura-and-motion) rules have one presentation owner.
 Frontend panels consume the ordered assessments and shared presentation rather than reanalyzing the graph; publication and lifetime belong to [quality ownership](quality.md).

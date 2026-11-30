@@ -3,9 +3,12 @@
 
 #pragma once
 
+#include <ao/CoreIds.h>
 #include <ao/async/Signal.h>
 #include <ao/async/Subscription.h>
+#include <ao/audio/Transport.h>
 #include <ao/compat/MoveOnlyFunction.h>
+#include <ao/rt/PlaybackMode.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
@@ -50,15 +53,32 @@ namespace ao::uimodel
   private:
     static constexpr std::size_t kCommandCount = 8;
 
-    // Re-derives command availability from a newly published snapshot and emits
-    // only the per-command signals whose backing state actually changed.
+    // Compared for notifications only; command queries and dispatch use live state.
+    struct NotificationInputs final
+    {
+      explicit NotificationInputs(rt::PlaybackSnapshot const& snapshot) noexcept;
+
+      audio::Transport transport;
+      bool ready;
+      TrackId nowPlayingTrackId;
+      bool hasDeferredResume;
+      bool hasPendingOutputSelection;
+
+      TrackId currentTrackId;
+      rt::PlaybackSourceState sourceState;
+      bool hasNext;
+      bool hasPrevious;
+      rt::ShuffleMode shuffle;
+      rt::RepeatMode repeat;
+    };
+
     void handleSnapshot(rt::PlaybackSnapshot const& snapshot);
 
     rt::PlaybackService& _playback;
     rt::PlaybackCommands& _commands;
     std::function<bool()> _playSelection;
     bool _selectionAvailable = false;
-    rt::PlaybackSnapshot _lastSnapshot{};
+    NotificationInputs _lastNotificationInputs;
     async::Signal<> _availabilityChangedSignal;
     std::array<async::Signal<>, kCommandCount> _commandAvailabilityChangedSignals;
     async::Subscription _snapshotSub;

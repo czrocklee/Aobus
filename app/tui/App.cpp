@@ -5,6 +5,7 @@
 
 #include "AnchoredOverlay.h"
 #include "CommandCompletion.h"
+#include "CommandCompletionResult.h"
 #include "CommandPalettePanel.h"
 #include "CoverArt.h"
 #include "CoverArtLoader.h"
@@ -1653,7 +1654,7 @@ namespace ao::tui
         .isExitWaiting = [&exitController] { return exitController.isWaitingForSubmittedWrite(); },
         .commandCompletionCallback = completeCommand,
         .filterCompletionCallback = [&filterCompleter](std::string_view const draft, std::size_t const cursor)
-        { return filterCompleter.complete(draft, cursor, kInputCompletionResultLimit); },
+        { return toCommandCompletion(filterCompleter.complete(draft, cursor, kInputCompletionResultLimit)); },
         .requestLayoutCheckpoint = requestLayoutCheckpoint,
       }};
     activeEvents = &events;

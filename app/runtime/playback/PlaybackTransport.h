@@ -11,6 +11,7 @@
 #include <ao/audio/LookaheadAdmission.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/PlaybackInput.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/rt/PlaybackFailure.h>
 #include <ao/rt/PlaybackState.h>
@@ -89,7 +90,7 @@ namespace ao::rt
 
     struct QualityChanged final
     {
-      QualityState quality{};
+      audio::QualityResult quality{};
       bool ready = false;
     };
 

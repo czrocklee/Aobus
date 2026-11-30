@@ -30,8 +30,8 @@ namespace ao::uimodel
 
   struct TrackPresentationMenuItem final
   {
-    TrackPresentationMenuItemType type = TrackPresentationMenuItemType::Preset;
-    std::string id = {};
+    TrackPresentationMenuItemType type = TrackPresentationMenuItemType::Separator;
+    std::optional<rt::TrackPresetId> optId = {};
     std::string label = {};
     bool enabled = true;
     std::string disabledReason = {};

@@ -139,26 +139,19 @@ namespace ao::gtk
                                    .onListSelected = [&runtime, this](ListId listId)
                                    { return navigateToList(listId, runtime).has_value(); },
                                    .onListPresentationSaved =
-                                     [this](ListId listId, std::string const& presentationKey)
+                                     [this](ListId listId, std::optional<rt::TrackPresetId> const& optId)
                                    {
-                                     if (presentationKey.empty())
-                                     {
-                                       listPresentations.clearPresentationForList(listId);
-                                     }
-                                     else if (auto const optId = rt::parseTrackPresetId(presentationKey); optId)
+                                     if (optId)
                                      {
                                        listPresentations.setPresentationIdForList(listId, *optId);
                                      }
-                                   },
-                                   .listPresentationCallback = [this](ListId listId) -> std::optional<std::string>
-                                   {
-                                     if (auto const optId = listPresentations.presentationIdForList(listId); optId)
+                                     else
                                      {
-                                       return rt::trackPresetKey(*optId);
+                                       listPresentations.clearPresentationForList(listId);
                                      }
-
-                                     return std::nullopt;
-                                   }},
+                                   },
+                                   .listPresentationCallback = [this](ListId listId)
+                                   { return listPresentations.presentationIdForList(listId); }},
                                  themeCoordinator}
       , trackPageHost{
           stack,

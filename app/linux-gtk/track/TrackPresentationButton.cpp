@@ -160,17 +160,16 @@ namespace ao::gtk
       {
         btn->signal_clicked().connect([this] { handleCreateCustomViewClicked(); });
       }
-      else
+      else if (item.optId)
       {
-        auto const id = item.id;
-        btn->signal_clicked().connect([this, id] { handlePresentationSelected(id); });
+        btn->signal_clicked().connect([this, id = *item.optId] { handlePresentationSelected(id); });
       }
 
       _menuBox.append(*btn);
     }
   }
 
-  void TrackPresentationButton::handlePresentationSelected(std::string_view presentationId)
+  void TrackPresentationButton::handlePresentationSelected(rt::TrackPresetId const presentationId)
   {
     _popover.popdown();
 
@@ -331,7 +330,7 @@ namespace ao::gtk
           // A stale draft is discarded before publish. Once it is published,
           // a change of binding or view may skip selection but does not undo the preset.
           auto selectIfCurrent = _optBindingCallbacks->guard(
-            [this, targetViewId](std::string_view id)
+            [this, targetViewId](rt::TrackPresetId const& id)
             {
               if (auto const optSelection = _viewModelPtr->selectPresentation(id);
                   optSelection && optSelection->targetViewId == targetViewId)
@@ -340,7 +339,7 @@ namespace ao::gtk
               }
             });
           _catalog->addCustomPresentation(*optPreset);
-          selectIfCurrent(rt::trackPresetKey(optPreset->presetId()));
+          selectIfCurrent(optPreset->spec.presetId);
         }
 
         return false;

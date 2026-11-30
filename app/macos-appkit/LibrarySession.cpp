@@ -813,9 +813,7 @@ namespace ao::appkit
 
     if (optPresetId)
     {
-      auto const key = rt::trackPresetKey(*optPresetId);
-
-      if (auto const optSelection = storage.presentationPickerPtr->selectPresentation(key); optSelection)
+      if (auto const optSelection = storage.presentationPickerPtr->selectPresentation(*optPresetId); optSelection)
       {
         if (auto res = runtime().workspace().setActivePresentation(optSelection->spec); !res)
         {
@@ -833,7 +831,7 @@ namespace ao::appkit
         return std::unexpected{viewRes.error()};
       }
 
-      auto const eligibility = uimodel::trackPresentationEligibility(storage.catalog, viewRes->listId, key);
+      auto const eligibility = uimodel::trackPresentationEligibility(storage.catalog, viewRes->listId, *optPresetId);
 
       if (!eligibility.enabled)
       {

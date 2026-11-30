@@ -7,7 +7,6 @@
 #include "AudioIdentityBatchWriter.h"
 #include "AudioIdentityIndexer.h"
 #include "LibraryWriteLane.h"
-#include "LibraryYamlImportOperation.h"
 #include "ScanApplyOperation.h"
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/library/LibraryYamlImporter.h"
@@ -56,7 +55,7 @@ namespace ao::rt
 {
   struct LibraryImportPlan::Impl final
   {
-    Impl(LibraryYamlImportOperation::PreparedImport preparedValue,
+    Impl(LibraryYamlImporter::PreparedImport preparedValue,
          ImportReport reportValue,
          std::filesystem::path sourcePathValue,
          std::uint64_t runtimeInstanceIdValue)
@@ -67,7 +66,7 @@ namespace ao::rt
     {
     }
 
-    LibraryYamlImportOperation::PreparedImport prepared;
+    LibraryYamlImporter::PreparedImport prepared;
     ImportReport report;
     std::filesystem::path sourcePath{};
     std::uint64_t runtimeInstanceId = 0;
@@ -625,10 +624,9 @@ namespace ao::rt
       co_await _implPtr->asyncRuntime.resumeOnWorkerAsync(stopToken);
       setCurrentThreadName("LibraryImportPreview");
 
-      auto importer = ao::rt::LibraryYamlImporter{_implPtr->library};
-      auto importOperation = LibraryYamlImportOperation{importer};
+      auto importer = LibraryYamlImporter{_implPtr->library};
 
-      if (auto preparedRes = importOperation.prepare(path, mode, true); !preparedRes)
+      if (auto preparedRes = importer.prepare(path, mode, true); !preparedRes)
       {
         optRes.emplace(std::unexpected{preparedRes.error()});
       }
@@ -644,8 +642,8 @@ namespace ao::rt
         else
         {
           auto mutation = std::move(*mutationRes);
-          auto reportRes = mutation.apply([&importOperation, &preparedRes](library::LibraryWrite& transaction)
-                                          { return importOperation.preview(*preparedRes, transaction); });
+          auto reportRes = mutation.apply([&importer, &preparedRes](library::LibraryWrite& transaction)
+                                          { return importer.preview(*preparedRes, transaction); });
 
           if (!reportRes)
           {
@@ -743,9 +741,8 @@ namespace ao::rt
       }
       else
       {
-        auto importer = ao::rt::LibraryYamlImporter{_implPtr->library};
-        auto importOperation = LibraryYamlImportOperation{importer};
-        auto bindingRes = importOperation.checkPreviewBindings(binding.prepared);
+        auto importer = LibraryYamlImporter{_implPtr->library};
+        auto bindingRes = importer.checkPreviewBindings(binding.prepared);
 
         if (!bindingRes)
         {
@@ -764,16 +761,16 @@ namespace ao::rt
           {
             auto mutation = std::move(*mutationRes);
             auto executionRes = co_await mutation.executeAsync(
-              [&importOperation, &binding](library::LibraryWrite& transaction) -> Result<OperationOutcome<ImportReport>>
+              [&importer, &binding](library::LibraryWrite& transaction) -> Result<OperationOutcome<ImportReport>>
               {
-                auto importRes = importOperation.apply(binding.prepared, transaction);
+                auto importRes = importer.apply(binding.prepared, transaction);
 
                 if (!importRes)
                 {
                   return std::unexpected{importRes.error()};
                 }
 
-                auto changeSet = importOperation.buildChangeSet(binding.prepared, transaction);
+                auto changeSet = importer.buildChangeSet(binding.prepared, transaction);
                 return Changed<ImportReport>{
                   .value = std::move(*importRes),
                   .changeSet = std::move(changeSet),

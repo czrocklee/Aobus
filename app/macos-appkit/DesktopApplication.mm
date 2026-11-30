@@ -894,14 +894,7 @@ namespace ao::appkit
       continue;
     }
 
-    if (item.type != ao::uimodel::TrackPresentationMenuItemType::Preset)
-    {
-      continue;
-    }
-
-    auto const optPresetId = ao::rt::parseTrackPresetId(item.id);
-
-    if (!optPresetId)
+    if (!item.optId)
     {
       continue;
     }
@@ -912,10 +905,10 @@ namespace ao::appkit
       pendingSeparator = false;
     }
 
-    auto const checked = optPresetId == optPreference;
+    auto const checked = item.optId == optPreference;
     preferenceAvailable = preferenceAvailable || checked;
     entries.push_back(Entry{.title = item.label,
-                            .optPresetId = optPresetId,
+                            .optPresetId = item.optId,
                             .toolTip = item.disabledReason,
                             .enabled = item.enabled,
                             .checked = checked});

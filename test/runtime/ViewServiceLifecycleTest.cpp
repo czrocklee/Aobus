@@ -3,6 +3,7 @@
 
 #include "test/runtime/ViewServiceTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
@@ -13,7 +14,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <tuple>
@@ -172,20 +172,14 @@ namespace ao::rt::test
     CHECK(snap.id == result);
     CHECK(snap.listId == kAllTracksListId);
     CHECK(snap.filterExpression == "$year > 2000");
-    CHECK(snap.groupBy == TrackGroupKey::None);
+    CHECK(snap.presentation.groupBy == TrackGroupKey::None);
 
-    auto const expectedNone = std::vector{TrackSortField::AlbumArtist,
-                                          TrackSortField::Album,
-                                          TrackSortField::DiscNumber,
-                                          TrackSortField::TrackNumber,
-                                          TrackSortField::Title};
-    REQUIRE(snap.sortBy.size() == expectedNone.size());
-
-    for (std::size_t i = 0; i < expectedNone.size(); ++i)
-    {
-      CHECK(snap.sortBy[i].field == expectedNone[i]);
-      CHECK(snap.sortBy[i].ascending == true);
-    }
+    auto const expectedOrder = std::vector<TrackSortTerm>{{TrackSortField::AlbumArtist, true},
+                                                          {TrackSortField::Album, true},
+                                                          {TrackSortField::DiscNumber, true},
+                                                          {TrackSortField::TrackNumber, true},
+                                                          {TrackSortField::Title, true}};
+    CHECK(snap.presentation.effectiveSortBy() == expectedOrder);
 
     REQUIRE(service.setFilter(result, "$title ~ \"Needle\""));
     REQUIRE(service.setSelection(result, {TrackId{11}, TrackId{22}}));
@@ -201,7 +195,6 @@ namespace ao::rt::test
       CHECK(updated->filterExpression == "$title ~ \"Needle\"");
       CHECK_FALSE(updated->optFilterError);
       CHECK(updated->selection == std::vector{TrackId{11}, TrackId{22}});
-      CHECK(updated->sortBy == snap.sortBy);
       CHECK(updated->presentation == snap.presentation);
     }
   }
@@ -230,8 +223,8 @@ namespace ao::rt::test
     auto const result = env.requireView({.optPresentation = presentation});
 
     auto const state = service.trackListState(result);
-    CHECK(state.groupBy == TrackGroupKey::None);
-    CHECK(state.sortBy == order);
+    CHECK(state.presentation.groupBy == TrackGroupKey::None);
+    CHECK(state.presentation.sortBy == order);
     CHECK(state.presentation.isPreset(BuiltinPreset::Library));
     auto const launchSpecRes = service.capturePlaybackLaunchSpec(result);
     REQUIRE(launchSpecRes);

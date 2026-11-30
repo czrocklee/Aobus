@@ -9,6 +9,7 @@
 #include <ao/Error.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
+#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
@@ -127,8 +128,10 @@ namespace ao::winui::test
       auto expected = rt::defaultTrackPresentationSpec();
       expected.optColumnSort = sort;
       CHECK(restored.presentation == expected);
-      REQUIRE_FALSE(restored.sortBy.empty());
-      CHECK(restored.sortBy.front() ==
+      auto const launchRes = runtime.views().capturePlaybackLaunchSpec(viewId);
+      REQUIRE(launchRes);
+      REQUIRE_FALSE(launchRes->order.sortBy.empty());
+      CHECK(launchRes->order.sortBy.front() ==
             rt::TrackSortTerm{.field = rt::TrackSortField::Title, .ascending = sort.ascending});
     };
     checkSavedSort(firstCheckpointPath, firstSort);

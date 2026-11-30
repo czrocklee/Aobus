@@ -20,7 +20,7 @@ The GTK and TUI composition roots inject their callback executor, `rt::PlaybackS
 The bridge reads the coherent playback snapshot and occurrence-correlated live `elapsed()` query on that owner executor.
 It executes ordinary transport commands through `PlaybackActions`; occurrence-guarded seeks, including past-end Next behavior, use `PlaybackCommands` directly.
 It never calls a widget or terminal renderer.
-The bridge retains the prior snapshot and capability values only to select changed signals. Property queries and command admission use live state, not the retained values.
+The bridge retains only the playback fields and capability values it compares to decide which signals to emit; it does not keep a copy of the output catalog or quality findings. Property queries and command admission use live state, not the retained values.
 
 ## Sessions and executor transfer
 
@@ -95,8 +95,8 @@ This prevents host teardown from destroying the bridge inside the invocation han
 ## Artwork delivery
 
 `MprisArtUrlSession` retains only the current cover resource id, one request interest, one callback scope, and the last resolved URL for that same id.
-A cover change invalidates the callback scope before cancelling the old interest, clears the URL, and publishes metadata without `mpris:artUrl`.
-Only completion for the current resource can publish replacement metadata with a URL.
+A cover change invalidates the callback scope before cancelling the old interest and clears the old URL. While the new URL is pending, `Metadata` omits `mpris:artUrl`.
+Only completion for the current resource can publish a replacement URL. If it completes synchronously during the cover change, both the completion signal and the following snapshot-driven `Metadata` signal can carry the new URL.
 
 `MprisArtUrlCache` consumes the runtime's shared encoded-byte cache and writes original bytes off the owner executor.
 It detects PNG, JPEG, GIF, and WebP signatures, falling back to `.img`, and publishes the file under `<cache>/aobus/mpris-art-v2/<full-sha256><extension>`.

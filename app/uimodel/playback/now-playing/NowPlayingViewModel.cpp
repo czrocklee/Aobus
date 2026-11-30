@@ -5,6 +5,7 @@
 
 #include <ao/CoreIds.h>
 #include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackState.h>
@@ -28,7 +29,7 @@ namespace ao::uimodel
 {
   namespace
   {
-    std::string sourceStreamInfo(AudioQualityFormatter const& formatter, rt::QualityState const& quality)
+    std::string sourceStreamInfo(AudioQualityFormatter const& formatter, audio::QualityResult const& quality)
     {
       for (auto const& assessment : quality.assessments)
       {

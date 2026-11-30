@@ -1196,7 +1196,7 @@ namespace ao::tui::test
                                         columnLayouts};
 
     auto const entryIt = std::ranges::find(
-      controller.presentationEntries(), std::string_view{"000000000000000b"}, &TrackPresentationNavEntry::id);
+      controller.presentationEntries(), rt::TrackPresetId{rt::CustomPresetId{0xb}}, &TrackPresentationNavEntry::id);
     REQUIRE(entryIt != controller.presentationEntries().end());
     CHECK(entryIt->label == "Restored Custom");
   }
@@ -1207,7 +1207,7 @@ namespace ao::tui::test
     fixture.addTrack("First");
 
     auto controller = fixture.makeController();
-    auto const customId = rt::CustomPresetId{0xc};
+    auto const customId = rt::CustomPresetId{0x8000'0000'0000'000c};
     auto customSpec = rt::defaultTrackPresentationSpec();
     customSpec.presetId = customId;
     auto const beforePreset = controller.activePresentation().presetId;
@@ -1220,10 +1220,10 @@ namespace ao::tui::test
     rt::test::settleRuntimeCallbacks(fixture.runtime());
 
     REQUIRE(controller.presentationEntries().size() == initialCount + 1);
-    CHECK(controller.presentationEntries().back().id == "000000000000000c");
+    CHECK(controller.presentationEntries().back().id == rt::TrackPresetId{customId});
     REQUIRE(controller.selectedPresentation() >= 0);
     CHECK(controller.presentationEntries()[static_cast<std::size_t>(controller.selectedPresentation())].id ==
-          rt::trackPresetKey(beforePreset));
+          beforePreset);
 
     CHECK_FALSE(controller.trySetSelectedPresentation(-1));
     CHECK_FALSE(
@@ -1231,7 +1231,7 @@ namespace ao::tui::test
     REQUIRE(
       controller.trySetSelectedPresentation(static_cast<std::int32_t>(controller.presentationEntries().size()) - 1));
 
-    CHECK(controller.selectSelectedPresentation() == "View: 000000000000000c");
+    CHECK(controller.selectSelectedPresentation() == "View: 800000000000000c");
     CHECK(fixture.runtime().views().trackListState(controller.activeViewId()).presentation.isPreset(customId));
     CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) == rt::TrackPresetId{customId});
     CHECK(controller.selectedPresentation() == static_cast<std::int32_t>(controller.presentationEntries().size()) - 1);

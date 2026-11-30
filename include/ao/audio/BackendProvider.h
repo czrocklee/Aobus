@@ -5,7 +5,7 @@
 
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
-#include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/utility/ScopedRegistration.h>
 
@@ -25,28 +25,9 @@ namespace ao::audio
   class BackendProvider
   {
   public:
-    struct ProfileDescriptor final
-    {
-      ProfileId id{};
-
-      bool operator==(ProfileDescriptor const&) const = default;
-    };
-
-    struct BackendDescriptor final
-    {
-      BackendId id{};
-      std::vector<ProfileDescriptor> supportedProfiles{};
-
-      bool operator==(BackendDescriptor const&) const = default;
-    };
-
-    struct Status final
-    {
-      BackendDescriptor descriptor{};
-      std::vector<Device> devices{};
-
-      bool operator==(Status const&) const = default;
-    };
+    using ProfileDescriptor = audio::ProfileDescriptor;
+    using BackendDescriptor = audio::BackendDescriptor;
+    using Status = OutputCatalogEntry;
 
     using OnDevicesChangedCallback = std::function<void(std::vector<Device> const&)>;
     using OnGraphChangedCallback = std::function<void(flow::Graph const&)>;

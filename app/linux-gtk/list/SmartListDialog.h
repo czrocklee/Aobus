@@ -78,7 +78,7 @@ namespace ao::gtk
     SmartListDialog& operator=(SmartListDialog&&) = delete;
 
     // Populate dialog fields from an existing list for editing
-    void populate(ListId id, rt::ListNode const& node, std::optional<std::string> const& optPresentationId);
+    void populate(ListId id, rt::ListNode const& node, std::optional<rt::TrackPresetId> const& optPresentationId);
 
     // Returns the ListId for update (0 if creating a new list)
     ListId editListId() const;
@@ -86,10 +86,9 @@ namespace ao::gtk
     // Returns a ListDraft populated from the dialog fields
     rt::ListDraft draft() const;
 
-    // Returns the selected presentation ID. Auto is absence of a preference
-    // (empty id); a still-selected unavailable option returns its retained
-    // opaque id unchanged.
-    std::string presentationId() const;
+    // Auto is absence of a preference; a still-selected unavailable option
+    // returns its retained id unchanged.
+    std::optional<rt::TrackPresetId> presentationId() const;
 
     void configurePlaylistTemplate(std::string_view initialName = {}, std::string_view initialTag = {});
     void setLocalExpression(std::string_view expression);
@@ -105,7 +104,7 @@ namespace ao::gtk
 
   private:
     void buildUi();
-    void installUnavailablePresentationOption(std::string_view unavailableId);
+    void installUnavailablePresentationOption(rt::TrackPresetId const& unavailableId);
     void removeUnavailablePresentationOption();
     std::uint32_t unavailablePresentationRow() const;
     void buildPreview();
@@ -167,10 +166,9 @@ namespace ao::gtk
     // Edit mode state
     std::string _submissionError;
     ListId _editListId{kInvalidListId};
-    /// The opaque id of a stored presentation no longer present in the option
-    /// snapshot, retained while the dialog's unavailable option exists so a
-    /// filter-only or rename edit keeps the user's original preference.
-    std::optional<std::string> _optUnavailablePresentationId;
+    /// Retains a pin missing from the option snapshot so an unrelated edit
+    /// keeps the user's original preference.
+    std::optional<rt::TrackPresetId> _optUnavailablePresentationId;
     bool _playlistTemplate = false;
     bool _membershipTagEdited = false;
     bool _syncingMembershipTag = false;

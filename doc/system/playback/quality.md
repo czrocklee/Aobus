@@ -27,7 +27,7 @@ Core audio execution and providers
               QualityAnalyzer
                      |
                      v
-Application runtime: PlaybackService QualityState + event
+Application runtime: PlaybackService coherent snapshot
                      |
                      v
 UIModel: shared verdict, labels, category, Soul aura
@@ -38,12 +38,12 @@ UIModel: shared verdict, labels, category, Soul aura
 
 The relevant boundaries are:
 
-| Boundary                                | System layer        | Public surface                                                       | Implementation                                                                                                      |
-| --------------------------------------- | ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Graph evidence and analysis             | Core libraries      | `include/ao/audio/`                                                  | `lib/audio/` and `lib/audio/backend/`                                                                               |
-| Accepted application snapshot and event | Application runtime | `app/include/ao/rt/playback/PlaybackService.h`, `PlaybackSnapshot.h` | `app/runtime/playback/PlaybackService.cpp`, `PlaybackTransport.cpp`                                                 |
-| Shared presentation policy              | UIModel             | `app/include/ao/uimodel/playback/quality/` and `soul/`               | `app/uimodel/playback/quality/` and `soul/`                                                                         |
-| Toolkit/terminal adaptation             | Frontends           | Frontend-local                                                       | `app/linux-gtk/playback/`, `app/linux-gtk/css/`, `app/tui/`, `app/windows-winui/playback/`, and `app/macos-appkit/` |
+| Boundary                       | System layer        | Public surface                                                       | Implementation                                                                                                      |
+| ------------------------------ | ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Graph evidence and analysis    | Core libraries      | `include/ao/audio/`                                                  | `lib/audio/` and `lib/audio/backend/`                                                                               |
+| Coherent snapshot and observer | Application runtime | `app/include/ao/rt/playback/PlaybackService.h`, `PlaybackSnapshot.h` | `app/runtime/playback/PlaybackService.cpp`, `PlaybackTransport.cpp`                                                 |
+| Shared presentation policy     | UIModel             | `app/include/ao/uimodel/playback/quality/` and `soul/`               | `app/uimodel/playback/quality/` and `soul/`                                                                         |
+| Toolkit/terminal adaptation    | Frontends           | Frontend-local                                                       | `app/linux-gtk/playback/`, `app/linux-gtk/css/`, `app/tui/`, `app/windows-winui/playback/`, and `app/macos-appkit/` |
 
 ## Responsibilities
 
@@ -70,8 +70,9 @@ Player owns route-generation rejection, readiness, and callback marshalling.
 
 ### Runtime publication
 
-`PlaybackService` adapts Player status into the frontend-neutral `QualityState` inside `PlaybackState`.
-It refreshes the runtime snapshot before emitting `QualityChanged`, includes current readiness in that event, and exposes no provider subscription or graph-control object.
+On a Player quality callback, `PlaybackTransport` samples the full Player status into `PlaybackState`, then emits a private `QualityChanged` event with the sampled quality and readiness.
+`PlaybackService` rereads current state rather than publishing the event payload. A change to a finding's gain can therefore publish the newer elapsed sample alongside the finding without moving either clock revision. If semantic content is unchanged, the service publishes no snapshot.
+The public snapshot exposes neither a provider subscription nor a graph-control object.
 
 Runtime does not re-run analysis, assign finding severity, or format labels.
 
@@ -124,8 +125,9 @@ provider graph callback
   -> merge Core and provider graph
   -> analyzeAudioQuality(merged graph)
   -> Player status + quality callback
-  -> PlaybackService refreshes PlaybackState
-  -> QualityChanged(QualityState, ready)
+  -> PlaybackTransport refreshes PlaybackState
+  -> private QualityChanged(quality, ready)
+  -> PlaybackService rereads state and publishes a changed coherent snapshot
   -> UIModel presentation
   -> frontend rendering (GTK/TUI/WinUI surfaces and AppKit Soul)
 ```
@@ -138,7 +140,7 @@ Each accepted graph replaces the previous provider evidence for that route and t
 - There is one merged quality graph and one analyzer result per Player, not one interpretation per frontend.
 - Engine owns Aobus-side route truth; the provider owns system-side observation; Player owns the join.
 - The analyzer consumes immutable graph snapshots and owns no subscription or asynchronous lifetime.
-- Player status, the PlaybackService snapshot, and `QualityChanged` carry the same accepted quality result. Runtime projects the analyzer's [channel confidence](quality-analysis.md#result-axes-and-confidence) to UIModel for a separate channel note; the quality snapshot does not expose the source's raw layout evidence.
+- Player status and runtime snapshots each carry an owned `audio::QualityResult`. UIModel uses its [channel confidence](quality-analysis.md#result-axes-and-confidence) for a separate channel note; the quality snapshot does not expose the source's raw layout evidence.
 - Platform graph callbacks never mutate PlaybackService or UIModel directly.
 - Missing provider evidence remains visible through verification state instead of being backfilled from desired route configuration.
 - Frontends render ordered node assessments supplied by runtime and never reconstruct path order.

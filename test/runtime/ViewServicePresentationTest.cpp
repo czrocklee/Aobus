@@ -22,7 +22,6 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <variant>
@@ -79,21 +78,14 @@ namespace ao::rt::test
     auto const result = env.requireView({.optPresentation = preset.spec});
     auto const snap = service.trackListState(result);
 
-    CHECK(snap.groupBy == TrackGroupKey::Artist);
-
-    auto const expected = std::vector{TrackSortField::Artist,
-                                      TrackSortField::Year,
-                                      TrackSortField::Album,
-                                      TrackSortField::DiscNumber,
-                                      TrackSortField::TrackNumber,
-                                      TrackSortField::Title};
-    REQUIRE(snap.sortBy.size() == expected.size());
-
-    for (std::size_t i = 0; i < expected.size(); ++i)
-    {
-      CHECK(snap.sortBy[i].field == expected[i]);
-      CHECK(snap.sortBy[i].ascending == true);
-    }
+    CHECK(snap.presentation.groupBy == TrackGroupKey::Artist);
+    auto const expected = std::vector<TrackSortTerm>{{TrackSortField::Artist, true},
+                                                     {TrackSortField::Year, true},
+                                                     {TrackSortField::Album, true},
+                                                     {TrackSortField::DiscNumber, true},
+                                                     {TrackSortField::TrackNumber, true},
+                                                     {TrackSortField::Title, true}};
+    CHECK(snap.presentation.effectiveSortBy() == expected);
   }
 
   TEST_CASE("ViewService - column sorting reports a removed view")
@@ -116,20 +108,13 @@ namespace ao::rt::test
     auto const result = env.requireView({.optPresentation = preset.spec});
     auto const snap = service.trackListState(result);
 
-    CHECK(snap.groupBy == TrackGroupKey::Album);
-
-    auto const expected = std::vector{TrackSortField::AlbumArtist,
-                                      TrackSortField::Album,
-                                      TrackSortField::DiscNumber,
-                                      TrackSortField::TrackNumber,
-                                      TrackSortField::Title};
-    REQUIRE(snap.sortBy.size() == expected.size());
-
-    for (std::size_t i = 0; i < expected.size(); ++i)
-    {
-      CHECK(snap.sortBy[i].field == expected[i]);
-      CHECK(snap.sortBy[i].ascending);
-    }
+    CHECK(snap.presentation.groupBy == TrackGroupKey::Album);
+    auto const expected = std::vector<TrackSortTerm>{{TrackSortField::AlbumArtist, true},
+                                                     {TrackSortField::Album, true},
+                                                     {TrackSortField::DiscNumber, true},
+                                                     {TrackSortField::TrackNumber, true},
+                                                     {TrackSortField::Title, true}};
+    CHECK(snap.presentation.effectiveSortBy() == expected);
   }
 
   TEST_CASE("ViewService - absent presentation uses the normal library default for saved Lists")
@@ -146,8 +131,6 @@ namespace ao::rt::test
 
     auto const expected = normalizeTrackPresentationSpec(defaultTrackPresentationSpec());
     CHECK(state.presentation == expected);
-    CHECK(state.groupBy == expected.groupBy);
-    CHECK(state.sortBy == expected.sortBy);
   }
 
   TEST_CASE("ViewService - explicit presentation wins over the saved List default")
@@ -165,8 +148,6 @@ namespace ao::rt::test
 
     auto const expected = normalizeTrackPresentationSpec(albums);
     CHECK(state.presentation == expected);
-    CHECK(state.groupBy == expected.groupBy);
-    CHECK(state.sortBy == expected.sortBy);
   }
 
   TEST_CASE("ViewService - saved Lists and All Tracks retain the normal default presentation")
@@ -227,8 +208,6 @@ namespace ao::rt::test
     auto const projectionPtr = env.requireProjection(viewId);
 
     CHECK(snap.presentation == expected);
-    CHECK(snap.groupBy == expected.groupBy);
-    CHECK(snap.sortBy == expected.sortBy);
     REQUIRE(projectionPtr->size() == 2);
     CHECK(projectionPtr->trackIdAt(0) == jazzTrack);
     CHECK(projectionPtr->trackIdAt(1) == rockTrack);
@@ -328,8 +307,7 @@ namespace ao::rt::test
     auto const state = env.service.trackListState(viewId);
     CHECK(state.presentation == expected);
     CHECK(state.presentation.isPreset(CustomPresetId{1}));
-    CHECK(state.groupBy == initial.groupBy);
-    CHECK(state.sortBy == order);
+    CHECK(state.presentation.effectiveSortBy() == order);
     CHECK(env.requireProjection(viewId)->presentation() == expected);
     REQUIRE(received.size() == 1);
     CHECK(received.front().viewId == viewId);
@@ -353,7 +331,7 @@ namespace ao::rt::test
       TrackSortTerm{TrackSortField::Duration, true}, title, TrackSortTerm{TrackSortField::Artist, true}, album};
 
     REQUIRE(env.service.setColumnSort(viewId, duration));
-    CHECK(env.service.trackListState(viewId).sortBy == durationOrder);
+    CHECK(env.service.trackListState(viewId).presentation.effectiveSortBy() == durationOrder);
 
     REQUIRE(env.service.setColumnSort(viewId, artist));
 
@@ -362,7 +340,6 @@ namespace ao::rt::test
     CHECK(state.presentation.sortBy == songs.sortBy);
     CHECK(state.presentation.optColumnSort == artist);
     auto const expectedOrder = std::vector{TrackSortTerm{TrackSortField::Artist, false}, title, album};
-    CHECK(state.sortBy == expectedOrder);
     CHECK(state.presentation.effectiveSortBy() == expectedOrder);
     auto const launch = ao::test::requireValue(env.service.capturePlaybackLaunchSpec(viewId));
     CHECK(launch.order.sortBy == expectedOrder);
@@ -578,7 +555,6 @@ namespace ao::rt::test
     env.drainCallbacks();
     auto const after = env.service.trackListState(viewId);
     CHECK(after.presentation == before.presentation);
-    CHECK(after.sortBy == before.sortBy);
     CHECK(projectionPtr->presentation() == projectedBefore);
     CHECK(env.workspace.snapshot() == workspaceBefore);
     CHECK_FALSE(env.workspace.canGoBack());

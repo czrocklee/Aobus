@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "CommandCompletionResult.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -27,9 +28,9 @@ namespace ao::tui
       filterCompleter{};
   };
 
-  std::optional<rt::CompletionResult> completeCommandDraft(i18n::MessageCatalog const& textCatalog,
-                                                           std::string_view draft,
-                                                           std::size_t cursor,
-                                                           CommandCompletionContext const& context,
-                                                           std::size_t limit = kInputCompletionResultLimit);
+  std::optional<CommandCompletionResult> completeCommandDraft(i18n::MessageCatalog const& textCatalog,
+                                                              std::string_view draft,
+                                                              std::size_t cursor,
+                                                              CommandCompletionContext const& context,
+                                                              std::size_t limit = kInputCompletionResultLimit);
 } // namespace ao::tui

@@ -139,7 +139,7 @@ class CompletionAuditTest(unittest.TestCase):
             "app/include/ao/rt/TrackField.h",
             "app/include/ao/rt/TrackPresentation.h",
             "app/include/ao/rt/completion/CompletionItem.h",
-            "include/ao/audio/BackendProvider.h",
+            "include/ao/audio/OutputCatalog.h",
         ):
             self.put(relative, "")
 

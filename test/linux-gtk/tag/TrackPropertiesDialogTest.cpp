@@ -9,21 +9,32 @@
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
 #include "test/linux-gtk/GtkRuntimeTestSupport.h"
 #include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include "test/runtime/AsyncTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
+#include <ao/Contract.h>
 #include <ao/CoreIds.h>
+#include <ao/async/Runtime.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/uimodel/library/LibraryEditing.h>
+#include <ao/utility/ScopedRegistration.h>
 
+#include <boost/asio/co_spawn.hpp>
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/use_future.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <giomm/listmodel.h>
@@ -40,12 +51,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <variant>
 #include <vector>
 
@@ -270,19 +284,183 @@ namespace ao::gtk::test
                                   {{"field", i18n::requiredText(catalog, field)}, {"count", count}});
     }
 
-    AppDialog* findOtherDialogWithText(Gtk::Window const& owner, std::string const& text)
+    AppDialog* findVisibleChildDialog(Gtk::Window const& owner)
     {
       for (auto* const topLevel : Gtk::Window::list_toplevels())
       {
-        if (topLevel != &owner && findLabelByText(*topLevel, text) != nullptr)
+        if (auto* const child = dynamic_cast<AppDialog*>(topLevel);
+            child != nullptr && child->get_transient_for() == &owner && child->get_visible())
         {
-          return dynamic_cast<AppDialog*>(topLevel);
+          return child;
         }
       }
 
       return nullptr;
     }
   } // namespace
+
+  TEST_CASE("TrackPropertiesDialog - rejected Save keeps the draft and explains why it cannot retry", "[concurrency]")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto storage = rt::test::MusicLibraryFixture{};
+    auto const id = storage.addTrack("Before");
+    auto executor = rt::test::ManualExecutor{};
+    auto changes = rt::test::makeLibraryChanges(executor, storage.library());
+    auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
+    auto editing = uimodel::LibraryEditing{fixture.commands()};
+    auto completion = rt::CompletionService{storage.library(), changes};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto parent = Gtk::Window{};
+    auto dialog = TrackPropertiesDialog{parent, fixture.runtime(), editing, completion, catalog, std::array{id}};
+    dialog.present();
+    drainGtkEvents();
+    auto* const title = findEntryByText(dialog, "Before");
+    auto* const save = findButtonByLabel(dialog, "Save");
+    REQUIRE(title != nullptr);
+    REQUIRE(save != nullptr);
+    title->set_text("Unsaved title");
+    REQUIRE(save->is_sensitive());
+    emitClicked(*save);
+    REQUIRE(executor.tryWaitUntilQueued());
+
+    auto expected = i18n::MessageId::GtkTrackSaveStale;
+
+    SECTION("Busy follows publication of a competing revision while Save is pending")
+    {
+      auto const revision = editing.library().authoringAvailability().libraryRevision;
+      auto completedPtr = std::make_shared<std::atomic_bool>(false);
+      auto future = fixture.runtime().spawn(rt::test::flagCompletionAsync(
+        completedPtr, fixture.commands().createListAsync(rt::ListDraft{.name = "Unrelated"})));
+      // Enter Save with the competing publication queued. The writer must return Busy
+      // before we release that publication and then deliver the reply to the dialog.
+      REQUIRE(executor.tryWaitUntilQueuedCount(2));
+      REQUIRE(executor.tryRunOne());
+      REQUIRE(executor.tryWaitUntilQueuedCount(2));
+      REQUIRE(editing.library().authoringAvailability().libraryRevision == revision);
+      REQUIRE(executor.tryRunOne());
+      REQUIRE(editing.library().authoringAvailability().libraryRevision == revision + 1);
+      REQUIRE(executor.tryDrainUntil([&] { return completedPtr->load(); }));
+      REQUIRE(future.get());
+    }
+
+    SECTION("unavailable authoring is not a revision conflict")
+    {
+      fixture.beginClosing();
+      expected = i18n::MessageId::TrackEditingUnavailable;
+    }
+
+    auto const message = std::string{i18n::requiredText(catalog, expected)};
+    AppDialog* feedback = nullptr;
+    REQUIRE(executor.tryDrainUntil(
+      [&]
+      {
+        feedback = findVisibleChildDialog(dialog);
+        return feedback != nullptr;
+      }));
+    CHECK(findLabelByText(*feedback, message) != nullptr);
+    CHECK(dialog.get_visible());
+    CHECK(title->get_text() == "Unsaved title");
+    CHECK_FALSE(save->is_sensitive());
+    CHECK(std::get<std::string>(editing.library().snapshot().trackField(id, rt::TrackField::Title)) == "Before");
+    feedback->response(Gtk::ResponseType::CLOSE);
+    dialog.close();
+    drainGtkEvents();
+  }
+
+  TEST_CASE("TrackPropertiesDialog - retries Save after transient Busy without losing field drafts", "[concurrency]")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto storage = rt::test::MusicLibraryFixture{};
+    auto const id = storage.addTrack({.title = "Before", .year = 2022});
+    auto executor = rt::test::ManualExecutor{};
+    auto changes = rt::test::makeLibraryChanges(executor, storage.library());
+    auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
+    auto editing = uimodel::LibraryEditing{fixture.commands()};
+    auto completion = rt::CompletionService{storage.library(), changes};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const& library = editing.library();
+    auto const availability = library.authoringAvailability();
+    auto const checkStoredFields = [&](std::uint64_t revision, std::string_view title, std::uint16_t year)
+    {
+      auto snapshot = library.snapshot();
+      CHECK(snapshot.revision() == revision);
+      CHECK(std::get<std::string>(snapshot.trackField(id, rt::TrackField::Title)) == title);
+      CHECK(std::get<std::uint16_t>(snapshot.trackField(id, rt::TrackField::Year)) == year);
+    };
+    auto parent = Gtk::Window{};
+    auto dialog = TrackPropertiesDialog{parent, fixture.runtime(), editing, completion, catalog, std::array{id}};
+    dialog.present();
+    drainGtkEvents();
+    auto* const title = findEntryByText(dialog, "Before");
+    auto* const yearLabel = findLabelByText(dialog, "Year");
+    auto* const save = findButtonByLabel(dialog, "Save");
+    REQUIRE(title != nullptr);
+    REQUIRE(yearLabel != nullptr);
+    REQUIRE(yearLabel->get_parent() != nullptr);
+    auto* const year = findWidget<Gtk::SpinButton>(*yearLabel->get_parent());
+    REQUIRE(year != nullptr);
+    REQUIRE(save != nullptr);
+    title->set_text("Draft title");
+    year->set_value(2027);
+    REQUIRE(save->is_sensitive());
+
+    auto previewContext = boost::asio::io_context{};
+    auto preview = boost::asio::co_spawn(previewContext,
+                                         fixture.commands().previewCreateListAsync(rt::ListDraft{.name = "Preview"}),
+                                         boost::asio::use_future);
+    auto const previewFinished = [&]
+    {
+      previewContext.restart();
+      std::ignore = previewContext.poll();
+      return preview.wait_for(std::chrono::seconds{0}) == std::future_status::ready;
+    };
+    // Retire the preview before fixture teardown even if an assertion fails.
+    auto settlePreview = utility::ScopedRegistration{
+      [&] { AO_INVARIANT(executor.tryDrainUntil(previewFinished), "The preview must release its writer lane"); }};
+    // Admit the real dry run but park its grant continuation to occupy the writer lane without a commit.
+    REQUIRE(executor.tryDrainUntil(
+      [&]
+      {
+        std::ignore = previewContext.poll_one();
+        return fixture.outstandingCommandCount() == 1;
+      }));
+    emitClicked(*save);
+
+    AppDialog* feedback = nullptr;
+    REQUIRE(executor.tryDrainUntil(
+      [&]
+      {
+        feedback = findVisibleChildDialog(dialog);
+        return feedback != nullptr;
+      }));
+    auto const busyMessage = std::string{i18n::requiredText(catalog, i18n::MessageId::LibraryBusyTryAgain)};
+    CHECK(findLabelByText(*feedback, busyMessage) != nullptr);
+    REQUIRE(dialog.get_visible());
+    CHECK(title->get_text() == "Draft title");
+    CHECK(title->is_sensitive());
+    CHECK(title->get_editable());
+    CHECK(year->get_value_as_int() == 2027);
+    CHECK(year->is_sensitive());
+    CHECK(year->get_editable());
+    checkStoredFields(availability.libraryRevision, "Before", 2022);
+    feedback->response(Gtk::ResponseType::CLOSE);
+    drainGtkEvents();
+    REQUIRE(findVisibleChildDialog(dialog) == nullptr);
+    REQUIRE(save->is_sensitive());
+
+    settlePreview.reset();
+    REQUIRE(preview.get());
+    CHECK(library.authoringAvailability() == availability);
+    emitClicked(*save);
+
+    REQUIRE(executor.tryDrainUntil(
+      [&]
+      {
+        drainGtkEvents();
+        return !dialog.get_visible();
+      }));
+    checkStoredFields(availability.libraryRevision + 1, "Draft title", 2027);
+  }
 
   TEST_CASE("TrackPropertiesDialog - renders metadata fields for the selected tracks")
   {
@@ -814,10 +992,12 @@ namespace ao::gtk::test
       REQUIRE(tryPumpGtkEventsUntil(
         [&]
         {
-          errorDialog = findOtherDialogWithText(
-            dialog, "The library changed while this dialog was open. Reload the properties and try again.");
+          errorDialog = findVisibleChildDialog(dialog);
           return errorDialog != nullptr;
         }));
+      CHECK(findLabelByText(
+              *errorDialog, "The library changed while this dialog was open. Reload the properties and try again.") !=
+            nullptr);
       CHECK(dialog.get_visible());
       CHECK(dialog.get_mapped());
       CHECK(titleEntry->get_text() == "Unavailable draft");
@@ -913,9 +1093,10 @@ namespace ao::gtk::test
       REQUIRE(tryPumpGtkEventsUntil(
         [&]
         {
-          prompt = findOtherDialogWithText(*dialog, promptTitle);
+          prompt = findVisibleChildDialog(*dialog);
           return prompt != nullptr;
         }));
+      CHECK(findLabelByText(*prompt, promptTitle) != nullptr);
       return prompt;
     };
 
@@ -936,7 +1117,7 @@ namespace ao::gtk::test
       drainGtkEvents();
       REQUIRE(std::ranges::contains(Gtk::Window::list_toplevels(), dialog));
       CHECK(dialog->get_visible());
-      CHECK(findOtherDialogWithText(*dialog, promptTitle) == nullptr);
+      CHECK(findVisibleChildDialog(*dialog) == nullptr);
       name = findWidgetByClass<Gtk::Entry>(*dialog, "ao-credit-name");
       REQUIRE(name != nullptr);
       CHECK(name->get_text() == "Draft player");

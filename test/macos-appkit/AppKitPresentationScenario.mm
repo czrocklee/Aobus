@@ -176,10 +176,16 @@ namespace
                         NSButton* anchor,
                         std::filesystem::path const& stateRoot)
   {
+    constexpr CGFloat kReducedHeight = 240.0;
+    constexpr CGFloat kGeometryTolerance = 1.0;
+    __block auto optHiddenId = std::optional<ao::rt::NotificationId>{};
     auto* const sessionBorrow = &session;
     auto* const popover = [[AobusActivityPopover alloc] initWithCatalog:session.catalog()
       dismissHandler:^{ sessionBorrow->dismissActivity(); }
-      hideNotificationHandler:^(ao::rt::NotificationId const id) { sessionBorrow->hideActivityNotification(id); }];
+      hideNotificationHandler:^(ao::rt::NotificationId const id) {
+        optHiddenId = id;
+        sessionBorrow->hideActivityNotification(id);
+      }];
     auto& notifications = session.runtime().notifications();
 
     for (std::size_t index = 0; index < kNotificationCount; ++index)
@@ -197,7 +203,8 @@ namespace
     ao::appkit::test::requireWaitUntil([&] { return activityFixtureCount(session) == kNotificationCount + 1; },
                                        "activity projection did not publish the scenario notifications");
 
-    [popover render:session.state().activity maximumHeight:kActivityMaximumHeight];
+    auto const tallState = session.state().activity;
+    [popover render:tallState maximumHeight:kActivityMaximumHeight];
     [popover showRelativeToRect:anchor.bounds ofView:anchor preferredEdge:NSRectEdgeMinY];
     ao::appkit::test::requireWaitUntil(
       [&] { return popover.shown != 0 && popover.contentViewController.view.window != nil; },
@@ -209,12 +216,83 @@ namespace
     AO_INVARIANT([stack isKindOfClass:NSStackView.class] != 0, "activity document must be a stack view");
     AO_INVARIANT(scroll.hasVerticalScroller != 0, "activity history must expose vertical scrolling");
     AO_INVARIANT(
-      popover.contentSize.height <= kActivityMaximumHeight, "activity history must respect the supplied height bound");
+      popover.contentSize.height == kActivityMaximumHeight, "tall activity history must bind the initial cap");
     AO_INVARIANT(
       stack.frame.size.height > scroll.contentSize.height, "the populated history must exceed its bounded viewport");
+
+    auto const& tallItems = tallState.detail.items;
+    auto const initial =
+      std::ranges::find(tallItems, std::string{kInitialUpdate}, &ao::uimodel::ActivityDetailItem::message);
+    AO_INVARIANT(initial != tallItems.end(), "activity projection omitted the keyed notification");
+    auto* const updatedIdentifier = notificationIdentifier(initial->id);
+    auto* const updatedDismissIdentifier = [updatedIdentifier stringByAppendingString:@"-dismiss"];
     auto* const compact = requireControl<NSTextField>(stack, @"activity-compact");
-    AO_INVARIANT(NSContainsRect(scroll.documentVisibleRect, [compact convertRect:compact.bounds toView:stack]),
-                 "activity compact status must be visible when the popover opens");
+    auto* const initialLabel = requireControl<NSTextField>(stack, updatedIdentifier);
+    auto* const initialDismiss = requireControl<NSButton>(stack, updatedDismissIdentifier);
+    auto const near = [](CGFloat actual, CGFloat expected)
+    { return actual >= expected - kGeometryTolerance && actual <= expected + kGeometryTolerance; };
+    auto const requireTop = [&]
+    {
+      auto const visible = scroll.documentVisibleRect;
+      AO_INVARIANT(near(NSMaxY(visible), NSMaxY(stack.bounds)) &&
+                     NSContainsRect(visible, [compact convertRect:compact.bounds toView:stack]),
+                   "the activity viewport must follow the top of the non-flipped document");
+    };
+    auto const renderTall = [&](ao::uimodel::ActivityStatusViewState const& state, CGFloat cap)
+    {
+      [popover render:state maximumHeight:cap];
+      [scroll layoutSubtreeIfNeeded];
+      auto const visible = scroll.documentVisibleRect;
+      AO_INVARIANT(popover.contentSize.height == cap && near(NSHeight(visible), cap),
+                   "activity cap {}: popover height {}, visible height {}",
+                   cap,
+                   popover.contentSize.height,
+                   NSHeight(visible));
+      AO_INVARIANT(popover.shown != 0, "activity geometry changes must keep the popover open");
+      AO_INVARIANT(requireControl<NSTextField>(stack, @"activity-compact") == compact &&
+                     requireControl<NSTextField>(stack, updatedIdentifier) == initialLabel &&
+                     requireControl<NSButton>(stack, updatedDismissIdentifier) == initialDismiss,
+                   "unchanged activity content must retain its compact and notification controls");
+    };
+    auto const scrollY = [&] { return NSMinY(scroll.documentVisibleRect); };
+    auto const scrollIntoHistory = [&](CGFloat y)
+    {
+      auto* const clip = scroll.contentView;
+      [clip scrollToPoint:NSMakePoint(0, y)];
+      [scroll reflectScrolledClipView:clip];
+      AO_INVARIANT(near(scrollY(), y), "must be able to set the intentional activity scroll position");
+    };
+
+    requireTop();
+    auto const fullTopY = scrollY();
+    renderTall(tallState, kReducedHeight);
+    requireTop();
+    auto const reducedTopY = scrollY();
+    renderTall(tallState, kActivityMaximumHeight);
+    requireTop();
+
+    scrollIntoHistory(fullTopY / 2);
+    auto const historyY = scrollY();
+    renderTall(tallState, kReducedHeight);
+    AO_INVARIANT(near(scrollY(), historyY), "shrinking the activity viewport must retain a valid history position");
+    renderTall(tallState, kReducedHeight);
+    AO_INVARIANT(near(scrollY(), historyY), "rendering at the same activity cap must not scroll history");
+    auto timeoutOnly = tallState;
+    timeoutOnly.compact.optAutoDismissTimeout =
+      tallState.compact.optAutoDismissTimeout ? std::nullopt
+                                              : std::optional{ao::uimodel::kActivityStatusDefaultAutoDismissTimeout};
+    renderTall(timeoutOnly, kReducedHeight);
+    AO_INVARIANT(near(scrollY(), historyY), "changing only the compact timeout must not scroll history");
+    renderTall(timeoutOnly, kActivityMaximumHeight);
+    AO_INVARIANT(near(scrollY(), historyY), "growing the activity viewport must retain a valid history position");
+
+    renderTall(timeoutOnly, kReducedHeight);
+    // This history position is below the current top, but beyond the taller viewport's scroll range.
+    scrollIntoHistory((reducedTopY + fullTopY) / 2);
+    AO_INVARIANT(scrollY() > fullTopY + kGeometryTolerance && scrollY() < reducedTopY - kGeometryTolerance,
+                 "the intentional activity position must need clamping when the viewport grows");
+    renderTall(timeoutOnly, kActivityMaximumHeight);
+    requireTop();
 
     notifications.post(ao::rt::NotificationSeverity::Warning, kTopGrowth, ao::rt::NotificationLifetime::history());
     ao::appkit::test::requireWaitUntil([&] { return activityFixtureCount(session) == kNotificationCount + 2; },
@@ -226,15 +304,12 @@ namespace
       "activity growth must keep the compact status visible when the user was at the top");
 
     auto const& items = session.state().activity.detail.items;
-    auto const initial =
-      std::ranges::find(items, std::string{kInitialUpdate}, &ao::uimodel::ActivityDetailItem::message);
     auto const newest =
       std::ranges::find(items, std::string{"Activity scenario row 39"}, &ao::uimodel::ActivityDetailItem::message);
     auto const oldest =
       std::ranges::find(items, std::string{"Activity scenario row 00"}, &ao::uimodel::ActivityDetailItem::message);
-    AO_INVARIANT(initial != items.end() && newest != items.end() && oldest != items.end(),
-                 "activity projection omitted a requested history item");
-    auto const updatedId = initial->id;
+    AO_INVARIANT(
+      newest != items.end() && oldest != items.end(), "activity projection omitted a requested history item");
     auto const oldestId = oldest->id;
     auto* const newestControl = requireControl<NSTextField>(stack, notificationIdentifier(newest->id));
     auto* const oldestControl = requireControl<NSTextField>(stack, notificationIdentifier(oldest->id));
@@ -270,13 +345,16 @@ namespace
       "activity keyed update did not reach the projection");
     [popover render:session.state().activity maximumHeight:kActivityMaximumHeight];
     AO_INVARIANT(popover.shown != 0, "a live activity update must preserve the open popover");
-    auto* const updated = requireControl<NSTextField>(stack, notificationIdentifier(updatedId));
+    auto* const updated = requireControl<NSTextField>(stack, updatedIdentifier);
     AO_INVARIANT([updated.stringValue isEqualToString:@"Activity scenario live update: refreshed"] != 0,
                  "open activity content must render keyed notification updates");
 
     auto* const compactDismiss = requireControl<NSButton>(stack, @"activity-dismiss");
     AO_INVARIANT(compactDismiss.enabled != 0, "compact activity dismissal must be enabled");
     [compactDismiss performClick:nil];
+    AO_INVARIANT(
+      !session.state().activity.compact.dismissible && activityFixtureCount(session) == kNotificationCount + 3,
+      "compact dismissal must clear only the compact status, not the history");
     auto const fixtures = session.state().activity.detail.items;
 
     for (auto const& item : fixtures)
@@ -291,10 +369,35 @@ namespace
         requireControl<NSButton>(stack, [notificationIdentifier(item.id) stringByAppendingString:@"-dismiss"]);
       AO_INVARIANT(dismiss.enabled != 0, "notification dismissal must be enabled");
       [dismiss performClick:nil];
+      AO_INVARIANT(optHiddenId == item.id, "notification dismissal must forward the clicked row's ID");
     }
 
     ao::appkit::test::requireWaitUntil([&] { return activityFixtureCount(session) == 0; },
                                        "notification dismissal controls did not remove the scenario history");
+
+    auto shortState = ao::uimodel::ActivityStatusViewState{};
+    shortState.detail.items.push_back(*initial);
+    [popover render:shortState maximumHeight:kReducedHeight];
+    [scroll layoutSubtreeIfNeeded];
+    auto const shortHeight = popover.contentSize.height;
+    AO_INVARIANT(shortHeight > 0 && shortHeight < kReducedHeight, "short activity content must not fill a taller cap");
+    [popover render:shortState maximumHeight:kActivityMaximumHeight];
+    [scroll layoutSubtreeIfNeeded];
+    AO_INVARIANT(popover.shown != 0 && popover.contentSize.height == shortHeight &&
+                   near(NSHeight(scroll.contentView.bounds), shortHeight),
+                 "raising the cap must not stretch short activity content");
+
+    auto* const staleButton = requireControl<NSButton>(stack, updatedDismissIdentifier);
+    // Keep the rendered text and severity identical, but replace the action's notification ID.
+    shortState.detail.items.front().id = oldestId;
+    [popover render:shortState maximumHeight:kActivityMaximumHeight];
+    optHiddenId.reset();
+    auto const dispatched = [NSApp sendAction:staleButton.action to:staleButton.target from:staleButton];
+    AO_INVARIANT(dispatched != 0 && !optHiddenId, "a queued dismissal for a removed ID must not reach the handler");
+    auto* const replacement =
+      requireControl<NSButton>(stack, [notificationIdentifier(oldestId) stringByAppendingString:@"-dismiss"]);
+    [replacement performClick:nil];
+    AO_INVARIANT(optHiddenId == oldestId, "an otherwise identical row must dismiss its replacement ID");
     [popover close];
     ao::appkit::test::requireWaitUntil([&] { return popover.shown == 0; }, "activity popover did not close");
     AO_INVARIANT(window.attachedSheet == nil, "activity presentation must not attach a sheet");
@@ -981,9 +1084,9 @@ namespace
       },
       "Clicking # must start ascending on the display-number column, not flip the raw Track column");
     ao::appkit::test::settleNativeCallbacks();
-    auto const viewRes = session.runtime().views().findTrackListState(activeViewId);
-    AO_INVARIANT(viewRes);
-    auto const& effectiveSort = viewRes->sortBy;
+    auto const* numberPresentation = session.runtime().views().findTrackListPresentation(activeViewId);
+    AO_INVARIANT(numberPresentation != nullptr);
+    auto const effectiveSort = numberPresentation->effectiveSortBy();
     AO_INVARIANT(effectiveSort.size() >= 2 && effectiveSort[0].field == TrackSortField::DiscNumber &&
                    effectiveSort[0].ascending && effectiveSort[1].field == TrackSortField::TrackNumber &&
                    effectiveSort[1].ascending,
@@ -1269,7 +1372,7 @@ namespace
     auto secondId = kInvalidListId;
     auto deletedId = kInvalidListId;
     auto exactWorkspaceSpec = rt::TrackPresentationSpec{};
-    constexpr auto kCustomId = rt::CustomPresetId{0xa1};
+    constexpr auto kCustomId = rt::CustomPresetId{0xfedcba98765432a1ULL};
     constexpr auto kUnavailableId = rt::CustomPresetId{0xdead};
     auto custom = rt::CustomTrackPresentationPreset{
       .label = "Native custom presentation",
@@ -1352,9 +1455,12 @@ namespace
                      readPreferences(musicRoot, runtime) == pinsBeforeReplay,
                    "Forward must restore the new plain view without changing any pin");
       auto const unknownRes = session.setPresentation(kUnavailableId);
-      AO_INVARIANT(!unknownRes && unknownRes.error().code == Error::Code::NotFound &&
+      auto const afterUnknownRes = runtime.views().findTrackListState(runtime.workspace().snapshot().activeViewId);
+      AO_INVARIANT(!unknownRes && unknownRes.error().code == Error::Code::NotFound && afterUnknownRes &&
+                     afterUnknownRes->id == forwardStateRes->id &&
+                     afterUnknownRes->presentation == forwardStateRes->presentation &&
                      readPreferences(musicRoot, runtime) == pinsBeforeReplay,
-                   "An unavailable custom preset must leave the preference map unchanged");
+                   "An unavailable custom preset must leave the active view and preference map unchanged");
       auto const autoRes = session.setPresentation(std::nullopt);
       AO_INVARIANT(
         autoRes && !readPreferences(musicRoot, runtime).contains(firstId), "Auto must clear rather than pin its spec");

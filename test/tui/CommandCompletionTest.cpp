@@ -6,6 +6,7 @@
 #include "test/MessageCatalogTestSupport.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "tui/CommandCompletionResult.h"
 #include "tui/ShellInteractionModel.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -29,22 +30,22 @@ namespace ao::tui::test
 {
   namespace
   {
-    std::optional<rt::CompletionResult> completeDraft(i18n::MessageCatalog const& catalog,
-                                                      std::string_view draft,
-                                                      CommandCompletionContext const& context,
-                                                      std::size_t limit = kInputCompletionResultLimit)
+    std::optional<CommandCompletionResult> completeDraft(i18n::MessageCatalog const& catalog,
+                                                         std::string_view draft,
+                                                         CommandCompletionContext const& context,
+                                                         std::size_t limit = kInputCompletionResultLimit)
     {
       return completeCommandDraft(catalog, draft, draft.size(), context, limit);
     }
 
-    std::vector<std::string> insertTexts(rt::CompletionResult const& result)
+    std::vector<std::string> insertTexts(CommandCompletionResult const& result)
     {
       auto values = std::vector<std::string>{};
       values.reserve(result.items.size());
 
       for (auto const& item : result.items)
       {
-        values.push_back(item.insertText);
+        values.push_back(item.completion.insertText);
       }
 
       return values;
@@ -59,8 +60,9 @@ namespace ao::tui::test
     CHECK(optResult->replaceBegin == 0);
     CHECK(optResult->replaceEnd == 2);
     CHECK(insertTexts(*optResult) == std::vector<std::string>{"output", "previous", "back"});
-    CHECK(optResult->items[0].displayText == "output device");
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].detail) == ":output");
+    CHECK(optResult->items[0].completion.displayText == "output device");
+    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].completion.detail) ==
+          ":output");
 
     // Completing an already-canonical command from within its name must not
     // duplicate the text after the caret.
@@ -69,7 +71,7 @@ namespace ao::tui::test
     CHECK(optInterior->replaceBegin == 0);
     CHECK(optInterior->replaceEnd == 6);
     REQUIRE_FALSE(optInterior->items.empty());
-    CHECK(optInterior->items.front().insertText == "output");
+    CHECK(optInterior->items.front().completion.insertText == "output");
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "output");
     REQUIRE(shell.tryMoveInputCursor(2));
@@ -88,7 +90,7 @@ namespace ao::tui::test
 
     auto const optCommand = completeDraft(catalog, "sort", context);
     REQUIRE(optCommand);
-    CHECK(optCommand->items.front().insertText == "sort ");
+    CHECK(optCommand->items.front().completion.insertText == "sort ");
 
     auto const optArguments = completeDraft(catalog, "sort ", context);
     REQUIRE(optArguments);
@@ -99,7 +101,7 @@ namespace ao::tui::test
     CHECK(optTitle->replaceBegin == 5);
     CHECK(optTitle->replaceEnd == 8);
     CHECK(insertTexts(*optTitle) == std::vector<std::string>{"title"});
-    CHECK(optTitle->items.front().displayText == "Titel");
+    CHECK(optTitle->items.front().completion.displayText == "Titel");
   }
 
   TEST_CASE("CommandCompletion - completes presentation ids after view commands")
@@ -112,8 +114,9 @@ namespace ao::tui::test
     REQUIRE(optResult);
     CHECK(optResult->replaceBegin == 5);
     CHECK(optResult->replaceEnd == 7);
-    CHECK(optResult->items[0].insertText == "albums");
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].detail) == "Albums");
+    CHECK(optResult->items[0].completion.insertText == "albums");
+    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].completion.detail) ==
+          "Albums");
 
     // The current preset id is one complete token even with the caret inside it.
     auto const optInterior =
@@ -125,7 +128,7 @@ namespace ao::tui::test
     CHECK(optInterior->replaceBegin == 5);
     CHECK(optInterior->replaceEnd == 12);
     REQUIRE_FALSE(optInterior->items.empty());
-    CHECK(optInterior->items.front().insertText == "artists");
+    CHECK(optInterior->items.front().completion.insertText == "artists");
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "view artists");
     REQUIRE(shell.tryMoveInputCursor(7));
@@ -186,18 +189,19 @@ namespace ao::tui::test
     CHECK(optOrder->replaceEnd == 5);
     CHECK(insertTexts(*optOrder) ==
           std::vector<std::string>{"order up", "order down", "order top", "order bottom", "order reset"});
-    CHECK(optOrder->items.front().displayText == "Move Up");
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optOrder->items.front().detail) == ":order up");
+    CHECK(optOrder->items.front().completion.displayText == "Move Up");
+    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optOrder->items.front().completion.detail) ==
+          ":order up");
 
     auto const optUp = completeDraft(ao::test::englishMessageCatalog(), "order up", CommandCompletionContext{});
     REQUIRE(optUp);
     CHECK(insertTexts(*optUp) == std::vector<std::string>{"order up"});
-    CHECK(optUp->items.front().displayText == "Move Up");
+    CHECK(optUp->items.front().completion.displayText == "Move Up");
 
     auto const optReset = completeDraft(ao::test::englishMessageCatalog(), "order re", CommandCompletionContext{});
     REQUIRE(optReset);
     CHECK(insertTexts(*optReset) == std::vector<std::string>{"order reset"});
-    CHECK(optReset->items.front().displayText == "Reset Order");
+    CHECK(optReset->items.front().completion.displayText == "Reset Order");
   }
 
   TEST_CASE("CommandCompletion - offers every List authoring alias with its action label")
@@ -206,7 +210,8 @@ namespace ao::tui::test
 
     REQUIRE(optList);
     CHECK(insertTexts(*optList) == std::vector<std::string>{"list new", "list edit", "list delete"});
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optList->items.front().detail) == ":list new");
+    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optList->items.front().completion.detail) ==
+          ":list new");
 
     auto const optEdit = completeDraft(ao::test::englishMessageCatalog(), "list e", CommandCompletionContext{});
     REQUIRE(optEdit);
@@ -250,15 +255,16 @@ namespace ao::tui::test
     CHECK(optResult->replaceBegin == 7);
     CHECK(optResult->replaceEnd == 10);
     CHECK(insertTexts(*optResult) == std::vector<std::string>{"$artist"});
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].detail) == "field");
+    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].completion.detail) ==
+          "field");
 
     optResult = completeDraft(ao::test::englishMessageCatalog(), "filter $artist = Ai", context);
 
     REQUIRE(optResult);
     CHECK(optResult->replaceBegin == 17);
     CHECK(optResult->replaceEnd == 19);
-    CHECK(optResult->items[0].displayText == "Aimer");
-    CHECK(optResult->items[0].insertText == "\"Aimer\"");
+    CHECK(optResult->items[0].completion.displayText == "Aimer");
+    CHECK(optResult->items[0].completion.insertText == "\"Aimer\"");
   }
 
   TEST_CASE("CommandCompletion - translates an interior filter range into shell offsets")
@@ -283,8 +289,8 @@ namespace ao::tui::test
     CHECK(optCompletion->replaceBegin == 7);
     CHECK(optCompletion->replaceEnd == 10);
     REQUIRE(optCompletion->items.size() == 1);
-    CHECK(optCompletion->items.front().displayText == "$artist");
-    CHECK(optCompletion->items.front().insertText == "$artist");
+    CHECK(optCompletion->items.front().completion.displayText == "$artist");
+    CHECK(optCompletion->items.front().completion.insertText == "$artist");
   }
 
   TEST_CASE("CommandCompletion - action search deduplicates aliases and accepts localized names")
@@ -295,20 +301,20 @@ namespace ao::tui::test
     REQUIRE(optByName->items.size() == 1);
     CHECK(optByName->replaceBegin == 0);
     CHECK(optByName->replaceEnd == std::string{"设置"}.size());
-    CHECK(optByName->items.front().displayText == "设置");
-    CHECK(optByName->items.front().insertText == "settings");
+    CHECK(optByName->items.front().completion.displayText == "设置");
+    CHECK(optByName->items.front().completion.insertText == "settings");
     auto const optByAlias = completeCommandDraft(catalog, "device", 6, {});
     REQUIRE(optByAlias);
     REQUIRE(optByAlias->items.size() == 1);
     CHECK(optByAlias->replaceBegin == 0);
     CHECK(optByAlias->replaceEnd == 6);
-    CHECK(optByAlias->items.front().insertText == "output");
+    CHECK(optByAlias->items.front().completion.insertText == "output");
     auto const optAbbreviated = completeCommandDraft(catalog, "stgs", 4, {});
     REQUIRE(optAbbreviated);
     REQUIRE(optAbbreviated->items.size() == 1);
     CHECK(optAbbreviated->replaceBegin == 0);
     CHECK(optAbbreviated->replaceEnd == 4);
-    CHECK(optAbbreviated->items.front().insertText == "settings");
+    CHECK(optAbbreviated->items.front().completion.insertText == "settings");
   }
 
   TEST_CASE("CommandCompletion - custom presentation uses its id and label")
@@ -321,9 +327,9 @@ namespace ao::tui::test
     CHECK(optResult->replaceBegin == 5);
     CHECK(optResult->replaceEnd == 9);
     REQUIRE(optResult->items.size() == 1);
-    CHECK(optResult->items.front().displayText == "0000000000abcdef");
-    CHECK(optResult->items.front().insertText == "0000000000abcdef");
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items.front().detail) ==
+    CHECK(optResult->items.front().completion.displayText == "0000000000abcdef");
+    CHECK(optResult->items.front().completion.insertText == "0000000000abcdef");
+    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items.front().completion.detail) ==
           "My listening view");
   }
 

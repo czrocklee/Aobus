@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Command.h"
+#include "CommandCompletionResult.h"
 #include "GoToMenu.h"
 #include "HitRegions.h"
 #include "Keymap.h"
@@ -22,7 +23,6 @@
 #include <ao/async/Task.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
-#include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
@@ -62,7 +62,7 @@ namespace ao::tui
   enum class ListEditorMode : std::uint8_t;
 
   using InputCompletionCallback =
-    std::function<std::optional<rt::CompletionResult>(std::string_view draft, std::size_t cursor)>;
+    std::function<std::optional<CommandCompletionResult>(std::string_view draft, std::size_t cursor)>;
 
   struct TrackColumnResizeTarget final
   {

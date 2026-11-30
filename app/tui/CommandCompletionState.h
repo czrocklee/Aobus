@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <ao/rt/completion/CompletionResult.h>
+#include "CommandCompletionResult.h"
 
 #include <cstdint>
 #include <optional>
@@ -14,17 +14,17 @@ namespace ao::tui
   class CommandCompletionState final
   {
   public:
-    std::optional<rt::CompletionResult> const& result() const noexcept { return _optResult; }
+    std::optional<CommandCompletionResult> const& result() const noexcept { return _optResult; }
     std::int32_t selection() const noexcept { return _selection; }
 
-    void set(std::optional<rt::CompletionResult> optResult);
+    void set(std::optional<CommandCompletionResult> optResult);
     bool tryMoveSelection(std::int32_t delta);
     bool tryMoveSelectionByPage(std::int32_t delta);
     bool tryApplyTo(TextFieldModel& draft);
     void clear();
 
   private:
-    std::optional<rt::CompletionResult> _optResult{};
+    std::optional<CommandCompletionResult> _optResult{};
     std::int32_t _selection = 0;
   };
 } // namespace ao::tui

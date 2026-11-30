@@ -131,7 +131,7 @@ namespace ao::gtk::test
     auto inspector = AudioPipelinePanelInspector{widget};
 
     auto view = uimodel::AudioPipelineViewState{};
-    view.quality = rt::QualityState{
+    view.quality = audio::QualityResult{
       .sourceQuality = audio::Quality::BitwisePerfect,
       .pipelineQuality = audio::Quality::BitwisePerfect,
       .overall = audio::Quality::BitwisePerfect,
@@ -406,7 +406,7 @@ namespace ao::gtk::test
     auto inspector = AudioPipelinePanelInspector{widget};
     auto view = uimodel::AudioPipelineViewState{
       .quality =
-        rt::QualityState{
+        audio::QualityResult{
           .sourceQuality = audio::Quality::BitwisePerfect,
           .pipelineQuality = audio::Quality::BitwisePerfect,
           .overall = audio::Quality::BitwisePerfect,
@@ -437,7 +437,7 @@ namespace ao::gtk::test
     auto inspector = AudioPipelinePanelInspector{widget};
     auto view = uimodel::AudioPipelineViewState{
       .quality =
-        rt::QualityState{
+        audio::QualityResult{
           .assessments = {audio::NodeQualityAssessment{.nodeName = "Source"}},
         },
       .deviceName = "Dvořák & Sons <DAC>",

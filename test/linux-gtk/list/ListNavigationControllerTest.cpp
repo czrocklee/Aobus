@@ -180,7 +180,7 @@ namespace ao::gtk::test
       bool rejectSelection = false;
       std::size_t selectionAttemptCount = 0;
       ListId savedPresentationListId = kInvalidListId;
-      std::string savedPresentationId;
+      std::optional<rt::TrackPresetId> optSavedPresentationId;
       /// Seeded per-list preference the production edit path reads through
       /// listPresentationCallback, mirroring MainWindow's ListPresentations
       /// wiring; absence is Auto.
@@ -205,15 +205,15 @@ namespace ao::gtk::test
            return true;
          },
          .onListPresentationSaved =
-           [this](ListId id, std::string presentationId)
+           [this](ListId id, std::optional<rt::TrackPresetId> optPresentationId)
          {
            savedPresentationListId = id;
-           savedPresentationId = std::move(presentationId);
+           optSavedPresentationId = optPresentationId;
          },
-         .listPresentationCallback = [this](ListId id) -> std::optional<std::string>
+         .listPresentationCallback = [this](ListId id) -> std::optional<rt::TrackPresetId>
          {
            auto const it = presentationPreferences.find(id);
-           return it != presentationPreferences.end() ? std::optional{rt::trackPresetKey(it->second)} : std::nullopt;
+           return it != presentationPreferences.end() ? std::optional{it->second} : std::nullopt;
          }},
         themeCoordinator};
       utility::ScopedRegistration widgetRetirement = retireNavigationWidgets(window);
@@ -507,7 +507,7 @@ namespace ao::gtk::test
 
     auto* const dialog = dynamic_cast<SmartListDialog*>(findAppDialogByTitle("New Playlist"));
     REQUIRE(dialog != nullptr);
-    CHECK(dialog->presentationId() == "list-order");
+    CHECK(dialog->presentationId() == rt::TrackPresetId{rt::BuiltinPreset::ListOrder});
     dialog->close();
     drainGtkEvents();
   }
@@ -627,7 +627,6 @@ namespace ao::gtk::test
     auto* const nameEntry = listNameEntry(*dialog);
     REQUIRE(nameEntry != nullptr);
     nameEntry->set_text("Published selection");
-    auto const presentationId = dialog->presentationId();
     state.selectedId = kInvalidListId;
     std::size_t rebuildCount = 0;
     auto changedSubscription = state.runtimeFixture.runtime().library().changes().onChanged(
@@ -643,7 +642,7 @@ namespace ao::gtk::test
     CHECK(rebuildCount == 1);
     CHECK(state.selectedId == listId);
     CHECK(selectedNavigationListId(state.controller) == listId);
-    CHECK(state.savedPresentationId == presentationId);
+    CHECK_FALSE(state.optSavedPresentationId);
   }
 
   TEST_CASE("ListNavigationController - reconciles rejected selections against newer authoritative state")
@@ -787,10 +786,13 @@ namespace ao::gtk::test
       REQUIRE(nameEntry != nullptr);
       nameEntry->set_text("Renamed");
       drainGtkEvents();
-      auto const savedId = dialog.presentationId();
+      auto const optSavedId = dialog.presentationId();
       dialog.response(Gtk::ResponseType::OK);
       REQUIRE(tryPumpGtkEventsUntil([] { return findAppDialogByTitle("Edit List") == nullptr; }));
-      return savedId;
+      auto const optList = findList(state.runtimeFixture.runtime(), listId);
+      REQUIRE(optList);
+      CHECK(optList->name == "Renamed");
+      return optSavedId;
     };
 
     SECTION("a valid custom preference survives a rename")
@@ -803,22 +805,24 @@ namespace ao::gtk::test
 
       auto* const dialog = openEditor();
       REQUIRE(dialog != nullptr);
-      CHECK(saveWithRename(*dialog) == "00000000000000a1");
+      auto const presetId = rt::TrackPresetId{preset.presetId()};
+      CHECK(saveWithRename(*dialog) == presetId);
 
       CHECK(state.savedPresentationListId == listId);
-      CHECK(state.savedPresentationId == "00000000000000a1");
+      CHECK(state.optSavedPresentationId == presetId);
     }
 
-    SECTION("a dangling preference is saved back unchanged")
+    SECTION("an unavailable custom preference is saved back unchanged")
     {
-      state.presentationPreferences[listId] = rt::CustomPresetId{0xdead};
+      auto const unavailableId = rt::TrackPresetId{rt::CustomPresetId{0xfedcba9876543210ULL}};
+      state.presentationPreferences[listId] = unavailableId;
 
       auto* const dialog = openEditor();
       REQUIRE(dialog != nullptr);
-      CHECK(saveWithRename(*dialog) == "000000000000dead");
+      CHECK(saveWithRename(*dialog) == unavailableId);
 
       CHECK(state.savedPresentationListId == listId);
-      CHECK(state.savedPresentationId == "000000000000dead");
+      CHECK(state.optSavedPresentationId == unavailableId);
     }
 
     SECTION("selecting Auto clears a dangling preference")
@@ -829,19 +833,19 @@ namespace ao::gtk::test
       auto const dropDowns = collectAll<Gtk::DropDown>(*dialog);
       REQUIRE(dropDowns.size() == 1);
       dropDowns.front()->set_selected(0U);
-      CHECK(saveWithRename(*dialog).empty());
+      CHECK_FALSE(saveWithRename(*dialog));
       CHECK(state.savedPresentationListId == listId);
-      CHECK(state.savedPresentationId.empty());
+      CHECK_FALSE(state.optSavedPresentationId);
     }
 
-    SECTION("an absent preference saves back Auto as an empty id")
+    SECTION("an absent preference stays Auto")
     {
       auto* const dialog = openEditor();
       REQUIRE(dialog != nullptr);
-      CHECK(saveWithRename(*dialog).empty());
+      CHECK_FALSE(saveWithRename(*dialog));
 
       CHECK(state.savedPresentationListId == listId);
-      CHECK(state.savedPresentationId.empty());
+      CHECK_FALSE(state.optSavedPresentationId);
     }
   }
 
@@ -865,7 +869,7 @@ namespace ao::gtk::test
     auto* const nameEntry = listNameEntry(*dialog);
     REQUIRE(nameEntry != nullptr);
     nameEntry->set_text("High Energy");
-    auto const presentationId = dialog->presentationId();
+    auto const optPresentationId = dialog->presentationId();
     dialog->response(Gtk::ResponseType::OK);
     REQUIRE(tryPumpGtkEventsUntil([] { return findAppDialogByTitle("Edit List") == nullptr; }));
 
@@ -873,7 +877,7 @@ namespace ao::gtk::test
     REQUIRE(optList);
     CHECK(optList->name == "High Energy");
     CHECK(state.savedPresentationListId == listId);
-    CHECK(state.savedPresentationId == presentationId);
+    CHECK(state.optSavedPresentationId == optPresentationId);
 
     state.controller.rebuildTree(state.cache);
     drainGtkEvents();
@@ -920,10 +924,10 @@ namespace ao::gtk::test
     auto const firstError = errorLabel->get_text();
     auto const dropDowns = collectAll<Gtk::DropDown>(*dialog);
     REQUIRE(dropDowns.size() == 1);
-    REQUIRE(dialog->presentationId().empty());
+    REQUIRE_FALSE(dialog->presentationId());
     dropDowns.front()->set_selected(1U);
-    auto const chosenPreset = dialog->presentationId();
-    REQUIRE_FALSE(chosenPreset.empty());
+    auto const optChosenPreset = dialog->presentationId();
+    REQUIRE(optChosenPreset);
     CHECK(errorLabel->get_visible());
     CHECK(errorLabel->get_text() == firstError);
     REQUIRE(saveButton->get_sensitive());
@@ -935,9 +939,9 @@ namespace ao::gtk::test
     CHECK(dialog->get_visible());
     CHECK(dialog->draft().name == "Draft to Preserve");
     CHECK_FALSE(findList(state.runtimeFixture.runtime(), listId));
-    CHECK(dialog->presentationId() == chosenPreset);
+    CHECK(dialog->presentationId() == optChosenPreset);
     CHECK(state.savedPresentationListId == kInvalidListId);
-    CHECK(state.savedPresentationId.empty());
+    CHECK_FALSE(state.optSavedPresentationId);
     dialog->close();
     drainGtkEvents();
   }

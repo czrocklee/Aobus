@@ -4,9 +4,14 @@
 #include "MprisTestSupport.h"
 
 #include "test/runtime/ExecutorTestSupport.h"
+#include <ao/async/Subscription.h>
+#include <ao/rt/playback/PlaybackEvents.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
+#include <ao/systemmedia/linux/MprisBridge.h>
 #include <ao/utility/Raii.h>
 #include <ao/utility/ScopedRegistration.h>
 
+#include <catch2/catch_test_macros.hpp>
 #include <gio/gio.h>
 #include <signal.h> // NOLINT(modernize-deprecated-headers) -- POSIX SIGSTOP/SIGCONT require this header.
 
@@ -111,6 +116,32 @@ namespace ao::systemmedia::test
       ::g_variant_unref(value);
     }
   } // namespace detail
+
+  MprisBridge::PlaybackSource FakePlaybackSource::source()
+  {
+    return {
+      .snapshot = [this] -> rt::PlaybackSnapshot const& { return _snapshot; },
+      .onSnapshot =
+        [this](rt::PlaybackSnapshotObserver observer)
+      {
+        _observer = std::move(observer);
+        return async::Subscription{[this] { _observer = nullptr; }};
+      },
+      .elapsed = [this] { return _snapshot.transport.elapsed; },
+    };
+  }
+
+  void FakePlaybackSource::setSnapshot(rt::PlaybackSnapshot snapshot)
+  {
+    _snapshot = std::move(snapshot);
+  }
+
+  void FakePlaybackSource::publish(rt::PlaybackSnapshot snapshot)
+  {
+    setSnapshot(std::move(snapshot));
+    REQUIRE(_observer);
+    _observer(_snapshot);
+  }
 
   PrivateBus::PrivateBus(std::chrono::milliseconds const startupTimeout)
     : PrivateBus{std::string{}, startupTimeout}

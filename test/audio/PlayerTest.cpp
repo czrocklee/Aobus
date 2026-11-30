@@ -500,8 +500,8 @@ namespace ao::audio::test
       REQUIRE(executor.tryDrainUntil([&] { return !qualityEvents.empty(); }));
 
       auto const snap = player.status();
-      CHECK(snap.quality == Quality::BitwisePerfect);
-      CHECK(snap.qualityFullyVerified == false);
+      CHECK(snap.quality.overall == Quality::BitwisePerfect);
+      CHECK(snap.quality.fullyVerified == false);
       CHECK(snap.isReady == false);
       REQUIRE(qualityEvents.size() == 1);
       CHECK(qualityEvents[0].first.overall == Quality::BitwisePerfect);
@@ -528,7 +528,7 @@ namespace ao::audio::test
       auto const snap = player.status();
       // Should still work, but no connection from engine to system
       CHECK(snap.flow.nodes.size() == 4); // Source, Decoder, Engine, Sink
-      CHECK(snap.qualityFullyVerified == false);
+      CHECK(snap.quality.fullyVerified == false);
 
       // The source node is labelled with the detected codec.
       auto const sourceIt = std::ranges::find(snap.flow.nodes, std::string_view{"ao-source"}, &flow::Node::id);
@@ -563,12 +563,12 @@ namespace ao::audio::test
       auto const streamIt = std::ranges::find(snap.flow.nodes, std::string_view{"sys-stream"}, &flow::Node::id);
       REQUIRE(streamIt != snap.flow.nodes.end());
       CHECK_FALSE(streamIt->optFormat);
-      CHECK(snap.quality == Quality::BitwisePerfect);
-      CHECK(snap.qualityFullyVerified == false);
+      CHECK(snap.quality.overall == Quality::BitwisePerfect);
+      CHECK(snap.quality.fullyVerified == false);
 
       auto const assessmentIt =
-        std::ranges::find(snap.qualityAssessments, std::string_view{"sys-stream"}, &NodeQualityAssessment::nodeId);
-      REQUIRE(assessmentIt != snap.qualityAssessments.end());
+        std::ranges::find(snap.quality.assessments, std::string_view{"sys-stream"}, &NodeQualityAssessment::nodeId);
+      REQUIRE(assessmentIt != snap.quality.assessments.end());
       CHECK_FALSE(assessmentIt->optFormat);
     }
 
@@ -1351,7 +1351,7 @@ namespace ao::audio::test
 
     snap = player.status();
     CHECK(std::ranges::find(snap.flow.nodes, std::string_view{"sys-sink"}, &flow::Node::id) != snap.flow.nodes.end());
-    CHECK(snap.quality == Quality::BitwisePerfect);
+    CHECK(snap.quality.overall == Quality::BitwisePerfect);
     REQUIRE(qualityEvents.size() == 1);
     CHECK(qualityEvents[0].first.overall == Quality::BitwisePerfect);
     CHECK(qualityEvents[0].first.sourceQuality == Quality::BitwisePerfect);

@@ -5,12 +5,16 @@
 
 #include <ao/async/Subscription.h>
 #include <ao/audio/Transport.h>
-#include <ao/rt/PlaybackState.h>
 
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <numbers>
+
+namespace ao::audio
+{
+  struct QualityResult;
+}
 
 namespace ao::rt
 {
@@ -122,7 +126,7 @@ namespace ao::uimodel
     bool operator==(AobusSoulViewState const&) const = default;
   };
 
-  SoulAura resolveSoulAura(audio::Transport transport, bool ready, rt::QualityState const& signal) noexcept;
+  SoulAura resolveSoulAura(audio::Transport transport, bool ready, audio::QualityResult const& signal) noexcept;
   AobusSoulRgb aobusSoulAuraRgb(SoulAura aura) noexcept;
   AobusSoulRgb aobusSoulMixRgb(AobusSoulRgb from, AobusSoulRgb to, double fraction) noexcept;
   AobusSoulRgb aobusSoulScaleRgb(AobusSoulRgb color, double factor) noexcept;

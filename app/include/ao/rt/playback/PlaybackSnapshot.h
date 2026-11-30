@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/CoreIds.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/PlaybackState.h>
@@ -58,7 +59,7 @@ namespace ao::rt
     NowPlayingInfo nowPlaying{};
     VolumeState volume{};
     OutputState output{};
-    QualityState quality{};
+    audio::QualityResult quality{};
 
     bool hasSeekableSubject() const noexcept
     {

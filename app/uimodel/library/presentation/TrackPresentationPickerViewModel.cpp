@@ -16,17 +16,15 @@
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace ao::uimodel
 {
   TrackPresentationEligibility trackPresentationEligibility(i18n::MessageCatalog const& textCatalog,
                                                             ListId const listId,
-                                                            std::string_view const presentationId)
+                                                            rt::TrackPresetId const& presentationId)
   {
-    if (auto const optId = rt::parseTrackPresetId(presentationId);
-        optId && !isTrackPresentationEligibleForList(listId, *optId))
+    if (!isTrackPresentationEligibleForList(listId, presentationId))
     {
       return {
         .enabled = false,
@@ -109,12 +107,12 @@ namespace ao::uimodel
 
     for (auto& item : result.menuItems)
     {
-      if (item.type != TrackPresentationMenuItemType::Preset)
+      if (!item.optId)
       {
         continue;
       }
 
-      auto eligibility = trackPresentationEligibility(_textCatalog, foundStateRes->listId, item.id);
+      auto eligibility = trackPresentationEligibility(_textCatalog, foundStateRes->listId, *item.optId);
       item.enabled = eligibility.enabled;
       item.disabledReason = std::move(eligibility.disabledReason);
     }
@@ -131,7 +129,7 @@ namespace ao::uimodel
   }
 
   std::optional<TrackPresentationSelection> TrackPresentationPickerViewModel::selectPresentation(
-    std::string_view presentationId)
+    rt::TrackPresetId const& presentationId)
   {
     auto const activeViewId = _workspace.snapshot().activeViewId;
 
@@ -147,15 +145,13 @@ namespace ao::uimodel
       return {};
     }
 
-    auto const optId = rt::parseTrackPresetId(presentationId);
-
-    if (!optId || !isTrackPresentationEligibleForList(foundStateRes->listId, *optId))
+    if (!isTrackPresentationEligibleForList(foundStateRes->listId, presentationId))
     {
       return {};
     }
 
     // Even reselecting the current preset reapplies its base sort.
-    auto optSpec = _catalog.specForId(*optId);
+    auto optSpec = _catalog.specForId(presentationId);
 
     if (!optSpec)
     {

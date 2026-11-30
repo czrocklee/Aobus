@@ -25,10 +25,10 @@ namespace ao::tui::test
       ao::test::englishMessageCatalog(), rt::kAllTracksListId, rt::builtinTrackPresentationPresets(), custom);
 
     REQUIRE(items.size() > custom.size());
-    CHECK(items[0].id == "library");
+    CHECK(items[0].id == rt::TrackPresetId{rt::BuiltinPreset::Library});
     CHECK(items[0].label == "Library");
     CHECK(items[0].detail == "All tracks in album-artist and album order.");
-    CHECK(items.back().id == "0000000000000001");
+    CHECK(items.back().id == rt::TrackPresetId{rt::CustomPresetId{1}});
     CHECK(items.back().label == "Dense Albums");
     CHECK(items.back().detail == "custom from albums");
   }
@@ -64,14 +64,14 @@ namespace ao::tui::test
       makeTrackPresentationNavigation(ao::test::englishMessageCatalog(), rt::kAllTracksListId, builtin, custom);
 
     REQUIRE(items.size() == 4);
-    CHECK(items[0].id == "songs");
+    CHECK(items[0].id == rt::TrackPresetId{rt::BuiltinPreset::Songs});
     CHECK(items[0].label == "Songs");
-    CHECK(items[1].id == "albums");
+    CHECK(items[1].id == rt::TrackPresetId{rt::BuiltinPreset::Albums});
     CHECK(items[1].label == "Albums");
-    CHECK(items[2].id == "0000000000000002");
+    CHECK(items[2].id == rt::TrackPresetId{rt::CustomPresetId{2}});
     CHECK(items[2].label == "Dense Albums");
     CHECK(items[2].detail == "custom from albums");
-    CHECK(items[3].id == "0000000000000001");
+    CHECK(items[3].id == rt::TrackPresetId{rt::CustomPresetId{1}});
     CHECK(items[3].label == "Simple");
     CHECK(items[3].detail == "custom");
   }
@@ -86,7 +86,7 @@ namespace ao::tui::test
     auto const items = makeTrackPresentationNavigation(textCatalog, rt::kAllTracksListId, {}, custom);
 
     REQUIRE(items.size() == 1);
-    CHECK(items.front().id == "0000000000000001");
+    CHECK(items.front().id == rt::TrackPresetId{rt::CustomPresetId{1}});
     CHECK(items.front().label == "Dicht");
     CHECK(items.front().detail == "benutzerdefiniert aus albums");
     CHECK(trackPresentationDisplayLabel(textCatalog, rt::CustomPresetId{1}, items) == "Dicht");

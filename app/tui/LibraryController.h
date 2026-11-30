@@ -123,7 +123,7 @@ namespace ao::tui
     Result<> navigateHistory(bool forward);
     Result<> navigateToArtist(std::string_view artist);
     Result<> revealAlbum(TrackId trackId);
-    PresentationSelectionResult setPresentation(rt::TrackPresetId const& id);
+    PresentationSelectionResult setPresentation(rt::TrackPresetId id);
     PresentationSelectionResult setPresentationKey(std::string_view key);
     PresentationSelectionResult selectSelectedPresentation();
     std::vector<rt::TrackField> sortableTrackColumns() const;

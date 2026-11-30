@@ -343,7 +343,6 @@ cc_library(
     implementation_deps = [
         ":error_boundary",
         ":generated",
-        "//app/i18n",
         "//app/runtime",
         "//app/uimodel",
         "//app/windows:windows_platform",
@@ -351,6 +350,7 @@ cc_library(
     includes = ["."],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//test:__pkg__"],
 )
 
 # HWND operations use the SDK projection in the implementation only. The

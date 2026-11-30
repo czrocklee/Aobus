@@ -18,6 +18,7 @@
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/ListNode.h>
 #include <ao/rt/Log.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
@@ -411,7 +412,7 @@ namespace ao::gtk
 
   void ListNavigationController::submitListDraftFromDialog(SmartListDialog& dialog,
                                                            rt::ListDraft draft,
-                                                           std::string presentationId)
+                                                           std::optional<rt::TrackPresetId> optPresentationId)
   {
     if (!dialog.tryBeginSubmission())
     {
@@ -436,7 +437,7 @@ namespace ao::gtk
                 *this,
                 "save list",
                 uimodel::saveListAsync(_editing, std::move(draft)),
-                [presentationId = std::move(presentationId), presentResult = std::move(presentResult)](
+                [optPresentationId, presentResult = std::move(presentResult)](
                   ListNavigationController* owner, Result<ListId> submittedRes) mutable
                 {
                   if (submittedRes)
@@ -445,7 +446,7 @@ namespace ao::gtk
 
                     if (owner->_callbacks.onListPresentationSaved)
                     {
-                      owner->_callbacks.onListPresentationSaved(*submittedRes, std::move(presentationId));
+                      owner->_callbacks.onListPresentationSaved(*submittedRes, optPresentationId);
                     }
 
                     owner->reconcilePendingSelection();

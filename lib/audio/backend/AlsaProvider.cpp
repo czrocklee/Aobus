@@ -180,7 +180,10 @@ namespace ao::audio::backend
         // libudev owns the fd. Asio only waits for readiness; it must neither read nor close it.
         auto const releaseFd = utility::ScopedRegistration{[&events] { std::ignore = events.release(); }};
 
-        if (auto ec = boost::system::error_code{}; events.assign(fd, ec))
+        auto ec = boost::system::error_code{};
+        std::ignore = events.assign(fd, ec);
+
+        if (ec)
         {
           return;
         }

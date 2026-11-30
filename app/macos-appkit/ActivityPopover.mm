@@ -28,13 +28,6 @@ namespace
   using ao::appkit::viewController;
   using ao::i18n::MessageId;
 
-  bool hasSameCompactStructure(ao::uimodel::ActivityCompactState const& lhs,
-                               ao::uimodel::ActivityCompactState const& rhs)
-  {
-    return lhs.kind == rhs.kind && lhs.dismissible == rhs.dismissible && lhs.hasDetails == rhs.hasDetails &&
-           lhs.optAutoDismissTimeout == rhs.optAutoDismissTimeout;
-  }
-
   bool hasSameItems(std::vector<ao::uimodel::ActivityDetailItem> const& lhs,
                     std::vector<ao::uimodel::ActivityDetailItem> const& rhs)
   {
@@ -108,6 +101,8 @@ namespace
 
 - (void)render:(ao::uimodel::ActivityStatusViewState const&)state maximumHeight:(CGFloat)maximumHeight
 {
+  auto const cappedHeight = [maximumHeight](CGFloat contentHeight)
+  { return std::min(contentHeight, std::max(kActivityMinimumHeight, maximumHeight)); };
   auto layout = [&]
   {
     auto const previousOrigin = _scroll.contentView.bounds.origin;
@@ -118,7 +113,7 @@ namespace
       _hasRenderedState != NO && std::abs(previousOrigin.y - previousMaximumScroll) <= kScrollAnchorTolerance;
     auto const width = kActivityTextWidth + (2 * kContentInset);
     auto const contentHeight = std::max(kActivityMinimumHeight, _stack.fittingSize.height);
-    auto const viewportHeight = std::min(contentHeight, std::max(kActivityMinimumHeight, maximumHeight));
+    auto const viewportHeight = cappedHeight(contentHeight);
     _stack.frame = NSMakeRect(0, 0, width, contentHeight);
     self.contentSize = NSMakeSize(width, viewportHeight);
     [_stack layoutSubtreeIfNeeded];
@@ -131,14 +126,18 @@ namespace
     [_scroll reflectScrolledClipView:_scroll.contentView];
   };
 
-  if (_hasRenderedState != NO && hasSameCompactStructure(_renderedState.compact, state.compact) &&
+  if (_hasRenderedState != NO && _renderedState.compact.dismissible == state.compact.dismissible &&
       hasSameItems(_renderedState.detail.items, state.detail.items) &&
       _renderedState.detail.optLibraryTask.has_value() == state.detail.optLibraryTask.has_value())
   {
     if (_renderedState.compact.text == state.compact.text &&
-        _renderedState.compact.optProgressFraction == state.compact.optProgressFraction &&
         hasSameTask(_renderedState.detail.optLibraryTask, state.detail.optLibraryTask))
     {
+      if (self.contentSize.height != cappedHeight(_stack.frame.size.height))
+      {
+        layout();
+      }
+
       return;
     }
 

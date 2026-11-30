@@ -7,6 +7,7 @@
 #include "test/tui/RenderTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
@@ -157,7 +158,7 @@ namespace ao::tui::test
       .duration = std::chrono::seconds{125},
       .nowPlaying = rt::NowPlayingInfo{.trackId = TrackId{42}, .title = "Signal Path", .artist = "Artist"},
       .volume = rt::VolumeState{.level = 0.42F},
-      .quality = rt::QualityState{.overall = audio::Quality::LosslessFloat},
+      .quality = audio::QualityResult{.overall = audio::Quality::LosslessFloat},
     };
 
     auto const text = renderText(

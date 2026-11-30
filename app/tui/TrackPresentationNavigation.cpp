@@ -32,10 +32,9 @@ namespace ao::tui
     for (auto const& preset : builtinPresets)
     {
       auto const id = preset.presetId();
-      auto const key = std::string{rt::builtinPresetKey(id)};
       auto const text = uimodel::builtinTrackPresentation(textCatalog, id);
       items.push_back(TrackPresentationNavEntry{
-        .id = key,
+        .id = id,
         .label = std::string{text.label},
         .detail = std::string{text.description},
       });
@@ -43,10 +42,10 @@ namespace ao::tui
 
     for (auto const& preset : customPresets)
     {
-      auto const key = rt::trackPresetKey(preset.presetId());
+      auto const id = preset.presetId();
       items.push_back(TrackPresentationNavEntry{
-        .id = key,
-        .label = preset.label.empty() ? key : preset.label,
+        .id = id,
+        .label = preset.label.empty() ? rt::trackPresetKey(id) : preset.label,
         .detail = preset.optBasePresetId
                     ? i18n::requiredFormat(textCatalog,
                                            MessageId::TuiPresentationCustomFrom,
@@ -73,9 +72,7 @@ namespace ao::tui
                                             rt::TrackPresetId const& presetId,
                                             std::span<TrackPresentationNavEntry const> const entries)
   {
-    auto key = rt::trackPresetKey(presetId);
-
-    if (auto const it = std::ranges::find(entries, key, &TrackPresentationNavEntry::id); it != entries.end())
+    if (auto const it = std::ranges::find(entries, presetId, &TrackPresentationNavEntry::id); it != entries.end())
     {
       return it->label;
     }
@@ -85,6 +82,6 @@ namespace ao::tui
       return std::string{uimodel::builtinTrackPresentation(textCatalog, *builtin).label};
     }
 
-    return key;
+    return rt::trackPresetKey(presetId);
   }
 } // namespace ao::tui

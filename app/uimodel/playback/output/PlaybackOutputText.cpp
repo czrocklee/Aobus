@@ -4,6 +4,8 @@
 #include <ao/uimodel/playback/output/PlaybackOutputText.h>
 
 #include <ao/audio/BackendIds.h>
+#include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackState.h>
@@ -102,15 +104,16 @@ namespace ao::uimodel
       return std::nullopt;
     }
 
-    auto const backend =
-      std::ranges::find(output.availableBackends, selection.backendId, &rt::OutputBackendSnapshot::id);
+    auto const backend = std::ranges::find_if(output.availableBackends,
+                                              [&selection](audio::OutputCatalogEntry const& entry)
+                                              { return entry.descriptor.id == selection.backendId; });
 
     if (backend == output.availableBackends.end())
     {
       return std::nullopt;
     }
 
-    auto const device = std::ranges::find(backend->devices, selection.deviceId, &rt::OutputDeviceSnapshot::id);
+    auto const device = std::ranges::find(backend->devices, selection.deviceId, &audio::Device::id);
 
     if (device == backend->devices.end())
     {

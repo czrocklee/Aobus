@@ -15,13 +15,16 @@
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
+#include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/RenderTarget.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
+#include <ao/audio/Transport.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/query/Parser.h>
@@ -29,6 +32,7 @@
 #include <ao/rt/PlaybackMode.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/playback/output/PlaybackOutputText.h>
 #include <ao/uimodel/playback/quality/AudioQualityFormatter.h>
 #include <ao/utility/ScopedRegistration.h>
@@ -37,9 +41,11 @@
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace ao::uimodel::test
 {
@@ -179,6 +185,21 @@ namespace ao::uimodel::test
       });
       fixture.playbackBootstrap.addProvider(std::make_unique<ControlledAudioProvider>(statePtr));
       return statePtr;
+    }
+
+    audio::flow::Graph controlledRouteGraph(audio::PcmFormat const& format)
+    {
+      return {
+        .nodes = {{.id = "controlled-stream",
+                   .type = audio::flow::NodeType::Stream,
+                   .name = "Controlled Stream",
+                   .optFormat = format},
+                  {.id = "controlled-sink",
+                   .type = audio::flow::NodeType::Sink,
+                   .name = "Controlled DAC",
+                   .optFormat = format}},
+        .connections = {{.sourceId = "controlled-stream", .destinationId = "controlled-sink"}},
+      };
     }
   } // namespace
 
@@ -488,24 +509,7 @@ namespace ao::uimodel::test
       auto const resampledFormat =
         audio::PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = audio::SampleEncoding::Signed16Le};
 
-      audioStatePtr->publishGraph(audio::flow::Graph{
-        .nodes =
-          {
-            audio::flow::Node{.id = "controlled-stream",
-                              .type = audio::flow::NodeType::Stream,
-                              .name = "Controlled Stream",
-                              .optFormat = resampledFormat},
-            audio::flow::Node{.id = "controlled-sink",
-                              .type = audio::flow::NodeType::Sink,
-                              .name = "Controlled DAC",
-                              .optFormat = resampledFormat},
-          },
-        .connections =
-          {
-            audio::flow::Connection{
-              .sourceId = "controlled-stream", .destinationId = "controlled-sink", .isActive = true},
-          },
-      });
+      audioStatePtr->publishGraph(controlledRouteGraph(resampledFormat));
       REQUIRE(fixture.executor.tryDrainUntil(
         [&playback]
         { return playback.snapshot().transport.quality.pipelineQuality == audio::Quality::LinearIntervention; }));
@@ -530,6 +534,90 @@ namespace ao::uimodel::test
       auto const presentation = formatter.presentation(after.quality);
       REQUIRE_FALSE(presentation.channelNote.empty());
       CHECK(log.last().audioPipeline.plainTextFallback.ends_with("\n" + presentation.channelNote));
+    }
+
+    SECTION("same-verdict graph updates while paused")
+    {
+      fixture.commands().pause();
+      REQUIRE(fixture.executor.tryDrainUntil(
+        [&playback] { return playback.snapshot().transport.transport == audio::Transport::Paused; }));
+
+      auto graph = controlledRouteGraph(audio::PcmFormat{
+        .sampleRate = 44100, .channels = 2, .encoding = audio::SampleEncoding::Signed16Le, .speakerMask = 0x3});
+
+      for (auto& node : graph.nodes)
+      {
+        node.channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x3};
+      }
+
+      graph.nodes.back().softwareVolumeNotUnity = true;
+      graph.nodes.back().minSoftwareGain = 0.5F;
+      graph.nodes.back().maxSoftwareGain = 0.5F;
+      audioStatePtr->publishGraph(graph);
+      REQUIRE(fixture.executor.tryDrainUntil(
+        [&playback]
+        { return playback.snapshot().transport.quality.channelConfidence == audio::ChannelConfidence::Verified; }));
+      fixture.executor.drain();
+
+      auto const before = playback.snapshot();
+      REQUIRE(before.transport.quality.overall == audio::Quality::LinearIntervention);
+      REQUIRE_FALSE(before.transport.quality.assessments.empty());
+      auto const& sink = before.transport.quality.assessments.back();
+      REQUIRE(sink.nodeId == "controlled-sink");
+      REQUIRE(sink.findings.size() == 1);
+      REQUIRE(sink.findings.front().kind == audio::QualityFindingKind::SoftwareVolumeModification);
+      REQUIRE(sink.findings.front().gain == 0.5F);
+      CHECK(log.last().qualityCategory == AudioQualityCategory::Diagnostic);
+
+      auto expected = before;
+      auto expectedFallback = log.last().audioPipeline.plainTextFallback;
+      bool expectPublication = true;
+
+      SECTION("withdrawing sink mapping evidence adds the channel note")
+      {
+        graph.nodes.back().channelDelivery.isMapped = false;
+        expected.transport.quality.channelConfidence = audio::ChannelConfidence::Unverified;
+        expectedFallback += "\nChannel delivery not proved";
+      }
+
+      SECTION("changing gain updates the existing finding")
+      {
+        graph.nodes.back().minSoftwareGain = 0.25F;
+        graph.nodes.back().maxSoftwareGain = 0.25F;
+        expected.transport.quality.assessments.back().findings.front().gain = 0.25F;
+      }
+
+      SECTION("adding a disconnected sink delivers quality without publishing or rendering")
+      {
+        graph.nodes.push_back({.id = "disconnected-sink", .type = audio::flow::NodeType::Sink});
+        expectPublication = false;
+      }
+
+      auto optQualityEvent = std::optional<PlaybackTransport::QualityChanged>{};
+      auto const qualitySub =
+        playbackTransport.onQualityChanged([&optQualityEvent](auto const& event) { optQualityEvent = event; });
+      auto updates = std::vector<PlaybackSnapshot>{};
+      auto const snapshotSub =
+        playback.events().onSnapshot([&updates](auto const& snapshot) { updates.push_back(snapshot); });
+      log.clear();
+
+      audioStatePtr->publishGraph(graph);
+      REQUIRE(fixture.executor.tryDrainUntil([&optQualityEvent] { return optQualityEvent.has_value(); }));
+      fixture.executor.drain();
+
+      CHECK(optQualityEvent->quality == expected.transport.quality);
+      CHECK(optQualityEvent->ready == expected.transport.ready);
+      CHECK(playback.snapshot() == expected);
+      REQUIRE(updates.size() == (expectPublication ? 1U : 0U));
+      REQUIRE(log.states.size() == (expectPublication ? 1U : 0U));
+
+      if (expectPublication)
+      {
+        CHECK(updates.front() == expected);
+        CHECK(log.last().audioPipeline.quality == expected.transport.quality);
+        CHECK(log.last().qualityCategory == AudioQualityCategory::Diagnostic);
+        CHECK(log.last().audioPipeline.plainTextFallback == expectedFallback);
+      }
     }
   }
 

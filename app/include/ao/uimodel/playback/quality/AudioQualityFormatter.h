@@ -8,7 +8,6 @@
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/PlaybackState.h>
 
 #include <cstdint>
 #include <string>
@@ -50,7 +49,7 @@ namespace ao::uimodel
     std::string formatLabel(audio::NodeFormat const& format) const;
     std::string findingLabel(audio::QualityFinding const& finding) const;
     std::string qualityConclusion(audio::Quality quality) const;
-    AudioQualityPresentation presentation(rt::QualityState const& state) const;
+    AudioQualityPresentation presentation(audio::QualityResult const& state) const;
 
   private:
     i18n::MessageCatalog _catalog;

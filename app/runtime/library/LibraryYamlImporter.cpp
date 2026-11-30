@@ -3,7 +3,6 @@
 
 #include "runtime/library/LibraryYamlImporter.h"
 
-#include "LibraryYamlImportOperation.h"
 #include "MediaTrack.h"
 #include "TrackBuilderSnapshot.h"
 #include <ao/AudioCodecText.h>
@@ -1518,7 +1517,7 @@ namespace ao::rt
     }
   } // namespace
 
-  struct LibraryYamlImportOperation::PreparedImport::Impl final
+  struct LibraryYamlImporter::PreparedImport::Impl final
   {
     Impl(std::filesystem::path sourcePathValue, ImportMode modeValue, bool buildChangeSetValue)
       : sourcePath{std::move(sourcePathValue)}
@@ -1557,12 +1556,12 @@ namespace ao::rt
     {
     }
 
-    Result<ImportReport> applyPreparedImport(LibraryYamlImportOperation::PreparedImport::Impl const& prepared,
+    Result<ImportReport> applyPreparedImport(PreparedImport::Impl const& prepared,
                                              library::LibraryWrite& transaction) const;
-    Result<> applyPreparedRecords(LibraryYamlImportOperation::PreparedImport::Impl const& prepared,
+    Result<> applyPreparedRecords(PreparedImport::Impl const& prepared,
                                   library::LibraryWrite& transaction,
                                   ImportReport& report) const;
-    LibraryChangeSet buildPreparedChangeSet(LibraryYamlImportOperation::PreparedImport::Impl const& prepared,
+    LibraryChangeSet buildPreparedChangeSet(PreparedImport::Impl const& prepared,
                                             library::LibraryWrite const& transaction) const;
     Result<std::vector<PreparedTrack>> prepareTracks(ValidatedImport const& validated,
                                                      ImportMode mode,
@@ -1646,25 +1645,19 @@ namespace ao::rt
   LibraryYamlImporter::LibraryYamlImporter(LibraryYamlImporter&&) noexcept = default;
   LibraryYamlImporter& LibraryYamlImporter::operator=(LibraryYamlImporter&&) noexcept = default;
 
-  LibraryYamlImportOperation::PreparedImport::PreparedImport(std::unique_ptr<Impl> implPtr)
+  LibraryYamlImporter::PreparedImport::PreparedImport(std::unique_ptr<Impl> implPtr)
     : _implPtr{std::move(implPtr)}
   {
   }
 
-  LibraryYamlImportOperation::PreparedImport::~PreparedImport() = default;
-  LibraryYamlImportOperation::PreparedImport::PreparedImport(PreparedImport&&) noexcept = default;
-  LibraryYamlImportOperation::PreparedImport& LibraryYamlImportOperation::PreparedImport::operator=(
-    PreparedImport&&) noexcept = default;
-
-  LibraryYamlImportOperation::LibraryYamlImportOperation(LibraryYamlImporter& importer) noexcept
-    : _importer{importer}
-  {
-  }
+  LibraryYamlImporter::PreparedImport::~PreparedImport() = default;
+  LibraryYamlImporter::PreparedImport::PreparedImport(PreparedImport&&) noexcept = default;
+  LibraryYamlImporter::PreparedImport& LibraryYamlImporter::PreparedImport::operator=(PreparedImport&&) noexcept =
+    default;
 
   Result<ImportReport> LibraryYamlImporter::importFromYamlOffline(std::filesystem::path const& path, ImportMode mode)
   {
-    auto operation = LibraryYamlImportOperation{*this};
-    auto preparedRes = operation.prepare(path, mode, false);
+    auto preparedRes = prepare(path, mode, false);
 
     if (!preparedRes)
     {
@@ -1679,8 +1672,8 @@ namespace ao::rt
     }
 
     auto transaction = writableRes->writeTransaction();
-    auto reportRes = transaction.apply([&operation, &preparedRes](library::LibraryWrite& activeTransaction)
-                                       { return operation.apply(*preparedRes, activeTransaction); });
+    auto reportRes = transaction.apply([this, &preparedRes](library::LibraryWrite& activeTransaction)
+                                       { return apply(*preparedRes, activeTransaction); });
 
     if (!reportRes)
     {
@@ -1698,8 +1691,7 @@ namespace ao::rt
   Result<ImportReport> LibraryYamlImporter::previewImportFromYamlOffline(std::filesystem::path const& path,
                                                                          ImportMode mode)
   {
-    auto operation = LibraryYamlImportOperation{*this};
-    auto preparedRes = operation.prepare(path, mode, false);
+    auto preparedRes = prepare(path, mode, false);
 
     if (!preparedRes)
     {
@@ -1714,12 +1706,13 @@ namespace ao::rt
     }
 
     auto transaction = writableRes->writeTransaction();
-    return transaction.apply([&operation, &preparedRes](library::LibraryWrite& activeTransaction)
-                             { return operation.preview(*preparedRes, activeTransaction); });
+    return transaction.apply([this, &preparedRes](library::LibraryWrite& activeTransaction)
+                             { return preview(*preparedRes, activeTransaction); });
   }
 
-  Result<LibraryYamlImportOperation::PreparedImport>
-  LibraryYamlImportOperation::prepare(std::filesystem::path const& path, ImportMode mode, bool buildChangeSet)
+  Result<LibraryYamlImporter::PreparedImport> LibraryYamlImporter::prepare(std::filesystem::path const& path,
+                                                                           ImportMode mode,
+                                                                           bool buildChangeSet)
   {
     auto preparedPtr = std::make_unique<PreparedImport::Impl>(path, mode, buildChangeSet);
     auto bufferRes = yaml::readFileResult(path);
@@ -1752,7 +1745,7 @@ namespace ao::rt
         std::format("Failed to resolve '{}': {}", utility::pathToUtf8(path), resolvedRes.error().message));
     }
 
-    auto validationRes = _importer._implPtr->validate(preparedPtr->tree.rootref());
+    auto validationRes = _implPtr->validate(preparedPtr->tree.rootref());
 
     if (!validationRes)
     {
@@ -1766,14 +1759,14 @@ namespace ao::rt
                                                ? ImportTargetScope::Lists
                                                : ImportTargetScope::Library;
 
-    auto const& ml = _importer._implPtr->ml;
+    auto const& ml = _implPtr->ml;
     auto readTransaction = ml.readTransaction();
     preparedPtr->targetLibraryId = ml.metadataHeader(readTransaction).libraryId;
     preparedPtr->targetRevision = ml.libraryRevision(readTransaction);
 
     if (mode == ImportMode::Restore)
     {
-      _importer._implPtr->populateDeletionStats(preparedPtr->validated, readTransaction, preparedPtr->initialReport);
+      _implPtr->populateDeletionStats(preparedPtr->validated, readTransaction, preparedPtr->initialReport);
     }
 
     if (buildChangeSet && mode == ImportMode::Merge)
@@ -1791,7 +1784,7 @@ namespace ao::rt
       }
     }
 
-    auto tracksRes = _importer._implPtr->prepareTracks(preparedPtr->validated, mode, readTransaction);
+    auto tracksRes = _implPtr->prepareTracks(preparedPtr->validated, mode, readTransaction);
 
     if (!tracksRes)
     {
@@ -1802,10 +1795,10 @@ namespace ao::rt
     return PreparedImport{std::move(preparedPtr)};
   }
 
-  Result<> LibraryYamlImportOperation::checkPreviewBindings(PreparedImport const& prepared) const
+  Result<> LibraryYamlImporter::checkPreviewBindings(PreparedImport const& prepared) const
   {
     {
-      auto const& ml = _importer._implPtr->ml;
+      auto const& ml = _implPtr->ml;
       auto read = ml.readTransaction();
 
       if (!prepared._implPtr->matchesTarget(ml.metadataHeader(read), ml.libraryRevision(read)))
@@ -1829,27 +1822,25 @@ namespace ao::rt
     return {};
   }
 
-  Result<ImportReport> LibraryYamlImportOperation::apply(PreparedImport const& prepared, library::LibraryWrite& write)
+  Result<ImportReport> LibraryYamlImporter::apply(PreparedImport const& prepared, library::LibraryWrite& write)
   {
-    return _importer._implPtr->applyPreparedImport(*prepared._implPtr, write);
+    return _implPtr->applyPreparedImport(*prepared._implPtr, write);
   }
 
-  LibraryChangeSet LibraryYamlImportOperation::buildChangeSet(PreparedImport const& prepared,
-                                                              library::LibraryWrite const& write) const
+  LibraryChangeSet LibraryYamlImporter::buildChangeSet(PreparedImport const& prepared,
+                                                       library::LibraryWrite const& write) const
   {
-    return _importer._implPtr->buildPreparedChangeSet(*prepared._implPtr, write);
+    return _implPtr->buildPreparedChangeSet(*prepared._implPtr, write);
   }
 
-  Result<ImportReport> LibraryYamlImportOperation::preview(PreparedImport const& prepared, library::LibraryWrite& write)
+  Result<ImportReport> LibraryYamlImporter::preview(PreparedImport const& prepared, library::LibraryWrite& write)
   {
-    // Preview runs the apply path unchanged; its caller aborts the transaction.
-    return _importer._implPtr->applyPreparedImport(*prepared._implPtr, write);
+    return apply(prepared, write);
   }
 
-  Result<> LibraryYamlImporter::Impl::applyPreparedRecords(
-    LibraryYamlImportOperation::PreparedImport::Impl const& prepared,
-    library::LibraryWrite& transaction,
-    ImportReport& report) const
+  Result<> LibraryYamlImporter::Impl::applyPreparedRecords(PreparedImport::Impl const& prepared,
+                                                           library::LibraryWrite& transaction,
+                                                           ImportReport& report) const
   {
     auto const& validated = prepared.validated;
 
@@ -1879,9 +1870,8 @@ namespace ao::rt
     return {};
   }
 
-  LibraryChangeSet LibraryYamlImporter::Impl::buildPreparedChangeSet(
-    LibraryYamlImportOperation::PreparedImport::Impl const& prepared,
-    library::LibraryWrite const& transaction) const
+  LibraryChangeSet LibraryYamlImporter::Impl::buildPreparedChangeSet(PreparedImport::Impl const& prepared,
+                                                                     library::LibraryWrite const& transaction) const
   {
     auto changeSet = LibraryChangeSet{.libraryReset = prepared.mode == ImportMode::Restore};
 
@@ -1926,9 +1916,8 @@ namespace ao::rt
     return changeSet;
   }
 
-  Result<ImportReport> LibraryYamlImporter::Impl::applyPreparedImport(
-    LibraryYamlImportOperation::PreparedImport::Impl const& prepared,
-    library::LibraryWrite& transaction) const
+  Result<ImportReport> LibraryYamlImporter::Impl::applyPreparedImport(PreparedImport::Impl const& prepared,
+                                                                      library::LibraryWrite& transaction) const
   {
     if (!prepared.matchesTarget(ml.metadataHeader(transaction), transaction.baseRevision()))
     {

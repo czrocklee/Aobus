@@ -3,15 +3,19 @@
 
 #include "MprisTestSupport.h"
 #include "test/audio/EngineTestSupport.h"
+#include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/PlaybackSuccessionTransportTestSupport.h"
 #include "test/runtime/PlaybackUiTestSupport.h"
 #include <ao/Contract.h>
+#include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/Device.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/AppRuntime.h>
+#include <ao/rt/PlaybackState.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/playback/PlaybackCommands.h>
 #include <ao/rt/playback/PlaybackService.h>
@@ -21,11 +25,14 @@
 #include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_approx.hpp>
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <gio/gio.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <exception>
 #include <memory>
 #include <mutex>
@@ -105,14 +112,20 @@ namespace ao::systemmedia::test
       return message;
     }
 
-    VariantPtr requireSingleChangedProperty(WireEvent const& event, char const* name, ::GVariantType const* type)
+    VariantPtr requireChangedProperties(WireEvent const& event)
     {
       REQUIRE_FALSE(event.reply);
+      REQUIRE_FALSE(event.seeked);
       REQUIRE(event.bodyPtr);
       REQUIRE(::g_variant_is_of_type(event.bodyPtr.get(), G_VARIANT_TYPE("(sa{sv}as)")) == TRUE);
       auto const interfacePtr = takeVariant(::g_variant_get_child_value(event.bodyPtr.get(), 0));
-      CHECK(std::string_view{::g_variant_get_string(interfacePtr.get(), nullptr)} == kPlayerInterface);
-      auto const fieldsPtr = takeVariant(::g_variant_get_child_value(event.bodyPtr.get(), 1));
+      REQUIRE(std::string_view{::g_variant_get_string(interfacePtr.get(), nullptr)} == kPlayerInterface);
+      return takeVariant(::g_variant_get_child_value(event.bodyPtr.get(), 1));
+    }
+
+    VariantPtr requireSingleChangedProperty(WireEvent const& event, char const* name, ::GVariantType const* type)
+    {
+      auto const fieldsPtr = requireChangedProperties(event);
       REQUIRE(::g_variant_n_children(fieldsPtr.get()) == 1);
       auto propertyPtr = takeVariant(::g_variant_lookup_value(fieldsPtr.get(), name, type));
       REQUIRE(propertyPtr);
@@ -233,6 +246,55 @@ namespace ao::systemmedia::test
       CHECK(logPtr->events[2].reply);
     }
 
+    SECTION("Mute alone republishes the unchanged application level")
+    {
+      constexpr float kLevel = 0.375F;
+      playback.commands().setVolume(kLevel);
+      REQUIRE(executor.tryDrainUntil([&playback] { return playback.snapshot().transport.volume.level == kLevel; }));
+      auto const beforePtr = getProperty("Volume", G_VARIANT_TYPE_DOUBLE);
+      CHECK(::g_variant_get_double(beforePtr.get()) == kLevel);
+      auto expectedVolume = playback.snapshot().transport.volume;
+      REQUIRE_FALSE(expectedVolume.muted);
+      expectedVolume.muted = true;
+      {
+        auto const lock = std::scoped_lock{logPtr->mutex};
+        logPtr->events.clear();
+      }
+
+      playback.commands().setMuted(true);
+      REQUIRE(executor.tryDrainUntil([&playback] { return playback.snapshot().transport.volume.muted; }));
+      CHECK(playback.snapshot().transport.volume == expectedVolume);
+      auto const afterPtr = getProperty("Volume", G_VARIANT_TYPE_DOUBLE);
+      CHECK(::g_variant_get_double(afterPtr.get()) == kLevel);
+
+      auto const lock = std::scoped_lock{logPtr->mutex};
+      REQUIRE(logPtr->events.size() == 2);
+      auto const signalPtr = requireSingleChangedProperty(logPtr->events[0], "Volume", G_VARIANT_TYPE_DOUBLE);
+      CHECK(::g_variant_get_double(signalPtr.get()) == kLevel);
+      CHECK(logPtr->events[1].reply);
+    }
+
+    SECTION("Discovering an unused output backend emits no player signal")
+    {
+      auto const backendId = audio::BackendId{"catalog_only"};
+      auto const selectedDevice = playback.snapshot().transport.output.selectedDevice;
+      auto const catalogContainsBackend = [&]
+      {
+        return std::ranges::any_of(playback.snapshot().transport.output.availableBackends,
+                                   [&](audio::OutputCatalogEntry const& entry)
+                                   { return entry.descriptor.id == backendId; });
+      };
+      REQUIRE_FALSE(catalogContainsBackend());
+      rt::test::addReadyAudioProvider(runtime, {.descriptor = {.id = backendId}});
+      REQUIRE(executor.tryDrainUntil(catalogContainsBackend));
+      CHECK(playback.snapshot().transport.output.selectedDevice == selectedDevice);
+      std::ignore = getProperty("PlaybackStatus", G_VARIANT_TYPE_STRING);
+
+      auto const lock = std::scoped_lock{logPtr->mutex};
+      REQUIRE(logPtr->events.size() == 1);
+      CHECK(logPtr->events[0].reply);
+    }
+
     SECTION("CanPlay follows an actionable focused selection")
     {
       auto const trackId = fixture.addPlayableTrack("Selected Track");
@@ -266,6 +328,91 @@ namespace ao::systemmedia::test
       CHECK(::g_variant_get_boolean(secondPtr.get()) == FALSE);
       CHECK(logPtr->events[3].reply);
     }
+  }
+
+  TEST_CASE("MprisBridge private bus - CanSeek follows duration discovery and clearing the occurrence", "[concurrency]")
+  {
+    constexpr auto kCanSeek = "CanSeek";
+    auto bus = PrivateBus{};
+    auto fixture = rt::test::PlaybackUiFixture{};
+    auto& executor = fixture.executor();
+    auto& playback = fixture.runtime().playback();
+    auto actions = uimodel::PlaybackActions{playback, {}};
+    // Step the same occurrence from unknown to known duration without racing a decoder.
+    auto snapshot = rt::PlaybackSnapshot{};
+    auto& state = snapshot.transport;
+    state.transport = audio::Transport::Playing;
+    state.occurrenceId = rt::PlaybackOccurrenceId{7};
+    state.nowPlaying = rt::NowPlayingInfo{.trackId = TrackId{42}, .title = "Track with late duration"};
+    auto playbackSource = FakePlaybackSource{};
+    playbackSource.setSnapshot(snapshot);
+    auto bridge = MprisBridge{
+      executor, playback, actions, {}, playbackSource.source(), MprisBridgeOptions{.optBusAddress = bus.address()}};
+    bridge.start();
+    REQUIRE(executor.tryDrainUntil([&bridge] { return bridge.isActive(); }));
+    auto const destination = std::string{bridge.busName()};
+    auto client = BusClient{bus.address()};
+    auto logPtr = std::make_shared<WireLog>();
+    auto const registration = recordPlayerWire(client, destination, logPtr);
+
+    auto const checkCanSeek = [&](bool expectedValue, std::size_t expectedChanges)
+    {
+      CAPTURE(expectedValue, expectedChanges);
+      // Get's reply fences the signals from this phase before clearing the wire log.
+      auto const valuePtr = readPlayerProperty(client, destination, executor, kCanSeek, G_VARIANT_TYPE_BOOLEAN);
+      CHECK((::g_variant_get_boolean(valuePtr.get()) != FALSE) == expectedValue);
+      auto events = std::vector<WireEvent>{};
+      {
+        auto const lock = std::scoped_lock{logPtr->mutex};
+        events.swap(logPtr->events);
+      }
+      REQUIRE_FALSE(events.empty());
+      REQUIRE(events.back().reply);
+
+      std::size_t changeCount = 0;
+
+      for (auto const& event : events)
+      {
+        if (event.reply || event.seeked)
+        {
+          continue;
+        }
+
+        auto const fieldsPtr = requireChangedProperties(event);
+        auto const invalidatedPtr = takeVariant(::g_variant_get_child_value(event.bodyPtr.get(), 2));
+        CHECK(::g_variant_n_children(invalidatedPtr.get()) == 0);
+
+        if (auto const changedPtr = takeVariant(::g_variant_lookup_value(fieldsPtr.get(), kCanSeek, nullptr));
+            changedPtr)
+        {
+          ++changeCount;
+          REQUIRE(::g_variant_is_of_type(changedPtr.get(), G_VARIANT_TYPE_BOOLEAN) == TRUE);
+          CHECK((::g_variant_get_boolean(changedPtr.get()) != FALSE) == expectedValue);
+          auto const metadataPtr =
+            takeVariant(::g_variant_lookup_value(fieldsPtr.get(), "Metadata", G_VARIANT_TYPE_VARDICT));
+          CHECK(metadataPtr);
+        }
+      }
+
+      CHECK(changeCount == expectedChanges);
+    };
+
+    checkCanSeek(false, 0);
+
+    state.duration = std::chrono::seconds{3};
+    playbackSource.publish(snapshot);
+    checkCanSeek(true, 1);
+
+    state.output.availableBackends.push_back({.descriptor = {.id = audio::BackendId{"catalog_only"}}});
+    playbackSource.publish(snapshot);
+    checkCanSeek(true, 0);
+
+    state.transport = audio::Transport::Idle;
+    state.occurrenceId = {};
+    state.duration = {};
+    state.nowPlaying = {};
+    playbackSource.publish(snapshot);
+    checkCanSeek(false, 1);
   }
 
   TEST_CASE("MprisBridge private bus - deferred positioning holds the clock but preserves play intent", "[concurrency]")

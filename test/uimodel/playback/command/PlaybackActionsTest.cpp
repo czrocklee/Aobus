@@ -16,7 +16,9 @@
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/playback/PlaybackCommands.h>
+#include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackService.h>
+#include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 
 #include <catch2/catch_message.hpp>
@@ -605,6 +607,35 @@ namespace ao::uimodel::test
                    PlaybackCommand::ToggleShuffle,
                    PlaybackCommand::CycleRepeat});
     CHECK(availability.aggregateCount > 0);
+  }
+
+  TEST_CASE("PlaybackActions - does not emit availability for an output catalog change")
+  {
+    auto fixture = PlaybackUiFixture{};
+    fixture.makePlaybackReady();
+    auto& runtime = fixture.runtime();
+    auto& playback = runtime.playback();
+    auto actions = PlaybackActions{playback, {}};
+    auto availability = AvailabilityLog{actions};
+    auto expected = playback.snapshot();
+    REQUIRE(expected.transport.ready);
+    auto snapshots = std::vector<PlaybackSnapshot>{};
+    auto const snapshotSubscription =
+      playback.events().onSnapshot([&snapshots](PlaybackSnapshot const& snapshot) { snapshots.push_back(snapshot); });
+
+    addReadyAudioProvider(runtime, makePipeWireOutputStatus());
+    fixture.executor().drain();
+
+    REQUIRE(snapshots.size() == 1);
+    auto const& published = snapshots.front();
+    auto const& catalog = published.transport.output.availableBackends;
+    CHECK(catalog.size() == expected.transport.output.availableBackends.size() + 1);
+    expected.transport.output.availableBackends = catalog;
+    CHECK(published == expected);
+    // Snapshot equality excludes the sampled elapsed time.
+    CHECK(published.transport.elapsed == expected.transport.elapsed);
+    checkAffected(availability, {});
+    CHECK(availability.aggregateCount == 0);
   }
 
   TEST_CASE("PlaybackActions - emits one availability event for playback command inputs")

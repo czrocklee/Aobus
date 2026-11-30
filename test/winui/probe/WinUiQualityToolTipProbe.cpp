@@ -25,6 +25,7 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/NodeFormat.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/FileManifestBuilder.h>
@@ -508,7 +509,7 @@ namespace
       enqueueDrive();
     }
 
-    static bool hasDecodedSource(ao::rt::QualityState const& quality)
+    static bool hasDecodedSource(ao::audio::QualityResult const& quality)
     {
       return std::ranges::any_of(
         quality.assessments,

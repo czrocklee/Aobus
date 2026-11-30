@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -50,7 +51,8 @@ namespace ao::uimodel::test
     });
 
     auto const items = catalog.menuItems();
-    auto const builtinCount = catalog.builtinPresets().size();
+    auto const builtins = catalog.builtinPresets();
+    auto const builtinCount = builtins.size();
 
     CHECK(catalog.labelFor(rt::BuiltinPreset::Library) == "Library");
     CHECK(catalog.labelFor(rt::BuiltinPreset::ListOrder) == "Manual Order");
@@ -64,12 +66,22 @@ namespace ao::uimodel::test
     CHECK_FALSE(catalog.specForId(rt::CustomPresetId{0x2b}));
 
     REQUIRE(items.size() == builtinCount + 4);
-    CHECK(items.front().type == TrackPresentationMenuItemType::Preset);
+
+    for (std::size_t index = 0; index < builtinCount; ++index)
+    {
+      CHECK(items[index].type == TrackPresentationMenuItemType::Preset);
+      CHECK(items[index].optId == builtins[index].spec.presetId);
+    }
+
     CHECK(items[builtinCount].type == TrackPresentationMenuItemType::Separator);
+    CHECK_FALSE(items[builtinCount].optId);
     CHECK(items[builtinCount + 1].type == TrackPresentationMenuItemType::Preset);
-    CHECK(items[builtinCount + 1].id == "000000000000001a");
+    CHECK(items[builtinCount + 1].optId == rt::TrackPresetId{customId});
     CHECK(items[builtinCount + 1].label == "Library QA");
+    CHECK(items[builtinCount + 2].type == TrackPresentationMenuItemType::Separator);
+    CHECK_FALSE(items[builtinCount + 2].optId);
     CHECK(items.back().type == TrackPresentationMenuItemType::CreateCustomView);
+    CHECK_FALSE(items.back().optId);
     CHECK(signalCount == 1);
   }
 
