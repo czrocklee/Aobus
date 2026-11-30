@@ -7,6 +7,7 @@
 #include "app/linux-gtk/layout/runtime/ActionRegistry.h"
 #include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/MessageCatalogTestSupport.h"
 #include "test/TestFixtureSupport.h"
@@ -112,11 +113,10 @@ namespace ao::gtk::layout::test
                 .parentWindow = window,
                 .session = session,
                 .buildSnapshot = activateBuildSnapshot(session)}
-      , layoutRuntime{components}
     {
       auto& runtime = ownerPtr->runtime();
       playbackActions.bindFocusedSelection(runtime.workspace(), runtime.views());
-      LayoutRuntime::registerStandardComponents(
+      registerStandardComponents(
         components,
         runtime,
         uimodel::LibraryEditing{ownerPtr->libraryCommands()},
@@ -154,7 +154,6 @@ namespace ao::gtk::layout::test
     Gtk::Window window;
     uimodel::LayoutSession session;
     LayoutBuildContext context;
-    LayoutRuntime layoutRuntime;
     std::unique_ptr<FakeTrackDetailScope> trackDetailScopePtr;
   };
 
@@ -231,11 +230,6 @@ namespace ao::gtk::layout::test
   {
     auto const snapshot = _statePtr->session.buildSnapshot().value();
     _statePtr->session.advanceGeneration(snapshot.generation());
-  }
-
-  LayoutRuntime& LayoutRuntimeFixture::layoutRuntime()
-  {
-    return _statePtr->layoutRuntime;
   }
 
   FakeTrackDetailScope& LayoutRuntimeFixture::attachTrackDetailScope(rt::TrackDetailSnapshot snap)

@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "ContainerTestHelpers.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/linux-gtk/GtkLayoutTestSupport.h"
 #include "test/linux-gtk/layout/LayoutTestSupport.h"
@@ -23,7 +24,6 @@ namespace ao::gtk::layout::test
   {
     auto fixture = LayoutRuntimeFixture{};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("width axis preserves direct compact regular and wide transitions")
     {
@@ -33,7 +33,7 @@ namespace ao::gtk::layout::test
       doc.root.props["regularMax"] = LayoutValue{static_cast<std::int64_t>(900)};
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       REQUIRE(compPtr != nullptr);
 
       auto& widget = compPtr->widget();
@@ -63,7 +63,7 @@ namespace ao::gtk::layout::test
       doc.root.props["regularMax"] = LayoutValue{static_cast<std::int64_t>(900)};
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       REQUIRE(compPtr != nullptr);
 
       auto& widget = compPtr->widget();
@@ -99,7 +99,7 @@ namespace ao::gtk::layout::test
       doc.root.props["regularMax"] = LayoutValue{static_cast<std::int64_t>(900)};
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       REQUIRE(compPtr != nullptr);
 
       auto& widget = compPtr->widget();
@@ -125,7 +125,7 @@ namespace ao::gtk::layout::test
       doc.root.props["classPrefix"] = LayoutValue{std::string{"panel"}};
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       REQUIRE(compPtr != nullptr);
 
       auto& widget = compPtr->widget();
@@ -149,7 +149,7 @@ namespace ao::gtk::layout::test
       doc.root.props["classPrefix"] = LayoutValue{std::string{}};
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       REQUIRE(compPtr != nullptr);
 
       auto& widget = compPtr->widget();

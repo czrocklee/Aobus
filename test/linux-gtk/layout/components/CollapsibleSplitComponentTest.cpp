@@ -2,6 +2,7 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "ContainerTestHelpers.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
 #include "test/linux-gtk/GtkLayoutTestSupport.h"
@@ -20,6 +21,7 @@
 #include <gtkmm/enums.h>
 #include <gtkmm/gesturedrag.h>
 #include <gtkmm/revealer.h>
+#include <gtkmm/window.h>
 
 #include <algorithm>
 #include <array>
@@ -41,7 +43,6 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("collapsibleSplit wraps the collapsible child in a revealer sizing pane")
     {
@@ -54,7 +55,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
 
       REQUIRE(box != nullptr);
@@ -110,7 +111,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(workspaceNode);
       doc.root.children.push_back(detailNode);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
 
       REQUIRE(box != nullptr);
@@ -146,7 +147,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
 
       REQUIRE(box != nullptr);
@@ -188,7 +189,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
 
       REQUIRE(box != nullptr);
@@ -221,7 +222,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
 
       REQUIRE(box != nullptr);
@@ -324,7 +325,7 @@ namespace ao::gtk::layout::test
         doc.root.children.push_back(LayoutNode{.type = "spacer"});
         doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-        auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
         auto* const box = collapsibleSplitBox(*compPtr);
         REQUIRE(box != nullptr);
         auto* const gutterBox = ao::gtk::test::findWidgetByClass<Gtk::Box>(*box, "ao-detail-resize-grip");
@@ -402,7 +403,7 @@ namespace ao::gtk::layout::test
         doc.root.children.push_back(LayoutNode{.type = "spacer"});
         doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-        auto const compPtr = fixture.layoutRuntime().build(fixture.context(), preparedLayout(doc));
+        auto const compPtr = buildLayoutTree(fixture.context(), preparedLayout(doc));
         auto* const box = collapsibleSplitBox(*compPtr);
         REQUIRE(box != nullptr);
         auto* const revealer = ao::gtk::test::findWidget<Gtk::Revealer>(*box);
@@ -432,7 +433,6 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("collapsibleSplit persisted size overrides layout defaults and clamps to narrow allocation")
     {
@@ -456,7 +456,7 @@ namespace ao::gtk::layout::test
       };
       fixture.setComponentState("classic", state);
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
 
       REQUIRE(box != nullptr);
@@ -496,7 +496,7 @@ namespace ao::gtk::layout::test
       };
       fixture.setComponentState("classic", state);
 
-      auto const restoredPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const restoredPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const restoredBox = collapsibleSplitBox(*restoredPtr);
       REQUIRE(restoredBox != nullptr);
 
@@ -507,7 +507,7 @@ namespace ao::gtk::layout::test
       state.components["detail-split"].baselineHash = "stale";
       fixture.setComponentState("classic", state);
 
-      auto const fallbackPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const fallbackPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const fallbackBox = collapsibleSplitBox(*fallbackPtr);
       REQUIRE(fallbackBox != nullptr);
 
@@ -522,7 +522,6 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.layout_test", {}, "en", nullptr, &stateStore};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
 
     SECTION("collapsibleSplit toggle persists revealed state and current size")
     {
@@ -538,7 +537,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
       REQUIRE(box != nullptr);
 
@@ -570,7 +569,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-      auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+      auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
       auto* const box = collapsibleSplitBox(*compPtr);
       REQUIRE(box != nullptr);
 
@@ -598,7 +597,7 @@ namespace ao::gtk::layout::test
       doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
       {
-        auto const compPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+        auto const compPtr = buildLayoutTree(ctx, preparedLayout(doc));
         auto* const box = collapsibleSplitBox(*compPtr);
         REQUIRE(box != nullptr);
 
@@ -618,14 +617,13 @@ namespace ao::gtk::layout::test
   {
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.collapsible_localization_test", {}, "de-DE"};
     auto& ctx = fixture.context();
-    auto& layoutRuntime = fixture.layoutRuntime();
     auto doc = LayoutDocument{};
     doc.root.type = "collapsibleSplit";
     doc.root.props["revealed"] = LayoutValue{false};
     doc.root.children.push_back(LayoutNode{.type = "spacer"});
     doc.root.children.push_back(LayoutNode{.type = "spacer"});
 
-    auto const componentPtr = layoutRuntime.build(ctx, preparedLayout(doc));
+    auto const componentPtr = buildLayoutTree(ctx, preparedLayout(doc));
     auto* const box = collapsibleSplitBox(*componentPtr);
     REQUIRE(box != nullptr);
     auto* const toggle = endSideCollapsibleToggle(*box);

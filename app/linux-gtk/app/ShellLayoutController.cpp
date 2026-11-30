@@ -225,7 +225,6 @@ namespace ao::gtk
     , _trackPageHost{collaborators.trackPageHost}
     , _outputDeviceIntent{collaborators.outputDeviceIntent}
     , _menuModelPtr{collaborators.menuModelPtr}
-    , _host{_registry}
     , _session{componentStateStorePtr.get()}
     , _configStorePtr{std::move(configStorePtr)}
     , _layoutStorePtr{std::move(layoutStorePtr)}
@@ -237,7 +236,7 @@ namespace ao::gtk
                        _queuedOpenEditorConnection.disconnect();
                      }}
   {
-    layout::LayoutRuntime::registerStandardComponents(_registry, _runtime, editing, collaborators);
+    layout::registerStandardComponents(_registry, _runtime, editing, collaborators);
 
     auto const registerAction = [this](std::string_view id,
                                        std::string_view label,

@@ -59,7 +59,7 @@ namespace ao::gtk::layout::editor::test
     auto const& textCatalog = ao::test::englishMessageCatalog();
 
     auto registry = ComponentRegistry{};
-    LayoutRuntime::registerStandardComponents(
+    registerStandardComponents(
       registry,
       ownerPtr->runtime(),
       uimodel::LibraryEditing{ownerPtr->libraryCommands()},
@@ -277,7 +277,7 @@ namespace ao::gtk::layout::editor::test
     auto ownerPtr = ao::gtk::test::makeRuntime(tempDir);
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto registry = ComponentRegistry{};
-    LayoutRuntime::registerStandardComponents(
+    registerStandardComponents(
       registry,
       ownerPtr->runtime(),
       uimodel::LibraryEditing{ownerPtr->libraryCommands()},

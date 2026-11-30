@@ -79,8 +79,7 @@ namespace ao::gtk::layout::editor::test
       REQUIRE(preparedRes);
       REQUIRE(requireValidLayout(*preparedRes, registry.schema(), layoutDialect()));
 
-      auto layoutRuntime = LayoutRuntime{registry};
-      auto const compPtr = layoutRuntime.build(ctx, *preparedRes);
+      auto const compPtr = buildLayoutTree(ctx, *preparedRes);
 
       CHECK(compPtr != nullptr);
     }
@@ -104,8 +103,7 @@ namespace ao::gtk::layout::editor::test
       REQUIRE(preparedRes);
       REQUIRE(requireValidLayout(*preparedRes, registry.schema(), layoutDialect()));
 
-      auto layoutRuntime = LayoutRuntime{registry};
-      auto const compPtr = layoutRuntime.build(ctx, *preparedRes);
+      auto const compPtr = buildLayoutTree(ctx, *preparedRes);
 
       CHECK(compPtr != nullptr);
     }
@@ -127,7 +125,6 @@ namespace ao::gtk::layout::editor::test
                                   .session = session,
                                   .buildSnapshot = std::move(buildSnapshot)};
 
-    auto layoutRuntime = LayoutRuntime{registry};
     auto const buildCanvas = [&](std::vector<LayoutNode> children)
     {
       auto doc = LayoutDocument{};
@@ -137,7 +134,7 @@ namespace ao::gtk::layout::editor::test
       auto const preparedRes = prepareLayout(doc);
       REQUIRE(preparedRes);
       REQUIRE(requireValidLayout(*preparedRes, registry.schema(), layoutDialect()));
-      return layoutRuntime.build(ctx, *preparedRes);
+      return buildLayoutTree(ctx, *preparedRes);
     };
 
     auto const ordinaryChild = LayoutNode{.id = "position-spacer",

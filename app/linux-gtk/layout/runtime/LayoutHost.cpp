@@ -5,6 +5,7 @@
 
 #include "layout/runtime/LayoutBuildContext.h"
 #include "layout/runtime/LayoutComponent.h"
+#include "layout/runtime/LayoutRuntime.h"
 #include "track/TrackPageHost.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
@@ -125,8 +126,7 @@ namespace ao::gtk::layout
     }
   }
 
-  LayoutHost::LayoutHost(ComponentRegistry const& registry)
-    : _runtime{registry}
+  LayoutHost::LayoutHost()
   {
     set_orientation(Gtk::Orientation::VERTICAL);
   }
@@ -141,7 +141,7 @@ namespace ao::gtk::layout
 
     try
     {
-      rootComponentPtr = _runtime.build(buildContext, layout);
+      rootComponentPtr = buildLayoutTree(buildContext, layout);
       handoffPtr->validateReservations();
     }
     catch (std::exception const& ex)

@@ -3,7 +3,9 @@
 
 #include "app/linux-gtk/layout/document/LayoutPresets.h"
 #include "app/linux-gtk/layout/runtime/ActionRegistry.h"
+#include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
 #include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "test/linux-gtk/GtkWidgetTestSupport.h"
 #include "test/linux-gtk/layout/LayoutTestSupport.h"
@@ -305,7 +307,7 @@ namespace ao::gtk::layout::test
     CHECK(doc.root.children[2].type == "spacer");
     CHECK(doc.root.children[3].type == "status.message");
 
-    auto const compPtr = fixture.layoutRuntime().build(fixture.context(), preparedLayout(doc));
+    auto const compPtr = buildLayoutTree(fixture.context(), preparedLayout(doc));
     REQUIRE(compPtr != nullptr);
 
     auto* const rootBox = dynamic_cast<Gtk::Box*>(&compPtr->widget());
@@ -337,7 +339,7 @@ namespace ao::gtk::layout::test
     auto doc = std::move(*decodedRes);
     doc.templates = makeDefaultLayout().templates;
 
-    auto const compPtr = fixture.layoutRuntime().build(fixture.context(), preparedLayout(doc));
+    auto const compPtr = buildLayoutTree(fixture.context(), preparedLayout(doc));
 
     REQUIRE(compPtr != nullptr);
     CHECK_FALSE(containsLayoutErrorPlaceholder(compPtr->widget()));

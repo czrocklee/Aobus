@@ -10,6 +10,8 @@
 #include "app/linux-gtk/layout/component/ComponentRegistrations.h"
 #include "app/linux-gtk/layout/runtime/ActionRegistry.h"
 #include "app/linux-gtk/layout/runtime/ComponentRegistry.h"
+#include "app/linux-gtk/layout/runtime/LayoutBuildContext.h"
+#include "app/linux-gtk/layout/runtime/LayoutComponent.h"
 #include "app/linux-gtk/layout/runtime/LayoutRuntime.h"
 #include "app/linux-gtk/track/TrackRowCache.h"
 #include "layout/component/track/TrackDetailUndo.h"
@@ -1833,15 +1835,15 @@ namespace ao::gtk::layout::test
     { listNavigation.createSmartListFromExpression(parentListId, std::move(expression)); };
 
     auto registry = ComponentRegistry{};
-    LayoutRuntime::registerStandardComponents(registry,
-                                              runtime,
-                                              fixture.editing(),
-                                              ShellLayoutCollaborators{
-                                                .textCatalog = ao::test::englishMessageCatalog(),
-                                                .trackPageHost = &pageHost,
-                                                .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
-                                                .createSmartListFromExpression = createSmartListFromExpression,
-                                              });
+    registerStandardComponents(registry,
+                               runtime,
+                               fixture.editing(),
+                               ShellLayoutCollaborators{
+                                 .textCatalog = ao::test::englishMessageCatalog(),
+                                 .trackPageHost = &pageHost,
+                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                                 .createSmartListFromExpression = createSmartListFromExpression,
+                               });
 
     auto actionRegistry = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
