@@ -56,6 +56,7 @@ The payload owner decides whether `deserialize()` uses the seed, requires every 
 - Schema-written dynamic keys and values are copied into the candidate tree's arena; no committed node borrows schema or caller storage.
 - A returned serialization, candidate-emission, replacement, or removal failure leaves both the live document and backing file unchanged under the atomic-replacement contract. An exception raised before replacement likewise leaves both unchanged, but the store does not translate it.
 - When configured, emitted replacement bytes must fit the same file-byte ceiling before atomic replacement.
+- In a located store, the complete candidate, including retained groups no current schema reads, must nest no more than 132 YAML containers below its root mapping before emission.
 - In a located store, successful save or effective removal replaces the complete backing file and only then installs the matching candidate as the live document.
 - One save may replace several groups in one whole-document commit; untouched sibling groups remain present.
 - The API exposes no reflection-derived schema, implicit schema selection, staged mutable tree, flush, dirty bit, revision, receipt, reload, retry, or recovery operation.
@@ -174,7 +175,7 @@ For a located store, the operation proceeds in this order:
 2. For each descriptor in call order, remove that candidate group, create a replacement child, and call its schema exactly once.
 3. Stop and discard the complete candidate if any schema fails; the private candidate may be partially assembled but is never externally visible.
 4. Retain every unmentioned sibling and every earlier successfully serialized group on the candidate.
-5. Emit the complete candidate and, when configured, reject bytes beyond the file-byte ceiling.
+5. Reject a candidate that nests more than 132 YAML containers below its root mapping, then emit the complete candidate and, when configured, reject bytes beyond the file-byte ceiling.
 6. Atomically replace the backing file.
 7. Move the candidate into the live document only after replacement succeeds.
 
@@ -199,6 +200,7 @@ Repeated removal is idempotent.
 | Backing file is missing in `ReadWrite` mode                           | Successful initialization of an empty document.                                                                       |
 | Backing file is missing in `ReadOnly` mode                            | `Result` with `NotFound`.                                                                                             |
 | Existing or emitted complete file exceeds the configured byte ceiling | `Result` with `ValueTooLarge`; the live document and backing file remain unchanged.                                   |
+| A located save or removal candidate nests too deep to emit            | `Result` with `ValueTooLarge` before emission; the live document and backing file remain unchanged.                   |
 | YAML syntax parsing or root mapping validation fails                  | `Result` with `FormatRejected` and backing-file context.                                                              |
 | A schema returns an error                                             | That error code with bounded group/operation context.                                                                 |
 | A protected group's stored `version` exceeds the schema's `kVersion`  | `Result` with `NotSupported`; the value, the live document, and the backing file remain unchanged.                    |
