@@ -15,6 +15,7 @@
 #include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
+#include "tui/AnchoredOverlay.h"
 #include "tui/CommandCompletion.h"
 #include "tui/CommandCompletionResult.h"
 #include "tui/CommandPalettePanel.h"
@@ -31,6 +32,7 @@
 #include "tui/PlaybackPanel.h"
 #include "tui/Preferences.h"
 #include "tui/PresentationPanel.h"
+#include "tui/QualityPanel.h"
 #include "tui/SettingsEditor.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/SmartListEditor.h"
@@ -46,6 +48,8 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/OutputDeviceSelection.h>
+#include <ao/audio/Quality.h>
+#include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/Transport.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>
@@ -85,6 +89,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/mouse.hpp>
+#include <ftxui/dom/elements.hpp>
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/screen.hpp>
@@ -1454,6 +1459,98 @@ namespace ao::tui::test
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("a")));
     CHECK(fixture.shell.overlay() == Overlay::None);
+  }
+
+  TEST_CASE("EventController - scrolling an open quality panel follows its resized layout")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    auto const& catalog = library.textCatalog();
+    auto const& keymap = defaultKeymapPlan();
+    auto const state = rt::PlaybackTransportSnapshot{
+      .quality = {.overall = audio::Quality::LinearIntervention,
+                  .assessments = {{.findings = {{.kind = audio::QualityFindingKind::MixedSources,
+                                                 .quality = audio::Quality::LinearIntervention,
+                                                 .sharedApps = {"Studio Monitor Recorder"}}}}}},
+    };
+    auto& regions = fixture.hitRegions;
+    auto renderFrame = [&](std::int32_t const columns)
+    {
+      constexpr std::int32_t kRows = 8;
+      auto barPtr = playbackBar(
+        catalog, {.playbackState = &state, .soulButtonBox = &regions.soulButtonBox, .terminalColumns = columns});
+      auto panel = qualityPanel(catalog, state, keymap, columns);
+      auto overlayPtr = followingAnchoredOverlay(
+        mousePanel(std::move(panel.elementPtr), regions.overlayPanel, fixture.shell.overlayScroll()),
+        regions.soulButtonBox,
+        AnchoredOverlayPlacement::Below,
+        {.columns = panel.columns},
+        {.columns = columns, .rows = kRows},
+        {.overlayLayerTopRows = playbackBarRows(kRows)});
+      return renderElement(ftxui::vbox({std::move(barPtr), std::move(overlayPtr) | ftxui::flex}), columns, kRows);
+    };
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("a")));
+    constexpr std::int32_t kNarrowColumns = 33;
+    std::int32_t previousEnd = 0;
+
+    for (std::int32_t const columns : {80, kNarrowColumns, 80})
+    {
+      CAPTURE(columns);
+      REQUIRE(fixture.shell.overlay() == Overlay::QualityPanel);
+      auto const frame = renderFrame(columns);
+      CHECK(fixture.shell.overlayScroll() == previousEnd);
+      auto const box = regions.overlayPanel.box;
+      REQUIRE_FALSE(box.IsEmpty());
+      // Measure the whole decorated panel at the width left by the halo, independently of the scroll frame.
+      auto const width = box.x_max - box.x_min + 1;
+      auto const full = renderElementFit(qualityPanel(catalog, state, keymap, width).elementPtr, width);
+      INFO(full.text);
+      auto const lastRow = full.screen.dimy() - 1;
+      REQUIRE(lastRow > box.y_max - box.y_min);
+      REQUIRE(findTextCells(full.screen, "Mixed with"));
+      CHECK(findTextCells(full.screen, "Recorder").has_value() == (columns != kNarrowColumns));
+      auto const optNoteStart = findTextCells(full.screen, "Channel");
+      auto const optNoteEnd = findTextCells(full.screen, "identified");
+      REQUIRE(optNoteStart);
+      REQUIRE(optNoteEnd);
+      CHECK((optNoteStart->y_min < optNoteEnd->y_min) == (columns == kNarrowColumns));
+
+      if (columns == kNarrowColumns)
+      {
+        // The old wide End is now an interior row. Wheel on the halo first so both events start at the same focus.
+        auto const before = fixture.shell.overlayScroll();
+        REQUIRE(before > 0);
+        REQUIRE(before < lastRow);
+        auto const y = (box.y_min + box.y_max) / 2;
+        REQUIRE(box.x_max + 1 < columns);
+        CHECK(frame.screen.PixelAt(box.x_max, y).character == "│");
+        CHECK(frame.screen.PixelAt(box.x_max + 1, y).character == " ");
+        auto wheel =
+          ftxui::Mouse{.button = ftxui::Mouse::WheelUp, .motion = ftxui::Mouse::Pressed, .x = box.x_max + 1, .y = y};
+        controller.tryHandleEvent(ftxui::Event::Mouse("", wheel));
+        CHECK(fixture.shell.overlayScroll() == before);
+        wheel.x = box.x_max;
+        REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", wheel)));
+        CHECK(fixture.shell.overlayScroll() < before);
+      }
+      else if (previousEnd > 0)
+      {
+        // Widening removed rows. The first Up must move back from the new bottom.
+        REQUIRE(previousEnd > lastRow);
+        REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowUp));
+        CHECK(fixture.shell.overlayScroll() == lastRow - 1);
+      }
+
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::End));
+      CHECK(fixture.shell.overlayScroll() == lastRow);
+      auto const bottom = renderFrame(columns);
+      INFO(bottom.text);
+      CHECK(findTextCells(bottom.screen, "Esc close"));
+      CHECK(bottom.screen.PixelAt(regions.overlayPanel.box.x_max, regions.overlayPanel.box.y_max).character == "╯");
+      previousEnd = lastRow;
+    }
   }
 
   TEST_CASE("EventController - opening overlays is silent and closing them reports feedback")

@@ -73,76 +73,34 @@ namespace ao::tui
     }
   } // namespace
 
-  std::int32_t qualityPanelColumns(i18n::MessageCatalog const& textCatalog,
-                                   rt::PlaybackTransportSnapshot const& state,
-                                   KeymapPlan const& keymapPlan,
-                                   std::int32_t const terminalColumns)
-  {
-    auto const deviceName = uimodel::selectedOutputDeviceName(textCatalog, state.output).value_or(std::string{});
-    auto const titleColumns = cellWidth(overlayLabel(textCatalog, Overlay::QualityPanel)) +
-                              (deviceName.empty() ? 0 : cellWidth(" ─ ") + cellWidth(deviceName));
-    auto contentColumns =
-      std::max(titleColumns, cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::QualityPanel)));
-
-    if (state.quality.assessments.empty())
-    {
-      contentColumns = std::max(
-        contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoAudioPipeline)));
-    }
-
-    auto const formatter = uimodel::AudioQualityFormatter{textCatalog};
-
-    for (auto const& assessment : state.quality.assessments)
-    {
-      contentColumns = std::max(contentColumns, cellWidth(qualityNodeLine(formatter, assessment)));
-
-      for (auto const& finding : assessment.findings)
-      {
-        if (auto const findingText = formatter.findingLabel(finding); !findingText.empty())
-        {
-          contentColumns = std::max(contentColumns, cellWidth("  ● ") + cellWidth(findingText));
-        }
-      }
-    }
-
-    auto const presentation = formatter.presentation(state.quality);
-
-    if (!presentation.headline.empty())
-    {
-      contentColumns = std::max(contentColumns, cellWidth("● ") + cellWidth(presentation.headline));
-    }
-
-    contentColumns = std::max(contentColumns, cellWidth(presentation.channelNote));
-
-    return style::popupPanelColumnsForContent(contentColumns, terminalColumns);
-  }
-
-  ftxui::Element qualityPanel(i18n::MessageCatalog const& textCatalog,
-                              rt::PlaybackTransportSnapshot const& state,
-                              KeymapPlan const& keymapPlan,
-                              std::int32_t columns)
+  QualityPanelView qualityPanel(i18n::MessageCatalog const& textCatalog,
+                                rt::PlaybackTransportSnapshot const& state,
+                                KeymapPlan const& keymapPlan,
+                                std::int32_t const terminalColumns)
   {
     using namespace ftxui;
 
-    if (columns <= 0)
-    {
-      columns = qualityPanelColumns(textCatalog, state, keymapPlan, 0);
-    }
-
-    auto rows = Elements{};
+    auto const title = overlayLabel(textCatalog, Overlay::QualityPanel);
     auto const deviceName = uimodel::selectedOutputDeviceName(textCatalog, state.output).value_or(std::string{});
+    auto const footer = overlayHint(textCatalog, keymapPlan, Overlay::QualityPanel);
+    auto const titleColumns = cellWidth(title) + (deviceName.empty() ? 0 : cellWidth(" ─ ") + cellWidth(deviceName));
+    auto contentColumns = std::max(titleColumns, cellWidth(footer));
+    auto rows = Elements{};
 
     if (state.quality.assessments.empty())
     {
-      rows.push_back(text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoAudioPipeline)}) |
-                     dim);
+      auto const empty = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoAudioPipeline);
+      contentColumns = std::max(contentColumns, cellWidth(empty));
+      rows.push_back(text(std::string{empty}) | dim);
     }
 
     auto const formatter = uimodel::AudioQualityFormatter{textCatalog};
 
     for (auto const& assessment : state.quality.assessments)
     {
-      rows.push_back(text(qualityNodeLine(formatter, assessment)));
+      auto nodeLine = qualityNodeLine(formatter, assessment);
+      contentColumns = std::max(contentColumns, cellWidth(nodeLine));
+      rows.push_back(text(std::move(nodeLine)));
 
       for (auto const& finding : assessment.findings)
       {
@@ -153,6 +111,7 @@ namespace ao::tui
           continue;
         }
 
+        contentColumns = std::max(contentColumns, cellWidth("  ● ") + cellWidth(findingText));
         rows.push_back(hbox({
           text("  "),
           qualityDot(uimodel::audioFindingCategory(finding)),
@@ -165,6 +124,7 @@ namespace ao::tui
 
     if (!presentation.headline.empty())
     {
+      contentColumns = std::max(contentColumns, cellWidth("● ") + cellWidth(presentation.headline));
       rows.push_back(separator());
       rows.push_back(hbox({
         qualityDot(presentation.category),
@@ -174,16 +134,17 @@ namespace ao::tui
 
     if (!presentation.channelNote.empty())
     {
+      contentColumns = std::max(contentColumns, cellWidth(presentation.channelNote));
       rows.push_back(paragraph(presentation.channelNote) | dim);
     }
 
     rows.push_back(separator());
-    rows.push_back(style::panelFooterHint(overlayHint(textCatalog, keymapPlan, Overlay::QualityPanel)));
+    rows.push_back(style::panelFooterHint(footer));
 
-    // Titled like every other popover, with the device as its context.
-    return style::popupPanel(overlayLabel(textCatalog, Overlay::QualityPanel),
-                             vbox(std::move(rows)),
-                             style::PanelOptions{.rightTitle = deviceName}) |
-           size(WIDTH, EQUAL, columns);
+    auto const columns = style::popupPanelColumnsForContent(contentColumns, terminalColumns);
+    return {
+      .elementPtr = style::popupPanel(title, vbox(std::move(rows)), style::PanelOptions{.rightTitle = deviceName}) |
+                    size(WIDTH, EQUAL, columns),
+      .columns = columns};
   }
 } // namespace ao::tui

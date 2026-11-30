@@ -23,7 +23,6 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/screen.hpp>
 #include <ftxui/screen/string.hpp>
@@ -38,15 +37,10 @@ namespace ao::tui::test
 {
   namespace
   {
-    ftxui::Element englishQualityPanel(rt::PlaybackTransportSnapshot const& state, std::int32_t const columns = 0)
+    QualityPanelView englishQualityPanel(rt::PlaybackTransportSnapshot const& state,
+                                         std::int32_t const terminalColumns = 0)
     {
-      return qualityPanel(ao::test::englishMessageCatalog(), state, defaultKeymapPlan(), columns);
-    }
-
-    std::int32_t englishQualityPanelColumns(rt::PlaybackTransportSnapshot const& state,
-                                            std::int32_t const terminalColumns)
-    {
-      return qualityPanelColumns(ao::test::englishMessageCatalog(), state, defaultKeymapPlan(), terminalColumns);
+      return qualityPanel(ao::test::englishMessageCatalog(), state, defaultKeymapPlan(), terminalColumns);
     }
 
     audio::SignalFormat cdFormat()
@@ -99,7 +93,7 @@ namespace ao::tui::test
   {
     auto state = rt::PlaybackTransportSnapshot{.quality = audio::QualityResult{.overall = audio::Quality::Unknown}};
 
-    auto const text = renderText(englishQualityPanel(state), 96);
+    auto const text = renderText(englishQualityPanel(state).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
 
     // Titled like every other popover even before a device is selected.
@@ -168,7 +162,7 @@ namespace ao::tui::test
           },
       };
 
-    auto const text = renderText(englishQualityPanel(state), 96);
+    auto const text = renderText(englishQualityPanel(state).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
 
     // The device is the popover's context, not its title.
@@ -197,7 +191,7 @@ namespace ao::tui::test
         },
     };
 
-    auto const text = renderText(englishQualityPanel(state), 96);
+    auto const text = renderText(englishQualityPanel(state).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
 
     CHECK(titleLine.contains("─ Pipeline ─ Selected Studio Digital Audio Converter "));
@@ -215,7 +209,7 @@ namespace ao::tui::test
         },
     };
 
-    auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0), 96);
+    auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
 
     CHECK(titleLine.contains("─ Audiokette ─ Systemstandard "));
@@ -241,7 +235,7 @@ namespace ao::tui::test
       state.output.selectedDevice.backendId = audio::kBackendPipeWire;
     }
 
-    auto const text = renderText(englishQualityPanel(state), 96);
+    auto const text = renderText(englishQualityPanel(state).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
 
     CHECK(titleLine.contains("─ Pipeline ──"));
@@ -281,7 +275,7 @@ namespace ao::tui::test
             }}},
       };
 
-    auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0), 96);
+    auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0).elementPtr, 96);
 
     CHECK(text.contains("Dvořák DAC"));
     CHECK(text.contains("[Quelle] 誰か"));
@@ -289,14 +283,14 @@ namespace ao::tui::test
     CHECK(text.contains("Signalverarbeitung in der Audiokette"));
 
     state.quality.assessments.clear();
-    auto const emptyText = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0), 96);
+    auto const emptyText = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0).elementPtr, 96);
     CHECK(emptyText.contains("Noch keine Audiokette"));
   }
 
   TEST_CASE("QualityPanel - width follows content and terminal bounds")
   {
     auto state = rt::PlaybackTransportSnapshot{.quality = audio::QualityResult{.overall = audio::Quality::Unknown}};
-    auto const narrowColumns = englishQualityPanelColumns(state, 120);
+    auto const narrowColumns = englishQualityPanel(state, 120).columns;
 
     state.quality.assessments = std::vector{
       audio::NodeQualityAssessment{
@@ -306,8 +300,8 @@ namespace ao::tui::test
       },
     };
 
-    CHECK(englishQualityPanelColumns(state, 120) > narrowColumns);
-    CHECK(englishQualityPanelColumns(state, 32) == 32);
+    CHECK(englishQualityPanel(state, 120).columns > narrowColumns);
+    CHECK(englishQualityPanel(state, 32).columns == 32);
   }
 
   TEST_CASE("QualityPanel - renders layout uncertainty separately from the numerical headline")
@@ -322,22 +316,22 @@ namespace ao::tui::test
         },
     };
 
-    auto const unknown = renderText(englishQualityPanel(state), 96);
+    auto const unknown = renderText(englishQualityPanel(state).elementPtr, 96);
     CHECK(unknown.contains("Bit-perfect PCM (observed software path)"));
     CHECK(unknown.contains("Channel layout not identified"));
     CHECK(unknown.contains("2 ch"));
     CHECK_FALSE(unknown.contains("Stereo"));
 
     state.quality.channelConfidence = audio::ChannelConfidence::Unverified;
-    auto const unverified = renderText(englishQualityPanel(state), 96);
+    auto const unverified = renderText(englishQualityPanel(state).elementPtr, 96);
     CHECK(unverified.contains("Bit-perfect PCM (observed software path)"));
     CHECK(unverified.contains("Channel delivery not proved"));
 
     state.quality.channelConfidence = audio::ChannelConfidence::Inferred;
-    CHECK(renderText(englishQualityPanel(state), 96).contains("Source channel layout inferred"));
+    CHECK(renderText(englishQualityPanel(state).elementPtr, 96).contains("Source channel layout inferred"));
 
     state.quality.channelConfidence = audio::ChannelConfidence::Verified;
-    auto const verified = renderText(englishQualityPanel(state), 96);
+    auto const verified = renderText(englishQualityPanel(state).elementPtr, 96);
     CHECK(verified.contains("Bit-perfect PCM (observed software path)"));
     CHECK_FALSE(verified.contains("Channel layout not identified"));
     CHECK_FALSE(verified.contains("Source channel layout inferred"));
@@ -392,15 +386,16 @@ namespace ao::tui::test
                     .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
       };
       auto const presentation = uimodel::AudioQualityFormatter{catalog}.presentation(state.quality);
-      auto const wide = renderElementFit(qualityPanel(catalog, state, defaultKeymapPlan(), kWideColumns), kWideColumns);
+      auto const wide =
+        renderElementFit(qualityPanel(catalog, state, defaultKeymapPlan(), kWideColumns).elementPtr, kWideColumns);
       INFO(wide.text);
       REQUIRE(findParagraphCells(wide.screen, presentation.headline));
       REQUIRE(findParagraphCells(wide.screen, presentation.channelNote));
       auto const wideRows = wide.screen.dimy();
       auto const narrow =
-        renderElementFit(qualityPanel(catalog, state, defaultKeymapPlan(), kNarrowColumns), kNarrowColumns);
+        renderElementFit(qualityPanel(catalog, state, defaultKeymapPlan(), kNarrowColumns).elementPtr, kNarrowColumns);
       INFO(narrow.text);
-      CHECK(narrow.screen.dimx() == kNarrowColumns);
+      CHECK(narrow.screen.PixelAt(kNarrowColumns - 1, 1).character == "│");
       CHECK(narrow.screen.dimy() > wideRows);
       CHECK_FALSE(findParagraphCells(narrow.screen, presentation.headline));
       CHECK(findParagraphCells(narrow.screen, presentation.channelNote).has_value() == !testCase.noteWraps);
