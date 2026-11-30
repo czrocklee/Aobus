@@ -11,6 +11,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -296,6 +297,44 @@ unprotected:
       REQUIRE_FALSE(savedRes);
       CHECK(savedRes.error().code == Error::Code::ValueTooLarge);
       CHECK(ao::test::readFile(configPath) == original);
+    }
+  }
+
+  TEST_CASE("ConfigStore - saves a retained group at the emission depth limit and rejects one level deeper")
+  {
+    auto const directory = ao::test::TempDir{};
+    auto const path = directory.path() / "config.yaml";
+    // The root mapping is depth 0, so N nested sequences under one key reach depth N.
+    auto const retainedGroup = [](std::size_t depth)
+    { return "future: " + std::string(depth, '[') + "value" + std::string(depth, ']') + "\n"; };
+
+    SECTION("at the limit")
+    {
+      writeFile(path, retainedGroup(132));
+      auto store = ConfigStore{path};
+      REQUIRE(store.save("new", State{}, StateYamlSchema{}));
+
+      auto reopened = ConfigStore{path};
+      auto const futureRes = reopened.contains("future");
+      REQUIRE(futureRes);
+      CHECK(*futureRes);
+      auto const newRes = reopened.contains("new");
+      REQUIRE(newRes);
+      CHECK(*newRes);
+    }
+
+    SECTION("one level deeper leaves the checkpoint unchanged")
+    {
+      auto const original = retainedGroup(133);
+      writeFile(path, original);
+      auto store = ConfigStore{path};
+      auto const res = store.save("new", State{}, StateYamlSchema{});
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::ValueTooLarge);
+      CHECK(ao::test::readFile(path) == original);
+      auto const presentRes = store.contains("new");
+      REQUIRE(presentRes);
+      CHECK_FALSE(*presentRes);
     }
   }
 

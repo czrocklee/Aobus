@@ -10,10 +10,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <ios>
 #include <string>
+#include <vector>
 
 namespace ao::gtk::test
 {
@@ -73,6 +75,43 @@ namespace ao::gtk::test
       CHECK_FALSE((*loadedRes)->root.optTooltip);
       CHECK((*loadedRes)->templates.empty());
     }
+  }
+
+  TEST_CASE("ShellLayoutStore - a preset at the depth limit saves and loads")
+  {
+    auto const directory = ao::test::TempDir{};
+    constexpr auto kCeiling = uimodel::LayoutDocumentLimits::kMaxDepth;
+    auto store = ShellLayoutStore{directory.path()};
+    auto doc = uimodel::LayoutDocument{};
+    doc.root.type = "box";
+    // Use a template and a string-list property so the emitted YAML includes the
+    // template, props and sequence wrappers in addition to every children sequence.
+    auto& templateRoot = doc.templates["panel"];
+    templateRoot.type = "box";
+    auto* leaf = &templateRoot;
+
+    for (std::size_t depth = 1; depth < kCeiling; ++depth)
+    {
+      leaf = &leaf->children.emplace_back(uimodel::LayoutNode{.type = "box"});
+    }
+
+    leaf->props["labels"] = uimodel::LayoutValue{std::vector<std::string>{"deepest"}};
+
+    REQUIRE(store.save(doc, "classic"));
+    auto const loadedRes = store.load("classic");
+    REQUIRE(loadedRes);
+    REQUIRE(*loadedRes);
+    auto const* restored = &(*loadedRes)->templates.at("panel");
+
+    for (std::size_t depth = 1; depth < kCeiling; ++depth)
+    {
+      REQUIRE(restored->children.size() == 1);
+      restored = &restored->children.front();
+    }
+
+    auto const* labels = restored->props.at("labels").getIf<std::vector<std::string>>();
+    REQUIRE(labels != nullptr);
+    CHECK(*labels == std::vector<std::string>{"deepest"});
   }
 
   TEST_CASE("ShellLayoutStore - rejected reads report exact errors and preserve bytes")
@@ -269,6 +308,57 @@ namespace ao::gtk::test
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::ValueTooLarge);
       CHECK(ao::test::readFile(filePath) == original);
+    }
+
+    SECTION("a newer preset too deep for this build stays in place")
+    {
+      // The version is checked before the payload, so the depth rejection cannot hide it.
+      auto const filePath = layoutsDir / "classic.yaml";
+      auto original = std::string{"layout:\n  version: 2\n  root: "};
+
+      for (std::size_t depth = 0; depth < uimodel::LayoutDocumentLimits::kMaxDepth; ++depth)
+      {
+        original += "{type: box, tooltip: ";
+      }
+
+      original += "{type: box}" + std::string(uimodel::LayoutDocumentLimits::kMaxDepth, '}') + "\n";
+      std::ofstream{filePath, std::ios::binary} << original;
+
+      auto const res = store.remove("classic");
+
+      REQUIRE_FALSE(res);
+      CHECK(res.error().code == Error::Code::NotSupported);
+      CHECK(ao::test::readFile(filePath) == original);
+    }
+
+    SECTION("a file that is not YAML is removed")
+    {
+      auto const filePath = layoutsDir / "broken.yaml";
+      std::ofstream{filePath, std::ios::binary} << "layout: [unterminated\n";
+
+      REQUIRE(store.remove("broken"));
+      CHECK_FALSE(std::filesystem::exists(filePath));
+    }
+
+    SECTION("a readable v1 preset over the authored depth limit is still removable")
+    {
+      auto const filePath = layoutsDir / "deep.yaml";
+      {
+        auto file = std::ofstream{filePath};
+        file << "layout:\n  version: 1\n  root: ";
+
+        for (std::size_t depth = 0; depth < uimodel::LayoutDocumentLimits::kMaxDepth; ++depth)
+        {
+          file << "{type: box, tooltip: ";
+        }
+
+        file << "{type: box}" << std::string(uimodel::LayoutDocumentLimits::kMaxDepth, '}') << '\n';
+      }
+      auto const loadedRes = store.load("deep");
+      REQUIRE_FALSE(loadedRes);
+      REQUIRE(loadedRes.error().code == Error::Code::ValueTooLarge);
+      REQUIRE(store.remove("deep"));
+      CHECK_FALSE(std::filesystem::exists(filePath));
     }
 
     SECTION("a preset that is malformed for another reason is still removed")

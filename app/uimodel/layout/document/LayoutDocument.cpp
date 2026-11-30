@@ -7,11 +7,13 @@
 #include <ao/Error.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
+#include <ao/uimodel/layout/document/LayoutPreparation.h>
 #include <ao/uimodel/layout/document/LayoutYaml.h>
 #include <ao/yaml/RymlAdapter.h>
 #include <ao/yaml/Serialization.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <format>
@@ -131,77 +133,110 @@ namespace ao::uimodel
                      yaml::boundedErrorContext(context) + " must be null, a scalar, or a scalar sequence");
   }
 
+  namespace
+  {
+    Result<> writeLayoutNodeAtDepth(ryml::NodeRef node, LayoutNode const& value, std::size_t depth)
+    {
+      if (depth > LayoutDocumentLimits::kMaxDepth)
+      {
+        return makeError(Error::Code::ValueTooLarge,
+                         std::format("Layout node depth {} exceeds limit {}", depth, LayoutDocumentLimits::kMaxDepth));
+      }
+
+      auto const writeDescendant = [depth](ryml::NodeRef child, LayoutNode const& descendant)
+      { return writeLayoutNodeAtDepth(child, descendant, depth + 1); };
+
+      AO_EXPECTS(!value.type.empty(), "Layout node type must not be empty");
+
+      auto writer = yaml::MapWriter{node};
+
+      if (!value.id.empty())
+      {
+        writer.scalar("id", value.id);
+      }
+
+      writer.scalar("type", value.type);
+
+      if (!value.props.empty())
+      {
+        writer.value("props", value.props, writeLayoutValueMap);
+      }
+
+      if (!value.layout.empty())
+      {
+        writer.value("layout", value.layout, writeLayoutValueMap);
+      }
+
+      if (!value.children.empty())
+      {
+        writer.sequence("children", value.children, writeDescendant);
+      }
+
+      if (value.optTooltip && value.optTooltip->nodePtr)
+      {
+        writer.value("tooltip", *value.optTooltip->nodePtr, writeDescendant);
+      }
+
+      return std::move(writer).finish();
+    }
+
+    Result<LayoutNode> readLayoutNodeAtDepth(ryml::ConstNodeRef node, std::string_view context, std::size_t depth)
+    {
+      if (depth > LayoutDocumentLimits::kMaxDepth)
+      {
+        return makeError(Error::Code::ValueTooLarge,
+                         std::format("{} is at layout depth {}, beyond the limit {}",
+                                     yaml::boundedErrorContext(context),
+                                     depth,
+                                     LayoutDocumentLimits::kMaxDepth));
+      }
+
+      constexpr auto kKeys = std::to_array<std::string_view>({"id", "type", "props", "layout", "children", "tooltip"});
+      auto const readDescendant = [depth](ryml::ConstNodeRef child, std::string_view childContext)
+      { return readLayoutNodeAtDepth(child, childContext, depth + 1); };
+
+      auto value = LayoutNode{};
+      auto reader = yaml::MapReader{node, kKeys, context};
+      reader.requiredScalar("type", value.type)
+        .optionalScalar("id", value.id)
+        .optionalValue("props", value.props, readLayoutValueMap)
+        .optionalValue("layout", value.layout, readLayoutValueMap)
+        .optionalSequence("children", value.children, readDescendant);
+
+      if (!reader.result())
+      {
+        return std::unexpected{reader.result().error()};
+      }
+
+      if (value.type.empty())
+      {
+        return makeError(Error::Code::FormatRejected, yaml::fieldContext(context, "type") + " must not be empty");
+      }
+
+      if (auto const tooltipNode = yaml::findChild(node, "tooltip"); tooltipNode.readable())
+      {
+        auto tooltipRes = readDescendant(tooltipNode, yaml::fieldContext(context, "tooltip"));
+
+        if (!tooltipRes)
+        {
+          return std::unexpected{tooltipRes.error()};
+        }
+
+        value.optTooltip = BoxedLayoutNode{std::move(*tooltipRes)};
+      }
+
+      return value;
+    }
+  } // namespace
+
   Result<> writeLayoutNode(ryml::NodeRef node, LayoutNode const& value)
   {
-    AO_EXPECTS(!value.type.empty(), "Layout node type must not be empty");
-
-    auto writer = yaml::MapWriter{node};
-
-    if (!value.id.empty())
-    {
-      writer.scalar("id", value.id);
-    }
-
-    writer.scalar("type", value.type);
-
-    if (!value.props.empty())
-    {
-      writer.value("props", value.props, writeLayoutValueMap);
-    }
-
-    if (!value.layout.empty())
-    {
-      writer.value("layout", value.layout, writeLayoutValueMap);
-    }
-
-    if (!value.children.empty())
-    {
-      writer.sequence("children", value.children, writeLayoutNode);
-    }
-
-    if (value.optTooltip && value.optTooltip->nodePtr)
-    {
-      writer.value("tooltip", *value.optTooltip->nodePtr, writeLayoutNode);
-    }
-
-    return std::move(writer).finish();
+    return writeLayoutNodeAtDepth(node, value, 1);
   }
 
   Result<LayoutNode> readLayoutNode(ryml::ConstNodeRef node, std::string_view context)
   {
-    constexpr auto kKeys = std::to_array<std::string_view>({"id", "type", "props", "layout", "children", "tooltip"});
-
-    auto value = LayoutNode{};
-    auto reader = yaml::MapReader{node, kKeys, context};
-    reader.requiredScalar("type", value.type)
-      .optionalScalar("id", value.id)
-      .optionalValue("props", value.props, readLayoutValueMap)
-      .optionalValue("layout", value.layout, readLayoutValueMap)
-      .optionalSequence("children", value.children, readLayoutNode);
-
-    if (!reader.result())
-    {
-      return std::unexpected{reader.result().error()};
-    }
-
-    if (value.type.empty())
-    {
-      return makeError(Error::Code::FormatRejected, yaml::fieldContext(context, "type") + " must not be empty");
-    }
-
-    if (auto const tooltipNode = yaml::findChild(node, "tooltip"); tooltipNode.readable())
-    {
-      auto tooltipRes = readLayoutNode(tooltipNode, yaml::fieldContext(context, "tooltip"));
-
-      if (!tooltipRes)
-      {
-        return std::unexpected{tooltipRes.error()};
-      }
-
-      value.optTooltip = BoxedLayoutNode{std::move(*tooltipRes)};
-    }
-
-    return value;
+    return readLayoutNodeAtDepth(node, context, 1);
   }
 
   Result<> LayoutDocumentYamlSchema::serialize(ryml::NodeRef node, LayoutDocument const& document) const

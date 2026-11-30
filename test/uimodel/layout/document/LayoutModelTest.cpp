@@ -14,9 +14,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -253,6 +256,48 @@ namespace ao::uimodel::test
     REQUIRE(decodedRes);
     CHECK(decodedRes->root.type == "spacer");
     CHECK(decodedRes->root.id.empty());
+  }
+
+  TEST_CASE("LayoutDocumentYamlSchema - accepts authored depth at the limit and rejects the next level")
+  {
+    auto const checkBoundary = [](std::string_view root, std::string_view open, std::string_view close)
+    {
+      CAPTURE(root, open);
+      auto const decode = [&](std::size_t depth)
+      {
+        auto node = std::string{"{type: box}"};
+
+        for (std::size_t level = 1; level < depth; ++level)
+        {
+          node = std::format("{}{}{}", open, node, close);
+        }
+
+        auto const source = std::format("version: 1\n{}{}", root, node);
+        auto tree = ryml::Tree{yaml::callbacks()};
+        ryml::parse_in_arena(ryml::to_csubstr(source), &tree);
+        return LayoutDocumentYamlSchema{}.deserialize(tree.rootref(), LayoutDocument{});
+      };
+      constexpr auto kMaxDepth = LayoutDocumentLimits::kMaxDepth;
+      auto atLimitRes = decode(kMaxDepth);
+      REQUIRE(atLimitRes);
+      auto encoded = ryml::Tree{yaml::callbacks()};
+      REQUIRE(LayoutDocumentYamlSchema{}.serialize(encoded.rootref(), *atLimitRes));
+      auto& subtree = atLimitRes->templates.empty() ? atLimitRes->root : atLimitRes->templates.at("unused");
+      auto parent = LayoutNode{.type = "box"};
+      parent.children.push_back(std::move(subtree));
+      subtree = std::move(parent);
+      auto oversized = ryml::Tree{yaml::callbacks()};
+      auto const writeRes = LayoutDocumentYamlSchema{}.serialize(oversized.rootref(), *atLimitRes);
+      REQUIRE_FALSE(writeRes);
+      CHECK(writeRes.error().code == Error::Code::ValueTooLarge);
+
+      auto const rejectedRes = decode(kMaxDepth + 1);
+      REQUIRE_FALSE(rejectedRes);
+      CHECK(rejectedRes.error().code == Error::Code::ValueTooLarge);
+    };
+    checkBoundary("root: ", "{type: box, children: [", "]}");
+    checkBoundary("root: ", "{type: box, tooltip: ", "}");
+    checkBoundary("root: {type: box}\ntemplates:\n  unused: ", "{type: box, children: [", "]}");
   }
 
   TEST_CASE("LayoutDocumentYamlSchema - rejects malformed and unsupported documents")

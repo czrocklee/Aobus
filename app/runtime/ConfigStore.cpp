@@ -29,6 +29,31 @@
 
 namespace ao::rt
 {
+  namespace
+  {
+    // A 64-node layout path uses a node map and children sequence per level. Allow
+    // the config, template and property/list wrappers without unbounding YAML emission.
+    constexpr ryml::id_type kMaxConfigYamlDepth = 132;
+
+    bool isWithinEmissionDepth(ryml::ConstNodeRef node, ryml::id_type depth)
+    {
+      if (depth > kMaxConfigYamlDepth)
+      {
+        return false;
+      }
+
+      for (auto child = node.first_child(); child.readable(); child = child.next_sibling())
+      {
+        if (child.is_container() && !isWithinEmissionDepth(child, depth + 1))
+        {
+          return false;
+        }
+      }
+
+      return true;
+    }
+  } // namespace
+
   ConfigStore::ConfigStore(std::filesystem::path filePath, OpenMode mode, std::optional<std::size_t> optMaxFileBytes)
     : _filePath{std::move(filePath)}
     , _yamlErrorState{utility::pathToUtf8(_filePath)}
@@ -258,7 +283,17 @@ namespace ao::rt
 
     APP_LOG_INFO("Saving config to: {}", utility::pathToUtf8(_filePath));
 
-    auto const yaml = ryml::emitrs_yaml<std::string>(candidate);
+    // The candidate includes retained groups outside the writer's schema. Reject an
+    // over-depth tree before RapidYAML would invoke its fatal tree-error callback.
+    if (!isWithinEmissionDepth(candidate.rootref(), 0))
+    {
+      return makeError(
+        Error::Code::ValueTooLarge,
+        std::format(
+          "Config file '{}' exceeds the YAML depth limit of {}", utility::pathToUtf8(_filePath), kMaxConfigYamlDepth));
+    }
+
+    auto const yaml = ryml::emitrs_yaml<std::string>(candidate, ryml::EmitOptions{}.max_depth(kMaxConfigYamlDepth));
 
     if (_optMaxFileBytes && yaml.size() > *_optMaxFileBytes)
     {
