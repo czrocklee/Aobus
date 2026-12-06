@@ -884,33 +884,12 @@ namespace ao::tui
 
         auto const frameBuildScope = frameTimer.measureBuild();
 
-        auto const* const selectedTrack = library.selectedTrackRow();
         auto const terminalSize = ftxui::Terminal::Size();
         auto const terminalColumns = terminalSize.dimx;
         auto const terminalRows = terminalSize.dimy;
         auto const playbackRows = playbackBarRows(terminalRows);
         auto const mainContentRows = terminalRows - playbackRows - kStatusBarRows;
         auto const detailVisible = shell.isDetailVisible();
-        auto const coverArtVisible = detailVisible && selectedTrack != nullptr &&
-                                     isDetailPaneShowingCoverArt(mainContentRows) && !isDetailArtworkSuppressed();
-
-        // Artwork nobody can see is still a resource read and a transform, so
-        // the request follows what the frame will actually show.
-        if (coverArtVisible)
-        {
-          coverArt.request(selectedTrack->coverArtId);
-        }
-        else
-        {
-          coverArt.clear();
-        }
-
-        auto coverElementPtr = detailCoverArt(textCatalog,
-                                              coverArtVisible ? coverArtMode : CoverArtDeliveryMode::Off,
-                                              coverArt.preview(),
-                                              coverArt.kittyPng(),
-                                              coverColumns,
-                                              &hitRegions.coverBox);
         auto const& state = playback.snapshot().transport;
         hitRegions.clearFrameLocalRows();
         library.navigation().search().invalidateMouseRegions();
@@ -969,6 +948,29 @@ namespace ao::tui
             .optRowTextCache = TrackTableRowCacheBinding{trackRowTextCache, hitRegions.trackTableRevision},
             .emptyText = library.emptyStateText(),
             .focused = shell.isTracksFocused()});
+
+        // Read after the table prepared its window, which holds the focused row.
+        auto const* const selectedTrack = library.selectedTrackRow();
+        auto const coverArtVisible = detailVisible && selectedTrack != nullptr &&
+                                     isDetailPaneShowingCoverArt(mainContentRows) && !isDetailArtworkSuppressed();
+
+        // Artwork nobody can see is still a resource read and a transform, so
+        // the request follows what the frame will actually show.
+        if (coverArtVisible)
+        {
+          coverArt.request(selectedTrack->coverArtId);
+        }
+        else
+        {
+          coverArt.clear();
+        }
+
+        auto coverElementPtr = detailCoverArt(textCatalog,
+                                              coverArtVisible ? coverArtMode : CoverArtDeliveryMode::Off,
+                                              coverArt.preview(),
+                                              coverArt.kittyPng(),
+                                              coverColumns,
+                                              &hitRegions.coverBox);
         auto const presentationTitle =
           trackPresentationDisplayLabel(textCatalog, presentation.presetId, library.presentationEntries());
         auto mainContentPtr = workspacePanel(std::move(tableElementPtr), presentationTitle, hoveredButton);

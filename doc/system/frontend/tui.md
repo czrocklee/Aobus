@@ -211,10 +211,22 @@ Only a missing or unusable active view opens the All Tracks fallback.
 A fallback or later plain-list navigation supplies that list's saved or recommended presentation as `NewViewDefault`; runtime view reuse still retains the exact active presentation.
 A successful user presentation choice records the current base list's preference, while filtering and exact workspace attachment do not.
 Reload follows the same direct materialization path; if the controller's view disappeared, it attaches a different active workspace view when available and otherwise opens All Tracks.
+An explicit reload also drops every cached row, because a row's resolved file path depends on the filesystem as well as on the library.
 
-When materializing rows, the TUI resolves paths for all tracks only if the
+Materializing a view installs only its track order and section headings from the projection; it reads no row data.
+[`LibraryTrackRows`](../../../app/tui/LibraryTrackRows.h) reads a row the first time a frame shows it or a command needs it: the track table names its window's rows once per frame and they are read through one library snapshot.
+It keeps a bounded cache of rows, including rows a command reads outside the window, and making room never drops the rows of the most recently prepared window, so the cache holds at most the bound or that window plus one row read outside it.
+A library change drops only the cached rows of tracks it inserted, deleted, or mutated, or every row after a library reset, before the refresh reinstalls the order, so publications, re-sorts, and presentation changes that keep the path-resolution mode keep the other rows.
+Because rows are read when first needed rather than with the order, a commit awaiting publication shows in the rows read after it, while the rows cached before it, the order, and the sections still show the revision the projection reflects.
+Its publication drops the cached rows of the tracks it names and reinstalls the order, so the view converges on that revision.
+A view installed while the library is at a newer revision than its projection, which reflects the revision `LibraryChanges::appliedRevision()` reports, leaves out the tracks that newer commit already deleted.
+A track deleted after installation keeps its cached row, or reads as a placeholder carrying only its id when uncached, until its publication refreshes the view.
+The table shows that placeholder, but the focused-row read returns no row for it, so the detail pane, cover art, and playback treat the track as absent.
+
+When reading rows, the TUI resolves paths for all tracks only if the
 destination view's effective columns include File Path after applying that
-List's stored layout. The decision does not depend on terminal width. If File
+List's stored layout. The decision does not depend on terminal width; a view
+installed with a different decision reads its cached rows again. If File
 Path is hidden or unavailable, the TUI skips path resolution for titled tracks
 but still requests a path for tracks with an empty stored title so the table
 and Detail can use a filename when available. See [track-list presentation](../presentation/track-presentation.md#table-rows-and-display-coordinates) for how the fallback is displayed.
@@ -420,7 +432,7 @@ Scan progress continues to use `ActivityStatusViewModel` observing `LibraryJobs`
 
 ## Selection and marks
 
-**Move focus or mark tracks.** With Tracks focused, Up/Down and the default `k`/`j` move focus without changing marks unless a visual range is active. By default, `m` toggles the focused track's mark, `Shift+A` marks every materialized track in the view, and `u` clears all marks. Marked rows remain distinguishable in every focus state.
+**Move focus or mark tracks.** With Tracks focused, Up/Down and the default `k`/`j` move focus without changing marks unless a visual range is active. By default, `m` toggles the focused track's mark, `Shift+A` marks every track in the view, and `u` clears all marks. Marked rows remain distinguishable in every focus state.
 A plain row click clears marks and focuses the clicked track; Ctrl+click toggles its mark. Playback Enter, Detail, and cover art follow focus, not marks. Marks affect the status count and the effective selection that `publishSelection()` publishes from `selectedTrackIds()`.
 
 **Grow or finish a range.** The visual-selection action (default `v`) anchors a range at the focused track. Each move combines the starting marks with the inclusive range from anchor to focus in flattened track order. Shift+click starts or extends the same range. The footer names visual mode before the count so the user can tell whether the next motion will change the selection.
@@ -497,7 +509,8 @@ The notification center can be opened explicitly even when compact status is not
 - [`LibraryScanController.cpp`](../../../app/tui/LibraryScanController.cpp) owns the single restartable scan task.
 - [`ListAuthoringController.cpp`](../../../app/tui/ListAuthoringController.cpp) and [`SmartListEditor.cpp`](../../../app/tui/SmartListEditor.cpp) own the Saved-List authoring flow; see the [TUI List-authoring specification](tui-list-authoring.md).
 - [`ExitController.cpp`](../../../app/tui/ExitController.cpp) owns the idempotent graceful-exit gate; [`SignalExitWatcherPosix.cpp`](../../../app/tui/SignalExitWatcherPosix.cpp) and [`SignalExitWatcherWindows.cpp`](../../../app/tui/SignalExitWatcherWindows.cpp) post those requests from platform signals.
-- [`LibraryController.cpp`](../../../app/tui/LibraryController.cpp) owns exact runtime-view attachment, row materialization, preference-aware plain-list navigation, and reload fallback.
+- [`LibraryController.cpp`](../../../app/tui/LibraryController.cpp) owns exact runtime-view attachment, view installation, preference-aware plain-list navigation, and reload fallback.
+- [`LibraryTrackRows.cpp`](../../../app/tui/LibraryTrackRows.cpp) owns on-demand row reads and the bounded row cache.
 - [`LibraryNavigation.cpp`](../../../app/tui/LibraryNavigation.cpp) projects the shared List preorder into chooser entries and labels; [`LibraryChooser.cpp`](../../../app/tui/LibraryChooser.cpp) paints the transient chooser independently of pinned-tree search and expansion.
 - [`PanelResize.cpp`](../../../app/tui/PanelResize.cpp) owns constrained width previews over [`PanelWidths.h`](../../../app/tui/PanelWidths.h); [`PanelResizeEvents.cpp`](../../../app/tui/PanelResizeEvents.cpp) owns pointer and keyboard resize lifecycles, cancellation, and commit.
 - [`ListNavigationModel.cpp`](../../../app/tui/ListNavigationModel.cpp), [`NavigationPanel.cpp`](../../../app/tui/NavigationPanel.cpp), and [`NavigationEvents.cpp`](../../../app/tui/NavigationEvents.cpp) own List cursor/search projection, terminal geometry, and scoped interaction.
@@ -514,7 +527,7 @@ The notification center can be opened explicitly even when compact status is not
 - [`CommandTest.cpp`](../../../test/tui/CommandTest.cpp) protects command parsing and key-action mappings.
 - [`KeymapTest.cpp`](../../../test/tui/KeymapTest.cpp) protects shared action identities, independent terminal defaults, terminal aliases and omissions, collision order, unbinding, and coupled dispatch/hint selection.
 - [`EventControllerTest.cpp`](../../../test/tui/EventControllerTest.cpp) protects input routing, live-filter debounce/cancellation, completion acceptance, key/mouse modality, seek, teardown stabilization, overlays, resizing, scan commands, selection commands, and exit without early playback stop.
-- [`PlaybackNavigationTest.cpp`](../../../test/tui/PlaybackNavigationTest.cpp) protects playback metadata link geometry, title priority, per-field hover, literal artist queries, album-group reveal, navigation history, command parity, and stale or modal pointer input.
+- [`PlaybackNavigationTest.cpp`](../../../test/tui/PlaybackNavigationTest.cpp) protects playback metadata link geometry, title priority, per-field hover, literal artist queries, album-group reveal, navigation history, command parity, stale or modal pointer input, attachment before a deletion is published, and rows read on either side of an unpublished edit converging when it is published.
 - [`PlaybackHoverTest.cpp`](../../../test/tui/PlaybackHoverTest.cpp) protects hover validity against painted geometry and explicit cancellation, including survival of an elapsed-time digit change and a height-only resize.
 - [`PlaybackModeTest.cpp`](../../../test/tui/PlaybackModeTest.cpp) protects mode codes, stable control geometry, invalid-mode targets, and localized hover hints under space and input constraints.
 - [`PinnedNavigationTest.cpp`](../../../test/tui/PinnedNavigationTest.cpp) protects independent pinning and access, dock and chooser focus, the undocked chooser entry points, divider and disclosure targets, foreground cancellation of scrollbar capture, and layout checkpoints.
@@ -528,8 +541,8 @@ The notification center can be opened explicitly even when compact status is not
 - [`ListAuthoringControllerTest.cpp`](../../../test/tui/ListAuthoringControllerTest.cpp) and [`SmartListEditorTest.cpp`](../../../test/tui/SmartListEditorTest.cpp) protect Saved-List authoring targets, preview debouncing, submission and deletion lifetime, and the editor surface; see the [TUI List-authoring specification](tui-list-authoring.md).
 - [`MouseBindingsTest.cpp`](../../../test/tui/MouseBindingsTest.cpp) protects painted shortcut bindings and clipped row hit regions.
 - [`TuiSignalProbeTest.cpp`](../../../test/tui/TuiSignalProbeTest.cpp) drives [`ao_tui_signal_probe`](../../../test/fatal/TuiSignalProbeScenario.cpp) to protect watcher signal routing and previous-handler restoration outside the ordinary unit-test process.
-- [`LibraryControllerTest.cpp`](../../../test/tui/LibraryControllerTest.cpp) protects exact restored-view attachment, valid empty projections, reload preservation, restored custom presets, list-deletion recovery, and mark/range/select-all reconciliation.
-- [`TerminalTrackColumnLayoutTest.cpp`](../../../test/tui/TerminalTrackColumnLayoutTest.cpp), [`TrackTableTest.cpp`](../../../test/tui/TrackTableTest.cpp), and [`LayoutStateStoreTest.cpp`](../../../test/tui/LayoutStateStoreTest.cpp) protect terminal-cell projection, sections, viewport, persisted widths, and selection.
+- [`LibraryControllerTest.cpp`](../../../test/tui/LibraryControllerTest.cpp) protects exact restored-view attachment, valid empty projections, reload preservation, restored custom presets, list-deletion recovery, mark/range/select-all reconciliation, and row reads limited to shown or changed tracks; [`LibraryTrackRowsTest.cpp`](../../../test/tui/LibraryTrackRowsTest.cpp) protects the row cache bound, eviction, clearing, window clamping, and placeholders.
+- [`TerminalTrackColumnLayoutTest.cpp`](../../../test/tui/TerminalTrackColumnLayoutTest.cpp), [`TrackTableTest.cpp`](../../../test/tui/TrackTableTest.cpp), and [`LayoutStateStoreTest.cpp`](../../../test/tui/LayoutStateStoreTest.cpp) protect terminal-cell projection, sections, viewport, persisted widths, and selection; `TrackTableTest.cpp` also proves that a frame prepares exactly its window's track rows before reading any of them, and that an empty table prepares and reads nothing.
 - [`ListNavigationModelTest.cpp`](../../../test/tui/ListNavigationModelTest.cpp) protects shared-tree preorder adaptation, expansion, cursor identity, and local search.
 - [`NavigationPanelTest.cpp`](../../../test/tui/NavigationPanelTest.cpp) protects docking budgets, workspace focus, and painted navigation targets.
 - [`WorkspaceUsabilityTest.cpp`](../../../test/tui/WorkspaceUsabilityTest.cpp) protects narrow workspace guidance, filter recovery controls, and playback text.

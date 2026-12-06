@@ -11,6 +11,7 @@
 #include "runtime/library/LibraryYamlExporter.h"
 #include "runtime/library/LibraryYamlImporter.h"
 #include <ao/Contract.h>
+#include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Executor.h>
 #include <ao/async/OperationCancelled.h>
@@ -227,8 +228,11 @@ namespace ao::rt
             };
           }
 
-          auto mutatedIds = result.mutatedIds;
+          auto mutatedIds = std::vector<TrackId>{};
+          mutatedIds.reserve(result.mutatedIds.size() + result.relinkedIds.size() + result.statusChangedIds.size());
+          mutatedIds.append_range(result.mutatedIds);
           mutatedIds.append_range(result.relinkedIds);
+          mutatedIds.append_range(result.statusChangedIds);
           auto changeSet = LibraryChangeSet{
             .tracksInserted = result.insertedIds,
             .tracksMutated = std::move(mutatedIds),

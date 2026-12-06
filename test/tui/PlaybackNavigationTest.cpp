@@ -3,6 +3,8 @@
 
 #include "test/MessageCatalogTestSupport.h"
 #include "test/library/TrackTestSupport.h"
+#include "test/runtime/AppRuntimeTestSupport.h"
+#include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
 #include "tui/EventController.h"
@@ -12,9 +14,9 @@
 #include "tui/ShellInteractionModel.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
-#include <ao/async/Task.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/rt/TrackMutation.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
@@ -32,15 +34,14 @@
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/color.hpp>
 
+#include <algorithm>
 #include <array>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_set>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -58,32 +59,6 @@ namespace ao::tui::test
       }
 
       REQUIRE(events.tryHandleEvent(ftxui::Event::Return));
-    }
-
-    template<typename Reply, typename Inspect>
-    void inspectBeforeDeletionPublication(EventControllerFixture& fixture,
-                                          async::Task<Result<Reply>> deletion,
-                                          Inspect inspect)
-    {
-      auto& runtime = fixture.runtime;
-      auto& executor = *fixture.executor;
-      executor.drain();
-      auto const revision = runtime.library().snapshot().revision();
-      auto completedPtr = std::make_shared<std::atomic_bool>(false);
-      auto future = runtime.async().spawn(rt::test::flagCompletionAsync(completedPtr, std::move(deletion)));
-
-      // Publishing a committed revision queues an owner callback. Wait for that
-      // commit without running the owner (including any earlier queued work).
-      for (auto queued = executor.queuedCount(); runtime.library().snapshot().revision() == revision;
-           queued = executor.queuedCount())
-      {
-        REQUIRE(executor.tryWaitUntilQueuedCount(queued + 1));
-      }
-
-      inspect();
-      REQUIRE(executor.tryDrainUntil([&] { return completedPtr->load(); }));
-      REQUIRE(future.get());
-      executor.drain();
     }
 
     RenderedElement renderPlaybackMetadata(rt::PlaybackTransportSnapshot const& state,
@@ -492,8 +467,9 @@ namespace ao::tui::test
     library.setFilterDraft("unfinished");
     fixture.shell.focusNavigation();
 
-    inspectBeforeDeletionPublication(
-      fixture,
+    rt::test::inspectBeforePublication(
+      fixture.runtime,
+      *fixture.executor,
       fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(source),
       [&]
       {
@@ -553,30 +529,31 @@ namespace ao::tui::test
     library.setFilterDraft("unfinished");
     auto const before = runtime.workspace().snapshot();
 
-    inspectBeforeDeletionPublication(fixture,
-                                     fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(preferredList),
-                                     [&]
-                                     {
-                                       auto const snapshot = runtime.library().snapshot();
-                                       REQUIRE_FALSE(snapshot.listNode(preferredList));
-                                       REQUIRE(snapshot.containsTrack(target));
-                                       auto const projectionRes =
-                                         runtime.views().findTrackListProjection(preferredView);
-                                       REQUIRE(projectionRes);
-                                       REQUIRE((*projectionRes)->indexOf(target));
+    rt::test::inspectBeforePublication(fixture.runtime,
+                                       *fixture.executor,
+                                       fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(preferredList),
+                                       [&]
+                                       {
+                                         auto const snapshot = runtime.library().snapshot();
+                                         REQUIRE_FALSE(snapshot.listNode(preferredList));
+                                         REQUIRE(snapshot.containsTrack(target));
+                                         auto const projectionRes =
+                                           runtime.views().findTrackListProjection(preferredView);
+                                         REQUIRE(projectionRes);
+                                         REQUIRE((*projectionRes)->indexOf(target));
 
-                                       auto const res = library.revealTrack(target, preferredView, preferredList);
-                                       REQUIRE_FALSE(res);
-                                       CHECK(res.error().code == Error::Code::NotFound);
-                                       CHECK(runtime.workspace().snapshot() == before);
-                                       CHECK(library.activeViewId() == browsingView);
-                                       CHECK(library.filterDraft() == "unfinished");
-                                       CHECK(library.selectedTrackIds() == std::vector{retained});
-                                       auto const state = runtime.views().trackListState(browsingView);
-                                       CHECK(state.filterExpression == filter);
-                                       CHECK(state.selection == std::vector{retained});
-                                       CHECK(library.canNavigateForward());
-                                     });
+                                         auto const res = library.revealTrack(target, preferredView, preferredList);
+                                         REQUIRE_FALSE(res);
+                                         CHECK(res.error().code == Error::Code::NotFound);
+                                         CHECK(runtime.workspace().snapshot() == before);
+                                         CHECK(library.activeViewId() == browsingView);
+                                         CHECK(library.filterDraft() == "unfinished");
+                                         CHECK(library.selectedTrackIds() == std::vector{retained});
+                                         auto const state = runtime.views().trackListState(browsingView);
+                                         CHECK(state.filterExpression == filter);
+                                         CHECK(state.selection == std::vector{retained});
+                                         CHECK(library.canNavigateForward());
+                                       });
 
     REQUIRE(library.navigateHistory(true));
     CHECK(library.activeViewId() == forwardView);
@@ -611,8 +588,9 @@ namespace ao::tui::test
 
     auto available = std::vector<bool>{};
     auto sub = library.signalTrackCursorAvailable().connect([&](bool value) { available.push_back(value); });
-    inspectBeforeDeletionPublication(
-      fixture,
+    rt::test::inspectBeforePublication(
+      fixture.runtime,
+      *fixture.executor,
       fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(target),
       [&]
       {
@@ -637,6 +615,91 @@ namespace ao::tui::test
           CHECK(available.empty());
         }
       });
+  }
+
+  TEST_CASE("LibraryController - a controller attached before a deletion is published leaves the track out")
+  {
+    auto fixture = EventControllerFixture{};
+    auto const fixtureIds = [&fixture]
+    {
+      auto const library = fixture.makeLibrary();
+      return std::vector<TrackId>{library.tracks().ids().begin(), library.tracks().ids().end()};
+    }();
+
+    // The deleted track's album sorts before the others', so its section leads
+    // the view and every kept track's projection index is ahead of its
+    // installed position.
+    for (auto const id : fixtureIds)
+    {
+      rt::test::updateRuntimeTrack(
+        *fixture.runtimeOwnerPtr,
+        id,
+        [](library::test::TrackSpec& spec) { spec.album = "Zeta"; },
+        [&fixture] { fixture.executor->drain(); });
+    }
+
+    auto const deleted =
+      fixture.addTrack(library::test::TrackSpec{.title = "Third", .album = "Solo", .uri = "third.flac"});
+    fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Albums);
+    auto library = fixture.makeLibrary();
+    REQUIRE(library.tracks().size() == 3);
+    REQUIRE(library.sections().size() == 2);
+    REQUIRE(library.tracks().indexOf(deleted) == std::size_t{0});
+    auto kept = std::vector<TrackId>{library.tracks().ids().begin(), library.tracks().ids().end()};
+    std::erase(kept, deleted);
+
+    rt::test::inspectBeforePublication(fixture.runtime,
+                                       *fixture.executor,
+                                       fixture.runtimeOwnerPtr->libraryCommands().deleteTrackAsync(deleted),
+                                       [&]
+                                       {
+                                         REQUIRE_FALSE(fixture.runtime.library().snapshot().containsTrack(deleted));
+                                         auto attached = fixture.makeLibrary();
+                                         CHECK(std::ranges::equal(attached.tracks().ids(), kept));
+                                         REQUIRE(attached.sections().size() == 1);
+                                         CHECK(attached.sections().front().rowBegin == 0);
+                                         CHECK(attached.sections().front().rowCount == kept.size());
+
+                                         // Focus and range lookups resolve installed positions, not the
+                                         // projection's indices that still count the deleted track.
+                                         REQUIRE(attached.revealTrack(kept.back()));
+                                         CHECK(attached.selectedTrack() == static_cast<std::int32_t>(kept.size() - 1));
+                                         attached.setSelectedTrackIndex(0);
+                                         attached.toggleVisualSelection();
+                                         attached.moveTrackSelection(1);
+                                         CHECK(attached.selectedTrackIds() == kept);
+                                       });
+  }
+
+  TEST_CASE("LibraryController - rows read on either side of an unpublished edit converge when it is published")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto const& rows = library.tracks();
+    REQUIRE(rows.size() == 2);
+    auto const order = std::vector<TrackId>{rows.ids().begin(), rows.ids().end()};
+    rows.prepareRows(0, 1);
+    auto const cachedTitle = rows[0].title;
+    REQUIRE(cachedTitle != "Edited");
+    auto const bindingRes = fixture.runtime.library().bindTrackTargets(order);
+    REQUIRE(bindingRes);
+
+    rt::test::inspectBeforePublication(fixture.runtime,
+                                       *fixture.executor,
+                                       fixture.runtimeOwnerPtr->libraryCommands().updateMetadataAsync(
+                                         *bindingRes, rt::MetadataPatch{.optTitle = "Edited"}),
+                                       [&]
+                                       {
+                                         // The cached row and the order keep the revision before the
+                                         // commit, while a row first read after it shows the commit.
+                                         CHECK(rows[0].title == cachedTitle);
+                                         rows.prepareRows(1, 2);
+                                         CHECK(rows[1].title == "Edited");
+                                         CHECK(std::ranges::equal(rows.ids(), order));
+                                       });
+
+    CHECK(rows[0].title == "Edited");
+    CHECK(rows[1].title == "Edited");
   }
 
   TEST_CASE("EventController - stale playback identity or metadata cannot navigate")

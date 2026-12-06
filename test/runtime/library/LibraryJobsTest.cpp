@@ -1323,6 +1323,45 @@ namespace ao::rt::test
     CHECK(libraryFixture.library().libraryRevision(transaction) == 0);
   }
 
+  TEST_CASE("LibraryJobs - a scan that finds a file missing publishes its Track as mutated")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const sourceFile = audio::test::requireAudioFixture("basic_metadata.flac");
+    std::filesystem::copy_file(sourceFile, libraryFixture.root() / "song.flac");
+    auto executor = QueuedExecutor{};
+    auto changes = makeLibraryChanges(executor, libraryFixture.library());
+    auto runtimeFixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
+    auto& runtime = runtimeFixture.runtime();
+    auto& jobs = runtimeFixture.jobs();
+    auto const importRes = runQueuedTask(
+      runtime, executor, jobs.applyScanPlanAsync(LibraryScan{libraryFixture.library()}.buildPlan().value()));
+    REQUIRE(importRes);
+    REQUIRE(importRes->insertedIds.size() == 1);
+    auto observed = std::vector<LibraryChangeSet>{};
+    auto changedSubscription =
+      changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
+    std::filesystem::remove(libraryFixture.root() / "song.flac");
+
+    auto const res = runQueuedTask(
+      runtime, executor, jobs.applyScanPlanAsync(LibraryScan{libraryFixture.library()}.buildPlan().value()));
+
+    REQUIRE(res);
+    CHECK(res->missingCount == 1);
+    CHECK(res->statusChangedIds == importRes->insertedIds);
+    CHECK(res->mutatedIds.empty());
+    REQUIRE(observed.size() == 1);
+    CHECK(observed.front().tracksMutated == importRes->insertedIds);
+    CHECK(observed.front().tracksInserted.empty());
+    CHECK(observed.front().tracksDeleted.empty());
+
+    // The file is already recorded as missing, so a repeated scan commits nothing.
+    auto const repeatedRes = runQueuedTask(
+      runtime, executor, jobs.applyScanPlanAsync(LibraryScan{libraryFixture.library()}.buildPlan().value()));
+    REQUIRE(repeatedRes);
+    CHECK(repeatedRes->statusChangedIds.empty());
+    CHECK(observed.size() == 1);
+  }
+
   TEST_CASE("LibraryJobs - applyScanPlanAsync can defer new audio identity")
   {
     auto libraryFixture = MusicLibraryFixture{};

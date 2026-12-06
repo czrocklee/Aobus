@@ -14,6 +14,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/TrackRow.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <list>
+#include <span>
 #include <string>
 
 namespace ao::tui::test
@@ -140,7 +142,7 @@ namespace ao::tui::test
   {
     auto const rendered = renderElement(
       trackTableView(ao::test::englishMessageCatalog(),
-                     {},
+                     std::span<rt::TrackRow const>{},
                      0,
                      kInvalidTrackId,
                      rt::defaultTrackPresentationSpec(),

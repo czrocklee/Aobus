@@ -4,6 +4,7 @@
 #include "LibraryController.h"
 
 #include "LibraryNavigation.h"
+#include "LibraryTrackRows.h"
 #include "SelectionNavigation.h"
 #include "ShellText.h"
 #include "TrackPresentationNavigation.h"
@@ -14,6 +15,7 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationState.h>
+#include <ao/rt/ScopedTimer.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
@@ -40,6 +42,7 @@
 #include <cstdint>
 #include <expected>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -53,6 +56,11 @@ namespace ao::tui
 {
   namespace
   {
+    // A set of ids, such as the marks, is resolved by index lookups while it is
+    // few against the view; from this share of its rows up, one pass over the
+    // view is cheaper.
+    constexpr std::size_t kIdShareForViewScan = 8;
+
     void normalizeListTreeNames(i18n::MessageCatalog const& textCatalog, uimodel::ListTreeProjection& tree)
     {
       for (auto& [id, row] : tree.rowsById)
@@ -64,6 +72,73 @@ namespace ao::tui
           row.name = i18n::requiredText(textCatalog, i18n::MessageId::LibraryUnnamedList);
         }
       }
+    }
+
+    // Leaves out tracks @p library no longer holds and shrinks each section to
+    // the rows it keeps, dropping sections left empty. Returns how many tracks
+    // were left out.
+    std::size_t dropAbsentTracks(rt::LibrarySnapshot const& library,
+                                 std::vector<TrackId>& trackIds,
+                                 std::vector<TrackSection>& sections)
+    {
+      // A commit that deleted none of the view's tracks allocates nothing.
+      auto const firstAbsent =
+        std::ranges::find_if(trackIds, [&library](TrackId const id) { return !library.containsTrack(id); });
+
+      if (firstAbsent == trackIds.end())
+      {
+        return 0;
+      }
+
+      auto const rowCount = trackIds.size();
+      auto const firstAbsentIndex = static_cast<std::size_t>(firstAbsent - trackIds.begin());
+      // keptBefore[index] counts the kept rows in front of row index; every row
+      // in front of the first absent one is kept. Only sections need it.
+      auto keptBefore = std::vector<std::size_t>{};
+
+      if (!sections.empty())
+      {
+        keptBefore.resize(rowCount + 1);
+        std::iota(
+          keptBefore.begin(), keptBefore.begin() + static_cast<std::ptrdiff_t>(firstAbsentIndex) + 1, std::size_t{0});
+      }
+
+      // Kept rows are compacted in place.
+      auto keptCount = firstAbsentIndex;
+
+      for (auto index = firstAbsentIndex + 1; index < rowCount; ++index)
+      {
+        if (!keptBefore.empty())
+        {
+          keptBefore[index] = keptCount;
+        }
+
+        if (library.containsTrack(trackIds[index]))
+        {
+          trackIds[keptCount++] = trackIds[index];
+        }
+      }
+
+      auto const droppedCount = rowCount - keptCount;
+      trackIds.resize(keptCount);
+
+      if (keptBefore.empty())
+      {
+        return droppedCount;
+      }
+
+      keptBefore.back() = keptCount;
+
+      for (auto& section : sections)
+      {
+        auto const end = std::min(section.rowBegin + section.rowCount, rowCount);
+        auto const begin = std::min(section.rowBegin, end);
+        section.rowBegin = keptBefore[begin];
+        section.rowCount = keptBefore[end] - keptBefore[begin];
+      }
+
+      std::erase_if(sections, [](TrackSection const& section) { return section.rowCount == 0; });
+      return droppedCount;
     }
   } // namespace
 
@@ -79,6 +154,7 @@ namespace ao::tui
     , _textCatalog{std::move(textCatalog)}
     , _listPresentations{listPresentations}
     , _trackColumnLayouts{trackColumnLayouts}
+    , _trackRows{library}
   {
     auto const attachedRes = attachActiveWorkspaceView();
 
@@ -112,7 +188,21 @@ namespace ao::tui
       {
         _observedLibraryRevision = std::max(_observedLibraryRevision, changeSet.libraryRevision);
         invalidateFocusedCredits();
-        reloadActiveList();
+
+        // Only rows whose tracks changed are read again; the refresh below
+        // reinstalls the order and sections without touching other cached rows.
+        if (changeSet.libraryReset)
+        {
+          _trackRows.evictAll();
+        }
+        else
+        {
+          _trackRows.evict(changeSet.tracksInserted);
+          _trackRows.evict(changeSet.tracksDeleted);
+          _trackRows.evict(changeSet.tracksMutated);
+        }
+
+        refreshActiveList();
 
         if (changeSet.libraryReset || !changeSet.listsUpserted.empty() || !changeSet.listsDeleted.empty())
         {
@@ -128,7 +218,7 @@ namespace ao::tui
       return _viewSyncError;
     }
 
-    if (!_tracks.empty())
+    if (!_trackRows.empty())
     {
       return {};
     }
@@ -179,14 +269,14 @@ namespace ao::tui
     return rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Library).spec;
   }
 
-  rt::TrackRow const* LibraryController::selectedTrackRow() const noexcept
+  rt::TrackRow const* LibraryController::selectedTrackRow() const
   {
-    if (_selectedTrack < 0 || static_cast<std::size_t>(_selectedTrack) >= _tracks.size())
+    if (_selectedTrack < 0)
     {
       return nullptr;
     }
 
-    return &_tracks[static_cast<std::size_t>(_selectedTrack)];
+    return _trackRows.findRow(static_cast<std::size_t>(_selectedTrack));
   }
 
   uimodel::TrackCreditSections const& LibraryController::focusedCredits() const
@@ -236,11 +326,30 @@ namespace ao::tui
 
     ids.reserve(_markedIds.size());
 
-    for (auto const& entry : _tracks)
+    if (_markedIds.size() * kIdShareForViewScan < _trackRows.size())
     {
-      if (_markedIds.contains(entry.id))
+      auto indexedIds = std::vector<std::pair<std::size_t, TrackId>>{};
+      indexedIds.reserve(_markedIds.size());
+      auto const projectionPtr = _loadedProjectionPtr.lock();
+
+      for (auto const id : _markedIds)
       {
-        ids.push_back(entry.id);
+        if (auto const optIndex = rowIndexOf(id, projectionPtr.get()); optIndex)
+        {
+          indexedIds.emplace_back(*optIndex, id);
+        }
+      }
+
+      std::ranges::sort(indexedIds);
+      std::ranges::transform(indexedIds, std::back_inserter(ids), &std::pair<std::size_t, TrackId>::second);
+      return ids;
+    }
+
+    for (auto const id : _trackRows.ids())
+    {
+      if (_markedIds.contains(id))
+      {
+        ids.push_back(id);
       }
     }
 
@@ -278,7 +387,7 @@ namespace ao::tui
 
   void LibraryController::moveTrackSelection(std::int32_t const delta)
   {
-    _selectedTrack = moveSelection(_selectedTrack, delta, _tracks.size());
+    _selectedTrack = moveSelection(_selectedTrack, delta, _trackRows.size());
     afterFocusMove();
   }
 
@@ -300,7 +409,7 @@ namespace ao::tui
 
   void LibraryController::setSelectedTrackIndex(std::int32_t const index)
   {
-    _selectedTrack = moveSelection(index, 0, _tracks.size());
+    _selectedTrack = moveSelection(index, 0, _trackRows.size());
     afterFocusMove();
   }
 
@@ -373,22 +482,22 @@ namespace ao::tui
 
   void LibraryController::applyVisualRange()
   {
-    if (!_optVisualAnchor || _tracks.empty())
+    if (!_optVisualAnchor || _trackRows.empty())
     {
       return;
     }
 
-    auto const anchorIt = std::ranges::find(_tracks, *_optVisualAnchor, &rt::TrackRow::id);
+    auto const optAnchor = rowIndexOf(*_optVisualAnchor);
 
-    if (anchorIt == _tracks.end())
+    if (!optAnchor)
     {
       return;
     }
 
     // Only the anchor has to be located: the focus is already a row index, and
     // this runs on every step of a held motion key.
-    auto const anchor = static_cast<std::size_t>(std::distance(_tracks.begin(), anchorIt));
-    auto const focus = clampSelection(static_cast<std::size_t>(std::max(0, _selectedTrack)), _tracks.size());
+    auto const anchor = *optAnchor;
+    auto const focus = clampSelection(static_cast<std::size_t>(std::max(0, _selectedTrack)), _trackRows.size());
     auto const begin = std::min(anchor, focus);
     auto const end = std::max(anchor, focus);
 
@@ -397,7 +506,7 @@ namespace ao::tui
 
     for (auto index = begin; index <= end; ++index)
     {
-      _markedIds.insert(_tracks[index].id);
+      _markedIds.insert(_trackRows.idAt(index));
     }
   }
 
@@ -411,12 +520,8 @@ namespace ao::tui
   {
     endVisualSelection();
     _markedIds.clear();
-    _markedIds.reserve(_tracks.size());
-
-    for (auto const& entry : _tracks)
-    {
-      _markedIds.insert(entry.id);
-    }
+    _markedIds.reserve(_trackRows.size());
+    _markedIds.insert(_trackRows.ids().begin(), _trackRows.ids().end());
 
     publishSelection();
   }
@@ -496,7 +601,7 @@ namespace ao::tui
     }
 
     auto const& section = _sections[static_cast<std::size_t>(sectionIndex)];
-    std::size_t const lastTrackIndex = _tracks.empty() ? 0 : _tracks.size() - 1;
+    std::size_t const lastTrackIndex = _trackRows.empty() ? 0 : _trackRows.size() - 1;
     _selectedTrack = static_cast<std::int32_t>(std::min(section.rowBegin, lastTrackIndex));
     afterFocusMove();
     return librarySection(_textCatalog, trackSectionDisplayName(_textCatalog, section));
@@ -509,26 +614,10 @@ namespace ao::tui
       return false;
     }
 
-    // The projection maintains an indexed track-to-row lookup. _tracks can drift
-    // from projection indices when a row's LMDB lookup was skipped, so trust the
-    // index only when the materialized row matches and otherwise scan below.
-    if (auto const foundRes = _views.findTrackListProjection(_activeViewId); foundRes && *foundRes != nullptr)
+    if (auto const optIndex = rowIndexOf(trackId); optIndex)
     {
-      if (auto const optIndex = (*foundRes)->indexOf(trackId);
-          optIndex && *optIndex < _tracks.size() && _tracks[*optIndex].id == trackId)
-      {
-        _selectedTrack = static_cast<std::int32_t>(*optIndex);
-        return true;
-      }
-    }
-
-    for (std::size_t index = 0; index < _tracks.size(); ++index)
-    {
-      if (_tracks[index].id == trackId)
-      {
-        _selectedTrack = static_cast<std::int32_t>(index);
-        return true;
-      }
+      _selectedTrack = static_cast<std::int32_t>(*optIndex);
+      return true;
     }
 
     return false;
@@ -536,8 +625,7 @@ namespace ao::tui
 
   TrackId LibraryController::focusedTrackId() const noexcept
   {
-    auto const* track = selectedTrackRow();
-    return track == nullptr ? kInvalidTrackId : track->id;
+    return _selectedTrack < 0 ? kInvalidTrackId : _trackRows.idAt(static_cast<std::size_t>(_selectedTrack));
   }
 
   void LibraryController::invalidateFocusedCredits() noexcept
@@ -546,9 +634,36 @@ namespace ao::tui
     _focusedCredits = {};
   }
 
-  bool LibraryController::containsTrackId(TrackId const trackId) const noexcept
+  std::optional<std::size_t> LibraryController::rowIndexOf(TrackId const trackId) const
   {
-    return std::ranges::contains(_tracks, trackId, &rt::TrackRow::id);
+    return rowIndexOf(trackId, _loadedProjectionPtr.lock().get());
+  }
+
+  std::optional<std::size_t> LibraryController::rowIndexOf(TrackId const trackId,
+                                                           rt::TrackListProjection const* const projection) const
+  {
+    if (projection == nullptr)
+    {
+      return _trackRows.indexOf(trackId);
+    }
+
+    auto const optIndex = projection->indexOf(trackId);
+
+    if (_loadedOrderIsProjection && !_loadedRowsDirty)
+    {
+      // The installed order is the projection's own, so its index is exact,
+      // including for an id the view does not hold.
+      return optIndex;
+    }
+
+    // LibraryTrackRows checks the projection's index against the installed
+    // order before trusting it.
+    return _trackRows.indexOf(trackId, optIndex);
+  }
+
+  bool LibraryController::containsTrackId(TrackId const trackId) const
+  {
+    return rowIndexOf(trackId).has_value();
   }
 
   void LibraryController::clearMarkState()
@@ -561,18 +676,33 @@ namespace ao::tui
   {
     auto live = std::unordered_set<TrackId>{};
 
-    if (ids.empty())
+    if (ids.empty() || _trackRows.empty())
     {
       return live;
     }
 
-    live.reserve(ids.size());
+    live.reserve(std::min(ids.size(), _trackRows.size()));
 
-    for (auto const& entry : _tracks)
+    if (ids.size() * kIdShareForViewScan < _trackRows.size())
     {
-      if (ids.contains(entry.id))
+      auto const projectionPtr = _loadedProjectionPtr.lock();
+
+      for (auto const id : ids)
       {
-        live.insert(entry.id);
+        if (rowIndexOf(id, projectionPtr.get()))
+        {
+          live.insert(id);
+        }
+      }
+
+      return live;
+    }
+
+    for (auto const id : _trackRows.ids())
+    {
+      if (ids.contains(id))
+      {
+        live.insert(id);
       }
     }
 
@@ -606,8 +736,7 @@ namespace ao::tui
 
   void LibraryController::publishSelection()
   {
-    if (auto const available = focusedTrackId() != kInvalidTrackId;
-        std::exchange(_trackCursorAvailable, available) != available)
+    if (auto const available = hasFocusedTrack(); std::exchange(_trackCursorAvailable, available) != available)
     {
       _trackCursorAvailableSignal.emit(available);
     }
@@ -820,7 +949,8 @@ namespace ao::tui
         Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
     }
 
-    return libraryRevealedTrack(_textCatalog, trackDisplayTitle(_textCatalog, _tracks[_selectedTrack]));
+    return libraryRevealedTrack(
+      _textCatalog, trackDisplayTitle(_textCatalog, _trackRows[static_cast<std::size_t>(_selectedTrack)]));
   }
 
   bool LibraryController::canNavigateBack() const
@@ -960,7 +1090,7 @@ namespace ao::tui
 
     if (!trySetSelectedTrackById(previousTrackId))
     {
-      _selectedTrack = moveSelection(_selectedTrack, 0, _tracks.size());
+      _selectedTrack = moveSelection(_selectedTrack, 0, _trackRows.size());
     }
 
     // Marks are reconciled against the final focus, because a running visual
@@ -1139,7 +1269,9 @@ namespace ao::tui
     {
       _loadedProjectionSub.reset();
       _loadedProjectionPtr.reset();
-      _tracks.clear();
+      _loadedOrderIsProjection = false;
+      _loadedRowsDirty = false;
+      _trackRows.clear();
       _sections.clear();
       ++_trackRowsRevision;
       clearMarkState();
@@ -1171,13 +1303,19 @@ namespace ao::tui
   {
     if (!trySetSelectedTrackById(previousTrackId))
     {
-      _selectedTrack = moveSelection(_selectedTrack, 0, _tracks.size());
+      _selectedTrack = moveSelection(_selectedTrack, 0, _trackRows.size());
     }
 
     reconcileMarks();
   }
 
   void LibraryController::reloadActiveList()
+  {
+    _trackRows.evictAll();
+    refreshActiveList();
+  }
+
+  void LibraryController::refreshActiveList()
   {
     if (auto res = refreshKeepingSelection(); !res)
     {
@@ -1235,7 +1373,7 @@ namespace ao::tui
       // are reconciled only once that focus is settled.
       if (!trySetSelectedTrackById(previousTrackId))
       {
-        _selectedTrack = moveSelection(previousSelectedTrack, 0, _tracks.size());
+        _selectedTrack = moveSelection(previousSelectedTrack, 0, _trackRows.size());
       }
 
       reconcileMarks();
@@ -1305,6 +1443,7 @@ namespace ao::tui
 
   Result<LibraryController::TrackItemsSnapshot> LibraryController::materializeView(rt::TrackListViewState const& state)
   {
+    auto const timer = rt::ScopedTimer{"LibraryController::materializeView"};
     auto const foundProjectionRes = _views.findTrackListProjection(state.id);
 
     if (!foundProjectionRes)
@@ -1323,47 +1462,51 @@ namespace ao::tui
     auto const pathMode = std::ranges::contains(fields, rt::TrackField::FilePath) ? rt::TrackRowPathMode::Resolve
                                                                                   : rt::TrackRowPathMode::IfUntitled;
     auto const& projectionPtr = *foundProjectionRes;
-    auto const reader = _library.snapshot();
-    auto snapshot = TrackItemsSnapshot{.projectionPtr = projectionPtr};
-    snapshot.tracks.reserve(projectionPtr->size());
-    snapshot.sections.reserve(projectionPtr->groupCount());
+    auto const rowCount = projectionPtr->size();
+    auto const groupCount = projectionPtr->groupCount();
+    // Only the display order and the section headings are read here; a frame
+    // reads the row data of the rows it shows through LibraryTrackRows.
+    auto snapshot = TrackItemsSnapshot{.projectionPtr = projectionPtr, .pathMode = pathMode};
+    snapshot.trackIds.resize(rowCount);
 
-    auto optActiveGroupIndex = std::optional<std::size_t>{};
-
-    for (std::size_t index = 0; index < projectionPtr->size(); ++index)
+    for (std::size_t index = 0; index < rowCount; ++index)
     {
-      auto const trackId = projectionPtr->trackIdAt(index);
+      snapshot.trackIds[index] = projectionPtr->trackIdAt(index);
+    }
 
-      if (auto optRow = reader.trackRow(trackId, pathMode); optRow)
+    snapshot.sections.reserve(groupCount);
+
+    for (std::size_t groupIndex = 0; groupIndex < groupCount; ++groupIndex)
+    {
+      auto group = projectionPtr->groupAt(groupIndex);
+
+      if (group.rows.count == 0)
       {
-        auto const optGroupIndex = projectionPtr->groupIndexAt(index);
-
-        if (optGroupIndex && *optGroupIndex < projectionPtr->groupCount())
-        {
-          if (!optActiveGroupIndex || *optActiveGroupIndex != *optGroupIndex)
-          {
-            auto group = projectionPtr->groupAt(*optGroupIndex);
-            auto heading = uimodel::formatTrackGroupHeading(_textCatalog, group.heading);
-            snapshot.sections.push_back(TrackSection{
-              .rowBegin = snapshot.tracks.size(),
-              .rowCount = 0,
-              .primaryText = std::move(heading.primaryText),
-              .secondaryText = std::move(heading.secondaryText),
-              .tertiaryText = std::move(heading.tertiaryText),
-              .imageId = group.imageId,
-            });
-            optActiveGroupIndex = optGroupIndex;
-          }
-
-          ++snapshot.sections.back().rowCount;
-        }
-        else
-        {
-          optActiveGroupIndex.reset();
-        }
-
-        snapshot.tracks.push_back(std::move(*optRow));
+        continue;
       }
+
+      auto heading = uimodel::formatTrackGroupHeading(_textCatalog, group.heading);
+      snapshot.sections.push_back(TrackSection{
+        .rowBegin = group.rows.start,
+        .rowCount = group.rows.count,
+        .primaryText = std::move(heading.primaryText),
+        .secondaryText = std::move(heading.secondaryText),
+        .tertiaryText = std::move(heading.tertiaryText),
+        .imageId = group.imageId,
+      });
+    }
+
+    if (snapshot.trackIds.empty())
+    {
+      return snapshot;
+    }
+
+    // Projections reflect the revision their replica applied. A commit applied
+    // after it can already have deleted some of this view's tracks; they are
+    // left out now rather than shown without data until that publication.
+    if (auto const library = _library.snapshot(); library.revision() > _library.changes().appliedRevision())
+    {
+      snapshot.matchesProjection = dropAbsentTracks(library, snapshot.trackIds, snapshot.sections) == 0;
     }
 
     return snapshot;
@@ -1378,7 +1521,8 @@ namespace ao::tui
                                                                { _loadedRowsDirty = true; });
     }
 
-    _tracks = std::move(snapshot.tracks);
+    _trackRows.assign(std::move(snapshot.trackIds), snapshot.pathMode);
+    _loadedOrderIsProjection = snapshot.matchesProjection;
     _sections = std::move(snapshot.sections);
     ++_trackRowsRevision;
     _loadedRowsDirty = false;
@@ -1474,7 +1618,7 @@ namespace ao::tui
     // different view starts at the top.
     if (!trySetSelectedTrackById(previousTrackId))
     {
-      _selectedTrack = moveSelection(previousSelectedTrack, 0, _tracks.size());
+      _selectedTrack = moveSelection(previousSelectedTrack, 0, _trackRows.size());
     }
 
     reconcileMarks();

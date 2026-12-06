@@ -257,6 +257,9 @@ namespace ao::rt
     std::vector<TrackId> insertedIds;
     std::vector<TrackId> mutatedIds;
     std::vector<TrackId> relinkedIds;
+    /// Tracks whose file status changed with no other change, such as every
+    /// Track of a file found missing; they publish as mutated Tracks.
+    std::vector<TrackId> statusChangedIds;
     std::int32_t missingCount = 0;
     std::int32_t staleCount = 0;
     std::int32_t failureCount = 0;

@@ -146,6 +146,8 @@ namespace ao::rt
       std::optional<SegmentFacts> optSegment;
       TrackBuilderSnapshot builder;
       library::FileManifestBuilder manifest;
+      // Whether the record changes the size or mtime its existing file stores.
+      bool fileFactsChanged = false;
     };
 
     std::unexpected<Error> yamlRepresentationError(Error error, std::string_view const context)
@@ -1609,10 +1611,11 @@ namespace ao::rt
     Result<> importCovers(ryml::ConstNodeRef const& trackNode,
                           ValidatedResourceMap const& resources,
                           library::TrackBuilder& builder) const;
-    Result<> applyFileMetadata(ryml::ConstNodeRef const& trackNode,
-                               std::string_view uriStr,
-                               std::optional<library::FileManifestView> const& optManifest,
-                               library::FileManifestBuilder& manifestBuilder) const;
+    // Returns whether the record changes the size or mtime @p optManifest stores.
+    Result<bool> applyFileMetadata(ryml::ConstNodeRef const& trackNode,
+                                   std::string_view uriStr,
+                                   std::optional<library::FileManifestView> const& optManifest,
+                                   library::FileManifestBuilder& manifestBuilder) const;
     void buildListOrder(library::ListBuilder& builder,
                         ValidatedList const& importedList,
                         std::unordered_map<std::uint32_t, TrackId> const& yamlTrackIdToInternalId,
@@ -1895,13 +1898,42 @@ namespace ao::rt
       }
     }
 
+    auto const manifestReader = ml.manifest().reader(transaction);
+    auto expandedCarriers = boost::unordered_flat_set<std::string_view>{};
+
     for (auto const& importedTrack : prepared.tracks)
     {
       if (importedTrack.optExistingTrackId && beforeTracks.contains(*importedTrack.optExistingTrackId))
       {
         changeSet.tracksMutated.push_back(*importedTrack.optExistingTrackId);
       }
+
+      // Every segment of a carrier reads the file's size and mtime, so a record
+      // that changes them mutates the segments the document leaves out too.
+      // The records of one carrier agree on those facts, so its segments are
+      // added once.
+      if (!importedTrack.optSegment || !importedTrack.fileFactsChanged ||
+          !expandedCarriers.insert(importedTrack.uri).second)
+      {
+        continue;
+      }
+
+      if (auto const optManifest = manifestReader.get(importedTrack.uri); optManifest)
+      {
+        for (auto const segmentTrackId : optManifest->segmentTrackIds())
+        {
+          if (beforeTracks.contains(segmentTrackId))
+          {
+            changeSet.tracksMutated.push_back(segmentTrackId);
+          }
+        }
+      }
     }
+
+    // A carrier's segments include the ones its records matched above.
+    std::ranges::sort(changeSet.tracksMutated);
+    auto const uniqueEnd = std::ranges::unique(changeSet.tracksMutated).begin();
+    changeSet.tracksMutated.erase(uniqueEnd, changeSet.tracksMutated.end());
 
     for (auto const [listId, view] : ml.lists().reader(transaction))
     {
@@ -2490,11 +2522,11 @@ namespace ao::rt
     }
 
     auto manifestBuilder = library::FileManifestBuilder::makeEmpty();
+    auto const fileFactsRes = applyFileMetadata(validatedTrack.node, validatedTrack.uri, optManifest, manifestBuilder);
 
-    if (auto metadataRes = applyFileMetadata(validatedTrack.node, validatedTrack.uri, optManifest, manifestBuilder);
-        !metadataRes)
+    if (!fileFactsRes)
     {
-      return std::unexpected{metadataRes.error()};
+      return std::unexpected{fileFactsRes.error()};
     }
 
     auto snapshotRes = TrackBuilderSnapshot::make(builder);
@@ -2509,7 +2541,8 @@ namespace ao::rt
                          .optExistingTrackId = optExistingTrackId,
                          .optSegment = validatedTrack.optSegment,
                          .builder = std::move(*snapshotRes),
-                         .manifest = std::move(manifestBuilder)};
+                         .manifest = std::move(manifestBuilder),
+                         .fileFactsChanged = *fileFactsRes};
   }
 
   Result<> LibraryYamlImporter::Impl::importTracks(std::vector<PreparedTrack> const& tracks,
@@ -2657,10 +2690,10 @@ namespace ao::rt
     return {};
   }
 
-  Result<> LibraryYamlImporter::Impl::applyFileMetadata(ryml::ConstNodeRef const& trackNode,
-                                                        std::string_view uriStr,
-                                                        std::optional<library::FileManifestView> const& optManifest,
-                                                        library::FileManifestBuilder& manifestBuilder) const
+  Result<bool> LibraryYamlImporter::Impl::applyFileMetadata(ryml::ConstNodeRef const& trackNode,
+                                                            std::string_view uriStr,
+                                                            std::optional<library::FileManifestView> const& optManifest,
+                                                            library::FileManifestBuilder& manifestBuilder) const
   {
     auto const fileSizeNode = yaml::findChild(trackNode, "file-size");
     auto const mtimeNode = yaml::findChild(trackNode, "mtime");
@@ -2686,7 +2719,7 @@ namespace ao::rt
               seedOmittedFileFacts(*optFullPath, !fileSizeNode.readable(), !mtimeNode.readable(), manifestBuilder);
             !seedRes)
         {
-          return seedRes;
+          return std::unexpected{seedRes.error()};
         }
       }
     }
@@ -2730,7 +2763,7 @@ namespace ao::rt
       manifestBuilder.audioPayloadLength(0).audioSignature({});
     }
 
-    return {};
+    return sizeChanged || mtimeChanged;
   }
 
   Result<> LibraryYamlImporter::Impl::loadTrackBaseline(std::string_view uriStr,

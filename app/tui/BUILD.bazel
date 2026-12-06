@@ -46,6 +46,7 @@ cc_library(
         "LibraryController.cpp",
         "LibraryNavigation.cpp",
         "LibraryScanController.cpp",
+        "LibraryTrackRows.cpp",
         "ListAuthoringController.cpp",
         "ListNavigationModel.cpp",
         "ListOrderController.cpp",

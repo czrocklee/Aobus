@@ -108,7 +108,12 @@ REGISTRATION_MACROS = SUPPORTED_REGISTRATION_MACROS | UNSUPPORTED_REGISTRATION_M
 # names. Bounded to the current workload consumers only; test/perf/report/
 # is ordinary core correctness and stays outside this rule.
 WORKLOAD_DIRECTORY_PARTS = ("perf", "baseline")
-WORKLOAD_BENCHMARK_PARTS = ("tui", "TrackTableBenchmark.cpp")
+WORKLOAD_BENCHMARK_PARTS = frozenset(
+    {
+        ("tui", "LibraryControllerBenchmark.cpp"),
+        ("tui", "TrackTableBenchmark.cpp"),
+    }
+)
 
 # String-literal prefixes: a raw string may use a custom delimiter, an
 # encoding prefix may not. Inside registration arguments even these appear
@@ -335,7 +340,7 @@ def _is_workload_file(path: Path, test_root: Path) -> bool:
         return False
     if relative.parts[: len(WORKLOAD_DIRECTORY_PARTS)] == WORKLOAD_DIRECTORY_PARTS:
         return True
-    return relative.parts == WORKLOAD_BENCHMARK_PARTS
+    return relative.parts in WORKLOAD_BENCHMARK_PARTS
 
 
 def _is_discovery_candidate(path: Path, test_root: Path) -> bool:

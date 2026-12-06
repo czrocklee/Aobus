@@ -274,9 +274,9 @@ A file whose art was removed leaves the track with no cover reference, and the d
 Retagging a file back to its earlier art reuses the existing row, since equal content has one digest.
 The scan report has no cover-specific field. When a file's covers are refreshed, the item keeps its file classification rather than reporting the replacement of its cover references separately.
 
-The result carries the committed revision, inserted ids, mutated ids, every affected member id in `relinkedIds`, the physical file count in `relinkedFileCount`, the missing count, the ordinary stale-item count, and the item-failure count.
+The result carries the committed revision, inserted ids, mutated ids, every affected member id in `relinkedIds`, the physical file count in `relinkedFileCount`, every Track of a file newly found missing in `statusChangedIds`, the missing count, the ordinary stale-item count, and the item-failure count.
 One carrier contributes every member id and increments `relinkedFileCount` once.
-Live publication appends `relinkedIds` to the mutated-track set, and workflow mutation detection uses those ids. Neither treats the physical file count as track identity.
+Live publication appends `relinkedIds` and `statusChangedIds` to the mutated-track set, and workflow mutation detection uses those ids. Neither treats the physical file count or the missing count as track identity.
 Coordinated and offline application report cancellation through `OperationCancelled`, so a successful result never also claims cancellation.
 Only a successful commit makes those content counts observable.
 
@@ -359,6 +359,7 @@ only for presenting issues and scheduling optional identity backfill after a
 fast-bootstrap scan. Committed data reaches runtime replicas and projections
 through `LibraryChanges`; workflow completion performs no independent refresh.
 Created segment Tracks publish like other created Tracks. A scan deletes no Track, so it publishes no deletion of its own.
+Marking a file missing publishes every Track of that file, each segment of a carrier included, as mutated, because their rows read the file's status.
 
 ## Implementation map
 
@@ -378,7 +379,7 @@ Created segment Tracks publish like other created Tracks. A scan deletes no Trac
 ## Test map
 
 - [`ScanPlanTest.cpp`](../../../test/runtime/library/ScanPlanTest.cpp) proves opacity, classifications, URI normalization, move identity, constrained explicit relink derivation and consumption, ambiguity, and errors, including entries whose paths form no URI.
-- [`CueScanTest.cpp`](../../../test/runtime/library/CueScanTest.cpp) proves same-name precedence, case-variant candidates, UTF-8 rejection, missing-ordinal recreation, and that a broken or newly added sheet deletes or rewrites nothing that exists.
+- [`CueScanTest.cpp`](../../../test/runtime/library/CueScanTest.cpp) proves same-name precedence, case-variant candidates, UTF-8 rejection, missing-ordinal recreation, that a broken or newly added sheet deletes or rewrites nothing that exists, and that a carrier newly found missing reports every segment once.
 - [`ScanApplyOperationTest.cpp`](../../../test/runtime/library/ScanApplyOperationTest.cpp) proves library-id binding, stale-new replay protection, atomic application, curated-metadata preservation, cover replacement on `Changed` and `Moved` items, descriptor retention, relinking, failures, progress, and cancellation.
 - [`ScanWorkMetadataTest.cpp`](../../../test/runtime/library/ScanWorkMetadataTest.cpp) distinguishes work-source precedence on new imports from preservation of file-derived and manually curated work on changed-file scans.
 - [`ScanPerformanceMetadataTest.cpp`](../../../test/runtime/library/ScanPerformanceMetadataTest.cpp) protects new credit import and preservation of complete curated Credits and independent RecordingDate on rescans.
@@ -387,6 +388,7 @@ Created segment Tracks publish like other created Tracks. A scan deletes no Trac
 - [`TrackBuilderSnapshotTest.cpp`](../../../test/runtime/library/TrackBuilderSnapshotTest.cpp) proves raw credit-text ownership through source expiry and move, validation/canonicalization at reconstructed-builder admission, and conversion of scan cover bytes to counted observed descriptors before mutation.
 - [`LibraryScanWorkflowTest.cpp`](../../../test/uimodel/library/task/LibraryScanWorkflowTest.cpp) proves frontend-shared plan disposition and mutation reporting.
 - [`AudioIdentityIndexerTest.cpp`](../../../test/runtime/library/AudioIdentityIndexerTest.cpp) proves concurrency, revalidation, cancellation, skip, and failure behavior.
+- [`LibraryJobsTest.cpp`](../../../test/runtime/library/LibraryJobsTest.cpp) proves that a scan finding a file missing publishes its Track as mutated, and that a repeated scan publishes nothing; [`LibraryScanTest.cpp`](../../../test/runtime/library/LibraryScanTest.cpp) proves that the Track is reported only by the scan that changed its status.
 - [`AudioFingerprintVerificationTest.cpp`](../../../test/runtime/library/AudioFingerprintVerificationTest.cpp) covers targeted adoption, manifest-only publication, and refusal of stale or incompatible evidence.
 - [`AudioFingerprintVerificationConcurrencyTest.cpp`](../../../test/runtime/library/AudioFingerprintVerificationConcurrencyTest.cpp) covers confirmation exclusion during backfill and revalidation when queued confirmation or backfill receives its writer turn.
 - [`AudioIdentityTest.cpp`](../../../test/library/AudioIdentityTest.cpp) proves signature calculation and cancellation.

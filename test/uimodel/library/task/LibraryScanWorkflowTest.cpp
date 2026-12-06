@@ -109,6 +109,13 @@ namespace ao::uimodel::test
     relinkedOnly.optApplyResult.emplace();
     relinkedOnly.optApplyResult->relinkedIds.emplace_back(3);
     CHECK(relinkedOnly.hasMutatedLibrary());
+
+    // A file newly found missing commits a status change for its Tracks.
+    auto statusOnly = LibraryScanWorkflowResult{};
+    statusOnly.optApplyResult.emplace();
+    statusOnly.optApplyResult->missingCount = 1;
+    statusOnly.optApplyResult->statusChangedIds.emplace_back(4);
+    CHECK(statusOnly.hasMutatedLibrary());
   }
 
   TEST_CASE("LibraryScanWorkflow - an empty library completes as up to date without applying")
