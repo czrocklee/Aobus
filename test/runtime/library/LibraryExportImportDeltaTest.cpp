@@ -11,6 +11,7 @@
 #include "test/library/TrackTestSupport.h"
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/runtime/AsyncTestSupport.h"
+#include "test/runtime/CueYamlTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include <ao/AudioScalars.h>
@@ -822,6 +823,47 @@ library:
     REQUIRE(optExistingTrack);
     CHECK(optInsertedTrack->metadata().title() == "Inserted");
     CHECK(optExistingTrack->metadata().title() == "After");
+  }
+
+  TEST_CASE("LibraryYaml - a merge that changes a carrier's file facts publishes every segment")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto const yamlPath = temp.path() / "carrier.yaml";
+    auto segmentIds = std::vector<TrackId>{};
+    {
+      auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
+      auto const size = std::string_view{"      file-size: 100\n"};
+      REQUIRE(importCue(
+        ml,
+        yamlPath,
+        cueDocument(cueRecord(1, 0, 44100, 132300, 44100, size) + cueRecord(2, 44100, 88200, 132300, 44100, size))));
+      segmentIds = carrierIds(ml);
+    }
+
+    REQUIRE(segmentIds.size() == 2);
+    auto executorPtr = std::make_unique<QueuedExecutor>();
+    auto& executor = *executorPtr;
+    auto core = ao::test::requireValue(CoreRuntime::create(
+      std::move(executorPtr), temp.path(), temp.path(), {}, library::test::kTestMusicLibraryMapBytes));
+    auto observed = std::vector<LibraryChangeSet>{};
+    auto subscription = core.library().changes().onChanged([&observed](LibraryChangeSet const& value) noexcept
+                                                           { observed.push_back(value); });
+
+    // The document names only the first segment, but the size it changes is
+    // the file's, which the second segment's row shows as well.
+    {
+      auto yaml = std::ofstream{yamlPath};
+      yaml << cueDocument(cueRecord(1, 0, 44100, 132300, 44100, "      file-size: 200\n"));
+    }
+
+    REQUIRE(importThroughRuntime(core, executor, yamlPath, ImportMode::Merge));
+
+    REQUIRE(observed.size() == 1);
+    std::ranges::sort(segmentIds);
+    CHECK(observed.front().tracksMutated == segmentIds);
+    auto const optLeftOut = core.library().snapshot().trackRow(segmentIds.back());
+    REQUIRE(optLeftOut);
+    CHECK(optLeftOut->fileSize == 200);
   }
 
   TEST_CASE("LibraryYaml - restore publishes a library reset")

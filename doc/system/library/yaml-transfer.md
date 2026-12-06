@@ -279,6 +279,7 @@ Preview publishes nothing.
 
 Restore publishes `libraryReset: true` and no incremental ID lists.
 Merge publishes `libraryReset: false` with newly inserted tracks, matched tracks as mutated, and newly created lists as upserted.
+When a record changes the size or mtime of an existing CUE carrier, every segment the carrier already held is mutated as well, since each segment's row shows its file's facts.
 
 ## Failure and cancellation
 
@@ -383,7 +384,7 @@ Apply revalidates the source bytes and target runtime, library identity, and rev
 ## Test map
 
 - [`LibraryExportImportTest.cpp`](../../../test/runtime/library/LibraryExportImportTest.cpp) proves mode baselines, overlays, reports, and preview equivalence.
-- [`LibraryExportImportDeltaTest.cpp`](../../../test/runtime/library/LibraryExportImportDeltaTest.cpp) covers Delta relay, title clears in Full and Metadata Merge, library id retention, rollback, and change sets.
+- [`LibraryExportImportDeltaTest.cpp`](../../../test/runtime/library/LibraryExportImportDeltaTest.cpp) covers Delta relay, title clears in Full and Metadata Merge, library id retention, rollback, and change sets, including the segments a merge leaves out of a carrier whose file facts it changes.
 - [`LibraryExportImportCoverArtTest.cpp`](../../../test/runtime/library/LibraryExportImportCoverArtTest.cpp) proves the resource table, reference closure, export determinism, and each mode's cover terminal state.
 - [`LibraryExportImportListTest.cpp`](../../../test/runtime/library/LibraryExportImportListTest.cpp) proves list-only transfer, references, remapping, and dangling counts.
 - [`LibraryYamlSchemaTest.cpp`](../../../test/runtime/library/LibraryYamlSchemaTest.cpp) proves closed-schema, scope, enum, URI, duplicate-key, list-semantic, and storage-limit rejection.
