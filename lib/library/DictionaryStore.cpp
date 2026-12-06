@@ -16,6 +16,8 @@
 #include <ao/utility/ByteView.h>
 
 #include <array>
+#include <atomic>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -38,9 +40,7 @@ namespace ao::library
   DictionaryStore::DictionaryStore(lmdb::IntegerKeyDatabase db,
                                    lmdb::ReadTransaction const& transaction,
                                    detail::LibraryIdentity const& identity)
-    : _database{std::move(db)}
-    , _identity{&identity}
-    , _stringToId{0, DictHash{&_idToStringStorage}, DictEqual{&_idToStringStorage}}
+    : _database{std::move(db)}, _identity{&identity}, _stringToId{0, DictHash{&_texts}, DictEqual{&_texts}}
   {
     auto const reader = _database.reader(transaction);
     _stringToId.reserve(reader.entryCount());
@@ -56,7 +56,7 @@ namespace ao::library
       std::uint32_t rawId = 0;
       std::memcpy(&rawId, rawKey.data(), sizeof(rawId));
 
-      if (auto const expectedId = _idToStringStorage.size() + 1U; static_cast<std::size_t>(rawId) != expectedId)
+      if (auto const expectedId = _texts.size() + 1U; static_cast<std::size_t>(rawId) != expectedId)
       {
         detail::throwLibraryError(
           Error::Code::CorruptData,
@@ -72,7 +72,7 @@ namespace ao::library
         detail::throwLibraryError(std::move(error));
       }
 
-      _idToStringStorage.emplace_back(text);
+      _texts.append(std::string{text});
 
       if (!_stringToId.insert(DictionaryId{rawId}).second)
       {
@@ -80,19 +80,16 @@ namespace ao::library
       }
     }
 
-    _publishedSize = _idToStringStorage.size();
+    _publishedSize.store(_texts.size(), std::memory_order_relaxed);
   }
 
   void DictionaryStore::refresh(lmdb::IntegerKeyDatabase::Reader const& reader)
   {
     auto const count = reader.entryCount();
-    {
-      auto const lock = std::shared_lock{_mutex};
 
-      if (count <= _publishedSize)
-      {
-        return;
-      }
+    if (count <= _publishedSize.load(std::memory_order_acquire))
+    {
+      return;
     }
 
     // Only a snapshot that actually needs more ids takes this slow path.
@@ -100,7 +97,7 @@ namespace ao::library
     // publication instead of appending its prepared tail a second time.
     auto const publicationLock = std::scoped_lock{_tailPublicationMutex};
     auto const lock = std::scoped_lock{_mutex};
-    auto const previousSize = _publishedSize;
+    auto const previousSize = _publishedSize.load(std::memory_order_relaxed);
 
     if (count <= previousSize)
     {
@@ -119,24 +116,76 @@ namespace ao::library
         auto const text = utility::bytes::stringView(*optBytes);
         auto const validRes = detail::validatePersistedLibraryText(text, "Dictionary entry");
         AO_INVARIANT(validRes, "Committed dictionary tail contains invalid text");
-        _idToStringStorage.emplace_back(text);
+        _texts.append(std::string{text});
         auto const inserted = _stringToId.insert(id).second;
         AO_INVARIANT(inserted, "Committed dictionary tail rebinds existing text");
       }
     }
     catch (...)
     {
-      while (_idToStringStorage.size() > previousSize)
+      while (_texts.size() > previousSize)
       {
-        _stringToId.erase(DictionaryId{static_cast<std::uint32_t>(_idToStringStorage.size())});
-        _idToStringStorage.pop_back();
+        _stringToId.erase(DictionaryId{static_cast<std::uint32_t>(_texts.size())});
+        _texts.popBack();
       }
 
       throw;
     }
 
-    _publishedSize = count;
+    _publishedSize.store(count, std::memory_order_release);
     ++_generation;
+  }
+
+  DictionaryStore::TextTable::Location DictionaryStore::TextTable::locate(std::size_t index) noexcept
+  {
+    auto const biased = index + (std::size_t{1} << kFirstBlockBits);
+    auto const highBit = static_cast<std::size_t>(std::bit_width(biased)) - 1;
+    return Location{.block = highBit - kFirstBlockBits, .offset = biased - (std::size_t{1} << highBit)};
+  }
+
+  std::size_t DictionaryStore::TextTable::blockCapacity(std::size_t const block) noexcept
+  {
+    return std::size_t{1} << (block + kFirstBlockBits);
+  }
+
+  DictionaryStore::TextTable::~TextTable()
+  {
+    while (_size != 0)
+    {
+      popBack();
+    }
+  }
+
+  std::string const& DictionaryStore::TextTable::operator[](std::size_t index) const noexcept
+  {
+    auto const [block, offset] = locate(index);
+    return _blocks[block][offset];
+  }
+
+  void DictionaryStore::TextTable::append(std::string text)
+  {
+    auto const [block, offset] = locate(_size);
+
+    if (offset == 0)
+    {
+      _blocks[block] = std::allocator<std::string>{}.allocate(blockCapacity(block));
+    }
+
+    std::construct_at(_blocks[block] + offset, std::move(text));
+    ++_size;
+  }
+
+  void DictionaryStore::TextTable::popBack() noexcept
+  {
+    AO_EXPECTS(_size != 0);
+    --_size;
+    auto const [block, offset] = locate(_size);
+    std::destroy_at(_blocks[block] + offset);
+
+    if (offset == 0)
+    {
+      std::allocator<std::string>{}.deallocate(std::exchange(_blocks[block], nullptr), blockCapacity(block));
+    }
   }
 
   std::string_view DictionaryStore::get(DictionaryId id) const
@@ -153,14 +202,15 @@ namespace ao::library
 
   std::optional<std::string_view> DictionaryStore::findText(DictionaryId id) const
   {
-    auto const lock = std::shared_lock{_mutex};
-
-    if (id == kInvalidDictionaryId || id.raw() > _publishedSize)
+    // Acquiring the published size makes every entry below it, and the block
+    // holding it, visible without _mutex. Entries never move or change once
+    // published, so a concurrent append or rollback above it cannot race.
+    if (id == kInvalidDictionaryId || id.raw() > _publishedSize.load(std::memory_order_acquire))
     {
       return std::nullopt;
     }
 
-    return _idToStringStorage[id.raw() - 1];
+    return _texts[id.raw() - 1];
   }
 
   std::optional<DictionaryId> DictionaryStore::findId(std::string_view str) const
@@ -171,7 +221,8 @@ namespace ao::library
 
   std::optional<DictionaryId> DictionaryStore::findPublishedId(std::string_view text) const
   {
-    if (auto const it = _stringToId.find(text); it != _stringToId.end() && it->raw() <= _publishedSize)
+    if (auto const it = _stringToId.find(text);
+        it != _stringToId.end() && it->raw() <= _publishedSize.load(std::memory_order_relaxed))
     {
       return *it;
     }
@@ -187,8 +238,7 @@ namespace ao::library
 
   std::size_t DictionaryStore::size() const
   {
-    auto const lock = std::shared_lock{_mutex};
-    return _publishedSize;
+    return _publishedSize.load(std::memory_order_acquire);
   }
 
   std::uint64_t DictionaryStore::bindSymbols(std::span<std::string const> symbols, std::span<DictionaryId> ids) const
@@ -209,8 +259,7 @@ namespace ao::library
     Impl(DictionaryStore& owner, lmdb::WriteTransaction& writeTransaction)
       : dictionary{&owner}, transaction{&writeTransaction}
     {
-      auto const lock = std::shared_lock{dictionary->_mutex};
-      auto const committedSize = dictionary->_publishedSize;
+      auto const committedSize = dictionary->_publishedSize.load(std::memory_order_acquire);
       nextId =
         committedSize < std::numeric_limits<std::uint32_t>::max() ? static_cast<std::uint32_t>(committedSize) + 1 : 0;
     }
@@ -339,7 +388,8 @@ namespace ao::library
 
       publicationLock = std::unique_lock{dictionary->_tailPublicationMutex};
       auto const lock = std::scoped_lock{dictionary->_mutex};
-      auto const expectedFirstId = static_cast<std::uint32_t>(dictionary->_publishedSize) + 1;
+      auto const expectedFirstId =
+        static_cast<std::uint32_t>(dictionary->_publishedSize.load(std::memory_order_relaxed)) + 1;
 
       AO_INVARIANT(
         delta.front()->second.raw() == expectedFirstId, "Dictionary publication order changed during a library write");
@@ -352,7 +402,7 @@ namespace ao::library
       for (auto const& entry : delta)
       {
         auto node = overlay.extract(entry);
-        dictionary->_idToStringStorage.emplace_back(std::move(node.key()));
+        dictionary->_texts.append(std::move(node.key()));
         auto const inserted = dictionary->_stringToId.insert(node.mapped()).second;
         AO_INVARIANT(inserted, "Dictionary publication would rebind an existing string");
         ++insertedCount;
@@ -370,7 +420,7 @@ namespace ao::library
 
       {
         auto const lock = std::scoped_lock{dictionary->_mutex};
-        dictionary->_publishedSize = dictionary->_idToStringStorage.size();
+        dictionary->_publishedSize.store(dictionary->_texts.size(), std::memory_order_release);
         dictionary->_generation++;
       }
       publicationLock.unlock();
@@ -386,18 +436,20 @@ namespace ao::library
       {
         auto const lock = std::scoped_lock{dictionary->_mutex};
 
+        auto const publishedSize = dictionary->_publishedSize.load(std::memory_order_relaxed);
+
         // Extracted iterators are no longer valid. The indexed tail is exactly the
         // dense prefix of hidden rows whose reverse-index insertion succeeded.
         while (insertedCount != 0)
         {
-          auto const id = DictionaryId{static_cast<std::uint32_t>(dictionary->_publishedSize + insertedCount)};
+          auto const id = DictionaryId{static_cast<std::uint32_t>(publishedSize + insertedCount)};
           dictionary->_stringToId.erase(id);
           --insertedCount;
         }
 
-        while (dictionary->_idToStringStorage.size() > dictionary->_publishedSize)
+        while (dictionary->_texts.size() > publishedSize)
         {
-          dictionary->_idToStringStorage.pop_back();
+          dictionary->_texts.popBack();
         }
       }
       publicationLock.unlock();

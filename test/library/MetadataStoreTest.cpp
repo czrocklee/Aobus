@@ -21,11 +21,21 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <future>
+#include <latch>
+#include <stop_token>
 #include <string>
+#include <thread>
 #include <type_traits>
+#include <vector>
 
 namespace ao::library::test
 {
@@ -252,5 +262,126 @@ namespace ao::library::test
     CHECK(original == "Original borrowed text");
     CHECK(original.data() == originalAddress);
     CHECK(library.dictionary().get(originalId).data() == originalAddress);
+  }
+
+  TEST_CASE("MusicLibrary - lock-free dictionary readers follow an external refresh into a new storage block",
+            "[concurrency]")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const& dictionary = library.dictionary();
+    // 1,024 entries fill the first storage block, so the child's entries
+    // refresh into the second.
+    constexpr std::uint32_t kSeedCount = 1024;
+    auto const seedText = [](std::uint32_t const id) { return "seed " + std::to_string(id); };
+    {
+      auto write = writeTransaction(library);
+
+      for (std::uint32_t id = 1; id <= kSeedCount; ++id)
+      {
+        REQUIRE(ao::test::requireValue(physicalDictionary(write).intern(seedText(id))) == DictionaryId{id});
+      }
+
+      REQUIRE(write.commit());
+    }
+
+    REQUIRE(dictionary.size() == kSeedCount);
+    // A short text lives inside its table entry, so this address moves if the
+    // entry does.
+    auto const* const firstAddress = dictionary.get(DictionaryId{1}).data();
+    constexpr std::size_t kReaderCount = 3;
+    auto ready = std::latch{kReaderCount};
+    auto failed = std::atomic<bool>{false};
+    auto tails = std::array<std::vector<std::string>, kReaderCount>{};
+
+    // Nothing but the dictionary's own publication orders a reader after the
+    // refresh, so each reader must reach the refreshed tail through size() and
+    // findText() alone while the published entries below it stay intact.
+    auto const read = [&](std::stop_token const stopToken, std::vector<std::string>& tail)
+    {
+      ready.count_down();
+      auto nextId = kSeedCount + 1;
+
+      while (!stopToken.stop_requested())
+      {
+        auto const size = dictionary.size();
+
+        for (std::uint32_t id = 1; id <= kSeedCount; ++id)
+        {
+          if (dictionary.findText(DictionaryId{id}) != seedText(id))
+          {
+            failed.store(true, std::memory_order_relaxed);
+          }
+        }
+
+        if (dictionary.get(DictionaryId{1}).data() != firstAddress)
+        {
+          failed.store(true, std::memory_order_relaxed);
+        }
+
+        for (; nextId <= size; ++nextId)
+        {
+          auto const optText = dictionary.findText(DictionaryId{nextId});
+
+          if (!optText)
+          {
+            failed.store(true, std::memory_order_relaxed);
+            return;
+          }
+
+          tail.emplace_back(*optText);
+        }
+
+        if (size > kSeedCount)
+        {
+          return;
+        }
+      }
+    };
+
+    {
+      // Each reader returns once it has read the refreshed tail; if a step
+      // below fails, the destructors request stop before they join.
+      auto readers = std::array<std::jthread, kReaderCount>{};
+
+      for (std::size_t index = 0; index < kReaderCount; ++index)
+      {
+        readers[index] = std::jthread{read, std::ref(tails[index])};
+      }
+
+      ready.wait();
+      auto const result = ao::test::runProbeProcess(ao::test::siblingProbeExecutablePath("ao_library_probe"),
+                                                    std::string{"commit-dictionary:"} + temp.path().filename().string(),
+                                                    std::chrono::seconds{15});
+      REQUIRE(result.hasSuccessfulExit());
+      REQUIRE(result.standardOutput == "committed-dictionary");
+      auto const fresh = library.readTransaction();
+      // Readers wait for the refreshed tail, so they would never return if
+      // the refresh published nothing.
+      REQUIRE(dictionary.size() > kSeedCount);
+
+      for (auto& reader : readers)
+      {
+        reader.join();
+      }
+    }
+
+    auto const finalSize = static_cast<std::uint32_t>(dictionary.size());
+    auto expectedTail = std::vector<std::string>{};
+
+    for (auto id = kSeedCount + 1; id <= finalSize; ++id)
+    {
+      expectedTail.emplace_back(dictionary.get(DictionaryId{id}));
+    }
+
+    CHECK(std::ranges::contains(expectedTail, std::string{"Child artist"}));
+    CHECK_FALSE(failed.load(std::memory_order_relaxed));
+
+    for (auto const& tail : tails)
+    {
+      CHECK(tail == expectedTail);
+    }
+
+    CHECK(dictionary.get(DictionaryId{1}).data() == firstAddress);
   }
 } // namespace ao::library::test
