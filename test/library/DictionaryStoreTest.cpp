@@ -22,7 +22,6 @@
 #include <string>
 #include <string_view>
 #include <thread>
-#include <tuple>
 #include <utility>
 
 namespace ao::library::test
@@ -289,31 +288,6 @@ namespace ao::library::test
     }
   }
 
-  TEST_CASE("DictionaryReadCache - resolves values after bounded collisions")
-  {
-    auto const temp = ao::test::TempDir{};
-    auto library = openTestLibrary(temp);
-    auto transaction = writeTransaction(library);
-    // IDs separated by the cache capacity map to the same slot.
-    auto const first = requireIntern(transaction, "first");
-
-    for (std::uint32_t index = 1; index < detail::kDictionaryReadCacheCapacity; ++index)
-    {
-      std::ignore = requireIntern(transaction, "filler_" + std::to_string(index));
-    }
-
-    auto const second = requireIntern(transaction, "second");
-    REQUIRE(second.raw() == first.raw() + detail::kDictionaryReadCacheCapacity);
-    REQUIRE(transaction.commit());
-
-    auto cache = DictionaryReadCache{library.dictionary()};
-    CHECK(cache.get(first) == "first");
-    CHECK(cache.get(first) == "first");
-    CHECK(cache.get(second) == "second");
-    CHECK(cache.get(first) == "first");
-    CHECK(cache.get(second) == "second");
-  }
-
   TEST_CASE("DictionaryStore - readers observe complete committed publications", "[concurrency]")
   {
     auto const temp = ao::test::TempDir{};
@@ -341,7 +315,7 @@ namespace ao::library::test
     {
       ready.count_down();
       start.wait();
-      auto context = DictionaryReadContext{library.dictionary()};
+      auto const context = DictionaryReadContext{library.dictionary()};
       std::uint32_t probeBatch = 0;
       std::uint32_t newestRead = stableId.raw();
 

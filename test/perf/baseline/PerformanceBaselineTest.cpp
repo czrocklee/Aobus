@@ -1212,8 +1212,7 @@ namespace ao::rt::test
       auto& musicLibrary = bench.musicLibrary;
       auto transaction = musicLibrary.readTransaction();
       auto reader = musicLibrary.tracks().reader(transaction);
-      auto caselessDictionaryCache = library::DictionaryReadCache{musicLibrary.dictionary()};
-      auto caselessDictionaryContext = library::DictionaryReadContext{caselessDictionaryCache};
+      auto const caselessDictionaryContext = library::DictionaryReadContext{musicLibrary.dictionary()};
       auto caselessBinding = query::PlanBinding{*planRes, caselessDictionaryContext};
       auto evaluator = query::PlanEvaluator{};
 

@@ -32,8 +32,7 @@ namespace ao::query::test
       auto const plan = compileOk(parseOk(expression));
       REQUIRE(plan.accessProfile == AccessProfile::ColdOnly);
       auto evaluator = PlanEvaluator{};
-      auto cache = library::DictionaryReadCache{fixture.dictionary()};
-      auto context = library::DictionaryReadContext{cache};
+      auto const context = library::DictionaryReadContext{fixture.dictionary()};
       auto const binding = PlanBinding{plan, context};
       auto const matches = evaluator.matches(binding, fixture.coldOnlyView());
       CHECK(evaluator.matchesFullPlan(binding, fixture.coldOnlyView()) == matches);

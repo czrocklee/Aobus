@@ -19,7 +19,7 @@ namespace ao::query
   struct ExecutionPlan;
 
   /**
-   * Resolves one immutable execution plan against one bounded dictionary context.
+   * Resolves one immutable execution plan against one dictionary context.
    *
    * The binding borrows the plan and, when supplied, the dictionary context; each
    * borrowed object must outlive the binding. Construct it once per evaluation
@@ -34,7 +34,9 @@ namespace ao::query
     explicit PlanBinding(ExecutionPlan const& plan);
 
     /// @pre @p plan and @p dictionary both outlive the binding.
-    PlanBinding(ExecutionPlan const& plan, library::DictionaryReadContext& dictionary);
+    PlanBinding(ExecutionPlan const& plan, library::DictionaryReadContext const& dictionary);
+    /// The binding keeps the context's address, so a temporary context would dangle.
+    PlanBinding(ExecutionPlan const& plan, library::DictionaryReadContext const&& dictionary) = delete;
     ~PlanBinding();
 
     PlanBinding(PlanBinding const&) = delete;
@@ -55,8 +57,6 @@ namespace ao::query
    * Uses bloom filter for fast tag rejection and linear instruction execution.
    * Evaluation mutates scratch registers and may update the binding's cache;
    * do not share an evaluator or binding across concurrent evaluations.
-   * Independent concurrent batches must also use separate DictionaryReadCache
-   * instances or cache-free dictionary contexts.
    */
   class PlanEvaluator
   {

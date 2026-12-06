@@ -29,8 +29,6 @@ namespace ao::library
   {
     class DictionaryTerms;
     class LibraryIdentity;
-
-    inline constexpr std::uint32_t kDictionaryReadCacheCapacity = 4096;
   }
 
   class WriteTransaction;
@@ -251,50 +249,21 @@ namespace ao::library
   };
 
   /**
-   * Reuses immutable dictionary values during one bounded read batch.
+   * Synchronous dictionary context for query and format evaluation.
    *
-   * The cache is not thread-safe. It borrows values from the DictionaryStore
-   * and must not outlive that store. Its collision-replacing table has bounded
-   * memory; eviction only causes a later store read and never changes results.
-   * Empty values are deliberately not cached; a later read simply consults the
-   * store again.
-   */
-  class DictionaryReadCache final
-  {
-  public:
-    explicit DictionaryReadCache(DictionaryStore const& dictionary);
-
-    std::string_view get(DictionaryId id);
-    DictionaryStore const& dictionary() const noexcept;
-
-  private:
-    struct Entry final
-    {
-      DictionaryId id{};
-      std::string_view value{};
-    };
-
-    DictionaryStore const* _dictionary;
-    std::unique_ptr<std::array<Entry, detail::kDictionaryReadCacheCapacity>> _entriesPtr;
-  };
-
-  /**
-   * Bounded synchronous dictionary context for query and format evaluation.
-   *
-   * The context borrows the store and optional batch cache. It must not outlive
-   * either owner and does not provide a multi-call dictionary snapshot.
+   * The context borrows the store and must not outlive it. It holds no other
+   * state, so concurrent evaluations may share it. It does not provide a
+   * multi-call dictionary snapshot.
    */
   class DictionaryReadContext final
   {
   public:
     explicit DictionaryReadContext(DictionaryStore const& dictionary);
-    explicit DictionaryReadContext(DictionaryReadCache& cache);
 
     std::uint64_t bind(std::span<std::string const> symbols, std::span<DictionaryId> ids) const;
-    std::string_view get(DictionaryId id);
+    std::string_view get(DictionaryId id) const;
 
   private:
     DictionaryStore const* _dictionary;
-    DictionaryReadCache* _cache = nullptr;
   };
 } // namespace ao::library

@@ -499,50 +499,8 @@ namespace ao::library
     _implPtr->rollbackPublication();
   }
 
-  DictionaryReadCache::DictionaryReadCache(DictionaryStore const& dictionary)
-    : _dictionary{&dictionary}
-  {
-  }
-
-  std::string_view DictionaryReadCache::get(DictionaryId id)
-  {
-    auto const slot = id.raw() % detail::kDictionaryReadCacheCapacity;
-
-    if (_entriesPtr != nullptr && id != kInvalidDictionaryId)
-    {
-      if (auto const& entry = (*_entriesPtr)[slot]; entry.id == id)
-      {
-        return entry.value;
-      }
-    }
-
-    auto const value = _dictionary->get(id);
-
-    if (!value.empty())
-    {
-      if (_entriesPtr == nullptr)
-      {
-        _entriesPtr = std::make_unique<std::array<Entry, detail::kDictionaryReadCacheCapacity>>();
-      }
-
-      (*_entriesPtr)[slot] = Entry{.id = id, .value = value};
-    }
-
-    return value;
-  }
-
-  DictionaryStore const& DictionaryReadCache::dictionary() const noexcept
-  {
-    return *_dictionary;
-  }
-
   DictionaryReadContext::DictionaryReadContext(DictionaryStore const& dictionary)
     : _dictionary{&dictionary}
-  {
-  }
-
-  DictionaryReadContext::DictionaryReadContext(DictionaryReadCache& cache)
-    : _dictionary{&cache.dictionary()}, _cache{&cache}
   {
   }
 
@@ -551,9 +509,9 @@ namespace ao::library
     return _dictionary->bindSymbols(symbols, ids);
   }
 
-  std::string_view DictionaryReadContext::get(DictionaryId id)
+  std::string_view DictionaryReadContext::get(DictionaryId id) const
   {
-    return _cache != nullptr ? _cache->get(id) : _dictionary->get(id);
+    return _dictionary->get(id);
   }
 } // namespace ao::library
 

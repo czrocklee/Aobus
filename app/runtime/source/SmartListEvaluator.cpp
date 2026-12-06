@@ -58,7 +58,7 @@ namespace ao::rt
     {
       ProfiledPlanBinding(std::size_t const index,
                           query::ExecutionPlan const& plan,
-                          library::DictionaryReadContext& dictionary)
+                          library::DictionaryReadContext const& dictionary)
         : listIndex{index}, profile{query::accessProfile(plan)}, binding{plan, dictionary}
       {
       }
@@ -358,8 +358,7 @@ namespace ao::rt
 
     auto const transaction = _ml.readTransaction();
     auto const reader = _ml.tracks().reader(transaction);
-    auto dictionaryCache = library::DictionaryReadCache{_ml.dictionary()};
-    auto dictionaryContext = library::DictionaryReadContext{dictionaryCache};
+    auto const dictionaryContext = library::DictionaryReadContext{_ml.dictionary()};
     auto bindings = std::vector<ProfiledPlanBinding>{};
     bindings.reserve(lists.size());
 
@@ -716,13 +715,12 @@ namespace ao::rt
   SmartListEvaluator::MembersByList SmartListEvaluator::scanChunk(std::span<TrackId const> const chunkIds,
                                                                   std::span<SmartListSource* const> const lists) const
   {
-    // Every chunk gets its own read transaction, store reader, dictionary
-    // cache, bindings, evaluator and member vectors, so concurrently running
-    // chunks never share mutable state.
+    // Every chunk gets its own read transaction, store reader, bindings,
+    // evaluator and member vectors, so concurrently running chunks never share
+    // mutable state.
     auto const transaction = _ml.readTransaction();
     auto const reader = _ml.tracks().reader(transaction);
-    auto dictionaryCache = library::DictionaryReadCache{_ml.dictionary()};
-    auto dictionaryContext = library::DictionaryReadContext{dictionaryCache};
+    auto const dictionaryContext = library::DictionaryReadContext{_ml.dictionary()};
     auto bindings = std::vector<ProfiledPlanBinding>{};
     bindings.reserve(lists.size());
 

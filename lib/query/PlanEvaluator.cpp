@@ -127,7 +127,7 @@ namespace ao::query
 
     std::string_view readDictionaryFieldValue(library::TrackView const& track,
                                               Field field,
-                                              library::DictionaryReadContext* dictionary)
+                                              library::DictionaryReadContext const* dictionary)
     {
       if (dictionary == nullptr)
       {
@@ -236,7 +236,7 @@ namespace ao::query
     void executeTextComparison(std::vector<std::int64_t>& registers,
                                library::TrackView const& track,
                                ExecutionPlan const& plan,
-                               library::DictionaryReadContext* dictionary,
+                               library::DictionaryReadContext const* dictionary,
                                std::span<DictionaryId const> dictionaryIds,
                                Instruction const& instr)
     {
@@ -295,7 +295,7 @@ namespace ao::query
     void executeComparison(std::vector<std::int64_t>& registers,
                            library::TrackView const& track,
                            ExecutionPlan const& plan,
-                           library::DictionaryReadContext* dictionary,
+                           library::DictionaryReadContext const* dictionary,
                            std::span<DictionaryId const> dictionaryIds,
                            Instruction const& instr,
                            bool unresolvedResult,
@@ -408,7 +408,7 @@ namespace ao::query
     void executeLike(std::vector<std::int64_t>& registers,
                      library::TrackView const& track,
                      ExecutionPlan const& plan,
-                     library::DictionaryReadContext* dictionary,
+                     library::DictionaryReadContext const* dictionary,
                      std::span<DictionaryId const> dictionaryIds,
                      CaselessTextCache& cache,
                      Instruction const& instr)
@@ -585,7 +585,7 @@ namespace ao::query
 
   struct PlanBinding::Impl final
   {
-    explicit Impl(ExecutionPlan const& sourcePlan, library::DictionaryReadContext* readContext)
+    explicit Impl(ExecutionPlan const& sourcePlan, library::DictionaryReadContext const* readContext)
       : plan{&sourcePlan}, dictionary{readContext}, dictionarySets{sourcePlan.inSets.size()}
     {
       AO_EXPECTS(!sourcePlan.requiresDictionary || readContext != nullptr);
@@ -644,7 +644,7 @@ namespace ao::query
     }
 
     ExecutionPlan const* plan;
-    library::DictionaryReadContext* dictionary;
+    library::DictionaryReadContext const* dictionary;
     std::vector<DictionaryId> dictionaryIds;
     std::vector<boost::unordered_flat_set<std::int64_t>> dictionarySets;
     mutable CaselessTextCache caselessTextCache;
@@ -656,7 +656,7 @@ namespace ao::query
   {
   }
 
-  PlanBinding::PlanBinding(ExecutionPlan const& plan, library::DictionaryReadContext& dictionary)
+  PlanBinding::PlanBinding(ExecutionPlan const& plan, library::DictionaryReadContext const& dictionary)
     : _implPtr{std::make_unique<Impl>(plan, &dictionary)}
   {
   }

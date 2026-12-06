@@ -63,7 +63,7 @@ namespace ao::uimodel::test
       REQUIRE(expressionRes);
       auto const planRes = query::compileQuery(*expressionRes);
       REQUIRE(planRes);
-      auto dictionary = library::DictionaryReadContext{storage.dictionary()};
+      auto const dictionary = library::DictionaryReadContext{storage.dictionary()};
       auto const binding = query::PlanBinding{*planRes, dictionary};
       auto const evaluator = query::PlanEvaluator{};
       auto const transaction = storage.readTransaction();

@@ -996,8 +996,7 @@ namespace ao::cli
         auto formattedTrack = std::string{};
         auto const transaction = ml.readTransaction();
         auto const reader = ml.tracks().reader(transaction);
-        auto dictionaryCache = library::DictionaryReadCache{ml.dictionary()};
-        auto dictionaryContext = library::DictionaryReadContext{dictionaryCache};
+        auto const dictionaryContext = library::DictionaryReadContext{ml.dictionary()};
         auto binding = query::FormatBinding{*planRes, dictionaryContext};
 
         for (auto const id : page)
