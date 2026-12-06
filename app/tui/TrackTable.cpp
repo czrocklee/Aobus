@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -129,6 +130,22 @@ namespace ao::tui
       }
 
       return rowPtr;
+    }
+
+    // Names the window's track rows to their source before any of them is read.
+    void prepareWindowRows(TrackTableRows const& tracks, std::span<TrackTableRowRef const> const rowRefs)
+    {
+      auto const isTrackRow = [](TrackTableRowRef const& ref) { return !ref.isSectionHeader; };
+      auto const first = std::ranges::find_if(rowRefs, isTrackRow);
+
+      if (first == rowRefs.end())
+      {
+        return;
+      }
+
+      // A window's track rows are contiguous in display order.
+      auto const last = std::ranges::find_if(rowRefs | std::views::reverse, isTrackRow);
+      tracks.prepareRows(first->trackIndex, last->trackIndex + 1);
     }
 
     std::string sectionDetailText(i18n::MessageCatalog const& textCatalog, TrackSection const& section)
@@ -544,7 +561,47 @@ namespace ao::tui
   }
 
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
+                                TrackTableRows const& tracks,
+                                std::int32_t const selected,
+                                TrackId const playingTrackId,
+                                rt::TrackPresentationSpec const& presentation,
+                                TrackTableViewOptions options)
+  {
+    return trackTableView(
+      textCatalog, tracks, std::span<TrackSection const>{}, selected, playingTrackId, presentation, std::move(options));
+  }
+
+  ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
                                 std::span<rt::TrackRow const> const tracks,
+                                std::span<TrackSection const> const sections,
+                                std::int32_t const selected,
+                                TrackId const playingTrackId,
+                                rt::TrackPresentationSpec const& presentation,
+                                TrackTableViewOptions options)
+  {
+    // Rows already held in memory need no preparation.
+    class SpanRows final : public TrackTableRows
+    {
+    public:
+      explicit SpanRows(std::span<rt::TrackRow const> const rows) noexcept
+        : _rows{rows}
+      {
+      }
+
+      std::size_t size() const noexcept override { return _rows.size(); }
+      void prepareRows(std::size_t /*begin*/, std::size_t /*end*/) const override {}
+      rt::TrackRow const& rowAt(std::size_t const index) const override { return _rows[index]; }
+
+    private:
+      std::span<rt::TrackRow const> _rows;
+    };
+
+    return trackTableView(
+      textCatalog, SpanRows{tracks}, sections, selected, playingTrackId, presentation, std::move(options));
+  }
+
+  ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
+                                TrackTableRows const& tracks,
                                 std::span<TrackSection const> const sections,
                                 std::int32_t const selected,
                                 TrackId const playingTrackId,
@@ -574,7 +631,7 @@ namespace ao::tui
 
     auto listElementPtr = ftxui::Element{};
 
-    if (tracks.empty())
+    if (tracks.size() == 0)
     {
       listElementPtr = emptyTrackTable(textCatalog, options.emptyText) | vscroll_indicator;
     }
@@ -589,6 +646,7 @@ namespace ao::tui
       auto const window =
         computeTrackTableWindow(selectedVisualRow, totalVisualRows, options.viewportRows, kTrackTableOverscanRows);
       auto const rowRefs = enumerateTrackTableRows(sections, tracks.size(), window.startVisualRow, window.endVisualRow);
+      prepareWindowRows(tracks, rowRefs);
 
       auto rows = Elements{};
       rows.reserve(rowRefs.size() + 2);
@@ -621,7 +679,7 @@ namespace ao::tui
         }
         else
         {
-          auto const& track = tracks[ref.trackIndex];
+          auto const& track = tracks.rowAt(ref.trackIndex);
           auto bodyPtr = Helpers::trackRowBodyCached(textCatalog, track, columns, rowTextCache);
           auto rowPtr = interactiveTrackRow(std::move(bodyPtr),
                                             track.id,

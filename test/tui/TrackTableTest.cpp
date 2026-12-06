@@ -1226,6 +1226,101 @@ namespace ao::tui::test
     CHECK(rows.size() < trackCount);
   }
 
+  TEST_CASE("TrackTable - a frame prepares and reads only the rows of its window")
+  {
+    // Records the ranges a frame prepares, the rows it reads, and any read of
+    // a row no earlier preparation covered.
+    class RecordingRows final : public TrackTableRows
+    {
+    public:
+      explicit RecordingRows(std::vector<rt::TrackRow> rows)
+        : _rows{std::move(rows)}
+      {
+      }
+
+      std::size_t size() const noexcept override { return _rows.size(); }
+
+      void prepareRows(std::size_t const begin, std::size_t const end) const override
+      {
+        _prepared.emplace_back(begin, end);
+      }
+
+      rt::TrackRow const& rowAt(std::size_t const index) const override
+      {
+        auto const isPrepared = [index](std::pair<std::size_t, std::size_t> const& range)
+        { return index >= range.first && index < range.second; };
+
+        if (std::ranges::none_of(_prepared, isPrepared))
+        {
+          ++_unpreparedReadCount;
+        }
+
+        _read.push_back(index);
+        return _rows[index];
+      }
+
+      std::vector<std::pair<std::size_t, std::size_t>> const& prepared() const noexcept { return _prepared; }
+      std::vector<std::size_t> const& read() const noexcept { return _read; }
+      std::size_t unpreparedReadCount() const noexcept { return _unpreparedReadCount; }
+
+    private:
+      std::vector<rt::TrackRow> _rows;
+      mutable std::vector<std::pair<std::size_t, std::size_t>> _prepared{};
+      mutable std::vector<std::size_t> _read{};
+      mutable std::size_t _unpreparedReadCount = 0;
+    };
+
+    auto const presentation = rt::TrackPresentationSpec{.visibleFields = {rt::TrackField::Title}};
+    std::int32_t const width = 60;
+    std::int32_t const viewportRows = 24;
+
+    SECTION("an empty table prepares and reads nothing")
+    {
+      auto const rows = RecordingRows{{}};
+      [[maybe_unused]] auto const rendered = renderElement(
+        ao::tui::trackTableView(ao::test::englishMessageCatalog(),
+                                rows,
+                                {},
+                                0,
+                                kInvalidTrackId,
+                                presentation,
+                                TrackTableViewOptions{.availableColumns = width, .viewportRows = viewportRows}),
+        width,
+        viewportRows);
+
+      CHECK(rows.prepared().empty());
+      CHECK(rows.read().empty());
+    }
+
+    SECTION("a frame prepares exactly its window's rows")
+    {
+      auto const rows = RecordingRows{manyTracks(300)};
+      auto const sections = equalSections(10, 30);
+      std::int32_t const selected = 150;
+      auto const rendered = renderElement(
+        ao::tui::trackTableView(ao::test::englishMessageCatalog(),
+                                rows,
+                                sections,
+                                selected,
+                                kInvalidTrackId,
+                                presentation,
+                                TrackTableViewOptions{.availableColumns = width, .viewportRows = viewportRows}),
+        width,
+        viewportRows);
+
+      REQUIRE(rows.prepared().size() == 1);
+      auto const [begin, end] = rows.prepared().front();
+      CHECK(begin <= static_cast<std::size_t>(selected));
+      CHECK(static_cast<std::size_t>(selected) < end);
+      CHECK(end - begin <= static_cast<std::size_t>((2 * (viewportRows + kTrackTableOverscanRows)) + 1));
+      // Every read falls in the prepared range and every prepared row is read,
+      // so the range is exactly the window's rows.
+      CHECK(rows.unpreparedReadCount() == 0);
+      CHECK(std::unordered_set<std::size_t>{rows.read().begin(), rows.read().end()}.size() == end - begin);
+      CHECK(rendered.text.contains(std::format("Track {:05}", selected)));
+    }
+  }
+
   TEST_CASE("TrackTable - row cache reuses row elements without changing the rendered frame")
   {
     auto const tracks = std::array{
