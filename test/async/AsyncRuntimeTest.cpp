@@ -12,6 +12,7 @@
 #include <ao/compat/MoveOnlyFunction.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <gsl-lite/gsl-lite.hpp>
 
 #include <atomic>
@@ -246,6 +247,35 @@ namespace ao::rt::test
       startedCount.increment();
       co_await runtime->sleepForAsync(std::chrono::milliseconds{1}, stopToken);
     }
+
+    template<typename MakeResult>
+    concept MapsChunks = requires(ChunkRunner const& runner, MakeResult const& makeResult) {
+      runner.mapChunks(std::size_t{1}, makeResult);
+    };
+
+    struct MakeValues final
+    {
+      std::vector<int> operator()(std::size_t /*chunk*/) const { return {}; }
+    };
+
+    struct MakeConstValues final
+    {
+      // NOLINTNEXTLINE(readability-const-return-type): mapChunks must reject this shape.
+      std::vector<int> const operator()(std::size_t /*chunk*/) const { return {}; }
+    };
+
+    struct BorrowValues final
+    {
+      std::vector<int> values;
+
+      std::vector<int> const& operator()(std::size_t /*chunk*/) const { return values; }
+    };
+
+    // A const result could only be copied into the returned vector, and a
+    // borrowed one cannot be stored, so mapChunks accepts neither.
+    static_assert(MapsChunks<MakeValues>);
+    static_assert(!MapsChunks<MakeConstValues>);
+    static_assert(!MapsChunks<BorrowValues>);
   } // namespace
 
   TEST_CASE("AsyncRuntime - ready task eagerly owns and returns its value")
@@ -542,6 +572,52 @@ namespace ao::rt::test
     CHECK(ran.load() == 16);
     CHECK(destroyed.load() == 16);
     CHECK_FALSE(destroyedOffCaller.load());
+  }
+
+  TEST_CASE("AsyncRuntime - mapChunks returns each chunk's result in chunk order", "[concurrency]")
+  {
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 3};
+    constexpr std::size_t kChunkCount = 16;
+    auto const squares = [](std::size_t const chunk) { return std::vector<std::size_t>{chunk, chunk * chunk}; };
+    // std::vector<bool> packs elements into shared words; concurrent chunks
+    // must still store their bool results without touching each other's.
+    auto const isEven = [](std::size_t const chunk) { return chunk % 2 == 0; };
+
+    for (auto const& runner : {ChunkRunner{}, runtime.chunkRunner()})
+    {
+      CHECK(runner.mapChunks(0, squares).empty());
+      auto const results = runner.mapChunks(kChunkCount, squares);
+      auto const parities = runner.mapChunks(kChunkCount, isEven);
+      REQUIRE(results.size() == kChunkCount);
+      REQUIRE(parities.size() == kChunkCount);
+
+      for (std::size_t chunk = 0; chunk < kChunkCount; ++chunk)
+      {
+        CHECK(results[chunk] == squares(chunk));
+        CHECK(parities[chunk] == isEven(chunk));
+      }
+    }
+  }
+
+  TEST_CASE("AsyncRuntime - mapChunks rethrows a failed chunk instead of returning results", "[concurrency]")
+  {
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 3};
+    auto const failSecond = [](std::size_t const chunk)
+    {
+      if (chunk == 1)
+      {
+        throw std::runtime_error{"chunk 1 failed"};
+      }
+
+      return chunk;
+    };
+
+    for (auto const& runner : {ChunkRunner{}, runtime.chunkRunner()})
+    {
+      CHECK_THROWS_WITH(runner.mapChunks(4, failSecond), "chunk 1 failed");
+    }
   }
 
   TEST_CASE("AsyncRuntime - planChunks bounds chunks by size and by the threads that run them")

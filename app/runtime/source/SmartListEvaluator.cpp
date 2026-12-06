@@ -713,13 +713,12 @@ namespace ao::rt
     return list->state() == TrackSourceState::Live && !list->_current.optError && list->_current.planPtr != nullptr;
   }
 
-  void SmartListEvaluator::runScanChunk(std::span<TrackId const> const chunkIds,
-                                        std::span<SmartListSource* const> const lists,
-                                        std::span<std::vector<TrackId>> const outMembers) const
+  SmartListEvaluator::MembersByList SmartListEvaluator::scanChunk(std::span<TrackId const> const chunkIds,
+                                                                  std::span<SmartListSource* const> const lists) const
   {
     // Every chunk gets its own read transaction, store reader, dictionary
-    // cache, bindings and evaluator, so concurrently running chunks never share
-    // mutable evaluation state.
+    // cache, bindings, evaluator and member vectors, so concurrently running
+    // chunks never share mutable state.
     auto const transaction = _ml.readTransaction();
     auto const reader = _ml.tracks().reader(transaction);
     auto dictionaryCache = library::DictionaryReadCache{_ml.dictionary()};
@@ -737,6 +736,7 @@ namespace ao::rt
 
     auto const storeMode = loadModeForAccessProfile(unionAccessProfile(bindings));
     auto evaluator = query::PlanEvaluator{};
+    auto members = MembersByList(lists.size());
     reader.visitTracks(
       chunkIds,
       storeMode,
@@ -746,64 +746,42 @@ namespace ao::rt
         {
           if (query::hasRequiredTrackData(entry.profile, view) && evaluator.matches(entry.binding, view))
           {
-            outMembers[entry.listIndex].push_back(trackId);
+            members[entry.listIndex].push_back(trackId);
           }
         }
       });
+
+    return members;
   }
 
-  void SmartListEvaluator::scanUpstreamTracks(std::span<TrackId const> const upstreamIds,
-                                              std::span<SmartListSource* const> const lists,
-                                              std::vector<std::vector<TrackId>>& nextMembers)
+  SmartListEvaluator::MembersByList SmartListEvaluator::scanUpstreamTracks(
+    std::span<TrackId const> const upstreamIds,
+    std::span<SmartListSource* const> const lists)
   {
     if (std::ranges::none_of(lists, isInstalledForScan))
     {
-      return;
+      return MembersByList(lists.size());
     }
 
     auto const plan = _scanChunks.planChunks(upstreamIds.size(), kParallelScanMinChunkTracks, kParallelScanMaxChunks);
 
     if (plan.count <= 1)
     {
-      runScanChunk(upstreamIds, lists, nextMembers);
-      return;
+      return scanChunk(upstreamIds, lists);
     }
 
     ++_partitionedMembershipScanCount;
-    scanUpstreamParallel(plan.count, plan.size, upstreamIds, lists, nextMembers);
-  }
-
-  void SmartListEvaluator::scanUpstreamParallel(std::size_t const chunkCount,
-                                                std::size_t const chunkSize,
-                                                std::span<TrackId const> const upstreamIds,
-                                                std::span<SmartListSource* const> const lists,
-                                                std::vector<std::vector<TrackId>>& nextMembers) const
-  {
-    // Partition the upstream sequence into contiguous chunks; concatenating the
-    // per-chunk members in chunk order preserves upstream order.
-    auto chunkMembers = std::vector<std::vector<std::vector<TrackId>>>{};
-    chunkMembers.resize(chunkCount);
-
-    for (auto& perList : chunkMembers)
-    {
-      perList.resize(lists.size());
-    }
-
-    auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
-    chunks.reserve(chunkCount);
-
-    for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
-    {
-      auto const begin = chunk * chunkSize;
-      auto const end = std::min(begin + chunkSize, upstreamIds.size());
-      auto const chunkIds = upstreamIds.subspan(begin, end - begin);
-      chunks.emplace_back([this, chunkIds, &lists, &chunkMembers, chunk]
-                          { runScanChunk(chunkIds, lists, chunkMembers[chunk]); });
-    }
-
-    // runChunks blocks this (callback-executor) thread until every chunk has
-    // finished and rethrows the first chunk exception, if any.
-    _scanChunks.runChunks(std::move(chunks));
+    // Concatenating contiguous chunks' members in chunk order preserves
+    // upstream order. mapChunks blocks this (callback-executor) thread until
+    // every chunk has finished and rethrows the first chunk exception, if any.
+    auto const chunkMembers = _scanChunks.mapChunks(plan.count,
+                                                    [&](std::size_t const chunk)
+                                                    {
+                                                      auto const begin = chunk * plan.size;
+                                                      auto const size = std::min(plan.size, upstreamIds.size() - begin);
+                                                      return scanChunk(upstreamIds.subspan(begin, size), lists);
+                                                    });
+    auto nextMembers = MembersByList(lists.size());
 
     for (std::size_t listIndex = 0; listIndex < lists.size(); ++listIndex)
     {
@@ -812,6 +790,8 @@ namespace ao::rt
         nextMembers[listIndex].append_range(perList[listIndex]);
       }
     }
+
+    return nextMembers;
   }
 
   void SmartListEvaluator::rebuildLists(SourceBucket& bucket, std::span<SmartListSource*> const lists)
@@ -822,8 +802,7 @@ namespace ao::rt
     }
 
     auto const timer = rt::ScopedTimer{"SmartListEvaluator::rebuildLists"};
-    auto nextMembers = std::vector<std::vector<TrackId>>(lists.size());
-    scanUpstreamTracks(bucket.upstreamTracks.ids(), lists, nextMembers);
+    auto nextMembers = scanUpstreamTracks(bucket.upstreamTracks.ids(), lists);
 
     auto previousSizes = std::vector<std::size_t>{};
     auto installTokens = std::vector<std::uint64_t>{};

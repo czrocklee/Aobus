@@ -3,16 +3,29 @@
 
 #pragma once
 
+#include <ao/Contract.h>
 #include <ao/compat/MoveOnlyFunction.h>
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <limits>
+#include <optional>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace ao::async
 {
   class Runtime;
+
+  namespace detail
+  {
+    // A result mapChunks() can move into its returned vector: const would turn
+    // the move into a copy, and a reference or void cannot be stored.
+    template<typename T>
+    concept ChunkResult = std::same_as<T, std::remove_cvref_t<T>> && std::move_constructible<T>;
+  }
 
   struct ChunkPlan final
   {
@@ -94,6 +107,50 @@ namespace ao::async
      * hand-built chunk list may engage every pool worker.
      */
     void runChunks(std::vector<compat::MoveOnlyFunction<void()>> chunks) const;
+
+    /**
+     * Calls @p makeResult with every chunk index in [0, @p count) through
+     * runChunks() and returns the results in chunk order.
+     *
+     * Each chunk builds its result in its own frame and writes memory the
+     * caller allocated only once, when it returns, by moving the result into a
+     * slot of its own. The general-purpose allocator may still place one
+     * chunk's heap storage beside another's: a heap array that a chunk writes
+     * item by item, such as one vector per output list, belongs in
+     * utility::CacheLineIsolatedAllocator, and state a chunk fills in place for
+     * the caller, such as a shard, belongs in utility::CacheLineIsolated. Calls
+     * to @p makeResult may run concurrently.
+     */
+    template<typename MakeResult>
+      requires detail::ChunkResult<std::invoke_result_t<MakeResult const&, std::size_t>>
+    std::vector<std::invoke_result_t<MakeResult const&, std::size_t>> mapChunks(std::size_t count,
+                                                                                MakeResult const& makeResult) const
+    {
+      using Result = std::invoke_result_t<MakeResult const&, std::size_t>;
+      // Each optional is an object of its own, even for bool results, which a
+      // std::vector<Result> would pack into words that several chunks share.
+      auto slots = std::vector<std::optional<Result>>(count);
+      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+      chunks.reserve(count);
+
+      for (std::size_t chunk = 0; chunk < count; ++chunk)
+      {
+        chunks.emplace_back([&makeResult, &slots, chunk] { slots[chunk].emplace(makeResult(chunk)); });
+      }
+
+      runChunks(std::move(chunks));
+      auto results = std::vector<Result>{};
+      results.reserve(count);
+
+      for (auto& slot : slots)
+      {
+        // runChunks() returns only after every chunk has stored its result.
+        AO_INVARIANT(slot);
+        results.push_back(*std::move(slot));
+      }
+
+      return results;
+    }
 
   private:
     constexpr ChunkRunner(Runtime* runtime, std::size_t threadBudget) noexcept
