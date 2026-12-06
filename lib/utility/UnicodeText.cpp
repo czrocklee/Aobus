@@ -4,6 +4,7 @@
 #include <ao/utility/UnicodeText.h>
 
 #include <ao/Error.h>
+#include <ao/utility/String.h>
 
 #include <unicode/bytestream.h>
 #include <unicode/casemap.h>
@@ -350,16 +351,36 @@ namespace ao::utility
 
   Result<std::string> makeUtf8CaselessKey(std::string_view const text)
   {
+    // Both paths keep ICU's 32-bit limit, checked before any byte is scanned:
+    // input beyond INT32_MAX fails in constant time, and ASCII input that long
+    // fails the same way instead of silently producing a key.
+    if (auto const lengthRes = checkedIcuLength(text); !lengthRes)
+    {
+      return std::unexpected{lengthRes.error()};
+    }
+
+    // Pure-ASCII text is valid UTF-8 and already NFC, and default case folding
+    // maps only ASCII letters to their lowercase forms, so the caseless key is
+    // the ASCII-lowercased text itself. Skipping the ICU round-trip keeps
+    // per-track scans over ASCII-heavy libraries ICU-free and avoids ICU's
+    // intermediate normalization and folding allocations.
+    if (isAsciiText(text))
+    {
+      auto key = std::string{text};
+
+      for (auto& ch : key)
+      {
+        ch = toAsciiLower(ch);
+      }
+
+      return key;
+    }
+
     auto const lengthRes = validatedUtf8Length(text);
 
     if (!lengthRes)
     {
       return std::unexpected{lengthRes.error()};
-    }
-
-    if (*lengthRes == 0)
-    {
-      return std::string{};
     }
 
     auto normalizedRes = normalizeValidatedUtf8Nfc(text, *lengthRes);

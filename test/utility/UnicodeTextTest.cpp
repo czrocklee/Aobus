@@ -12,6 +12,7 @@
 #include <unicode/uversion.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -123,6 +124,40 @@ namespace ao::utility::test
     CHECK(*decomposedRes == "dvořák");
     CHECK(*sharpSRes == "strasse");
     CHECK(*medialSigmaRes == *finalSigmaRes);
+  }
+
+  TEST_CASE("UnicodeText - folds pure-ASCII caseless keys without ICU")
+  {
+    // Pure ASCII is already NFC and default folding only lowercases ASCII
+    // letters, so the key is the ASCII-lowercased text itself.
+    auto const mixedRes = makeUtf8CaselessKey("Hello WORLD 123 !@# xyz");
+    auto const digitsRes = makeUtf8CaselessKey("0123456789");
+
+    REQUIRE(mixedRes);
+    REQUIRE(digitsRes);
+    CHECK(*mixedRes == "hello world 123 !@# xyz");
+    CHECK(*digitsRes == "0123456789");
+  }
+
+  TEST_CASE("UnicodeText - ASCII fast path maps every ASCII byte exactly like default folding")
+  {
+    // Default case folding maps only U+0041..U+005A among ASCII; every other
+    // byte, including controls and DEL, passes through unchanged. Pinning the
+    // full range keeps a future folding or normalization change from silently
+    // diverging the fast path from the ICU path.
+    for (std::uint32_t byte = 0x00; byte <= 0x7F; ++byte)
+    {
+      auto const input = std::string(1, static_cast<char>(byte));
+      auto const keyRes = makeUtf8CaselessKey(input);
+      REQUIRE(keyRes);
+
+      auto const expected = std::string(1, static_cast<char>(byte >= 0x41 && byte <= 0x5A ? byte + 0x20 : byte));
+      CHECK(*keyRes == expected);
+    }
+
+    auto const mixedRes = makeUtf8CaselessKey("A\x01\x7Fz");
+    REQUIRE(mixedRes);
+    CHECK(*mixedRes == "a\x01\x7Fz");
   }
 
   TEST_CASE("UnicodeText - checks grapheme boundaries without accepting interior scalar or cluster offsets")

@@ -14,11 +14,6 @@
 
 namespace ao::rt
 {
-  namespace
-  {
-    constexpr unsigned char kAsciiMax = 0x7fU;
-  }
-
   bool startsWithCompletionPrefixInsensitive(std::string_view candidate, std::string_view prefix)
   {
     if (prefix.size() > candidate.size())
@@ -48,7 +43,7 @@ namespace ao::rt
       {
         auto const previous = static_cast<unsigned char>(candidate[offset - 1]);
 
-        if (previous > kAsciiMax || utility::isAsciiAlphaNumeric(candidate[offset - 1]))
+        if (previous > utility::kAsciiMax || utility::isAsciiAlphaNumeric(candidate[offset - 1]))
         {
           continue;
         }
@@ -70,7 +65,7 @@ namespace ao::rt
 
     for (auto const ch : prefix)
     {
-      if (static_cast<unsigned char>(ch) > kAsciiMax)
+      if (static_cast<unsigned char>(ch) > utility::kAsciiMax)
       {
         return std::nullopt;
       }
