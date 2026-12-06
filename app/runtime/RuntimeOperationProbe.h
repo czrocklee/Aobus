@@ -25,6 +25,8 @@ namespace ao::rt
     {
       std::size_t upstreamIndexRebuilds = 0;
       std::size_t membershipIndexRebuilds = 0;
+      // Full membership rebuilds whose upstream scan ran as runChunks chunks.
+      std::size_t partitionedMembershipScans = 0;
     };
 
     struct TrackListProjectionOperationCounts final
@@ -33,6 +35,12 @@ namespace ao::rt
       std::uint64_t incrementalProjectionUpdates = 0;
       std::uint64_t arenaRebases = 0;
       std::uint64_t rowIndexRebuilds = 0;
+      // Full rebuilds whose load/sort-key phase ran as runChunks chunks.
+      std::uint64_t parallelProjectionRebuilds = 0;
+      // Resets issued because an incremental batch hit a snapshot mismatch:
+      // missing or structurally invalid store rows, including the internally
+      // divergent no-missing-rows class the reset silently heals.
+      std::uint64_t snapshotMismatchResets = 0;
 
       bool operator==(TrackListProjectionOperationCounts const&) const = default;
     };
@@ -40,6 +48,8 @@ namespace ao::rt
     struct TrackSourceCacheOperationCounts final
     {
       std::size_t expiredAdHocSourcesPruned = 0;
+      // The cache's smart-list evaluator's partitioned membership scans.
+      std::size_t partitionedMembershipScans = 0;
     };
 
     struct TrackListProjectionStorageSizes final

@@ -4,9 +4,15 @@
 #include "runtime/RuntimeOperationProbe.h"
 #include "test/TestFixtureSupport.h"
 #include "test/library/TrackTestSupport.h"
+#include "test/library/WritableLibraryTestSupport.h"
+#include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/ViewServiceTestSupport.h"
+#include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/LoopExecutor.h>
+#include <ao/async/Runtime.h>
 #include <ao/i18n/IcuTextOrdering.h>
+#include <ao/library/LibraryWrite.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
@@ -15,6 +21,7 @@
 #include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceSnapshot.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/ordering/TextOrderingPolicy.h>
 #include <ao/rt/projection/TrackListProjection.h>
@@ -22,8 +29,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
+#include <string>
+#include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -53,6 +65,7 @@ namespace ao::rt::test
       .groupBy = TrackGroupKey::None, .sortBy = {{.field = TrackSortField::Title, .ascending = true}}};
     auto const viewId = env.requireView({.optPresentation = presentation});
     auto const browsePtr = env.requireProjection(viewId);
+    CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(*browsePtr).fullProjectionRebuilds == 1);
     auto playbackPtr = env.service.createTransientTrackListProjection(
       ao::test::requireValue(env.cachePtr->acquire(kAllTracksListId)), TrackOrderSpec{.sortBy = presentation.sortBy});
     CHECK(browsePtr->trackIdAt(0) == umlaut);
@@ -67,6 +80,71 @@ namespace ao::rt::test
     CHECK(oldPolicyPtr.expired());
     auto const next = env.requireView({.optPresentation = presentation});
     CHECK(env.requireProjection(next)->trackIdAt(0) == zed);
+  }
+
+  TEST_CASE(
+    "ViewService - createTransientTrackListProjection builds once with updated ordering policy and parallel chunks",
+    "[concurrency]")
+  {
+    constexpr std::size_t kTrackCount = 9'003;
+    auto libraryFixture = MusicLibraryFixture{};
+    auto umlaut = TrackId{};
+    auto zed = TrackId{};
+
+    {
+      auto transaction = library::test::writeTransaction(libraryFixture.library());
+      auto const applyRes = transaction.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          auto addOne = [&](std::string title, std::string uri) -> TrackId
+          {
+            return library::test::addTrack(libraryFixture.library(),
+                                           write,
+                                           library::test::TrackSpec{.title = std::move(title), .uri = std::move(uri)});
+          };
+
+          umlaut = addOne("ä", "transient-umlaut.flac");
+          zed = addOne("z", "transient-zed.flac");
+
+          for (std::size_t index = 2; index < kTrackCount; ++index)
+          {
+            std::ignore = addOne(std::format("Mid {:05d}", index), std::format("transient-{:05d}.flac", index));
+          }
+
+          return {};
+        });
+      REQUIRE(applyRes);
+      REQUIRE(transaction.commit());
+    }
+
+    auto executor = async::LoopExecutor{};
+    auto changes = makeLibraryChanges(executor, libraryFixture.library());
+    auto cache = TrackSourceCache{libraryFixture.library(), changes};
+    cache.reloadAllTracks();
+    auto scanRuntime = async::Runtime{executor, 4};
+    auto service = ViewService{
+      executor, libraryFixture.library(), cache, changes, nullptr, scanRuntime.chunkRunnerWithThreadBudget(4)};
+    // German places "ä" before "z", reversing the nullptr UTF-8 caseless byte
+    // order ("z" < "ä") so a constructor that ignores the updated policy fails.
+    auto germanPtr =
+      std::shared_ptr<TextOrderingPolicy const>{ao::test::requireValue(i18n::createIcuTextOrderingPolicy("de"))};
+    auto oldPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{germanPtr};
+    service.setTextOrderingPolicy(germanPtr);
+    germanPtr.reset();
+
+    auto projectionPtr = service.createTransientTrackListProjection(
+      ao::test::requireValue(cache.acquire(kAllTracksListId)),
+      TrackOrderSpec{.sortBy = {{.field = TrackSortField::Title, .ascending = true}}});
+    auto const counts = ::ao::rt::detail::RuntimeOperationProbe::counts(*projectionPtr);
+    CHECK(counts.fullProjectionRebuilds == 1);
+    CHECK(counts.parallelProjectionRebuilds == 1);
+    REQUIRE(projectionPtr->size() == kTrackCount);
+    CHECK(projectionPtr->indexOf(umlaut) < projectionPtr->indexOf(zed));
+    service.setTextOrderingPolicy(
+      std::shared_ptr<TextOrderingPolicy const>{ao::test::requireValue(i18n::createIcuTextOrderingPolicy("sv"))});
+    CHECK_FALSE(oldPolicyPtr.expired());
+    projectionPtr.reset();
+    CHECK(oldPolicyPtr.expired());
   }
 
   TEST_CASE("ViewService - an explicit Performers preset sets the grouping and order")

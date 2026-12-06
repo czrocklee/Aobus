@@ -17,7 +17,6 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackWriter.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -355,7 +354,7 @@ namespace ao::rt::test
           [&]
           {
             projectionPtr = std::make_unique<TrackListProjection>(
-              kInvalidViewId, TrackSourceLease{sourcePtr}, fixture.library, TrackOrderSpec{.sortBy = sortBy});
+              kInvalidViewId, TrackSourceLease{sourcePtr}, fixture.library, TrackPresentationSpec{.sortBy = sortBy});
           },
           [&]
           {
@@ -421,7 +420,7 @@ namespace ao::rt::test
         TrackListProjection{kInvalidViewId,
                             projectionSourceLease,
                             fixture.library,
-                            TrackOrderSpec{.sortBy = {{TrackSortField::Soloist}, {TrackSortField::Title}}}};
+                            TrackPresentationSpec{.sortBy = {{TrackSortField::Soloist}, {TrackSortField::Title}}}};
       auto const expectedMembers = expectedSourceMembers(candidates, useWorkFilter ? kWorkPeriod : 1);
       auto const unchangedOrder = expectedPeriodTitleOrder(candidates, kSoloistPeriod, useWorkFilter);
       auto changedOrder = unchangedOrder;

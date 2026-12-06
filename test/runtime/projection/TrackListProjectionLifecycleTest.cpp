@@ -1,23 +1,32 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "runtime/RuntimeOperationProbe.h"
 #include "test/library/TrackTestSupport.h"
+#include "test/library/WritableLibraryTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/projection/TrackListProjectionTestSupport.h"
 #include "test/runtime/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
+#include <ao/library/LibraryWrite.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
+#include <ao/rt/ViewIds.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceLease.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -94,6 +103,538 @@ namespace ao::rt::test
       CHECK(proj.indexOf(id1) == 0);
       CHECK(proj.indexOf(id2) == 1);
       CHECK_FALSE(proj.indexOf(TrackId{999}).has_value());
+    }
+  }
+
+  TEST_CASE("TrackListProjection - presentation constructor matches construct-then-setPresentation")
+  {
+    auto env = TrackListProjectionFixture{};
+    auto const id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Bravo", 2020));
+    auto const id2 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Alpha", 2020));
+    auto const id3 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Charlie", 2019));
+    env.setupFiltered({{id1, id2, id3}});
+
+    auto presentation = TrackPresentationSpec{};
+    presentation.sortBy = std::vector<TrackSortTerm>{
+      {.field = TrackSortField::Year, .ascending = false}, {.field = TrackSortField::Title, .ascending = true}};
+
+    auto direct =
+      TrackListProjection{ViewId{1}, TrackSourceLease{env.filteredPtr}, env.libraryFixture.library(), presentation};
+    auto stepped = env.createProjection(ViewId{2});
+    stepped.setPresentation(presentation);
+
+    CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(direct).fullProjectionRebuilds == 1);
+    REQUIRE(direct.size() == stepped.size());
+    REQUIRE(direct.size() == 3);
+
+    for (std::size_t index = 0; index < direct.size(); ++index)
+    {
+      CHECK(direct.trackIdAt(index) == stepped.trackIdAt(index));
+    }
+
+    CHECK(direct.presentation() == stepped.presentation());
+    // Year 2020 ties break by Title ascending (Alpha before Bravo), then 2019.
+    CHECK(direct.trackIdAt(0) == id2);
+    CHECK(direct.trackIdAt(1) == id1);
+    CHECK(direct.trackIdAt(2) == id3);
+  }
+
+  TEST_CASE("TrackListProjection - presentation constructor honors a column sort (optColumnSort)")
+  {
+    auto env = TrackListProjectionFixture{};
+    // Years disagree with title order: Year desc is [id1, id3, id2], while Title
+    // asc is [id2, id1, id3], so ignoring optColumnSort cannot pass.
+    auto const id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Bravo", 2021));
+    auto const id2 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Alpha", 2019));
+    auto const id3 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Charlie", 2020));
+    env.setupFiltered({{id1, id2, id3}});
+
+    auto presentation = TrackPresentationSpec{};
+    presentation.sortBy = std::vector<TrackSortTerm>{{.field = TrackSortField::Year, .ascending = false}};
+    // A header click on the title column must win over the preset's year sort.
+    presentation.optColumnSort = TrackColumnSort{.column = TrackField::Title, .ascending = true};
+
+    auto direct =
+      TrackListProjection{ViewId{1}, TrackSourceLease{env.filteredPtr}, env.libraryFixture.library(), presentation};
+    auto stepped = env.createProjection(ViewId{2});
+    stepped.setPresentation(presentation);
+
+    CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(direct).fullProjectionRebuilds == 1);
+    REQUIRE(direct.size() == 3);
+
+    for (std::size_t index = 0; index < direct.size(); ++index)
+    {
+      CHECK(direct.trackIdAt(index) == stepped.trackIdAt(index));
+    }
+
+    // Title ascending: Alpha, Bravo, Charlie.
+    CHECK(direct.trackIdAt(0) == id2);
+    CHECK(direct.trackIdAt(1) == id1);
+    CHECK(direct.trackIdAt(2) == id3);
+  }
+
+  TEST_CASE("TrackListProjection - unsorted flat projection reconciles tracks already deleted in LMDB")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const id1 = libraryFixture.addTrack(library::test::makeTrackSpec("First", 2020));
+    auto const id3 = libraryFixture.addTrack(library::test::makeTrackSpec("Third", 2021));
+    auto const deletedId = TrackId{99'999};
+
+    auto const flatUnsorted = TrackPresentationSpec{.groupBy = TrackGroupKey::None, .sortBy = {}};
+
+    SECTION("removal batch for the already-absent track reconciles without spurious deltas")
+    {
+      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      sourcePtr->setInitial(std::array{id1, deletedId, id3});
+      auto projection =
+        TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), flatUnsorted};
+
+      REQUIRE(projection.size() == 2);
+      CHECK(projection.trackIdAt(0) == id1);
+      CHECK(projection.trackIdAt(1) == id3);
+
+      auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+      [[maybe_unused]] auto subscription = projection.subscribe(
+        [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
+      batches.clear();
+
+      sourcePtr->batchRemove(std::array{deletedId});
+
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == 2);
+      CHECK(projection.trackIdAt(0) == id1);
+      CHECK(projection.trackIdAt(1) == id3);
+    }
+
+    SECTION("update arriving before the removal resets cleanly and later removal reconciles")
+    {
+      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      sourcePtr->setInitial(std::array{id1, deletedId, id3});
+      auto projection =
+        TrackListProjection{ViewId{2}, TrackSourceLease{sourcePtr}, libraryFixture.library(), flatUnsorted};
+
+      auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+      [[maybe_unused]] auto subscription = projection.subscribe(
+        [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
+      batches.clear();
+
+      sourcePtr->batchUpdate(std::array{id3});
+      REQUIRE(batches.size() == 1);
+      CHECK(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
+      REQUIRE(projection.size() == 2);
+
+      batches.clear();
+      sourcePtr->batchRemove(std::array{deletedId});
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == 2);
+      CHECK(projection.trackIdAt(0) == id1);
+      CHECK(projection.trackIdAt(1) == id3);
+    }
+  }
+
+  TEST_CASE("TrackListProjection - unsorted flat projection survives a rebase rereading a deleted row")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    // 258 rows keep the rebase churn threshold at its 256-row floor, and two
+    // rows can be deleted ahead of their removals while 256 churn ids remain.
+    constexpr std::size_t kTrackCount = 258;
+    auto trackIds = std::vector<TrackId>{};
+    trackIds.reserve(kTrackCount);
+
+    for (std::size_t index = 0; index < kTrackCount; ++index)
+    {
+      trackIds.push_back(libraryFixture.addTrack(library::test::makeTrackSpec("Track " + std::to_string(index), 2020)));
+    }
+
+    auto const flatUnsorted = TrackPresentationSpec{.groupBy = TrackGroupKey::None, .sortBy = {}};
+
+    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    sourcePtr->setInitial(trackIds);
+    auto projection =
+      TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), flatUnsorted};
+    REQUIRE(projection.size() == kTrackCount);
+
+    auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+    [[maybe_unused]] auto subscription = projection.subscribe(
+      [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
+    batches.clear();
+
+    auto const removeBehindProjectionBack = [&libraryFixture](TrackId trackId)
+    {
+      auto transaction = library::test::writeTransaction(libraryFixture.library());
+      auto const removeRes = transaction.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          auto const removedRes = write.tracks().remove(trackId);
+          REQUIRE(removedRes);
+          REQUIRE(*removedRes);
+          return {};
+        });
+      REQUIRE(removeRes);
+      REQUIRE(transaction.commit());
+    };
+
+    auto const churnIdsExcept = [&trackIds](std::span<TrackId const> excluded)
+    {
+      auto churnIds = std::vector<TrackId>{};
+
+      for (auto const trackId : trackIds)
+      {
+        if (!std::ranges::contains(excluded, trackId))
+        {
+          churnIds.push_back(trackId);
+        }
+      }
+
+      return churnIds;
+    };
+
+    SECTION("churn rebase reconciles a mid-list deletion and the later removal stays quiet")
+    {
+      auto const deletedId = trackIds[7];
+      removeBehindProjectionBack(deletedId);
+
+      auto const churnIds = churnIdsExcept(std::array{deletedId});
+      REQUIRE(churnIds.size() == kTrackCount - 1);
+      sourcePtr->batchUpdate(churnIds);
+
+      // The rebase reread the store without the deleted row; the reconcile
+      // branch publishes its effect instead of tripping the source-order
+      // invariant. Rows after the deleted one shifted up, so the churn-updated
+      // rows among them surface as preferred moves (remove + insert ranges);
+      // the batch is still a valid transformation of the pre-batch rows.
+      REQUIRE(batches.size() == 1);
+      CHECK(isValidTrackListProjectionDeltaBatch(batches.front(), kTrackCount));
+
+      for (auto const& delta : batches.front().deltas)
+      {
+        CHECK_FALSE(std::holds_alternative<ProjectionReset>(delta));
+        CHECK_FALSE(std::holds_alternative<ProjectionSourceInvalidated>(delta));
+      }
+
+      auto const countsAfterChurn = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(countsAfterChurn.arenaRebases == 1);
+      CHECK(countsAfterChurn.snapshotMismatchResets == 0);
+
+      REQUIRE(projection.size() == churnIds.size());
+
+      for (std::size_t index = 0; index < churnIds.size(); ++index)
+      {
+        CHECK(projection.trackIdAt(index) == churnIds[index]);
+      }
+
+      batches.clear();
+      sourcePtr->batchRemove(std::array{deletedId});
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == churnIds.size());
+      auto const countsAfterRemoval = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(countsAfterRemoval.arenaRebases == 1);
+      CHECK(countsAfterRemoval.snapshotMismatchResets == 0);
+    }
+
+    SECTION("churn rebase of a trailing deletion publishes the minimal removal")
+    {
+      auto const deletedId = trackIds.back();
+      removeBehindProjectionBack(deletedId);
+
+      auto const churnIds = churnIdsExcept(std::array{deletedId});
+      REQUIRE(churnIds.size() == kTrackCount - 1);
+      sourcePtr->batchUpdate(churnIds);
+
+      // Nothing shifts when the last row is deleted, so the reconcile diff is
+      // minimal: one removal of the deleted row plus one update range for the
+      // churn.
+      REQUIRE(batches.size() == 1);
+      CHECK(isValidTrackListProjectionDeltaBatch(batches.front(), kTrackCount));
+      std::size_t removeRanges = 0;
+      std::size_t updateRanges = 0;
+
+      for (auto const& delta : batches.front().deltas)
+      {
+        if (auto const* remove = std::get_if<ProjectionRemoveRange>(&delta); remove != nullptr)
+        {
+          ++removeRanges;
+          CHECK(remove->range.start == kTrackCount - 1);
+          CHECK(remove->range.count == 1);
+        }
+        else if (auto const* update = std::get_if<ProjectionUpdateRange>(&delta); update != nullptr)
+        {
+          ++updateRanges;
+          CHECK(update->range.start == 0);
+          CHECK(update->range.count == kTrackCount - 1);
+        }
+        else
+        {
+          FAIL("Unexpected delta kind in the reconciled batch");
+        }
+      }
+
+      REQUIRE(removeRanges == 1);
+      REQUIRE(updateRanges == 1);
+
+      auto const countsAfterChurn = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(countsAfterChurn.arenaRebases == 1);
+      CHECK(countsAfterChurn.snapshotMismatchResets == 0);
+      REQUIRE(projection.size() == kTrackCount - 1);
+
+      batches.clear();
+      sourcePtr->batchRemove(std::array{deletedId});
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == kTrackCount - 1);
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets == 0);
+    }
+
+    SECTION("healthy churn rebase keeps the source-order fast path")
+    {
+      sourcePtr->batchUpdate(trackIds);
+
+      REQUIRE(batches.size() == 1);
+      REQUIRE(batches.front().deltas.size() == 1);
+      auto const* update = std::get_if<ProjectionUpdateRange>(&batches.front().deltas.front());
+      REQUIRE(update != nullptr);
+      CHECK(update->range.start == 0);
+      CHECK(update->range.count == kTrackCount);
+      CHECK(isValidTrackListProjectionDeltaBatch(batches.front(), kTrackCount));
+
+      REQUIRE(projection.size() == kTrackCount);
+      auto const counts = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(counts.arenaRebases == 1);
+      CHECK(counts.snapshotMismatchResets == 0);
+    }
+
+    SECTION("churn that also names the deleted row reconciles the ghost update")
+    {
+      auto const deletedId = trackIds[7];
+      removeBehindProjectionBack(deletedId);
+
+      sourcePtr->batchUpdate(trackIds);
+
+      // Flat updates never reread the store, so naming the deleted row is
+      // harmless; the rebase drops it and the reconcile publishes the
+      // shrunken order. Shifted churn rows surface as preferred moves, so the
+      // batch is validated by shape and the projection by its row sequence.
+      REQUIRE(batches.size() == 1);
+      CHECK(isValidTrackListProjectionDeltaBatch(batches.front(), kTrackCount));
+
+      for (auto const& delta : batches.front().deltas)
+      {
+        CHECK_FALSE(std::holds_alternative<ProjectionReset>(delta));
+      }
+
+      REQUIRE(projection.size() == kTrackCount - 1);
+      auto const expectedIds = churnIdsExcept(std::array{deletedId});
+
+      for (std::size_t index = 0; index < expectedIds.size(); ++index)
+      {
+        CHECK(projection.trackIdAt(index) == expectedIds[index]);
+      }
+
+      auto const counts = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(counts.arenaRebases == 1);
+      CHECK(counts.snapshotMismatchResets == 0);
+    }
+
+    SECTION("two rows deleted ahead of their removals reconcile in one batch")
+    {
+      auto const firstDeletedId = trackIds[7];
+      auto const secondDeletedId = trackIds[200];
+      removeBehindProjectionBack(firstDeletedId);
+      removeBehindProjectionBack(secondDeletedId);
+
+      auto const churnIds = churnIdsExcept(std::array{firstDeletedId, secondDeletedId});
+      REQUIRE(churnIds.size() == kTrackCount - 2);
+      sourcePtr->batchUpdate(churnIds);
+
+      REQUIRE(batches.size() == 1);
+      CHECK(isValidTrackListProjectionDeltaBatch(batches.front(), kTrackCount));
+
+      for (auto const& delta : batches.front().deltas)
+      {
+        CHECK_FALSE(std::holds_alternative<ProjectionReset>(delta));
+      }
+
+      REQUIRE(projection.size() == churnIds.size());
+
+      for (std::size_t index = 0; index < churnIds.size(); ++index)
+      {
+        CHECK(projection.trackIdAt(index) == churnIds[index]);
+      }
+
+      auto const countsAfterChurn = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(countsAfterChurn.arenaRebases == 1);
+      CHECK(countsAfterChurn.snapshotMismatchResets == 0);
+
+      batches.clear();
+      sourcePtr->batchRemove(std::array{firstDeletedId, secondDeletedId});
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == churnIds.size());
+      auto const countsAfterRemoval = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(countsAfterRemoval.arenaRebases == 1);
+      CHECK(countsAfterRemoval.snapshotMismatchResets == 0);
+    }
+  }
+
+  TEST_CASE("TrackListProjection - snapshot mismatch on a row deleted after construction resets instead of aborting")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const id1 = libraryFixture.addTrack(library::test::makeTrackSpec("Alpha", 2020));
+    auto const id2 = libraryFixture.addTrack(library::test::makeTrackSpec("Bravo", 2021));
+    auto const id3 = libraryFixture.addTrack(library::test::makeTrackSpec("Charlie", 2022));
+    auto const id4 = libraryFixture.addTrack(library::test::makeTrackSpec("Delta", 2023));
+
+    auto const sortedByTitle = TrackPresentationSpec{
+      .groupBy = TrackGroupKey::None,
+      .sortBy = {TrackSortTerm{.field = TrackSortField::Title}},
+    };
+
+    auto const removeBehindProjectionBack = [&libraryFixture](TrackId trackId)
+    {
+      auto transaction = library::test::writeTransaction(libraryFixture.library());
+      auto const removeRes = transaction.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          auto const removedRes = write.tracks().remove(trackId);
+          REQUIRE(removedRes);
+          REQUIRE(*removedRes);
+          return {};
+        });
+      REQUIRE(removeRes);
+      REQUIRE(transaction.commit());
+    };
+
+    SECTION("update naming the deleted row resets once, churns per batch, and heals on removal")
+    {
+      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      sourcePtr->setInitial(std::array{id1, id2, id3, id4});
+      auto projection =
+        TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), sortedByTitle};
+      REQUIRE(projection.size() == 4);
+      REQUIRE(projection.trackIdAt(2) == id3);
+
+      auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+      [[maybe_unused]] auto subscription = projection.subscribe(
+        [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
+      batches.clear();
+      auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+
+      removeBehindProjectionBack(id3);
+
+      // The update names a row the store no longer holds while the projection
+      // was coherent at entry; the mismatch must reset, not abort.
+      sourcePtr->batchUpdate(std::array{id3});
+      REQUIRE(batches.size() == 1);
+      REQUIRE(batches.front().deltas.size() == 1);
+      CHECK(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
+      auto const countsAfterReset = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+      CHECK(countsAfterReset.snapshotMismatchResets == countsBefore.snapshotMismatchResets + 1);
+
+      // The rebuilt projection matches a fresh sorted projection over the
+      // surviving rows.
+      auto oracleSourcePtr = makeMutableTrackSource({id1, id2, id4});
+      auto oracle =
+        TrackListProjection{kInvalidViewId, TrackSourceLease{oracleSourcePtr}, libraryFixture.library(), sortedByTitle};
+      REQUIRE(oracle.size() == 3);
+      REQUIRE(projection.size() == oracle.size());
+
+      for (std::size_t index = 0; index < oracle.size(); ++index)
+      {
+        CHECK(projection.trackIdAt(index) == oracle.trackIdAt(index));
+      }
+
+      // While the removal is still in flight, every further batch keeps
+      // resetting against the shrunken order index.
+      batches.clear();
+      sourcePtr->batchUpdate(std::array{id1});
+      REQUIRE(batches.size() == 1);
+      REQUIRE(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
+            countsBefore.snapshotMismatchResets + 2);
+
+      // The removal delivery reconciles quietly and re-equalizes the sizes.
+      batches.clear();
+      sourcePtr->batchRemove(std::array{id3});
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == 3);
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
+            countsBefore.snapshotMismatchResets + 2);
+
+      // Back on the healthy path an update publishes an update range.
+      batches.clear();
+      sourcePtr->batchUpdate(std::array{id2});
+      REQUIRE(batches.size() == 1);
+      REQUIRE(batches.front().deltas.size() == 1);
+      CHECK(std::holds_alternative<ProjectionUpdateRange>(batches.front().deltas.front()));
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
+            countsBefore.snapshotMismatchResets + 2);
+    }
+
+    SECTION("insert naming a row absent from the store resets once and heals on removal")
+    {
+      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      sourcePtr->setInitial(std::array{id1, id2, id4});
+      auto projection =
+        TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), sortedByTitle};
+      REQUIRE(projection.size() == 3);
+
+      auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+      [[maybe_unused]] auto subscription = projection.subscribe(
+        [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
+      batches.clear();
+      auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+
+      auto const foreignId = TrackId{99'999};
+      sourcePtr->batchInsert(std::array{foreignId});
+      REQUIRE(batches.size() == 1);
+      REQUIRE(batches.front().deltas.size() == 1);
+      CHECK(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
+            countsBefore.snapshotMismatchResets + 1);
+      REQUIRE(projection.size() == 3);
+
+      batches.clear();
+      sourcePtr->batchRemove(std::array{foreignId});
+      CHECK(batches.empty());
+      REQUIRE(projection.size() == 3);
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
+            countsBefore.snapshotMismatchResets + 1);
+    }
+
+    SECTION("grouped projection resets on an update naming the deleted row")
+    {
+      auto const groupedByAlbum = TrackPresentationSpec{.groupBy = TrackGroupKey::Album, .sortBy = {}};
+
+      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      sourcePtr->setInitial(std::array{id1, id2, id3, id4});
+      auto projection =
+        TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), groupedByAlbum};
+      REQUIRE(projection.size() == 4);
+
+      auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+      [[maybe_unused]] auto subscription = projection.subscribe(
+        [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
+      batches.clear();
+      auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
+
+      removeBehindProjectionBack(id3);
+
+      sourcePtr->batchUpdate(std::array{id3});
+      REQUIRE(batches.size() == 1);
+      REQUIRE(batches.front().deltas.size() == 1);
+      CHECK(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
+            countsBefore.snapshotMismatchResets + 1);
+
+      auto oracleSourcePtr = makeMutableTrackSource({id1, id2, id4});
+      auto oracle = TrackListProjection{
+        kInvalidViewId, TrackSourceLease{oracleSourcePtr}, libraryFixture.library(), groupedByAlbum};
+      REQUIRE(oracle.size() == 3);
+      REQUIRE(projection.size() == oracle.size());
+      CHECK(projection.groupCount() == oracle.groupCount());
+
+      for (std::size_t index = 0; index < oracle.size(); ++index)
+      {
+        CHECK(projection.trackIdAt(index) == oracle.trackIdAt(index));
+      }
     }
   }
 

@@ -13,7 +13,6 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackStore.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
@@ -93,7 +92,7 @@ namespace ao::rt::test
           kInvalidViewId,
           TrackSourceLease{sourcePtr},
           libraryFixture.library(),
-          TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}});
+          TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}});
       }
 
       std::vector<TrackId> addTracks(std::int32_t count, auto const& makeSpec)

@@ -5,7 +5,6 @@
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -383,7 +382,7 @@ namespace ao::rt::test
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),
-      TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
+      TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
     };
 
     auto const expected = std::vector{first, second, third};

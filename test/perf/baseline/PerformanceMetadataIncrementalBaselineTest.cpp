@@ -17,9 +17,9 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackWriter.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSourceDelta.h>
@@ -225,7 +225,7 @@ namespace ao::rt::test
       auto projection = TrackListProjection{kInvalidViewId,
                                             TrackSourceLease{filteredPtr},
                                             fixture.library,
-                                            TrackOrderSpec{.sortBy = {{TrackSortField::Title}}}};
+                                            TrackPresentationSpec{.sortBy = {{TrackSortField::Title}}}};
 
       CAPTURE(count, listLength);
       REQUIRE_FALSE(filteredPtr->hasError());

@@ -58,7 +58,8 @@ namespace ao::rt
                     core.musicLibrary(),
                     core.sources(),
                     core.library().changes(),
-                    core.textOrderingPolicy()}
+                    core.textOrderingPolicy(),
+                    core.async().chunkRunner()}
       , playbackTransport{core.async().callbackExecutor(),
                           core.musicLibrary(),
                           core.notifications(),

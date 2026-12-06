@@ -95,6 +95,7 @@ Expression syntax and per-track truth belong to the [predicate language](../../r
 `NoTrackData` still uses the least expensive concrete row side because source traversal and point updates must confirm Track existence, while the predicate itself reads no Track fields and TrackStore has no no-row mode.
 For a metadata-only batch, the evaluator reads and evaluates only the touched tracks, derives membership edits against the installed buckets, and installs every bucket's final state before publishing any one bucket.
 Structural insert, remove, and move batches retain the general rebuild path.
+On full membership rebuilds (initial evaluation, expression reloads, and upstream resets), an evaluator given a parallel `ChunkRunner` (from `Runtime::chunkRunner()`) may split the upstream scan into contiguous chunks with [`ChunkRunner::runChunks`](../execution/README.md#worker-pool); each chunk evaluates with its own read transaction, reader, dictionary cache, bindings, and evaluator, and chunk members are concatenated in upstream order, so partitioned results match a serial scan against an unchanged committed snapshot; the [worker-pool contract](../execution/README.md#worker-pool) covers commits that land during the split.
 Membership transitions are published as one atomic batch after the final state is installed.
 
 ### Ad-hoc filters

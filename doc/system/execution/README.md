@@ -108,9 +108,15 @@ read transaction and writes only chunk-private state, and the caller combines
 chunk results in input order, so partitioned results match the serial path
 against an unchanged committed snapshot. Because the chunks' transactions begin
 independently, a commit that lands during the split can leave chunks on
-different snapshots: in-process writes are reconciled by the subsequent
-`LibraryChanges` delivery on the callback executor, and concurrent commits from
-another process can span snapshots until reload.
+different snapshots. In-process writes cannot land mid-delivery: the write lane
+admits the next mutation revision only after the previous revision's
+`LibraryChanges` delivery has completed, so within this process only a rebuild
+running between a commit and its own delivery can straddle the two snapshots.
+The subsequent `LibraryChanges` delivery on the callback executor reconciles
+the divergence. A writer in another process must bypass the exclusive writer
+session lease this process holds; its commits can span snapshots until the
+next reload, and the same delivery-driven reconciliation absorbs them once
+observed.
 
 `RequestCoalescer` shares equal-key work among separately cancellable callback
 interests. It owns flight bookkeeping, not the external work or its lifetime.

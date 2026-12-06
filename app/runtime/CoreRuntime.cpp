@@ -71,7 +71,9 @@ namespace ao::rt
                        currentLibraryRevision(musicLibrary),
                        utility::pathToUtf8(musicLibrary.databasePath())}
       , completionService{musicLibrary, libraryChanges, orderingPolicy, aliasPolicy}
-      , trackSourceCache{musicLibrary, libraryChanges}
+      // Partitioned smart-list membership scans borrow the async runtime's
+      // worker pool; asyncRuntime is declared above and outlives the cache.
+      , trackSourceCache{musicLibrary, libraryChanges, asyncRuntime.chunkRunner()}
       , notificationService{asyncRuntime}
       , resourceByteReader{asyncRuntime, musicLibrary, cacheDirectory}
       , textOrderingPolicy{orderingPolicy}

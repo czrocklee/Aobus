@@ -12,6 +12,7 @@
 #include "source/TrackSourceLease.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
 
@@ -81,7 +82,8 @@ namespace ao::rt
                 library::MusicLibrary const& library,
                 TrackSourceCache& sources,
                 LibraryChanges const& changes,
-                TextOrderingPolicy const* textOrderingPolicy = nullptr);
+                TextOrderingPolicy const* textOrderingPolicy = nullptr,
+                async::ChunkRunner projectionChunks = {});
     ~ViewService();
 
     ViewService(ViewService const&) = delete;
