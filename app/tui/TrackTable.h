@@ -16,8 +16,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -52,6 +55,95 @@ namespace ao::tui
     ftxui::Box box{};
   };
 
+  struct TrackTableViewOptions;
+
+  /// Caches each rendered track row's element subtree keyed by track id, so
+  /// scrolling reuses the previous frames' formatting, width-fitting, and
+  /// FTXUI node allocation for rows that merely re-enter the window instead of
+  /// rebuilding them every frame.
+  ///
+  /// Only the row body (column cells and separators) is cached; the playing
+  /// marker, selection/mark styles, and the hit-region reflector depend on
+  /// per-frame state and are wrapped around the cached body on every frame.
+  ///
+  /// `trackTableView()` clears the cache automatically whenever the row
+  /// revision, column layout, or catalog locale changes.
+  ///
+  /// The revision is the controller's row-content revision: it encodes the
+  /// view's row data and its per-view URI-path resolution mode, so a cache
+  /// must not be shared across views that resolve URI paths differently.
+  class TrackTableRowTextCache final
+  {
+  public:
+    // Bound for long scrolls through large lists. Each cached row is a full
+    // FTXUI subtree, measured at about 10 KB live heap per default-layout row,
+    // so the default caps the cache near 10 MB while still holding many
+    // viewports of rows.
+    static constexpr std::size_t kDefaultMaxCachedRows = 1U << 10;
+
+    explicit TrackTableRowTextCache(std::size_t const maxCachedRows = kDefaultMaxCachedRows) noexcept
+      : _maxCachedRows{maxCachedRows}
+    {
+    }
+
+    std::size_t cachedRowCount() const noexcept { return _rowElementsByTrackId.size(); }
+    std::size_t maxCachedRows() const noexcept { return _maxCachedRows; }
+
+    // Full invalidation: drops both cached row bodies and memoized columns.
+    void clear() noexcept;
+
+  private:
+    struct Column final
+    {
+      rt::TrackField field = rt::TrackField::Title;
+      std::string label{};
+      std::int32_t width = kMinimumTrackColumnWidthColumns;
+      bool rightAligned = false;
+    };
+
+    struct RenderHelpers;
+
+    void syncInputs(std::uint64_t nextRowsRevision,
+                    TerminalTrackColumnLayout const& nextLayout,
+                    std::string_view nextLocale);
+    // Size-bound eviction only: the current frame may still hold a span into
+    // _columns, so _columns must survive until the next frame re-resolves them.
+    void evictRows() noexcept;
+
+    friend ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
+                                         std::span<rt::TrackRow const> tracks,
+                                         std::span<TrackSection const> sections,
+                                         std::int32_t selected,
+                                         TrackId playingTrackId,
+                                         rt::TrackPresentationSpec const& presentation,
+                                         TrackTableViewOptions options);
+
+    std::unordered_map<TrackId, ftxui::Element> _rowElementsByTrackId{};
+    std::vector<Column> _columns{};
+    bool _initialized = false;
+    std::uint64_t _rowsRevision = 0;
+    TerminalTrackColumnLayout _columnLayout{};
+    std::string _locale{};
+    std::size_t _maxCachedRows = kDefaultMaxCachedRows;
+  };
+
+  /// Couples a row cache with the row-content revision that invalidates it.
+  class TrackTableRowCacheBinding final
+  {
+  public:
+    constexpr TrackTableRowCacheBinding(TrackTableRowTextCache& cacheRef, std::uint64_t const rowsRevision) noexcept
+      : _cache{&cacheRef}, _rowsRevision{rowsRevision}
+    {
+    }
+
+    TrackTableRowTextCache& cache() const noexcept { return *_cache; }
+    std::uint64_t rowsRevision() const noexcept { return _rowsRevision; }
+
+  private:
+    TrackTableRowTextCache* _cache;
+    std::uint64_t _rowsRevision;
+  };
+
   struct TrackTableViewOptions final
   {
     TerminalTrackColumnLayout const* columnLayout = nullptr;
@@ -64,6 +156,7 @@ namespace ao::tui
     // every row for full-build comparisons.
     std::int32_t viewportRows = 0;
     std::unordered_set<TrackId> const* markedTrackIds = nullptr;
+    std::optional<TrackTableRowCacheBinding> optRowTextCache{};
     std::string emptyText{};
     bool focused = true;
   };

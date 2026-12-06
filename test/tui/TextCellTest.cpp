@@ -5,8 +5,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace ao::tui::test
@@ -119,6 +122,53 @@ namespace ao::tui::test
     CHECK(shortened == "…");
     CHECK(ellipsizeToCellWidth(std::string{kWomanTechnologist} + "abc", 6) == std::string{kWomanTechnologist} + "…");
     CHECK(ellipsizeToCellWidth(std::string{kWomanTechnologist} + "abc", 5) == "…");
+  }
+
+  TEST_CASE("TextCell - fitCellTextEllipsized matches the ellipsize+fit combination")
+  {
+    auto const cases = std::vector<std::pair<std::string, std::int32_t>>{
+      {"abc", -1},
+      {"abc", 0},
+      {"abc", 1},
+      {"abc", 3},
+      {"abc", 8},
+      {"abcdef", 3},
+      {"雨雨雨", 4},
+      {"雨雨雨", 5},
+      {"雨雨雨", 6},
+      {"e\u0301abc", 2},
+      {"\u0301a", 4},
+      {"a\tb", 5},
+      {"\u0085x", 4},
+      {"a\x7F"
+       "b",
+       4},
+      {"", 5},
+      {"x", 1},
+      {std::string{kWomanTechnologist} + "abc", 4},
+      {std::string{kWomanTechnologist} + "abc", 5},
+      {std::string{kWomanTechnologist} + "abc", 6},
+      {std::string{kJapanFlag} + "x", 2},
+      {std::string{kJapanFlag} + "x", 3},
+      // Inputs that already contain the ellipsis glyph, and truncation
+      // boundaries landing right after a ZWJ or variation selector.
+      {"…", 1},
+      {"…", 2},
+      {"……", 3},
+      {"a\u200Dbcdef", 3},
+      {"ab\uFE0Fcdef", 4},
+    };
+
+    for (auto const& [value, width] : cases)
+    {
+      for (auto const alignment : {CellAlignment::Left, CellAlignment::Right})
+      {
+        auto const combined = fitCellText(ellipsizeToCellWidth(value, width), width, alignment);
+        auto const single = fitCellTextEllipsized(value, width, alignment);
+        CHECK(single == combined);
+        CHECK(cellWidth(single) <= std::max(width, 0));
+      }
+    }
   }
 
   TEST_CASE("TextCell - wrapping uses stable display clusters without changing its source")

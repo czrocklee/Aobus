@@ -18,6 +18,8 @@ namespace ao::tui
 {
   namespace
   {
+    constexpr unsigned char kFirstPrintableAscii = 0x20U;
+    constexpr unsigned char kAsciiDelete = 0x7FU;
     constexpr unsigned char kAsciiLimit = 0x80U;
     constexpr unsigned char kTwoByteLeadMask = 0xE0U;
     constexpr unsigned char kTwoByteLead = 0xC0U;
@@ -338,12 +340,37 @@ namespace ao::tui
 
       return clusterText(clusters, lineBegin, clusters.size());
     }
+
+    bool isPrintableAscii(std::string_view const value) noexcept
+    {
+      return std::ranges::all_of(value,
+                                 [](char const ch) noexcept
+                                 {
+                                   auto const byte = static_cast<unsigned char>(ch);
+                                   return byte >= kFirstPrintableAscii && byte < kAsciiDelete;
+                                 });
+    }
+
+    std::string padCellText(std::string result, std::int32_t const padding, CellAlignment const alignment)
+    {
+      if (padding <= 0)
+      {
+        return result;
+      }
+
+      if (alignment == CellAlignment::Right)
+      {
+        result.insert(0, static_cast<std::size_t>(padding), ' ');
+        return result;
+      }
+
+      result.append(static_cast<std::size_t>(padding), ' ');
+      return result;
+    }
   } // namespace
 
   std::size_t singleLineControlLength(std::string_view const value) noexcept
   {
-    constexpr unsigned char kFirstPrintableAscii = 0x20U;
-    constexpr unsigned char kAsciiDelete = 0x7FU;
     constexpr unsigned char kC1LeadByte = 0xC2U;
     constexpr unsigned char kC1FirstTrailByte = 0x80U;
     constexpr unsigned char kC1LastTrailByte = 0x9FU;
@@ -376,7 +403,7 @@ namespace ao::tui
 
   std::int32_t cellWidth(std::string_view const value)
   {
-    return static_cast<std::int32_t>(ftxui::string_width(std::string{value}));
+    return static_cast<std::int32_t>(ftxui::string_width(value));
   }
 
   std::int32_t panelColumnsForContent(std::int32_t const contentColumns, std::int32_t const terminalColumns)
@@ -430,7 +457,7 @@ namespace ao::tui
       return true;
     };
 
-    for (auto const& glyph : ftxui::Utf8ToGlyphs(std::string{value}))
+    for (auto const& glyph : ftxui::Utf8ToGlyphs(value))
     {
       auto const codePoint = leadCodePoint(glyph);
       auto const glyphColumns = static_cast<std::int32_t>(ftxui::string_width(glyph));
@@ -523,19 +550,70 @@ namespace ao::tui
   {
     auto result = truncateToCellWidth(value, width);
     auto const padding = std::max(0, width - cellWidth(result));
+    return padCellText(std::move(result), padding, alignment);
+  }
 
-    if (padding <= 0)
+  std::string fitCellTextEllipsized(std::string_view const value,
+                                    std::int32_t const width,
+                                    CellAlignment const alignment)
+  {
+    if (width <= 0)
     {
+      return {};
+    }
+
+    auto const ellipsisColumns = cellWidth(kCellEllipsis);
+
+    if (isPrintableAscii(value))
+    {
+      auto const widthSize = static_cast<std::size_t>(width);
+
+      if (value.size() <= widthSize)
+      {
+        auto result = std::string{};
+        result.reserve(widthSize);
+
+        if (auto const padding = widthSize - value.size(); alignment == CellAlignment::Right)
+        {
+          result.append(padding, ' ');
+          result.append(value);
+        }
+        else
+        {
+          result.append(value);
+          result.append(padding, ' ');
+        }
+
+        return result;
+      }
+
+      if (width < ellipsisColumns)
+      {
+        return std::string{value.substr(0, widthSize)};
+      }
+
+      auto const prefixBytes = static_cast<std::size_t>(width - ellipsisColumns);
+      auto result = std::string{};
+      result.reserve(prefixBytes + kCellEllipsis.size());
+      result.append(value.substr(0, prefixBytes));
+      result.append(kCellEllipsis);
       return result;
     }
 
-    if (alignment == CellAlignment::Right)
+    if (cellWidth(value) <= width)
     {
-      result.insert(0, static_cast<std::size_t>(padding), ' ');
-      return result;
+      return fitCellText(value, width, alignment);
     }
 
-    result.append(static_cast<std::size_t>(padding), ' ');
-    return result;
+    auto result =
+      width < ellipsisColumns ? truncateToCellWidth(value, width) : truncateToCellWidth(value, width - ellipsisColumns);
+
+    if (width >= ellipsisColumns)
+    {
+      result.append(kCellEllipsis);
+    }
+
+    auto const padding = std::max(0, width - cellWidth(result));
+    return padCellText(std::move(result), padding, alignment);
   }
 } // namespace ao::tui
