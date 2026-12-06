@@ -154,6 +154,7 @@ namespace ao::rt
       , libraryIdentity{std::move(identity)}
       , deliveryAdmissionStatePtr{std::make_shared<DeliveryAdmissionState>(this)}
       , expectedRevision{lastPublishedRevision + 1U}
+      , appliedRevision{lastPublishedRevision}
     {
       AO_EXPECTS(!libraryIdentity.empty(), "Library changes require a diagnostic identity");
     }
@@ -313,6 +314,7 @@ namespace ao::rt
       }
 
       // Phase two. Reaching an observer states that the replica is current.
+      appliedRevision.store(optPending->changeSet.libraryRevision, std::memory_order_release);
       changedSignal.emit(optPending->changeSet);
       deliveryInProgress.store(false, std::memory_order_release);
       deliveryAdmissionStatePtr->endActiveDelivery();
@@ -401,6 +403,7 @@ namespace ao::rt
     mutable std::mutex mutex;
     std::optional<PendingPublication> optPendingPublication;
     std::uint64_t expectedRevision = 1;
+    std::atomic<std::uint64_t> appliedRevision = 0;
     std::atomic_bool deliveryInProgress = false;
     bool publicationInProgress = false;
     bool closing = false;
@@ -448,6 +451,11 @@ namespace ao::rt
   async::Subscription LibraryChanges::onChanged(compat::MoveOnlyFunction<void(LibraryChangeSet const&)> handler) const
   {
     return _implPtr->connectObserver(std::move(handler));
+  }
+
+  std::uint64_t LibraryChanges::appliedRevision() const noexcept
+  {
+    return _implPtr->appliedRevision.load(std::memory_order_acquire);
   }
 
   void LibraryChanges::publishFromCoordinator(

@@ -79,6 +79,8 @@ Phase one hands the changeset to the bound replica as an ordinary callable insid
 non-throwing delivery boundary; an escaping exception is diagnosed and aborted rather than converted into a
 publication result.
 Phase two announces the applied revision to observers, so reaching an observer states that the library is readable at that revision.
+`appliedRevision()` reports the newest revision whose phase one has completed, or the construction baseline before any.
+It advances before that revision's observers run, so a consumer that compares a library snapshot with it can tell whether the snapshot is ahead of the derived state it reads.
 A revision with no bound replica proceeds directly to notification.
 Binding a new replica during active publication is rejected. Unbinding does
 not interrupt a replica already pinned for that publication, but no replacement
@@ -144,7 +146,7 @@ Changesets are in-process values and have no persisted or compatibility format.
 
 ## Test map
 
-- [`LibraryChangesTest.cpp`](../../../test/runtime/library/LibraryChangesTest.cpp) proves in-band revisions, abort behavior, single-replica binding, unbound publication, completion-before-await ordering, Maintenance revision/workflow settlement, sequencer contention, and queued-callback retirement.
+- [`LibraryChangesTest.cpp`](../../../test/runtime/library/LibraryChangesTest.cpp) proves in-band revisions, abort behavior, single-replica binding, unbound publication, applied-revision ordering between the replica and observers and its lag behind a commit awaiting publication, completion-before-await ordering, Maintenance revision/workflow settlement, sequencer contention, and queued-callback retirement.
 - [`TrackSourceCacheTest.cpp`](../../../test/runtime/source/TrackSourceCacheTest.cpp) proves source-state application.
 - [`LibraryAuthoringTest.cpp`](../../../test/runtime/library/LibraryAuthoringTest.cpp) proves replica-before-notification-before-availability ordering and publication/availability reentrancy closure.
 - Writer, scan, and transfer tests under [`test/runtime/library/`](../../../test/runtime/library) prove changeset contents and post-commit visibility.

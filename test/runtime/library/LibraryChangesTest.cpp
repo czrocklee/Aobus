@@ -254,7 +254,15 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     std::size_t appliedCount = 0;
     std::size_t notifiedCount = 0;
-    auto subscription = changes.onChanged([&notifiedCount](LibraryChangeSet const&) noexcept { ++notifiedCount; });
+    std::uint64_t notifiedRevision = 0;
+    std::uint64_t appliedAtNotification = 0;
+    auto subscription = changes.onChanged(
+      [&changes, &notifiedCount, &notifiedRevision, &appliedAtNotification](LibraryChangeSet const& changeSet) noexcept
+      {
+        ++notifiedCount;
+        notifiedRevision = changeSet.libraryRevision;
+        appliedAtNotification = changes.appliedRevision();
+      });
 
     {
       auto replicaBinding = LibraryChangesAccess::bindReplica(
@@ -266,6 +274,8 @@ namespace ao::rt::test
 
     CHECK(appliedCount == 1);
     CHECK(notifiedCount == 2);
+    // With no replica to apply it, the revision still counts as applied before observers run.
+    CHECK(appliedAtNotification == notifiedRevision);
     CHECK(commandsFixture.library().authoringAvailability().state == LibraryAuthoringState::Available);
   }
 
@@ -461,6 +471,68 @@ namespace ao::rt::test
 
     CHECK(phaseCount == phases.size());
     CHECK(phases == std::array<std::string_view, 2>{"replica", "observer"});
+  }
+
+  TEST_CASE("LibraryChanges - the applied revision advances after the replica and before observers")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const trackId = libraryFixture.addTrack("Before");
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    auto const baseline = changes.appliedRevision();
+
+    {
+      auto const transaction = libraryFixture.library().readTransaction();
+      REQUIRE(baseline == libraryFixture.library().libraryRevision(transaction));
+    }
+
+    std::uint64_t atReplica = 0;
+    std::uint64_t atObserver = 0;
+    std::uint64_t published = 0;
+    auto replicaBinding = LibraryChangesAccess::bindReplica(changes,
+                                                            "RevisionReplica",
+                                                            [&changes, &atReplica](LibraryChangeSet const&) noexcept
+                                                            { atReplica = changes.appliedRevision(); });
+    auto observerSubscription = changes.onChanged(
+      [&changes, &atObserver, &published](LibraryChangeSet const& changeSet) noexcept
+      {
+        atObserver = changes.appliedRevision();
+        published = changeSet.libraryRevision;
+      });
+
+    REQUIRE(commandsFixture.updateMetadata(std::array{trackId}, MetadataPatch{.optTitle = "After"}));
+
+    CHECK(published == baseline + 1);
+    CHECK(atReplica == baseline);
+    CHECK(atObserver == published);
+    CHECK(changes.appliedRevision() == published);
+  }
+
+  TEST_CASE("LibraryChanges - a commit awaiting publication is ahead of the applied revision", "[concurrency]")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const readRevision = [&libraryFixture]
+    {
+      auto const transaction = libraryFixture.library().readTransaction();
+      return libraryFixture.library().libraryRevision(transaction);
+    };
+    auto const baseline = readRevision();
+    auto executor = QueuedExecutor{};
+    auto changes = LibraryChanges{executor, baseline, "test-library"};
+    auto replicaBinding =
+      LibraryChangesAccess::bindReplica(changes, "Replica", [](LibraryChangeSet const&) noexcept {});
+
+    auto const trackId = libraryFixture.addTrack("Committed");
+    auto const committed = readRevision();
+    REQUIRE(committed > baseline);
+    LibraryChangesAccess::publish(changes, LibraryChangeSet{.libraryRevision = committed, .tracksInserted = {trackId}});
+    REQUIRE(executor.tryWaitUntilQueued());
+
+    CHECK(changes.appliedRevision() == baseline);
+
+    executor.drain();
+
+    CHECK(changes.appliedRevision() == committed);
   }
 
   TEST_CASE("LibraryChanges - only one replica may be bound at a time")

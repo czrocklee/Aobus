@@ -84,6 +84,14 @@ namespace ao::rt
     // with the pinned replica and revision context.
     async::Subscription onChanged(compat::MoveOnlyFunction<void(LibraryChangeSet const&)> handler) const;
 
+    // The newest revision whose phase one has completed, or the last published
+    // revision given at construction before any. It advances before that
+    // revision's observers run, so derived state such as projections reflects
+    // it; a library snapshot at a newer revision is ahead of that state. Safe to
+    // call from any thread, but derived state matches it only on the callback
+    // executor, which updates both.
+    std::uint64_t appliedRevision() const noexcept;
+
   private:
     friend class LibraryWriteLane;
     friend class TrackSourceCache;
