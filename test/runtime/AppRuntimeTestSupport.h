@@ -5,9 +5,12 @@
 
 #include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
+#include <ao/Error.h>
 #include <ao/async/Task.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/rt/AppRuntime.h>
+#include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -92,5 +95,33 @@ namespace ao::rt::test
 
     REQUIRE(completedPtr->load());
     return detail::finishDrivenTask(future, [&pump] { pump(); });
+  }
+
+  /// Runs @p mutation until it commits, calls @p inspect while @p executor, the
+  /// runtime's owner executor, still holds that commit's publication, and then
+  /// publishes it.
+  template<typename Reply, typename Inspect>
+  void inspectBeforePublication(AppRuntime& runtime,
+                                QueuedExecutor& executor,
+                                async::Task<Result<Reply>> mutation,
+                                Inspect inspect)
+  {
+    executor.drain();
+    auto const revision = runtime.library().snapshot().revision();
+    auto completedPtr = std::make_shared<std::atomic_bool>(false);
+    auto future = runtime.async().spawn(flagCompletionAsync(completedPtr, std::move(mutation)));
+
+    // Publishing a committed revision queues an owner callback. Wait for that
+    // commit without running the owner (including any earlier queued work).
+    for (auto queued = executor.queuedCount(); runtime.library().snapshot().revision() == revision;
+         queued = executor.queuedCount())
+    {
+      REQUIRE(executor.tryWaitUntilQueuedCount(queued + 1));
+    }
+
+    inspect();
+    REQUIRE(executor.tryDrainUntil([&completedPtr] { return completedPtr->load(); }));
+    REQUIRE(future.get());
+    executor.drain();
   }
 } // namespace ao::rt::test

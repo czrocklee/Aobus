@@ -195,7 +195,7 @@ namespace ao::tui
     , _filterCompletionCallback{std::move(bindings.filterCompletionCallback)}
     , _requestLayoutCheckpoint{std::move(bindings.requestLayoutCheckpoint)}
   {
-    _playbackActions.setSelectionAvailable(_library.selectedTrackRow() != nullptr);
+    _playbackActions.setSelectionAvailable(_library.hasFocusedTrack());
     _trackCursorSub = _library.signalTrackCursorAvailable().connect(
       [this](bool const available) { _playbackActions.setSelectionAvailable(available); });
     _revealSub = _playback.events().onRevealTrackRequested(
@@ -1177,9 +1177,7 @@ namespace ao::tui
         continue;
       }
 
-      if (auto const& tracks = _library.tracks(); hit.rowIndex < 0 ||
-                                                  static_cast<std::size_t>(hit.rowIndex) >= tracks.size() ||
-                                                  tracks[hit.rowIndex].id != hit.id)
+      if (hit.rowIndex < 0 || _library.tracks().idAt(static_cast<std::size_t>(hit.rowIndex)) != hit.id)
       {
         _lastClickedTrack = kInvalidTrackId;
         return true;

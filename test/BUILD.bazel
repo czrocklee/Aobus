@@ -1440,6 +1440,7 @@ cc_test(
         "tui/LibraryCreditsCacheTest.cpp",
         "tui/LibraryNavigationTest.cpp",
         "tui/LibraryScanControllerTest.cpp",
+        "tui/LibraryTrackRowsTest.cpp",
         "tui/ListAuthoringControllerTest.cpp",
         "tui/ListNavigationModelTest.cpp",
         "tui/ListOrderControllerTest.cpp",
@@ -2021,7 +2022,10 @@ cc_binary(
 cc_binary(
     name = "ao_tui_bench",
     testonly = True,
-    srcs = ["tui/TrackTableBenchmark.cpp"],
+    srcs = [
+        "tui/LibraryControllerBenchmark.cpp",
+        "tui/TrackTableBenchmark.cpp",
+    ],
     copts = AUDIO_TEST_COPTS,
     tags = ["manual"],
     deps = [

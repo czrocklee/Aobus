@@ -14,6 +14,7 @@
 #include "tui/ShellText.h"
 #include "tui/TrackPresentationNavigation.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/ListMutation.h>
@@ -42,6 +43,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -200,16 +202,7 @@ namespace ao::tui::test
     REQUIRE(preset.isPreset(rt::BuiltinPreset::Songs));
     REQUIRE_FALSE(preset.optColumnSort);
     auto const trackIds = [&controller]
-    {
-      auto ids = std::vector<TrackId>{};
-
-      for (auto const& entry : controller.tracks())
-      {
-        ids.push_back(entry.id);
-      }
-
-      return ids;
-    };
+    { return std::vector<TrackId>{controller.tracks().ids().begin(), controller.tracks().ids().end()}; };
     REQUIRE(trackIds() == std::vector{alpha, bravo, charlie});
 
     REQUIRE(controller.sortByColumn("duration"));
@@ -547,13 +540,15 @@ namespace ao::tui::test
     auto const viewId = controller.activeViewId();
     auto const verifyPaths = [&](bool const filePathVisible)
     {
-      auto const titled = std::ranges::find(controller.tracks(), titledId, &rt::TrackRow::id);
-      auto const untitled = std::ranges::find(controller.tracks(), untitledId, &rt::TrackRow::id);
-      REQUIRE(titled != controller.tracks().end());
-      REQUIRE(untitled != controller.tracks().end());
-      CHECK(titled->optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
-      CHECK(untitled->optUriPath == optExpectedUntitled->optUriPath);
-      CHECK(trackDisplayTitle(ao::test::englishMessageCatalog(), *untitled) == fileName);
+      auto const optTitledIndex = controller.tracks().indexOf(titledId);
+      auto const optUntitledIndex = controller.tracks().indexOf(untitledId);
+      REQUIRE(optTitledIndex);
+      REQUIRE(optUntitledIndex);
+      auto const& titled = controller.tracks()[*optTitledIndex];
+      auto const& untitled = controller.tracks()[*optUntitledIndex];
+      CHECK(titled.optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
+      CHECK(untitled.optUriPath == optExpectedUntitled->optUriPath);
+      CHECK(trackDisplayTitle(ao::test::englishMessageCatalog(), untitled) == fileName);
     };
     REQUIRE(controller.activePresentation().isPreset(rt::BuiltinPreset::Albums));
     verifyPaths(false);
@@ -612,12 +607,14 @@ namespace ao::tui::test
     {
       CHECK(controller.currentListId() == listId);
       CHECK(controller.activePresentation().isPreset(rt::BuiltinPreset::Technical));
-      auto const titled = std::ranges::find(controller.tracks(), titledId, &rt::TrackRow::id);
-      auto const untitled = std::ranges::find(controller.tracks(), untitledId, &rt::TrackRow::id);
-      REQUIRE(titled != controller.tracks().end());
-      REQUIRE(untitled != controller.tracks().end());
-      CHECK(titled->optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
-      CHECK(untitled->optUriPath == optExpectedUntitled->optUriPath);
+      auto const optTitledIndex = controller.tracks().indexOf(titledId);
+      auto const optUntitledIndex = controller.tracks().indexOf(untitledId);
+      REQUIRE(optTitledIndex);
+      REQUIRE(optUntitledIndex);
+      auto const& titled = controller.tracks()[*optTitledIndex];
+      auto const& untitled = controller.tracks()[*optUntitledIndex];
+      CHECK(titled.optUriPath == (filePathVisible ? optExpectedTitled->optUriPath : std::nullopt));
+      CHECK(untitled.optUriPath == optExpectedUntitled->optUriPath);
     };
 
     REQUIRE(ao::test::requireValue(controller.openList(hiddenListId)));
@@ -2062,5 +2059,101 @@ namespace ao::tui::test
     CHECK(controller.activeViewId() == before.activeViewId);
     CHECK(controller.selectedTrackIds() == selected);
     CHECK(controller.isVisualSelectionActive());
+  }
+
+  TEST_CASE("LibraryController - installing a view reads row data only for rows that are shown")
+  {
+    constexpr std::size_t kTrackCount = 24;
+    auto fixture = LibraryControllerFixture{};
+
+    for (std::size_t index = 0; index < kTrackCount; ++index)
+    {
+      fixture.addTrack({.title = std::format("Track {:02d}", index), .album = std::format("Album {}", index % 3)});
+    }
+
+    auto controller = fixture.makeController();
+    auto const& rows = controller.tracks();
+    REQUIRE(rows.size() == kTrackCount);
+    CHECK(rows.cachedRowCount() == 0);
+
+    rows.prepareRows(4, 10);
+    CHECK(rows.cachedRowCount() == 6);
+    auto const snapshot = fixture.runtime().library().snapshot();
+
+    for (std::size_t index = 4; index < 10; ++index)
+    {
+      auto const optExpected = snapshot.trackRow(rows.idAt(index));
+      REQUIRE(optExpected);
+      CHECK(rows[index].title == optExpected->title);
+      CHECK(rows[index].album == optExpected->album);
+    }
+
+    SECTION("an explicit reload reads every row again")
+    {
+      // A resolved file path can change on disk without a library change.
+      controller.reloadActiveList();
+      CHECK(controller.tracks().cachedRowCount() == 0);
+    }
+
+    SECTION("re-sorting keeps the rows already read")
+    {
+      REQUIRE(controller.sortByColumn("title"));
+      CHECK(controller.tracks().cachedRowCount() == 6);
+    }
+  }
+
+  TEST_CASE("LibraryController - a track edit reads only the edited track's row again")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto const first = fixture.addTrack("First");
+    auto const edited = fixture.addTrack("Second");
+    auto const last = fixture.addTrack("Third");
+    auto controller = fixture.makeController();
+    auto const& rows = controller.tracks();
+    rows.prepareRows(0, rows.size());
+    REQUIRE(rows.cachedRowCount() == 3);
+    auto const rowOf = [&rows](TrackId const id)
+    {
+      auto const optIndex = rows.indexOf(id);
+      REQUIRE(optIndex);
+      return &rows[*optIndex];
+    };
+    auto const* const firstRow = rowOf(first);
+    auto const* const lastRow = rowOf(last);
+
+    rt::test::updateRuntimeTrack(
+      *fixture.runtimeOwnerPtr, edited, [](library::test::TrackSpec& spec) { spec.title = "Second edited"; });
+
+    CHECK(rows.cachedRowCount() == 2);
+    CHECK(rowOf(edited)->title == "Second edited");
+    CHECK(rows.cachedRowCount() == 3);
+    // The untouched tracks keep the very rows read before the edit.
+    CHECK(rowOf(first) == firstRow);
+    CHECK(rowOf(last) == lastRow);
+  }
+
+  TEST_CASE("LibraryController - focus, marks and a visual range survive a library change by track identity")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto const alpha = fixture.addTrack("Alpha");
+    auto const bravo = fixture.addTrack("Bravo");
+    auto const charlie = fixture.addTrack("Charlie");
+    auto controller = fixture.makeController();
+    REQUIRE(controller.sortByColumn("title"));
+    REQUIRE(controller.tracks().idAt(0) == alpha);
+    controller.setSelectedTrackIndex(1);
+    controller.toggleVisualSelection();
+    controller.moveTrackSelection(1);
+    REQUIRE(controller.selectedTrackIds() == std::vector<TrackId>{bravo, charlie});
+
+    // Renaming the anchor moves it to the front; focus follows its track and
+    // the range is derived again from the anchor in the new order.
+    rt::test::updateRuntimeTrack(
+      *fixture.runtimeOwnerPtr, bravo, [](library::test::TrackSpec& spec) { spec.title = "Aardvark"; });
+
+    REQUIRE(controller.tracks().idAt(0) == bravo);
+    CHECK(controller.tracks().idAt(static_cast<std::size_t>(controller.selectedTrack())) == charlie);
+    CHECK(controller.isVisualSelectionActive());
+    CHECK(controller.selectedTrackIds() == std::vector<TrackId>{bravo, alpha, charlie});
   }
 } // namespace ao::tui::test

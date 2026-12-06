@@ -184,9 +184,9 @@ namespace ao::tui::test
     {
       auto titles = std::vector<std::string>{};
 
-      for (auto const& track : library.tracks())
+      for (std::size_t index = 0; index < library.tracks().size(); ++index)
       {
-        titles.push_back(track.title);
+        titles.push_back(library.tracks()[index].title);
       }
 
       return titles;
@@ -238,13 +238,7 @@ namespace ao::tui::test
         ao::test::requireValue(rt::test::runRuntimeTask(fixture.runtime,
                                                         fixture.runtimeOwnerPtr->libraryCommands().createListAsync(
                                                           rt::ListDraft{.name = "Manual", .expression = "#manual"})));
-      auto trackIds = std::vector<TrackId>{};
-      trackIds.reserve(library.tracks().size());
-
-      for (auto const& entry : library.tracks())
-      {
-        trackIds.push_back(entry.id);
-      }
+      auto const trackIds = std::vector<TrackId>{library.tracks().ids().begin(), library.tracks().ids().end()};
 
       auto targetsRes = fixture.runtime.library().bindTrackTargets(trackIds);
       REQUIRE(targetsRes);

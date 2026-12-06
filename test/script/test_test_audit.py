@@ -522,15 +522,20 @@ class DiscoveryRoutingTest(unittest.TestCase):
             root = Path(temp_dir)
             baseline = root / "test" / "perf" / "baseline" / "PerformanceBaselineTest.cpp"
             benchmark = root / "test" / "tui" / "TrackTableBenchmark.cpp"
+            controller_benchmark = root / "test" / "tui" / "LibraryControllerBenchmark.cpp"
             untagged = root / "test" / "perf" / "baseline" / "UntaggedWorkloadTest.cpp"
             report = root / "test" / "perf" / "report" / "PerformanceReportTest.cpp"
-            for path in (baseline, benchmark, untagged, report):
+            for path in (baseline, benchmark, controller_benchmark, untagged, report):
                 path.parent.mkdir(parents=True, exist_ok=True)
             baseline.write_text(
                 'TEST_CASE("PerformanceBaseline - phase 0 baseline", "[perf][baseline]") {}\n', encoding="utf-8"
             )
             benchmark.write_text(
                 'TEST_CASE("bench: flat build - full scales with N", "[concurrency]") {}\n', encoding="utf-8"
+            )
+            controller_benchmark.write_text(
+                'TEST_CASE("bench: view reload - scales with N", "[concurrency]") {}\n',
+                encoding="utf-8",
             )
             untagged.write_text('TEST_CASE("PerformanceBaseline - untimed work") {}\n', encoding="utf-8")
             # Report correctness is ordinary core, not a workload.
@@ -539,9 +544,14 @@ class DiscoveryRoutingTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            issues = test_audit.audit_paths([str(root / "test" / "perf"), str(benchmark)], root)
+            issues = test_audit.audit_paths(
+                [str(root / "test" / "perf"), str(benchmark), str(controller_benchmark)], root
+            )
 
-        self.assertEqual({(issue.path, issue.kind) for issue in issues}, {(baseline, "tag"), (benchmark, "tag")})
+        self.assertEqual(
+            {(issue.path, issue.kind) for issue in issues},
+            {(baseline, "tag"), (benchmark, "tag"), (controller_benchmark, "tag")},
+        )
         self.assertTrue(all("carry no tags" in issue.message for issue in issues))
 
     def test_workload_benchmark_rule_does_not_match_a_nested_near_miss(self):
@@ -576,6 +586,7 @@ class DiscoveryRoutingTest(unittest.TestCase):
             ("test/query/ParserTest.HPP", False),
             ("test/query/ParserTest.hh", False),
             ("test/i18n/MessageInventory.def", True),
+            ("test/tui/LibraryControllerBenchmark.cpp", True),
             ("test/tui/TrackTableBenchmark.cpp", True),
             ("test/lint/fixture/aobus-check/BasicTest.cpp", False),
             ("lib/audio/Player.cpp", False),

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "LibraryNavigation.h"
+#include "LibraryTrackRows.h"
 #include "ListNavigationModel.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackSection.h"
@@ -18,8 +19,10 @@
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/VirtualListIds.h>
+#include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -66,7 +69,8 @@ namespace ao::tui
                       uimodel::TrackColumnLayouts const& trackColumnLayouts);
 
     std::vector<TrackPresentationNavEntry> const& presentationEntries() const noexcept { return _presentationEntries; }
-    std::vector<rt::TrackRow> const& tracks() const noexcept { return _tracks; }
+    /// The active view's rows in display order; row data loads on demand.
+    LibraryTrackRows const& tracks() const noexcept { return _trackRows; }
     std::vector<TrackSection> const& sections() const noexcept { return _sections; }
     std::uint64_t trackRowsRevision() const noexcept { return _trackRowsRevision; }
     ListId currentListId() const noexcept { return _currentListId; }
@@ -75,8 +79,8 @@ namespace ao::tui
     std::int32_t selectedTrack() const noexcept { return _selectedTrack; }
     std::unordered_set<TrackId> const& markedIds() const noexcept { return _markedIds; }
     bool isVisualSelectionActive() const noexcept { return _optVisualAnchor.has_value(); }
-    // Marked ids in current materialized track order, or the focused track when
-    // none are marked.
+    // Marked ids in the current display order, or the focused track when none
+    // are marked.
     std::vector<TrackId> selectedTrackIds() const;
     std::string const& filterDraft() const noexcept { return _filterDraft; }
     std::string const& filterError() const noexcept { return _filterError; }
@@ -87,7 +91,13 @@ namespace ao::tui
     // Borrowed from the active view (or the process-stable default); consume
     // before the active view can be replaced or destroyed.
     rt::TrackPresentationSpec const& activePresentation() const;
-    rt::TrackRow const* selectedTrackRow() const noexcept;
+    /// The focused row, or nullptr when no track is focused or the library no
+    /// longer holds it. Valid until the controller next changes or another row
+    /// read has to make room in the row cache.
+    rt::TrackRow const* selectedTrackRow() const;
+    /// Whether a track is focused, without reading its row data. Agrees with
+    /// signalTrackCursorAvailable().
+    bool hasFocusedTrack() const noexcept { return focusedTrackId() != kInvalidTrackId; }
     async::Signal<bool>& signalTrackCursorAvailable() noexcept { return _trackCursorAvailableSignal; }
 
     /// Borrowed owning credit sections for the focused track. Valid only for synchronous use
@@ -136,6 +146,8 @@ namespace ao::tui
     void revealActiveList();
     ListNavigationModel& navigation() noexcept { return _navigation; }
     ListNavigationModel const& navigation() const noexcept { return _navigation; }
+    /// Reloads the active view and reads its rows again: a row's resolved file
+    /// path depends on the filesystem as well as on the library.
     void reloadActiveList();
     Result<> applyFilter();
 
@@ -144,7 +156,12 @@ namespace ao::tui
     bool trySetSelectedTrackById(TrackId trackId);
     TrackId focusedTrackId() const noexcept;
     void invalidateFocusedCredits() noexcept;
-    bool containsTrackId(TrackId trackId) const noexcept;
+    // Position of the id in the installed display order.
+    std::optional<std::size_t> rowIndexOf(TrackId trackId) const;
+    // As above, through @p projection, the loaded projection already locked by
+    // a caller that looks up many ids, or nullptr when it has expired.
+    std::optional<std::size_t> rowIndexOf(TrackId trackId, rt::TrackListProjection const* projection) const;
+    bool containsTrackId(TrackId trackId) const;
     void clearMarkState();
     void reconcileMarks();
     std::unordered_set<TrackId> liveSubset(std::unordered_set<TrackId> const& ids) const;
@@ -158,11 +175,15 @@ namespace ao::tui
     void refreshPresentationNavigation();
     void refreshFilterError();
     void refreshNavigationTree();
+    // The display order and sections of a view; row data is not read here.
     struct TrackItemsSnapshot final
     {
       std::shared_ptr<rt::TrackListProjection const> projectionPtr{};
-      std::vector<rt::TrackRow> tracks{};
+      std::vector<TrackId> trackIds{};
       std::vector<TrackSection> sections{};
+      rt::TrackRowPathMode pathMode = rt::TrackRowPathMode::IfUntitled;
+      // False when tracks deleted by an unpublished commit were left out.
+      bool matchesProjection = true;
     };
 
     Result<TrackItemsSnapshot> materializeView(rt::ViewId viewId);
@@ -170,6 +191,7 @@ namespace ao::tui
     void installRows(TrackItemsSnapshot snapshot);
     Result<> refreshActiveView();
     Result<> refreshKeepingSelection();
+    void refreshActiveList();
     void restoreSelection(TrackId previousTrackId);
     void recoverWorkspaceView(bool tryKeepCurrentView = true);
     Error formatNavigationFailedError(Error const& error) const;
@@ -192,11 +214,13 @@ namespace ao::tui
     std::int32_t _selectedList = 0;
     std::string _viewSyncError{};
     std::vector<TrackPresentationNavEntry> _presentationEntries{};
-    std::vector<rt::TrackRow> _tracks{};
+    LibraryTrackRows _trackRows;
     std::vector<TrackSection> _sections{};
     std::uint64_t _trackRowsRevision = 0;
     std::weak_ptr<rt::TrackListProjection const> _loadedProjectionPtr;
     bool _loadedRowsDirty = false;
+    // The installed order is exactly the loaded projection's until it changes.
+    bool _loadedOrderIsProjection = false;
     ListId _currentListId{rt::kAllTracksListId};
     rt::ViewId _activeViewId{rt::kInvalidViewId};
     std::int32_t _selectedPresentation = 0;
