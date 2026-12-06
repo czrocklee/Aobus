@@ -129,6 +129,14 @@ Before adding or widening a suppression:
 4. Add an exact `called_from_lib` module only for an uninstrumented dependency; never suppress an Aobus binary, libc, libpthread, libstdc++, or libtsan.
 5. Verify the focused report, `//test:gtk_test`, and `//:tsan_tests` under `--config=tsan --nocache_test_results`.
 
+A report caused by synchronization that TSan cannot see in an uninstrumented
+runtime library is not a suppression case. For example, libstdc++ can finish
+`std::latch::wait()` inside its uninstrumented out-of-line wait. Annotate exactly
+the hidden edge with `__tsan_release` and `__tsan_acquire` in TSan builds only, as
+`runChunks` does in [`Runtime.cpp`](../../../lib/async/Runtime.cpp), and add a
+case that reproduces the report without the annotation. Such annotations must
+not order accesses that the real synchronization leaves unordered.
+
 ## Explicit Bazel sanitizer route
 
 See [sanitizer profiles](../bazel.md#sanitizer-profiles) for graph selection and admission rules.

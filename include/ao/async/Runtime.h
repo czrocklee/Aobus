@@ -3,8 +3,10 @@
 
 #pragma once
 
+#include "ChunkRunner.h"
 #include "Task.h"
 #include "TaskFuture.h"
+#include <ao/compat/MoveOnlyFunction.h>
 #include <ao/utility/ScopedRegistration.h>
 
 #include <boost/asio/bind_executor.hpp>
@@ -74,6 +76,21 @@ namespace ao::async
      */
     Task<> whenAllAsync(std::vector<Task<>> tasks);
 
+    /**
+     * Returns a ChunkRunner whose thread budget is bounded by both the worker
+     * pool plus caller and the CPUs this process may run on. The returned
+     * runner borrows this Runtime and must not outlive it.
+     */
+    ChunkRunner chunkRunner() noexcept;
+
+    /**
+     * Returns a ChunkRunner with an explicit @p threadBudget (clamped to
+     * [1, workerCount + 1]), ignoring host CPU affinity so narrow-CPU CI hosts
+     * can still exercise multi-chunk partitioning. The returned runner borrows
+     * this Runtime and must not outlive it.
+     */
+    ChunkRunner chunkRunnerWithThreadBudget(std::size_t threadBudget) noexcept;
+
     void spawnLogged(Task<void> task, std::string_view fatalContext = "root coroutine");
     TaskHandle spawnCancellable(CancellableTask task, std::string_view fatalContext = "cancellable coroutine");
     // Exposes the same token the worker receives; resetting the handle requests its stop.
@@ -130,10 +147,17 @@ namespace ao::async
                           std::function<void(std::exception_ptr)> completion);
 
     boost::asio::thread_pool& workerPool() noexcept;
+    // False once requestStop() or join() has closed the pool. A closed pool
+    // still queues posted handlers, holding them until it is destroyed.
+    bool isPoolOpen() const noexcept;
+    void runChunksOnPool(std::vector<compat::MoveOnlyFunction<void()>> chunks);
     void closeTaskFutures() noexcept;
+
+    friend class ChunkRunner;
 
     Executor& _callbackExecutor;
     std::shared_ptr<CallbackState> _callbackStatePtr;
+    std::size_t _availableCpus;
     Sleeper* _sleeper;
     std::stop_source _futureStopSource;
     std::once_flag _closeTaskFuturesOnce;

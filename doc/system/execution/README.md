@@ -85,6 +85,33 @@ revision, route, resource identity, generation, or token. Playback preparation,
 library writes, and resource delivery define those checks in their own
 specifications.
 
+`ChunkRunner::runChunks` is the pool's only blocking fork-join, obtained via
+`Runtime::chunkRunner()` (or `Runtime::chunkRunnerWithThreadBudget()` for
+explicit budget overrides; a default-constructed `ChunkRunner` runs serially on
+the calling thread). A runtime-backed `ChunkRunner` borrows its `Runtime` and
+must not outlive it. The calling thread, normally the callback executor, claims
+chunks beside posted pool helpers (running all chunks inline, without posting
+helpers, once the pool is stopped or joined) and returns only after every chunk
+has finished; it then rethrows the exception of the lowest-index chunk that
+failed. Concurrency is never guaranteed: any or all chunks may run serially on
+the calling thread in index order, so each chunk must complete on its own and
+never wait on another chunk, the calling thread, or its executor. A worker of
+the same pool must not call `runChunks`. Chunk objects are destroyed on the
+calling thread.
+`Runtime::chunkRunner()` bounds its runner's thread budget by the pool's threads
+plus the caller and by the CPUs the process may run on; `ChunkRunner::planChunks`
+applies that budget together with the caller's minimum chunk size and maximum
+chunk count (a default serial runner always returns one chunk). Full projection
+rebuilds (and parallel sort/merge passes) and smart-list membership rebuilds use
+it for large inputs; each read chunk opens its own
+read transaction and writes only chunk-private state, and the caller combines
+chunk results in input order, so partitioned results match the serial path
+against an unchanged committed snapshot. Because the chunks' transactions begin
+independently, a commit that lands during the split can leave chunks on
+different snapshots: in-process writes are reconciled by the subsequent
+`LibraryChanges` delivery on the callback executor, and concurrent commits from
+another process can span snapshots until reload.
+
 `RequestCoalescer` shares equal-key work among separately cancellable callback
 interests. It owns flight bookkeeping, not the external work or its lifetime.
 An owner cancels its external lifetime scope before clearing the coalescer;
@@ -195,6 +222,7 @@ owns final object placement and frontend-specific teardown.
 ## Source and test anchors
 
 The shared mechanisms are declared by
+[`ChunkRunner`](../../../include/ao/async/ChunkRunner.h),
 [`Executor`](../../../include/ao/async/Executor.h),
 [`QueuedExecutorBase`](../../../include/ao/async/QueuedExecutorBase.h),
 [`Runtime`](../../../include/ao/async/Runtime.h),

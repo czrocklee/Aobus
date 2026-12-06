@@ -4,10 +4,12 @@
 #include <ao/async/Runtime.h>
 
 #include <ao/Contract.h>
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/Executor.h>
 #include <ao/async/OperationCancelled.h>
 #include <ao/async/Sleeper.h>
 #include <ao/async/Task.h>
+#include <ao/compat/MoveOnlyFunction.h>
 
 #include <boost/asio/async_result.hpp>
 #include <boost/asio/awaitable.hpp>
@@ -29,6 +31,7 @@
 #include <cstddef>
 #include <exception>
 #include <functional>
+#include <latch>
 #include <memory>
 #include <mutex>
 #include <stop_token>
@@ -38,9 +41,73 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
+
+#ifdef __linux__
+#include <sched.h>
+#endif
+
+// GCC defines __SANITIZE_THREAD__; Clang reports ThreadSanitizer through
+// __has_feature.
+#ifdef __SANITIZE_THREAD__
+#define AO_ASYNC_ANNOTATE_TSAN 1
+#elifdef __has_feature
+#if __has_feature(thread_sanitizer)
+#define AO_ASYNC_ANNOTATE_TSAN 1
+#endif
+#endif
+
+#ifdef AO_ASYNC_ANNOTATE_TSAN
+#include <sanitizer/tsan_interface.h>
+#endif
 
 namespace ao::async
 {
+  namespace
+  {
+    // CPUs this process may actually run on: sched_getaffinity respects
+    // taskset and cpuset (including cpuset cgroup) restrictions that
+    // hardware_concurrency ignores. CPU-quota limits (cgroup cpu.max) do not
+    // shrink the affinity mask and are not covered.
+    std::size_t availableCpuCount() noexcept
+    {
+#ifdef __linux__
+      auto set = cpu_set_t{};
+      CPU_ZERO(&set);
+
+      if (::sched_getaffinity(0, sizeof(set), &set) == 0)
+      {
+        if (auto const count = CPU_COUNT(&set); count > 0)
+        {
+          return static_cast<std::size_t>(count);
+        }
+      }
+#endif
+      return std::max(1U, std::thread::hardware_concurrency());
+    }
+
+    // libstdc++ (observed with GCC 16) can finish std::latch::wait() with a
+    // counter value loaded inside its uninstrumented out-of-line wait, so
+    // ThreadSanitizer misses the count_down() -> wait() synchronization and
+    // reports the caller's post-join accesses as races. These annotations
+    // restate exactly that edge on the claim state in TSan builds only; they
+    // add no ordering between chunks or before the join, so races in chunk
+    // code stay visible. Other builds compile them to nothing.
+    void annotateChunkCompleted([[maybe_unused]] void* const claimState) noexcept
+    {
+#ifdef AO_ASYNC_ANNOTATE_TSAN
+      __tsan_release(claimState);
+#endif
+    }
+
+    void annotateChunksJoined([[maybe_unused]] void* const claimState) noexcept
+    {
+#ifdef AO_ASYNC_ANNOTATE_TSAN
+      __tsan_acquire(claimState);
+#endif
+    }
+  } // namespace
+
   struct Runtime::CallbackState final
   {
     explicit CallbackState(std::size_t const workerCount)
@@ -135,6 +202,7 @@ namespace ao::async
   Runtime::Runtime(Executor& callbackExecutor, std::size_t workerCount, Sleeper* sleeper)
     : _callbackExecutor{callbackExecutor}
     , _callbackStatePtr{std::make_shared<CallbackState>(workerCount)}
+    , _availableCpus{availableCpuCount()}
     , _sleeper{sleeper}
   {
   }
@@ -148,6 +216,173 @@ namespace ao::async
   Executor& Runtime::callbackExecutor() noexcept
   {
     return _callbackExecutor;
+  }
+
+  ChunkRunner Runtime::chunkRunner() noexcept
+  {
+    // The caller runs chunks beside the pool's workers; more chunks than
+    // threads only add per-chunk setup and merge work.
+    return ChunkRunner{this, std::min(workerCount() + 1, _availableCpus)};
+  }
+
+  ChunkRunner Runtime::chunkRunnerWithThreadBudget(std::size_t const threadBudget) noexcept
+  {
+    return ChunkRunner{this, std::min(workerCount() + 1, std::max<std::size_t>(1, threadBudget))};
+  }
+
+  ChunkPlan ChunkRunner::planChunks(std::size_t const itemCount,
+                                    std::size_t const minChunkItems,
+                                    std::size_t const maxChunks) const noexcept
+  {
+    if (_runtime == nullptr)
+    {
+      return ChunkPlan{.count = 1, .size = itemCount};
+    }
+
+    return planChunkSplit(itemCount, minChunkItems, _threadBudget, maxChunks);
+  }
+
+  void ChunkRunner::runChunks(std::vector<compat::MoveOnlyFunction<void()>> chunks) const
+  {
+    if (chunks.empty())
+    {
+      return;
+    }
+
+    // A single chunk gains nothing from the pool's fork-join state (shared
+    // claim state, exception slots, latch), and a stopped or joined pool would
+    // only queue helpers it never runs, each holding that state until the pool
+    // is destroyed. Both run inline exactly as the serial runner would; the
+    // worker-exclusion contract still applies.
+    if (_runtime == nullptr || chunks.size() == 1 || !_runtime->isPoolOpen())
+    {
+      if (_runtime != nullptr)
+      {
+        AO_EXPECTS(
+          !_runtime->workerPool().get_executor().running_in_this_thread(),
+          "runChunks must not be called from a worker of this pool: the caller participates in running chunks");
+      }
+
+      auto firstException = std::exception_ptr{};
+
+      for (auto& chunk : chunks)
+      {
+        try
+        {
+          chunk();
+        }
+        catch (...)
+        {
+          if (!firstException)
+          {
+            firstException = std::current_exception();
+          }
+        }
+      }
+
+      chunks.clear();
+
+      if (firstException)
+      {
+        std::rethrow_exception(firstException);
+      }
+
+      return;
+    }
+
+    _runtime->runChunksOnPool(std::move(chunks));
+  }
+
+  void Runtime::runChunksOnPool(std::vector<compat::MoveOnlyFunction<void()>> chunks)
+  {
+    AO_EXPECTS(!chunks.empty(), "runChunksOnPool requires at least one chunk");
+    AO_EXPECTS(chunks.size() <= static_cast<std::size_t>(std::latch::max()), "Chunk count exceeds std::latch::max()");
+    AO_EXPECTS(!workerPool().get_executor().running_in_this_thread(),
+               "runChunks must not be called from a worker of this pool: the caller participates in running chunks");
+
+    // Chunks are claimed through a shared atomic index by the posted helpers
+    // and by the calling thread itself, so the call always makes progress even
+    // if the pool stops after ChunkRunner checked it (posted helpers then never
+    // run and the caller runs every chunk inline), and a queued caller never
+    // waits behind pool backlog. The claim state lives in a shared_ptr: a
+    // helper that starts only after the latch reached zero claims an index
+    // past count and touches nothing else, so it never reaches the caller's
+    // stack or the chunk objects, which the caller destroys before returning.
+    struct Shared final
+    {
+      explicit Shared(std::vector<compat::MoveOnlyFunction<void()>>&& initialChunks)
+        : count{initialChunks.size()}, chunks{std::move(initialChunks)}, remaining{static_cast<std::ptrdiff_t>(count)}
+      {
+        exceptions.resize(count);
+      }
+
+      std::size_t const count;
+      std::atomic<std::size_t> next{0};
+      std::vector<compat::MoveOnlyFunction<void()>> chunks;
+      std::vector<std::exception_ptr> exceptions;
+      std::latch remaining;
+    };
+
+    auto sharedPtr = std::make_shared<Shared>(std::move(chunks));
+
+    auto runNext = [sharedPtr]
+    {
+      auto& shared = *sharedPtr;
+
+      for (auto index = shared.next.fetch_add(1, std::memory_order_relaxed); index < shared.count;
+           index = shared.next.fetch_add(1, std::memory_order_relaxed))
+      {
+        try
+        {
+          shared.chunks[index]();
+        }
+        catch (...)
+        {
+          shared.exceptions[index] = std::current_exception();
+        }
+
+        annotateChunkCompleted(&shared);
+        shared.remaining.count_down();
+      }
+    };
+
+    // The caller claims chunks too, so one chunk needs no helper at all.
+    auto const helperCount = std::min(sharedPtr->count - 1, workerCount());
+
+    for (std::size_t helper = 0; helper < helperCount; ++helper)
+    {
+      try
+      {
+        boost::asio::post(workerPool(), runNext);
+      }
+      catch (...)
+      {
+        // Stop posting more helpers if allocation fails so already-posted
+        // helpers are still joined on remaining.wait(); the caller's runNext()
+        // below claims every remaining chunk inline.
+        AO_AUDITED_CATCH(SafeCleanup);
+        break;
+      }
+    }
+
+    runNext();
+    sharedPtr->remaining.wait();
+    annotateChunksJoined(sharedPtr.get());
+    // Every claimed chunk has finished; late helpers only observe next >= count.
+    // Release the chunk storage with the chunks, so a helper still queued
+    // behind busy workers keeps only the fixed-size claim state alive.
+    sharedPtr->chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+    // Move exceptions onto the calling thread before rethrowing so secondary
+    // exception_ptrs are destroyed here even if a late helper still holds sharedPtr.
+    auto exceptions = std::move(sharedPtr->exceptions);
+
+    for (auto const& exception : exceptions)
+    {
+      if (exception)
+      {
+        std::rethrow_exception(exception);
+      }
+    }
   }
 
   std::size_t Runtime::workerCount() const noexcept
@@ -175,6 +410,13 @@ namespace ao::async
   boost::asio::thread_pool& Runtime::workerPool() noexcept
   {
     return _callbackStatePtr->workerPool;
+  }
+
+  bool Runtime::isPoolOpen() const noexcept
+  {
+    // requestStop() closes task futures before stopping the pool, and join()
+    // closes them once the pool has drained, so this covers both endings.
+    return !_futureStopSource.stop_requested();
   }
 
   void Runtime::closeTaskFutures() noexcept
