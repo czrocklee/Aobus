@@ -127,9 +127,38 @@ namespace ao::library
     return loadTrack(_hotReader, _coldReader, id, mode);
   }
 
+  bool shouldUseTrackCursorScan(std::span<TrackId const> ids, std::size_t const rowCount)
+  {
+    if (ids.size() < 2 || ids.back() <= ids.front())
+    {
+      return false;
+    }
+
+    // The scan seeks to the first requested ID and stops after the last, so it
+    // visits at most the rows inside that key span. Prefer it when the request
+    // covers at least a quarter of those rows: a dense run inside a larger
+    // table (such as one chunk of a partitioned rebuild) qualifies as well as a
+    // dense selection over the whole table.
+    constexpr std::size_t kCursorScanDensityDenominator = 4;
+    auto const keySpan = static_cast<std::uint64_t>(ids.back().raw()) - ids.front().raw() + 1U;
+    auto const visitedBound = static_cast<std::size_t>(std::min(keySpan, static_cast<std::uint64_t>(rowCount)));
+    auto const minimumDenseSelection = (visitedBound / kCursorScanDensityDenominator) +
+                                       static_cast<std::size_t>(visitedBound % kCursorScanDensityDenominator != 0);
+
+    if (rowCount == 0 || ids.size() < minimumDenseSelection)
+    {
+      return false;
+    }
+
+    return std::ranges::adjacent_find(ids, std::ranges::greater_equal{}) == ids.end();
+  }
+
   bool TrackStore::Reader::shouldUseCursorScan(std::span<TrackId const> ids, LoadMode const mode) const
   {
-    if (ids.empty())
+    // Point lookups for requests that cannot drive an ascending scan; checking
+    // the endpoints first skips the row-count statistics (mdb_stat) for
+    // single-ID and non-ascending requests.
+    if (ids.size() < 2 || ids.back() <= ids.front())
     {
       return false;
     }
@@ -146,16 +175,7 @@ namespace ao::library
       AO_FATAL("Unknown Track load mode");
     }();
 
-    constexpr std::size_t kCursorScanDensityDenominator = 4;
-    auto const minimumDenseSelection = (rowCount / kCursorScanDensityDenominator) +
-                                       static_cast<std::size_t>(rowCount % kCursorScanDensityDenominator != 0);
-
-    if (rowCount == 0 || ids.size() < minimumDenseSelection)
-    {
-      return false;
-    }
-
-    return std::ranges::adjacent_find(ids, std::ranges::greater_equal{}) == ids.end();
+    return shouldUseTrackCursorScan(ids, rowCount);
   }
 
   std::size_t TrackStore::Reader::entryCount() const
@@ -180,6 +200,20 @@ namespace ao::library
       case LoadMode::Hot: return Iterator{_hotReader.begin(), DatabaseIterator{}, mode};
       case LoadMode::Cold: return Iterator{DatabaseIterator{}, _coldReader.begin(), mode};
       case LoadMode::Both: return Iterator{_hotReader.begin(), _coldReader.begin(), mode};
+    }
+
+    AO_FATAL("Unknown Track load mode");
+  }
+
+  TrackStore::Reader::Iterator TrackStore::Reader::beginFor(LoadMode mode, std::uint32_t const firstId) const
+  {
+    using DatabaseIterator = lmdb::IntegerKeyDatabase::Reader::Iterator;
+
+    switch (mode)
+    {
+      case LoadMode::Hot: return Iterator{_hotReader.lowerBound(firstId), DatabaseIterator{}, mode};
+      case LoadMode::Cold: return Iterator{DatabaseIterator{}, _coldReader.lowerBound(firstId), mode};
+      case LoadMode::Both: return Iterator{_hotReader.lowerBound(firstId), _coldReader.lowerBound(firstId), mode};
     }
 
     AO_FATAL("Unknown Track load mode");

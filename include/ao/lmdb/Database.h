@@ -133,6 +133,8 @@ namespace ao::lmdb
     using Value = std::pair<KeyView, std::span<std::byte const>>;
 
     Iterator begin() const;
+    /// First record whose key is not less than `id`; equals end() when none.
+    Iterator lowerBound(std::uint32_t id) const;
     EndSentinel end() const { return {}; }
 
     std::optional<std::span<std::byte const>> get(std::uint32_t id) const;
@@ -196,6 +198,10 @@ namespace ao::lmdb
 
   private:
     Iterator(MDB_txn* transaction, ReadTransaction const& owner, DbiHandle dbi);
+    Iterator(MDB_txn* transaction,
+             ReadTransaction const& owner,
+             DbiHandle dbi,
+             std::optional<std::uint32_t> optLowerBoundKey);
 
     void ensureActive() const;
     void next();

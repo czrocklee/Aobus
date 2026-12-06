@@ -397,6 +397,12 @@ namespace ao::lmdb
     return Iterator{_txn, *_owner, _dbi};
   }
 
+  IntegerKeyDatabase::Reader::Iterator IntegerKeyDatabase::Reader::lowerBound(std::uint32_t const id) const
+  {
+    ensureActive();
+    return Iterator{_txn, *_owner, _dbi, id};
+  }
+
   std::optional<std::span<std::byte const>> IntegerKeyDatabase::Reader::get(std::uint32_t const id) const
   {
     ensureActive();
@@ -469,13 +475,25 @@ namespace ao::lmdb
   IntegerKeyDatabase::Reader::Iterator::Iterator(MDB_txn* transaction,
                                                  ReadTransaction const& owner,
                                                  DbiHandle const dbi)
+    : Iterator{transaction, owner, dbi, std::nullopt}
+  {
+  }
+
+  IntegerKeyDatabase::Reader::Iterator::Iterator(MDB_txn* transaction,
+                                                 ReadTransaction const& owner,
+                                                 DbiHandle const dbi,
+                                                 std::optional<std::uint32_t> const optLowerBoundKey)
     : _cursorPtr{Reader::create(transaction, owner, dbi)}
     , _txn{transaction}
     , _owner{&owner}
     , _bindingGeneration{detail::DatabaseAccess::bindingGeneration(owner)}
   {
+    auto const transactionOwned = detail::DatabaseAccess::isTransactionOwned(owner);
     auto const optRecord =
-      positionCursor(_cursorPtr.get(), MDB_FIRST, detail::DatabaseAccess::isTransactionOwned(owner));
+      optLowerBoundKey
+        ? positionCursor(
+            _cursorPtr.get(), MDB_SET_RANGE, transactionOwned, makeVal(utility::bytes::view(*optLowerBoundKey)))
+        : positionCursor(_cursorPtr.get(), MDB_FIRST, transactionOwned);
 
     if (optRecord)
     {
