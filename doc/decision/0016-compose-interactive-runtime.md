@@ -1,97 +1,37 @@
----
-id: decision.0016.compose-interactive-runtime
-status: accepted
----
-
 # Decision 0016: compose the interactive runtime
+
+`AppRuntimeOwner` owns `CoreRuntime` by private composition rather than inheritance and lends fixed-address `AppRuntime`, `LibraryCommands`, and `LibraryJobs` borrows to interactive frontends.
 
 ## Context
 
-The application originally modeled `AppRuntime` as a subclass of
-`CoreRuntime`. That relationship made every protected core capability
-implicitly available to the interactive layer, required virtual shutdown and
-protected initialization hooks, and let frontend code treat the application
-runtime as a raw storage owner. GTK's smart-list preview used that accidental
-substitutability to reach `MusicLibrary` directly.
-
-At the same time, frontend construction passed broad nullable dependency
-aggregates through layout and component layers. The application-concept-debloat review considered
-replacing those aggregates with a service locator or general dependency
-container. That would reduce constructor spelling but keep each leaf's real
-dependencies implicit and allow lifetime-invalid lookups.
-
-The CLI needs the smaller storage/runtime graph without workspace, playback,
-session persistence, or interactive resource caching. Interactive frontends
-need those additional owners, but do not need polymorphic substitution for the
-CLI composition.
+Modeling the interactive runtime as a subclass of `CoreRuntime` implicitly exposed protected Core storage primitives to interactive code, required virtual initialization and shutdown hooks, and allowed frontend features such as smart-list previews to bypass runtime services and touch `MusicLibrary` directly.
+At the same time, passing broad nullable dependency structs through shell and layout builders obscured each component's actual collaborators, while the CLI needed the smaller storage/async graph without playback, workspace, or interactive cache lifetimes.
 
 ## Decision
 
-`AppRuntime` is a final composition root that owns exactly one
-`CoreRuntime`. It is neither derived from nor convertible to the core owner
-and never exposes that owner.
+`AppRuntimeOwner` is the final interactive composition handle: its private implementation owns one `CoreRuntime` as its first member ahead of interactive collaborators (`ResourceByteMemoryCache`, `ViewService`, playback services, `WorkspaceService`, and session persistence) so reverse destruction and explicit `shutdown()` always retire interactive borrowers before Core.
+`AppRuntimeOwner` lends non-owning `AppRuntime`, `LibraryCommands`, and `LibraryJobs` references that stay at fixed addresses across owner moves, while `AppRuntime` neither inherits from, converts to, nor exposes `CoreRuntime` or raw `MusicLibrary`.
 
-Its application-facing forwarding surface is explicit: library facade, async
-runtime, source cache, notifications, completion, text ordering policy, and
-music root. Raw `MusicLibrary`, database-path access, and core initialization
-remain unavailable. Interactive resource-byte caching is an
-`AppRuntime`-owned collaborator rather than a forwarded core service.
-
-The core owner is declared before the interactive implementation owner so
-reverse member destruction retires every interactive borrower before
-`CoreRuntime`. Shutdown follows the same order explicitly.
-
-`CoreRuntime` remains the composition for CLI and non-interactive workflows.
-Both runtime roots publish typed-result factories and expose no partially
-initialized object.
-
-Frontend composition uses constructors and registration-time capture of exact
-collaborators. Generation-scoped build contexts carry only values and
-collaborators whose lifetime is bounded by that build. A general service
-locator, runtime downcast, or retained nullable dependency bag is not part of
-the application architecture.
+`CoreRuntime` remains the standalone composition root for CLI and offline workflows, and both roots construct exclusively through `Result`-returning factories.
+Frontend wiring passes exact collaborator references at construction or component registration, restricting build-context structs to generation-bounded values rather than introducing service locators or retained nullable dependency bags.
 
 ## Alternatives considered
 
-- **Keep inheritance and narrow call sites by convention.** Rejected because
-  substitutability would still expose every current and future core member and
-  make raw-storage access a review convention rather than a type boundary.
-- **Protected inheritance.** Rejected because it preserves initialization and
-  shutdown coupling while only changing which callers can exploit it.
-- **Expose `core()` from a composed runtime.** Rejected because it recreates
-  the same authority leak with one extra method call.
-- **One universal runtime composition.** Rejected because CLI workflows would
-  acquire interactive stores, playback, workspace, and cache lifetimes they do
-  not use.
-- **Service locator or dependency-injection container.** Rejected because leaf
-  dependencies, availability, and lifetime would become runtime lookup facts
-  instead of constructor facts checked by the compiler.
-- **Broad typed dependency aggregates.** Rejected for retained wiring because
-  optional fields and transitive bags obscure each consumer's actual
-  capability set. A bounded per-call context remains valid when its fields all
-  belong to that operation.
+- **Public or protected inheritance from `CoreRuntime`:** keeps implicit substitutability or initialization/shutdown coupling and turns raw-storage encapsulation into an unenforced review convention.
+- **Expose a `core()` accessor on a composed runtime:** recreates full `CoreRuntime` authority leakage behind one extra method call.
+- **One universal runtime for CLI and GUI:** burdens CLI commands with unused playback, workspace, config-store, and cover-cache lifetimes.
+- **Service locator or DI container:** turns compile-time constructor dependencies and lifetime ordering into unchecked runtime lookups.
+- **Retained nullable dependency aggregates:** hides each view component's true capability surface behind optional fields.
 
 ## Consequences
 
-Frontend code can use only the audited application surface, and a new core
-capability does not automatically become interactive API. The CLI keeps a
-smaller graph. Smart-list preview and playback projection construction enter
-through their runtime owners rather than through raw storage.
+- Interactive frontends can reach only audited `AppRuntime` services and explicitly granted mutation/job capabilities, while the CLI retains a minimal runtime graph.
+- Adding a cross-frontend capability requires an explicit forwarding method on `AppRuntime`, and member/shutdown order inside `AppRuntimeOwner` is a strict lifetime invariant.
+- Component registration sites spell concrete constructor arguments explicitly, making capabilities and lifetimes compiler-checked.
 
-The composition root contains explicit forwarding methods and must update them
-deliberately when a new cross-frontend capability is justified. Member order
-and shutdown order are correctness constraints. Registration sites carry more
-concrete constructor wiring than a locator would, but each component's
-dependency and lifetime set is visible at compile time.
+## Related documents
 
-## Current authorities
-
-- [System architecture](../system/overview.md)
-- [Interactive session lifecycle architecture](../system/session-lifecycle.md)
-- [Application shell architecture](../system/shell/README.md)
-- [Application-layer review](../development/application-layer-review.md)
-
-## Supersession
-
-The ownership-specific description of `AppRuntime` as the composition root is
-superseded by the [interactive session lifecycle contract](../system/session-lifecycle.md#interactive-runtime-composition): `AppRuntimeOwner` owns the graph and exposes `AppRuntime` as a service borrow. The broader decision to use composition rather than inheritance remains in effect.
+- [System overview](../system/overview.md)
+- [Session lifecycle](../system/session-lifecycle.md)
+- [Shell](../system/shell.md)
+- [Design review](../development/design-review.md)

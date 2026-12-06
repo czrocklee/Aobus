@@ -1,63 +1,26 @@
----
-id: development.gtk-style
----
-
 # GTK style
 
-## Scope
+This guide governs GTK CSS, theme tokens, and Classic/Modern visual adaptation under `app/linux-gtk/`.
+Semantic UI state belongs to [presentation](../system/presentation/README.md), declarative layout and adaptation belong to [shell](../system/shell.md), and window/dialog lifecycles belong to [GTK frontend](../system/frontend/gtk.md) and [GTK lifetime](gtk-lifetime.md).
 
-This guide owns contributor policy for GTK CSS and theme adaptation.
-It does not define semantic UI behavior or shell structure; those belong to presentation and application-shell documents.
+## Themes, tokens, and responsibilities
 
-## Policy
+Classic is the default dense theme. Shared fallback tokens live in `css/_variables.css`, theme-specific overrides apply under the `ao-theme-classic` and `ao-theme-modern` root classes, and shared structural selectors in `css/_common.css` consume semantic tokens rather than hardcoding per-theme values. User CSS acts strictly as an override layer and never owns built-in product invariants.
 
-Classic is the default dense theme. Shared fallback tokens live in `css/_variables.css`;
-Classic and Modern apply their theme-specific overrides under the `ao-theme-classic`
-and `ao-theme-modern` root classes.
+Keep layout, C++, and CSS responsibilities distinct:
 
-Use a theme token when widget structure is shared and only color, radius, spacing, shadow, opacity, typography, or motion differs.
-Use a classic/modern variant class only when the built widget/layout structure is genuinely different.
-Reusable structural selectors belong in `css/_common.css` and consume semantic tokens rather than repeating theme-specific values.
+- **Layout documents** select widget structure, expansion, alignment, and semantic CSS classes.
+- **C++ components** own intrinsic measurement, allocation policy, and theme-class application (for example, control-bar artwork uses the shell image component's square target and parent allocation so the transport row, not source image dimensions, sets bar height).
+- **CSS** owns visual appearance (color, radius, spacing, shadow, opacity, typography, motion) and hit-target styling. Introduce a Classic/Modern structural variant class only when the GTK widget tree genuinely differs; otherwise add or reuse a semantic token.
 
-Keep responsibilities distinct:
+## Authoring and performance rules
 
-- layout documents choose structure, expansion, alignment, and semantic CSS classes;
-- C++ owns intrinsic measurement, allocation behavior, and theme-class application;
-- CSS owns visual styling and hit-target appearance.
-
-Name transitions by property instead of adding new `transition: all` declarations.
-The current stylesheets still contain legacy `transition: all` sites; treat them as cleanup debt, not precedent for new rules.
-Apply alpha compositing and heavy shadows to large surfaces such as shells, bars, floating controls, and dialogs, not every virtualized list row.
-
-Compact artwork in a control bar cannot set the bar's natural height from its source image.
-Use the shell image component's square target and parent allocation policy so the surrounding transport row remains the height authority.
-
-## Workflow
-
-1. Determine whether the change is structural or purely visual.
-2. Add/reuse a semantic token for a shared structure.
-3. Add a variant selector only when the GTK tree differs.
-4. Verify both Classic and Modern roots and all affected top-level windows/dialogs.
-5. Add a GTK style/theme test when class application or runtime theme switching changes.
-
-User CSS is an override layer and must not become the source of built-in product invariants.
+- Name transition targets explicitly (`transition: background-color 120ms ease;`); never add new `transition: all` rules (treat remaining legacy sites as cleanup debt, not precedent).
+- Restrict alpha compositing and heavy box shadows to large surfaces (shells, bars, floating controls, dialogs), never every virtualized track row.
+- Register every transient top-level window or dialog with `ThemeCoordinator` and hold the returned registration token until the surface closes.
+- When CSS unexpectedly alters minimum widget size, move structural sizing back to layout documents or C++ allocation policy.
 
 ## Validation
 
-Run the focused `GtkStyleRuntime`, `ThemeCoordinator`, or component test for the changed owner.
-Then use the repository's normal validation gate.
-Do not rely on a screenshot alone when a class/token mapping can be asserted directly.
-
-## Troubleshooting
-
-If Modern requires many component-specific copies, first check whether the missing concept is a semantic token.
-If a CSS value changes widget minimum size unexpectedly, move structural intent back to layout/C++ allocation policy.
-If a transient window misses theme classes, register its top-level lifetime with `ThemeCoordinator` and retain the registration token until the window closes.
-
-## Related documents
-
-- [GTK lifetime and wiring](gtk-lifetime.md)
-- [Presentation architecture](../system/presentation/README.md)
-- [Application shell architecture](../system/shell/README.md)
-- [Shell layout adaptation](../system/shell/layout-adaptation.md)
-- [GTK dialog lifecycle](../system/frontend/gtk/dialog-lifecycle.md)
+Verify affected surfaces under both `ao-theme-classic` and `ao-theme-modern` across top-level windows and dialogs.
+Assert class/token binding or runtime theme switching directly in focused `GtkStyleRuntime`, `ThemeCoordinator`, or component tests in `//test:gtk_test` rather than relying on screenshots alone, then complete [validation and review](test/validation-and-review.md).

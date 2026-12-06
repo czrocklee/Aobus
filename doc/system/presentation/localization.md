@@ -1,228 +1,87 @@
----
-id: presentation.localization
----
-
 # Interactive localization
 
-## Scope and boundaries
-
-This contract defines locale admission, catalog construction and replacement, message formatting and fallback, and the WinUI MRT projection for interactive Aobus processes.
-Locale-aware ordering is a separate service and is not part of this contract.
-The [presentation architecture](README.md) owns composition and dependency direction; the [text semantics contract](text-catalog.md) owns domain-value mapping, external values, locale-neutral notation, and Chinese terminology.
-
-The interactive facade is public under `app/include/ao/i18n/`.
-Its ICU-backed implementation and canonical assets live under `app/i18n/`, and the build compiler lives under `tool/catalog/`.
-GTK, TUI, WinUI, and AppKit construct localization at their composition roots.
-The concrete catalog implementation and ICU i18n runtime remain outside Core, application runtime, UIModel, and the CLI link closure.
-The completion products include `//app/cli:link_closure`, whose analysis fails when the CLI's configured link closure reaches `app/i18n` or the ICU i18n library.
-CLI diagnostics, commands, and machine output remain English and do not construct a catalog.
-
-Interactive catalog output is display text only.
-It must never become a persisted identity, query token, grouping key, protocol field, path, URI, or control-flow discriminator.
-The [localization workflow](../../development/localization.md) explains how to modify the assets without changing these boundaries.
+Interactive Aobus processes construct immutable ICU-backed `MessageCatalog` instances at their composition roots (`app/include/ao/i18n/`, implemented in `app/i18n/` and compiled by `tool/catalog/`). Core, application runtime, UIModel, and the CLI link closure (`//app/cli:link_closure`) never link `app/i18n` or the ICU i18n library; CLI output and diagnostics remain English. Catalog output is in-process display text and must never become a persisted identity, query token, grouping key, protocol field, path, URI, or control-flow discriminator.
 
 ## Locale model and inventory
 
-A **requested locale** is the strict canonical BCP 47 tag admitted for one interactive process.
-A **resource locale** is an authored or generated ICU bundle in the explicit search chain.
-A **resolved locale** is the resource that supplied one message; different messages in one catalog may resolve at different fallback levels.
-The complete English **root** catalog is exposed publicly as `en` and projected to neutral MRT `en`.
-The generated **pseudo locale**, exposed as `qps-ploc`, expands literal spans to reveal clipping, concatenation, and untranslated literals; it is diagnostic rather than a maintained translation.
+- **Requested locale:** the strict canonical BCP 47 tag admitted for one interactive process.
+- **Resource locale:** an authored or generated ICU bundle in the explicit search chain.
+- **Resolved locale:** the bundle that supplied an individual message (messages within one catalog may resolve at different fallback levels).
 
-[`package.lst`](../../../app/i18n/catalog/package.lst) is the single packaged-locale inventory.
-For each non-pseudo entry, the catalog build derives the authored `.txt` input, compiled ICU resource, WinUI resource path and language qualifier, and selectable locale metadata.
-`root` maps to public `en`; underscores in authored locale names map to BCP 47 hyphens.
-The generated pseudo entry remains in the package but is excluded from selectable language metadata.
+[`package.lst`](../../../app/i18n/catalog/package.lst) is the single packaged-locale inventory. From each non-pseudo entry, the build derives the authored `.txt` table, compiled `.res`, embedded `.dat`, WinUI `.resw` and MRT language qualifier, and `availableCatalogLocales()` metadata (`root` maps to public `en`; underscores map to BCP 47 hyphens). Maintained locales are `en`, `de`, `zh-Hans`, `zh-Hant`, `ja`, `es`, and `fr`, with `en` listed first in `availableCatalogLocales()` followed by stable tag order using ICU native display names. Generated `qps-ploc` (`qps_Ploc`) expands literal spans for diagnostic layout checks and is excluded from user-selectable locale metadata.
 
-The current maintained locales are English, German, Simplified Chinese, Traditional Chinese, Japanese, Spanish, and French (`en`, `de`, `zh-Hans`, `zh-Hant`, `ja`, `es`, and `fr`).
-English appears first in `availableCatalogLocales()`, followed by stable tag order.
-Display names use ICU native names and the returned metadata has process lifetime.
-Only the follow-system choice is frontend-owned.
-
-[`MessageInventory.def`](../../../app/include/ao/i18n/MessageInventory.def) is the canonical typed `MessageId`-to-key inventory.
-[`root.txt`](../../../app/i18n/catalog/root.txt) must contain every inventory key exactly once.
-Maintained locale files are sparse override tables: omission deliberately falls back and is not filled by copying English into every file.
-The build generates pseudo ICU input, compiled `.res`, embedded `.dat`, and WinUI `.resw`; these outputs must not be edited by hand.
-Dedicated fallback probes are test assets and must not be normalized into ordinary full-translation coverage during unrelated copy maintenance.
+[`MessageInventory.def`](../../../app/include/ao/i18n/MessageInventory.def) defines the canonical typed `MessageId`-to-key map, and [`root.txt`](../../../app/i18n/catalog/root.txt) must define every key exactly once. Maintained locale files are sparse override tables whose omitted keys fall back rather than duplicating English; generated `.res`, `.dat`, and `.resw` outputs must not be hand-edited. See the [localization workflow](../../development/localization.md) for asset maintenance.
 
 ## Catalog lifecycle and ownership
 
-Each interactive composition root resolves one locale at startup and injects the resulting `MessageCatalog` through its UI graph.
-Production code has no hidden English/default catalog construction path.
-Catalog copies share immutable backing storage.
+Each interactive composition root resolves a locale at startup and injects `MessageCatalog` explicitly; production code provides no implicit default-English constructor, and catalog copies share immutable backing storage. Construction is all-or-nothing:
 
-Construction is all-or-nothing:
+1. Register embedded ICU catalog data once for process lifetime.
+2. Validate and canonicalize the requested BCP 47 tag.
+3. Load the explicit resource chain.
+4. Select a pattern for every `MessageId` across that chain.
+5. Parse every selected pattern and construct its ICU formatter.
+6. Pre-render and cache all zero-argument messages before publishing the catalog.
 
-1. embedded ICU data is registered once for process lifetime;
-2. the requested tag is validated and canonicalized;
-3. the explicit resource chain is loaded;
-4. every typed id selects a pattern through that chain;
-5. each selected pattern is parsed and its formatter constructed; and
-6. zero-argument messages are rendered and cached before publication.
+A published catalog performs no filesystem I/O, bundle loading, or pattern parsing. Concurrent `format(id, arguments)` calls serialize per cached ICU formatter while keeping argument conversion and returned `std::string` + resolved-locale output call-owned. `text(id)` returns a borrowed `std::string_view` valid while any copy of the catalog lives and rejects messages that require arguments.
 
-A published catalog performs no filesystem I/O, resource loading, or pattern parsing.
-Its selected patterns remain immutable.
-Concurrent formatting serializes access per cached ICU formatter, while argument conversion and each formatted output are call-owned.
+GTK, WinUI, and AppKit retain their startup catalog for the session. TUI Settings may replace the catalog on its callback executor; state surviving replacement must own its strings, and a failed replacement leaves the active catalog intact with a recoverable error. WinUI additionally configures one explicit native MRT language context via `configureResourceLanguage()` before `InitializeComponent()` and resets it via `resetResourceLanguage()` only after tearing down the window/session graph (same-tag reconfiguration is idempotent; changing a live tag returns a conflict).
 
-`text(id)` returns a borrowed cached fixed message.
-The view remains valid while the catalog or any copy sharing its implementation remains alive, and lookup rejects a message that requires arguments.
-`format(id, arguments)` returns owned text and the owned resolved-locale tag; it never returns borrowed formatted text.
-String argument views need remain valid only for the call.
+| Failure condition                                                                                                                    | Error code          |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------- |
+| Invalid explicit locale tag, missing/extra/mistyped/out-of-range/non-UTF-8 format argument, or `text(id)` on a parameterized message | `InvalidInput`      |
+| Out-of-range `MessageId`                                                                                                             | `NotFound`          |
+| Incomplete, unreadable, or malformed embedded catalog                                                                                | `CorruptData`       |
+| ICU allocation failure                                                                                                               | `ResourceExhausted` |
+| Other initialization failure                                                                                                         | `InitFailed`        |
 
-TUI Settings may replace its injected catalog on the callback executor.
-State that crosses replacement must own its display strings.
-A failed replacement leaves the published catalog unchanged and reports a recoverable error.
-GTK, WinUI, and AppKit retain their startup selection.
-AppKit converts resolved UTF-8 to native strings only at its frontend boundary.
-
-WinUI additionally owns one native lookup state from `configureResourceLanguage()` until `resetResourceLanguage()`.
-It configures the requested locale before `InitializeComponent()` and tears the state down only after the window/session graph is gone.
-Configuration with the same live tag is idempotent; attempting to replace a live context with another tag returns a conflict.
+Startup catalog or WinUI resource-context failure is fatal. TUI persists only the requested language tag (empty = follow system) in the global `preferences` group of [application config](../../reference/persistence/application-config.md), never resolved text.
 
 ## Locale admission and fallback
 
-`MessageCatalog::create(tag)` accepts one complete strict UTF-8 BCP 47 tag.
-It rejects empty, partial, malformed, or embedded-NUL input rather than repairing it or consulting the ambient C locale.
-`root` is admitted as the public English tag `en` for internal compatibility.
-`MessageCatalog::createForSystemLocale()` reads the operating-system locale once; if the operating system cannot provide an admissible locale, it constructs English.
-Windows supplies the first preferred UI language and macOS the first preferred language of System Settings, so neither reads `LANG` or `LC_*`.
-Linux supplies ICU's default locale, which ICU derives from the POSIX locale environment (`LC_ALL`, `LC_MESSAGES`, then `LANG`).
-A macOS application started from Finder or the Dock normally inherits no `LANG` from launchd, so the POSIX source would usually select English there.
-Because the macOS source is System Settings, the TUI on macOS ignores the terminal's `LANG` while its language override is empty; selecting another language there needs that override.
-An explicitly invalid tag never silently becomes English.
+`MessageCatalog::create(tag)` requires one complete strict UTF-8 BCP 47 tag (admitting `root` as `en`) and rejects empty, malformed, partial, or embedded-NUL tags without consulting the ambient C locale or silently falling back to English. `MessageCatalog::createForSystemLocale()` queries the OS UI language once — Windows first preferred UI language, macOS System Settings preferred language (ignoring `LANG`/`LC_*`, including in macOS TUI when its language override is empty), and Linux ICU default locale (`LC_ALL`, `LC_MESSAGES`, `LANG`) — falling back to `en` only when the OS provides no admissible tag.
 
-For an admitted request, resolution tries the exact resource locale, ICU likely-subtags expansion, successive parents, and English root in that order, without ICU's ambient default locale entering the chain.
-A valid unsupported locale therefore resolves from English root.
-Pseudo-localization tries generated `qps_Ploc` and then English root.
-The English root is complete, so a successfully published catalog resolves every typed id.
+For an admitted tag, message lookup walks: exact resource locale → ICU likely-subtags expansion → successive parent locales → English `root`, never consulting ICU's ambient default locale. `qps-ploc` walks `qps_Ploc` → `root`.
 
 ### ICU and MRT compatibility matrix
 
-This matrix is an independently queryable cross-adapter compatibility contract.
-“Then `en`” means that a sparse maintained translation may omit an individual message.
+Sparse maintained bundles fall back to `en` per omitted message:
 
-| Requested tag                         | ICU catalog result                     | WinUI MRT qualifier chain |
-| ------------------------------------- | -------------------------------------- | ------------------------- |
-| `en-GB`                               | English root                           | `en`                      |
-| `de-DE`                               | neutral German, then English root      | `de`, then `en`           |
-| `de-AT`                               | neutral German, then English root      | `de`, then `en`           |
-| `zh-CN`                               | Simplified Chinese, then English root  | `zh-Hans`, then `en`      |
-| `zh-Hans`                             | Simplified Chinese, then English root  | `zh-Hans`, then `en`      |
-| `zh-TW`                               | Traditional Chinese, then English root | `zh-Hant`, then `en`      |
-| `zh-Hant`                             | Traditional Chinese, then English root | `zh-Hant`, then `en`      |
-| `ja-JP`                               | Japanese, then English root            | `ja`, then `en`           |
-| `es-ES`                               | Spanish, then English root             | `es`, then `en`           |
-| `fr-FR`                               | French, then English root              | `fr`, then `en`           |
-| valid unsupported tag such as `sv-SE` | English root                           | `en`                      |
-| `qps-ploc`                            | generated pseudo, then English root    | `qps-ploc`, then `en`     |
-
-The shared `zh_Hans` and `zh_Hant` assets serve corresponding regional requests rather than duplicating equivalent regional bundles.
-This does not change the maintained-locale policy or promise region-specific wording.
+| Requested tag                        | ICU catalog resolution                 | WinUI MRT qualifier chain |
+| ------------------------------------ | -------------------------------------- | ------------------------- |
+| `en-GB`                              | English root                           | `en`                      |
+| `de-DE`, `de-AT`                     | neutral German, then English root      | `de`, then `en`           |
+| `zh-CN`, `zh-Hans`                   | Simplified Chinese, then English root  | `zh-Hans`, then `en`      |
+| `zh-TW`, `zh-Hant`                   | Traditional Chinese, then English root | `zh-Hant`, then `en`      |
+| `ja-JP`                              | Japanese, then English root            | `ja`, then `en`           |
+| `es-ES`                              | Spanish, then English root             | `es`, then `en`           |
+| `fr-FR`                              | French, then English root              | `fr`, then `en`           |
+| Valid unsupported tag (e.g. `sv-SE`) | English root                           | `en`                      |
+| `qps-ploc`                           | generated pseudo, then English root    | `qps-ploc`, then `en`     |
 
 ## Message and argument contract
 
-`requiredText(catalog, id)` and `requiredFormat(catalog, id, arguments)` are fail-closed operations for governed interactive copy.
-A failure means the compiled application and its catalog disagree, so ordinary interactive call sites treat it as fatal.
-A fixed message uses `requiredText`; an argument-bearing message uses `requiredFormat` unless a semantic formatter must first select a message or derive selectors.
+`requiredText(catalog, id)` and `requiredFormat(catalog, id, arguments)` are fail-closed calls that abort on catalog/caller signature mismatch.
 
-Patterns use named ICU MessageFormat arguments.
-The English pattern defines the signature, and every authored override must preserve the same argument names and argument kinds.
-Every `plural`, `select`, and `selectordinal` construct must include an `other` branch.
-Arguments may be supplied in any order but must provide every expected name exactly once and no unknown names.
-A name reused in one pattern must retain one argument kind.
-
-Accepted argument values are UTF-8 string views, signed 64-bit integers, unsigned 64-bit integers, and doubles.
-Bare values and simple formats accept any admitted alternative.
-Plural, select-ordinal, and choice arguments require numeric values; select arguments require text.
-Booleans and enums are not converted implicitly: presentation code must map them to explicit selectors or message choices.
-Unsigned values must fit ICU's signed 64-bit input range.
-Every string argument must be valid UTF-8.
-
-Selectors such as `yes`/`no`, source kinds, playback states, and volume states are closed control values supplied by presentation code.
-They are not translated.
-Inserted paths, names, metadata, key tokens, and other external values remain unchanged even though a locale may reorder their placeholders.
-A literal apostrophe in an ICU pattern is written as `''`; preserve braces, selectors, `#`, and apostrophe quoting when translating.
-
-Pseudo-localization transforms literal spans only.
-It preserves argument names and syntax, selectors, replacement-number markers, and inserted values.
-It is structural coverage, not evidence that wording or grammar is correct.
+- **Signatures:** `root.txt` defines each message's named ICU `MessageFormat` signature. Every locale override must preserve the exact argument names and kinds, and every `plural`, `select`, and `selectordinal` block must include an `other` branch. Callers supply each expected argument name once in any order, with no unknown names and one consistent kind per reused name.
+- **Argument types:** valid UTF-8 `std::string_view`, `std::int64_t`, `std::uint64_t` (within signed 64-bit ICU range), and `double`. Numeric branches (`plural`, `selectordinal`, `choice`) require numeric values; `select` requires text. Booleans and C++ enums must be mapped explicitly by presentation code to closed untranslated selector tokens (such as `yes`/`no` or state names).
+- **Quoting and external values:** literal apostrophes in ICU patterns are written `''`. External arguments (paths, metadata, key tokens) pass through unchanged even when placeholders reorder, and `qps-ploc` mutates literal spans only while preserving placeholders, selectors, and `#` markers.
 
 ## Frontend resolution and WinUI projection
 
-GTK, TUI, and AppKit resolve canonical typed ids from the injected `MessageCatalog`.
-GTK copies borrowed fixed text when a widget API requires ownership.
-TUI feature formatters bind named chrome arguments, leaving command and key identity unchanged.
-AppKit converts required and formatted UTF-8 at its native-string boundary.
-Its bundle declares the selectable catalog locales as `CFBundleLocalizations`, so macOS presents the menu items and panels it supplies, such as Services and full-screen commands, in the first preferred language that the bundle declares.
+GTK, TUI, and AppKit resolve typed `MessageId`s directly from the injected `MessageCatalog` (GTK copies borrowed `text(id)` views when widget APIs take ownership; AppKit converts UTF-8 at its `NSString` boundary and declares selectable locales in `CFBundleLocalizations` for macOS system menus and panels).
 
-WinUI binds an explicit MRT `Language` qualifier from the catalog's requested locale.
-It does not allow a default `ResourceLoader` context to select another language independently.
-The generated resource normally retains the canonical catalog key.
-The bounded projection in [`WinUiResourceProjection.h`](../../../app/i18n/WinUiResourceProjection.h) may:
+WinUI binds its MRT `ResourceContext` `Language` qualifier from the catalog's requested locale rather than ambient `ResourceLoader` defaults. Generated `.resw` files preserve canonical keys except where [`WinUiResourceProjection.h`](../../../app/i18n/WinUiResourceProjection.h) applies a bounded projection:
 
-- replace exactly one governed plain named argument with `{0}` for a native `std::vformat` consumer; or
-- add a property-qualified alias where XAML `x:Uid` requires one.
+- replacing one plain named argument with `{0}` for `std::vformat` (rejecting plural/select syntax, multi-argument patterns, mismatched names, or unsafe ICU apostrophe quoting); or
+- emitting a property-qualified XAML `x:Uid` alias (such as `.Text`).
 
-Do not add projection entries merely to rename a key or duplicate authored copy.
-A positional projection rejects plural/select syntax, multiple arguments, mismatched argument names, and ICU apostrophe-quoted syntax that cannot be represented safely.
-
-ICU `root`, maintained locales, and generated `qps_Ploc` project from the same authored patterns to MRT `en`, maintained BCP 47 qualifiers, and `qps-ploc`.
-MakePri uses neutral `en` as its default language.
-Maintained-locale `.resw` files contain only authored overrides; a missing projected message is omitted so MRT can resolve neutral English.
-English and pseudo projections must contain every governed message.
-Checked-in WinUI-only English resources remain limited to product names, symbolic suffixes, and internal diagnostic/protocol text; they are not another store for shared user-facing copy.
-The catalog compiler merges them into the single generated neutral `en` PRI input.
-
-Frontend-local layout/action ids and tokens remain untranslated even when their labels are catalog messages.
-The complete authored-versus-external boundary and domain-specific pass-through rules are in [presentation text semantics](text-catalog.md#text-ownership-boundary).
-
-## Failure behavior
-
-No partially constructed catalog is published.
-Construction reports:
-
-| Condition                                             | Error code          |
-| ----------------------------------------------------- | ------------------- |
-| Invalid explicit locale tag                           | `InvalidInput`      |
-| Incomplete, unreadable, or malformed embedded catalog | `CorruptData`       |
-| ICU allocation failure                                | `ResourceExhausted` |
-| Other initialization failure                          | `InitFailed`        |
-
-Fixed lookup reports `NotFound` for an out-of-range typed id and `InvalidInput` when the selected message requires arguments.
-Formatting reports `NotFound` for an out-of-range typed id and `InvalidInput` for a missing, duplicate, unexpected, mistyped, out-of-range, or invalid-UTF-8 argument.
-Catalog construction and WinUI context initialization are fatal during startup because the process cannot provide its governed presentation surface.
-Localization has no asynchronous operation or cancellation state beyond TUI's replace-or-preserve Settings transition.
-
-## Persistence and compatibility
-
-TUI stores an explicit language override in the global `preferences` group described by the [application-config reference](../../reference/persistence/application-config.md); an empty override follows the system locale.
-It stores the requested language choice, never resolved message text.
-GTK, WinUI, and AppKit select the system locale at each startup.
-
-Catalog changes have no library, workspace, session, or interchange schema version.
-Changing English root or a maintained translation is nevertheless a user-visible behavior change and requires focused review; wording cleanup must not incidentally rewrite the English baseline or translation tables.
-Stable message keys and runtime/Core ids retain their existing compatibility owners.
-Changing the message runtime, fallback model, or ICU family is an architectural/dependency change, not ordinary copy maintenance; [Decision 0012](../../decision/0012-adopt-icu-resource-catalogs.md) records the current catalog choice.
-
-## Implementation and test evidence
-
-- [`MessageCatalog.h`](../../../app/include/ao/i18n/MessageCatalog.h) declares the typed facade, argument values, resolved result, and selectable-locale metadata.
-- [`MessageCatalog.cpp`](../../../app/i18n/MessageCatalog.cpp) owns admission, explicit fallback, eager construction, lifetime, and formatting errors.
-- [`CatalogPattern.cpp`](../../../app/i18n/CatalogPattern.cpp) owns signature validation, pseudo transformation, and generated projection rules.
-- [`CatalogCompiler.cpp`](../../../tool/catalog/CatalogCompiler.cpp) validates the root inventory and sparse overrides and generates pseudo and WinUI resources.
-- [`app/i18n/BUILD.bazel`](../../../app/i18n/BUILD.bazel) derives resources and selectable locales from `package.lst`, compiles and embeds catalogs, and keeps ICU in the interactive leaf.
-- [`SystemLocaleWindows.cpp`](../../../app/i18n/SystemLocaleWindows.cpp), [`SystemLocaleMacos.cpp`](../../../app/i18n/SystemLocaleMacos.cpp), and [`SystemLocaleLinux.cpp`](../../../app/i18n/SystemLocaleLinux.cpp) read the operating-system locale.
-- [`StringResources.cpp`](../../../app/windows-winui/platform/StringResources.cpp) owns the explicit MRT context.
-
-[`MessageCatalogTest.cpp`](../../../test/i18n/MessageCatalogTest.cpp) protects locale admission, fallback, arguments, ownership, pseudo behavior, and concurrent formatting.
-[`CatalogPatternTest.cpp`](../../../test/i18n/CatalogPatternTest.cpp) protects signatures and deterministic ICU/RESW generation.
-[`StringResourceTest.cpp`](../../../test/winui/StringResourceTest.cpp) protects canonical WinUI reachability and the bounded projection.
-[`WinUiLocalizationProbe.cpp`](../../../test/helper/WinUiLocalizationProbe.cpp) compares native MRT and ICU selection and formatting across the compatibility matrix.
-See the [localization workflow](../../development/localization.md#validation) for the required contributor evidence.
+MakePri uses neutral `en` as default; maintained `.resw` files emit only authored overrides so MRT falls back to `en`, while `en` and `qps-ploc` emit all governed keys. Checked-in WinUI-only English strings are restricted to product titles, sort suffixes, and internal diagnostic text merged into the neutral `en` PRI input. Frontend layout/action IDs remain untranslated ([text ownership boundary](text-catalog.md#text-ownership-boundary)).
 
 ## Related documents
 
-- [Presentation architecture](README.md)
+- [Presentation](README.md)
 - [Presentation text semantics](text-catalog.md)
-- [Decision 0012: adopt ICU resource catalogs](../../decision/0012-adopt-icu-resource-catalogs.md)
 - [Unicode text operations](../unicode-text.md)
+- [Decision 0012: adopt ICU resource catalogs](../../decision/0012-adopt-icu-resource-catalogs.md)
+- [Localization workflow](../../development/localization.md#validation)

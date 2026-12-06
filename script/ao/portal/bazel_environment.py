@@ -4,7 +4,7 @@ This helper never installs native SDKs, ports or Python tooling. Native SDK
 selection is host state, not a fully watched registry. After changing that
 selection on Linux or macOS, run bazel fetch --force --configure. Do not
 use that untargeted command for a Windows SDK refresh; see
-doc/development/bazel.md#windows-compiler-configuration.
+doc/development/bazel.md#macos-and-windows-sdk-and-compiler-prerequisites.
 """
 
 from __future__ import annotations

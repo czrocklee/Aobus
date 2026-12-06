@@ -1,49 +1,34 @@
----
-id: user.get-started
----
-
 # Get started with the Linux GTK application
 
-## Outcome
+Open a music folder in the Linux GTK desktop, index its [supported audio files](../reference/media/audio-file.md), and start playing music. Aobus stores its database beneath your selected music root at `.aobus/library/` ([managed file locations](../reference/persistence/location.md)) and never modifies your audio files on disk.
 
-You have one music folder open in the Linux GTK application, its supported audio files appear in the track view, and you can start playback.
+For the native Windows application, see [Use the Windows desktop](use-windows-desktop.md). For terminal use, see [Use the terminal frontend](use-tui.md) or [Use the Aobus CLI](use-cli.md).
 
-For the native Windows application, follow [Use the Windows desktop](use-windows-desktop.md). For terminal-only use, follow [Use the CLI](use-cli.md) or [Use the terminal frontend](use-tui.md).
+## Open and index a music folder
 
-## Before you start
-
-Aobus treats the folder you choose as the music root.
-Its library database is stored below that root at `.aobus/library`; your audio files remain in their existing folders.
-The current scan recognizes the formats listed in the [audio-file reference](../reference/media/audio-file.md#supported-extensions-and-codecs).
-
-## Steps
-
-1. On Linux, start the GTK application:
+1. Start the Linux GTK application:
 
    ```bash
    aobus-gtk
    ```
 
-2. Open **File → Open Library...** and choose the folder that contains your music.
-   Aobus activates that folder as the one current library.
-   Choosing another folder later replaces the active library in the same application window; it does not open a second independent library window.
-3. If the root has no existing Aobus database, wait for the initial scan to finish.
-   The activity status shows scan progress and the final result.
-4. If you opened an existing database and want to reconcile it with the files on disk, choose **File → Scan Library**.
-5. Select a track and press Enter, or activate it with the pointer, to start playback from the current track view.
+2. Choose **File → Open Library…** and select the folder that contains your music.
+   - Reselecting the active music folder keeps and focuses the current window.
+   - Selecting a different folder saves session state, closes the current window and process (stopping any active playback), and launches a new Aobus process and window for the selected library.
+3. If the folder has no existing Aobus database, wait for the automatic initial scan to complete. Follow scan progress in the activity status; files with unsupported extensions are skipped.
+4. When opening an existing library whose files on disk have changed, choose **File → Scan Library** to reconcile them.
+5. Select a track row and press `Enter` or double-click it to start playback from the current view.
 
-## Verify the result
+## Check the result
 
-- The track view contains the supported files beneath the selected root.
-- The activity status reports a completed scan or says that the library is up to date.
-- Starting a track updates the now-playing surface and transport controls.
-
-Files with unsupported extensions are skipped rather than reported as tracks.
-For scan classification and metadata-refresh behavior, see [library scan and audio identity](../system/library/scan-and-identity.md).
+- Supported audio files beneath the selected folder appear in the track table.
+- The activity status reports **Library scan complete** or **Library is up to date**.
+- Starting a track updates Now Playing and enables the transport controls.
 
 ## Related documents
 
 - [Manage a library](manage-library.md)
 - [Play music](play-music.md)
-- [Active-library lifecycle](../system/frontend/gtk/active-library-lifecycle.md)
-- [Library database location](../reference/persistence/location.md)
+- [Customize the GTK application](customize-application.md)
+- [Supported audio files](../reference/media/audio-file.md)
+- [Managed file locations](../reference/persistence/location.md)

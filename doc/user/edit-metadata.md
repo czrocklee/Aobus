@@ -1,123 +1,75 @@
----
-id: user.edit-metadata
----
-
 # Edit track metadata
 
-## Outcome
+Update built-in fields, structured Credits, tags, and custom key-value metadata for single or multiple tracks across GTK, the Windows desktop, the TUI, and the CLI. All edits are stored in the Aobus library database and carried in [library backups](backup-and-restore.md); Aobus never writes to your audio files on disk.
 
-The selected tracks contain the intended metadata and tags, and lists, searches, and views reflect the saved change.
+## Batch-edit and clear fields
 
-## Steps
+When selected tracks have different values for a field, Properties and detail views display `<Multiple Values>` (a display marker that is never written literally as text). Read-only **Audio Properties** cannot be edited or cleared.
 
-### Change a field on several tracks
-
-Select several tracks and open **Properties**. To give them the same album, type its name in **Album**, even if the field shows `<Multiple Values>`. Leave the field alone, or erase the replacement before saving, to keep each track's original album. Erase every character: spaces count as text and will replace the selected albums.
-
-To remove the album from every selected track instead, use the field's clear action:
-
-- **GTK or Windows:** Turn on **Clear Album for 3 tracks** (the count matches your selection). Turn it off to keep the original albums.
-- **macOS:** Open the field's actions menu and choose the clear action. Choose **Restore Original Values** to keep the original albums.
-- **TUI:** Focus **Album** and press Ctrl+D to clear or Ctrl+G to restore.
-
-On macOS and in the TUI, typing after Clear replaces it. If you then erase that text, each track keeps its original album. Restoring one field leaves your other edits intact. Save to apply the draft, or cancel to discard it. Read-only audio properties cannot be cleared.
+- **Replace across selected tracks:** Type a new value into the field and save. Note that spaces count as text and will replace existing values.
+- **Keep each track's original value:** Leave `<Multiple Values>` untouched—or erase every character you typed before saving.
+- **Clear a field across selected tracks:**
+  - **GTK and Windows:** Turn on **Clear _Field_ for _N_ tracks** (where _N_ matches your selection), then choose **Save**. Turn it off before saving to keep original values.
+  - **TUI:** Focus the field in **Track Properties** and press `Ctrl+D` to mark it for clearing, or `Ctrl+G` to restore the loaded state for that field while keeping other edits intact. Typing after `Ctrl+D` replaces the clear; erasing that text returns to keeping original values.
 
 ### Keep a title blank
 
-To clear a title in single-track Properties, delete its text and save.
-For several tracks, use the [batch clear action](#change-a-field-on-several-tracks) for **Title** rather than just erasing the input.
-Aobus saves the clear in the library, not in the audio file's tags, and carries it in [library backups](backup-and-restore.md#create-a-backup).
+Deleting the text in single-track Properties (GTK or Windows) and saving records a deliberate blank title. Leaving an already-blank **Title** untouched does not record an explicit clear.
 
-Leaving a blank title alone does not record a clear. To record one even when the title is already blank:
+To record a deliberate blank title across multiple tracks—or on a single track whose title is already blank—so [library backups](backup-and-restore.md#export-a-backup) preserve the intentional clear:
 
-- In GTK or Windows Properties, turn on **Clear Title for 1 track** (the count follows your selection), then save. Turn it off before saving to keep the original title.
-- In macOS Properties, open the actions menu beside **Title** and choose **Clear for Selected Tracks** for one track, or **Clear Title for 3 tracks** (with your selection count) for several tracks, then save.
-- In TUI Properties, focus **Title**, press `Ctrl+D`, then press `Ctrl+S` to save.
-- From the CLI, run `aobus -C /music track update 42 --title ''` for track 42.
+- **GTK or Windows:** Open **Properties** / **Properties…**, turn on **Clear Title for _N_ track(s)**, and choose **Save**.
+- **TUI:** Open **Track Properties** (`e`), focus **Title**, press `Ctrl+D`, and press `Ctrl+S`.
+- **CLI:** Run `aobus -C /music track update 42 --title ''` (replacing `42` with the target track ID or `--filter`).
 
-### Edit from the GTK detail surface
+## Edit Credits
 
-1. Select one track, or select several tracks for a shared edit.
-2. Open the detail surface.
-3. Use the edit button beside an ordinary built-in metadata value.
-   Press Enter or click outside to commit; press Escape to cancel.
-   Conductor, Ensemble, and Soloist previews instead open a scoped Credits list editor; the full Credits action edits every kind.
-4. Choose the **Custom Metadata** (+) button in the Metadata section, enter a **Key** and **Value**, then choose **Add**.
-   Custom keys must not duplicate a built-in or existing key.
-5. Add or remove tags in the tag-chip editor.
-6. For a compact multi-field form, right-click the selection and choose **Properties**.
-   Right-click and choose **Edit Tags** for the tag workflow.
+Credits support twelve kinds: **Conductor**, **Ensemble**, **Soloist**, **Performer**, **Lyricist**, **Arranger**, **Writer**, **Producer**, **Engineer**, **Mixer**, **DJ-mixer**, and **Remixer**. **Artist**, **Album Artist**, and **Composer** remain separate scalar fields ([track field reference](../reference/library/model/track-field.md)).
 
-`<Multiple Values>` means the selected tracks disagree; it is a display marker and is never written as metadata.
-Technical audio properties are read-only.
-Deleting a custom value offers undo only when the prior value is unambiguous across the complete selection.
-After you choose **Clear this scope → Save credits** in GTK detail, **Undo** can appear only if the selected tracks all had the same list of credits in that scope, with at least one credit to restore.
-Differences outside the cleared scope do not prevent **Undo**.
+- **Previews and detail visibility:** Summary cells show the first name plus `+N` for additional entries (including duplicates). Detail views list every name and optional role when selected tracks agree, or `<Multiple Values>` when they differ. Kinds after **Performer** appear in detail views only when populated or when **Show empty fields** is enabled; add the first entry for a hidden kind from the full Credits editor.
+- **Scoped vs full editor:** Opening a single category (such as **Credits scope: Conductor**) locks **Kind** to that category. Opening **Credits scope: All credit kinds** lets you change **Kind** (moving the entry to the end of its new category); **Move up** and **Move down** reorder entries within a category. Every entry requires a non-blank **Name**; leaving **Role or instrument (optional)** blank stores no role.
+- **Multi-track Credit scopes:** A category shared identically across all selected tracks loads its full list. When selected tracks disagree in a scope, choose **Replace this scope on all selected tracks** before authoring replacements, or choose **Clear this scope**. Untouched categories keep each track's existing entries.
+- **Staging inside Properties:** In GTK, Windows, and TUI Properties dialogs, **Save credits** stages that scope into the parent dialog without writing to the database yet. Close or finish the active Credits editor before parent **Save** becomes available; saving Properties commits all staged Credit scopes, scalar fields, custom metadata, and tags together.
 
-### Edit from the Windows desktop
+## Edit by frontend
 
-1. Select one or more track rows.
-2. Right-click a row and choose **Properties...**, choose **More > Properties...** in Modern, choose **View > Properties...** in Classic, or press `Alt+Enter`.
-3. Edit the writable built-in fields you want to replace across the selection.
-   To edit names and optional roles, choose a category button such as **Credits scope: Conductor**. Its kind is fixed; choose **Credits scope: All credit kinds** to change kinds. The details pane can open **Properties** directly at a scope.
-4. Add or remove tags, and add, edit, or delete custom metadata.
-   The tag list starts with the tags shared by all the tracks selected when you opened **Properties**.
-   When you save, custom metadata changes apply to all of those tracks, even if the selection changes afterward.
-   If **Save** is disabled because you have unfinished text in the tag, new key, or new value box, choose **Add** or erase that input. You do not need to discard your other edits.
-5. Review the read-only **Audio Properties**, then choose **Save**.
-   **Save** becomes available only after a valid change, and saving closes the dialog only after the library accepts the change.
+### GTK desktop
 
-If the library changes while the dialog is open, **Save** is disabled and the dialog keeps your draft.
-Choose **Reload**, then **Discard Changes** to load the latest values for the same tracks, or close and reopen **Properties**.
-If you see **Library is busy. Try again.**, the dialog keeps your draft so you can retry.
+1. Select one or more tracks and open the detail pane, or right-click the selection and choose **Properties** (multi-field dialog) or **Edit Tags** (tag popover).
+2. In the detail pane:
+   - Click **Edit Value** beside a scalar field; press `Enter` or click outside to commit, or `Escape` to cancel.
+   - Click a **Conductor**, **Ensemble**, or **Soloist** summary for a scoped Credits editor, or open the full Credits action for all kinds.
+   - Click the **Custom Metadata** (`+`) button, enter a **Key** and **Value** (custom keys must not duplicate built-in or existing keys), and choose **Add**.
+   - Add or remove tags in the tag-chip editor.
 
-### Edit Credits
+Deleting a custom metadata entry or running **Clear this scope → Save credits** in the GTK detail pane offers **Undo** only when every selected track previously shared the exact same non-empty value or credit list in that scope. Windows and TUI Properties dialogs do not offer Credits Undo.
 
-Credits have twelve kinds: Conductor, Ensemble, Soloist, Performer, Lyricist, Arranger, Writer, Producer, Engineer, Mixer, DJ-mixer, and Remixer. A kind after Performer appears in Detail only when a selected track has its credits or empty fields are shown; otherwise add the first one from the full Credits action. Artist, Album Artist, and Composer are separate fields.
-A category preview shows the first name and `+N` for additional entries, including duplicates; details show every entry and its optional role for a common category, or `<Multiple Values>` for a differing category.
-A category editor keeps its kind fixed. Full Credits lets you change kind, which moves the entry to the end of its new category; Up/Down moves only within a category.
-Changing a name preserves its role and kind. Blank names prevent Save; a blank role means no role.
+### Windows desktop
 
-For several tracks, a common category loads its complete list even if other categories differ.
-A mixed scope starts without a guessed list: choose **Replace this scope on all selected tracks** before authoring a replacement, or use the separate **Clear this scope** action.
-Untouched categories retain each track's own entries. An untouched empty mixed draft is not a clear.
+1. Select one or more track rows and press `Alt+Enter`, right-click a row and choose **Properties…**, or choose **More → Properties…** (Modern) / **View → Properties…** (Classic).
+2. Edit writable scalar fields, open **Credits scope: _Scope_** or **Credits scope: All credit kinds** (also available directly from **Track Details**), edit shared tags, and add, edit, or delete custom metadata.
+   - **Properties** always targets the tracks that were selected when the dialog opened, even if table selection changes later.
+   - If **Save** remains disabled because unfinished text is sitting in the tag, **New key**, or **New value** input, click **Add** or clear that input box.
+3. Choose **Save**. If the library changed while **Properties** was open, **Save** disables while preserving your draft: choose **Reload → Discard Changes** to load current values for the same tracks, or close and reopen **Properties…**. If **Library is busy. Try again.** appears, retry **Save** once background work finishes.
 
-In Properties, **Save credits** accepts the child draft but writes nothing yet.
-Finish or cancel that child before the parent Save becomes available, even when metadata or tags are already changed.
-You can accept several category edits in sequence; the final Properties Save applies those scopes, ordinary metadata, and tags together or none of them.
-Cancelling a child leaves previously accepted scopes unchanged.
-Only GTK detail offers the scoped clear Undo described above; Windows and TUI Properties do not offer Credits Undo.
+### TUI
 
-### Edit from the TUI
+Press `t` (`:tags`) for quick tag editing, or press `e` (`:edit` / `:properties`) for **Track Properties** (`Enter` on a category summary opens scoped Credits; `Ctrl+O` on **Metadata** opens all Credit kinds; `Ctrl+S` stages child Credits and then commits parent Properties). See [Use the terminal frontend](use-tui.md#select-and-edit-tracks).
 
-In the TUI, open Properties with `e`, select a category preview and press Enter, or press `Ctrl+O` on Metadata for all Credits.
-`Ctrl+S` accepts the child into Properties; a later parent `Ctrl+S` submits the complete edit. `Esc` cancels only the active child.
-See [TUI editing](use-tui.md#select-and-edit-tracks) for controls and confirmed reload.
+### CLI
 
-### Edit from the CLI
+Preview a filtered or single-track update with `--dry-run`, verify the matched track count, and rerun without `--dry-run` to commit ([CLI command reference](../reference/cli/command.md)):
 
-1. Preview a bulk update:
-
-   ```bash
-   aobus -C /music -O json track update --filter '$album = "Kind of Blue"' \
-     --album-artist "Miles Davis" --set source=curated --dry-run
-   ```
-
-2. Review the matched track count and field changes.
-3. Repeat the command without `--dry-run` to commit it.
-
-Use an explicit track id instead of `--filter` when the change must target one known record.
-
-## Verify the result
-
-- Reopen the track detail or run `aobus -C /music track show <id>` and confirm the new values.
-- Queries and saved Lists using the changed fields update to the new result.
-- If saving fails, the application reports the error instead of showing the unsaved edit as saved.
+```bash
+aobus -C /music -O json track update --filter '$album = "Kind of Blue"' \
+  --album-artist "Miles Davis" --set source=curated --dry-run
+```
 
 ## Related documents
 
-- [Metadata-editing specification](../system/presentation/metadata-editing.md)
-- [GTK track-detail specification](../system/frontend/gtk/track-detail.md)
-- [Windows desktop shell specification](../system/frontend/windows.md)
+- [Use the Windows desktop](use-windows-desktop.md)
+- [Use the terminal frontend](use-tui.md)
+- [Use the Aobus CLI](use-cli.md)
+- [Back up and restore](backup-and-restore.md)
 - [Track field reference](../reference/library/model/track-field.md)
 - [CLI command reference](../reference/cli/command.md)

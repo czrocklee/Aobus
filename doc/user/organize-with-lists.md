@@ -1,138 +1,82 @@
----
-id: user.organize-with-lists
----
-
 # Organize music with Lists and Playlists
 
-## Outcome
+Define dynamic track collections with filter expressions, curate tag-backed Playlists with direct Add and Remove actions, nest derived Lists under parent Lists, and arrange **Manual Order** sequences without losing sorted or grouped views.
 
-You can define a reusable set of tracks with an expression, use a visible tag for direct Playlist membership, and save a manual order without giving up album, artist, year, or other presentations.
+## How Lists, Playlists, and nesting work
 
-## Prerequisites
+Every saved entry in the List sidebar uses the same [List model](../reference/library/model/list.md):
 
-- Open an indexed music library in GTK or the Windows desktop.
-- Use a saved List rather than the virtual **All Tracks** row when you want to store an order.
+- **Filter membership:** A List's local filter selects tracks from its source. An empty local filter inherits every track from its parent (**All Tracks** for a root List).
+- **Playlists:** **New Playlist…** (in GTK) is a template that creates a List whose local filter is one positive tag (such as `#"road-trip"`) with **Manual Order** as its presentation. That tag remains ordinary global track metadata usable in tag editors and other queries, and renaming the Playlist does not rename the tag.
+- **Nesting (`Based on`):** Nesting is a live data dependency, not a cosmetic folder. A child List sees only its parent's current members, applies its own local filter, and inherits the parent's effective order for any tracks without saved positions of their own.
 
-## Understand the model
-
-Every user-created row in the List sidebar is the same kind of List.
-Its filter decides membership, and its optional saved positions decide source order.
-An empty filter means “all tracks from the parent.”
-
-**New Playlist...** is a convenient List template, not a second storage type.
-It creates a List whose filter is one visible tag and selects **Manual Order** as its presentation.
-The tag remains ordinary global track metadata, so it can also appear in the tag editor, queries, and other Lists.
-
-Nesting means “based on this parent List.”
-A child sees only its parent's members, applies its own local filter, and inherits the parent's effective order before applying its own saved positions.
-Nesting is therefore a data dependency, not a folder used only for visual organization.
-
-## Steps
+## Create a List or Playlist
 
 ### Create an expression-backed List
 
-1. Right-click **All Tracks** or the List that should be the source, then choose **New List...**.
-2. Enter a name and an optional description.
-3. Enter a local filter expression, or leave it empty to inherit every parent member.
-4. Check the inherited filter, effective filter, and preview. GTK shows up to ten example tracks; use the total, not the number of examples, to judge the size of the List. Windows shows the count without sample rows. A count of zero is a valid result; **Preview unavailable** means Aobus could not check the source.
-5. Choose the initial presentation and select **Create**.
+1. In GTK or the Windows desktop, right-click **All Tracks** or the saved List that should act as parent and choose **New List…** (in the TUI, run `:list new`).
+2. Enter a **Name**, an optional **Description**, and a **Local Filter** ([predicate language](../reference/query/predicate-language.md)), or leave **Local Filter** empty to include all tracks from the parent.
+3. Check the inherited filter, effective filter, and match preview. GTK and TUI show up to ten sample tracks alongside the total count; Windows shows the match count. Zero matches is valid, whereas **Preview unavailable** indicates the source could not be evaluated.
+4. In GTK or Windows, choose an initial presentation and select **Create**.
 
-Use the **Based on** source deliberately.
-Changing it later may change both membership and the unranked fallback order.
+### Create a tag-backed Playlist
 
-### Create and fill a Playlist
+- **GTK desktop:** Right-click **All Tracks** or a parent List, choose **New Playlist…**, enter a **Name**, confirm or customize the **Membership Tag**, and select **Create**.
+- **Windows desktop:** Right-click **All Tracks** or a parent List, choose **New List…**, enter a single positive tag such as `#"road-trip"` in **Local Filter**, choose **Manual Order** as the presentation, and select **Create**.
 
-1. In GTK, choose **New Playlist...**, enter the name, and confirm the separate **Membership Tag** field.
-   The name initially suggests the tag, but you can choose another visible tag.
-   In Windows, choose **New List...**, enter one positive tag such as `#"road-trip"` as the local filter, and choose **Manual Order** as the presentation.
-2. Create the Playlist.
-3. Select tracks, right-click, and choose the Playlist under **Add to Playlist**.
+## Add and remove Playlist tracks
 
-Direct Add/Remove is available only when the complete local filter is one positive tag, such as `#"road-trip"`.
-For a computed expression such as `#"road-trip" and $year >= 2020`, edit the expression or the track tags instead.
-**Add to Playlist** shows other writable Playlists by name and tag. If there are none, the submenu reads **No Playlists to add to**. GTK also offers **Create a Playlist...** in that case, or **Manage Lists...** if there are targets but some Lists were omitted because their membership is computed.
-For a nested Playlist, every selected track must already belong to the parent List before you can add it.
+Direct **Add to Playlist** and **Remove from _Playlist_ (_tag_)** actions require a List whose entire local filter is one positive tag. Lists with computed filters (such as `#"road-trip" and $year >= 2020`) are managed by editing track tags or the filter expression instead.
 
-Renaming a Playlist does not rename its membership tag.
-The tag may be referenced by tracks and other expressions independently.
+- **Add tracks:** Select tracks in GTK or Windows, right-click, and choose a target under **Add to Playlist**. For a nested Playlist, every selected track must already belong to its parent List. When no writable Playlists are available, the submenu displays **No Playlists to add to** (GTK also offers **Create a Playlist…**, or **Manage Lists…** when computed Lists were omitted).
+- **Remove tracks deliberately:** In the active Playlist, right-click selected tracks and choose **Remove from _Playlist_ (_tag_)**. Aobus removes the tag from those tracks and forgets their saved positions in this Playlist, so re-adding them later appends them at the unranked end.
+- **Hide temporarily via tag editing:** Removing the same tag in the ordinary tag editor removes the track from current membership while retaining its hidden saved position if you restore the tag later.
 
-### Remove a track deliberately
+## Arrange Manual Order
 
-In the current Playlist, right-click the track and choose **Remove from _Playlist_ (_tag_)** to remove its global tag and forget its saved position in this Playlist.
-The result message tells you whether a saved position was forgotten or there was none to remove.
-Adding the track again later places it at the unranked tail.
+**All Tracks** has no saved order; use a saved List (create a root List with an empty filter to arrange your entire library manually).
 
-Removing the same tag in the ordinary tag editor is a softer operation.
-The track leaves current membership, but its hidden saved position remains.
-If the tag is restored later, the track returns to that position.
+1. Select **Manual Order** or another flat, ungrouped custom presentation with no sort fields ([track presets](../reference/presentation/track-preset.md)). If a column-header sort is temporarily blocking moves, reselect **Manual Order** to clear the column sort without changing saved positions.
+2. Move selected tracks using any of these controls:
+   - **GTK drag handle:** Clear the quick filter and drag the handle beside a row to a target gap (multi-row selections keep their relative order). Windows and TUI do not use row drag handles.
+   - **Context menu or TUI command:** Open the selected row's **Manual Order** submenu in GTK or Windows, or run `:order up`, `:order down`, `:order top`, or `:order bottom` in the TUI.
+   - **Keyboard shortcuts (GTK, Windows, and TUI):**
 
-### Arrange Manual Order
+     | Action             | Default shortcut | With Quick Filter active         |
+     | ------------------ | ---------------- | -------------------------------- |
+     | **Move Up**        | `Alt+Up`         | Unavailable (clear filter first) |
+     | **Move Down**      | `Alt+Down`       | Unavailable (clear filter first) |
+     | **Move to Top**    | `Alt+Home`       | Available                        |
+     | **Move to Bottom** | `Alt+End`        | Available                        |
 
-1. Choose **Manual Order**, or another custom presentation that is flat, ungrouped, and has no sort fields.
-   If that presentation is already selected and a header sort is blocking moves, choose it again. That clears the temporary sort without changing the saved order.
-2. Clear the quick filter for gap dragging or relative movement.
-3. In GTK, drag the handle beside a row to a visible gap.
-   When dragging part of a selection, selected tracks retain their current relative order.
-   Windows currently has no drag handle.
-4. In either desktop frontend, use the selected-row **Manual Order** submenu or these shortcuts:
+     GTK commits at most one move per physical key press rather than repeating through OS key auto-repeat.
 
-   | Command        | Shortcut   |
-   | -------------- | ---------- |
-   | Move Up        | `Alt+Up`   |
-   | Move Down      | `Alt+Down` |
-   | Move to Top    | `Alt+Home` |
-   | Move to Bottom | `Alt+End`  |
+The first move saves positions for the List. Switching to **Albums**, **Artists**, **Years**, or another sorted presentation never erases saved positions: switching back to **Manual Order** restores your sequence. In grouped presentations, sequential playback follows the flat sort order rather than group headings.
 
-GTK accepts at most one move per physical key press.
-Holding a shortcut key does not repeat the move through OS auto-repeat; release it and press again for another committed step.
+To clear or prune saved positions:
 
-With a quick filter active, hidden rows make relative gaps ambiguous.
-Drag, Move Up, and Move Down are therefore unavailable, but Move to Top and Move to Bottom still have an unambiguous meaning in the complete List.
+- **Reset Order:** Choose **Manual Order → Reset Order** (GTK or Windows), run `:order reset` (TUI), or run `aobus -C /music list order reset <listId>` ([CLI](../reference/cli/command.md)) to forget every saved position and return to filtered parent order.
+- **Forget Hidden Positions:** Choose **Manual Order → Forget Hidden Positions** (GTK) or run `aobus -C /music list order forget-hidden <listId>` (CLI) to drop saved positions only for tracks currently outside List membership while keeping the visible order intact.
 
-The first effective move saves the complete current List order lazily.
-Switching to Albums, Artists, Years, or another sorted presentation does not erase it.
-Those presentations control the visible table while active. Playback follows a flat order from the same sort and does not keep group headings, so Next can leave a group in an order the table does not show. Switching back to Manual Order restores the saved order.
+## Delete Lists safely
 
-**All Tracks** has no saved-position record.
-Manual Order is disabled there; create a root List with an empty filter if you need a manually arranged whole-library view.
+Deleting a List never deletes audio files on disk. Deleting the currently open List returns the active view to **All Tracks**.
 
-### Reset or prune saved positions
-
-- **Reset Order** forgets every saved position and returns the List to filtered parent order; both desktop frontends expose it in the Manual Order submenu.
-- **Forget Hidden Positions** forgets positions only for tracks outside current List membership and keeps the current visible order; it is currently exposed by GTK.
-
-Ordinary filter, parent, and tag edits do not automatically prune hidden positions.
-This lets a temporarily excluded track recover its former place.
-
-### Delete Lists safely
-
-Ordinary **Delete List** is rejected when the List has descendants.
-Choose **Delete List and Descendants...** to preview the complete derived subtree and delete it atomically.
-A writable-tag List also offers an unchecked-by-default option to remove its visible tag from affected tracks and warns when other Lists reference that tag.
-Tags used by nested Playlists are kept.
-
-In either desktop frontend, open these commands from the saved List's context menu.
-Deleting the active List returns the view to All Tracks after the committed deletion.
-
-Deleting a List never deletes music files.
-
-## Verify the result
-
-- Reopen the List and confirm that its expression still produces the intended members.
-- Switch away from Manual Order and back; the saved sequence should return.
-- Start playback from a flat view; succession follows that order. In a grouped view, succession follows the flat sort, not the group headings.
-- After removing a track from a Playlist, confirm that it no longer appears there.
+- Right-click a leaf List in GTK or Windows and choose **Delete List** (or run `:list delete` in the TUI).
+- When a List has child Lists, **Delete List** is disabled; choose **Delete List and Descendants…** (or `:list delete` in the TUI) to inspect and delete the complete derived subtree atomically.
+- Deleting a writable single-tag Playlist offers an unchecked-by-default option to remove its tag from affected tracks and warns when other Lists reference that tag. Tags belonging to nested Playlists are preserved.
 
 ## Troubleshooting
 
-- **Library is busy**: scanning, import, or identity maintenance temporarily blocks order and membership commits. Wait for maintenance to finish and start the gesture again.
-- **The List changed**: membership, presentation, filter, or library revision changed during the gesture. Retry from the current rows.
-- **No drag handle in GTK**: use a saved List, choose a flat unsorted presentation, clear the quick filter, and resolve any expression error. If the presentation is already Manual Order, choose it again to clear a temporary header sort. Windows currently uses menu and keyboard movement only.
-- **Playlist missing from Add to Playlist**: check that it isn't the current Playlist and that its local filter is one positive tag. If a nested Playlist appears but the add fails, check that its parent contains every selected track.
+- **Library is busy:** Scans, YAML transfers, or background identity indexing temporarily block membership and order writes. Wait for the task to finish and retry.
+- **The List changed:** Membership, presentation, filter state, or library revision changed mid-gesture. Retry from the updated rows.
+- **No drag handle in GTK:** Confirm you are viewing a saved List in **Manual Order** (or a flat unsorted custom view), clear any quick filter or filter error, and reselect **Manual Order** if a header sort arrow is active.
+- **Playlist missing from Add to Playlist:** Confirm it is not already the active List and that its local filter is a single positive tag; if adding to a nested Playlist fails, confirm its parent List contains every selected track.
 
-## Related reference
+## Related documents
 
-- [Predicate language](../reference/query/predicate-language.md)
+- [Manage a library](manage-library.md)
+- [Predicate language reference](../reference/query/predicate-language.md)
 - [Track presentation presets](../reference/presentation/track-preset.md)
-- [CLI command reference](../reference/cli/command.md)
 - [List model](../reference/library/model/list.md)
+- [CLI command reference](../reference/cli/command.md)

@@ -1,181 +1,106 @@
----
-id: media.channel-order
----
-
 # Channel order and codec slot conventions
 
-## Scope
-
-This reference records WAVE speaker order, WAV compatibility sets, the narrower FLAC format defaults, bounded ALAC declarations and AAC output-role groups, uniform MP3 frame-mode identities, and Opus family roles and slot normalization.
-[PCM source interpretation](../../system/playback/pcm-format.md) owns their playback applicability; slot conventions alone do not establish published source identity or native delivery.
+This page defines WAVE speaker-bit ordering, canonical channel-role sets, and the per-codec layout declarations and slot permutations across WAV, ALAC, FLAC, MP3, AAC, and Opus.
+Runtime source-layout origin (`Identified`, `Inferred`, `Unknown`), stream-inspection rules, and lossless output adaptation belong to [decoding and PCM](../../system/playback/decoding-and-pcm.md).
 
 ## WAVE speaker positions
 
-Identified application slots use ascending assigned WAVE speaker-bit order: the lowest set bit is the first interleaved channel.
-[`SignalFormat.h`](../../../include/ao/audio/SignalFormat.h) defines the eighteen assigned position bits (`0x0003FFFF`), excluding reserved positions and `SPEAKER_ALL`.
-Channel count, not mask population, owns frame stride; zero assigns no speaker positions.
-See Microsoft's [WAVEFORMATEXTENSIBLE reference](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible) for raw ordering, excess-bit, and direct-out semantics.
+Identified PCM channels use ascending assigned WAVE speaker-bit order: the lowest set bit is interleaved slot `0`.
+`ao::audio::kWaveSpeakerMask` (`0x0003FFFF` in `include/ao/audio/SignalFormat.h`) comprises the eighteen assigned [WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible) speaker bits, excluding reserved high bits and `SPEAKER_ALL`. Channel count always owns frame stride; a zero speaker mask assigns no speaker positions.
+
+Role abbreviations used below: `FL`/`FR` (front left/right), `FC` (front center), `LFE` (low-frequency effects), `BL`/`BR` (back left/right), `FLC`/`FRC` (front left/right of center), `BC` (back center), and `SL`/`SR` (side left/right).
 
 ## Canonical role sets
 
-These sets support Aobus's [WAV compatibility policy](../../system/playback/pcm-format.md#wav-source-interpretation).
-FLAC uses the same format-default identities only for counts 1, 2, 3, 4, 7, and 8; absent a mask declaration, five/six-channel FLAC remains unidentified as explained [below](#flac).
-Opus mapping families 0 and 1 publish their channel count's row as their identified output-slot roles, bounded by the family applicability of the [Opus section](#opus).
-These sets are not defaults for Opus family 255, unidentified PCM, or native backend observations.
-AAC resolves its [actual output-role groups](#aac), not a row selected from channel count.
+These sets supply Aobus's WAV compatibility masks (`Inferred` for unmasked 3–8 channel WAV), FLAC format defaults for counts `1, 2, 3, 4, 7, 8`, and Opus mapping-family `0` and `1` output roles (`Identified`). They are never applied as defaults to 5/6-channel unmasked FLAC, multichannel untagged ALAC, AAC, MP3 dual-channel, Opus family `255`, or unidentified PCM.
 
-| Channels |    Mask | Canonical roles          |
-| -------: | ------: | ------------------------ |
-|        1 | `0x004` | FC                       |
-|        2 | `0x003` | FL FR                    |
-|        3 | `0x007` | FL FR FC                 |
-|        4 | `0x033` | FL FR BL BR              |
-|        5 | `0x037` | FL FR FC BL BR           |
-|        6 | `0x03F` | FL FR FC LFE BL BR       |
-|        7 | `0x70F` | FL FR FC LFE BC SL SR    |
-|        8 | `0x63F` | FL FR FC LFE BL BR SL SR |
-
-`FL`/`FR` are front left/right, `FC` is front center, and `LFE` is low-frequency effects.
-`BL`/`BR` are back left/right, `BC` is back center, and `SL`/`SR` are side left/right.
-`FLC`/`FRC` are front left/right of center.
+| Channels |    Mask | Canonical roles (slot `0` … `N-1`) |
+| -------: | ------: | ---------------------------------- |
+|        1 | `0x004` | `FC`                               |
+|        2 | `0x003` | `FL FR`                            |
+|        3 | `0x007` | `FL FR FC`                         |
+|        4 | `0x033` | `FL FR BL BR`                      |
+|        5 | `0x037` | `FL FR FC BL BR`                   |
+|        6 | `0x03F` | `FL FR FC LFE BL BR`               |
+|        7 | `0x70F` | `FL FR FC LFE BC SL SR`            |
+|        8 | `0x63F` | `FL FR FC LFE BL BR SL SR`         |
 
 ## ALAC
 
-The [ALAC source policy](../../system/playback/pcm-format.md#alac-source-interpretation) identifies only trustworthy mono/stereo absence defaults or complete supported explicit declarations.
-The pinned [ALAC magic-cookie description](https://raw.githubusercontent.com/mikebrady/alac/5d8c5db0dfcadd5872f28e665cf4f4303447352a/ALACMagicCookieDescription.txt) explicitly leaves absent layouts above two channels unassigned.
-The same revision's [ALACAudioTypes.h](https://raw.githubusercontent.com/mikebrady/alac/5d8c5db0dfcadd5872f28e665cf4f4303447352a/codec/ALACAudioTypes.h) supplies ALAC named tags.
-Generic declarations are described by Apple's [CAF specification](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html) and [QuickTime audio channel layout atom](https://developer.apple.com/documentation/quicktime-file-format/audio_channel_layout_atom).
-These are format/source references, not evidence of an executed reference encoder or physical speaker delivery.
+ALAC identifies layouts only from trustworthy mono/stereo absence defaults (per the [ALAC magic-cookie specification](https://raw.githubusercontent.com/mikebrady/alac/5d8c5db0dfcadd5872f28e665cf4f4303447352a/ALACMagicCookieDescription.txt), which leaves untagged layouts above two channels unassigned) or complete supported big-endian declarations from [ALACAudioTypes.h](https://raw.githubusercontent.com/mikebrady/alac/5d8c5db0dfcadd5872f28e665cf4f4303447352a/codec/ALACAudioTypes.h), Apple's [CAF specification](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html), and the [QuickTime `chan` atom](https://developer.apple.com/documentation/quicktime-file-format/audio_channel_layout_atom).
 
-### Bounded declarations and order
+### Accepted named layout tags and slot permutations
 
-Aobus accepts a bounded union of full named tags, not a channel-count lookup.
-Representative declarations below show raw provider-arrival roles and the zero-based source slot copied to each canonical destination.
-They are explicit declarations, never defaults for untagged multichannel ALAC.
+Each accepted full tag (`(identifier << 16) | channels`) maps provider-arrival slots to ascending WAVE destination slots:
 
-| Tag (identifier/count)         | Raw roles                  | Effective mask | Destination-to-source slots |
-| ------------------------------ | -------------------------- | -------------: | --------------------------- |
-| Generic `114/3` (`0x00720003`) | FC FL FR                   |        `0x007` | `[1,2,0]`                   |
-| Shared `116/4`                 | FC FL FR BC                |        `0x107` | `[1,2,0,3]`                 |
-| Shared `120/5`                 | FC FL FR BL BR             |        `0x037` | `[1,2,0,3,4]`               |
-| Shared `124/6`                 | FC FL FR BL BR LFE         |        `0x03F` | `[1,2,0,5,3,4]`             |
-| Shared `142/7`                 | FC FL FR BL BR BC LFE      |        `0x13F` | `[1,2,0,6,3,4,5]`           |
-| Shared `127/8`                 | FC FLC FRC FL FR BL BR LFE |        `0x0FF` | `[3,4,0,7,5,6,1,2]`         |
+| Full tag (`id/count`)  | Accepted in      | Arrival roles                | Effective mask | Destination-to-source slots |
+| ---------------------- | ---------------- | ---------------------------- | -------------: | --------------------------- |
+| `0x00640001` (`100/1`) | Cookie + sibling | `FC`                         |        `0x004` | `[0]`                       |
+| `0x00650002` (`101/2`) | Cookie + sibling | `FL FR`                      |        `0x003` | `[0,1]`                     |
+| `0x00720003` (`114/3`) | Sibling only     | `FC FL FR`                   |        `0x007` | `[1,2,0]`                   |
+| `0x006C0004` (`108/4`) | Sibling only     | `FL FR BL BR`                |        `0x033` | `[0,1,2,3]`                 |
+| `0x00730004` (`115/4`) | Sibling only     | `FL FR FC BC`                |        `0x107` | `[0,1,2,3]`                 |
+| `0x00740004` (`116/4`) | Cookie + sibling | `FC FL FR BC`                |        `0x107` | `[1,2,0,3]`                 |
+| `0x00750005` (`117/5`) | Sibling only     | `FL FR FC BL BR`             |        `0x037` | `[0,1,2,3,4]`               |
+| `0x00760005` (`118/5`) | Sibling only     | `FL FR BL BR FC`             |        `0x037` | `[0,1,4,2,3]`               |
+| `0x00780005` (`120/5`) | Cookie + sibling | `FC FL FR BL BR`             |        `0x037` | `[1,2,0,3,4]`               |
+| `0x00790006` (`121/6`) | Sibling only     | `FL FR FC LFE BL BR`         |        `0x03F` | `[0,1,2,3,4,5]`             |
+| `0x007A0006` (`122/6`) | Sibling only     | `FL FR BL BR FC LFE`         |        `0x03F` | `[0,1,4,5,2,3]`             |
+| `0x007B0006` (`123/6`) | Sibling only     | `FL FC FR BL BR LFE`         |        `0x03F` | `[0,2,1,5,3,4]`             |
+| `0x007C0006` (`124/6`) | Cookie + sibling | `FC FL FR BL BR LFE`         |        `0x03F` | `[1,2,0,5,3,4]`             |
+| `0x008E0007` (`142/7`) | Cookie + sibling | `FC FL FR BL BR BC LFE`      |        `0x13F` | `[1,2,0,6,3,4,5]`           |
+| `0x007E0008` (`126/8`) | Sibling only     | `FL FR FC LFE BL BR FLC FRC` |        `0x0FF` | `[0,1,2,3,4,5,6,7]`         |
+| `0x007F0008` (`127/8`) | Cookie + sibling | `FC FLC FRC FL FR BL BR LFE` |        `0x0FF` | `[3,4,0,7,5,6,1,2]`         |
 
-The four-channel ALAC reference layout is not quad; the seven-channel layout is not the WAV seven-channel compatibility set, and the eight-channel layout uses front-wide/back roles rather than WAV's side/back set.
-Their masks are respectively `0x107`, `0x13F`, and `0xFF`, not count-derived WAV masks.
-The exact accepted full-tag table lives in [`AlacDecoderSession.cpp`](../../../lib/audio/AlacDecoderSession.cpp), including mono/stereo and generic quad, MPEG 4.0 A, 5.0 A/B, 5.1 A/B/C, and 7.1 A alternatives.
-This is not universal support for ALAC layouts or coding profiles.
+Full tag `0x00710003` (`113/3`) collides (`FC FL FR` in ALAC vs `FL FR FC` in generic Core Audio) and is rejected as `Unknown` in both cookie and sibling `chan` atoms without packet or producer heuristics.
 
-Exact full tag `0x00710003` (`113/3`) means FC-FL-FR in ALAC but FL-FR-FC in generic Core Audio.
-It is therefore `Unknown` everywhere, including a physical MP4 sibling `chan`: placement does not establish the namespace.
-Channel count, the first packet's SCE/CPE shape, instance tags, producer guesses, and endian guesses never disambiguate it.
+### Sibling vs cookie `chan` grammars and agreement
 
-A generic sample-entry sibling `chan` can instead declare:
-
-- Bitmap tag `0x00010000`: a nonzero complete supported WAVE set with one bit per configured channel, in ascending-bit order; no descriptions.
-- Description tag zero: zero bitmap and exactly one complete 20-byte named description per configured channel, in array order.
-  Only distinct labels 1–18 with zero flags are supported; labels 5/6 mean back left/right, and 10/11 mean side left/right.
-  Labels 33/34 are unsupported, not back/side aliases.
-  Unused label zero, coordinate-only label 100, discrete, flagged, duplicate, or unsupported labels do not identify a layout.
-  Coordinate fields are ignored for supported named labels with zero flags, including nonzero coordinate values; they neither invalidate those labels nor supply role evidence.
-
-Sibling parsing uses the actual compact or extended atom header and requires zero version/flags and exact declaration lengths.
-Partial, reserved, wildcard, or zero bitmaps, count mismatches, unsupported tags/versions, and malformed lengths withhold identity.
-Cookie-contained suffixes have a narrower grammar: only supported ALAC named tags in a compact 24-byte `chan`, with zero version/flags and two zero reserved words.
-Those words are not a generic bitmap/description grammar, and generic-only `114/3` is not accepted there.
-All these fields are big-endian.
-The pinned reference `GetMagicCookie` writer's host-endian `memcpy` is not permission to accept an alternate byte-swapped grammar.
-
-### Completeness and compatibility
-
-All inspected cookie-contained and sibling declarations must agree on both order and set.
-A single bad, conflicting, ambiguous, or uninspectable declaration makes identity terminally `Unknown`; a later valid declaration cannot repair it, even for mono/stereo.
-Trustworthy absence requires a completely inspected associated entry and cookie suffix, not merely failure to find `chan`.
-An unassociated entry, unsupported sample-entry version, duplicate cookie, or uninspectable optional tail withholds identity without introducing a new file gate.
-Nested size-zero atoms remain invalid under the existing global parser: invalid required prefixes still fail, while previously unvisited optional tails only withhold identity.
-
-For identified layouts, whole native sample bytes are permuted before precision-preserving output adaptation.
-For `Unknown`, no role permutation occurs and legacy ordinal PCM remains unchanged.
-These guarantees cover the bounded metadata and slot policy, not every ALAC coding profile, hardware route, or a numerical decoder replacement.
-The [decoder lifecycle](../../system/playback/decoder-session.md#alac-metadata-and-pcm) owns the borrowed-entry lifetime and required-error precedence.
+- **Cookie-contained `chan`:** Must be a compact 24-byte big-endian atom with `version/flags == 0`, `bitmap == 0`, `descriptionCount == 0`, and a `Cookie + sibling` tag above (byte-swapped host-endian cookies are rejected).
+- **Sample-entry sibling `chan`:** Uses a compact or extended big-endian atom header with `version/flags == 0` and exact payload length, accepting any named tag in the table above (`bitmap == 0`, `descriptionCount == 0`) or:
+  - **Bitmap tag `0x00010000`:** 16-byte payload, `descriptionCount == 0`, and a complete nonzero WAVE `bitmap` within `0x0003FFFF` whose popcount equals `channels` (identity slot order).
+  - **Description tag `0`:** `bitmap == 0` and `channels` 20-byte channel descriptions in arrival order, each carrying a distinct Core Audio label `1..18` (`5`/`6` = `BL`/`BR`, `10`/`11` = `SL`/`SR`) and `flags == 0` (coordinates are ignored; label `0`, rear-surround `33`/`34`, coordinate-only `100`, discrete, flagged, or duplicate labels are rejected).
+- **Completeness:** Every inspected cookie suffix and sibling `chan` must succeed and produce the exact same mask and `sourceSlots`; any bad, conflicting, ambiguous, or uninspectable optional tail (or unassociated/unsupported sample entry or duplicate cookie) makes identity terminally `Unknown`, even for mono/stereo. Identified layouts permute whole native sample bytes before output adaptation; `Unknown` preserves ordinal decoder output.
 
 ## FLAC
 
-When metadata inspection is complete and trustworthy and no exact standardized channel-mask key is present, FLAC uses the sets above with `Identified` source interpretation for counts 1, 2, 3, 4, 7, and 8.
-Five/six-channel FLAC instead retains zero effective masks and `Unknown` origin: [RFC 9639 §9.1.3](https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.3) does not resolve its back/surround pair into WAVE BL/BR versus SL/SR.
-This is not an `Inferred` fallback and does not change WAV's five/six-channel compatibility sets.
-Untrustworthy or incomplete optional identity evidence, including malformed, conflicting, zero, partial, excess, reserved-bit, or wildcard declarations, likewise leaves both effective masks zero and origin `Unknown`; later valid declarations cannot repair it.
-The format-default masks, including FC mono, are Aobus's canonical representation, not verbatim RFC WAVE masks or physical-geometry guarantees.
-Complete supported agreeing `WAVEFORMATEXTENSIBLE_CHANNEL_MASK` comments identify their declared roles in ascending assigned-bit order, not arbitrary slot swaps.
-Explicit five/six-channel back masks `0x37`/`0x3F` and side masks `0x607`/`0x60F` remain distinct identified sets.
-libFLAC already returns logical decoded slots; the session adds no PCM reorder.
-The [owning PCM policy](../../system/playback/pcm-format.md#flac-source-interpretation) defines comment parsing, duplicate resolution, best-effort admission, and the distinction from FLAC validity and streamable-subset membership.
-Unknown playback does not certify intended speaker roles or native routing; numerical bit-perfectness is independent of channel confidence.
-None of these source identities proves native delivery or physical wiring.
+When metadata scanning is complete and no exact `WAVEFORMATEXTENSIBLE_CHANNEL_MASK` Vorbis comment is present, FLAC publishes the [canonical role sets](#canonical-role-sets) as `Identified` for channel counts `1, 2, 3, 4, 7, 8`. Counts `5` and `6` remain `0` / `Unknown` because [RFC 9639 §9.1.3](https://www.rfc-editor.org/rfc/rfc9639.html#section-9.1.3) does not distinguish `BL`/`BR` from `SL`/`SR`.
+Complete agreeing `WAVEFORMATEXTENSIBLE_CHANNEL_MASK` comments identify ascending assigned-bit WAVE roles (such as back `0x37`/`0x3F` vs side `0x607`/`0x60F`); libFLAC already emits logical channel order, so no PCM permutation is applied. Malformed, conflicting, zero, partial, excess, reserved-bit, wildcard, or uninspectable comments leave masks `0` / `Unknown`.
 
 ## MP3
 
-The [mpg123 frame information API](https://www.mpg123.de/api/group__mpg123__status.shtml) distinguishes single-channel, standard stereo, joint stereo, and dual-channel modes.
-Only single-channel mode has one channel; all three other modes return two.
-When the bounded source policy establishes uniform roles, single-channel mode is canonical FC (`0x4`).
-A uniform standard/joint stream, including standard and joint stereo alternating, is FL/FR (`0x3`), with no slot permutation.
-Dual-channel carries independent programs, not an assigned left/right pair, so its slots remain unpositioned and ordered as returned by mpg123.
-These slots are not count-derived defaults, and they are not assigned from one frame.
-Missing initial native frame information fails open; it does not select an unassigned or stereo fallback.
-The [MP3 source policy](../../system/playback/pcm-format.md#mp3-source-interpretation) owns complete native-index header coverage, bounded trailing-tag framing and boundary validation, the initial native prefix exemption, withholding, and midstream stability.
-Coverage does not establish corruption-free audio or file authenticity, and these software identities do not prove native delivery or physical wiring.
+The [mpg123 frame-mode surface](https://www.mpg123.de/api/group__mpg123__status.shtml) distinguishes single-channel (`1` channel) from standard stereo, joint stereo, and dual-channel (`2` channels each). When complete stream header coverage establishes uniform roles ([decoding and PCM](../../system/playback/decoding-and-pcm.md)):
+
+- Uniform single-channel streams publish `FC` (`0x004`).
+- Uniform standard/joint stereo streams (including alternating standard and joint stereo frames) publish `FL FR` (`0x003`) with no slot permutation.
+- Dual-channel streams carry two independent programs and remain `0` / `Unknown` in mpg123 output order.
+
+Missing initial native frame information fails decoder initialization rather than falling back to stereo or `Unknown`.
 
 ## AAC
 
-The [AAC source policy](../../system/playback/pcm-format.md#aac-source-interpretation) uses FDK's actual decoded output, not an ASC channel count or an encoder's layout label.
-FDK's [`CStreamInfo` output-format contract](https://github.com/mstorsjo/fdk-aac/blob/v2.0.3/libAACdec/include/aacdecoder_lib.h) describes `pChannelType[slot]` and `pChannelIndices[slot]` as properties of each output-buffer slot.
-Actual output `numChannels`, not the internal `aacNumChannels`, owns the array extent and PCM geometry.
-Indices are relative to all channels of that type: center first when present, then left/right pairs.
-The normal-height types are defined by [`AUDIO_CHANNEL_TYPE`](https://github.com/mstorsjo/fdk-aac/blob/v2.0.3/libSYS/include/FDK_audio.h).
-Aobus admits only the following exact populations of each present type:
+AAC resolves speaker roles from FDK-AAC's actual decoded output (`CStreamInfo::numChannels`, [`pChannelType`](https://github.com/mstorsjo/fdk-aac/blob/v2.0.3/libAACdec/include/aacdecoder_lib.h), and `pChannelIndices` over [`AUDIO_CHANNEL_TYPE`](https://github.com/mstorsjo/fdk-aac/blob/v2.0.3/libSYS/include/FDK_audio.h)), with downmixing and channel extension disabled:
 
-| FDK type    | Population | Complete index-to-WAVE assignment              |
-| ----------- | ---------: | ---------------------------------------------- |
-| `ACT_FRONT` |          1 | `0 → FC (0x4)`                                 |
-| `ACT_FRONT` |          2 | `0 → FL (0x1)`, `1 → FR (0x2)`                 |
-| `ACT_FRONT` |          3 | `0 → FC (0x4)`, `1 → FL (0x1)`, `2 → FR (0x2)` |
-| `ACT_BACK`  |          1 | `0 → BC (0x100)`                               |
-| `ACT_BACK`  |          2 | `0 → BL (0x10)`, `1 → BR (0x20)`               |
-| `ACT_SIDE`  |          2 | `0 → SL (0x200)`, `1 → SR (0x400)`             |
-| `ACT_LFE`   |          1 | `0 → LFE (0x8)`                                |
+| FDK `AUDIO_CHANNEL_TYPE` | Allowed group population | Group-index to WAVE assignment                       |
+| ------------------------ | -----------------------: | ---------------------------------------------------- |
+| `ACT_FRONT`              |                        1 | `0 → FC (0x004)`                                     |
+| `ACT_FRONT`              |                        2 | `0 → FL (0x001)`, `1 → FR (0x002)`                   |
+| `ACT_FRONT`              |                        3 | `0 → FC (0x004)`, `1 → FL (0x001)`, `2 → FR (0x002)` |
+| `ACT_BACK`               |                        1 | `0 → BC (0x100)`                                     |
+| `ACT_BACK`               |                        2 | `0 → BL (0x010)`, `1 → BR (0x020)`                   |
+| `ACT_SIDE`               |                        2 | `0 → SL (0x200)`, `1 → SR (0x400)`                   |
+| `ACT_LFE`                |                        1 | `0 → LFE (0x008)`                                    |
 
-A group may be absent, but every present group must have exactly its complete index set, without duplicates, holes, or out-of-range indices.
-Both arrays must be available and every actual output slot must resolve to a distinct assigned WAVE position.
-A complete plan publishes the union of those positions as `Identified`, never `Inferred`.
-
-FRONT populations of four or more, BACK populations of three or more, present SIDE populations other than two, multiple LFE channels, `ACT_NONE`, top/bottom positions, unknown types, and unavailable or incomplete arrays leave the entire layout zero / `Unknown`.
-No partial identity, height-bit stripping, WAVE count fallback, or guessed extra front/back roles repairs that evidence.
-For example, FRONT3 identifies FL/FR/FC (`0x7`), whereas FRONT2+BACK1 identifies FL/FR/BC (`0x103`) at the same total count.
-FRONT3+BACK2+LFE1 identifies back 5.1 (`0x3F`); only actual SIDE2 in place of BACK2 identifies side 5.1 (`0x60F`), regardless of a filename or authored encoder label.
-Eight output channels described by FRONT3+BACK4+LFE1 or FRONT5+BACK2+LFE1 remain `Unknown`, not the WAVE eight-channel compatibility set or a guessed front-wide set.
-
-FDK mapping1 remains requested, but that ordering parameter alone establishes neither complete source identity nor native delivery.
-A complete known plan normalizes any noncanonical output slots to ascending WAVE bits by moving whole 16-bit native samples before output adaptation; canonical plans need no copy.
-An unknown plan performs no Aobus role permutation and retains FDK output-index order.
-[`AacDecoderSession.cpp`](../../../lib/audio/AacDecoderSession.cpp) owns this bounded resolver; the [decoder lifecycle](../../system/playback/decoder-session.md#aac-initialization-identity-and-seeking) owns private first-packet priming, immutable signatures, and seek history.
+Every present group must populate its exact contiguous indices (`0 .. population - 1`) without duplicates or gaps, and every output slot (`0 .. numChannels - 1`) must map to a distinct WAVE bit. Valid plans publish the bit union as `Identified` (for example, `FRONT3+BACK2+LFE1` → `0x03F`, `FRONT3+SIDE2+LFE1` → `0x60F`, `FRONT2+BACK1` → `0x103`) and permute 16-bit native samples into ascending WAVE-bit order when noncanonical. Unsupported populations (`FRONT ≥ 4`, `BACK ≥ 3`, `SIDE ≠ 2`, `LFE > 1`, `ACT_NONE`, top/bottom height channels, or missing arrays, such as 8-channel `FRONT3+BACK4+LFE1` or `FRONT5+BACK2+LFE1`) leave the entire layout `0` / `Unknown` in FDK slot order.
 
 ## Opus
 
-[Ogg Opus](https://www.rfc-editor.org/rfc/rfc7845.txt) defines channel mapping families with different slot orders:
+[RFC 7845](https://www.rfc-editor.org/rfc/rfc7845.txt) defines three channel-mapping families supported by Aobus:
 
-- Family 0 is already compatible with mono/stereo WAVE order.
-- Family 1 orders channels the way Vorbis does, so the session permutes the mapping it hands libopus into WAVE speaker order.
-  The canonical destination-to-decoder permutations are `3:[0,2,1]`, `5:[0,2,1,3,4]`, `6:[0,2,1,5,3,4]`, `7:[0,2,1,6,5,3,4]`, and `8:[0,2,1,7,5,6,3,4]`; counts 1, 2, and 4 are identity.
-- Family 255 defines no speaker positions and may expose up to 255 unassigned channels in header-defined output-index order.
-
-Families 0 and 1 assign authoritative roles to their output slots, so the session publishes the channel count's row of the [canonical role sets](#canonical-role-sets) above as `Identified` source identity, with the same mask on its output format.
-The family-1 permutation is what makes that WAVE mask truthful for the emitted PCM, though it still proves neither native delivery nor physical wiring.
-Family 255 keeps its zero mask and `Unknown` origin.
-A mapping table's repeated or silent (255) entries describe output slots, not uniqueness of coded indices, and erase no slot's identity.
-[`OpusDecoderSession.cpp`](../../../lib/audio/OpusDecoderSession.cpp) owns the mapping and identity publication, covered by the family-1 speaker-order case in [`OpusDecoderSessionTest.cpp`](../../../test/audio/OpusDecoderSessionTest.cpp) and by the family, mapping-entry, adaptation, and seek/flush/EOF cases in [`OpusDecoderChannelLayoutTest.cpp`](../../../test/audio/OpusDecoderChannelLayoutTest.cpp).
+- **Family `0` (`1`–`2` channels):** Already in WAVE speaker order; publishes row `1` or `2` of the [canonical role sets](#canonical-role-sets) as `Identified`.
+- **Family `1` (`1`–`8` channels):** Uses Vorbis channel order in `OpusHead`; `OpusDecoderSession` permutes the mapping array passed to `opus_multistream_decoder_create()` using destination-to-Vorbis indices `1:[0]`, `2:[0,1]`, `3:[0,2,1]`, `4:[0,1,2,3]`, `5:[0,2,1,3,4]`, `6:[0,2,1,5,3,4]`, `7:[0,2,1,6,5,3,4]`, and `8:[0,2,1,7,5,6,3,4]`, then publishes the matching canonical WAVE mask as `Identified` (repeated or silent `255` stream entries in `channelMapping` preserve output-slot identity).
+- **Family `255` (`1`–`255` channels):** Unassigned discrete channels in header order; keeps mask `0` and `Unknown` origin.
 
 ## Related documents
 
-- [PCM representation and lossless output](../../system/playback/pcm-format.md)
-- [Decoder session](../../system/playback/decoder-session.md)
+- [Decoding and PCM](../../system/playback/decoding-and-pcm.md)

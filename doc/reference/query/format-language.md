@@ -1,158 +1,87 @@
----
-id: query.format-language
----
-
 # Format expression language
 
-## Scope and version
+Format expressions render one display string per track for `aobus track show --format` (plain output) and the TUI `terminalTitleFormat` preference.
+They share lexical tokens, [complexity admission](predicate-language.md#complexity-admission), and variable names with the [predicate expression language](predicate-language.md); runtime evaluation belongs to [query evaluation](../../system/query-evaluation.md).
 
-A format expression produces one string per track. Both `aobus track show --format` (plain output) and the TUI terminal title accept expressions such as `$artist " - " $title`.
-Formats share tokens and field names with the [predicate language](predicate-language.md). Their output is display text, not a track selection, column definition, or filesystem path template.
-See [format evaluation](../../system/query/format-evaluation.md) for how field values become text.
-
-## Surface
-
-### Grammar
+## Grammar
 
 ```ebnf
-format-expression   ::= format-term (("+" | adjacency) format-term)* ;
-format-term         ::= "(" format-expression ")" | variable | constant ;
+format-expression ::= format-term (("+" | adjacency) format-term)* ;
+format-term       ::= "(" format-expression ")" | variable | constant ;
 
-variable            ::= system-variable | custom-variable ;
-system-variable     ::= ("$" | "@") system-identifier ;
-custom-variable     ::= "%" user-variable-name ;
-constant            ::= boolean | unit-number | integer | string ;
+variable          ::= system-variable | custom-variable ;
+system-variable   ::= ("$" | "@") system-identifier ;
+custom-variable   ::= "%" user-variable-name ;
+constant          ::= boolean | unit-number | integer | string ;
 ```
 
-The shared parser applies [complexity admission](predicate-language.md#complexity-admission)
-before accepting its expression superset.
-A format accepts only variables, constants, grouping, and concatenation with `+` or adjacency.
+A format expression accepts only variables, constants, parenthesized grouping, and concatenation via `+` or adjacency:
 
-Constants use predicate-language tokenization.
-Booleans format canonically as `true` or `false`; integers format in decimal; unit constants preserve their original lexeme.
-String constants use the [shared quoted-text and escape rules](predicate-language.md#validation-rules), including `\xHH` for Unicode scalar U+00HH. Decoded string values are validated as scalar UTF-8 and retained byte-exactly during compilation.
-Keyword strings such as `and` or `in` must be quoted. Bare `TRUE_9` and `FALSE0` are text and retain their spelling.
-To concatenate a Boolean and a number with a unit, separate the terms: `TRUE + 0.5m` renders as `true0.5m`; `TRUE0.5m` is not a valid expression.
+- **Constants:** Booleans render canonically as `true` or `false`; integers render in decimal; unit constants preserve their original lexeme (`TRUE + 0.5m` renders `true0.5m`, whereas `TRUE0.5m` is invalid).
+- **Strings and keywords:** String literals follow the [shared quoted-text and escape rules](predicate-language.md#validation-rules) (including `\xHH` as Unicode scalar `U+00HH`), validate as scalar UTF-8, and retain their decoded bytes verbatim. Reserved bareword keywords (`and`, `or`, `not`, `in`, `true`, `false`) must be quoted as text; `TRUE_9` and `FALSE0` remain literal barewords.
 
-### Supported metadata variables
+## Variables
 
-| Variable          | Output source                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------- |
-| `$title`          | Raw title text                                                                         |
-| `$artist`         | Resolved dictionary text                                                               |
-| `$album`          | Resolved dictionary text                                                               |
-| `$albumArtist`    | Resolved dictionary text                                                               |
-| `$composer`       | Resolved dictionary text                                                               |
-| `$conductor`      | All Conductor names joined with `; `                                                   |
-| `$ensemble`       | All Ensemble names joined with `; `                                                    |
-| `$work`           | Resolved dictionary text                                                               |
-| `$movement`       | Resolved dictionary text                                                               |
-| `$soloist`        | All Soloist names joined with `; `                                                     |
-| `$performer`      | All Performer names joined with `; `                                                   |
-| `$credit`         | All credit names joined with `; `, in canonical kind order                             |
-| `$genre`          | Resolved dictionary text                                                               |
-| `$recordingDate`  | Canonical `YYYY`, `YYYY-MM`, or `YYYY-MM-DD` at stored precision, or empty when absent |
-| `$year`           | Decimal value or empty for zero                                                        |
-| `$trackNumber`    | Decimal value or empty for zero                                                        |
-| `$trackTotal`     | Decimal value or empty for zero                                                        |
-| `$discNumber`     | Decimal value or empty for zero                                                        |
-| `$discTotal`      | Decimal value or empty for zero                                                        |
-| `$movementNumber` | Decimal value or empty for zero                                                        |
-| `$movementTotal`  | Decimal value or empty for zero                                                        |
+### Metadata and property variables
 
-The aliases from the predicate language are accepted for the same fields.
-`$coverArt` is rejected because it is not a scalar string field.
+Predicate-language aliases (`$t`, `$a`, `@sr`, etc.) are accepted for all supported fields; `$coverArt` (`$ca`) and all `#tag` variables are rejected because they are not scalar strings.
 
-Credit fields preserve duplicate names and within-kind order; an empty selection renders empty text.
-Roles are not included. Joined output is a lossy display projection, not an editable value or serialization:
-a name may itself contain `; `. These plans require both cold-record and dictionary access, independently
-of the first-name projections used by table sorting and grouping.
+| Variable(s)                                                                                              | Rendered text                                                                                |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `$title`                                                                                                 | Raw title text                                                                               |
+| `$artist`, `$album`, `$albumArtist`, `$composer`, `$work`, `$movement`, `$genre`                         | Resolved dictionary text (empty when absent)                                                 |
+| `$conductor`, `$ensemble`, `$soloist`, `$performer`                                                      | All category names joined with `; ` (preserving duplicates and within-kind order; no roles)  |
+| `$credit`                                                                                                | All credit names joined with `; ` in canonical `CreditKind` order (`Conductor` to `Remixer`) |
+| `$recordingDate`                                                                                         | Stored precision (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`, never padded) or empty when absent     |
+| `$year`, `$trackNumber`, `$trackTotal`, `$discNumber`, `$discTotal`, `$movementNumber`, `$movementTotal` | Decimal value, or empty for `0`                                                              |
+| `@duration`                                                                                              | Milliseconds in decimal, or empty for `0`                                                    |
+| `@bitrate`                                                                                               | Bits per second in decimal, or empty for `0`                                                 |
+| `@sampleRate`                                                                                            | Hertz in decimal, or empty for `0`                                                           |
+| `@channels`, `@bitDepth`                                                                                 | Count in decimal, or empty for `0`                                                           |
+| `@codec`                                                                                                 | `FLAC`, `ALAC`, `WAV`, `AAC`, `MP3`, or `Opus` (empty for `UNKNOWN`)                         |
 
-`$recordingDate` renders only the precision that was stored and never pads or infers a missing month or day.
-It is independent of `$year` and reads only the cold record, without dictionary access.
-
-### Supported property variables
-
-| Variable      | Output source                           |
-| ------------- | --------------------------------------- |
-| `@duration`   | Millisecond count or empty for zero     |
-| `@bitrate`    | Bits-per-second count or empty for zero |
-| `@sampleRate` | Hertz count or empty for zero           |
-| `@channels`   | Channel count or empty for zero         |
-| `@bitDepth`   | Bit count or empty for zero             |
-| `@codec`      | Codec name or empty for `UNKNOWN`       |
-
-Property aliases from the predicate language are accepted.
+Joined credit output is a lossy display projection (participant names may themselves contain `; `) and is distinct from first-name table sorting/grouping. `$recordingDate` is independent of `$year`.
 
 ### Custom variables
 
-`%name`, `%"quoted name"`, and `%["quoted name"]` resolve a custom metadata key and append its stored value.
-The key is validated and normalized to NFC before plan binding, matching physical library dictionary identity.
-`%""` and `%[""]` refer to a custom metadata key whose name is empty, not a wildcard; a bare `%` is invalid.
-An absent key appends an empty string.
-
-Tag variables are rejected because tag membership is not one scalar field value.
+`%name`, `%"quoted name"`, and `%["quoted name"]` validate and NFC-normalize the key name to match library dictionary identity, then append the stored custom metadata value (or `""` when the key is absent). `%""` and `%[""]` address the empty custom key name; bare `%` is invalid.
 
 ## Validation rules
 
-- Only `+` and adjacency are accepted binary operations.
-- Unary operations, comparisons, logical operations, postfix existence, lists, and ranges are rejected.
-- `$coverArt` and every `#tag` variable are rejected as non-scalar fields.
-- Unknown system fields are rejected through the shared query field catalog.
-- Compilation is dictionary-independent; custom names are stored as plan-owned symbols.
-- Malformed UTF-8 in a string literal or custom key is rejected; decoded string literals retain their bytes while custom keys are normalized to NFC for dictionary identity.
-- Dictionary-backed and custom fields require an explicit dictionary context/binding at evaluation time.
-- Literal-only plans require neither a dictionary context nor track data.
-- The language has no functions, fallback operator, padding helper, path joiner, or path sanitization primitive.
+- Unary operators (`not`, `!`), postfix `?`, comparisons, logical operators, lists, ranges, `#tag`, `$coverArt`, and unknown `$`/`@` identifiers are rejected.
+- Malformed UTF-8 in a string literal or custom key fails compilation with `FormatRejected`.
+- The language provides display concatenation only: it has no functions, fallback operators, zero-padding helpers, or filesystem path-sanitization primitives, and its output is not a safe filesystem path template.
 
 ## Compatibility and versioning
 
-Format plans are runtime-only and are not persisted.
-Expression text in CLI scripts and the TUI’s `terminalTitleFormat` setting is a user-facing compatibility surface.
-If a saved title expression is invalid, the TUI starts with [default preferences](../persistence/application-config.md#global-tui-preferences) without rewriting the saved group.
-Changes to shared variable names, aliases, literals, or quoting rules must remain coordinated with the predicate language.
-
-Adding path-oriented helpers does not by itself make evaluator output safe as a filesystem path; any future file-organization feature requires its own collision, validation, and platform-path contract.
+Format plans are compiled in memory and never persisted as binary bytecode.
+Expression text in CLI scripts and `terminalTitleFormat` in [application config](../persistence/application-config.md) is user-authored; if a saved `terminalTitleFormat` fails to compile, the TUI uses default preferences without overwriting the saved config group. Changes to shared variables, aliases, literals, or escapes must remain coordinated with the [predicate expression language](predicate-language.md).
 
 ## Examples
 
 ```text
 $artist + " - " + $title
+$artist " - " $title
 $albumArtist + "/" + $year + " - " + $album
 $trackNumber + "/" + $trackTotal + " " + $title
 $conductor + " / " + $ensemble + " / " + $soloist
 @codec + " " + @sampleRate + "Hz " + @bitDepth + "bit"
 %catalog + " " + $title
-$artist " - " $title
 ```
 
-Representative invalid forms are:
+Representative rejected expressions:
 
-| Expression            | Rejection                                     |
-| --------------------- | --------------------------------------------- |
-| `$artist = Bach`      | Comparisons are predicate-only.               |
-| `$year?`              | Existence is predicate-only.                  |
-| `not $title`          | Unary operators are unsupported.              |
-| `$year in 1990..1999` | Lists, ranges, and `in` are predicate-only.   |
-| `#favorite`           | A tag is not a scalar string field.           |
-| `$coverArt`           | Cover selection is not a scalar string field. |
-
-## Implementation authority
-
-- [`Parser.cpp`](../../../lib/query/Parser.cpp) owns the shared lexical and AST grammar.
-- [`FormatExpression.cpp`](../../../lib/query/FormatExpression.cpp) owns subset validation and text-field compilation, including joined credit-name projections.
-- [`FieldCatalog.cpp`](../../../lib/query/FieldCatalog.cpp) owns canonical variables and aliases.
-
-## Test authority
-
-- [`FormatExpressionTest.cpp`](../../../test/query/FormatExpressionTest.cpp) locks supported fields, concatenation, literals, empty and escaped custom-key names, missing values, pure compilation, explicit binding, access profiles, and rejected forms.
-- [`TrackCommandTest.cpp`](../../../test/cli/TrackCommandTest.cpp) covers the `track show --format` workflow.
-- [`TerminalTitleTest.cpp`](../../../test/tui/TerminalTitleTest.cpp) locks TUI preference compilation and terminal-title evaluation through the same language.
-- [`RecordingDatePredicateTest.cpp`](../../../test/query/RecordingDatePredicateTest.cpp) locks `$recordingDate` formatting at each stored precision, empty output for absence, and its dictionary-free cold access.
+| Expression            | Reason rejected                             |
+| --------------------- | ------------------------------------------- |
+| `$artist = Bach`      | Comparisons are predicate-only.             |
+| `$year?`              | Postfix `?` is predicate-only.              |
+| `not $title`          | Unary operators are unsupported.            |
+| `$year in 1990..1999` | Lists, ranges, and `in` are predicate-only. |
+| `#favorite`           | Tags are not scalar string fields.          |
+| `$coverArt`           | Cover art is not a scalar string field.     |
 
 ## Related documents
 
-- [Track expression architecture](../../system/query/README.md)
-- [Format evaluation](../../system/query/format-evaluation.md)
-- [Predicate language](predicate-language.md)
-- [Track field catalog](../library/model/track-field.md)
+- [Query evaluation](../../system/query-evaluation.md)
+- [Predicate expression language](predicate-language.md)
+- [Track-field vocabulary](../library/model/track-field.md)

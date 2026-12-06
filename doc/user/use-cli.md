@@ -1,59 +1,56 @@
----
-id: user.use-cli
----
-
 # Use the Aobus CLI
 
-## Outcome
+Initialize, scan, inspect, query, export, and update an Aobus library from a shell or script without starting a graphical or terminal UI session.
 
-You can initialize, inspect, scan, query, and mutate a library from a shell without depending on a graphical session.
+## Run common CLI workflows
 
-## Steps
-
-1. Select the library root on every command with `-C`, or export `AOBUS_ROOT` once for the shell. If neither is supplied, the CLI uses the current directory.
-2. Initialize a new root and inspect it. `init` also performs the initial scan:
+1. **Select the music root:** Pass `-C <path>` (`--root <path>`) on each command, or export `AOBUS_ROOT` once for your shell session. When neither is set, `aobus` uses the current working directory.
+2. **Initialize and inspect a library** (`init` creates `.aobus/library/` and runs the initial scan):
 
    ```bash
    aobus -C /music init
    aobus -C /music lib show
    ```
 
-3. After files change, preview and apply a later scan:
+3. **Preview and apply scans** after files beneath the root change ([Manage a library](manage-library.md)):
 
    ```bash
    aobus -C /music scan --dry-run --verbose
    aobus -C /music scan
    ```
 
-4. Query tracks using either explicit ids or a filter:
+4. **Query tracks** by explicit track IDs or a [predicate filter](../reference/query/predicate-language.md), optionally formatting rows with `--format` ([format language](../reference/query/format-language.md)):
 
    ```bash
    aobus -C /music track show --filter '$artist = "Miles Davis"'
    ```
 
-5. Add `-O json` or `-O yaml` when another program consumes the result:
+5. **Produce machine-readable output** with `-O json` or `-O yaml` (`--output`):
 
    ```bash
    aobus -C /music -O json lib stats
    ```
 
-6. Use `--dry-run` before a supported mutation, review the exact target count, then remove the flag to commit.
-7. Use `--help-all` for the complete command tree and the [CLI command reference](../reference/cli/command.md) for stable field and exit-code lookup.
+   Structured commands emit one complete JSON or YAML document, except `track show -O json`, which emits JSON Lines (one JSON object per matched track, and empty standard output when zero tracks match).
 
-Standard output contains command payloads.
-Diagnostics and verbose progress use standard error, allowing structured standard output to remain machine-readable.
-Success, including an empty result or no-op, exits `0`; domain and internal failures exit `1`; command-line usage errors use a nonzero CLI parser status.
+6. **Preview mutations safely:** Pass `--dry-run` on supported write commands (such as `scan`, `track update`, `list delete`, and `lib import`), verify the affected count, and rerun without `--dry-run` to commit.
+7. **Inspect all commands:** Run `aobus --help-all` for the complete subcommand tree, or consult the [CLI command reference](../reference/cli/command.md).
 
-## Verify the result
+## Streams and exit statuses
 
-- `aobus -C /music lib show` reports the intended library identity.
-- A structured command parses as one complete JSON or YAML document, except that `track show -O json` uses JSON Lines (one object per track and no output for an empty result).
-- A committed mutation is visible through a subsequent read command.
-- Repeating its dry-run reports the expected no-op or already-applied state when the operation is idempotent.
+| Channel or exit code       | Behavior                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| Standard output (`stdout`) | Command result payloads only, keeping piped JSON, JSON Lines, and YAML clean. |
+| Standard error (`stderr`)  | Error diagnostics and `--verbose` progress output.                            |
+| Exit `0`                   | Command succeeded (including empty query results and no-op updates).          |
+| Exit `1`                   | Library, validation, I/O, or runtime failure.                                 |
+| Nonzero parser code        | Invalid command-line flags or arguments rejected by the CLI parser.           |
 
 ## Related documents
 
+- [Manage a library](manage-library.md)
+- [Edit track metadata](edit-metadata.md)
+- [Back up and restore](backup-and-restore.md)
 - [CLI command reference](../reference/cli/command.md)
-- [CLI execution specification](../system/frontend/cli.md)
 - [Predicate language reference](../reference/query/predicate-language.md)
 - [Format language reference](../reference/query/format-language.md)

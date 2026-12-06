@@ -1,144 +1,230 @@
----
-id: development.test
----
+# Testing
 
-# Testing policy
-
-Aobus tests are behavior contracts, not coverage probes. Prefer small tests that
-prove observable behavior at the lowest layer that can express the contract.
-
-This document defines the default style for new tests and for tests touched by
-maintenance work. Existing legacy tests do not need mechanical rewrites.
-
-For detailed operational rules (naming examples, assertion patterns, code
-samples), see the focused documents under `doc/development/test/`.
+Aobus tests are behavior contracts written at the lowest layer that proves observable behavior.
+Apply these rules to new tests and to tests touched during maintenance;
+[deciding what to test and check](test/scope.md) governs whether a test, runtime check, or gate
+step belongs in the repository at all.
 
 ## Detailed references
 
-| Document                                                                 | Scope                                                                            |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| [`test/scope.md`](test/scope.md)                                         | Whether a test, runtime check, or gate step should exist, and when to remove one |
-| [`test/layer-selection.md`](test/layer-selection.md)                     | Layer boundaries and contract/assertion-layer choices                            |
-| [`test/naming-and-assertion.md`](test/naming-and-assertion.md)           | Test names, tags, structure, and assertion quality                               |
-| [`test/fixture-and-helper.md`](test/fixture-and-helper.md)               | Fixtures, helpers, FakeIt, test data, and filesystem setup                       |
-| [`test/runtime-and-async.md`](test/runtime-and-async.md)                 | Deterministic async, runtime service, callback, and lifetime tests               |
-| [`test/concurrency-and-sanitizer.md`](test/concurrency-and-sanitizer.md) | Concurrency tags, race matrices, TSan tests, and review checklist                |
-| [`test/uimodel-and-gtk.md`](test/uimodel-and-gtk.md)                     | UIModel policy tests, GTK adapter tests, geometry, lifecycle, and testability    |
-| [`test/coverage-workflow.md`](test/coverage-workflow.md)                 | Coverage reports and the measure-analyze-test-verify loop                        |
-| [`test/validation-and-review.md`](test/validation-and-review.md)         | New files, reviewing existing tests, validation, smells, and review checklist    |
-| [`test/test-suite.md`](test/test-suite.md)                               | Native Bazel test selection, prerequisites, and complete validation              |
-| [`test/performance.md`](test/performance.md)                             | Standalone optimized performance sampling and report evidence                    |
-
-## What deserves a test
-
-Add a test or check only when nothing would already fail if the behavior broke.
-[Deciding what to test and check](test/scope.md) owns the admission rule, the
-trust boundary for pinned tools, runtime checks, gate steps, and removal.
+| Document                                                                 | Focus                                                                                |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| [`test/scope.md`](test/scope.md)                                         | Admission rule, trust boundary, runtime checks, and test removal                     |
+| [`test/uimodel-and-gtk.md`](test/uimodel-and-gtk.md)                     | UIModel policy tests, GTK adapter/input/layout tests, and Xvfb/session-bus isolation |
+| [`test/concurrency-and-sanitizer.md`](test/concurrency-and-sanitizer.md) | `[concurrency]` race matrix, ASan/UBSan/TSan runs, and TSan suppression governance   |
+| [`test/test-suite.md`](test/test-suite.md)                               | Bazel test targets, Catch2 filters/sharding, ALSA probes, and tooling/lint suites    |
+| [`test/validation-and-review.md`](test/validation-and-review.md)         | Adding test files, change-to-check validation matrix, formatting order, and review   |
+| [`test/coverage-workflow.md`](test/coverage-workflow.md)                 | Linux `./ao measure coverage` line-coverage collection and gap analysis              |
+| [`test/performance.md`](test/performance.md)                             | Standalone `./ao measure performance` Release/IPO workloads and standing budgets     |
 
 ## Layer selection
 
-Choose the lowest layer that proves the behavior:
+Place every test at the lowest layer that expresses its contract without duplicating lower-layer
+policy above it:
 
-- `lib`: pure algorithms, storage, parsing, serialization, query evaluation, audio primitives, and utility behavior.
-- `runtime`: service contracts, runtime state transitions, projections, subscriptions, callbacks, and async lifecycle.
-- `uimodel`: UI policy, view-state projection, menu models, editor models, validation, field formatting, and presentation decisions.
-- Frontend layers (`linux-gtk`, `tui`, `cli`, and `winui`): construction or formatting, render binding, event/command routing, platform lifecycle, and targeted frontend regressions.
+| Layer and path                  | Owns                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lib` (`test/<module>/`)        | Pure algorithms, binary layouts, LMDB/TrackStore CRUD, parsers, serializers, query compilation/evaluation, codecs, audio graph primitives, utilities.                          |
+| `runtime` (`test/runtime/`)     | Service state machines, snapshots/revisions, projections, notifications, workspace/view/playback coordination, library scan/YAML flows, async lifetimes.                       |
+| `uimodel` (`test/uimodel/`)     | Preferred layer for UI behavior (`input state -> view state`): projections, menu/editor/keymap/layout models, field formatting, validation, signals.                           |
+| `systemmedia`                   | Frontend-independent OS media adapters (`app/systemmedia`, such as Linux MPRIS); frontend composition tests stay in `tui` or `linux-gtk`.                                      |
+| `linux-gtk` (`test/linux-gtk/`) | Thin GTK adapter contracts: widget binding, signal/action routing, CSS classes, popover/generation lifecycles, and targeted layout invariants.                                 |
+| `cli` / `tui`                   | CLI argument/output contracts and TUI rendering, input routing, modal editors, and terminal lifecycle.                                                                         |
+| `winui` (`test/winui/`)         | Windows layout dialects, XAML resource projection, shell/startup policy (WinRT-free `app/windows-winui:model` runs on every host in `//test:winui_test`), and WinRT contracts. |
 
-When choosing between `uimodel` and GTK, prefer `uimodel` if the behavior can be
-expressed as input state to view state. GTK tests should stay thin and prove only
-adapter behavior.
+Distinguish **controlled-collaborator contracts** (focused unit or store tests using owned temp
+directories, builders, or fake backends) from **production-boundary scenarios** (export-to-import
+round trips, real codec/demuxer pipelines, CLI-to-Runtime mutations, or subprocess/daemon
+protocols).
+Judge UIModel and frontend cases by the **direction of the asserted value**: driving the real
+Runtime to assert mutated Runtime or persisted library state is a Runtime-crossing contract,
+whereas projecting Runtime snapshots into view state, widgets, or frontend-owned config stays a
+UIModel or frontend contract.
 
-For detailed layer selection guidance with boundary-case tables, see
-`doc/development/test/layer-selection.md`.
+## Naming, tags, and registration
+
+Name cases as concrete behavior contracts (`"Component - behavior under condition"` or
+`"functionName returns result under condition"`):
+
+```cpp
+TEST_CASE("NotificationService - unchanged keyed report does not publish an update")
+
+TEST_CASE("PipeWireMonitor - concurrent subscriptions retain distinct registrations",
+          "[concurrency]")
+
+TEMPLATE_TEST_CASE("FileTimeConversion - a UTC-scale file clock maps leap seconds onto the Unix scale",
+                   "",
+                   std::nano,
+                   (std::ratio<1, 10'000'000>))
+```
+
+Ordinary cases carry **no tag** (`""` in `TEMPLATE_TEST_CASE`, where Catch2 requires a tag
+argument). Only two literal markers are permitted:
+
+- `[concurrency]` for cross-thread or cross-process race/quiescence contracts
+  ([concurrency and sanitizer validation](test/concurrency-and-sanitizer.md)), selectable via
+  `--test_filter='[concurrency]~[.]'`.
+- `[.manual]` to hide real-hardware or manual-prerequisite probes from automatic runs.
+
+Catch2 treats unescaped commas in `--test_filter` as OR separators even inside shell quotes;
+escape literal commas in test names as `\,`.
+
+`./ao check lint` and `test_audit` scan all `.cpp`, `.mm`, `.h`, `.hpp`, and `.def` files under
+`test/` (excluding `test/lint/fixture/`):
+
+- Only `TEST_CASE` and `TEMPLATE_TEST_CASE` with string-literal name/tag arguments are allowed;
+  other Catch2 registration macros, macro/concatenated strings, comments inside the macro head,
+  or backslash-newline splices inside an invocation fail the audit.
+- Registrations must live in lowercase `*Test.cpp`, `*Test.mm`, or `*Benchmark.cpp` files — never
+  in headers, include fragments, uppercase `.CPP` extensions, or `*Support.cpp` files — and
+  `//:native_policy` verifies every compatible registration file belongs to an executed `cc_test`
+  or reachable `cc_binary` ([adding new files](test/validation-and-review.md#adding-new-files)).
+
+## Structure and assertion quality
+
+Follow Arrange–Act–Assert, acting once unless repeated calls or idempotence is the contract.
+Include `<catch2/catch_test_macros.hpp>`, place tests in neighboring namespaces (`ao::<module>::test`),
+and separate top-level `TEST_CASE` and `SECTION` blocks with blank lines:
+
+- **`SECTION` vs `TEST_CASE`:** keep `SECTION`s when variants share one arrange over the same
+  constructed subject; split into separate `TEST_CASE`s when contracts are independent, arrange
+  steps diverge, or a `REQUIRE` failure/crash in one scenario would obscure others.
+- **`REQUIRE` vs `CHECK`:** use `REQUIRE` for preconditions whose failure makes subsequent lines
+  unsafe or meaningless (`REQUIRE(optView)` before `optView->...`, `REQUIRE(!res)` before
+  `res.error()`, `REQUIRE(ids.size() == 3)` before indexing, or `REQUIRE_THROWS_AS` when
+  exception type matters), and `CHECK` for independent postcondition fields.
+- **Concrete postconditions and literal oracles:** read back mutations through public readers,
+  assert callback payloads/order/non-emission rather than `called == true`, and pin literal
+  expected outputs rather than recomputing expectations with production comparators:
+
+```cpp
+auto fixture = TrackStoreFixture{};
+auto const id = fixture.createTrack({.title = "Before", .year = 2024});
+
+fixture.updateTrack(id, {.title = "After", .year = 2025});
+
+auto const optView = fixture.findTrack(id);
+REQUIRE(optView);
+CHECK(optView->metadata().title() == "After");
+CHECK(optView->metadata().year() == 2025);
+```
+
+## Fixtures, helpers, and FakeIt
+
+Integrate bug reproducers beside related behavior cases rather than creating standalone
+`RegressionTest.cpp` files.
+Reuse narrow `*TestSupport.h` headers ([naming conventions](naming-convention.md)) in the owning
+layer (`test/TestFixtureSupport.h`, `test/runtime/`, `test/linux-gtk/`, `test/audio/`) before
+adding helpers, keep concrete fixture setup/I/O/event-driving implementations in paired `.cpp`
+files per [coding style](coding-style.md#formatting-and-source-layout), and use non-trivial
+fixture defaults (`rating = 5`, `"Before"` -> `"After"`) rather than all-zero/empty placeholders.
+Helpers must never silently rewrite domain identity: strict `addTrack()` preserves the caller's
+URI to expose duplicate-URI conflicts, whereas `addTrackWithUniqueFixtureUri()` explicitly opts
+into unique URI allocation.
+
+Restrict [FakeIt](https://github.com/eranpeer/FakeIt) mocks and hand-written fakes to
+architectural boundaries (audio backends/providers, external service interfaces, callback
+sources, clocks/executors, platform seams, and UI action resolvers). Use real value objects,
+builders, parsers, stores, and models everywhere else, and verify mock call counts only when the
+boundary call itself (`stop()`, provider creation, subscription cleanup) is the contract.
+
+Follow repository filesystem and subprocess-probe conventions:
+
+- Use `ao::test::TempDir` for temporary files and LMDB directories, opening libraries with
+  `flushCommits = false` / `rt::LibraryDurability::Unflushed` by default to avoid per-commit
+  fsync overhead on Windows and macOS (use `rt::LibraryDurability::Durable` only when testing
+  durability or disk allocation).
+- Use `ao::test::LmdbProbeScratch` when handing an LMDB path to a child death probe that may exit
+  with the environment open so Darwin POSIX semaphores are reclaimed before directory removal
+  ([macOS portability](macos-portability.md)), closing all other owners first.
+- Child probe entry points must call `ao::test::reportProbeChildStarted()` first (starting POSIX
+  scenario timeouts after macOS launch-policy holds) and `ao::test::suppressProbeChildCrashDump()`
+  before intentional aborts (preventing host `systemd-coredump` noise).
+- Close all live LMDB owners before calling `lmdb::test::readExistingIntegerKeyRecord`, open
+  files in `std::ios::binary` when comparing exact bytes on Windows, and restore altered file
+  permissions via RAII.
+
+### Testability seams
+
+Tests observe public behavior rather than bypassing encapsulation (`*TestAccess` classes are
+banned). When behavior is difficult to observe, prefer in order:
+
+1. Extract pure policy into a lower-layer model or free function testable directly.
+2. Add a genuine public observation point when the state belongs to the component/service contract.
+3. Inject collaborators, callbacks, clocks, or executors through production constructors.
+4. Build narrow `*TestSupport` helpers around public APIs.
+5. Revisit the component's design before proposing an exceptional seam.
+
+`script/ao/portal/guardrails.py` enforces this closed inventory of low-level seams; adding
+another requires updating this table, its owning `system/` contract, and a positive/negative
+guardrail test in the same change:
+
+| Seam                                                  | Permitted evidence                                                                                     | Enforced boundary                                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `library::detail::PhysicalStoreAccess`                | Malformed record bytes, isolated Store state, and capture/finish ordering on prevalidated Track data.  | Source-private header; forbidden across production roots outside `lib/library/PhysicalStoreAccess.h`.                           |
+| `WriteTransaction::Options::optInjectedCommitFailure` | Rollback and publication behavior on native commit failures that cannot be induced portably.           | Data-only field; forbidden in production roots outside `WriteTransaction`, invoking no callbacks under locks.                   |
+| `library::detail::OpenValidationMetrics`              | Exact named-DBI-open and row/manifest read counts proving linear open-validation scaling.              | Source-private counters; only `MusicLibrary` may record/reset, forbidden in other production roots.                             |
+| `lmdb::detail::ReadFaultInjection`                    | Admission, live-read, and writer-read fault handling without corrupting a mapped LMDB environment.     | Source-private, single-use, same-thread scope asserting consumption on teardown; forbidden outside `lib/lmdb/detail/`.          |
+| `lmdb::detail::DatabaseOpenAdmissionProbe`            | Deterministic observation that a second writer reached the contended DBI-open gate after native begin. | Source-private, same-thread observer that never alters gate behavior; forbidden outside `Transaction.cpp`.                      |
+| `gtk::layout::detail::TrackFieldGridOperationProbe`   | Admitted-to-terminal field-grid metadata workflow settlement before negative GTK assertions.           | Source-private GTK-executor observer; forbidden in production outside `TrackFieldGridComponent.cpp`, never scheduling/mutating. |
+
+## Deterministic async and Runtime tests
+
+Drive async and coroutine tests deterministically without `sleep_for`, `yield` loops, or
+wall-clock timing proofs:
+
+- **`InlineExecutor`:** strictly for synchronous, single-thread tests (`defer()` runs
+  inline/reentrantly and throws on foreign-thread submission). Never pass `InlineExecutor` as a
+  Runtime callback executor when workers, timers, or audio threads post back — use
+  `QueuedExecutor` and drain from the owner thread before calling `TaskFuture::get()`.
+- **`ManualExecutor` and `QueuedExecutor`:** accept cross-thread producer submissions while
+  confining `tryRunOne()`, `runUntilIdle()`, and `tryDrainUntil()` to the construction thread
+  (raising Windows timer resolution via `requestMillisecondTimerResolution()` for 1 ms
+  empty-queue rechecks).
+- **Production `LoopExecutor`:** drive in tests via centralized `tryRunLoopUntil()` rather than
+  local spin loops. Use `AppRuntimeTestSupport::makeStateOnlyRuntime()` or
+  `RuntimeLibraryTestSupport::makeStateOnlyLibraryChanges()` only when no async work starts.
+- **Cancellation factories:** `spawnCancellable()` (`TaskHandle`) and `spawnWithLifetime()`
+  (`LifetimeScope`) take task factories receiving `std::stop_token`; thread that token through
+  executor hops, timers, and workers, and assert that cancelled tasks neither complete, emit
+  spurious user errors, nor run queued callbacks after scope teardown:
+
+```cpp
+runtime.spawnWithLifetime(
+  scope,
+  [&runtime](std::stop_token stopToken) { return task(&runtime, stopToken); });
+REQUIRE(executor.tryWaitUntilQueued());
+
+scope.cancelAll();
+REQUIRE(executor.tryRunOne());
+
+CHECK_FALSE(completed.load());
+```
+
+- **Library-owning fixture teardown:** `LibraryCommandsFixture` and `WriteLaneFixture` (using a
+  two-worker pool) close write/publication admission while workers finish admitted commands, then
+  stop and join Runtime before destroying `MusicLibrary` and `LibraryChanges` (including during
+  assertion unwinding).
+- **Callbacks and subscriptions:** store returned subscription handles in named locals so they
+  stay connected, and **never invoke Catch2 `REQUIRE`, `CHECK`, or `FAIL` inside a callback
+  delivered through a fatal-owning boundary** (Catch2 assertion exceptions trigger `AO_FATAL`).
+  Record payloads into a local vector and assert after delivery returns:
+
+```cpp
+auto received = std::vector<NotificationFeedUpdate>{};
+auto sub = service.onFeedUpdated([&](auto const& update) { received.push_back(update); });
+
+service.post(NotificationSeverity::Warning, "Device unavailable", NotificationLifetime::history());
+
+REQUIRE(received.size() == 1);
+CHECK(received[0].mutationKind == NotificationFeedMutationKind::Posted);
+```
 
 ## Bazel support tests
 
-[Deciding what to test and check](test/scope.md#what-to-test-and-what-not)
-selects which Bazel support behavior deserves a Python test. Test it with the
-smallest representative fixtures that distinguish correct behavior from a
-plausible defect.
-
-Do not maintain a second dependency, source, or target inventory in expected
-values, or reconstruct the complete build graph.
-A source/target assertion needs an independently required ownership or consumer
-boundary; the current BUILD syntax or list order is not itself a contract.
-Literal expected values are appropriate for transformations and required consumer
-outputs. Compare exact generated text only when its spelling is an externally
-consumed format contract.
-
-Keep production selection and validation logic real; fake external I/O at its
-boundary. A subprocess fake must discriminate the executable, query, and module
-relevant to the tested contract rather than return a valid answer for any command.
-Use a small number of real integration probes to establish that Bazel consumes the
-generated interfaces. Actual build, compiler, linker, and runtime acceptance belongs
-to the affected native build/test gates, not Python assertions about dummy artifacts.
-This boundary does not exclude C++ business tests from `bazel test //:tests` or weaken
-required [completion validation](test/validation-and-review.md).
-
-## Naming and tags
-
-Name tests as behavior contracts: `"Component - behavior under condition"`.
-An ordinary case takes no tag; the only retained markers are `[concurrency]`
-for cross-thread contracts and `[.manual]` for real-hardware or deliberate
-manual execution.
-
-For naming examples, the two-marker contract, and anti-patterns, see
-`doc/development/test/naming-and-assertion.md`.
-
-## Assertion quality
-
-Every test should assert observable outcomes: return values, persisted state,
-emitted signals, callback payloads, or rendered view state. Mutation tests must
-assert postconditions through the public API.
-
-For assertion patterns and `REQUIRE` vs `CHECK` guidance, see
-`doc/development/test/naming-and-assertion.md`.
-
-## Fixtures and helpers
-
-Helpers should remove repetitive setup, not hide the behavior under test.
-Search existing `*TestSupport.h` files before creating new shared helpers.
-Prefer explicit expected values over duplicating production algorithms.
-For testability seam rules, see
-`doc/development/test/fixture-and-helper.md#testability-seams`.
-
-For helper file naming, use `doc/development/naming-convention.md`.
-
-For fixture patterns and FakeIt guidance, see
-`doc/development/test/fixture-and-helper.md`.
-
-## Runtime and asynchronous tests
-
-Use deterministic executors, barriers, and explicit callback progression instead
-of sleep/yield loops. Assert callback payloads and non-emission, not just
-`called == true`.
-
-For async test patterns and executor examples, see
-`doc/development/test/runtime-and-async.md`.
-
-## UIModel and GTK tests
-
-UI policy belongs in `uimodel` whenever possible. GTK tests verify adapter
-behavior: widget binding, event routing, lifecycle cleanup, and targeted geometry
-invariants.
-
-For GTK-specific rules including the "Three Questions" framework, geometry
-tests, lifecycle rules, and testability advice, see
-`doc/development/test/uimodel-and-gtk.md`.
-
-## Large test files
-
-Split by behavior domain, not by line count. Prefer separate `TEST_CASE`s for
-independent contracts; use `SECTION` for variants sharing one arrange.
-
-For split guidelines and the review checklist, see
-`doc/development/test/validation-and-review.md`.
-
-## Validation
-
-Use [validation and review](test/validation-and-review.md) for the change-specific
-completion route, native host coverage, result reuse, and lint boundaries.
-That document is the single completion authority; focused checks during
-implementation supplement any full gate it requires.
-
-For coverage-specific workflow, see `doc/development/test/coverage-workflow.md`.
+Keep Python tests in `test/script/` focused on representative fixtures and real
+selection/validation logic rather than mirroring `BUILD.bazel` target/source lists in expected
+literals.
+Fake external subprocess/filesystem I/O at the boundary with command-discriminating fakes,
+leaving actual C++ compilation, linking, and runtime verification to native Bazel build/test
+gates.

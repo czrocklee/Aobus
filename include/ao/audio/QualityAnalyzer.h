@@ -111,7 +111,7 @@ namespace ao::audio
    *
    * Pure evaluation of the selected Source-to-Sink path. Findings describe
    * alterations; channel confidence describes identity and mapping evidence.
-   * See doc/system/playback/quality-analysis.md for the derivation rules.
+   * See doc/system/playback/quality.md for the derivation rules.
    *
    * @param graph The complete system audio graph to analyze.
    * @return A QualityResult containing per-node assessments and the global verdict.

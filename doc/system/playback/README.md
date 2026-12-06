@@ -1,26 +1,28 @@
----
-id: architecture.playback
----
+# Playback
 
-# Playback architecture
+Interactive playback spans application runtime, Core audio, UIModel, and frontends.
+`AppRuntimeOwner` composes the interactive playback graph over `CoreRuntime`; a standalone
+`CoreRuntime` used by the batch CLI creates no playback stack. Application runtime owns
+listening semantics and sequence state, while Core audio owns decoding, buffering, routing,
+and native output execution.
 
-## Find the contract for your change
+- [Application commits](application-commit.md) — `PlaybackService` command serialization,
+  supersession, coherent snapshots, Primary Play, and seek correlation.
+- [Succession cursor](cursor.md) — `PlaybackSuccession` and `PlaybackCursorSession` launch
+  capture, repeat/shuffle, gap anchors, `PreparedNextToken` correlation, and recovery
+  walking.
+- [Audio execution](audio-execution.md) — `Engine` control serialization, lock-free
+  rendering, `StreamingSource` buffering, `Player` marshalling, and platform backend
+  contracts.
+- [Decoding and PCM](decoding-and-pcm.md) — `DecoderSession` inspection and open, segment
+  playback, `SampleEncoding` representation, per-codec channel identity, and decoder errors.
+- [Quality and Soul](quality.md) — route graph composition, pure `analyzeAudioQuality`
+  traversal, UIModel headline/channel-note precedence, and `AobusSoulViewModel` state.
+- [Session persistence](session-persistence.md) — composite capture, candidate validation,
+  deferred restore, checkpoint triggers, and library-switch retirement
+  ([format reference](../../reference/playback/session-state.md)).
 
-- [Command admission, coherent snapshots, and observer reentrancy](application-commit.md)
-- [Next/previous, repeat, shuffle, prepared next, and recovery](cursor.md)
-- [Audio execution, generation fences, backend lifetime, and shutdown](audio-execution.md)
-- [Decoder sessions](decoder-session.md) and [decoder errors](decoder-error.md)
-- [PCM representation and lossless output](pcm-format.md)
-- [Session restore and checkpoint behavior](session-persistence.md) and the [serialized state format](../../reference/playback/session-state.md)
-- [Quality ownership](quality.md), [analysis behavior](quality-analysis.md), and [quality values](quality-values.md)
-
-## Scope
-
-This page explains how interactive playback is divided across application runtime, Core audio, UIModel, and frontends. It identifies the state authorities, dependency direction, execution domains, and lifetime order. The linked topic contracts own detailed command, cursor, decoder, PCM, quality, and persistence behavior.
-
-Interactive playback is composed by `AppRuntimeOwner`, which owns a `CoreRuntime` beneath the playback graph. A `CoreRuntime` used by the batch CLI does not by itself create the interactive playback stack.
-
-## Ownership model
+## Ownership graph and state authorities
 
 ```text
 frontend widgets and platform adapters
@@ -48,168 +50,166 @@ AppRuntimeOwner owns the graph:
 
 Player / Engine
   +-- BackendProvider -> Backend -> native output
-  `-- decoder session -> StreamingSource -> PCM ring -> render callback
+  `-- DecoderSession -> StreamingSource -> PcmFrameRing -> RenderTarget
 ```
 
-The graph crosses the layers in the [system architecture](../overview.md):
+| Responsibility                                     | Layer               | Owning boundary                                                                                 |
+| -------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------- |
+| Coherent snapshots, succession, transport, restore | Application runtime | [`app/include/ao/rt/`](../../../app/include/ao/rt/) and [`app/runtime/`](../../../app/runtime/) |
+| Command availability, formatting, and Soul state   | UIModel             | [`app/include/ao/uimodel/playback/`](../../../app/include/ao/uimodel/playback/)                 |
+| Public Player, Engine, decoder, PCM, and backends  | Core libraries      | [`include/ao/audio/`](../../../include/ao/audio/)                                               |
+| Concrete decoding, buffering, routing, and output  | Core libraries      | [`lib/audio/`](../../../lib/audio/)                                                             |
+| Native widgets, system media, and host lifecycle   | Frontends           | [GTK, TUI, WinUI, and AppKit frontends](../frontend/README.md)                                  |
 
-| Area                                                     | Layer               | Boundary                                                                                                              |
-| -------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Succession, transport, and persistence                   | Application runtime | [`app/include/ao/rt/`](../../../app/include/ao/rt/) with private owners under [`app/runtime/`](../../../app/runtime/) |
-| Commands and display adaptation                          | UIModel             | [`app/include/ao/uimodel/playback/`](../../../app/include/ao/uimodel/playback/)                                       |
-| Player, Engine, decoder, PCM, and backend interfaces     | Core libraries      | [`include/ao/audio/`](../../../include/ao/audio/)                                                                     |
-| Concrete decoding, buffering, routing, and native output | Core libraries      | [`lib/audio/`](../../../lib/audio/)                                                                                   |
-| Widgets and platform lifecycle                           | Frontends           | [GTK, TUI, WinUI, and AppKit application trees](../frontend/README.md)                                                |
-
-Playback is not one state machine shared by all layers. Application runtime owns listening semantics; Core audio owns execution. The boundary between them carries explicit starts, prepared transitions, output commands, opaque audio identities, and observations.
-
-## State authorities
-
-### PlaybackService
-
-`PlaybackService` is the only public application playback object exposed by `AppRuntime`. It provides a coherent snapshot plus narrow command and event roles. It serializes observer-issued commands, coordinates the two internal owners, and publishes at most one coherent snapshot after a logical mutation settles.
-
-Consumers cannot obtain `PlaybackTransport` or `PlaybackSuccession` from `AppRuntime`. Public starts enter through a view-based command so a transport subject cannot be created without matching succession context. The exact admission, supersession, borrowing, and publication rules are in [playback application commits](application-commit.md).
-
-### PlaybackSuccession
-
-`PlaybackSuccession` owns where playback came from and where it may move next. A `PlaybackCursorSession` pins the source lease and owns a detached live projection, cursor anchor, shuffle history, and prepared-next correlation for one playback conversation. The originating view is launch input, not a lifetime dependency, and the frontend never supplies a materialized queue.
-
-Membership edits govern future succession but do not interrupt audio that is already current. Repeat, shuffle, gap anchors, source invalidation, prepared-next races, and recovery walking are defined by the [cursor specification](cursor.md).
-
-### PlaybackTransport
-
-`PlaybackTransport` owns the current application subject and translates runtime requests into Player operations. It retains launch-time metadata and runtime occurrence identity, adapts pause/resume/stop/seek and output commands, and publishes executor-affine transport observations.
-
-It does not decide membership, ordering, repeat, shuffle, or source recovery. Core audio receives a filesystem playback input and opaque item identity, not `TrackId`, `ListId`, view, or persistence semantics.
-
-### PlaybackSessionPersistence
-
-`PlaybackSessionPersistence` coordinates the composite restorable state across succession and transport. It validates stored input, prepares candidates before installation, observes coherent state, and schedules natural-boundary or debounced saves. It is not a third live-state authority.
-
-The payload contains application listening intent, not projection rows, prepared handles, output devices, decoder state, audio generations, or thread state. See [session persistence](session-persistence.md) and the [version 1 format](../../reference/playback/session-state.md).
-
-### Player and Engine
-
-`ao::audio::Player` owns providers and one Engine. It selects output, merges Engine and provider route evidence, analyzes delivery quality, and marshals lower observations onto the runtime callback executor. Its application-facing state is executor-affine.
-
-`ao::audio::Engine` owns the synchronized audio timeline, current and lookahead sources, backend attachment, playback and route generations, render correlation, and the event worker. It treats item ids as opaque and has no library, view, succession, notification, or persistence policy.
-
-`StreamingSource` owns one decoder session, its decode worker, the PCM ring, seek cancellation, and source-error handoff. Backends own native output resources and call only the narrow realtime render surface. Detailed synchronization, render-quiescence, generation, and provider-lifetime guarantees belong to [audio execution](audio-execution.md).
-
-### UIModel and frontends
-
-UIModel turns runtime snapshots and commands into reusable availability and presentation state. It owns shared output selection presentation, quality formatting, and Soul aura/motion policy, but it does not construct or control Player, Engine, decoders, backends, sources, or persistence.
-
-Frontend composition obtains the platform provider set from Core audio and transfers ownership into the graph owned by `AppRuntimeOwner`. Linux prefers PipeWire then ALSA; Windows supplies WASAPI; macOS supplies Core Audio. Frontends issue runtime/UIModel commands and adapt presentation to their toolkit; they do not calculate succession or quality severity.
+- **`PlaybackService`** is the sole public playback boundary exposed by `AppRuntime`.
+  Consumers cannot borrow `PlaybackTransport` or `PlaybackSuccession` directly, and public
+  starts enter through view-based commands so transport subjects always carry matching
+  succession context. `PlaybackService` serializes observer-issued commands, coordinates
+  both internal owners, and publishes at most one coherent `PlaybackSnapshot` per logical
+  mutation.
+- **`PlaybackSuccession`** owns sequence provenance and next/previous resolution. Each
+  active `PlaybackCursorSession` pins a `TrackSourceLease` and owns a detached live
+  `TrackListProjection`, cursor anchor, shuffle history, and prepared-next registry.
+  Originating views are launch input only, frontends never supply materialized queues, and
+  live library edits govern future transitions without interrupting current audio.
+- **`PlaybackTransport`** owns the current application subject, launch-time metadata, and
+  runtime `PlaybackOccurrenceId`. It translates pause, resume, stop, seek, volume, and
+  output commands into `Player` calls while passing Core audio only a filesystem
+  `PlaybackInput` and opaque `Engine::PlaybackItemId`.
+- **`PlaybackSessionPersistence`** coordinates composite restorable listening intent across
+  succession and transport without becoming a third live-state authority. It excludes
+  materialized projection rows, prepared tokens, output routes, decoder state, and audio
+  generations.
+- **`Player`, `Engine`, `StreamingSource`, and `BackendProvider`** execute audio delivery.
+  `Player` owns `BackendProvider` facades and one `Engine`, selects output routes, merges
+  Core and provider `flow::Graph` snapshots, runs `analyzeAudioQuality`, and marshals lower
+  callbacks onto the runtime callback executor. `Engine` owns the synchronized timeline,
+  current and lookahead nodes, backend attachment, playback and route generations, and the
+  single event worker. `StreamingSource` owns one `DecoderSession`, its decode worker, and a
+  bounded `PcmFrameRing`. `Backend` owns native output resources and drives `RenderTarget`.
+- **UIModel and frontends** adapt runtime snapshots and commands into reusable presentation
+  and platform controls. Composition roots obtain platform providers from
+  `createPlatformBackendProviders()` (PipeWire then ALSA on Linux, WASAPI on Windows, Core
+  Audio on macOS) and register them through `AppRuntime::addAudioProvider`. Neither UIModel
+  nor frontends calculate succession or quality severity.
 
 ## Cross-boundary protocols
 
-### Primary Play
-
-UIModel gives a track held by the transport priority over a new start for both local and system-media Play. See the [shared Play target policy](application-commit.md#primary-play) for selection, delayed delivery, and the distinction from explicit row activation.
-
-### Position and keyboard seeking
-
-On a focused desktop slider, unmodified Left and Right arrows seek in five-second steps regardless of track length. GTK and WinUI accumulate nearby presses from the displayed target and hold it until that seek settles, even if it is rejected. A clock tick or an unrelated position change cannot confirm the seek. AppKit applies each step to the live position when the command executes. The TUI step defaults to five seconds and is configurable. Pointer seeks are not rounded to keyboard steps.
-
-A drag belongs to the playback occurrence on which it began. If playback installs another occurrence (even of the same track) or the track stops being seekable, the slider and clock follow the live position and duration. The control still handles the old gesture until release, but sends no more previews or seeks from it. Seeking the replacement requires a new press.
-
-If a drag's final seek is rejected, the slider and clock return to live elapsed time unless a newer preview owns the display. They respond to the [preview-ended event](application-commit.md#observation), not a position change.
-
-For a track of unknown duration, show elapsed time and `--:--` for the total and disable seeking. For a track of known duration, show the total even at position zero or after its occurrence ends; without a current occurrence the slider is read-only. With no track to display, use the frontend's idle clock.
-
 ### Explicit start
 
-A view start captures a launch description and constructs a candidate cursor session before changing active state. Player performs decoder inspection and optional optimistic decoder preparation on runtime workers. Acceptance returns to the callback executor and revalidates the source, request, playback generation, and output route identity and revision before Engine commits.
-
-The old application and audio state remains authoritative while preparation is pending. Commit is the destructive boundary: it retires the old render target, opens the backend, validates the returned PCM mode, and either reuses the exact matching prepared source or creates the final decoder in that mode. The [application commit](application-commit.md), [audio execution](audio-execution.md), and [decoder session](decoder-session.md) specifications own failure and cancellation outcomes.
+A view start synchronously captures a `PlaybackLaunchSpec` and constructs a candidate
+`PlaybackCursorSession` before mutating active state. `Player` runs decoder inspection and
+optional prewarm preparation on async workers while the previous session, transport subject,
+snapshot, and audio generation remain authoritative. Completion hops back to the callback
+executor and revalidates the candidate, live source, `PlaybackInput`, playback generation,
+and output route identity and revision before `Engine::commitPlayback` retires the old
+render target, opens the `Backend`, validates `OpenedPcmMode`, and activates either the
+matching prewarmed source or a freshly opened decoder
+([application commits](application-commit.md), [audio execution](audio-execution.md),
+[decoding and PCM](decoding-and-pcm.md)).
 
 ### Prepared transition
 
-Prepared next crosses separate identity domains:
+Gapless lookahead and drain fallback correlate separate identity domains without inferring
+one from another:
 
 ```text
-TrackId and maintained projection anchor
+TrackId + maintained ProjectionAnchor
   -> application PreparedNextToken
-  -> opaque Engine item id and playback generation
-  -> accepted natural-advance observation
-  -> token correlation back in succession
+  -> opaque Engine::PlaybackItemId + playback generation
+  -> accepted TrackAdvanced observation
+  -> PreparedNextToken correlation in PlaybackSuccession
 ```
 
-No layer infers one identity from another. Succession remains the successor authority; Engine decides whether compatible prepared audio can splice or must drain. Prepared audio is best effort and does not prove current list membership or future decoder success.
+`PlaybackSuccession` decides which successor `TrackId` may be prepared; `Engine` decides
+whether the open `Backend` can splice into the successor's canonical PCM mode or must drain
+and reopen ([cursor](cursor.md), [audio execution](audio-execution.md)).
 
 ### Observation
 
 ```text
-backend / decoder / render signal
-  -> Engine event worker and generation checks
+Backend / DecoderSession / RenderTarget signal
+  -> Engine event worker + generation checks
   -> Player callback gate
   -> runtime callback executor
-  -> PlaybackTransport and PlaybackSuccession
-  -> PlaybackService coherent snapshot
-  -> UIModel and frontend observers
+  -> PlaybackTransport + PlaybackSuccession
+  -> PlaybackService coherent PlaybackSnapshot
+  -> UIModel + frontend observers
 ```
 
-Lower callbacks are observational until their generation is accepted and the callback-executor task runs. Realtime render never calls runtime, UI, storage, notification, or list policy.
+Lower callbacks remain observational until their generation passes `Engine` and `Player`
+fences on the callback executor. Realtime render callbacks never invoke runtime, UIModel,
+frontend, storage, notification, or list-policy code. Primary Play target selection and
+occurrence-guarded seek correlation are defined in
+[application commits](application-commit.md#primary-play).
 
 ### Persistence
 
-Persistence captures matching succession and transport state from a coherent application boundary. Restore validates and prepares a source/cursor candidate, installs deferred transport without lower publication, installs succession, and then publishes one combined state. A mismatch is an invariant failure rather than a payload assembled from different playback generations.
+`PlaybackSessionPersistence` captures matching succession and transport state from a single
+callback-executor boundary; a subject mismatch fails save rather than combining different
+playback generations. Restore validates schema and library identity, prepares a detached
+cursor candidate, applies volume and mute, installs deferred idle transport and succession
+without intermediate publication, and emits one combined `PlaybackSnapshot`
+([session persistence](session-persistence.md)).
 
-## Execution and thread boundaries
+## Execution domains and safety invariants
 
-| Domain                         | Owns                                                                          | Boundary rule                                                                                                                                   |
+| Domain                         | Owned state and work                                                          | Concurrency rule                                                                                                                                |
 | ------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime callback executor      | PlaybackService, succession, transport, persistence, Player application state | Runtime-visible mutations, public observations, and Player public state are executor-affine.                                                    |
-| Async runtime workers/timers   | Decoder inspection/preparation, lookahead preparation, persistence delays     | Workers hold isolated values; accepted results return through cancellation-checked executor hops. Decoder calls are not forcibly interruptible. |
-| Engine control synchronization | Timeline, backend attachment, route and playback generations                  | Public control calls run on their callers and are serialized internally; this is not a dedicated control thread.                                |
-| Engine event worker            | Backend/source events and realtime transition signals                         | Applies accepted events and originates Engine callbacks off producer stacks.                                                                    |
-| StreamingSource decode worker  | PCM production for one source                                                 | One producer writes a bounded ring; seek stops and joins it before reset.                                                                       |
-| Backend render/device domains  | Native output and PCM consumption                                             | Realtime work is bounded and does not take application or Engine control locks.                                                                 |
+| Runtime callback executor      | `PlaybackService`, succession, transport, persistence, `Player` public state  | Every runtime-visible mutation, public read, subscription, and `Player` public method is executor-affine.                                       |
+| Async runtime workers / timers | Decoder inspection/prewarm, lookahead preparation, restart/persistence delays | Workers operate on isolated move-only values and return via stop-token-checked executor hops; foreign decoder calls are not forcibly preempted. |
+| `Engine` control serialization | Timeline, `Backend` attachment, playback/route generations, `status()`        | Public control calls run on caller threads under internal serialization rather than a dedicated control thread.                                 |
+| `Engine` event worker          | Backend/source events and realtime transition signals                         | Single worker applies accepted events and originates all `Engine` outward callbacks off producer stacks.                                        |
+| `StreamingSource` decode       | Per-source `DecoderSession` reads and `PcmFrameRing` writes                   | At most one producer writes a source's ring; seek stops and joins the worker before resetting the ring.                                         |
+| Backend render / device domain | Native audio I/O and realtime `RenderTarget` consumption                      | Steady-state rendering is lock-free and allocation-free and must never acquire `Engine` control or application locks.                           |
 
-Player intentionally bridges the callback executor and thread-tolerant Engine. Engine bridges synchronous control with event, decode, and render domains. Cancellation evidence is local to its owner: service command generations, Player task handles, Engine playback/route generations, prepared-next tokens, and persistence task generations are not interchangeable.
+Cancellation tokens stay local to their owner: `PlaybackService` command generations,
+`Player` task handles, `Engine` playback and route generations, `PreparedNextToken`
+commitments, and persistence task handles are never interchangeable.
 
-## Dependency and safety constraints
+- Dependencies flow strictly from frontends and UIModel into runtime, and from runtime into
+  Core audio and library services.
+- `PlaybackTransport` exclusively owns `Player`; `Player` exclusively owns `BackendProvider`
+  facades and `Engine`.
+- `BackendProvider` subscriptions, callbacks, discovery monitors, and returned `Backend`
+  instances retain only narrow shared control/registry state so they remain safe after
+  provider-facade destruction.
+- `Backend::stop()` establishes render quiescence without revoking the target;
+  `Backend::close()` revokes the `RenderTarget` and fences all target callbacks.
+- Producer, render consumer, and queue-occupancy observers must be quiescent before
+  `PcmFrameRing` reset.
 
-- Frontends and UIModel depend toward runtime; runtime depends toward Core audio and library facilities; these dependencies do not reverse.
-- PlaybackSuccession may use views, source leases, projections, library reads, notifications, timers, and the private transport collaboration surface.
-- PlaybackTransport exclusively owns Player; Player exclusively owns provider facades and Engine.
-- Provider subscriptions, callbacks, workers, and returned backends retain only narrow shared state needed to outlive a provider facade safely.
-- Engine and dedicated audio threads never access runtime sequence state, UIModel, frontends, storage, or library identities.
-- Backend `stop()` is the render-quiescence boundary; `close()` revokes the render target.
-- One StreamingSource producer exists at a time. Render and buffered-duration observation are quiescent before its ring is reset.
-- Persisted playback state contains application semantics only; regenerated projections, prepared state, output route, and execution generations are excluded.
+## Ordered shutdown
 
-## Shutdown order
+`AppRuntimeOwner::shutdown()` removes callback producers before destroying the state they
+address:
 
-Shutdown removes callback producers before the state they can address:
+1. `PlaybackSessionPersistence` cancels scheduled debounce work, disconnects subscriptions,
+   and writes a final checkpoint only when leaving `Observing`.
+2. `PlaybackService` closes command admission, drops queued commands and callbacks,
+   disconnects lower observations, and revokes deferred tasks.
+3. `PlaybackBootstrap` shuts down `PlaybackTransport` and `Player` while
+   `PlaybackSuccession` and runtime collaborators remain alive.
+4. `Player` closes its shared callback gate, cancels pending preparation tasks, releases
+   provider subscriptions, completes `BackendProvider::shutdown()` quiescence, and calls
+   `Engine::shutdown()`.
+5. `Engine` stops and joins its event worker, calls `Backend::stop()` and `Backend::close()`
+   to quiesce render, and releases timeline nodes (stopping and joining `StreamingSource`
+   decode workers).
+6. Runtime playback owners are destroyed before `CoreRuntime` stops the shared worker pool
+   and releases the callback executor, library, and notification services.
 
-1. Session persistence cancels scheduled work, releases subscriptions, and performs a final checkpoint only when its lifecycle admits one.
-2. `PlaybackService` closes command admission, drops pending work, disconnects lower observations, and revokes deferred callbacks.
-3. Playback bootstrap asks transport and Player to quiesce lower activity while runtime collaborators still exist.
-4. Player closes its callback gate, cancels preparation tasks, releases provider observations, completes provider shutdown, and shuts down Engine.
-5. Engine stops its event worker, quiesces render, closes the backend, and releases sources; source destruction stops decode workers.
-6. Runtime playback objects are destroyed before `CoreRuntime` stops the shared worker pool and releases its executor, library, and notification services.
+An uninterruptible decoder or filesystem read already running on a worker may extend final
+worker-pool join in step 6, but task cancellation prevents its result from reaching `Player`
+or runtime state.
 
-A decoder or filesystem call already executing on a worker may extend final worker-pool shutdown, but cancellation prevents its late value from committing. Provider callback self-destruction and shared shutdown completion have the stronger provider-specific rules in [audio execution](audio-execution.md).
+## Related documents
 
-## Primary implementation boundaries
-
-- [`PlaybackService`](../../../app/include/ao/rt/playback/PlaybackService.h), [`PlaybackSuccession`](../../../app/runtime/playback/PlaybackSuccession.h), and [`PlaybackTransport`](../../../app/runtime/playback/PlaybackTransport.h)
-- [`PlaybackSessionPersistence`](../../../app/runtime/PlaybackSessionPersistence.h)
-- [`Player`](../../../include/ao/audio/Player.h), [`Engine`](../../../include/ao/audio/Engine.h), [`DecoderSession`](../../../include/ao/audio/DecoderSession.h), and [`BackendProvider`](../../../include/ao/audio/BackendProvider.h)
-- [`PlaybackActions`](../../../app/include/ao/uimodel/playback/command/PlaybackActions.h), [`OutputDeviceViewModel`](../../../app/include/ao/uimodel/playback/output/OutputDeviceViewModel.h), and [`AudioQualityFormatter`](../../../app/include/ao/uimodel/playback/quality/AudioQualityFormatter.h)
-
-Focused tests live beside these owners under `test/runtime/`, `test/audio/`, and `test/uimodel/playback/`. The linked topic pages identify the tests for each exact contract.
-
-## Related architecture
-
-- [System architecture](../overview.md)
-- [Runtime execution architecture](../execution/README.md)
-- [Failure and reporting architecture](../failure/README.md)
-- [Encoded media architecture](../media/README.md)
-- [Library architecture](../library/structure.md)
-- [Persistence and managed-state architecture](../persistence/README.md)
-- [Presentation architecture](../presentation/README.md)
-- [Interactive session lifecycle architecture](../session-lifecycle.md)
+- [System overview](../overview.md)
+- [Runtime execution](../execution.md)
+- [Failure and reporting](../failure-and-reporting.md)
+- [Media reading](../media-reading.md)
+- [Library structure](../library/structure.md)
+- [Persistence](../persistence/README.md)
+- [Presentation](../presentation/README.md)
+- [Interactive session lifecycle](../session-lifecycle.md)

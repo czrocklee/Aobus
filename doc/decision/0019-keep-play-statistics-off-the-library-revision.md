@@ -1,46 +1,44 @@
----
-id: decision.0019.keep-play-statistics-off-the-library-revision
-status: accepted
----
-
 # Decision 0019: keep play statistics off the library revision
+
+Recording playback history — plays, skips, and last-played timestamps — must never increment the library revision or occupy the live-runtime write lane.
 
 ## Context
 
-The October 2026 review of library format version 10 found that Aobus records no play history.
-There is no statistics store, the playback events carry no played event, and the AppKit media-remote adapter disables its rating command.
-Deferring the feature loses only plays made before it ships, and losing that pre-release history is acceptable.
-Under [closed admission](0008-close-library-admission-and-trust-live-storage.md), a later statistics store is a format version change, but adding an empty named database is cheap once a migration framework exists.
-The store itself can therefore wait.
-
-How plays interact with the library revision would be expensive to change after release, because consumers would come to rely on it.
-Every library write that commits advances the revision, as the [library database reference](../reference/library/storage/database.md#metadata-records) defines it.
-A Track [authoring binding](../system/presentation/metadata-editing.md#terminology) names one committed revision, and a later effective commit makes an open editor's submission `Stale`.
-The live-runtime write lane admits [one interactive command and one background mutation](0015-sequence-live-runtime-library-writes.md) and answers further work with `Busy` or `ResourceBusy`.
-A play recorded as an ordinary library write at every Track change would keep invalidating edits and occupying the lane while music plays.
+Aobus shipped its version-1 library schema without a play-history store because
+adding a named database later is a routine schema upgrade, whereas coupling play
+counts to the library revision would lock in a contract expensive to reverse
+once projections and editors depend on it.
+Track authoring bindings validate against the committed library revision so
+concurrent semantic edits fail as `Stale`, and the live `LibraryWriteLane`
+([Decision 0015](0015-sequence-live-runtime-library-writes.md)) admits at most
+one interactive command and one background mutation at a time before returning
+`Busy` or `ResourceBusy`.
 
 ## Decision
 
-Recording a play, a skip, or a last-played time never advances the library revision and never occupies the live-runtime write lane.
-When play statistics are added, they are stored apart from the revisioned records, written without a revision, and not published as a library mutation.
-
-A rating is an explicit user edit rather than playback history, so this decision does not govern it.
+Play counts, skip counts, and last-played timestamps must never advance the
+library revision, traverse `LibraryWriteLane`, or publish through library
+revision change sets.
+When play statistics are introduced, they will live in non-revisioned storage
+with dedicated write and notification paths.
+Explicit user ratings remain curated metadata edits outside this rule.
 
 ## Alternatives considered
 
-### Record plays as ordinary library writes
-
-Rejected.
-Whether a play rewrote the Track's record or wrote a separate row, each one would advance the revision.
-Every Track change would then stale open editors and contend with the user's edits for the write lane.
-
-### Batch plays into periodic revisioned writes
-
-Rejected.
-Fewer revisions do not help an editor, whose submission would still turn `Stale` at a moment unrelated to anything the user did.
+- **Record each play as an ordinary revisioned library write:** advances the revision on every track transition, turning open metadata editors `Stale` and contending with interactive edits on `LibraryWriteLane`.
+- **Batch plays into periodic revisioned writes:** lowers write frequency, but still invalidates open editors unpredictably without any user-authored change.
 
 ## Consequences
 
-- A statistics store needs its own durability and notification rules; a consumer that shows play counts cannot rely on revision publication to refresh.
-- The store waits for the migration framework, because it adds a named database to an exactly admitted catalog.
-- Plays made before the feature ships are not recorded.
+- Future play-statistics views will require their own durability and refresh notifications rather than relying on library revision publication.
+- Introducing a statistics database requires a library format upgrade under [Decision 0020](0020-versioning-and-upgrade-policy.md) because [closed admission](0008-close-library-admission-and-trust-live-storage.md) verifies the exact named-database catalog.
+- Listening history prior to shipping that store is not recorded.
+
+## Related documents
+
+- [Library database](../reference/library/storage/database.md)
+- [Library mutation and publication](../system/library/mutation-and-publication.md)
+- [Authoring](../system/presentation/authoring.md)
+- [Decision 0008: close library admission and trust live storage](0008-close-library-admission-and-trust-live-storage.md)
+- [Decision 0015: sequence live-runtime library writes](0015-sequence-live-runtime-library-writes.md)
+- [Decision 0020: version persisted data for explicit upgrade](0020-versioning-and-upgrade-policy.md)

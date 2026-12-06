@@ -1,110 +1,47 @@
----
-id: development.test.scope
----
-
 # Deciding what to test and check
 
-This page decides whether a test, a runtime check, or a gate or CI step should
-exist, and when one should be removed. The [testing policy](../test.md)
-explains how to write a test once it is warranted. The criteria apply equally
-to C++ product code and repository tooling.
+This page governs whether a test, production runtime check, or CI/gate step belongs in Aobus, and when to delete one.
+Once a test is warranted, follow [testing](../test.md) to write it.
 
 ## The admission rule
 
-A test or check must meet all four conditions:
+Every test, runtime check, or gate step must satisfy all four conditions:
 
-1. **It names a concrete failure**: a realistic change in this repository, or a
-   defect that already happened.
-2. **Nothing cheaper catches it**: the type system, a failing build, a
-   lower-layer test, a tool's exit status, an existing gate, or the feature's
-   first ordinary use. Ask: if this broke, would something already fail? If it
-   would, the real run covers it. If it would not, as with a false green, where
-   the gates pass while something went unchecked, or a wrong artifact that
-   nobody notices, the test is warranted.
-3. **It discriminates** against an oracle independent of the code under test.
-   Restated configuration, such as the flags an action carries because Starlark
-   declares them, or a reimplemented algorithm is not an oracle.
-4. **Its cost is proportional**, counting code, runtime, fixtures that mirror
-   external formats, and false failures on upgrades.
+1. **Concrete failure:** it targets a realistic regression in this repository or a defect that already occurred.
+2. **Nothing cheaper catches it:** ask whether the type system, a failing build, a lower-layer test, a tool's exit code, an existing gate, or ordinary execution would already fail if the behavior broke. Add the check only when failure would otherwise produce a false green or silent corruption.
+3. **Independent oracle:** it checks against an oracle independent of the implementation under test — never a restated Starlark flag list or a copy of the production algorithm.
+4. **Proportional cost:** its code size, execution time, fixture maintenance, and upgrade fragility are justified by the risk it prevents.
 
-The rule applies to gate and CI steps as well: a real build of a configuration
-supersedes an analysis-only check of it.
+A real build and execution of a configuration always supersedes an analysis-only check of the same graph.
 
 ## Trust boundary
 
-Pinned tools and dependencies are trusted: Bazel and its rule sets, Nix and its
-store, compilers and linkers, admitted host SDKs, and the Python standard
-library. So is data that project code produced earlier in the same run. User
-input, files a user edits, persisted library data, network responses, and
-processes with a loosely specified output are untrusted.
+Pinned tools and dependencies (Bazel and its rule sets, Nix store tools, compilers/linkers, governed SDKs, and the Python standard library) plus in-run outputs already produced by project code are **trusted**.
+User input, user-editable files, persisted databases/YAML, network responses, and loosely specified external processes are **untrusted**.
 
-Tests and checks stay on the project's side of this boundary. They cover what
-the project passes to a trusted tool and how it uses the tool's documented
-output, never whether the tool honors its own contract. Only two cases cross
-the boundary:
+Keep tests and checks on the project's side of this boundary — verifying what Aobus passes to a trusted tool and how Aobus consumes its documented output, never re-testing whether the tool honors its own specification. Cross the boundary in only two cases, retiring the test as soon as the workaround or patch is removed:
 
-- **An observed defect** in the pinned version: test the project's workaround,
-  name the upstream defect, and remove the test with the workaround.
-- **A local patch**, such as the
-  [rules_cc coverage patch](../../../bazel/rules_cc_coverage_private_headers.patch):
-  test the patched behavior, and retire the test with the patch.
+- **Observed upstream defect** in the pinned version: test Aobus's workaround and cite the upstream issue.
+- **Local repository patch** (such as [`bazel/rules_cc_coverage_private_headers.patch`](../../../bazel/rules_cc_coverage_private_headers.patch)): test the patched contract.
 
-A tool or dependency upgrade is accepted by running the native gates on the new
-pin, not by a standing suite that re-tests the tool.
+Tool and dependency upgrades are validated by running the native gates on the new pin, not by maintaining standing tool-conformance suites.
 
-## What to test, and what not
+### What to cover and what to omit
 
-Test behavior the project owns and a caller observes, persisted and exchanged
-formats, failure, cancellation and teardown paths,
-[concurrency contracts](concurrency-and-sanitizer.md), parsers of untrusted
-input, and real defects as [regression tests](validation-and-review.md#regression-tests).
-In tooling, the tests worth keeping guard against a false green or a silently
-wrong artifact:
+Cover caller-observable project contracts, persisted/interchanged formats, failure/cancellation/teardown paths, [concurrency races](concurrency-and-sanitizer.md), untrusted-input parsers, real bug regressions, and tooling boundaries where a mistake yields a false green or wrong artifact (target/file/CI selection, CLI-to-tool flag translation, environment isolation and cache invalidation, consumed generated manifests, and nonzero exit propagation).
 
-- selection of targets, tests, files and CI routes, where a mistake leaves
-  something unchecked;
-- translation of command-line intent into tool invocations;
-- environment isolation and the invalidation of stale results;
-- generated interfaces that another consumer reads;
-- propagation of failure exit codes, and cleanup after a failure.
-
-Do not test:
-
-- inputs that no producer emits, unless they cross the trust boundary;
-- platform or mode matrices whose cells expect the same outcome;
-- diagnostic wording and receipt fields that no program reads;
-- test harnesses and probes, whose own defects already make their gate fail.
+Omit impossible internal inputs that never cross a trust boundary, redundant mode/platform cross-products expecting identical outcomes, unconsumed diagnostic wording or receipt fields, and meta-tests of test harnesses whose own failure already breaks the gate.
 
 ## Runtime checks
 
-A runtime check is a test that runs in production. Validate untrusted input
-where it enters and fail there with a clear diagnostic. Do not re-check trusted
-data, such as the run's own output or a tool's output after a successful exit,
-and in particular:
+Validate untrusted input once at its entry boundary and fail there using the appropriate channel in [error handling](../coding-style.md#error-handling) (or an ordinary Python exception in repository scripts); reserve fail-closed termination for security and data-integrity invariants. Never re-validate trusted internal outputs:
 
-- do not hash or snapshot inputs to detect edits during a repeatable run;
-- do not keep a standing reconciliation of two pipelines: fix the discrepancy
-  it finds and keep at most a cheap regression check;
-- do not depend on a tool's diagnostic wording or undocumented formats;
-- do not record provenance, checksums or "not proven" notes that nothing reads.
+- Do not hash or snapshot inputs mid-run to guard against concurrent edits during a repeatable command.
+- Do not keep standing dual-pipeline reconcilers; fix the bug and retain at most a focused unit regression.
+- Do not parse undocumented tool wording or emit unread checksums and provenance fields.
 
-Fail-closed handling belongs to security and data-integrity boundaries. In
-tooling, an unexpected shape may surface as an ordinary exception. C++ code
-chooses its channel from the [error-handling rules](../coding-style.md#error-handling).
-
-## Cheapest effective form
-
-Prefer, in order: making the failure impossible through types, construction or
-one source of truth; a compile-time assertion under the real toolchain, as the
-[sanitizer profile canary](../../../test/helper/SanitizerProfile.cpp) does for
-compiler facts; the failing build or test of a real target; a small test of
-owned logic; and a runtime check at a trust boundary. Re-deriving behavior from
-query or action-graph output is the last resort, kept in one place.
+Prefer the cheapest effective safeguard in order: making illegal states unrepresentable via types/construction/single source of truth -> compile-time assertions (such as [`SanitizerProfile.cpp`](../../../test/helper/SanitizerProfile.cpp)) -> failing builds or lower-layer unit tests -> boundary runtime checks -> action-graph queries as a single-site last resort.
 
 ## Removal
 
-Tests and checks are not a ratchet: remove one that fails the admission rule,
-stating what is lost, and update any reader-facing guarantee that the removal
-weakens. Test names built on "cannot", "never" or "fails closed" for trusted
-input, and docstrings that say more about what is not proven than about what
-is, are good places to start looking.
+Tests and checks are not an append-only ratchet. Delete any case or check that fails [the admission rule](#the-admission-rule), stating what coverage changes and updating any documented guarantee it alters. Audit cases named `"cannot..."` / `"never..."` / `"fails closed..."` over trusted inputs and tests whose comments spend more effort disclaiming what they do not prove than stating what they verify.

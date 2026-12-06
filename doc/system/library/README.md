@@ -1,45 +1,29 @@
----
-id: library.spec-index
----
-
 # Library
 
-The library connects durable Track, List, dictionary, file, and resource facts to live application views:
+The library subsystem connects durable Track, List, dictionary, manifest, and cover-resource records in LMDB to asynchronous commands, background jobs, leased track sources, and live UI projections:
 
 ```text
-MusicLibrary storage and transactions
-  -> runtime Library reads, commands, jobs, and changes
-  -> leased TrackSource membership and order
-  -> track-list and track-detail projections
-  -> workspace, playback, and presentation consumers
+MusicLibrary storage and transactions (include/ao/library/)
+  -> runtime Library reads, LibraryCommands, LibraryJobs, and LibraryChanges
+  -> TrackSourceCache and leased TrackSource sequences
+  -> TrackListProjection and TrackDetailProjection
+  -> workspace, playback, UIModel, and frontends
 ```
 
-One `CoreRuntime` owns the storage, runtime library facade, change bus, and source cache for a music root.
-`AppRuntimeOwner` composes `ViewService`, live projections, workspace, and playback consumers above that core; CLI operations do not construct the interactive projection layer.
-[Structure and storage ownership](structure.md) explains these capabilities, dependency boundaries, and lifetime owners; the [system overview](../overview.md) places them within Aobus.
+`CoreRuntime` owns physical storage, the runtime library roles, `LibraryChanges`, and `TrackSourceCache` for one music root (used directly by the CLI without interactive projections). `AppRuntimeOwner` composes `ViewService`, projections, workspace, and playback above `CoreRuntime` ([system overview](../overview.md)).
 
-## Change or investigate a behavior
+## Subsystem contracts
 
-| Task                                                                | Contract                                                                                                                                                                                                                             |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Add a read or mutation command                                      | [Reads and mutation](mutation.md), then [change publication](change-publication.md)                                                                                                                                                  |
-| Schedule a long-running operation                                   | [Task execution](task-execution.md), then the operation's own contract                                                                                                                                                               |
-| Scan, reconcile, relink, recover file identity, or bind a CUE sheet | [Scan and identity](scan-and-identity.md)                                                                                                                                                                                            |
-| Export, restore, merge, or preview library YAML                     | [Transfer](yaml-transfer.md) and [YAML format](../../reference/library/format/yaml.md)                                                                                                                                               |
-| Change ordered membership, leases, or cached sources                | [Track sources](track-source.md)                                                                                                                                                                                                     |
-| Change rows, grouping, deltas, or invalidation                      | [Track-list projection](track-list-projection.md)                                                                                                                                                                                    |
-| Change detail snapshots or field aggregation                        | [Track-detail projection](track-detail-projection.md)                                                                                                                                                                                |
-| Change metadata or storage representation                           | [Track](../../reference/library/model/track.md), [List](../../reference/library/model/list.md), [field vocabulary](../../reference/library/model/track-field.md), and [database format](../../reference/library/storage/database.md) |
+| Task or boundary                                                                                                               | Contract                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Physical capabilities, open-time admission, live-storage trust, `LibraryWriteLane`, `Maintenance`, and `Closing`               | [Structure and storage ownership](structure.md)                          |
+| Snapshot reads, `LibraryCommands`, authoring bindings, tag-backed Lists, revision settlement, and `LibraryJobs` execution      | [Mutation, publication, and task execution](mutation-and-publication.md) |
+| Filesystem scan planning, two-phase item admission, case/move relinking, CUE binding, and audio-identity backfill/verification | [Scan and audio identity](scan-and-identity.md)                          |
+| YAML export/import modes, baselines, preview-bound restore, alias budgets, and atomic publication                              | [YAML transfer](yaml-transfer.md)                                        |
+| `TrackSource` leases, expression + saved-rank algebra, `TrackListProjection` deltas, and `TrackDetailProjection` aggregation   | [Sources and projections](sources-and-projections.md)                    |
 
-The mutation and publication contracts remain separate because transaction settlement and callback observation have independent ordering and failure guarantees.
-Do not hold a transaction across coroutine suspension or reconstruct these guarantees from a frontend adapter.
+## Neighboring contracts and references
 
-## Neighboring concerns
-
-- [Media reading](../media/README.md) supplies encoded-file evidence; [resource delivery](../resource/README.md) reads verified content without storing cover bytes in the library.
-- [Expressions](../query/README.md) define membership predicates and scalar formatting; [workspace](../workspace/README.md) owns interactive view identity and navigation.
-- [Presentation](../presentation/README.md) owns authoring sessions and display policy, not committing transaction authority.
-- [LMDB operations](../persistence/lmdb-operation.md) define the reusable native transaction mechanism below library policy.
-
-Public runtime code is under `app/include/ao/rt/library/`, `source/`, and `projection/`, with implementations under the matching `app/runtime/` paths.
-Core storage is under `include/ao/library/` and `lib/library/`; focused tests are in `test/library/` and the matching runtime directories.
+- **Media and artwork:** [Media reading](../media-reading.md) extracts tags, technical properties, CUE sheets, and audio payloads; [cover-art delivery](../cover-art-delivery.md) resolves digest-keyed bytes without storing image payloads in LMDB.
+- **Queries, views, and authoring UI:** [Query evaluation](../query-evaluation.md) compiles List predicates and scalar formats; [workspace](../workspace.md) owns view identities and sessions; [authoring](../presentation/authoring.md) owns UIModel edit drafts above runtime bindings.
+- **Storage mechanics and schemas:** [LMDB operation](../persistence/lmdb-operation.md) defines native transactions below library policy; the [database](../../reference/library/storage/database.md), [Track](../../reference/library/model/track.md), [List](../../reference/library/model/list.md), [track-field](../../reference/library/model/track-field.md), and [YAML format](../../reference/library/format/yaml.md) references define persisted layouts and field rules.

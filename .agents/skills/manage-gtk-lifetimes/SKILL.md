@@ -29,7 +29,7 @@ Review is read-only unless fixes are requested.
   awaiting a runtime task, capture stable service input and create one
   `MainContextCallbackScope`-guarded presentation closure before suspension.
   After that `co_await`, invoke only the closure: no owner read or second
-  main-context hop. For [dialog workflows](../../../doc/system/frontend/gtk/dialog-lifecycle.md#failure-and-cancellation),
+  main-context hop. For [dialog workflows](../../../doc/system/frontend/gtk.md#dialog-failure-and-cancellation),
   check presentation invalidation separately from cancellation and committed
   data delivery.
 - **Popover lifetime and first layout.** Check explicit, idempotent detach.

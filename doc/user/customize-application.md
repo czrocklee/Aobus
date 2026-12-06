@@ -1,50 +1,28 @@
----
-id: user.customize-application
----
-
 # Customize the GTK application
 
-## Outcome
+Configure themes, default shell layouts, audio output devices, keyboard shortcuts, missing-cover placeholders, and panel sizes in the Linux GTK desktop.
 
-The application uses your selected appearance, shell layout, output device, and keyboard bindings, with panel state saved at the intended level.
+## Change Settings and keyboard shortcuts
 
-## Steps
+1. Open **Edit → Settings…** or press `Ctrl+,`.
+2. On **Appearance**, select the **Classic** or **Modern** theme.
+3. On **Playback/Output**, select **Choose Output Device…** to pick your preferred audio output ([Play music](play-music.md)).
+4. On **Layout**, select the **Classic** or **Modern** default layout preset.
+5. On **Keyboard**, click **Add…** to capture a shortcut, remove an assigned chord, reset an individual action, or choose **Reset All** ([keymap reference](../reference/shell/keymap.md)):
+   - Conflicting shortcuts prompt to **Reassign** or cancel. Recognized key names match case-insensitively (for example, `pgdn` and `PageDown`).
+   - If saving shortcuts fails, your active bindings stay unchanged while **Retry** and **Discard** appear at the top of the page. Closing **Settings** with an unsaved shortcut failure asks whether to retry, discard, or keep editing.
 
-1. Open **Edit → Settings…** or press Ctrl+Comma.
-2. On **Appearance**, choose the Classic or Modern theme.
-3. On **Playback/Output**, choose the output device used by playback.
-4. On **Layout**, choose the Classic or Modern default preset.
-5. On **Keyboard**, add or remove bindings for the listed actions.
-   Resolve any reported conflicts before relying on the new chord.
-   If a shortcut change fails to save, Aobus keeps the unsaved change, leaves your active shortcuts unchanged, and shows **Retry** and **Discard** at the top of the page.
-   Closing Settings while that failed shortcut change is still pending asks whether to retry, discard, or keep editing; quitting the application does not open that prompt.
-   Recognized key names are matched whatever their case, so `pgdn` and `PageDown` are the same key.
-   A name Aobus does not recognize is kept exactly as written, so if you edit the configuration by hand, `F25` and `f25` remain two different bindings.
-   The first save after upgrading rewrites the file, and spellings that used to differ can merge or fall back to the default binding.
-6. To change shell structure, choose **View → Edit Layout…** or use **Edit Layout…** on the Layout page in Settings.
-   Apply changes to preview them, save to make the authored layout durable, or cancel to restore the pre-editor runtime state.
-7. To change a missing-cover design, select the corresponding `track.table`, `track.coverArt`, or `playback.image` component in the Layout Editor and choose `monogram`, `note`, `vinyl`, `equalizer`, or `soul` for its placeholder property.
-   Group headings, track detail, and Now Playing are independent choices; this is layout authoring and has no separate preference page.
-   Every style draws only its foreground symbol or text over the surrounding surface; the placeholder has no tile background.
-8. Resize collapsible panels directly in the workspace.
-   Choose **View → Save Current Panel Sizes as Layout Defaults** only when those sizes should become authored defaults.
-9. Choose **View → Reset Runtime Layout State** to discard remembered component state and return to the current authored defaults.
+## Customize layouts, cover placeholders, and panel sizes
 
-Panel state and authored layout are different authorities: ordinary resizing changes versioned runtime component state, while saving defaults promotes current sizes into the layout document.
-
-## Verify the result
-
-- Theme and layout changes appear in the active window immediately.
-- The selected output device appears in the playback/output surface.
-- A changed shortcut invokes the intended action and no conflict remains in the Keyboard page.
-- If a shortcut change fails to save, **Retry** either saves the change or leaves the banner, and **Discard** restores the last saved bindings.
-- Missing covers use the selected style in each edited location; existing cover art still replaces the placeholder.
-- Restarting Aobus restores saved preferences and state; canceled layout-editor changes do not reappear.
+- **Edit shell structure:** Choose **View → Edit Layout…** (or click **Edit Layout…** on **Settings → Layout**) to open **Layout Editor**. Use **Apply** to preview changes in the live window, **Save** to write the customized preset ([layout document reference](../reference/shell/layout-document.md)), or **Cancel** to restore the state from before the editor opened.
+- **Change missing-cover placeholders:** In **Layout Editor**, select the `track.table` (**Group Cover Placeholder**), `track.coverArt` (**Placeholder Style**), or `playback.image` (**Placeholder Style**) node and choose **Monogram**, **Music Note**, **Vinyl**, **Equalizer**, or **Soul** ([layout schema reference](../reference/shell/layout-schema.md)). Group headings, track detail, and Now Playing are configured independently and draw over the surrounding surface without a tile background.
+- **Manage panel sizes vs layout defaults:** Dragging collapsible splitters in the workspace updates runtime component state without altering your authored layout document. Choose **View → Save Current Panel Sizes as Layout Defaults** to promote current splitter positions into the active layout preset, or **View → Reset Runtime Layout State** to return to the preset's authored defaults.
 
 ## Related documents
 
+- [Get started](get-started.md)
+- [Play music](play-music.md)
 - [Keymap reference](../reference/shell/keymap.md)
-- [GTK layout schema reference](../reference/shell/layout-schema.md)
-- [Layout state reference](../reference/shell/layout-state.md)
-- [Shell layout lifecycle](../system/shell/layout-lifecycle.md)
-- [Shell layout adaptation](../system/shell/layout-adaptation.md)
+- [Layout document reference](../reference/shell/layout-document.md)
+- [Layout schema reference](../reference/shell/layout-schema.md)
+- [Application config reference](../reference/persistence/application-config.md)

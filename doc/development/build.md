@@ -1,241 +1,208 @@
 # Build and run Aobus
 
-Run from the repository root. Use the pinned native `bazel build`, `bazel test`,
-and `bazel run` for ordinary development. Project-specific operations use `./ao`
-on Linux/macOS or `ao.bat` on Windows; use `./ao --help` for their command options.
-The four public commands are `setup` (explicit preparation), `format` (rewriting),
-`check` (read-only validation), and `measure` (coverage, performance, and concepts).
-The [Bazel build system](bazel.md) owns the graph, toolchain, profile, and cache
-contracts, including [native executable and SDK setup](bazel.md#direct-bazel-without-the-portal).
-By default, bare Bazel and the portal share one [local action cache](bazel.md#shared-local-action-cache)
-across checkouts. Each build tree keeps its own outputs.
+Run commands from the repository root. Use pinned native `bazel build`,
+`bazel test`, and `bazel run` for everyday compilation and testing
+([direct Bazel setup](bazel.md#direct-bazel-without-the-portal)), and use `./ao`
+on Linux/macOS (`ao.bat` on Windows) for repository provisioning, formatting,
+validation, and measurements. Bare Bazel and the portal share one per-user
+[local action cache](bazel.md#shared-local-action-cache) while keeping separate
+output bases per build tree.
 
 ## Project commands
 
-| Command                     | Role                                                                                                                                                            |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup <component>`         | Explicit preparation: `bazel`, `deps`, `llvm-sdk`, `winui-runtime`, `buildifier`, `prettier`, or `git-hooks`; each component exposes only its relevant options. |
-| `format [paths...]`         | Source rewriting only; paths accept files or directories.                                                                                                       |
-| `check`                     | [Local completion](bazel.md#completion-gate) with scoped production lint; add `--extend` for full lint.                                                         |
-| `check format [paths...]`   | Read-only formatting; `--docs` selects the global Markdown inventory instead of paths, `--all`, or `--commit`.                                                  |
-| `check lint [paths...]`     | Scoped semantic lint and source audits, without formatting or global documentation semantics.                                                                   |
-| `check analyzer [paths...]` | Path-sensitive analysis; findings fail unless `--report-only` is explicit.                                                                                      |
-| `check docs`                | Global document semantics only; no paths, commit scope, formatting, or native SDK options.                                                                      |
-| `check repository`          | [Standalone repository checks](bazel.md#completion-gate) on Linux.                                                                                              |
-| `check contracts`           | Compile-contract analysis, not product or sanitizer runtime execution.                                                                                          |
-| `check deps`                | SDK admission, digest validation, and dependency reporting; optional JSON output.                                                                               |
-| `check winui`               | Read-only WinUI prerequisites; `--build-only` omits runtime prerequisites.                                                                                      |
-| `check instrumentation`     | Linux Debug instrumentation analysis only; no measurement or test execution.                                                                                    |
-| `measure coverage`          | Actual Linux Debug coverage collection; select suites with `--suite`.                                                                                           |
-| `measure performance`       | Performance review, defaulting to Release; select other supported modes with `--config`.                                                                        |
-| `measure concepts`          | Dependency concept metrics with SDK verification and provenance.                                                                                                |
+| Command                     | Purpose                                                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup <component>`         | Explicit provisioning: `bazel`, `deps`, `llvm-sdk`, `winui-runtime`, `buildifier`, `prettier`, or `git-hooks` (`deps` accepts `-p`/`--config`). |
+| `format [paths...]`         | Rewrite source formatting in place (`paths`, `--all`, or `--commit REV`).                                                                       |
+| `check`                     | [Completion gate](bazel.md#completion-gate) with change-scoped native C++ lint; add `--extend` for whole-graph lint.                            |
+| `check format [paths...]`   | Verify formatting read-only; `--docs` checks the global Markdown inventory and cannot combine with `paths`, `--all`, or `--commit`.             |
+| `check lint [paths...]`     | Scoped C++ clang-tidy, Python Ruff/mypy, Buildifier, naming/test audits, and Linux workflow lint.                                               |
+| `check analyzer [paths...]` | Path-sensitive Clang Static Analyzer; findings fail unless `--report-only` is passed.                                                           |
+| `check docs`                | Global documentation front matter, links, anchors, navigation, and naming-vocabulary coupling.                                                  |
+| `check repository`          | Standalone Linux repository checks (`--path`, `--jobs`).                                                                                        |
+| `check contracts`           | Verify native compile/link/archive flags without compiling C++ (`--config fastbuild\|debug\|release\|profile\|asan\|tsan`).                     |
+| `check deps`                | Validate governed SDK admission and input digests; `--json <path>` writes the full dependency report.                                           |
+| `check winui`               | Read-only Windows WinUI prerequisite check (`--build-only` omits host runtime registration).                                                    |
+| `check instrumentation`     | Analyze the Linux Debug coverage graph without executing tests (`--suite`).                                                                     |
+| `measure coverage`          | Collect Linux Debug line coverage (`--suite`, `--scope`, `--compiler gcc\|clang`).                                                              |
+| `measure performance`       | Build and run the benchmark workload (`release` by default; see [performance review](test/performance.md)).                                     |
+| `measure concepts`          | Measure the [public concept vector](concept-metrics.md) and fresh compiler-include fan-out (`--config fastbuild\|debug\|release`, `--json`).    |
 
-Scoped source commands accept `--all` or `--commit REV` instead of paths.
-Missing paths and invalid selections fail before discovery or native preparation.
-`format` and `check format` require ready tools; use explicit `setup` when a tool
-is absent. `--compiler gcc|clang` selects the Linux product compiler where
-supported. Use each command's `--help` for its own options rather than passing
-native build, sanitizer, or SDK switches to unrelated checks or measurements.
+Ordinary build, lint, and format commands consume ready tools and SDKs and never
+install missing components implicitly. Use `<command> --help` for exact
+subcommand options; complete-check flags belong only on bare `check`.
 
-## Linux
+## Linux setup and feature flags
 
-Install the pinned Bazel version with a JVM and Nix with `nix-shell` on `PATH`.
-Bare Bazel needs no pre-entered shell or generated launch rc: its environment
-repository prepares the pinned Nix SDK itself. Tests that need a private session
-bus, audio server or display start it with tools from that SDK. Those tools need
-not be on your `PATH`; see [direct Bazel](bazel.md#direct-bazel-without-the-portal)
-for prerequisites.
+Install Bazel 9.2 (`.bazelversion`) with a JVM, and Nix with `nix-shell` on
+`PATH`. Bare Bazel requires no pre-entered Nix shell: `@aobus_environment`
+enters `nix-shell --pure` automatically, and context-bearing tests start their
+own private `dbus-daemon`, `pipewire`, `wireplumber`, and `Xvfb` fixtures from
+the pinned Nix SDK.
 
 ```bash
-bazel build //app/cli:aobus //app/tui:aobus-tui
+bazel build //app/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
 bazel run //app/tui:aobus-tui
 bazel test //:tests
 ./ao check --extend
 ```
 
-Bazel builds incrementally and defaults to fastbuild. Linux targets compile with
-pinned GCC by default: `--compiler=gcc|clang` on `bazel build`/`test`/`run`
-selects the actual target compiler. Project `check`, `measure performance`, and
-`check contracts` accept `--compiler gcc|clang`; there is no `--clang` alias. An unknown compiler value fails resolution; there is no silent
-fallback. Use `//:tests` during ordinary development; choose the applicable
-completion checks from [validation and review](test/validation-and-review.md).
+Linux defaults to `fastbuild` (unoptimized) with pinned GCC. Pass
+`--compiler=gcc|clang` to `bazel` (or `--compiler gcc|clang` to supported `./ao`
+commands; there is no `--clang` alias) to select the target compiler; unknown
+values fail without fallback. `./ao` enters the pinned `nix-shell` automatically
+and reuses an active shell only when `AO_NIX_SHELL_FINGERPRINT` matches
+`shell.nix` inputs and `AOBUS_NIX_UNSTRIPPED_GTK` (set
+`AOBUS_NIX_UNSTRIPPED_GTK=1` only when stepping into unstripped GTK internals).
 
-For project commands, the portal enters the pinned `nix-shell` automatically.
-It reuses an entered shell only when `AO_NIX_SHELL_FINGERPRINT` matches the
-current `shell.nix` inputs and `AOBUS_NIX_UNSTRIPPED_GTK` mode, avoiding doubled
-compiler flags. It still selects pinned Python and ignores ambient packages
-or an activated virtualenv.
-
-Ordinary Linux fastbuild compiles unoptimized. The
-[Bazel mode table](bazel.md#linux-toolchain-and-modes) owns the per-mode
-compiler and Nix hardening policy; only optimization-dependent
-`fortify`/`fortify3` are excluded in Debug, and other supported hardening
-remains.
+Before native work on macOS or Windows, complete the [macOS](macos.md) or
+[Windows](windows.md) host setup and run `./ao setup bazel` and
+`./ao setup deps` (`ao.bat` on Windows).
 
 ### Linux frontend features
 
-Linux builds enable GTK and native system-media support by default.
-Select them independently when constructing a feature matrix:
+Linux enables GTK and MPRIS system-media integration by default. Toggle them
+independently in the build graph (`--gtk on|off` and `--system-media on|off` on
+`./ao check` and `./ao check lint`):
 
 ```bash
 bazel build --//bazel:gtk_enabled=false --//bazel:system_media_enabled=true //app/tui:aobus-tui
 bazel build --//bazel:gtk_enabled=true --//bazel:system_media_enabled=false //app/linux-gtk:aobus-gtk
 ```
 
-The `//bazel:gtk_enabled` and `//bazel:system_media_enabled` boolean build settings
-shape compilation and linkage, including the shared `ao_system_media_linux`
-target used by GTK and TUI. Disabled products and tests follow configured
-compatibility; selecting a label does not restore a disabled feature.
-These are Linux graph settings, not switches for macOS or Windows media adapters.
-
-Build selection is separate from the TUI runtime option.
-Arguments after `--` belong to the application, for example:
+`//bazel:gtk_enabled` and `//bazel:system_media_enabled` control Linux
+compilation, `ao_system_media_linux` linkage, and target compatibility only;
+they do not gate macOS or Windows media adapters. To leave a compiled Linux TUI
+adapter idle for one launch without changing the build graph, pass
+`--system-media=off` after `--`:
 
 ```bash
 bazel run //app/tui:aobus-tui -- --system-media=off
 ```
 
-That runtime setting leaves an already built adapter unused; it does not
-reconfigure the build graph.
-Use `bazel build --config=release <labels>` for an optimized build and
-`--config=profile` for a Unix sampling build; [optimized builds](optimized-builds.md)
-explains IPO/LTO and profiling. Native Bazel owns its output selection and
-`bazel clean`; neither `--path` nor `BUILD_DIR` selects a bare Bazel output base.
-Preserve failing outputs and logs when diagnosing a problem.
+## Optimized and profiling builds
 
-### Managed validation trees
+Select named profiles with `--config=release` or `--config=profile`
+(`--config release|profile` on `./ao`), not bare `-c opt`:
 
-Project commands such as `check`, `check contracts`, `check lint`, and
-`measure coverage` use managed
-Bazel trees under the platform build root — `/tmp/build/<project-directory>`
-on Linux and macOS, using the checkout directory's final name.
-Without an explicit selection, each configuration gets its own default tree named
-`bazel-<config>` (`bazel-debug`, `bazel-release`, `bazel-asan`, `bazel-tsan`).
-`AOBUS_BUILD_ROOT` replaces the `/tmp/build` base while retaining that
-component; `--path`/`-p` or `BUILD_DIR` selects one exact tree, and an
-explicitly selected tree is mode-neutral: the profile is selected per
-invocation, not by the tree, so one explicit tree can host Debug and Release checks.
-A native Bazel invocation can use a prepared tree's generated rc explicitly;
-see [trees and direct Bazel](bazel.md#trees-and-direct-bazel). Running a test
-binary directly from an output tree is a debugging technique, not completion evidence.
+| Flavor    | Hosts                 | Policy                                                                                                               | Purpose                                                           |
+| --------- | --------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `release` | Linux, macOS, Windows | `opt` (`-DNDEBUG`, GSL `TERMINATES`) with C++ IPO/LTO; prebuilt third-party libraries stay opaque to first-party IPO | Shipping-style build, test, binary-size, and benchmark validation |
+| `profile` | Linux, macOS          | Unix `-O2` with debug symbols and frame pointers, no IPO (Linux also keeps frame pointers in all other modes)        | Sampling and call-graph profiling                                 |
 
-Portal commands that mutate one build tree serialize through a persistent
-exclusive lock beside it and report when waiting for another writer.
-The adjacent lock survives `--clean`; it does not reserve a stable snapshot for
-running applications, tests, or analysis.
-Do not rebuild a tree while relying on it as stable runtime or validation evidence.
+Platform Release IPO policies:
 
-The default shell uses Nixpkgs' cached GTK build.
-Set `AOBUS_NIX_UNSTRIPPED_GTK=1` only when stepping into GTK internals; it forces a local unstripped GTK build.
+- **Linux:** GCC (default) uses driver-managed `-flto=auto` with a declared
+  pinned GNU `make` helper so LTRANS links stay parallel; Clang
+  (`--compiler=clang`) uses ThinLTO (`-flto=thin`).
+- **macOS:** C++ translation units and final links use Clang ThinLTO;
+  Objective-C++ translation units use normal `-O2` Release optimization.
+- **Windows:** MSVC compiles with `/GL` and links with `/LTCG`, with a per-file
+  `/GL-` exception only on authored `app/windows-winui/MainWindow.xaml.cpp`
+  under the `14.51.*` MSVC toolset. Because Bazel 9.2 platform flags replace
+  repeatable flags, Windows Release replaces caller `--cxxopt`, `--linkopt`, and
+  `--per_file_copt` values rather than merging them.
 
-## Native macOS and Windows
+Sanitizer profiles (`asan`, `tsan`) require `dbg` and cannot combine with
+`release` or `profile`. IPO never relaxes the
+[header function-definition policy](lint/checker-development.md).
 
-Use the [macOS guide](macos.md) or [Windows guide](windows.md) before native work: they own host tools, bootstrap, supported commands, build storage, and platform limitations.
-Both use the shared governed vcpkg manifest rather than Linux's Nix resolver.
-To launch the AppKit development slice without using personal settings or library
-data, follow the [isolated AppKit launch](macos.md#bazel-appkit-product).
-macOS also builds Core, CLI, and TUI with Core Audio. Bare native commands require an explicitly selected provisioned
-SDK; Windows additionally needs an initialized x64 Visual Studio environment
-and all three [standard compiler selectors](bazel.md#direct-bazel-without-the-portal).
-For shell-backed Windows actions, follow the same guide to select Git Bash in
-the client environment.
-Project commands use `ao.bat` to initialize Visual Studio and pinned Python tooling.
-SDK installation is explicit: `ao setup deps`, and `ao setup llvm-sdk` for
-the Windows LLVM SDK, are the provisioning actions; ordinary build, lint and
-format commands never install an SDK and consume a ready installed one.
+```bash
+# Linux
+bazel build --config=release //app/cli:aobus //app/tui:aobus-tui //app/linux-gtk:aobus-gtk
+bazel build --config=profile //app/tui:aobus-tui
 
-### Shared-source Git discovery
+# macOS (use the isolated launch in macos.md for AppKit)
+bazel build --config=release //app/macos-appkit:aobus-appkit
+bazel build --config=profile //app/tui:aobus-tui
 
-If native Git cannot follow a foreign linked worktree's `.git` pointer, set `AOBUS_GIT_DIR` to the private Git directory and `AOBUS_GIT_WORK_TREE` to the source root seen by the portal for that invocation. Use the [macOS shell example](macos.md#bind-git-metadata-on-macos) or the [Windows PowerShell example](windows.md#bind-git-metadata-on-windows). Bind existing metadata; do not create or copy it for these examples.
+# Windows (launching WinUI requires an interactive desktop session)
+bazel build --config=release //app/windows-winui:aobus-winui
+```
 
-Before using the pair, compare the private directory, common directory, index path, exact HEAD, and staged entries with the intended checkout. Matching metadata does not verify the contents of a source mirror or its comparison base. Check the intended edits and the base revision separately. A matching `--show-toplevel` is not sufficient: the portal trusts the association. Both values must be nonempty native absolute paths. Discovery rejects a malformed pair and ignores a complete pair for a different normalized root; use the portal's spelling, not an assumed path alias. If the changed-files comparison fails because Git returned an error after ignoring the pair, the diagnostic names both roots.
+Validate Release and IPO changes on every affected host (locally or via
+[manual Release CI](ci.md#manual-release-validation)) and measure runtime claims
+with [performance review](test/performance.md):
 
-Bare `check` and `check --lint-base SHA` use the binding to plan production lint. `check --extend` skips that planning, not all Git use by the checks it runs. See the [completion gate](bazel.md#completion-gate).
+```bash
+./ao check --extend --config release
+```
 
-For commands that accept file selectors, name files individually to bypass Git-backed scope discovery. For `format`, `check format`, `check lint`, and `check analyzer`, directories and `--all` skip the changed-files comparison but can still call Git to enumerate authored text files. That enumeration falls back to a filesystem scan only if Git is missing or reports no repository and no effective binding selects this checkout. A malformed pair or a binding for this checkout that Git cannot use fails instead.
+## Managed build trees
 
-`--commit REV` requires Git and selects a base while still including staged, unstaged, and non-ignored untracked changes. A change only to timestamps or other cached file stats does not select a file; real content changes and applicable executable-bit changes still count. Discovery uses both `--no-optional-locks` and `-c diff.autoRefreshIndex=false` because optional-lock suppression alone does not prevent diff index refreshes.
+Portal commands (`check`, `check lint`, `check contracts`, `measure`) place
+managed Bazel trees outside the checkout: `/tmp/build/<checkout-name>/bazel-<config>`
+on Linux/macOS and `%LOCALAPPDATA%\Aobus\build\<checkout-key>\bazel-<config>` on
+Windows.
 
-Only Git-backed source discovery uses the binding. It does not rewrite `.git`, redirect `setup git-hooks`, performance provenance, arbitrary Git commands, or checkout-ID creation. If managed tools cannot access the original private directory, supply a separate stable, unique `AOBUS_CHECKOUT_ID`. Do not export standard `GIT_DIR` or `GIT_WORK_TREE` across the portal: dependencies and disposable test repositories need independent Git contexts. These safeguards do not make the whole checkout write-free.
+Selection precedence:
 
-## Default parallelism
+1. `-p <dir>` / `--path <dir>`, then `BUILD_DIR`, selects one exact mode-neutral
+   tree outside the checkout (profile selection is per invocation, so one
+   explicit tree can host both Debug and Release runs).
+2. `AOBUS_BUILD_ROOT` replaces the `/tmp/build` or `%LOCALAPPDATA%\Aobus\build`
+   base while keeping `<checkout>/bazel-<config>`.
+3. Bare Bazel uses its own default output base unless given
+   `--bazelrc=<tree>/configuration/aobus.bazelrc` from the same checkout.
 
-Native Bazel owns its build/test scheduling; use `--jobs=N` and the native
-Bazel test scheduling options when needed. It has no project shard-count
-environment override.
+Mutating portal commands serialize on a persistent exclusive lock beside the
+tree that survives `--clean`. Do not rebuild a tree while relying on its outputs
+for a running binary or active diagnosis; preserve failing trees and `build.log`
+while investigating failures.
 
-Project completion, lint, and tooling defaults share the worker baseline in
-`script/ao/core/jobs.py`: use available logical cores, reserving one locally but
-none on GitHub Actions, with a minimum of one. Discovery respects process
-affinity where available; explicit job overrides take precedence. For `ao check`,
-`--jobs` is Bazel's job count, so it also bounds the concurrently executing
-tooling targets. Native lint fixture
-actions declare their own worker/resource count in the graph. Coverage and
-instrumentation use the same baseline for `-j`; coverage collection retains
-its separate memory-specific limits.
+## Shared-source Git discovery
 
-[Sharded Catch2 execution](test/test-suite.md#sharded-catch2-execution)
-explains the native ordering constraints.
+When native Git on macOS or Windows cannot follow a foreign linked worktree's
+`.git` pointer, bind verified metadata per command with `AOBUS_GIT_DIR` and
+`AOBUS_GIT_WORK_TREE` ([macOS example](macos.md#bind-git-metadata-on-macos),
+[Windows example](windows.md#bind-git-metadata-on-windows)):
 
-## Measure native validation
+- Verify the private Git directory, common directory, index, exact `HEAD`, and
+  staged entries against the intended checkout first; `--show-toplevel` alone is
+  insufficient because the portal trusts a matching root.
+- Supply nonempty native absolute paths using the portal's normalized root
+  spelling. Malformed pairs fail; pairs for another root are ignored.
+- Discovery passes `--no-optional-locks` and `-c diff.autoRefreshIndex=false`.
+  Naming individual files bypasses diff discovery; `--commit REV` requires Git
+  and includes staged, unstaged, and non-ignored untracked content or
+  executable-bit changes.
+- Never export standard `GIT_DIR` or `GIT_WORK_TREE` across `./ao`: dependencies
+  and test fixtures need independent Git contexts. If managed tools cannot
+  access the private Git directory, set a stable, unique `AOBUS_CHECKOUT_ID`
+  separately.
 
-Set `AOBUS_PHASE_LOG_DIR` to an output directory outside the checkout to collect
-opt-in phase measurements while running the normal portal commands:
+## Parallelism and phase timing
+
+### Default parallelism
+
+Native Bazel schedules actions with its own defaults and `--jobs=N`. Portal
+commands derive their default worker count (`script/ao/core/jobs.py`) from
+process-affinity logical cores, reserving one core locally and none on GitHub
+Actions (minimum `1`). `--jobs` overrides it and bounds both Bazel actions and
+`ao check` tooling targets (`-j` is accepted only on `check analyzer`,
+`check contracts`, `check deps`, `check instrumentation`, `measure coverage`,
+and `measure concepts`).
+
+### Measure native validation
+
+Set `AOBUS_PHASE_LOG_DIR` to a directory outside the checkout to record
+per-process JSONL phase timings without altering build or cache behavior:
 
 ```bash
 AOBUS_PHASE_LOG_DIR=/tmp/aobus-phases ./ao check
+PYTHONPATH=script python -m ao.core.phases /tmp/aobus-phases
 ```
 
-Each process writes its own JSONL file. To compare lint scopes, use separate
-capture directories for `check` and `check --extend` on the same checkout and
-host. Record the comparison base, selected lint scope, and cache conditions
-alongside elapsed times. Hosted runs use [CI evidence](ci.md#validation-evidence)
-instead of this opt-in capture.
-Validate collected records with `python -m ao.core.phases <directory>`; the
-reporter runs with `PYTHONPATH=script` and is not a second build or test entry point. Its
-optional `--github-summary <file>` appends the same Markdown table. Missing,
-malformed, or incomplete measurements fail the report instead of producing an
-apparently complete timing result. Timings do not replace required validation.
+Records store fixed phase labels, nesting IDs, monotonic durations, exit codes,
+work-item counts, and UTF-8 POSIX path SHA-256 digests (no host paths, command
+lines, or environment values); `--github-summary <file>` appends the Markdown
+table. Nested and parallel phase durations overlap and must not be summed as
+wall time. Hosted workflows report [CI validation evidence](ci.md#validation-evidence)
+instead.
 
-Records contain fixed phase/command labels, process and nesting identities,
-monotonic durations, exit statuses, and relevant numeric scope/concurrency
-counts. They do not contain command lines, environment values, host paths,
-test filters, or exception messages. Analysis-item records identify a selected
-repository file by the lowercase SHA-256 of its project-relative POSIX spelling
-encoded as UTF-8; the digest can be reproduced from a known tracked path without
-publishing a host-specific path. It is an identifier, not secret anonymization.
+## Related documents
 
-The summary distinguishes phase `records` from processed `items`. Items are
-summed only when every record in a group supplies a work count; a dash means
-unspecified or partial counts. Counts from nested phases are not unique inputs.
-Command and parent context propagate to worker tasks only when those workers
-emit nested phase records; other stage measurements are recorded on the
-submitting thread, and separate subprocess sessions do not acquire invented
-parent links.
-The reporter uses fixed command and suite labels without loading command
-parsers or native build modules.
-
-Phase rows can nest or run in parallel; their elapsed times must not be added to
-estimate job wall time. These are portal-dispatch measurements: shell bootstrap,
-cache actions and other job setup are outside the
-recorded command interval. A failed build remains a failed build, while a complete
-record of that failure is still a valid measurement. Logging write failures
-warn without masking the work's original result; incomplete records remain an
-explicit reporting failure. With the variable absent, no timing files are
-created and ordinary command output is unchanged. Source IDs are also computed
-only when collection is enabled. Record appends remain synchronous and ordered;
-encoding happens outside the append lock and directory preparation is amortized.
-
-These measurements attribute existing work. They do not skip configuration,
-change cache tracking, reduce suites or lint rules, or establish a
-speedup. For private Windows incremental-build evidence, inspect the retained
-per-attempt receipts and BEP files; the retired `--msbuild-capture` option is
-explicitly rejected with a diagnostic, and no private capture is created.
-
-## Dependencies and optional setup
-
-- [Dependency governance](dependency-governance.md) explains resolver ownership; `./ao check deps` validates and shows governed versions and native identities from the actual installed native and test SDK manifests and hash inputs.
-- [Bazel build system](bazel.md): the graph, toolchains, profiles, lint, completion, coverage, and caching contracts behind the native workflow.
-- [Dependency upgrade](dependency-upgrade.md) owns pin changes, including C++, Python, Ruff, and mypy.
-- [Concept metrics](concept-metrics.md) owns `./ao measure concepts` and its interpretation.
-- [Contributor workflow](../../CONTRIBUTING.md) explains optional Git hooks and preparing a review.
+- [Bazel build system](bazel.md): native setup without the portal, toolchains, sanitizers, completion gate, lint reports, and action caching.
+- [macOS development](macos.md) and [Windows development](windows.md): native host bootstrap, local state, and desktop smoke probes.
+- [Dependency governance](dependency-governance.md) and [dependency upgrade](dependency-upgrade.md): version authorities, `./ao check deps`, and pin updates.
+- [Validation and review](test/validation-and-review.md): selecting required checks and native hosts for a change.

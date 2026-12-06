@@ -1,189 +1,244 @@
----
-id: architecture.audio-quality
----
+# Audio quality and Soul presentation
 
-# Audio quality architecture
+Audio quality evaluation spans Core audio route-graph composition and pure path analysis
+(`include/ao/audio/` and `lib/audio/`), coherent snapshot publication in application
+runtime, and shared UIModel presentation (`AudioQualityFormatter` and `AobusSoulViewModel`
+under `app/include/ao/uimodel/playback/`).
 
-## Scope
-
-This document owns the cross-boundary structure of playback quality analysis.
-It assigns ownership for route evidence, graph composition, analysis, runtime publication, platform-neutral presentation, and frontend adaptation from Core audio through GTK, TUI, WinUI, and AppKit.
-
-It does not define which conversion is lossless, how round-trip proof works, headline precedence, exact enum members, labels, or colors.
-Those facts belong to the [audio quality specification](quality-analysis.md) and [surface reference](quality-values.md).
-
-## System context
-
-Audio quality is a focused cross-cutting path through the layers established by the [system architecture](../overview.md), within the broader ownership graph of the [playback architecture](README.md):
+## Route graph ownership and publication
 
 ```text
-Core audio execution and providers
-  Engine RouteStatus          BackendProvider graph
-          \                    /
-           v                  v
-             Player merged graph
-                     |
-                     v
-              QualityAnalyzer
-                     |
-                     v
-Application runtime: PlaybackService coherent snapshot
-                     |
-                     v
-UIModel: shared verdict, labels, category, Soul aura
-             /        |        |         \
-            v         v        v          v
-           GTK       TUI     WinUI    AppKit Soul
+Engine::RouteStatus          BackendProvider flow::Graph
+         \                              /
+          v                            v
+               Player merged graph
+                       |
+                       v
+              analyzeAudioQuality
+                       |
+                       v
+      PlaybackService coherent PlaybackSnapshot
+                       |
+                       v
+   UIModel: AudioQualityFormatter + AobusSoulViewModel
+         /          |           |            \
+        v           v           v             v
+       GTK         TUI        WinUI      AppKit Soul
 ```
 
-The relevant boundaries are:
+- **`Engine` and `BackendProvider`:** `Engine` supplies Aobus-side route truth
+  (`sourceFormat`, lossiness, decoder and `Engine` `PcmFormat`, `ChannelLayoutOrigin`,
+  `RouteAnchor`, and playback generation). Concrete `BackendProvider`s publish observed
+  system `flow::Graph` snapshots (`Stream`, `Intermediary`, `Sink`, external inputs, volume
+  provenance, mute, format, and `ChannelDeliveryEvidence`) without fabricating unverified
+  endpoints.
+- **`Player` composition:** `Player` is the sole join point. Foreign provider callbacks hop
+  through `Player`'s callback gate onto the runtime callback executor, validate route and
+  playback generations, replace provider evidence on the Aobus graph prefix (`ao-source` →
+  decoder → `Engine`), run `analyzeAudioQuality`, and update `Player::Status`. During
+  teardown, `PlaybackBootstrap` closes transport publication before `Player` releases graph
+  subscriptions and `Engine` activity.
+- **Runtime and UIModel boundaries:** On `Player` quality callbacks, `PlaybackTransport`
+  refreshes `PlaybackState` and `PlaybackService` rereads live state rather than publishing
+  the private event payload (so a gain change can carry a newer `elapsed` sample without
+  advancing either clock revision), emitting a coherent `PlaybackSnapshot`
+  (`transport.quality` and `transport.ready`) only when semantic content changes. UIModel
+  formats headlines, node/finding labels, categories, channel notes, and Soul state from
+  `QualityResult` without traversing `flow::Graph` or calling `Player`/`Engine`; frontends
+  render ordered `assessments` and UIModel categories without owning separate severity
+  tables.
 
-| Boundary                       | System layer        | Public surface                                                       | Implementation                                                                                                      |
-| ------------------------------ | ------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Graph evidence and analysis    | Core libraries      | `include/ao/audio/`                                                  | `lib/audio/` and `lib/audio/backend/`                                                                               |
-| Coherent snapshot and observer | Application runtime | `app/include/ao/rt/playback/PlaybackService.h`, `PlaybackSnapshot.h` | `app/runtime/playback/PlaybackService.cpp`, `PlaybackTransport.cpp`                                                 |
-| Shared presentation policy     | UIModel             | `app/include/ao/uimodel/playback/quality/` and `soul/`               | `app/uimodel/playback/quality/` and `soul/`                                                                         |
-| Toolkit/terminal adaptation    | Frontends           | Frontend-local                                                       | `app/linux-gtk/playback/`, `app/linux-gtk/css/`, `app/tui/`, `app/windows-winui/playback/`, and `app/macos-appkit/` |
+## Path selection, axes, and confidence
 
-## Responsibilities
+`analyzeAudioQuality(flow::Graph const&)` is a pure function of one immutable graph
+snapshot:
 
-### Engine route evidence
+1. Traversal starts at `ao-source` (an empty graph or missing `ao-source` yields `Unknown`
+   axes and empty `assessments`).
+2. Active outgoing connections are searched depth-first in stored connection order, visiting
+   each node at most once. Any branch reaching a `Sink` takes precedence over branches from
+   which no `Sink` is reachable; the first Sink-reaching chain wins.
+3. When no `Sink` is reachable, traversal follows the first active outgoing connection at
+   each node until exhaustion or the first repeated node, producing an analyzed path with
+   `fullyVerified = false`.
 
-Engine owns track-side route facts: encoded source format and lossiness, decoder output format, Engine output format, the source channel-layout interpretation carried from decoding, accepted route anchor, and playback generation.
-It does not interpret these values into user-facing quality conclusions.
+Every node on the selected path emits one `NodeQualityAssessment` (receiving a single
+`BitPerfect` finding when no local or incoming finding applies). `QualityResult` separates
+four orthogonal dimensions:
 
-### Backend-provider evidence
+- **`sourceQuality`:** Starts `BitwisePerfect` when `ao-source` reports a format; a
+  lossy-source property sets `LossySource` on this axis alone.
+- **`pipelineQuality`:** Starts `BitwisePerfect` and accumulates every non-source finding
+  via `worseQuality`. `overall` records `worseQuality(sourceQuality, pipelineQuality)` for
+  sorting and single-value consumers.
+- **`fullyVerified`:** `true` only when the analyzed path reaches a `Sink` and every path
+  node reports `optFormat`. Missing format or endpoint evidence clears `fullyVerified`
+  without inventing conversion findings.
+- **`channelConfidence`:** Grades software-path speaker identity and mapping independently
+  of numerical fidelity (`Unknown`: incomplete source interpretation or no Sink-reaching
+  path; `Unverified`: missing complete identity or `isMapped` at a required boundary;
+  `Inferred`: retains `Inferred` source origin; `Verified`: complete identity and native
+  mapping throughout the software path). `Verified` can coexist with `ChannelMapping`
+  findings and never asserts physical speaker wiring.
 
-The active `BackendProvider` owns platform route observation below Engine.
-It publishes Stream, intermediary, Sink, external-source, volume-provenance, mute, format, and mixing evidence as a `flow::Graph` associated with an accepted route anchor.
+## Severity ranks, findings, and round-trip proof
 
-Concrete providers decide what they can prove from ALSA, PipeWire, WASAPI, or another platform.
-They report unknown or missing evidence honestly instead of manufacturing a complete path.
+`worseQuality` orders `Quality` by rank (`Unknown` means unrated rather than worst
+degradation):
 
-### Player composition and analysis
+| Rank | `Quality`            | Semantic meaning                                   | Default `AudioQualityCategory` |
+| ---: | -------------------- | -------------------------------------------------- | ------------------------------ |
+|    0 | `Unknown`            | No usable rating                                   | `Unknown`                      |
+|    1 | `BitwisePerfect`     | No digital-path modification                       | `Medal`                        |
+|    2 | `LosslessPadded`     | Bit-transparent integer widening                   | `Positive`                     |
+|    3 | `LosslessFloat`      | Bit-transparent float mapping or proven round trip | `Positive`                     |
+|    4 | `LinearIntervention` | Conversion, software/unknown gain, mute, or mixing | `Diagnostic`                   |
+|    5 | `LossySource`        | Encoded source is lossy                            | `Informational`                |
+|    6 | `Clipped`            | Reserved measured sample-level clipping            | `Clipped`                      |
 
-Player is the sole composition point for quality evidence.
-It builds the Aobus source/decoder/Engine graph prefix, subscribes to the selected provider graph, connects the accepted Core and system paths, runs the pure analyzer, and stores the resulting graph and quality snapshot.
+### Node-property findings
 
-Player owns route-generation rejection, readiness, and callback marshalling.
-`QualityAnalyzer` owns classification but does not subscribe to Engine, providers, runtime, or frontends.
+- **`LossySource`** (`LossySource`): attached to `ao-source` when the encoded stream is
+  lossy.
+- **`SoftwareVolumeModification`** (`LinearIntervention`): non-unity software attenuation,
+  carrying positive minimum reported gain (or maximum gain when minimum is absent).
+- **`SoftwareAmplification`** (`LinearIntervention`, UIModel category overridden to
+  `Warning`): maximum software gain `> 1.0F + 1e-4F`, representing clipping risk rather than
+  measured sample clipping.
+- **`HardwareVolumeModification`** (`BitwisePerfect`): non-unity hardware volume; neutral to
+  digital-path quality.
+- **`UnclassifiedVolumeModification`** (`LinearIntervention`): non-unity gain of unknown
+  hardware/software provenance.
+- **`Muted`** (`LinearIntervention`): application software mute or observed hardware switch
+  mute in graph evidence.
+- **`MixedSources`** (`LinearIntervention`): active external inputs into a path node,
+  carrying sorted unique application names (empty when unnamed).
 
-### Runtime publication
+ALSA publishes volume, effective mute (combining application mute with read-only hardware
+switches for graph evidence only), and hardware/software provenance from one
+mutex-consistent mixer snapshot
+([audio execution](audio-execution.md#alsa-mixer-and-software-volume-fallback)); Core Audio
+separates client PCM stream format from downstream AUHAL signal numerics and reports
+per-instance AUHAL gain as software volume.
 
-On a Player quality callback, `PlaybackTransport` samples the full Player status into `PlaybackState`, then emits a private `QualityChanged` event with the sampled quality and readiness.
-`PlaybackService` rereads current state rather than publishing the event payload. A change to a finding's gain can therefore publish the newer elapsed sample alongside the finding without moving either clock revision. If semantic content is unchanged, the service publishes no snapshot.
-The public snapshot exposes neither a provider subscription nor a graph-control object.
+### Format transitions and integer round-trip proof
 
-Runtime does not re-run analysis, assign finding severity, or format labels.
+For each adjacent node pair with reported formats, destination-attached findings evaluate
+rate, channels, and representation independently ([decoding and PCM](decoding-and-pcm.md)):
 
-### UIModel presentation
+- **Sample rate:** Any rate change emits `Resampling` (`LinearIntervention`).
+- **Channels and roles:** `ChannelMapping` (`LinearIntervention`) is emitted at the
+  receiving node when channel counts differ, known WAVE roles conflict (across adjacent
+  nodes or between a node's format mask and its own `nativeSpeakerMask`), or native
+  `hasSharedConversion` is set on that receiving boundary. A complete assigned-WAVE
+  `nativeSpeakerMask` establishes a per-continuation role anchor so downstream nodes
+  repeating that output do not duplicate the finding; missing or compatible partial roles
+  remain confidence uncertainty (`channelConfidence`) without emitting `ChannelMapping` or
+  invalidating numerical round-trip proof.
+- **Representation and round-trip proof:** Integer round-trip proof starts only from an
+  integer `ao-source` with reported `precisionBits` (float sources never establish integer
+  round-trip proof):
+  - Integer-to-integer widening (`destination nominal bits >= previous`) emits
+    `LosslessPadding` (`LosslessPadded`).
+  - Float-to-float widening emits `LosslessFloat`; float narrowing emits `Truncation`
+    (`LinearIntervention`).
+  - Integer-to-`Float32Le` emits `LosslessFloat` through `24` proven source bits and
+    `Truncation` above `24` bits.
+  - Integer narrowing or `Float32Le`-to-integer conversion emits `LosslessRoundTrip`
+    (`LosslessPadded` or `LosslessFloat`) **only** when round-trip proof remains valid and
+    the destination encoding's nominal bits `>=` proven source `precisionBits` (for example,
+    `24`-bit source → `Signed32Le` → `24`-bit hardware endpoint); otherwise it emits
+    `Truncation`.
+  - Round-trip proof survives `LosslessPadding` and `LosslessFloat` and is invalidated by
+    any missing node format, software or unclassified volume modification, amplification,
+    mute, `Resampling`, `ChannelMapping`, `Truncation`, or `MixedSources`.
 
-UIModel owns shared interpretation for display: node/format/finding labels, one delivery headline, visual category, and Soul aura selection.
-It consumes runtime quality values and does not traverse the provider graph or call Player/Engine.
+## UIModel formatting, headline precedence, and channel notes
 
-The quality formatter owns presentation precedence independently of the analyzer's compatibility-oriented `overall` field.
-The Soul view model additionally combines transport state and output readiness with quality state.
-`AobusSoulAnimationState` owns the frontend-neutral motion mode, accumulated active elapsed time, and latest sampled motion frame.
-Frontends supply frame deltas and retain clock registration, visibility gating, and toolkit-specific drawing; the shared state freezes or resets the sample according to UIModel policy and composes it with the current aura.
+`AudioQualityFormatter` selects localized messages from the catalog
+([text catalog](../presentation/text-catalog.md#mapping-and-fallback-contracts)):
 
-### Frontend adapters
+- `Unknown` raw conclusions and `Unknown` / `BitPerfect` finding labels format as empty
+  strings; `HardwareVolumeModification` formats a node detail label while remaining excluded
+  from visible headline findings.
+- Positive finite gain formats as signed dB with one fractional digit. `formatLabel` renders
+  sample rate (`kHz` with one decimal), bit count (`SignalFormat` shows logical
+  `precisionBits` with `b`/`f`; `PcmFormat` shows concrete container bits), and localized
+  channel text.
+- Unlike count-only library track fields, runtime quality labels use localized Mono and
+  Stereo strictly for effective masks `0x4` (1 ch) and `0x3` (2 ch). Zero masks render
+  generic channel counts (`2 ch`), other valid assigned WAVE masks list standard role tokens
+  in ascending bit order, and any unknown or reserved bit falls back to the full raw
+  hexadecimal mask. `Resampling` and `ChannelMapping` show endpoints when distinct (using
+  `optFromSpeakerMask` / `optToSpeakerMask` constraints when present, or the generic label
+  when counts and effective masks match).
 
-GTK owns pipeline widgets, CSS classes, and volume-widget rendering.
-TUI owns terminal pipeline layout and color adaptation.
-WinUI owns native XAML and composition rendering.
-AppKit's native Soul control consumes the same `AobusSoulViewModel` through its library session; this does not imply detailed pipeline-panel parity.
-Each implemented surface consumes UIModel values; no frontend owns a second severity table, headline policy, or Soul aura interpretation.
+`AudioQualityFormatter::presentation` evaluates the first matching headline rule:
 
-## Boundaries and dependency direction
+| Priority | Condition                                                                                                                                    | Headline meaning                                  | `AudioQualityCategory` | GTK CSS class              |
+| -------: | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------- | -------------------------- |
+|        1 | `overall == Unknown`                                                                                                                         | No usable pipeline rating                         | `Unknown`              | none                       |
+|        2 | Any `SoftwareAmplification` finding                                                                                                          | Clipping risk                                     | `Warning`              | `ao-quality-warning`       |
+|        3 | Any `Muted`, `Truncation`, `Resampling`, `SoftwareVolumeModification`, `UnclassifiedVolumeModification`, `MixedSources`, or `ChannelMapping` | Pipeline intervention                             | `Diagnostic`           | `ao-quality-diagnostic`    |
+|        4 | `!fullyVerified`                                                                                                                             | Incomplete format or path evidence                | `Informational`        | `ao-quality-informational` |
+|        5 | Any `LosslessPadding`, `LosslessRoundTrip`, or `LosslessFloat`                                                                               | Signal preserved                                  | `Positive`             | `ao-quality-positive`      |
+|        6 | `sourceQuality == LossySource`                                                                                                               | Clean delivery of lossy source                    | `Informational`        | `ao-quality-informational` |
+|        7 | No visible findings and `sourceQuality == BitwisePerfect`                                                                                    | Bit-perfect PCM at the observed software boundary | `Medal`                | `ao-quality-medal`         |
+|        8 | Otherwise                                                                                                                                    | Clean delivery                                    | `Positive`             | `ao-quality-positive`      |
 
-- Core audio quality types cannot depend on runtime, UIModel, or a frontend.
-- Backend graph producers depend only on Core audio flow values and platform facilities.
-- Player may compose Engine and provider evidence but cannot emit frontend strings or categories.
-- Runtime may expose stable Core quality values but cannot depend on UIModel formatting or frontend style types.
-- UIModel may depend on runtime snapshots and Core value types but cannot include Player, Engine, Backend, or platform graph-control headers.
-- Frontends may adapt UIModel categories and labels but cannot reinterpret finding kinds into different severities.
-- Platform volume-assistance state and quality evidence may originate from the same backend, but runtime volume presentation and analyzer findings remain separate consumers.
+Raw `Quality::Clipped` maps to `AudioQualityCategory::Clipped` (`ao-quality-clipped`);
+shared palette tokens live in
+[`asset/brand/Soul.md`](../../../asset/brand/Soul.md#color-tokens).
 
-## Data and control flow
+`AudioQualityPresentation::channelNote` reports layout uncertainty independently and never
+downgrades numerical headlines:
 
-A track or route establishes the Core side first:
+| `assessments` state | `channelConfidence` | `channelNote` meaning          |
+| ------------------- | ------------------- | ------------------------------ |
+| Empty               | Any                 | Empty (no observed pipeline)   |
+| Nonempty            | `Unknown`           | Channel layout not identified  |
+| Nonempty            | `Unverified`        | Channel delivery not proved    |
+| Nonempty            | `Inferred`          | Source channel layout inferred |
+| Nonempty            | `Verified`          | Empty (no warning)             |
 
-```text
-decoder/Engine route state
-  -> Player source + decoder + Engine nodes
-  -> accepted route anchor and generation
-  -> subscribe to active BackendProvider graph
-```
+GTK and TUI quality panels render `channelNote` as a secondary row; the shared Now Playing
+plain-text fallback places it on a separate line for WinUI tooltips and AppKit fallback
+tooltips (AppKit restores its localized Output Device tooltip when the shared fallback is
+empty).
 
-Provider evidence then completes or refines the path:
+## Soul aura and motion
 
-```text
-provider graph callback
-  -> Player callback gate
-  -> runtime callback executor
-  -> route/playback generation check
-  -> merge Core and provider graph
-  -> analyzeAudioQuality(merged graph)
-  -> Player status + quality callback
-  -> PlaybackTransport refreshes PlaybackState
-  -> private QualityChanged(quality, ready)
-  -> PlaybackService rereads state and publishes a changed coherent snapshot
-  -> UIModel presentation
-  -> frontend rendering (GTK/TUI/WinUI surfaces and AppKit Soul)
-```
+`AobusSoulViewModel` and `AobusSoulAnimationState` own toolkit-neutral motion and aura
+state:
 
-Provider graphs may change when a route appears, formats settle, external streams join or leave, mute/volume changes, or a backend changes volume provenance.
-Each accepted graph replaces the previous provider evidence for that route and triggers a new derived result.
+- **Motion modes and transitions:** `Playing` selects `Animating` (advancing active elapsed
+  time and easing speed from rest to full over `1/φ` ≈ `0.618 s` on resume). `Paused`
+  selects `Frozen` (easing speed back to zero over `1/φ` and holding breath, rotation,
+  luminance, and hue phase so resume continues from the retained phase). `Idle`, `Opening`,
+  `Buffering`, `Seeking`, `Stopping`, and `Error` select `Dormant` and immediately reset
+  elapsed time and motion samples. The first aura adopts immediately; later aura changes
+  cross-fade in OKLab over `1/φ` without moving frozen motion phase.
+- **Aura priority (`Playing` and `Paused` only; all other transport states select
+  `Dormant`):**
+  1. `!ready` → `Veiled`
+  2. `overall == Clipped` or `pipelineQuality == Clipped` → `Burning`
+  3. `pipelineQuality == LinearIntervention` → `Turbulent`
+  4. `!fullyVerified`, or `sourceQuality` is `LossySource` or `Unknown` → `Veiled`
+  5. `pipelineQuality == BitwisePerfect` → `Radiant`
+  6. `pipelineQuality` is `LosslessPadded` or `LosslessFloat` → `Flowing`
+  7. `pipelineQuality` is `LossySource` or `Unknown` → `Veiled`
 
-## Structural constraints
+  `channelConfidence` never selects an aura.
 
-- There is one merged quality graph and one analyzer result per Player, not one interpretation per frontend.
-- Engine owns Aobus-side route truth; the provider owns system-side observation; Player owns the join.
-- The analyzer consumes immutable graph snapshots and owns no subscription or asynchronous lifetime.
-- Player status and runtime snapshots each carry an owned `audio::QualityResult`. UIModel uses its [channel confidence](quality-analysis.md#result-axes-and-confidence) for a separate channel note; the quality snapshot does not expose the source's raw layout evidence.
-- Platform graph callbacks never mutate PlaybackService or UIModel directly.
-- Missing provider evidence remains visible through verification state instead of being backfilled from desired route configuration.
-- Frontends render ordered node assessments supplied by runtime and never reconstruct path order.
-- Exact CSS classes and TUI colors are adapters for a shared UIModel category, not classification authorities.
-
-## Failure, cancellation, and lifetime boundaries
-
-Provider discovery, route activation, and graph observation can fail or remain incomplete without turning the pure analyzer into a recovery owner.
-Player represents absent evidence as an empty/incomplete graph and readiness state; the behavioral consequences belong to the [quality specification](quality-analysis.md).
-
-Every provider callback is gated by Player lifetime and the route/playback generation that created its subscription.
-Callbacks from a superseded route are ignored before graph replacement.
-Foreign-thread graph callbacks marshal to the runtime callback executor before Player status or PlaybackService state changes.
-
-During shutdown, the internal playback bootstrap closes transport publication before Player releases provider graph subscriptions and Engine activity.
-The Player callback gate makes queued work a no-op after shutdown begins, so no quality update addresses destroyed runtime or UIModel state.
-Frontend subscriptions are released before their runtime owner.
-
-## Implementation map
-
-- [`Engine.h`](../../../include/ao/audio/Engine.h) and [`Engine.cpp`](../../../lib/audio/Engine.cpp) own Aobus-side route status and generation.
-- [`BackendProvider.h`](../../../include/ao/audio/BackendProvider.h) and concrete code under [`lib/audio/backend/`](../../../lib/audio/backend) own platform graph publication.
-- [`Graph.h`](../../../include/ao/audio/flow/Graph.h) is the cross-provider evidence value.
-- [`Player.cpp`](../../../lib/audio/Player.cpp) owns graph merge, provider subscription, generation acceptance, analysis invocation, and callback marshalling.
-- [`QualityAnalyzer.cpp`](../../../lib/audio/QualityAnalyzer.cpp) is the pure classification boundary.
-- [`PlaybackTransport.cpp`](../../../app/runtime/playback/PlaybackTransport.cpp) adapts Player status into internal runtime state; [`PlaybackService.cpp`](../../../app/runtime/playback/PlaybackService.cpp) carries accepted output, readiness, and quality in the coherent public snapshot.
-- [`AudioQualityFormatter.cpp`](../../../app/uimodel/playback/quality/AudioQualityFormatter.cpp) and [`AobusSoulViewModel.cpp`](../../../app/uimodel/playback/soul/AobusSoulViewModel.cpp) own shared presentation.
-- [`AobusSoul.cpp`](../../../app/linux-gtk/app/AobusSoul.cpp), [`SoulButton.cpp`](../../../app/tui/SoulButton.cpp), [`AobusSoulControl.cpp`](../../../app/windows-winui/playback/AobusSoulControl.cpp), and AppKit [`SoulButton.mm`](../../../app/macos-appkit/SoulButton.mm) adapt shared Soul presentation. AppKit [`LibrarySession.cpp`](../../../app/macos-appkit/LibrarySession.cpp) owns its shared view model and subscription.
-- [`AudioPipelinePanel.cpp`](../../../app/linux-gtk/playback/AudioPipelinePanel.cpp), [`AudioQualityCss.cpp`](../../../app/linux-gtk/playback/AudioQualityCss.cpp), and [`QualityPanel.cpp`](../../../app/tui/QualityPanel.cpp) adapt detailed quality presentation.
-
-## Test map
-
-- [`PlayerTest.cpp`](../../../test/audio/PlayerTest.cpp) protects graph composition, route-generation rejection, provider callback marshalling, and incomplete evidence.
-- Backend tests under [`test/audio/backend/`](../../../test/audio/backend) protect provider graph ownership and publication.
-- [`PlaybackTransportOutputTest.cpp`](../../../test/runtime/PlaybackTransportOutputTest.cpp) protects lower runtime snapshot/event adaptation, while [`PlaybackServiceTest.cpp`](../../../test/runtime/PlaybackServiceTest.cpp) protects coherent public correlation.
-- [`AudioQualityFormatterTest.cpp`](../../../test/uimodel/playback/quality/AudioQualityFormatterTest.cpp) and [`AobusSoulViewModelTest.cpp`](../../../test/uimodel/playback/soul/AobusSoulViewModelTest.cpp) protect the UIModel boundary.
-- [`AobusSoulTest.cpp`](../../../test/linux-gtk/app/AobusSoulTest.cpp), [`PlaybackPanelTest.cpp`](../../../test/tui/PlaybackPanelTest.cpp), and [`AudioPipelinePanelTest.cpp`](../../../test/linux-gtk/playback/AudioPipelinePanelTest.cpp) protect frontend consumption of shared UIModel values.
+- **Frontend clock contract:** Adapters drive frame clocks while `needsFrames()` is `true`
+  and call `settle()` when halting updates early (reduced motion, hidden/unmapped widgets,
+  or playback-coupled frame sources) so wall time elapsed while settled never advances
+  motion phase.
 
 ## Related documents
 
-- [System architecture](../overview.md)
-- [Playback architecture](README.md)
-- [Presentation architecture](../presentation/README.md)
-- [Runtime execution architecture](../execution/README.md)
-- [Audio quality analysis specification](quality-analysis.md)
-- [Audio quality surface reference](quality-values.md)
+- [Playback](README.md)
+- [Audio execution](audio-execution.md)
+- [Decoding and PCM](decoding-and-pcm.md)
+- [Presentation](../presentation/README.md)
+- [Text catalog](../presentation/text-catalog.md)

@@ -1,76 +1,36 @@
----
-id: decision.0012.adopt-icu-resource-catalogs
-status: accepted
----
-
 # Decision 0012: adopt ICU resource catalogs
+
+Interactive Aobus frontends author localized UI copy as ICU resource bundles compiled into one embedded data archive, keeping Core and the CLI free of localization dependencies.
 
 ## Context
 
-The 2026-08-20 localization spike and review compared the catalog stack before production behavior changed.
-Aobus needs stable semantic ids, complete-message plural/select grammar, placeholder validation, deterministic fallback and pseudo-localization, generated WinUI resources, and one aligned Linux/Windows dependency family.
-
-ICU 78.3 is already governed for Unicode text mechanics, but [Decision 0011](0011-adopt-icu-for-unicode-text.md) deliberately did not choose localization.
-The new capability requires ICU i18n in interactive applications and must not broaden the existing Core Unicode facade or the CLI link graph.
+Interactive frontends needed stable semantic message IDs, whole-message plural and select formatting, build-time placeholder verification, deterministic fallback and pseudo-localization, and generated WinUI `.resw` tables from one canonical catalog source.
+[Decision 0011](0011-adopt-icu-for-unicode-text.md) governed ICU for low-level Unicode mechanics in Core, so localization had to adopt ICU `i18n` only at interactive application boundaries without widening Core or the CLI link closure.
 
 ## Decision
 
-Aobus authors interactive translations as ICU resource-bundle text with stable message keys and complete classic ICU MessageFormat patterns.
-The English `root` bundle is complete, neutral `de` owns maintained German copy, and generated pseudo copy uses ICU's canonical `qps_Ploc` spelling.
-An Aobus facade performs exact-parent-root lookup with direct bundle opens so ICU's ambient default locale cannot enter the chain.
+Interactive copy is authored as ICU resource-bundle text (`root` complete English, sparse maintained locale bundles, and generated `qps_Ploc`) using classic ICU `MessageFormat` patterns validated by `MessagePattern`.
+An explicit lookup chain opens exact, parent, and `root` bundles directly so ICU's ambient process locale never enters message resolution, while deterministic build tooling projects the same inventory into WinUI `.resw` resources for explicit MRT language contexts.
 
-ICU `MessagePattern` validates argument signatures and drives deterministic pseudo-localization.
-The same canonical source deterministically generates WinUI `.resw`; ICU `root`, `de`, and `qps_Ploc` map to neutral MRT `en`, `de`, and `qps-ploc`, and WinUI resolves them through an explicit MRT language context.
-
-The implementation links governed ICU 78.3 i18n only into interactive catalog consumers and focused tests.
-Same-version `genrb` compiles locale resources, `pkgdata -m common` builds one `aobus_messages.dat`, and deterministic tooling embeds that aligned common-data image in the localization target.
-The target registers it once with `udata_setAppData` before catalog publication; the application ships no loose catalog files.
-
-Catalog construction, resource loading, pattern parsing, and classic `MessageFormat` construction finish single-threaded before publication.
-Published catalog semantics and patterns are immutable; each message serializes access to its cached formatter as ICU 78.3 requires, while arguments and output remain call-local.
-Core Unicode text and CLI retain their current dependency boundaries.
+Build rules compile bundles with same-version `genrb` and `pkgdata`, embed one `aobus_messages.dat` image into `//app/i18n:i18n`, and register it once via `udata_setAppData` so applications ship zero loose catalog files.
+All pattern parsing and `MessageFormat` construction complete single-threaded before publication; published catalogs are immutable and serialize concurrent formatting per cached message formatter while keeping Core and CLI free of ICU `i18n`.
 
 ## Alternatives considered
 
-### GNU gettext PO/MO
-
-Not selected.
-Its catalog and translator tooling are mature, but its runtime plural API and source-text identity do not provide the required stable-id, complete-message plural/select contract without Aobus-specific conventions and a second formatter/compiler layer.
-
-### Aobus-owned YAML or JSON messages
-
-Not selected.
-The file syntax would be small, but plural/select parsing, argument validation, pseudo-localization, fallback, and native generation would become project-owned internationalization machinery.
-
-### Per-frontend native catalogs
-
-Not selected.
-They would preserve separate English authorities and could not give shared UIModel copy one placeholder/fallback gate.
-
-### ICU MessageFormat 2
-
-Not selected for this release because its ICU 78.3 C++ API is technology preview.
-The stable classic API supplies the required named arguments, plural, select, and validation model.
+- **GNU gettext PO/MO:** source-string keys and plural-only runtime calls lack stable semantic IDs and arbitrary nested `plural`/`select` patterns without bespoke compiler wrappers.
+- **Project-owned YAML or JSON catalogs:** turns plural/select grammar, argument-type validation, pseudo-localization, and WinUI projection into custom i18n infrastructure.
+- **Separate native catalogs per frontend:** duplicates English copy and loses one shared placeholder and fallback check for UIModel messages.
+- **ICU MessageFormat 2:** its C++ API remained technology preview in ICU 78.3, whereas classic `MessageFormat` provided a stable contract.
 
 ## Consequences
 
-- Interactive executables gain the ICU i18n runtime from the same exact ICU family already used for `uc` and `data`; CLI does not.
-- Native Windows builds explicitly enable and version-check the matching ICU `tools` feature, but do not deploy ICU tools.
-- Translators initially edit ICU resource text and MessageFormat patterns rather than PO/XLIFF files. This is proportionate for English, neutral German, and generated pseudo assets; stable ids and patterns permit a later import/export adapter without changing callers.
-- English fallback and placeholder correctness are build/test contracts rather than frontend conventions.
-- Embedded `.dat`, pseudo, and `.resw` generation are deterministic repository tooling, not independently authored or deployed loose assets.
-- WinUI locale lookup uses explicit MRT context and must prove unpackaged PRI packaging on native Windows.
-- WinUI C++ lookups retain canonical message keys. Generated single-argument native patterns use positional `{0}` under those keys, and only XAML property lookup receives a generated property-qualified alias.
-- Concurrent formatting follows ICU's explicit synchronization requirement with one lock per cached message formatter and is covered by a focused test plus the first integration's TSan gate; published formatter reconfiguration is forbidden.
-- A future move to stable MessageFormat 2 or another authoring format requires a new decision and must preserve typed callers and canonical ids.
+- Interactive executables link governed ICU `i18n` from the same exact ICU release as `uc` and `data`, while build-graph checks enforce that the CLI never links `app/i18n` or ICU `i18n`.
+- Placeholder parity, English fallback, pseudo-locale generation, and WinUI `.resw` emission are deterministic build-time guarantees rather than runtime conventions.
+- Contributors author ICU resource syntax directly unless a translator import/export adapter is introduced later.
 
-## Current authorities
+## Related documents
 
-- [Presentation architecture](../system/presentation/README.md)
-- [Interactive localization specification](../system/presentation/localization.md)
-- [Presentation text catalog reference](../system/presentation/text-catalog.md)
-- [Unicode text operations](../system/unicode-text.md)
-
-## Supersession
-
-Not superseded.
+- [Interactive localization](../system/presentation/localization.md)
+- [Text catalog](../system/presentation/text-catalog.md)
+- [Localization workflow](../development/localization.md)
+- [Decision 0011: adopt ICU for Unicode text](0011-adopt-icu-for-unicode-text.md)

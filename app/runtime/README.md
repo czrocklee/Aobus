@@ -11,7 +11,7 @@ GTK, TUI, WinUI, AppKit, and CLI consume this layer directly or through UIModel;
 - Preserve stable placement and teardown ordering before adding a borrower or subscription. The [session lifecycle contract](../../doc/system/session-lifecycle.md) owns those requirements.
 
 The [system overview](../../doc/system/overview.md) explains dependency direction; [subsystem topics](../../doc/system/README.md) own the detailed behavior and tests.
-Use [application-layer review](../../doc/development/application-layer-review.md) for change review.
+Use [design review](../../doc/development/design-review.md) for change review.
 
 ## Headers and consumers
 
