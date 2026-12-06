@@ -150,12 +150,15 @@ namespace ao::rt::test
     auto initialPlan = LibraryScan{libraryFixture.library()}.buildPlan().value();
     auto initialRes = ScanApplyOperation{libraryFixture.library(), std::move(initialPlan), {}, {}}.run();
     REQUIRE(initialRes);
+    REQUIRE(initialRes->insertedIds.size() == 1);
     std::filesystem::remove(libraryFixture.root() / "song.flac");
 
     auto missingPlan = LibraryScan{libraryFixture.library()}.buildPlan().value();
     auto missingRes = ScanApplyOperation{libraryFixture.library(), std::move(missingPlan), {}, {}}.run();
     REQUIRE(missingRes);
     CHECK(missingRes->missingCount == 1);
+    CHECK(missingRes->statusChangedIds == initialRes->insertedIds);
+    CHECK(missingRes->mutatedIds.empty());
     auto const missingRevision = libraryRevision(libraryFixture);
 
     auto repeatedPlan = LibraryScan{libraryFixture.library()}.buildPlan().value();
@@ -167,6 +170,7 @@ namespace ao::rt::test
 
     REQUIRE(repeatedRes);
     CHECK(repeatedRes->missingCount == 1);
+    CHECK(repeatedRes->statusChangedIds.empty());
     CHECK(repeatedRes->libraryRevision == 0);
     CHECK(libraryRevision(libraryFixture) == missingRevision);
   }

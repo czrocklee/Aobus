@@ -58,7 +58,7 @@ namespace ao::uimodel
   bool LibraryScanWorkflowResult::hasMutatedLibrary() const noexcept
   {
     return optApplyResult && (!optApplyResult->insertedIds.empty() || !optApplyResult->mutatedIds.empty() ||
-                              !optApplyResult->relinkedIds.empty());
+                              !optApplyResult->relinkedIds.empty() || !optApplyResult->statusChangedIds.empty());
   }
 
   LibraryScanPlanDisposition decideLibraryScanPlan(LibraryScanPlanSummary const& summary) noexcept

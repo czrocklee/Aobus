@@ -1135,6 +1135,7 @@ namespace ao::rt
       _result.insertedIds.clear();
       _result.mutatedIds.clear();
       _result.relinkedIds.clear();
+      _result.statusChangedIds.clear();
       _result.relinkedFileCount = 0;
       _result.missingCount = 0;
       _manifestMutated = false;
@@ -1556,6 +1557,15 @@ namespace ao::rt
       return;
     }
 
+    // Every Track of the file reads the new status. Copy the ids before the
+    // manifest update can move the stored record.
+    auto trackIds = std::vector<TrackId>{optManifest->segmentTrackIds().begin(), optManifest->segmentTrackIds().end()};
+
+    if (auto const trackId = optManifest->trackId(); trackId != kInvalidTrackId)
+    {
+      trackIds.push_back(trackId);
+    }
+
     auto builder = library::FileManifestBuilder::fromView(*optManifest);
     builder.status(library::FileStatus::Missing);
 
@@ -1566,6 +1576,7 @@ namespace ao::rt
     }
 
     _manifestMutated = true;
+    _result.statusChangedIds.append_range(trackIds);
   }
 
   std::optional<MediaTrack> ScanApplyOperation::loadTrackBuilder(ScanItem const& item,

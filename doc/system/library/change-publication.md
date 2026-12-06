@@ -50,7 +50,7 @@ This contract belongs to the **application runtime** layer in the [system archit
 One `LibraryChangeSet` may describe:
 
 - complete library reset;
-- inserted, deleted, and metadata-mutated track ids;
+- inserted, deleted, and mutated track ids, a Track being mutated when stored data its rows read changed, such as its metadata, tags, properties, URI, or file status;
 - upserted and deleted list ids;
 - a canonical regular remove/insert/update edit script or complete reset for each affected saved List raw order.
 

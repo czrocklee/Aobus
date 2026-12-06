@@ -572,6 +572,12 @@ namespace ao::rt::test
     std::filesystem::rename(path, backup);
     auto missing = fixture.scan();
     CHECK(missing.missingCount == 1);
+    // Every segment of the carrier reads the new status.
+    CHECK(missing.statusChangedIds == imported.insertedIds);
+    // The status is already Missing, so a repeated scan reports no change.
+    auto const repeated = fixture.scan();
+    CHECK(repeated.missingCount == 1);
+    CHECK(repeated.statusChangedIds.empty());
     std::filesystem::remove(fixture.musicRoot / "image.cue");
     std::filesystem::rename(backup, path);
     auto plan = fixture.plan();
