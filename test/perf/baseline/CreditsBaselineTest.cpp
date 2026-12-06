@@ -23,9 +23,9 @@
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackWriter.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/completion/CompletionService.h>
@@ -411,7 +411,7 @@ namespace ao::rt::test
             kInvalidViewId,
             TrackSourceLease{sourcePtr},
             fixture.storage,
-            TrackOrderSpec{.sortBy = {{TrackSortField::Conductor}, {TrackSortField::Title}}});
+            TrackPresentationSpec{.sortBy = {{TrackSortField::Conductor}, {TrackSortField::Title}}});
         },
         [&]
         {

@@ -8,8 +8,8 @@
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSourceLease.h>
@@ -54,7 +54,7 @@ namespace ao::rt::test
         kInvalidViewId,
         TrackSourceLease{smartSourcePtr},
         libraryFixture.library(),
-        TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}}));
+        TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}}));
     }
 
     auto const before = ::ao::rt::detail::RuntimeOperationProbe::counts(*projections.front());

@@ -3,20 +3,24 @@
 
 #include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/LoopExecutor.h>
 #include <ao/async/OperationCancelled.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Task.h>
 #include <ao/async/TaskFuture.h>
+#include <ao/compat/MoveOnlyFunction.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <gsl-lite/gsl-lite.hpp>
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <future>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <stop_token>
@@ -25,6 +29,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace ao::rt::test
 {
@@ -251,6 +256,385 @@ namespace ao::rt::test
     auto future = runtime.spawn(makeReadyTaskAsync(std::move(valuePtr)));
     CHECK_FALSE(valuePtr);
     CHECK(*future.get() == 42);
+  }
+
+  TEST_CASE("AsyncRuntime - runChunks handles empty and single-chunk inputs", "[concurrency]")
+  {
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 2};
+    auto const runner = runtime.chunkRunner();
+
+    runner.runChunks({});
+
+    bool ranOnCaller = false;
+    auto const callerThread = std::this_thread::get_id();
+    auto single = std::vector<compat::MoveOnlyFunction<void()>>{};
+    single.emplace_back([&ranOnCaller, callerThread] { ranOnCaller = std::this_thread::get_id() == callerThread; });
+
+    runner.runChunks(std::move(single));
+    CHECK(ranOnCaller);
+  }
+
+  TEST_CASE("AsyncRuntime - runChunks orders a helper chunk's accesses before the caller's join", "[concurrency]")
+  {
+    // Chunk 0 holds its claimant until another thread has started chunk 1, so
+    // two threads always share the work and the caller often joins while the
+    // helper is still finishing chunk 1. Both chunks read their own heap
+    // capture and write their own result, so whichever chunk the helper claims
+    // performs a cross-thread write that the caller reads after the join; the
+    // chunk-0 gate keeps the helper from being starved out of the round. The
+    // varying tail delay sweeps the helper's completion across the caller's
+    // join.
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 1};
+    auto const runner = runtime.chunkRunner();
+    constexpr std::int32_t kRounds = 1'000;
+    constexpr std::int32_t kDelaySteps = 8;
+    constexpr auto kHangTimeout = std::chrono::seconds{30};
+
+    for (std::int32_t round = 0; round < kRounds; ++round)
+    {
+      auto chunkOneStarted = std::atomic<bool>{false};
+      auto timedOut = std::atomic<bool>{false};
+      std::int32_t result0 = 0;
+      std::int32_t result1 = 0;
+      auto payload0 = std::vector<std::int32_t>(16, round);
+      auto payload1 = std::vector<std::int32_t>(16, round + 1);
+      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+      chunks.emplace_back(
+        [&chunkOneStarted, &timedOut, &result0, payload = std::move(payload0), kHangTimeout]
+        {
+          auto const deadline = std::chrono::steady_clock::now() + kHangTimeout;
+
+          while (!chunkOneStarted.load(std::memory_order_acquire))
+          {
+            if (std::chrono::steady_clock::now() >= deadline)
+            {
+              timedOut.store(true, std::memory_order_relaxed);
+              break;
+            }
+
+            std::this_thread::yield();
+          }
+
+          result0 = payload.front() + payload.back();
+        });
+      chunks.emplace_back(
+        [&chunkOneStarted, &result1, payload = std::move(payload1), delay = round % kDelaySteps]
+        {
+          chunkOneStarted.store(true, std::memory_order_release);
+
+          for (std::int32_t step = 0; step < delay; ++step)
+          {
+            std::this_thread::yield();
+          }
+
+          result1 = payload.front() + payload.back();
+        });
+
+      runner.runChunks(std::move(chunks));
+      REQUIRE_FALSE(timedOut.load(std::memory_order_relaxed));
+      REQUIRE(result0 == round * 2);
+      REQUIRE(result1 == (round + 1) * 2);
+    }
+  }
+
+  TEST_CASE("AsyncRuntime - default serial ChunkRunner runs chunks in order and preserves first exception")
+  {
+    auto const runner = ChunkRunner{};
+    CHECK_FALSE(runner.isParallel());
+    CHECK(runner.planChunks(10'000, 1).count == 1);
+    CHECK(runner.planChunks(10'000, 1).size == 10'000);
+
+    auto order = std::vector<std::int32_t>{};
+    auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+
+    for (std::int32_t index = 0; index < 4; ++index)
+    {
+      chunks.emplace_back(
+        [&order, index]
+        {
+          order.push_back(index);
+
+          if (index == 1)
+          {
+            throw std::runtime_error{"serial chunk 1 failed"};
+          }
+
+          if (index == 3)
+          {
+            throw std::runtime_error{"serial chunk 3 failed"};
+          }
+        });
+    }
+
+    bool threw = false;
+
+    try
+    {
+      runner.runChunks(std::move(chunks));
+    }
+    catch (std::runtime_error const& error)
+    {
+      threw = true;
+      CHECK(std::string_view{error.what()} == "serial chunk 1 failed");
+    }
+
+    CHECK(threw);
+    CHECK(order == std::vector<std::int32_t>{0, 1, 2, 3});
+  }
+
+  TEST_CASE("AsyncRuntime - runChunks rethrows the lowest chunk index exception after all chunks finish",
+            "[concurrency]")
+  {
+    struct UnwindSignal final
+    {
+      std::atomic<bool>& flag;
+
+      explicit UnwindSignal(std::atomic<bool>& flagRef) noexcept
+        : flag{flagRef}
+      {
+      }
+      UnwindSignal(UnwindSignal const&) = delete;
+      UnwindSignal& operator=(UnwindSignal const&) = delete;
+      UnwindSignal(UnwindSignal&&) = delete;
+      UnwindSignal& operator=(UnwindSignal&&) = delete;
+      ~UnwindSignal() { flag.store(true, std::memory_order_release); }
+    };
+
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 4};
+    auto counter = std::atomic<std::int32_t>{0};
+    auto chunkThreeUnwound = std::atomic<bool>{false};
+    auto timedOut = std::atomic<bool>{false};
+    auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+    constexpr auto kHangTimeout = std::chrono::seconds{30};
+
+    // Chunk 1 waits until chunk 3 is already unwinding from its throw, so
+    // chunk order — not completion order — must decide the rethrown exception,
+    // and every other chunk must still run before runChunks returns.
+    for (std::int32_t index = 0; index < 4; ++index)
+    {
+      chunks.emplace_back(
+        [&counter, &chunkThreeUnwound, &timedOut, index, kHangTimeout]
+        {
+          counter.fetch_add(1, std::memory_order_relaxed);
+
+          if (index == 3)
+          {
+            auto const signal = UnwindSignal{chunkThreeUnwound};
+            throw std::runtime_error{"chunk 3 failed"};
+          }
+
+          if (index == 1)
+          {
+            auto const deadline = std::chrono::steady_clock::now() + kHangTimeout;
+
+            while (!chunkThreeUnwound.load(std::memory_order_acquire))
+            {
+              if (std::chrono::steady_clock::now() >= deadline)
+              {
+                timedOut.store(true, std::memory_order_relaxed);
+                break;
+              }
+
+              std::this_thread::yield();
+            }
+
+            throw std::runtime_error{"chunk 1 failed"};
+          }
+        });
+    }
+
+    bool threw = false;
+
+    try
+    {
+      runtime.chunkRunner().runChunks(std::move(chunks));
+    }
+    catch (std::runtime_error const& error)
+    {
+      threw = true;
+      CHECK(std::string_view{error.what()} == "chunk 1 failed");
+    }
+
+    CHECK_FALSE(timedOut.load(std::memory_order_relaxed));
+    CHECK(threw);
+    CHECK(counter.load() == 4);
+  }
+
+  TEST_CASE("AsyncRuntime - runChunks after requestStop still runs every chunk on the caller", "[concurrency]")
+  {
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 2};
+    runtime.requestStop();
+    runtime.join();
+
+    // The pool is stopped and would never run a posted helper, so the caller
+    // must run every chunk inline instead of hanging on the latch.
+    auto counter = std::atomic<std::int32_t>{0};
+    auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+
+    for (std::int32_t index = 0; index < 8; ++index)
+    {
+      chunks.emplace_back([&counter] { counter.fetch_add(1, std::memory_order_relaxed); });
+    }
+
+    runtime.chunkRunner().runChunks(std::move(chunks));
+    CHECK(counter.load() == 8);
+  }
+
+  TEST_CASE("AsyncRuntime - runChunks destroys every chunk on the caller before returning", "[concurrency]")
+  {
+    // Moved-from probes are disarmed, so only the final chunk object counts.
+    struct DestructionProbe final
+    {
+      std::atomic<std::int32_t>* destroyed = nullptr;
+      std::atomic<bool>* destroyedOffCaller = nullptr;
+      std::thread::id caller{};
+
+      DestructionProbe(std::atomic<std::int32_t>& destroyedRef, std::atomic<bool>& offCallerRef)
+        : destroyed{&destroyedRef}, destroyedOffCaller{&offCallerRef}, caller{std::this_thread::get_id()}
+      {
+      }
+
+      DestructionProbe(DestructionProbe&& other) noexcept
+        : destroyed{std::exchange(other.destroyed, nullptr)}
+        , destroyedOffCaller{std::exchange(other.destroyedOffCaller, nullptr)}
+        , caller{other.caller}
+      {
+      }
+
+      DestructionProbe(DestructionProbe const&) = delete;
+      DestructionProbe& operator=(DestructionProbe const&) = delete;
+      DestructionProbe& operator=(DestructionProbe&&) = delete;
+
+      ~DestructionProbe()
+      {
+        if (destroyed == nullptr)
+        {
+          return;
+        }
+
+        if (std::this_thread::get_id() != caller)
+        {
+          destroyedOffCaller->store(true);
+        }
+
+        destroyed->fetch_add(1);
+      }
+    };
+
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 4};
+    auto destroyed = std::atomic<std::int32_t>{0};
+    auto destroyedOffCaller = std::atomic<bool>{false};
+    auto ran = std::atomic<std::int32_t>{0};
+    auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+
+    for (std::int32_t index = 0; index < 16; ++index)
+    {
+      chunks.emplace_back([probe = DestructionProbe{destroyed, destroyedOffCaller}, &ran]
+                          { ran.fetch_add(1, std::memory_order_relaxed); });
+    }
+
+    runtime.chunkRunner().runChunks(std::move(chunks));
+    CHECK(ran.load() == 16);
+    CHECK(destroyed.load() == 16);
+    CHECK_FALSE(destroyedOffCaller.load());
+  }
+
+  TEST_CASE("AsyncRuntime - planChunks bounds chunks by size and by the threads that run them")
+  {
+    auto executor = InlineExecutor{};
+    auto runtime = Runtime{executor, 3};
+    auto const runner = runtime.chunkRunnerWithThreadBudget(4);
+    CHECK(runner.isParallel());
+
+    SECTION("work shorter than two chunks stays whole")
+    {
+      CHECK(runner.planChunks(0, 100).count == 1);
+      CHECK(runner.planChunks(0, 100).size == 0);
+      CHECK(runner.planChunks(199, 100).count == 1);
+      CHECK(runner.planChunks(199, 100).size == 199);
+    }
+
+    SECTION("every chunk except the last honors the minimum and no plan exceeds the pool plus the caller")
+    {
+      for (std::size_t const items : {std::size_t{200}, std::size_t{350}, std::size_t{1'000}, std::size_t{100'000}})
+      {
+        auto const plan = runner.planChunks(items, 100);
+        CHECK(plan.count >= 2);
+        CHECK(plan.count <= 4);
+        // Only the last chunk may fall below the minimum; every other chunk
+        // holds exactly size items.
+        CHECK(plan.size >= 100);
+        CHECK(plan.count * 100 <= items);
+        CHECK(plan.size * plan.count >= items);
+        CHECK(plan.size * (plan.count - 1) < items);
+      }
+    }
+
+    SECTION("thread budgets clamp into the pool plus the caller")
+    {
+      auto const zeroBudget = runtime.chunkRunnerWithThreadBudget(0);
+      CHECK(zeroBudget.planChunks(10'000, 1).count == 1);
+
+      auto const hugeBudget = runtime.chunkRunnerWithThreadBudget(1'000'000);
+      CHECK(hugeBudget.planChunks(10'000, 1).count == 4);
+    }
+
+    SECTION("the runner applies its thread budget to the split")
+    {
+      auto const plan = runner.planChunks(5, 1);
+      CHECK(plan.count == 3);
+      CHECK(plan.size == 2);
+    }
+  }
+
+  TEST_CASE("AsyncRuntime - planChunkSplit never leaves trailing empty or out-of-bounds chunks")
+  {
+    constexpr auto kUnbounded = std::numeric_limits<std::size_t>::max();
+
+    // High thread budgets with small remainders must never round the chunk size
+    // up so far that trailing chunks start at or past itemCount: e.g. (5, 1) on
+    // 4 threads, (130, 4) on 32 threads, and (24'577, 128) on 192 threads.
+    struct Case final
+    {
+      std::size_t items;
+      std::size_t minChunk;
+      std::size_t threads;
+    };
+
+    for (auto const [items, minChunk, threads] : {Case{.items = 5, .minChunk = 1, .threads = 4},
+                                                  Case{.items = 130, .minChunk = 4, .threads = 32},
+                                                  Case{.items = 24'577, .minChunk = 128, .threads = 192},
+                                                  Case{.items = 16'641, .minChunk = 128, .threads = 130}})
+    {
+      auto const plan = planChunkSplit(items, minChunk, threads, kUnbounded);
+      CHECK(plan.count >= 2);
+      CHECK(plan.count <= threads);
+      CHECK(plan.size * plan.count >= items);
+      CHECK(plan.size * (plan.count - 1) < items);
+    }
+
+    auto const plan5 = planChunkSplit(5, 1, 4, kUnbounded);
+    CHECK(plan5.count == 3);
+    CHECK(plan5.size == 2);
+
+    auto const planMax = planChunkSplit(kUnbounded, 2048, 4, 4);
+    CHECK(planMax.count == 4);
+    CHECK(planMax.size >= kUnbounded / 4);
+    CHECK(planMax.size <= (kUnbounded / 4) + 1);
+
+    // A call site capped at 8 chunks saturates the cap once its items exceed
+    // 8 * minChunkItems; pin the split arithmetic just past that boundary.
+    auto const saturated = planChunkSplit(16'385, 2048, 16, 8);
+    CHECK(saturated.count == 8);
+    CHECK(saturated.size == 2049);
+
+    CHECK(planChunkSplit(0, 128, 4, kUnbounded).count == 1);
+    CHECK(planChunkSplit(0, 128, 4, kUnbounded).size == 0);
   }
 
   TEST_CASE("AsyncRuntime - spawn switches to worker and returns through callback executor", "[concurrency]")

@@ -6,11 +6,13 @@
 #include "runtime/RuntimeOperationProbe.h"
 #include "runtime/source/SmartListEvaluator.h"
 #include "test/TestFixtureSupport.h"
+#include "test/library/TrackTestSupport.h"
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
 #include <ao/library/LibraryWrite.h>
@@ -26,12 +28,18 @@
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceDelta.h>
+#include <ao/rt/source/TrackSourceLease.h>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -1134,5 +1142,189 @@ namespace ao::rt::test
     auto lease = ao::test::requireValue(cache.acquire(listId));
     CHECK(lease->state() == TrackSourceState::Live);
     CHECK(sourceTrackIds(lease.source()) == std::vector{kept});
+  }
+
+  namespace
+  {
+    // Adds the tracks indexed [firstIndex, firstIndex + count) and returns their
+    // IDs in index order. Every third track shares an artist, and every
+    // fiftieth carries a non-ASCII title, spread across every scan chunk so
+    // each worker exercises both the ASCII and ICU caseless-folding paths.
+    std::vector<TrackId> addPartitionedScanTracks(library::MusicLibrary& library,
+                                                  std::int32_t const firstIndex,
+                                                  std::int32_t const count)
+    {
+      auto trackIds = std::vector<TrackId>{};
+      auto transaction = library::test::writeTransaction(library);
+      auto const populateRes = transaction.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          for (std::int32_t index = firstIndex; index < firstIndex + count; ++index)
+          {
+            auto const title =
+              index % 50 == 0 ? std::format("Track {:03} 无双 ARTIST", index) : std::format("Track {:03}", index);
+            auto spec = library::test::TrackSpec{
+              .title = title,
+              .artist = index % 3 == 0 ? "Shared Artist" : std::format("Artist {}", index % 7),
+              .uri = std::format("partitioned-scan-{:03}.flac", index),
+            };
+            trackIds.push_back(library::test::addTrack(library, write, spec));
+          }
+
+          return {};
+        });
+      REQUIRE(populateRes);
+      REQUIRE(transaction.commit());
+      return trackIds;
+    }
+  } // namespace
+
+  TEST_CASE("TrackSourceCache - partitioned membership scan matches the serial scan", "[concurrency]")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    std::ignore = addPartitionedScanTracks(libraryFixture.library(), 0, 300);
+
+    // Each cache binds its own LibraryChanges replica, so give each its own.
+    auto serialChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto parallelChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto serialCache = TrackSourceCache{libraryFixture.library(), serialChanges};
+    auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
+    auto parallelCache =
+      TrackSourceCache{libraryFixture.library(), parallelChanges, scanRuntime.chunkRunnerWithThreadBudget(4)};
+    serialCache.reloadAllTracks();
+    parallelCache.reloadAllTracks();
+
+    auto const expressions = std::array<std::string, 6>{
+      R"($title ~ "track")",
+      R"($title ~ "artist")",
+      R"($artist ~ "shared artist")",
+      R"($title ~ "无双" or $artist ~ "artist")",
+      R"($title ~ "track 01" and $artist ~ "artist 2")",
+      "true",
+    };
+
+    for (auto const& expression : expressions)
+    {
+      auto const spec = SourceSpec{.baseListId = kAllTracksListId, .filterExpression = expression};
+      auto serialLease = ao::test::requireValue(serialCache.acquire(spec));
+      auto parallelLease = ao::test::requireValue(parallelCache.acquire(spec));
+      REQUIRE(serialLease->state() == TrackSourceState::Live);
+      REQUIRE(parallelLease->state() == TrackSourceState::Live);
+      auto const serialIds = sourceTrackIds(serialLease.source());
+      auto const parallelIds = sourceTrackIds(parallelLease.source());
+      CHECK_FALSE(serialIds.empty());
+      CHECK(serialIds == parallelIds);
+    }
+
+    CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(serialCache).partitionedMembershipScans == 0);
+    CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(parallelCache).partitionedMembershipScans ==
+          expressions.size());
+
+    // A broken expression must surface the same error through both paths.
+    auto const broken = SourceSpec{.baseListId = kAllTracksListId, .filterExpression = R"($title ~)"};
+    auto serialLease = ao::test::requireValue(serialCache.acquire(broken));
+    auto parallelLease = ao::test::requireValue(parallelCache.acquire(broken));
+    auto const optSerialError = serialCache.sourceError(serialLease);
+    auto const optParallelError = parallelCache.sourceError(parallelLease);
+    REQUIRE(optSerialError);
+    REQUIRE(optParallelError);
+    CHECK(optSerialError->code == optParallelError->code);
+    CHECK(optSerialError->message == optParallelError->message);
+  }
+
+  TEST_CASE("TrackSourceCache - one partitioned rescan rebuilds every filter sharing an upstream", "[concurrency]")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const initialIds = addPartitionedScanTracks(libraryFixture.library(), 0, 300);
+
+    auto serialChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto parallelChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto serialCache = TrackSourceCache{libraryFixture.library(), serialChanges};
+    auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
+    auto parallelCache =
+      TrackSourceCache{libraryFixture.library(), parallelChanges, scanRuntime.chunkRunnerWithThreadBudget(4)};
+    serialCache.reloadAllTracks();
+    parallelCache.reloadAllTracks();
+
+    // Every filter over All Tracks shares one upstream, so its leases stay
+    // alive together. The broken filter sits between live ones: the shared
+    // scan must route each live filter's matches back to its own list.
+    auto const expressions = std::array<std::string, 4>{
+      R"($artist ~ "shared artist")",
+      R"($title ~)",
+      R"($title ~ "无双")",
+      "true",
+    };
+    auto serialLeases = std::vector<TrackSourceLease>{};
+    auto parallelLeases = std::vector<TrackSourceLease>{};
+
+    for (auto const& expression : expressions)
+    {
+      auto const spec = SourceSpec{.baseListId = kAllTracksListId, .filterExpression = expression};
+      serialLeases.push_back(ao::test::requireValue(serialCache.acquire(spec)));
+      parallelLeases.push_back(ao::test::requireValue(parallelCache.acquire(spec)));
+    }
+
+    REQUIRE(parallelCache.sourceError(parallelLeases[1]));
+
+    // Change the library behind both caches, so only the shared rescan, not the
+    // scans at acquisition, can produce the expected memberships.
+    {
+      auto transaction = library::test::writeTransaction(libraryFixture.library());
+      auto const removeRes = transaction.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          for (std::size_t index = 0; index < initialIds.size(); index += 6)
+          {
+            auto const removedRes = write.tracks().remove(initialIds[index]);
+            REQUIRE(removedRes);
+            REQUIRE(*removedRes);
+          }
+
+          return {};
+        });
+      REQUIRE(removeRes);
+      REQUIRE(transaction.commit());
+    }
+
+    auto const addedIds = addPartitionedScanTracks(libraryFixture.library(), 300, 30);
+    auto const scansBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(parallelCache).partitionedMembershipScans;
+    serialCache.reloadAllTracks();
+    parallelCache.reloadAllTracks();
+
+    CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(parallelCache).partitionedMembershipScans == scansBefore + 1);
+
+    auto const expectedIds = [&](auto const matches)
+    {
+      auto ids = std::vector<TrackId>{};
+
+      for (std::int32_t index = 0; index < 330; ++index)
+      {
+        if ((index >= 300 || index % 6 != 0) && matches(index))
+        {
+          ids.push_back(index < 300 ? initialIds[static_cast<std::size_t>(index)]
+                                    : addedIds[static_cast<std::size_t>(index - 300)]);
+        }
+      }
+
+      // Filters keep the All Tracks order, which ascends by track ID.
+      std::ranges::sort(ids);
+      return ids;
+    };
+
+    auto const sharedArtistIds = expectedIds([](std::int32_t const index) { return index % 3 == 0; });
+    auto const nonAsciiTitleIds = expectedIds([](std::int32_t const index) { return index % 50 == 0; });
+    auto const allIds = expectedIds([](std::int32_t) { return true; });
+    REQUIRE(nonAsciiTitleIds.size() == 5);
+
+    CHECK(sourceTrackIds(parallelLeases[0].source()) == sharedArtistIds);
+    CHECK(sourceTrackIds(parallelLeases[2].source()) == nonAsciiTitleIds);
+    CHECK(sourceTrackIds(parallelLeases[3].source()) == allIds);
+    CHECK(parallelCache.sourceError(parallelLeases[1]));
+
+    for (std::size_t index = 0; index < expressions.size(); ++index)
+    {
+      CHECK(sourceTrackIds(parallelLeases[index].source()) == sourceTrackIds(serialLeases[index].source()));
+    }
   }
 } // namespace ao::rt::test

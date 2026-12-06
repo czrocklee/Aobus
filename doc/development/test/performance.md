@@ -129,6 +129,7 @@ AOBUS_AUDIT_OBSERVATIONS=1000 ./ao measure performance --filter 'PerformanceRevi
 AOBUS_AUDIT_COMPLETION_HISTORY=200000 ./ao measure performance --filter 'CompletionVocabularyBaseline - *' --samples 40 --warmups 2 --output /tmp/completion-history.json
 AOBUS_AUDIT_QUERY_ATOMS=512 ./ao measure performance --filter 'PerformanceReview - query expression*' --samples 40 --warmups 2 --output /tmp/query-boundary.json
 ./ao measure performance --filter 'PerformanceReview - query completion analyzer edits' --samples 40 --warmups 2 --output /tmp/query-completion.json
+./ao measure performance --filter 'PerformanceReview - partitioned projection rebuild and smart-list scan' --samples 20 --warmups 1 --output /tmp/parallel-pipeline.json
 ```
 
 On Windows, set the corresponding environment variable before `ao.bat measure performance`
@@ -170,6 +171,12 @@ and write reports to the guest's local temporary directory.
   end-of-input and mid-input cursors. Input cardinality is the full input byte
   count. Context assertions and destruction of the returned result are outside
   the timed region; runtime vocabulary lookup and rendering are not measured.
+- [`ParallelPipelineBaselineTest.cpp`](../../../test/perf/baseline/ParallelPipelineBaselineTest.cpp)
+  compares serial versus `ChunkRunner`-partitioned full projection rebuilds
+  (`Albums` and `Songs` presets) and `SmartListEvaluator` membership scans
+  (match-all, comparison-heavy, and caseless substring predicates) across
+  synthetic datasets from 1,024 to 100,000 tracks, verifying exact sequence
+  equivalence outside the timed region.
 
 ### Classical metadata baseline
 

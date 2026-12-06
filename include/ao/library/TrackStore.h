@@ -129,6 +129,9 @@ namespace ao::library
     explicit Reader(lmdb::IntegerKeyDatabase::Reader hotReader, lmdb::IntegerKeyDatabase::Reader coldReader);
 
     Iterator beginFor(LoadMode mode) const;
+    // Cursor-scan start positioned at firstId (MDB_SET_RANGE), so a dense
+    // ascending selection does not walk records before its first ID.
+    Iterator beginFor(LoadMode mode, std::uint32_t firstId) const;
     bool shouldUseCursorScan(std::span<TrackId const> ids, LoadMode mode) const;
 
     lmdb::IntegerKeyDatabase::Reader _hotReader;
@@ -202,7 +205,9 @@ namespace ao::library
 
     auto requested = ids.begin();
 
-    for (auto iterator = beginFor(mode); iterator != EndSentinel{} && requested != ids.end(); ++iterator)
+    // Every exhausted request breaks before the cursor advances, so the scan
+    // stops on the row that matches the last requested ID.
+    for (auto iterator = beginFor(mode, ids.front().raw()); iterator != EndSentinel{}; ++iterator)
     {
       auto&& [storedId, view] = *iterator;
 
@@ -219,7 +224,11 @@ namespace ao::library
       if (*requested == storedId)
       {
         std::invoke(visitor, storedId, view);
-        ++requested;
+
+        if (++requested == ids.end())
+        {
+          break;
+        }
       }
     }
   }
@@ -268,4 +277,14 @@ namespace ao::library
     friend class WriteTransaction;
     friend class detail::TrackWriteAccess;
   };
+
+  /**
+   * Decision rule for TrackStore::Reader::visitTracks: whether a request for
+   * @p ids inside a table of @p rowCount rows takes the cursor-scan path.
+   * Pure arithmetic over the request shape and row count, so it is directly
+   * unit tested; the reader contributes only the per-mode row count. Requests
+   * that are not strictly ascending, or sparser than a quarter of the rows
+   * their key span can visit, keep point-lookup behavior.
+   */
+  bool shouldUseTrackCursorScan(std::span<TrackId const> ids, std::size_t rowCount);
 } // namespace ao::library

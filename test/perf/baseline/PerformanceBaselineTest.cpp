@@ -33,7 +33,6 @@
 #include <ao/query/QueryCompilation.h>
 #include <ao/query/detail/Bytecode.h>
 #include <ao/rt/Log.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -1503,7 +1502,7 @@ namespace ao::rt::test
             kInvalidViewId,
             TrackSourceLease{sourcePtr},
             _libraryFixture.library(),
-            TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}}));
+            TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}}));
           _smartSources.push_back(std::move(sourcePtr));
         }
 
@@ -1511,7 +1510,7 @@ namespace ao::rt::test
           kInvalidViewId,
           TrackSourceLease{_orderedPtr},
           _libraryFixture.library(),
-          TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}}));
+          TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}}));
 
         auto transaction = library::test::writeTransaction(_libraryFixture.library());
         auto builder = library::ListBuilder::makeEmpty().name("Performance ordered List");

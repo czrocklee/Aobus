@@ -6,6 +6,7 @@
 #include "TrackSourceLease.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/ChunkRunner.h>
 
 #include <cstddef>
 #include <memory>
@@ -42,7 +43,15 @@ namespace ao::rt
   class TrackSourceCache final
   {
   public:
-    TrackSourceCache(library::MusicLibrary const& library, LibraryChanges const& changes);
+    /**
+     * @param scanChunks Chunk runner whose worker pool runs partitioned
+     *        smart-list membership scans over large upstream sources; any
+     *        parallel runner borrows an async runtime that must outlive this
+     *        cache. A default runner keeps scans serial on the calling thread.
+     */
+    TrackSourceCache(library::MusicLibrary const& library,
+                     LibraryChanges const& changes,
+                     async::ChunkRunner scanChunks = {});
     ~TrackSourceCache();
 
     TrackSourceCache(TrackSourceCache const&) = delete;

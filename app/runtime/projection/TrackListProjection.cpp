@@ -8,6 +8,7 @@
 #include "runtime/projection/TrackProjectionEditScript.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/Signal.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/Enumerate.h>
@@ -18,7 +19,6 @@
 #include <ao/library/RecordingDate.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/ScopedTimer.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackField.h>
@@ -40,6 +40,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -63,7 +64,6 @@ namespace ao::rt
     constexpr std::size_t kMinimumArenaRebaseBytes = std::size_t{64} * 1024U;
     constexpr std::size_t kMinimumRowsBetweenRebases = 256;
     constexpr std::size_t kRebaseChurnDivisor = 4;
-    constexpr unsigned char kAsciiMax = 0x7fU;
 
     struct SortKeys final
     {
@@ -125,6 +125,11 @@ namespace ao::rt
     struct OrderEntry final
     {
       TrackId trackId{};
+      // Strictly monotonic rank of the track's source position, used only as
+      // the comparator's final tie-break. Serial rebuilds assign dense ranks
+      // (the running index); parallel rebuilds assign chunk-relative ranks
+      // (chunk begin + local size), so the value is not an array index --
+      // only its relative order is contractual.
       std::size_t sourceRank = 0;
       SortKeys keys{};
       GroupIdentityKey groupIdentity{};
@@ -186,14 +191,9 @@ namespace ao::rt
       }
     }
 
-    bool isAsciiText(std::string_view const text)
-    {
-      return std::ranges::all_of(text, [](char const ch) { return static_cast<unsigned char>(ch) <= kAsciiMax; });
-    }
-
     void makeGroupIdentityKeyInto(std::string& out, std::string_view const text)
     {
-      if (isAsciiText(text))
+      if (utility::isAsciiText(text))
       {
         foldAsciiInto(out, text);
         return;
@@ -735,6 +735,12 @@ namespace ao::rt
     detail::StringArena stringArena;
     std::string normScratch;
     DictionaryTextCache dictionaryTextCache;
+    // Parallel full rebuilds shard their derived strings across worker chunks;
+    // each chunk owns one shard, so no locking is needed and the views stay
+    // valid until the next full rebuild clears them. std::deque keeps shard
+    // references stable while shards are appended.
+    std::deque<detail::StringArena> parallelArenas;
+    async::ChunkRunner rebuildChunks{};
 
     std::vector<TrackId> sourceOrder;
     std::vector<OrderEntry> orderIndex;
@@ -751,52 +757,95 @@ namespace ao::rt
     bool sourceInvalidated = false;
     async::Subscription sourceSubscription;
 
-    OrderEntry buildOrderEntry(TrackId id, library::TrackView const& view, library::DictionaryStore const& dictionary)
+    OrderEntry buildOrderEntry(TrackId id,
+                               library::TrackView const& view,
+                               library::DictionaryStore const& dictionary,
+                               DictionaryTextCache& textCache,
+                               detail::StringArena& arena,
+                               std::string& scratch)
     {
       auto entry = OrderEntry{.trackId = id};
-      fillSortKeys(entry.keys,
-                   view,
-                   dictionary,
-                   sortBy,
-                   presentation.groupBy,
-                   dictionaryTextCache,
-                   stringArena,
-                   normScratch,
-                   textOrderingPolicy);
+      fillSortKeys(
+        entry.keys, view, dictionary, sortBy, presentation.groupBy, textCache, arena, scratch, textOrderingPolicy);
 
       if (presentation.groupBy != TrackGroupKey::None)
       {
-        fillGroupMetadata(entry,
-                          view,
-                          dictionary,
-                          presentation.groupBy,
-                          dictionaryTextCache,
-                          stringArena,
-                          normScratch,
-                          textOrderingPolicy);
+        fillGroupMetadata(entry, view, dictionary, presentation.groupBy, textCache, arena, scratch, textOrderingPolicy);
       }
 
       return entry;
     }
 
+    OrderEntry buildOrderEntry(TrackId id, library::TrackView const& view, library::DictionaryStore const& dictionary)
+    {
+      return buildOrderEntry(id, view, dictionary, dictionaryTextCache, stringArena, normScratch);
+    }
+
+    std::size_t totalArenaBytes() const noexcept
+    {
+      auto total = stringArena.allocatedBytes();
+
+      for (auto const& arena : parallelArenas)
+      {
+        total += arena.allocatedBytes();
+      }
+
+      return total;
+    }
+
+    void clearDerivedTextStorage()
+    {
+      dictionaryTextCache.clear();
+      stringArena.clear();
+      parallelArenas.clear();
+      normScratch.clear();
+    }
+
+    // A full rebuild's load/sort-key phase and sort are split into exactly
+    // kParallelRebuildChunks chunks of at least kParallelRebuildMinChunkRows
+    // rows, or not at all. Measured on a 32-thread machine: two chunks were
+    // slower than serial, because the chunk results copy and merge cost more
+    // than half the per-row work saves, and more than four chunks gained
+    // nothing, because chunks contend on the shared dictionary and every merge
+    // level is memory-bound.
+    static constexpr std::size_t kParallelRebuildMinChunkRows = 2048;
+    static constexpr std::size_t kParallelRebuildChunks = 4;
+
+    async::ChunkPlan rebuildChunkPlan(std::size_t const rowCount) const noexcept
+    {
+      if (auto const plan = rebuildChunks.planChunks(rowCount, kParallelRebuildMinChunkRows, kParallelRebuildChunks);
+          plan.count == kParallelRebuildChunks)
+      {
+        return plan;
+      }
+
+      return async::ChunkPlan{.count = 1, .size = rowCount};
+    }
+
     Impl(ViewId vid,
          TrackSourceLease trackSourceLease,
          library::MusicLibrary const& lib,
-         std::vector<TrackSortTerm> initialSort,
-         TextOrderingPolicy const* orderingPolicy)
+         TrackPresentationSpec initialPresentation,
+         TextOrderingPolicy const* orderingPolicy,
+         async::ChunkRunner rebuildChunksArg)
       : viewId{vid}
       , sourceLease{std::move(trackSourceLease)}
       , library{lib}
       , textOrderingPolicy{orderingPolicy}
-      , presentation{.sortBy = std::move(initialSort)}
-      , sortBy{presentation.sortBy}
+      , presentation{std::move(initialPresentation)}
+      // effectiveSortBy() folds a column-header sort (optColumnSort) into the
+      // preset keys; the raw sortBy would silently drop it on the construct path.
+      , sortBy{presentation.effectiveSortBy()}
       , comparator{buildComparator(sortBy, presentation)}
       , loadMode{computeLoadMode(sortBy, presentation.groupBy)}
+      , rebuildChunks{rebuildChunksArg}
     {
       if (sourceLease->state() == TrackSourceState::Live)
       {
         rebuildOrderIndex();
       }
+
+      sourceSubscription = sourceLease->subscribe([this](TrackSourceDelta const& batch) { handleSourceBatch(batch); });
     }
 
     void buildGroupSections()
@@ -910,16 +959,11 @@ namespace ao::rt
       // this the arena would only grow across presentation switches / resets, trading the
       // allocation wins for unbounded memory. Incremental insert/update/remove must NOT clear:
       // they keep existing entries whose views still point into the arena.
-      dictionaryTextCache.clear();
-      stringArena.clear();
+      clearDerivedTextStorage();
 
       auto const& source = sourceLease.source();
       sourceOrder.reserve(source.size());
       orderIndex.reserve(source.size());
-
-      auto const transaction = library.readTransaction();
-      auto const reader = library.tracks().reader(transaction);
-      auto const& dictionary = library.dictionary();
 
       for (std::size_t index = 0; index < source.size(); ++index)
       {
@@ -927,30 +971,175 @@ namespace ao::rt
       }
 
       auto const entriesDependOnTrackData = comparator || presentation.groupBy != TrackGroupKey::None;
-      reader.visitTracks(sourceOrder,
-                         loadMode,
-                         [&](TrackId trackId, library::TrackView const& view)
-                         {
-                           if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+
+      if (auto const plan = rebuildChunkPlan(sourceOrder.size()); plan.count > 1)
+      {
+        ++operationCounts.parallelProjectionRebuilds;
+        buildOrderEntriesParallel(plan, library.dictionary(), entriesDependOnTrackData);
+      }
+      else
+      {
+        auto const transaction = library.readTransaction();
+        auto const reader = library.tracks().reader(transaction);
+        auto const& dictionary = library.dictionary();
+
+        reader.visitTracks(sourceOrder,
+                           loadMode,
+                           [&](TrackId trackId, library::TrackView const& view)
                            {
-                             auto entry = buildOrderEntry(trackId, view, dictionary);
-                             entry.sourceRank = orderIndex.size();
-                             orderIndex.push_back(std::move(entry));
-                           }
-                         });
+                             if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+                             {
+                               auto entry = buildOrderEntry(trackId, view, dictionary);
+                               entry.sourceRank = orderIndex.size();
+                               orderIndex.push_back(std::move(entry));
+                             }
+                           });
+      }
 
       if (comparator)
       {
-        std::ranges::sort(orderIndex, std::ref(comparator));
+        sortOrderIndex();
       }
 
       rebuildRowIndex();
       buildGroupSections();
       rowsTouchedSinceRebuild = 0;
-      auto const allocatedBytes = stringArena.allocatedBytes();
+      auto const allocatedBytes = totalArenaBytes();
       arenaRebaseThresholdBytes = allocatedBytes > std::numeric_limits<std::size_t>::max() / 2U
                                     ? std::numeric_limits<std::size_t>::max()
                                     : std::max(kMinimumArenaRebaseBytes, allocatedBytes * 2U);
+    }
+
+    // Splits the per-track load and sort-key phase across the runtime worker
+    // pool. Each chunk reads through its own read transaction/reader and
+    // interns into its own arena shard and dictionary-key cache, so chunks
+    // share no mutable state; results are merged in chunk order to keep the
+    // upstream source order (and therefore sourceRank tie-breaking) intact.
+    void buildOrderEntriesParallel(async::ChunkPlan const plan,
+                                   library::DictionaryStore const& dictionary,
+                                   bool const entriesDependOnTrackData)
+    {
+      auto const [chunkCount, chunkSize] = plan;
+
+      for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
+      {
+        parallelArenas.emplace_back();
+      }
+
+      auto results = std::vector<std::vector<OrderEntry>>(chunkCount);
+      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+      chunks.reserve(chunkCount);
+
+      for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
+      {
+        auto const begin = chunk * chunkSize;
+        auto const end = std::min(begin + chunkSize, sourceOrder.size());
+        chunks.emplace_back(
+          [this, &dictionary, entriesDependOnTrackData, chunk, begin, end, &results]
+          {
+            auto const transaction = library.readTransaction();
+            auto const reader = library.tracks().reader(transaction);
+            auto scratch = std::string{};
+            auto textCache = DictionaryTextCache{};
+            auto& local = results[chunk];
+            local.reserve(end - begin);
+            auto& arena = parallelArenas[chunk];
+            auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
+
+            reader.visitTracks(ids,
+                               loadMode,
+                               [&](TrackId trackId, library::TrackView const& view)
+                               {
+                                 if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+                                 {
+                                   auto entry = buildOrderEntry(trackId, view, dictionary, textCache, arena, scratch);
+                                   entry.sourceRank = begin + local.size();
+                                   local.push_back(std::move(entry));
+                                 }
+                               });
+          });
+      }
+
+      rebuildChunks.runChunks(std::move(chunks));
+
+      for (auto& local : results)
+      {
+        orderIndex.insert(
+          orderIndex.end(), std::make_move_iterator(local.begin()), std::make_move_iterator(local.end()));
+      }
+    }
+
+    void sortOrderIndex()
+    {
+      auto const rowCount = orderIndex.size();
+      auto const [chunkCount, chunkSize] = rebuildChunkPlan(rowCount);
+
+      if (chunkCount <= 1)
+      {
+        std::ranges::sort(orderIndex, std::ref(comparator));
+        return;
+      }
+
+      // Sort contiguous chunks on the worker pool, then merge the sorted runs
+      // with a parallel pairwise merge tree (ping-pong between orderIndex and a
+      // scratch buffer). The comparator only reads arena-backed views, which are
+      // immutable once the build phase has finished.
+      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
+      chunks.reserve(chunkCount);
+
+      for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
+      {
+        auto const begin = chunk * chunkSize;
+        auto const end = std::min(begin + chunkSize, rowCount);
+        chunks.emplace_back(
+          [this, begin, end]
+          {
+            std::sort(orderIndex.begin() + static_cast<std::ptrdiff_t>(begin),
+                      orderIndex.begin() + static_cast<std::ptrdiff_t>(end),
+                      std::ref(comparator));
+          });
+      }
+
+      rebuildChunks.runChunks(std::move(chunks));
+
+      // The merge tree ping-pongs between the order index and a full-size
+      // scratch, so a parallel sort transiently doubles the index's peak
+      // memory for the duration of the sort.
+      auto buffer = std::vector<OrderEntry>{};
+      buffer.resize(rowCount);
+      auto* src = &orderIndex;
+      auto* dst = &buffer;
+      auto width = chunkSize;
+
+      while (width < rowCount)
+      {
+        auto merges = std::vector<compat::MoveOnlyFunction<void()>>{};
+
+        for (std::size_t base = 0; base < rowCount; base += (2 * width))
+        {
+          auto const mid = std::min(base + width, rowCount);
+          auto const hi = std::min(base + (2 * width), rowCount);
+          merges.emplace_back(
+            [this, src, dst, base, mid, hi]
+            {
+              std::merge(src->begin() + static_cast<std::ptrdiff_t>(base),
+                         src->begin() + static_cast<std::ptrdiff_t>(mid),
+                         src->begin() + static_cast<std::ptrdiff_t>(mid),
+                         src->begin() + static_cast<std::ptrdiff_t>(hi),
+                         dst->begin() + static_cast<std::ptrdiff_t>(base),
+                         std::ref(comparator));
+            });
+        }
+
+        rebuildChunks.runChunks(std::move(merges));
+        std::swap(src, dst);
+        width *= 2;
+      }
+
+      if (src != &orderIndex)
+      {
+        orderIndex = std::move(*src);
+      }
     }
 
     void rebuildRowIndex()
@@ -1024,7 +1213,7 @@ namespace ao::rt
     {
       auto const churnThreshold =
         std::max(kMinimumRowsBetweenRebases, (orderIndex.size() + kRebaseChurnDivisor - 1U) / kRebaseChurnDivisor);
-      return rowsTouchedSinceRebuild >= churnThreshold || stringArena.allocatedBytes() >= arenaRebaseThresholdBytes;
+      return rowsTouchedSinceRebuild >= churnThreshold || totalArenaBytes() >= arenaRebaseThresholdBytes;
     }
 
     std::optional<SourceOrderResolution> resolveFinalSourceOrder(delta::RegularTrackEditScript const& script) const
@@ -1269,13 +1458,20 @@ namespace ao::rt
       }
     }
 
-    bool tryApplyIncrementalBatch(delta::RegularTrackEditScript const& script)
+    enum class IncrementalBatchStatus : std::uint8_t
+    {
+      Applied,
+      SnapshotMismatch,
+      InvalidSourceScript,
+    };
+
+    IncrementalBatchStatus tryApplyIncrementalBatch(delta::RegularTrackEditScript const& script)
     {
       auto optSourceOrderResolution = resolveFinalSourceOrder(script);
 
       if (!optSourceOrderResolution)
       {
-        return false;
+        return IncrementalBatchStatus::InvalidSourceScript;
       }
 
       auto sourceOrderResolution = std::move(*optSourceOrderResolution);
@@ -1290,7 +1486,7 @@ namespace ao::rt
 
       if (!optReplacementEntries || retainedEntries.size() + optReplacementEntries->size() != finalSourceOrder.size())
       {
-        return false;
+        return IncrementalBatchStatus::SnapshotMismatch;
       }
 
       auto optUpdatedOrder =
@@ -1298,14 +1494,17 @@ namespace ao::rt
 
       if (!optUpdatedOrder)
       {
-        return false;
+        // With a source-validated script and the retained/replacement entry count
+        // already matching the final source order, a failed merge is internal
+        // divergence, not a snapshot condition; keep it fatal.
+        return IncrementalBatchStatus::InvalidSourceScript;
       }
 
       finishIncrementalBatch(sourceOrderResolution.hasStructuralChanges,
                              std::move(sourceOrderResolution.finalTrackIds),
                              std::move(*optUpdatedOrder),
                              changedIds.size());
-      return true;
+      return IncrementalBatchStatus::Applied;
     }
 
     struct SectionFingerprint final
@@ -1440,9 +1639,7 @@ namespace ao::rt
       orderIndex.clear();
       rowIndexByTrackId.clear();
       sections.clear();
-      dictionaryTextCache.clear();
-      stringArena.clear();
-      normScratch.clear();
+      clearDerivedTextStorage();
       rowsTouchedSinceRebuild = 0;
       auto const batch = TrackListProjectionDeltaBatch{.deltas = {ProjectionSourceInvalidated{}}};
       changedSignal.emitAndDisconnect(batch);
@@ -1456,9 +1653,9 @@ namespace ao::rt
       return res && *res == finalTrackIds;
     }
 
-    void publishSortedSourceBatch(std::vector<TrackId> const& previousTrackIds,
-                                  delta::RegularTrackEditScript const& sourceScript,
-                                  std::size_t previousSize)
+    void publishReconciledSourceBatch(std::vector<TrackId> const& previousTrackIds,
+                                      delta::RegularTrackEditScript const& sourceScript,
+                                      std::size_t previousSize)
     {
       auto const finalTrackIds = projectionTrackIds();
       auto updatedTrackIds = std::vector<TrackId>{};
@@ -1532,9 +1729,27 @@ namespace ao::rt
       }
 
       auto const previousTrackIds = projectionTrackIds();
+      auto const previousHadMissingTracks = orderIndex.size() != sourceOrder.size();
       auto const previousSections = sectionFingerprint();
       auto const& script = std::get<delta::RegularTrackEditScript>(sourceBatch);
-      auto const incrementalApplied = tryApplyIncrementalBatch(script);
+      auto const incrementalStatus = tryApplyIncrementalBatch(script);
+
+      if (incrementalStatus == IncrementalBatchStatus::SnapshotMismatch)
+      {
+        // The store no longer holds a row the script names, or the projection
+        // already misses source tracks: a rebuild read a newer LMDB snapshot
+        // where a track was deleted ahead of the LibraryChanges removal, or
+        // the replacement row is structurally invalid. Reconcile against the
+        // updated source and current snapshot until the removal arrives. A
+        // mismatch with every row present can only be internal divergence;
+        // the counter keeps that silently healed class observable.
+        ++operationCounts.snapshotMismatchResets;
+        rebuildOrderIndex();
+        publishReset(previousSize);
+        return;
+      }
+
+      auto const incrementalApplied = incrementalStatus == IncrementalBatchStatus::Applied;
       AO_INVARIANT(incrementalApplied, "Projection incremental batch is inconsistent with its source or stored tracks");
 
       if (previousSections != sectionFingerprint())
@@ -1543,9 +1758,13 @@ namespace ao::rt
         return;
       }
 
-      if (comparator)
+      // The rebase inside tryApplyIncrementalBatch can shrink orderIndex below
+      // sourceOrder when it rereads a track deleted ahead of its removal
+      // delivery. rebuildOrderIndex refreshes both containers from one source
+      // snapshot, so comparing sizes detects that divergence completely.
+      if (comparator || previousHadMissingTracks || orderIndex.size() != sourceOrder.size())
       {
-        publishSortedSourceBatch(previousTrackIds, script, previousSize);
+        publishReconciledSourceBatch(previousTrackIds, script, previousSize);
         return;
       }
 
@@ -1569,24 +1788,25 @@ namespace ao::rt
     : _implPtr{std::make_unique<Impl>(viewId,
                                       std::move(sourceLease),
                                       library,
-                                      std::vector<TrackSortTerm>{},
-                                      textOrderingPolicy)}
+                                      TrackPresentationSpec{.sortBy = {}},
+                                      textOrderingPolicy,
+                                      async::ChunkRunner{})}
   {
-    _implPtr->sourceSubscription = _implPtr->sourceLease->subscribe(
-      [impl = _implPtr.get()](TrackSourceDelta const& batch) { impl->handleSourceBatch(batch); });
   }
 
   TrackListProjection::TrackListProjection(ViewId viewId,
                                            TrackSourceLease sourceLease,
                                            library::MusicLibrary const& library,
-                                           TrackOrderSpec const& order,
-                                           TextOrderingPolicy const* textOrderingPolicy)
-    : _implPtr{std::make_unique<Impl>(viewId, std::move(sourceLease), library, order.sortBy, textOrderingPolicy)}
+                                           TrackPresentationSpec const& presentation,
+                                           TextOrderingPolicy const* textOrderingPolicy,
+                                           async::ChunkRunner rebuildChunks)
+    : _implPtr{std::make_unique<Impl>(viewId,
+                                      std::move(sourceLease),
+                                      library,
+                                      normalizeTrackPresentationSpec(presentation),
+                                      textOrderingPolicy,
+                                      rebuildChunks)}
   {
-    AO_EXPECTS(viewId == kInvalidViewId, "Detached track-list projection requires an invalid view id");
-
-    _implPtr->sourceSubscription = _implPtr->sourceLease->subscribe(
-      [impl = _implPtr.get()](TrackSourceDelta const& batch) { impl->handleSourceBatch(batch); });
   }
 
   TrackListProjection::~TrackListProjection() = default;
@@ -1624,7 +1844,7 @@ namespace ao::rt
 
     if (reuseKeys)
     {
-      std::ranges::sort(_implPtr->orderIndex, std::ref(_implPtr->comparator));
+      _implPtr->sortOrderIndex();
       _implPtr->rebuildRowIndex();
       _implPtr->buildGroupSections();
     }

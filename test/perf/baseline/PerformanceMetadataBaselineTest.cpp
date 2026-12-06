@@ -17,8 +17,8 @@
 #include <ao/library/RecordingDate.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackWriter.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSourceLease.h>
@@ -603,7 +603,7 @@ namespace ao::rt::test
           [&]
           {
             projectionPtr = std::make_unique<TrackListProjection>(
-              kInvalidViewId, TrackSourceLease{sourcePtr}, fixture.library, TrackOrderSpec{.sortBy = sortBy});
+              kInvalidViewId, TrackSourceLease{sourcePtr}, fixture.library, TrackPresentationSpec{.sortBy = sortBy});
           },
           [&]
           {
@@ -679,7 +679,7 @@ namespace ao::rt::test
                 std::make_unique<TrackListProjection>(kInvalidViewId,
                                                       TrackSourceLease{sourcePtr},
                                                       fixture.library,
-                                                      TrackOrderSpec{.sortBy = {{TrackSortField::Title}}});
+                                                      TrackPresentationSpec{.sortBy = {{TrackSortField::Title}}});
             },
             [&]
             {

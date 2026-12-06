@@ -21,6 +21,7 @@ Its public boundary is `app/include/ao/rt/projection/`, its implementation is `a
 - **Regular batch** contains sequential insert, remove, and update row ranges.
 - **Reset** announces a complete replacement snapshot.
 - **Source invalidation** is the terminal outcome of the leased source identity.
+- **Detached projection** is a projection for a transient consumer (a playback cursor, a smart-list preview) rather than a live view. Its creator passes `kInvalidViewId` at the `ViewService` boundary — a convention owned by that call site — and it never joins view-keyed observation.
 - **Text-ordering policy** is an optional runtime interface that derives one transient locale key without exposing ICU types. A projection may initially borrow the composition-owned policy supplied at construction; a live replacement passed to `setTextOrderingPolicy` is retained by shared ownership.
 
 ## Invariants
@@ -68,6 +69,35 @@ The row lookup index and group spans are rebuilt once after the batch.
 
 The shared `delta::RegularTrackEditScript` kernel derives, applies, and validates public projection ranges.
 Malformed coordinates, duplicate identities, or a reducer mirror that diverges from final state are fail-fast programmer errors.
+
+A batch that arrives while the store no longer holds a row the projection or the batch depends on — because a rebuild or the batch's own rebase read a snapshot where the track was already deleted ahead of its `LibraryChanges` removal — does not trip those fail-fast checks: the projection rebuilds from the current source and snapshot, publishes a reset, and counts the mismatch until the removal arrives. An unsorted flat projection whose rebase shrank its order index below the source order reconciles by diff against the pre-batch rows instead of resetting.
+
+## Partitioned full rebuild
+
+A projection constructed with a parallel `async::ChunkRunner` (from
+`Runtime::chunkRunner()`) may split a full rebuild across that runtime's worker
+pool with [`ChunkRunner::runChunks`](../execution/README.md#worker-pool);
+otherwise it works serially on the calling thread. Incremental maintenance
+(edit replay, touched-row rebuild, and merge) is always serial, but the full
+rebuilds an incremental batch can trigger, an [arena rebase](#arena-rebasing)
+or a snapshot-mismatch reset, may split like any other full rebuild.
+A rebuild splits into exactly four chunks or none: below 8,192 rows
+(four 2,048-row minimum chunks) or fewer than four runnable threads it stays
+serial, because two- and three-chunk splits measured slower than serial.
+Each chunk reads a contiguous source range through its own read transaction and
+derives keys into its own arena shard and chunk-local dictionary-key cache.
+When a comparator is active, sorting and pairwise merging of the order index
+also run through `ChunkRunner::runChunks` (both after a full rebuild and on
+key-reusing `setPresentation()` re-sorts, without opening read transactions).
+Chunk results are joined in source order and keep their source rank as the final
+comparator tie-break, so a partitioned rebuild publishes exactly the rows and
+sections of a serial rebuild against an unchanged committed snapshot; the
+[worker-pool contract](../execution/README.md#worker-pool) covers commits that
+land during the split.
+A text-ordering policy given to such a projection therefore must accept
+concurrent key derivation into distinct outputs.
+Arena shards count toward the arena rebase baseline and are released with the
+other derived text at the next full rebuild.
 
 ## Grouping and reset behavior
 

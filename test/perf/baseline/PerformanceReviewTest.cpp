@@ -242,12 +242,6 @@ namespace ao::rt::test
       }
     }
 
-    bool isAsciiText(std::string_view const text)
-    {
-      return std::ranges::all_of(
-        text, [](char const ch) { return static_cast<unsigned char>(ch) <= static_cast<unsigned char>(0x7f); });
-    }
-
     void requireSortKeyInto(TextOrderingPolicy const& policy, std::string& output, std::string_view const text)
     {
       if (auto resultRes = policy.makeSortKeyInto(output, text); !resultRes)
@@ -290,7 +284,7 @@ namespace ao::rt::test
                                        TextOrderingPolicy const* const optPolicy,
                                        std::size_t& generatedKeyBytes)
     {
-      if (optPolicy == nullptr || isAsciiText(text))
+      if (optPolicy == nullptr || utility::isAsciiText(text))
       {
         foldAsciiInto(scratch, text);
         return internCounted(arena, scratch, generatedKeyBytes);

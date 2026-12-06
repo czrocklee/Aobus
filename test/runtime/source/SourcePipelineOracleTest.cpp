@@ -9,9 +9,9 @@
 #include <ao/library/ListStore.h>
 #include <ao/library/TrackStore.h>
 #include <ao/rt/ListMutation.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/ViewIds.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
@@ -175,13 +175,13 @@ namespace ao::rt::test
       kInvalidViewId,
       orderedLease,
       libraryFixture.library(),
-      TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
+      TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
     };
     auto smartProjection = TrackListProjection{
       kInvalidViewId,
       smartLease,
       libraryFixture.library(),
-      TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
+      TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
     };
 
     auto assertOracle = [&]

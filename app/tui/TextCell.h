@@ -62,4 +62,15 @@ namespace ao::tui
    */
   std::vector<std::string> wrapCellText(std::string_view value, std::int32_t width, CellWrapOptions options = {});
   std::string fitCellText(std::string_view value, std::int32_t width, CellAlignment alignment = CellAlignment::Left);
+  /**
+   * @brief @p value ellipsized to @p width cells and padded to @p width.
+   *
+   * Equivalent to fitCellText(ellipsizeToCellWidth(value, width), width, alignment).
+   * Printable-ASCII inputs avoid FTXUI UTF-8 decoding altogether; non-ASCII
+   * inputs skip the intermediate copy and second truncation scan of calling the
+   * two functions separately.
+   */
+  std::string fitCellTextEllipsized(std::string_view value,
+                                    std::int32_t width,
+                                    CellAlignment alignment = CellAlignment::Left);
 } // namespace ao::tui

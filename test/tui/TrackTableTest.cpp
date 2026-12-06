@@ -1225,4 +1225,150 @@ namespace ao::tui::test
     CHECK(rows.size() <= static_cast<std::size_t>((2 * (viewportRows + kTrackTableOverscanRows)) + 1));
     CHECK(rows.size() < trackCount);
   }
+
+  TEST_CASE("TrackTable - row cache reuses row elements without changing the rendered frame")
+  {
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .artist = "Artist One", .duration = std::chrono::seconds{65}},
+      rt::TrackRow{.id = TrackId{2},
+                   .title = "今日から思い出（とても長いタイトルのテストケース）",
+                   .artist = "Artist Two",
+                   .duration = std::chrono::seconds{125}},
+      rt::TrackRow{.id = TrackId{3}, .title = "Gamma", .artist = "Artist Three"},
+    };
+    auto const presentation = rt::defaultTrackPresentationSpec();
+    auto const baseOptions = TrackTableViewOptions{.availableColumns = 118, .viewportRows = 0};
+
+    auto const reference = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, baseOptions), 120);
+    auto const playingReference = renderText(trackTableView(tracks, 1, TrackId{2}, presentation, baseOptions), 120);
+
+    auto cache = TrackTableRowTextCache{};
+    auto options = baseOptions;
+    options.optRowTextCache = TrackTableRowCacheBinding{cache, 1};
+
+    // First frame populates the cache and must render exactly what the
+    // uncached path renders.
+    auto const first = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(first == reference);
+    CHECK(cache.cachedRowCount() == tracks.size());
+
+    // A second frame with another selection and playing track reuses the cached
+    // row bodies while wrapping the playing marker fresh outside the cache.
+    auto const second = renderText(trackTableView(tracks, 1, TrackId{2}, presentation, options), 120);
+    CHECK(second == playingReference);
+    CHECK(cache.cachedRowCount() == tracks.size());
+    auto const secondBeta = lineContaining(second, "思い出");
+    CHECK(secondBeta.find('>') == 0);
+
+    // Rendering back without a playing track while still hitting the warm cache
+    // proves the '>' marker was not captured inside the cached row body.
+    auto const warmWithoutPlaying = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(warmWithoutPlaying == reference);
+    CHECK(cache.cachedRowCount() == tracks.size());
+
+    // Clearing drops every cached row; the next frame repopulates identically.
+    cache.clear();
+    CHECK(cache.cachedRowCount() == 0);
+    auto const afterClear = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(afterClear == reference);
+    CHECK(cache.cachedRowCount() == tracks.size());
+  }
+
+  TEST_CASE("TrackTable - row cache eviction keeps the frame's columns alive")
+  {
+    auto const tracks = std::array{
+      rt::TrackRow{.id = TrackId{1}, .title = "Alpha", .duration = std::chrono::seconds{65}},
+      rt::TrackRow{.id = TrackId{2}, .title = "Beta", .duration = std::chrono::seconds{125}},
+      rt::TrackRow{.id = TrackId{3}, .title = "Gamma", .duration = std::chrono::seconds{95}},
+    };
+    auto const presentation = rt::defaultTrackPresentationSpec();
+    auto const baseOptions = TrackTableViewOptions{.availableColumns = 118, .viewportRows = 0};
+
+    auto const reference = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, baseOptions), 120);
+
+    // Two rows fit; rendering three distinct rows evicts mid-frame without
+    // dangling the memoized columns span read by the header after the row loop.
+    auto cache = TrackTableRowTextCache{2};
+    auto options = baseOptions;
+    options.optRowTextCache = TrackTableRowCacheBinding{cache, 1};
+
+    auto const frame = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(frame == reference);
+    CHECK(cache.cachedRowCount() <= cache.maxCachedRows());
+
+    // A zero-capacity cache skips insertion instead of exceeding its bound.
+    auto zeroCache = TrackTableRowTextCache{0};
+    auto zeroOptions = baseOptions;
+    zeroOptions.optRowTextCache = TrackTableRowCacheBinding{zeroCache, 1};
+    auto const zeroFrame = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, zeroOptions), 120);
+    CHECK(zeroFrame == reference);
+    CHECK(zeroCache.cachedRowCount() == 0);
+  }
+
+  TEST_CASE("TrackTable - row cache invalidates on rowsRevision, layout, and locale changes and skips invalid ids")
+  {
+    auto tracks = std::vector{
+      rt::TrackRow{.id = TrackId{1}, .title = "Original Title", .artist = "Artist One"},
+      rt::TrackRow{.id = TrackId{2}, .title = "Second Track", .artist = "Artist Two"},
+      // Empty title uses the localized fallback label so locale switches change
+      // row bodies as well as column headers.
+      rt::TrackRow{.id = TrackId{3}},
+    };
+    auto const presentation = rt::defaultTrackPresentationSpec();
+    auto cache = TrackTableRowTextCache{};
+
+    auto options = TrackTableViewOptions{
+      .availableColumns = 118,
+      .viewportRows = 0,
+      .optRowTextCache = TrackTableRowCacheBinding{cache, 1},
+    };
+
+    auto const initialFrame = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(initialFrame.contains("Original Title"));
+
+    // Mutating row text without bumping rowsRevision hits the cached body;
+    // bumping rowsRevision invalidates and renders the updated text.
+    tracks[0].title = "Updated Title";
+    auto const staleFrame = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(staleFrame.contains("Original Title"));
+
+    options.optRowTextCache = TrackTableRowCacheBinding{cache, 2};
+    auto const refreshedFrame = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
+    auto const refreshedReference =
+      renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, {.availableColumns = 118}), 120);
+    CHECK(refreshedFrame == refreshedReference);
+    CHECK(refreshedFrame.contains("Updated Title"));
+
+    // Changing availableColumns / layout invalidates the cache even with the same rowsRevision.
+    options.availableColumns = 60;
+    auto const narrowFrame = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 62);
+    auto const narrowReference =
+      renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, {.availableColumns = 60}), 62);
+    CHECK(narrowFrame == narrowReference);
+
+    // Changing catalog locale invalidates both cached row elements (row 3's
+    // fallback title) and memoized column headers.
+    auto const& zhCatalog = ao::test::messageCatalog("zh-Hans");
+    auto const zhFrame =
+      renderText(ao::tui::trackTableView(zhCatalog, tracks, 0, kInvalidTrackId, presentation, options), 62);
+    auto const zhReference = renderText(
+      ao::tui::trackTableView(zhCatalog, tracks, 0, kInvalidTrackId, presentation, {.availableColumns = 60}), 62);
+    CHECK(zhFrame == zhReference);
+    CHECK(zhFrame != narrowFrame);
+    CHECK(narrowFrame.contains(trackDisplayTitle(ao::test::englishMessageCatalog(), tracks[2])));
+    CHECK(zhFrame.contains(trackDisplayTitle(zhCatalog, tracks[2])));
+
+    // Synthetic rows with kInvalidTrackId must never share a cached node in the same frame.
+    cache.clear();
+    options.availableColumns = 118;
+    auto const syntheticRows = std::array{
+      rt::TrackRow{.id = kInvalidTrackId, .title = "Synthetic One"},
+      rt::TrackRow{.id = kInvalidTrackId, .title = "Synthetic Two"},
+    };
+    auto const syntheticFrame =
+      renderText(trackTableView(syntheticRows, 0, kInvalidTrackId, presentation, options), 120);
+    CHECK(syntheticFrame.contains("Synthetic One"));
+    CHECK(syntheticFrame.contains("Synthetic Two"));
+    CHECK(cache.cachedRowCount() == 0);
+  }
 } // namespace ao::tui::test

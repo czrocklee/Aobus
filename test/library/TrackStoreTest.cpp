@@ -4,17 +4,24 @@
 #include <ao/library/TrackStore.h>
 
 #include "lib/library/TrackWrite.h"
+#include "test/library/MusicLibraryTestSupport.h"
 #include "test/library/TrackStoreTestSupport.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/library/WritableLibraryTestSupport.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
+#include <ao/library/LibraryWrite.h>
 #include <ao/library/TrackBuilder.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -259,5 +266,182 @@ namespace ao::library::test
                        });
 
     CHECK(visitedIds == std::vector<TrackId>{id1, id2, id3});
+  }
+
+  TEST_CASE("TrackStore - visitTracks seeks a dense ascending request that starts mid-table")
+  {
+    auto fixture = TrackStoreFixture{};
+    auto wtxn = writeTransaction(fixture.library);
+    auto ids = std::vector<TrackId>{};
+
+    for (std::int32_t index = 0; index < 16; ++index)
+    {
+      auto const title = std::format("Track {}", index);
+      ids.push_back(requireCreate(
+        fixture.library, wtxn, makeBuilder(TrackSpec{.title = title, .uri = std::format("track-{}.flac", index)})));
+    }
+
+    REQUIRE(wtxn.commit());
+
+    // Three requested IDs inside a four-key span in a 16-row table are sparse
+    // relative to the whole table (3 < 16 / 4) but dense across their key span,
+    // exercising the lowerBound cursor-scan path across all load modes.
+    auto const requested = std::vector{ids[8], ids[9], ids[11]};
+    auto const mode = GENERATE(
+      TrackStore::Reader::LoadMode::Hot, TrackStore::Reader::LoadMode::Cold, TrackStore::Reader::LoadMode::Both);
+    auto visitedIds = std::vector<TrackId>{};
+    auto rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
+
+    reader.visitTracks(requested,
+                       mode,
+                       [&](TrackId id, TrackView const& view)
+                       {
+                         visitedIds.push_back(id);
+                         auto const index = std::ranges::find(ids, id) - ids.begin();
+
+                         if (mode != TrackStore::Reader::LoadMode::Cold)
+                         {
+                           REQUIRE(view.isHotValid());
+                           CHECK(view.metadata().title() == std::format("Track {}", index));
+                         }
+
+                         if (mode != TrackStore::Reader::LoadMode::Hot)
+                         {
+                           REQUIRE(view.isColdValid());
+                           CHECK(view.property().uri() == std::format("track-{}.flac", index));
+                         }
+                       });
+
+    CHECK(visitedIds == requested);
+  }
+
+  TEST_CASE("TrackStore - visitTracks scans past a missing first ID and across an interior gap")
+  {
+    auto temp = ao::test::TempDir{};
+    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto ids = std::vector<TrackId>{};
+
+    for (std::int32_t index = 0; index < 16; ++index)
+    {
+      ids.emplace_back(addTrack(
+        library, TrackSpec{.title = std::format("Track {}", index), .uri = std::format("track-{}.flac", index)}));
+    }
+
+    // Deleting row 10 opens an interior gap inside later spans and leaves a
+    // request starting at that ID without its first stored row.
+    {
+      auto removal = writeTransaction(library);
+      auto const removeRes = removal.apply(
+        [&](library::LibraryWrite& write) -> Result<>
+        {
+          auto const removedRes = write.tracks().remove(ids[10]);
+          REQUIRE(removedRes);
+          REQUIRE(*removedRes);
+          return {};
+        });
+      REQUIRE(removeRes);
+      REQUIRE(removal.commit());
+    }
+
+    auto const mode = GENERATE(
+      TrackStore::Reader::LoadMode::Hot, TrackStore::Reader::LoadMode::Cold, TrackStore::Reader::LoadMode::Both);
+    auto rtxn = library.readTransaction();
+    auto const reader = library.tracks().reader(rtxn);
+
+    // The cursor seek lands on a stored row past the missing first request;
+    // the merge must skip the missing request without terminating the scan.
+    auto const missingFirstRequested = std::vector{ids[10], ids[12], ids[14]};
+    auto missingFirstVisits = std::vector<TrackId>{};
+    reader.visitTracks(missingFirstRequested,
+                       mode,
+                       [&](TrackId id, TrackView const& view)
+                       {
+                         if (mode != TrackStore::Reader::LoadMode::Cold)
+                         {
+                           REQUIRE(view.isHotValid());
+                         }
+
+                         if (mode != TrackStore::Reader::LoadMode::Hot)
+                         {
+                           REQUIRE(view.isColdValid());
+                         }
+
+                         missingFirstVisits.push_back(id);
+                       });
+    CHECK(missingFirstVisits == std::vector<TrackId>{ids[12], ids[14]});
+
+    // An interior gap must neither stop the scan early nor duplicate visits
+    // around the hole.
+    auto const gappedRequested = std::vector{ids[8], ids[10], ids[12]};
+    auto gappedVisits = std::vector<TrackId>{};
+    reader.visitTracks(gappedRequested,
+                       mode,
+                       [&](TrackId id, TrackView const& view)
+                       {
+                         if (mode != TrackStore::Reader::LoadMode::Cold)
+                         {
+                           REQUIRE(view.isHotValid());
+                         }
+
+                         if (mode != TrackStore::Reader::LoadMode::Hot)
+                         {
+                           REQUIRE(view.isColdValid());
+                         }
+
+                         gappedVisits.push_back(id);
+                       });
+    CHECK(gappedVisits == std::vector<TrackId>{ids[8], ids[12]});
+  }
+
+  TEST_CASE("TrackStore - shouldUseTrackCursorScan decides the scan path from the request shape")
+  {
+    auto const idsOf = [](std::initializer_list<std::uint32_t> keys)
+    { return std::vector<TrackId>{keys.begin(), keys.end()}; };
+    auto const consecutive = [](std::uint32_t first, std::uint32_t count)
+    {
+      auto ids = std::vector<TrackId>{};
+      ids.reserve(count);
+
+      for (std::uint32_t offset = 0; offset < count; ++offset)
+      {
+        ids.emplace_back(first + offset);
+      }
+
+      return ids;
+    };
+
+    // A 100-row table whose keys are dense from zero.
+    constexpr std::size_t kRowCount = 100;
+
+    // Empty, single-ID, non-ascending, and duplicate requests use point
+    // lookups; an empty table never scans.
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({}), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({5}), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({9, 1}), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({1, 1}), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({1, 3, 2}), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(consecutive(0, 100), 0));
+
+    // The whole table and a dense chunk of it qualify.
+    CHECK(shouldUseTrackCursorScan(consecutive(0, 100), kRowCount));
+    CHECK(shouldUseTrackCursorScan(consecutive(20, 40), kRowCount));
+
+    // The density threshold is a quarter of the rows the key span can visit:
+    // two adjacent keys clear it, wider sparse selections do not.
+    CHECK(shouldUseTrackCursorScan(consecutive(0, 2), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({0, 8}), kRowCount));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({10, 20, 30, 40}), kRowCount));
+
+    // The visited bound clamps to the row count: this span covers 991 keys but
+    // the 10-row table can only yield 10 rows, so three requests clear the
+    // ceil(10 / 4) threshold. Without the clamp the 991-key span would demand
+    // 248 requests and the decision would flip.
+    CHECK(shouldUseTrackCursorScan(idsOf({10, 500, 1000}), 10));
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({10, 500, 1000}), 1'000));
+
+    // A span covering the whole uint32 key space (2^32 keys) cannot wrap: a
+    // 32-bit intermediate would turn it into 0 and accept this sparse request.
+    CHECK_FALSE(shouldUseTrackCursorScan(idsOf({0, 0xFFFF'FFFFU}), kRowCount));
   }
 } // namespace ao::library::test

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
@@ -41,6 +42,13 @@ namespace ao::utility
   constexpr char toAsciiUpper(char const ch) noexcept
   {
     return ch >= 'a' && ch <= 'z' ? static_cast<char>(ch - ('a' - 'A')) : ch;
+  }
+
+  constexpr unsigned char kAsciiMax = 0x7fU;
+
+  constexpr bool isAsciiText(std::string_view const text) noexcept
+  {
+    return std::ranges::all_of(text, [](char const ch) { return static_cast<unsigned char>(ch) <= kAsciiMax; });
   }
 
   // These transformations deliberately recognize ASCII only. Bytes belonging to

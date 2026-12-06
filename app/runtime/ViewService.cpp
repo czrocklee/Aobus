@@ -6,6 +6,7 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/Executor.h>
 #include <ao/async/Signal.h>
 #include <ao/async/Subscription.h>
@@ -71,7 +72,8 @@ namespace ao::rt
       library::MusicLibrary const& library,
       TrackSourceCache& sources,
       TextOrderingPolicy const* textOrderingPolicy,
-      std::shared_ptr<TextOrderingPolicy const> const& updatedPolicyPtr)
+      std::shared_ptr<TextOrderingPolicy const> const& updatedPolicyPtr,
+      async::ChunkRunner projectionChunks)
     {
       auto activeSourceLease = baseSourceLease;
       auto optFilterError = sources.sourceError(baseSourceLease);
@@ -93,15 +95,17 @@ namespace ao::rt
         }
       }
 
-      auto projectionPtr =
-        std::make_shared<TrackListProjection>(viewId, activeSourceLease, library, textOrderingPolicy);
+      // Construct with the presentation already applied so the initial order
+      // index is built once; setTextOrderingPolicy preserves ownership of an
+      // updated policy without rebuilding because textOrderingPolicy already
+      // points to it.
+      auto projectionPtr = std::make_shared<TrackListProjection>(
+        viewId, activeSourceLease, library, presentation, textOrderingPolicy, projectionChunks);
 
       if (updatedPolicyPtr)
       {
         projectionPtr->setTextOrderingPolicy(updatedPolicyPtr);
       }
-
-      projectionPtr->setPresentation(presentation);
 
       return PreparedViewResources{
         .activeSourceLease = std::move(activeSourceLease),
@@ -146,13 +150,19 @@ namespace ao::rt
     TrackSourceCache& sources;
     TextOrderingPolicy const* textOrderingPolicy = nullptr;
     std::shared_ptr<TextOrderingPolicy const> updatedTextOrderingPolicyPtr;
+    async::ChunkRunner projectionChunks{};
 
     Impl(async::Executor& exec,
          library::MusicLibrary const& lib,
          TrackSourceCache& sourceCache,
          LibraryChanges const& changes,
-         TextOrderingPolicy const* orderingPolicy)
-      : executor{exec}, library{lib}, sources{sourceCache}, textOrderingPolicy{orderingPolicy}
+         TextOrderingPolicy const* orderingPolicy,
+         async::ChunkRunner projectionChunksArg)
+      : executor{exec}
+      , library{lib}
+      , sources{sourceCache}
+      , textOrderingPolicy{orderingPolicy}
+      , projectionChunks{projectionChunksArg}
     {
       libraryChangesSubscription = changes.onChanged([this](LibraryChangeSet const&) { refreshFilterErrors(); });
     }
@@ -199,8 +209,9 @@ namespace ao::rt
                            library::MusicLibrary const& library,
                            TrackSourceCache& sources,
                            LibraryChanges const& changes,
-                           TextOrderingPolicy const* textOrderingPolicy)
-    : _implPtr{std::make_unique<Impl>(executor, library, sources, changes, textOrderingPolicy)}
+                           TextOrderingPolicy const* textOrderingPolicy,
+                           async::ChunkRunner projectionChunks)
+    : _implPtr{std::make_unique<Impl>(executor, library, sources, changes, textOrderingPolicy, projectionChunks)}
   {
   }
 
@@ -275,7 +286,8 @@ namespace ao::rt
                                              _implPtr->library,
                                              _implPtr->sources,
                                              _implPtr->textOrderingPolicy,
-                                             _implPtr->updatedTextOrderingPolicyPtr);
+                                             _implPtr->updatedTextOrderingPolicyPtr,
+                                             _implPtr->projectionChunks);
 
     if (!resourcesRes)
     {
@@ -336,7 +348,8 @@ namespace ao::rt
                                              _implPtr->library,
                                              _implPtr->sources,
                                              _implPtr->textOrderingPolicy,
-                                             _implPtr->updatedTextOrderingPolicyPtr);
+                                             _implPtr->updatedTextOrderingPolicyPtr,
+                                             _implPtr->projectionChunks);
 
     if (!resourcesRes)
     {
@@ -546,8 +559,12 @@ namespace ao::rt
     TrackOrderSpec const& order) const
   {
     _implPtr->ensureOnExecutor();
-    auto projectionPtr = std::make_unique<TrackListProjection>(
-      kInvalidViewId, std::move(sourceLease), _implPtr->library, order, _implPtr->textOrderingPolicy);
+    auto projectionPtr = std::make_unique<TrackListProjection>(kInvalidViewId,
+                                                               std::move(sourceLease),
+                                                               _implPtr->library,
+                                                               TrackPresentationSpec{.sortBy = order.sortBy},
+                                                               _implPtr->textOrderingPolicy,
+                                                               _implPtr->projectionChunks);
 
     if (_implPtr->updatedTextOrderingPolicyPtr)
     {

@@ -663,6 +663,9 @@ namespace ao::tui
       std::chrono::milliseconds soulTransientElapsed{};
       ListId observedList = kInvalidListId;
       TrackId observedDetailTrack = kInvalidTrackId;
+      // Row-text cache for the track table, invalidated by the row revision,
+      // the projected column layout, or the catalog locale changing.
+      TrackTableRowTextCache trackRowTextCache{};
 
       ftxui::Element activeModal(std::int32_t columns, std::int32_t rows) const
       {
@@ -947,23 +950,25 @@ namespace ao::tui
           projectTerminalTrackColumnLayout(presentation, storedLayout, availableTrackColumns);
         auto const hoveredButton = shell.isInputActive() ? HoveredButton::None : events.hoveredButton();
         hitRegions.trackTableRevision = library.trackRowsRevision();
-        auto tableElementPtr =
-          trackTableView(textCatalog,
-                         library.tracks(),
-                         library.sections(),
-                         library.selectedTrack(),
-                         state.nowPlaying.trackId,
-                         presentation,
-                         TrackTableViewOptions{.columnLayout = &terminalColumnLayout,
-                                               .resizeHandles = &hitRegions.trackColumnResizeHandles,
-                                               .sectionRowHitRegions = &hitRegions.trackSectionRows,
-                                               .tableBox = &hitRegions.trackTableBox,
-                                               .trackRowHitRegions = &hitRegions.trackRows,
-                                               .availableColumns = availableTrackColumns,
-                                               .viewportRows = terminalRows,
-                                               .markedTrackIds = &library.markedIds(),
-                                               .emptyText = library.emptyStateText(),
-                                               .focused = shell.isTracksFocused()});
+        auto tableElementPtr = trackTableView(
+          textCatalog,
+          library.tracks(),
+          library.sections(),
+          library.selectedTrack(),
+          state.nowPlaying.trackId,
+          presentation,
+          TrackTableViewOptions{
+            .columnLayout = &terminalColumnLayout,
+            .resizeHandles = &hitRegions.trackColumnResizeHandles,
+            .sectionRowHitRegions = &hitRegions.trackSectionRows,
+            .tableBox = &hitRegions.trackTableBox,
+            .trackRowHitRegions = &hitRegions.trackRows,
+            .availableColumns = availableTrackColumns,
+            .viewportRows = terminalRows,
+            .markedTrackIds = &library.markedIds(),
+            .optRowTextCache = TrackTableRowCacheBinding{trackRowTextCache, hitRegions.trackTableRevision},
+            .emptyText = library.emptyStateText(),
+            .focused = shell.isTracksFocused()});
         auto const presentationTitle =
           trackPresentationDisplayLabel(textCatalog, presentation.presetId, library.presentationEntries());
         auto mainContentPtr = workspacePanel(std::move(tableElementPtr), presentationTitle, hoveredButton);

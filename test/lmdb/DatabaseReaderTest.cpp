@@ -105,6 +105,104 @@ namespace ao::lmdb::test
     }
   }
 
+  TEST_CASE("IntegerKeyDatabase::Reader - lowerBound starts at the first key not less than the bound")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
+
+    // Keys whose native byte order differs from their numeric order prove the
+    // seek uses integer-key comparison rather than lexicographic bytes.
+    auto wtxn = beginWriteTransaction(env);
+    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto writer = db.writer(wtxn);
+    REQUIRE(writer.create(1, createStringData("one")));
+    REQUIRE(writer.create(256, createStringData("two-five-six")));
+    REQUIRE(writer.create(70'000, createStringData("seventy-thousand")));
+    REQUIRE(wtxn.commit());
+
+    auto const rtxn = beginReadTransaction(env);
+    auto const reader = db.reader(rtxn);
+
+    SECTION("An existing key is the first record")
+    {
+      auto it = reader.lowerBound(256);
+      REQUIRE(it != reader.end());
+      CHECK(static_cast<std::uint32_t>(it->first) == 256);
+      CHECK(utility::bytes::stringView(it->second) == "two-five-six");
+      ++it;
+      REQUIRE(it != reader.end());
+      CHECK(static_cast<std::uint32_t>(it->first) == 70'000);
+      ++it;
+      CHECK(it == reader.end());
+    }
+
+    SECTION("A bound between keys starts at the next larger key")
+    {
+      auto const it = reader.lowerBound(257);
+      REQUIRE(it != reader.end());
+      CHECK(static_cast<std::uint32_t>(it->first) == 70'000);
+    }
+
+    SECTION("A bound below every key matches begin")
+    {
+      auto const it = reader.lowerBound(0);
+      REQUIRE(it != reader.end());
+      CHECK(static_cast<std::uint32_t>(it->first) == 1);
+    }
+
+    SECTION("A bound past the last key is end")
+    {
+      CHECK(reader.lowerBound(70'001) == reader.end());
+    }
+  }
+
+  TEST_CASE("IntegerKeyDatabase::Reader - lowerBound reports end for an empty database")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
+
+    auto wtxn = beginWriteTransaction(env);
+    auto db = openIntegerKeyDatabase(wtxn, "test");
+    REQUIRE(wtxn.commit());
+
+    auto const rtxn = beginReadTransaction(env);
+    auto const reader = db.reader(rtxn);
+    CHECK(reader.lowerBound(0) == reader.end());
+    CHECK(reader.lowerBound(1'000'000) == reader.end());
+  }
+
+  TEST_CASE("IntegerKeyDatabase::Reader - lowerBound sees staged rows on a write-backed reader")
+  {
+    auto const temp = ao::test::TempDir{};
+    auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
+
+    auto wtxn = beginWriteTransaction(env);
+    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto writer = db.writer(wtxn);
+    REQUIRE(writer.create(1, createStringData("one")));
+    REQUIRE(writer.create(70'000, createStringData("seventy-thousand")));
+    REQUIRE(wtxn.commit());
+
+    // An uncommitted row is visible to a reader bound to the same write
+    // transaction: the seek must land on it like any committed row.
+    auto staging = beginWriteTransaction(env);
+    auto stagingWriter = db.writer(staging);
+    REQUIRE(stagingWriter.create(256, createStringData("two-five-six")));
+
+    auto const& readBase = static_cast<ReadTransaction const&>(staging);
+    auto const reader = db.reader(readBase);
+
+    auto it = reader.lowerBound(2);
+    REQUIRE(it != reader.end());
+    CHECK(static_cast<std::uint32_t>(it->first) == 256);
+    CHECK(utility::bytes::stringView(it->second) == "two-five-six");
+    ++it;
+    REQUIRE(it != reader.end());
+    CHECK(static_cast<std::uint32_t>(it->first) == 70'000);
+    ++it;
+    CHECK(it == reader.end());
+  }
+
   TEST_CASE("IntegerKeyDatabase::Reader - entryCount reports visible row cardinality")
   {
     auto const temp = ao::test::TempDir{};

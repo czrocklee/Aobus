@@ -8,7 +8,6 @@
 #include "test/runtime/source/TrackSourceTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/IcuTextOrdering.h>
-#include <ao/rt/PlaybackLaunchSpec.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -264,7 +263,7 @@ namespace ao::rt::test
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),
-      TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
+      TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
     };
     auto const before = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
     constexpr std::size_t kUpdateCount = 520;
@@ -281,7 +280,7 @@ namespace ao::rt::test
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),
-      TrackOrderSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
+      TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
     };
     checkProjectionMatches(projection, oracle);
 

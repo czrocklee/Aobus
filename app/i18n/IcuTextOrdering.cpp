@@ -34,7 +34,6 @@ namespace ao::i18n
   namespace
   {
     constexpr std::size_t kInitialSortKeyCapacity = 128;
-    constexpr unsigned char kAsciiMax = 0x7fU;
 
     std::unexpected<Error> makeIcuError(std::string_view const operation,
                                         UErrorCode const status,
@@ -84,18 +83,7 @@ namespace ao::i18n
 
     Result<icu::UnicodeString> makeCollationInput(std::string_view const text)
     {
-      bool isAscii = true;
-
-      for (auto const ch : text)
-      {
-        if (static_cast<unsigned char>(ch) > kAsciiMax)
-        {
-          isAscii = false;
-          break;
-        }
-      }
-
-      if (isAscii)
+      if (utility::isAsciiText(text))
       {
         if (text.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
         {

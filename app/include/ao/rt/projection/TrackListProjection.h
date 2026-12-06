@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "../PlaybackLaunchSpec.h"
 #include "../TrackPresentation.h"
 #include "../ViewIds.h"
 #include "../source/TrackSourceLease.h"
 #include <ao/CoreIds.h>
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
 
@@ -140,11 +140,26 @@ namespace ao::rt
                         TrackSourceLease sourceLease,
                         library::MusicLibrary const& library,
                         TextOrderingPolicy const* textOrderingPolicy = nullptr);
+    /**
+     * Constructs with the full presentation already applied, so the initial
+     * order index is built once instead of once per empty sort plus a
+     * setPresentation rebuild. The spec is normalized like setPresentation.
+     *
+     * Real views pass their ViewId. Detached (transient) projections pass
+     * kInvalidViewId; that convention is owned by the creating call site
+     * (ViewService::createTransientTrackListProjection).
+     *
+     * @p rebuildChunks, when parallel (`isParallel()`), lets full order-index
+     * rebuilds split the per-track load/sort-key phase and the final sort
+     * across its worker pool. A default runner keeps rebuilds serial on the
+     * calling thread.
+     */
     TrackListProjection(ViewId viewId,
                         TrackSourceLease sourceLease,
                         library::MusicLibrary const& library,
-                        TrackOrderSpec const& order,
-                        TextOrderingPolicy const* textOrderingPolicy = nullptr);
+                        TrackPresentationSpec const& presentation,
+                        TextOrderingPolicy const* textOrderingPolicy = nullptr,
+                        async::ChunkRunner rebuildChunks = {});
     ~TrackListProjection();
 
     TrackListProjection(TrackListProjection const&) = delete;

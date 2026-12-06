@@ -12,6 +12,7 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/ChunkRunner.h>
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/ListStore.h>
@@ -69,7 +70,7 @@ namespace ao::rt
 
   struct TrackSourceCache::Impl final
   {
-    Impl(library::MusicLibrary const& library, LibraryChanges const& changes);
+    Impl(library::MusicLibrary const& library, LibraryChanges const& changes, async::ChunkRunner scanChunks);
 
     Result<TrackSourceLease> acquire(ListId listId);
     Result<TrackSourceLease> acquire(SourceSpec const& spec);
@@ -111,8 +112,10 @@ namespace ao::rt
     friend class detail::RuntimeOperationProbe;
   };
 
-  TrackSourceCache::TrackSourceCache(library::MusicLibrary const& library, LibraryChanges const& changes)
-    : _implPtr{std::make_unique<Impl>(library, changes)}
+  TrackSourceCache::TrackSourceCache(library::MusicLibrary const& library,
+                                     LibraryChanges const& changes,
+                                     async::ChunkRunner const scanChunks)
+    : _implPtr{std::make_unique<Impl>(library, changes, scanChunks)}
   {
   }
 
@@ -164,8 +167,12 @@ namespace ao::rt
     _implPtr->reloadAllTracks();
   }
 
-  TrackSourceCache::Impl::Impl(library::MusicLibrary const& library, LibraryChanges const& changes)
-    : _library{library}, _allTracksPtr{std::make_shared<AllTracksSource>(_library.tracks())}, _smartEvaluator{_library}
+  TrackSourceCache::Impl::Impl(library::MusicLibrary const& library,
+                               LibraryChanges const& changes,
+                               async::ChunkRunner const scanChunks)
+    : _library{library}
+    , _allTracksPtr{std::make_shared<AllTracksSource>(_library.tracks())}
+    , _smartEvaluator{_library, scanChunks}
   {
     // The cache is the library's one replica: everything the runtime reads
     // tracks through is derived here, so it applies each revision before the
@@ -561,7 +568,8 @@ namespace ao::rt
   {
     TrackSourceCacheOperationCounts RuntimeOperationProbe::counts(TrackSourceCache const& cache) noexcept
     {
-      return {.expiredAdHocSourcesPruned = cache._implPtr->_expiredAdHocSourcePruneCount};
+      return {.expiredAdHocSourcesPruned = cache._implPtr->_expiredAdHocSourcePruneCount,
+              .partitionedMembershipScans = counts(cache._implPtr->_smartEvaluator).partitionedMembershipScans};
     }
   } // namespace detail
 } // namespace ao::rt

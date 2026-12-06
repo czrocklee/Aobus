@@ -40,25 +40,10 @@ namespace ao::tui
       return focused ? style::selected() : style::accent() | ftxui::bold;
     }
 
-    struct TrackColumn final
-    {
-      rt::TrackField field = rt::TrackField::Title;
-      std::string label{};
-      std::int32_t width = kMinimumTrackColumnWidthColumns;
-      bool rightAligned = false;
-    };
-
     ftxui::Element fixedCell(std::string value, std::int32_t const width, bool const rightAligned = false)
     {
       return ftxui::text(fitCellText(value, width, rightAligned ? CellAlignment::Right : CellAlignment::Left)) |
              ftxui::size(ftxui::WIDTH, ftxui::EQUAL, width);
-    }
-
-    // A value wider than its column says so with an ellipsis instead of being
-    // cut silently, which would read as a different, shorter value.
-    ftxui::Element fieldCell(std::string_view const value, TrackColumn const& column)
-    {
-      return fixedCell(ellipsizeToCellWidth(value, column.width), column.width, column.rightAligned);
     }
 
     ftxui::Element columnSeparator(std::size_t const index, std::string_view const interColumnSeparator)
@@ -98,129 +83,16 @@ namespace ao::tui
       return FieldDisplayText{.text = std::move(value)};
     }
 
-    std::vector<TrackColumn> columnsForLayout(i18n::MessageCatalog const& textCatalog,
-                                              TerminalTrackColumnLayout const& layout)
+    ftxui::Element playingMarkerCell(bool const playing)
     {
-      auto columns = std::vector<TrackColumn>{};
-      columns.reserve(layout.columns.size());
-
-      for (auto const& terminalColumn : layout.columns)
-      {
-        columns.push_back(TrackColumn{
-          .field = terminalColumn.field,
-          .label = std::string{uimodel::trackFieldLabel(textCatalog, terminalColumn.field)},
-          .width = terminalColumn.columns,
-          .rightAligned =
-            uimodel::trackColumnDefaults(terminalColumn.field).alignment == uimodel::TrackColumnAlignment::End,
-        });
-      }
-
-      return columns;
-    }
-
-    ftxui::Element trackHeaderCell(TrackColumn const& column, rt::TrackPresentationSpec const& presentation)
-    {
-      if (auto const& optSort = presentation.optColumnSort; optSort && optSort->column == column.field)
-      {
-        auto const marker = std::string_view{optSort->ascending ? "↑ " : "↓ "};
-        return fieldCell(
-          std::string{marker} + ellipsizeToCellWidth(column.label, column.width - cellWidth(marker)), column);
-      }
-
-      return fieldCell(column.label, column);
-    }
-
-    ftxui::Element trackHeaderRow(std::vector<TrackColumn> const& columns,
-                                  rt::TrackPresentationSpec const& presentation,
-                                  std::int32_t const availableColumns,
-                                  std::vector<TrackColumnResizeHandle>* const resizeHandles)
-    {
-      using namespace ftxui;
-
-      auto cells = Elements{};
-      cells.reserve((columns.size() * 2) + 4);
-      cells.push_back(fixedCell("", kTrackTablePlayingColumns));
-
-      if (resizeHandles != nullptr)
-      {
-        resizeHandles->clear();
-        resizeHandles->reserve(columns.size());
-      }
-
-      for (std::size_t index = 0; index < columns.size(); ++index)
-      {
-        auto const& column = columns[index];
-        cells.push_back(columnSeparator(index, kTrackTableHeaderColumnSeparator));
-
-        auto cellPtr = trackHeaderCell(column, presentation) | style::accent() | bold;
-
-        if (resizeHandles != nullptr)
-        {
-          resizeHandles->push_back(TrackColumnResizeHandle{
-            .field = column.field,
-            .nextSortAscending = presentation.nextColumnSort(column.field).ascending,
-            .columns = column.width,
-            .availableColumns = availableColumns,
-          });
-          cellPtr = std::move(cellPtr) | ftxui::reflect(resizeHandles->back().box);
-        }
-
-        cells.push_back(std::move(cellPtr));
-      }
-
-      if (!columns.empty())
-      {
-        cells.push_back(trailingColumnSeparator());
-      }
-
-      cells.push_back(filler());
-      cells.push_back(fixedCell("", kTrackTableScrollIndicatorColumns));
-      return hbox(std::move(cells));
-    }
-
-    ftxui::Element trackRow(i18n::MessageCatalog const& textCatalog,
-                            rt::TrackRow const& track,
-                            TrackId const playingTrackId,
-                            std::vector<TrackColumn> const& columns)
-    {
-      using namespace ftxui;
-
-      auto const playing = track.id == playingTrackId;
-      auto cells = Elements{};
-      cells.reserve((columns.size() * 2) + 3);
-      auto playingMarkerPtr = fixedCell(playing ? std::string{">"} : std::string{}, kTrackTablePlayingColumns);
+      auto markerPtr = fixedCell(playing ? std::string{">"} : std::string{}, kTrackTablePlayingColumns);
 
       if (playing)
       {
-        playingMarkerPtr = std::move(playingMarkerPtr) | bold | style::success();
+        markerPtr = std::move(markerPtr) | ftxui::bold | style::success();
       }
 
-      cells.push_back(std::move(playingMarkerPtr));
-
-      for (std::size_t index = 0; index < columns.size(); ++index)
-      {
-        auto const& column = columns[index];
-        cells.push_back(columnSeparator(index, kTrackTableRowColumnSeparator));
-        auto const display = formatFieldDisplayText(textCatalog, column.field, track);
-        auto cellPtr = fieldCell(display.text, column);
-
-        // Only a missing value is dimmed; fitCellText already placed the dash
-        // inside the column, so alignment is unchanged.
-        if (display.missing)
-        {
-          cellPtr = std::move(cellPtr) | ftxui::dim;
-        }
-
-        cells.push_back(std::move(cellPtr));
-      }
-
-      if (!columns.empty())
-      {
-        cells.push_back(trailingColumnSeparator());
-      }
-
-      cells.push_back(filler());
-      return hbox(std::move(cells));
+      return markerPtr;
     }
 
     template<typename Region>
@@ -233,16 +105,15 @@ namespace ao::tui
       }
     }
 
-    ftxui::Element interactiveTrackRow(i18n::MessageCatalog const& textCatalog,
-                                       rt::TrackRow const& track,
-                                       TrackId const playingTrackId,
-                                       std::vector<TrackColumn> const& columns,
+    ftxui::Element interactiveTrackRow(ftxui::Element bodyPtr,
+                                       TrackId const trackId,
+                                       bool const playing,
                                        TrackTableViewOptions const& options,
                                        std::int32_t const rowIndex)
     {
-      auto rowPtr = trackRow(textCatalog, track, playingTrackId, columns);
+      auto rowPtr = ftxui::hbox({playingMarkerCell(playing), std::move(bodyPtr)});
 
-      if (options.markedTrackIds != nullptr && options.markedTrackIds->contains(track.id))
+      if (options.markedTrackIds != nullptr && options.markedTrackIds->contains(trackId))
       {
         // The interactive surface is applied to the focused row afterwards, so the
         // same reversal flips the terminal's own pair on an unfocused row and the
@@ -253,7 +124,7 @@ namespace ao::tui
 
       if (options.trackRowHitRegions != nullptr)
       {
-        options.trackRowHitRegions->push_back(TrackRowHitRegion{.id = track.id, .rowIndex = rowIndex});
+        options.trackRowHitRegions->push_back(TrackRowHitRegion{.id = trackId, .rowIndex = rowIndex});
         rowPtr = std::move(rowPtr) | ftxui::reflect(options.trackRowHitRegions->back().box);
       }
 
@@ -479,6 +350,188 @@ namespace ao::tui
     return rows;
   }
 
+  struct TrackTableRowTextCache::RenderHelpers final
+  {
+    // A value wider than its column says so with an ellipsis instead of being
+    // cut silently, which would read as a different, shorter value.
+    static ftxui::Element fieldCell(std::string_view const value, Column const& column)
+    {
+      return ftxui::text(fitCellTextEllipsized(
+               value, column.width, column.rightAligned ? CellAlignment::Right : CellAlignment::Left)) |
+             ftxui::size(ftxui::WIDTH, ftxui::EQUAL, column.width);
+    }
+
+    static std::vector<Column> columnsForLayout(i18n::MessageCatalog const& textCatalog,
+                                                TerminalTrackColumnLayout const& layout)
+    {
+      auto columns = std::vector<Column>{};
+      columns.reserve(layout.columns.size());
+
+      for (auto const& terminalColumn : layout.columns)
+      {
+        columns.push_back(Column{
+          .field = terminalColumn.field,
+          .label = std::string{uimodel::trackFieldLabel(textCatalog, terminalColumn.field)},
+          .width = terminalColumn.columns,
+          .rightAligned =
+            uimodel::trackColumnDefaults(terminalColumn.field).alignment == uimodel::TrackColumnAlignment::End,
+        });
+      }
+
+      return columns;
+    }
+
+    // Memoizes the resolved column list (with its localized labels) in the row
+    // cache; syncInputs() clears both when revision, layout, or locale changes.
+    static std::span<Column const> resolveTrackColumns(i18n::MessageCatalog const& textCatalog,
+                                                       TerminalTrackColumnLayout const& columnLayout,
+                                                       TrackTableRowTextCache* const rowTextCache,
+                                                       std::vector<Column>& ownedColumns)
+    {
+      if (rowTextCache != nullptr)
+      {
+        if (rowTextCache->_columns.empty())
+        {
+          rowTextCache->_columns = columnsForLayout(textCatalog, columnLayout);
+        }
+
+        return rowTextCache->_columns;
+      }
+
+      ownedColumns = columnsForLayout(textCatalog, columnLayout);
+      return ownedColumns;
+    }
+
+    static ftxui::Element trackHeaderCell(Column const& column, rt::TrackPresentationSpec const& presentation)
+    {
+      if (auto const& optSort = presentation.optColumnSort; optSort && optSort->column == column.field)
+      {
+        auto const marker = std::string_view{optSort->ascending ? "↑ " : "↓ "};
+        return fieldCell(
+          std::string{marker} + ellipsizeToCellWidth(column.label, column.width - cellWidth(marker)), column);
+      }
+
+      return fieldCell(column.label, column);
+    }
+
+    static ftxui::Element trackHeaderRow(std::span<Column const> const columns,
+                                         rt::TrackPresentationSpec const& presentation,
+                                         std::int32_t const availableColumns,
+                                         std::vector<TrackColumnResizeHandle>* const resizeHandles)
+    {
+      using namespace ftxui;
+
+      auto cells = Elements{};
+      cells.reserve((columns.size() * 2) + 4);
+      cells.push_back(fixedCell("", kTrackTablePlayingColumns));
+
+      if (resizeHandles != nullptr)
+      {
+        resizeHandles->clear();
+        resizeHandles->reserve(columns.size());
+      }
+
+      for (std::size_t index = 0; index < columns.size(); ++index)
+      {
+        auto const& column = columns[index];
+        cells.push_back(columnSeparator(index, kTrackTableHeaderColumnSeparator));
+
+        auto cellPtr = trackHeaderCell(column, presentation) | style::accent() | bold;
+
+        if (resizeHandles != nullptr)
+        {
+          resizeHandles->push_back(TrackColumnResizeHandle{
+            .field = column.field,
+            .nextSortAscending = presentation.nextColumnSort(column.field).ascending,
+            .columns = column.width,
+            .availableColumns = availableColumns,
+          });
+          cellPtr = std::move(cellPtr) | ftxui::reflect(resizeHandles->back().box);
+        }
+
+        cells.push_back(std::move(cellPtr));
+      }
+
+      if (!columns.empty())
+      {
+        cells.push_back(trailingColumnSeparator());
+      }
+
+      cells.push_back(filler());
+      cells.push_back(fixedCell("", kTrackTableScrollIndicatorColumns));
+      return hbox(std::move(cells));
+    }
+
+    // The row body: column cells and separators without the playing marker.
+    // Cached per track id so a re-entering row skips both text fitting and
+    // FTXUI node allocation; per-frame decorators wrap it fresh every frame.
+    static ftxui::Element trackRowBody(i18n::MessageCatalog const& textCatalog,
+                                       rt::TrackRow const& track,
+                                       std::span<Column const> const columns)
+    {
+      using namespace ftxui;
+
+      auto cells = Elements{};
+      cells.reserve((columns.size() * 2) + 2);
+
+      for (std::size_t index = 0; index < columns.size(); ++index)
+      {
+        auto const& column = columns[index];
+        cells.push_back(columnSeparator(index, kTrackTableRowColumnSeparator));
+
+        auto const display = formatFieldDisplayText(textCatalog, column.field, track);
+        auto cellPtr = fieldCell(display.text, column);
+
+        if (display.missing)
+        {
+          cellPtr = std::move(cellPtr) | ftxui::dim;
+        }
+
+        cells.push_back(std::move(cellPtr));
+      }
+
+      if (!columns.empty())
+      {
+        cells.push_back(trailingColumnSeparator());
+      }
+
+      cells.push_back(filler());
+      return hbox(std::move(cells));
+    }
+
+    // Returns the cached row body for one track, building and caching it on a
+    // miss. syncInputs() has already aligned the cache with the current frame's
+    // revision, column layout, and catalog locale.
+    static ftxui::Element trackRowBodyCached(i18n::MessageCatalog const& textCatalog,
+                                             rt::TrackRow const& track,
+                                             std::span<Column const> const columns,
+                                             TrackTableRowTextCache* const rowTextCache)
+    {
+      if (rowTextCache == nullptr || rowTextCache->_maxCachedRows == 0 || track.id == kInvalidTrackId)
+      {
+        return trackRowBody(textCatalog, track, columns);
+      }
+
+      if (auto const it = rowTextCache->_rowElementsByTrackId.find(track.id);
+          it != rowTextCache->_rowElementsByTrackId.end())
+      {
+        return it->second;
+      }
+
+      auto bodyPtr = trackRowBody(textCatalog, track, columns);
+
+      if (rowTextCache->_rowElementsByTrackId.size() >= rowTextCache->_maxCachedRows)
+      {
+        // Evict rows only: this frame's columns span still points into
+        // rowTextCache->_columns, so clearing it here would dangle.
+        rowTextCache->evictRows();
+      }
+
+      rowTextCache->_rowElementsByTrackId.emplace(track.id, bodyPtr);
+      return bodyPtr;
+    }
+  };
+
   ftxui::Element trackTableView(i18n::MessageCatalog const& textCatalog,
                                 std::span<rt::TrackRow const> const tracks,
                                 std::int32_t const selected,
@@ -499,12 +552,22 @@ namespace ao::tui
                                 TrackTableViewOptions options)
   {
     using namespace ftxui;
+    using Helpers = TrackTableRowTextCache::RenderHelpers;
 
     auto const fallbackLayout = options.columnLayout == nullptr
                                   ? projectTerminalTrackColumnLayout(presentation, {}, options.availableColumns)
                                   : TerminalTrackColumnLayout{};
     auto const& columnLayout = options.columnLayout != nullptr ? *options.columnLayout : fallbackLayout;
-    auto const columns = columnsForLayout(textCatalog, columnLayout);
+    TrackTableRowTextCache* rowTextCache = nullptr;
+
+    if (options.optRowTextCache)
+    {
+      rowTextCache = &options.optRowTextCache->cache();
+      rowTextCache->syncInputs(options.optRowTextCache->rowsRevision(), columnLayout, textCatalog.requestedLocale());
+    }
+
+    auto ownedColumns = std::vector<TrackTableRowTextCache::Column>{};
+    auto const columns = Helpers::resolveTrackColumns(textCatalog, columnLayout, rowTextCache, ownedColumns);
 
     resetRowRegions(options.sectionRowHitRegions, sections.size());
     resetRowRegions(options.trackRowHitRegions);
@@ -558,10 +621,11 @@ namespace ao::tui
         }
         else
         {
-          auto rowPtr = interactiveTrackRow(textCatalog,
-                                            tracks[ref.trackIndex],
-                                            playingTrackId,
-                                            columns,
+          auto const& track = tracks[ref.trackIndex];
+          auto bodyPtr = Helpers::trackRowBodyCached(textCatalog, track, columns, rowTextCache);
+          auto rowPtr = interactiveTrackRow(std::move(bodyPtr),
+                                            track.id,
+                                            track.id == playingTrackId,
                                             options,
                                             static_cast<std::int32_t>(ref.trackIndex));
 
@@ -593,11 +657,12 @@ namespace ao::tui
         vbox(std::move(rows)) | focusPosition(0, std::max(0, selectedVisualRow)) | vscroll_indicator | yframe | flex;
     }
 
-    auto tablePtr = vbox({
-                      trackHeaderRow(columns, presentation, columnLayout.availableColumns, options.resizeHandles),
-                      std::move(listElementPtr),
-                    }) |
-                    flex;
+    auto tablePtr =
+      vbox({
+        Helpers::trackHeaderRow(columns, presentation, columnLayout.availableColumns, options.resizeHandles),
+        std::move(listElementPtr),
+      }) |
+      flex;
 
     if (options.tableBox != nullptr)
     {
@@ -605,5 +670,36 @@ namespace ao::tui
     }
 
     return tablePtr;
+  }
+
+  void TrackTableRowTextCache::syncInputs(std::uint64_t const nextRowsRevision,
+                                          TerminalTrackColumnLayout const& nextLayout,
+                                          std::string_view const nextLocale)
+  {
+    if (_initialized && _rowsRevision == nextRowsRevision && _columnLayout == nextLayout && _locale == nextLocale)
+    {
+      return;
+    }
+
+    clear();
+    _initialized = true;
+    _rowsRevision = nextRowsRevision;
+    _columnLayout = nextLayout;
+    _locale.assign(nextLocale);
+  }
+
+  void TrackTableRowTextCache::clear() noexcept
+  {
+    _rowElementsByTrackId.clear();
+    _columns.clear();
+    _initialized = false;
+    _rowsRevision = 0;
+    _columnLayout = {};
+    _locale.clear();
+  }
+
+  void TrackTableRowTextCache::evictRows() noexcept
+  {
+    _rowElementsByTrackId.clear();
   }
 } // namespace ao::tui
