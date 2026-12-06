@@ -1,30 +1,22 @@
----
-id: user.index
----
-
 # User documentation
 
-This area explains how to accomplish tasks with the Linux GTK application, Windows desktop, TUI, and CLI without requiring knowledge of Aobus internals.
+These task guides explain how to index, play, organize, edit, and back up a music library across the Linux GTK desktop, Windows desktop, terminal frontend (TUI), and CLI without modifying your audio files on disk. For exact command syntax, query grammars, and file schemas, see the [reference documentation](../reference/README.md).
 
-Guides are organized by user goal rather than implementation subsystem.
+## Set up and maintain a library
 
-User guides may link to exact CLI or configuration reference, but they must not duplicate complete option or schema inventories.
+- [Get started](get-started.md) — open a music folder in the Linux GTK application, index its audio files, and play your first track.
+- [Manage a library](manage-library.md) — scan file changes, split disc images with CUE sheets, verify audio fingerprints, and filter tracks.
+- [Back up and restore](backup-and-restore.md) — export portable YAML backups and merge or restore library data.
 
-## Start and manage a library
+## Listen, organize, and curate
 
-- [Get started](get-started.md) opens a music root, builds its index, and starts the first track in the Linux GTK application.
-- [Manage a library](manage-library.md) reconciles files, previews scans, filters tracks, and creates saved Lists.
-- [Back up and restore](backup-and-restore.md) exports portable library data and chooses restore or merge deliberately.
-
-## Listen and curate
-
-- [Play music](play-music.md) starts a sequence and controls transport, volume, output, and quality inspection.
-- [Organize music with Lists and Playlists](organize-with-lists.md) defines membership, nesting, Manual Order, Add/Remove, and safe deletion workflows.
-- [Edit track metadata](edit-metadata.md) changes built-in fields, custom metadata, and tags for one or more tracks.
-- [Customize the GTK application](customize-application.md) changes appearance, layout, output, panel state, and keyboard bindings.
+- [Play music](play-music.md) — start playback sequences, reveal the playing track, configure PipeWire or ALSA outputs, and inspect playback quality.
+- [Organize music with Lists and Playlists](organize-with-lists.md) — build filter-backed Lists, tag-backed Playlists, nested Lists, and Manual Order sequences.
+- [Edit track metadata](edit-metadata.md) — update fields, Credits, tags, and custom metadata across GTK, Windows, TUI, and CLI.
+- [Customize the GTK application](customize-application.md) — change themes, shell layouts, missing-cover placeholders, panel defaults, and keyboard shortcuts.
 
 ## Frontends
 
-- [Use the Windows desktop](use-windows-desktop.md) opens, browses, plays, switches shell modes, rescans, and reloads themes in WinUI.
-- [Use the CLI](use-cli.md) initializes, inspects, scans, queries, and mutates libraries from a shell.
-- [Use the TUI](use-tui.md) browses and plays an indexed library from a terminal.
+- [Use the Windows desktop](use-windows-desktop.md) — browse, play, switch between Modern and Classic modes, customize columns, and reload themes in WinUI.
+- [Use the terminal frontend](use-tui.md) — browse, play, filter, and edit an indexed library from a terminal.
+- [Use the Aobus CLI](use-cli.md) — initialize, scan, query, and update libraries from shell commands and scripts.

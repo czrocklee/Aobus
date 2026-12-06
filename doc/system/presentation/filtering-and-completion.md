@@ -1,0 +1,64 @@
+# Filtering and completion
+
+Interactive track filtering and field completion share one mode boundary (`resolveTrackFilter` and `TrackFilterCompleter` in UIModel) over live runtime vocabularies (`CompletionService` and `MetadataValueCompleter` under `app/include/ao/rt/completion/`). Query grammar and expression evaluation belong to the [predicate language](../../reference/query/predicate-language.md) and [query evaluation](../query-evaluation.md); field capability flags belong to [track fields](../../reference/library/model/track-field.md).
+
+## Filter input classification and Quick expansion
+
+`resolveTrackFilter` trims leading and trailing whitespace first:
+
+- **`None`:** empty trimmed input resolves to an empty expression and restores the view's base List source.
+- **`Expression`:** input whose first meaningful token (after optional whitespace, `(`, `not`, or `!`) starts with `$`, `@`, `#`, or `%` passes through verbatim to `ViewService`. Punctuation later in plain text (`P!nk`, `Live (1999)`, `A+B`) does not trigger `Expression` mode.
+- **`Quick`:** all other input splits on whitespace outside single or double quotes, tolerates unmatched trailing quotes, ignores empty terms, and decodes quoted string escapes (`\xHH` two-digit ASCII hex → `U+00HH`, `\\` → `\`, while unquoted backslashes and unknown or incomplete escapes stay literal). Each term expands to a parenthesized disjunction joined across terms with `and`:
+
+  ```text
+  ($title ~ "term" or $artist ~ "term" or $album ~ "term" or $albumArtist ~ "term"
+   or $genre ~ "term" or $composer ~ "term" or $work ~ "term" or #<serialized-tag>)
+  ```
+
+  Text branches use Unicode default full case-folding substring `~` (`Straße` matches `STRASSE`, while accents remain distinct); the tag branch serializes exact tag identity. Whole-expression parser complexity limits apply without silently dropping trailing terms.
+
+## Filter view state, runtime replacement, and Create List
+
+Filtering narrows view membership via an ad-hoc `(baseListId, filterExpression)` source weak-cached while leased (see [sources and projections](../library/sources-and-projections.md)) without changing or persisting the view's `TrackPresentationSpec`.
+
+- **Continuous-focus submission guard:** `TrackFilterViewModel` tracks whether its observed `ViewId` has held workspace focus continuously. Leaving and returning to the same view invalidates pending debounce timers and unsubmitted drafts before notifications arrive, preventing stale timer ticks or restored text from overwriting another view. Surfaces with an unsubmitted draft keep it across external commits (and discard it on focus change); surfaces without a draft adopt externally committed expressions while preserving raw Quick spelling after their own submission.
+- **Error propagation:** invalid transient expressions and broken ancestor List expressions install an accepted view state with empty membership and a contextual `FormatRejected` error rather than corrupting the base source; `ViewService` refreshes inherited source errors on every committed library revision so repairing a parent List clears the filter error indicator. Resource-acquisition failures return a failed `Result` and keep the previous runtime resources intact.
+- **Create List draft derivation:** **Create List from current filter** is enabled only when the resolved expression is non-empty and the view has no filter error. It seeds the Saved-List editor beneath the active saved source (or at the root from a virtual source) using the resolved predicate expression, never raw Quick text.
+
+## Live completion vocabularies
+
+`CompletionService` builds and caches live library vocabularies on its single owner thread (asserted on construction, access, invalidation, and rebuild; `LibraryChanges` notifications must be marshalled onto that executor):
+
+- **Invalidation and single-pass scan:** committed track insertions, mutations, deletions, and library resets mark the shared snapshot dirty; List-only commits leave caches valid. On the next non-empty request, `CompletionService` scans `TrackStore` once (hot and cold data) to count live non-empty inline titles, tags, custom metadata keys, dictionary-backed scalar fields (via `TrackFieldDefinition`'s typed query bridge), all-credit names and non-empty roles, and per-kind credit names (including `Performer` and non-first credit entries, at most one vote per track per vocabulary, ignoring unused append-only dictionary IDs).
+- **Materialization and locale ordering:** individual vocabularies resolve live IDs lazily on first read and sort by descending frequency → active locale collation key (computed once per entry) → raw NFC bytes. Replacing the text-ordering policy marks materialized vectors stale while retaining frequency counts and lazy alias records. Aggregate vocabularies (`aggregateValues(spec)`) merge equal text across requested fields and tags (retaining dictionary alias handles deterministically when merging with inline titles) and remain unordered so Quick Filter can rank only matching candidates.
+
+## Tiered matching, romanized aliases, and replacement
+
+Candidate matching compares the query prefix in three strict tiers (a higher-frequency match in a lower tier never displaces an earlier tier):
+
+1. ASCII-case-insensitive prefix of the complete value.
+2. ASCII-case-insensitive prefix starting after an ASCII non-alphanumeric delimiter (without fuzzy matching or Unicode word segmentation, so `pinnock` matches `Trevor Pinnock` while `innock` and `pinnok` do not).
+3. Lowercase ASCII romanized alias prefix of at least three ASCII letters/digits (disabled whenever the typed prefix contains any non-ASCII byte).
+
+When an interactive `CompletionAliasPolicy` (`IcuCompletionAliases`) is injected, lazy snapshot-scoped aliases are derived independently of UI locale and never persisted or used during predicate evaluation:
+
+| Source text shape     | Derived ASCII alias                                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ASCII or non-CJK text | None.                                                                                                                                             |
+| Hiragana or Katakana  | Each contiguous Kana run (`>= 3` ASCII chars), plus one concatenated whole-value alias when runs are separated only by whitespace or punctuation. |
+| Mixed Han and Kana    | Kana runs only; Han characters receive no inferred Japanese reading (`宇多田ヒカル` exposes `hikaru`).                                            |
+| Han with no Kana      | One whole-value Mandarin-pinyin alias (`周杰倫` exposes `zhoujielun`; `久石譲` exposes Mandarin `jiushirang`, never `hisaishijoe`).               |
+
+Consumers select and apply candidates according to their input contract:
+
+- **Metadata, Credits, and tag/custom-key editors:** call `selectCompletionVocabularyEntries()` over pre-sorted vocabularies (preserving frequency/locale order within each tier) and replace the **entire** field text with the exact admitted source value. Fixed-category Credits editors use that category's name vocabulary, all-kind Credits editors use the selected row's kind, `$credit` / `$performer` queries use all-credit / Performer vocabularies, and role editors use the global role vocabulary without changing row kind.
+- **Quick Filter versus Expression Filter:** `TrackFilterCompleter` delegates `Expression`-mode input to `QueryExpressionCompleter` ([query evaluation](../query-evaluation.md)). In `Quick` mode, it scans the unordered aggregate over `$title`, `$artist`, `$album`, `$albumArtist`, `$genre`, `$composer`, `$work`, and `#tag` (excluding conductor, ensemble, movement, soloist, and technical fields), decodes quotes/escapes up to the caret, ranks matches by frequency then ascending text within each tier, and replaces only the active UTF-8 byte span of the cursor's term with one quoted string literal (converted between UTF-8 byte offsets and UTF-16 code units in WinUI and AppKit).
+
+## Related documents
+
+- [Presentation](README.md)
+- [Track browsing and layout](track-browsing.md)
+- [Query evaluation](../query-evaluation.md)
+- [Sources and projections](../library/sources-and-projections.md)
+- [Predicate language](../../reference/query/predicate-language.md)
+- [Track field catalog](../../reference/library/model/track-field.md)

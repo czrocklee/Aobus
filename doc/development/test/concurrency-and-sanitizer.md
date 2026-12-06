@@ -1,156 +1,48 @@
----
-id: development.test.concurrency-and-sanitizer
----
-
 # Concurrency and sanitizer validation
 
-Use this reference for cross-thread state, callback affinity, cancellation races,
-and teardown while work is in flight. Production synchronization rules belong
-to [C++ coding style](../coding-style.md); test tag grammar and command semantics belong to
-[test naming and assertions](naming-and-assertion.md) and [test suites](test-suite.md).
+Use this guide when reviewing or testing cross-thread state, executor affinity, cancellation races, in-flight teardown, or ASan/UBSan/TSan diagnostics.
+Synchronization rules live in [coding style](../coding-style.md#threading-and-callbacks); Catch2 naming, tags, and deterministic executors live in [testing](../test.md); Bazel suite execution lives in [test suites](test-suite.md).
 
-## Review model
+## Review model and race matrix
 
-For each shared object or asynchronous callback, identify:
+For every shared object or async callback, trace outward calls, suspension points, and teardown in order: identify the lifetime owner, the thread/executor permitted to touch state, the lock or atomic protecting cross-thread access, the post-suspension cancellation check, and the drain/join step proving producers and queued callbacks have quiesced.
 
-- Its owner and the operation that ends its lifetime.
-- The executor or thread allowed to access it.
-- The synchronization used by every other access.
-- The cancellation checkpoint before owner access after suspension.
-- The shutdown step that proves producers and queued callbacks have quiesced.
+Cover every applicable boundary deterministically using controlled executors, barriers, latches, and captured callbacks (never wall-clock sleeps as proof):
 
-Then trace outward calls, suspension points, and teardown in that order. Apply
-the threading rules in `doc/development/coding-style.md`, especially callback invocation
-outside locks and the distinction between requesting stop and joining work.
-Ground every review finding in the specific ownership, executor-affinity,
-synchronization, or quiescence contract it violates.
+| Boundary                              | Required observation                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Cancel before start                   | Task body and side effects never execute.                                                                                            |
+| Cancel while suspended                | Work exits cleanly without completing or surfacing a spurious error.                                                                 |
+| Completion races with cancel          | Exactly one terminal path wins.                                                                                                      |
+| Callback queued, then owner destroyed | Queued callback becomes a safe no-op.                                                                                                |
+| Callback requests owner teardown      | Teardown defers until callback unwinds, except under an explicit shared-state quiescence contract (such as `BackendProvider` below). |
+| Shutdown with active work             | Producers stop and callbacks quiesce before borrowed state is destroyed.                                                             |
+| Repeated cancellation                 | Cancellation and shutdown remain idempotent.                                                                                         |
+| Executor hop / multiple workers       | Callbacks land on their documented executor, and invariants hold across `> 1` worker threads.                                        |
+| Timer-like reschedule / expiry        | Expiry winning, cancel winning, simultaneous collision, and stale generation tokens all behave deterministically.                    |
 
-## Test matrix
+For the documented [`BackendProvider` callback-origin shutdown exception](../../system/playback/audio-execution.md), verify that destroying the facade from a provider callback hands off quiescence to independently retained `State` without self-deadlocking, while external shutdown callers still wait on that same completion boundary (this never relaxes deferred teardown on `Player`, `Engine`, or GTK owners).
 
-Cover the applicable boundaries with observable outcomes:
+### When to apply `[concurrency]`
 
-| Boundary                              | Required observation                                                                                                                                                                                  |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cancel before start                   | The task body or first side effect does not run.                                                                                                                                                      |
-| Cancel while suspended                | Work exits without completion or a user-visible error.                                                                                                                                                |
-| Completion races with cancel          | Exactly one terminal path wins.                                                                                                                                                                       |
-| Callback queued, then owner destroyed | The callback becomes a safe no-op.                                                                                                                                                                    |
-| Callback requests owner teardown      | By default, teardown is deferred until publication unwinds and synchronous destruction is rejected; only an explicitly documented stronger reentrant lifetime model permits an exception (see below). |
-| Shutdown with active work             | Producers stop and callbacks quiesce before the state they use is destroyed.                                                                                                                          |
-| Repeated cancellation                 | Cancellation and teardown are idempotent.                                                                                                                                                             |
-| Executor hop                          | The callback runs on its documented executor.                                                                                                                                                         |
-| Multiple workers                      | The contract holds with more than one worker.                                                                                                                                                         |
-
-The [threading and callback rules](../coding-style.md#threading-and-callbacks)
-allow a stronger lifetime model only where the API documents it.
-For the [BackendProvider exception](../../system/playback/audio-execution.md#backend-lifetime-and-properties),
-verify that callback-origin facade destruction leaves independently retained
-state to complete quiescence after the callback returns.
-Callback-origin shutdown does not wait for the invoking callback to return.
-This does not guarantee that the shutdown call returns immediately or avoids
-other blocking work. External shutdown callers still wait for the same
-provider-quiescence completion boundary.
-This exception does not relax deferred teardown required by Player, Engine, or
-GTK owner APIs.
-
-Timer-like components additionally cover expiry winning, cancellation winning,
-their collision, and obsolete reschedule generations.
-
-Prefer controlled executors, barriers, latches, and captured callbacks. A
-timeout may guard against hangs, but elapsed time is not proof.
-
-Tag a case `[concurrency]` when any section asserts one of these boundaries
-and, in production, that boundary crosses threads or processes: the component
-is reached from another thread, it hands the work to a worker, audio, or
-monitor thread and back through an executor, or another live process contends
-for the same resource. The test may still drive the interleaving from
-one thread; a controlled schedule that rejects a stale worker completion
-qualifies. A thread that only toolkit internals use, such as GIO's, does not
-count when Aobus code sees just owner-thread callbacks.
-
-When the component is confined to one owner thread and the case asserts
-ordering or lifetime across later executor or main-loop turns — a queued,
-idle, or timer callback, a stale owner-thread completion, deferred teardown,
-or a retained handle after retirement — it is still a real asynchronous
-contract, but it takes no marker: `[concurrency]` is only for boundaries that
-cross threads or processes. Synchronous reentrancy and notification, an
-incidental worker, a coroutine that merely returns a value, and destruction
-with nothing outstanding take no marker either. Added repetition is not a
-marker; [the test-suite reference](test-suite.md) owns native repetition, and
-[reviewing existing tests](validation-and-review.md#reviewing-existing-tests)
-owns per-case tag audits.
-A concurrency filter must exclude hidden `[.manual]` probes with `~[.]`.
+Tag a case `[concurrency]` only when an asserted section exercises a boundary that crosses threads or processes in production (cross-thread callers, worker/audio/monitor thread hops back to an executor, or multi-process lock contention), even if the test drives the interleaving deterministically from one thread.
+Single-thread turn-ordering contracts (deferred main-loop/executor callbacks, idle/timer turns, or stale handles on one owner thread), GIO internal threads invisible to Aobus callbacks, and simple coroutines take **no tag**. Always filter concurrency cases with `--test_filter='[concurrency]~[.]'` so `[.manual]` hardware probes stay excluded.
 
 ## Validation
 
-For C++ concurrency-sensitive changes, run the affected cases, then run their owning tests under
-[ThreadSanitizer](#sanitizer-findings) with fresh execution on affected supported hosts
-as part of [completion validation](validation-and-review.md#validation). Use
-repetition only after a deterministic regression exists; [the test-suite reference](test-suite.md) owns suite
-selection and native `--runs_per_test` behavior.
+For C++ concurrency-sensitive changes, run the affected cases (`--test_filter='[concurrency]~[.]'`) and then execute their owning test targets under TSan with `--nocache_test_results` on affected supported hosts alongside [completion validation](validation-and-review.md#validation).
 
 ## Sanitizer findings
 
-Reproduce a sanitizer finding on the affected native host before expanding validation.
-For a C++ memory-safety fix, run the affected tests under AddressSanitizer on affected
-supported hosts, following [validation and review](validation-and-review.md).
-Reading this reference for a review or Python process change does not require a
-C++ sanitizer build.
+Reproduce and verify memory-safety or race fixes with fresh uncached runs on the owning target (or `//:asan_tests` / `//:tsan_tests` when spanning suites):
 
 ```bash
 bazel test --config=asan --nocache_test_results //test:utility_test
 bazel test --config=tsan --nocache_test_results //test:async_test
 ```
 
-Choose the target that owns the regression. These profiles do not run normal completion
-or lint. Use `//:asan_tests` or `//:tsan_tests` for broader coverage when the affected
-boundary spans suites. `--nocache_test_results` requests new test executions.
-A cached result cannot sample another interleaving or heap layout, even when
-the instrumented binary is unchanged.
+Select profiles via `--config=asan` or `--config=tsan` (for example `bazel build -c dbg --config=asan //:asan_tests`; `-c asan` is invalid, `./ao check contracts --config asan|tsan` checks compile flags only via `SanitizerProfile.cpp`, and `./ao check lint` does not accept sanitizer configs). Sanitizer runs supplement rather than replace the [completion gate](../bazel.md#completion-gate) ([Bazel guide](../bazel.md)):
 
-Linux and macOS combine AddressSanitizer and UndefinedBehaviorSanitizer. The test
-profile sets `halt_on_error=1` and enables UBSan stack traces so a report fails the test. Windows uses MSVC AddressSanitizer for Aobus
-translation units. Dependencies from the normal vcpkg triplet remain
-uninstrumented, so the Windows build disables MSVC STL container annotations at
-that binary boundary. MSVC provides neither UndefinedBehaviorSanitizer nor
-ThreadSanitizer, and resumable coroutine bodies are not fully instrumented.
-Bazel rejects `--config=tsan` on Windows.
-
-The Linux Nix GTK dependency closure is not TSan-instrumented, so TSan cannot observe its internal synchronization even though it observes calls into intercepted runtime functions.
-[The test suppression list](../../../test/sanitizer/tsan.supp) treats the reviewed UI dependency modules as opaque by using only `called_from_lib` rules.
-Those rules ignore interceptor accesses originating in the named modules while leaving Aobus code instrumented, including Aobus callbacks entered from GTK.
-The Linux test binaries embed these rules; they are inert in binaries that do not load the named modules.
-
-Before adding or widening a suppression:
-
-1. Reproduce the narrowest public contract.
-2. Compare with the unmodified base revision in a separate build directory.
-3. Classify relevant frames as project-owned or dependency-owned.
-4. Add an exact `called_from_lib` module only for an uninstrumented dependency; never suppress an Aobus binary, libc, libpthread, libstdc++, or libtsan.
-5. Verify the focused report, `//test:gtk_test`, and `//:tsan_tests` under `--config=tsan --nocache_test_results`.
-
-A report caused by synchronization that TSan cannot see in an uninstrumented
-runtime library is not a suppression case. For example, libstdc++ can finish
-`std::latch::wait()` inside its uninstrumented out-of-line wait. Annotate exactly
-the hidden edge with `__tsan_release` and `__tsan_acquire` in TSan builds only, as
-`runChunks` does in [`Runtime.cpp`](../../../lib/async/Runtime.cpp), and add a
-case that reproduces the report without the annotation. Such annotations must
-not order accesses that the real synchronization leaves unordered.
-
-## Explicit Bazel sanitizer route
-
-See [sanitizer profiles](../bazel.md#sanitizer-profiles) for graph selection and admission rules.
-
-`check contracts --config asan|tsan` checks only the Debug compile contracts of the
-sanitizer-configured graph, not runtime behavior. The [profile canary](../../../test/helper/SanitizerProfile.cpp) uses compile-time assertions to check instrumentation in one first-party translation unit, not every per-action flag.
-
-`check lint` accepts fastbuild, Debug, or Release, not sanitizer profiles;
-`./ao setup deps` does not select instrumentation. Explicit native
-`bazel build`, `test`, or `run` requests select the profile through the
-repository rc, not a compilation mode:
-`bazel build -c dbg --config=asan //:asan_tests` is correct and `-c asan` is
-invalid. Building a test does not execute it. The sanitizer suites include the native
-backend, exclude manual GUI and performance harnesses, and leave hidden hardware
-cases opt-in. On Linux, context-bearing tests start only their declared private fixtures.
-
-An instrumented test run does not replace the [completion gate](../bazel.md#completion-gate). Where the change requires Release evidence, validate Release separately.
+- **Linux and macOS:** `--config=asan` combines ASan + UBSan with `halt_on_error=1` and UBSan stack traces.
+- **Windows:** `--config=asan` enables MSVC ASan on Aobus translation units (disabling STL container annotations across uninstrumented vcpkg binaries; UBSan and `--config=tsan` are unavailable on MSVC, and coroutine frames have partial coverage).
+- **Linux TSan suppressions ([`test/sanitizer/tsan.supp`](../../../test/sanitizer/tsan.supp)) and invisible synchronization:** Nix GTK dependencies are uninstrumented, so `tsan.supp` marks reviewed foreign UI libraries opaque with `called_from_lib` rules while keeping Aobus code and callbacks entered from GTK instrumented. Before adding any `called_from_lib` rule, reproduce the narrowest case, compare against clean `main` in a separate build tree, prove the race frames belong to an uninstrumented third-party library (never an Aobus binary, `libc`, `libpthread`, `libstdc++`, or `libtsan`), and verify the focused case, `//test:gtk_test`, and `//:tsan_tests` under `--config=tsan --nocache_test_results`. Never add a suppression for synchronization hidden inside an uninstrumented runtime library (such as out-of-line `std::latch::wait()` in `libstdc++`): annotate the exact synchronization edge with `__tsan_release` and `__tsan_acquire` in TSan builds only (as `runChunks` does in [`Runtime.cpp`](../../../lib/async/Runtime.cpp)) alongside a case that reproduces the report without the annotation, without ordering accesses left unordered by real synchronization.

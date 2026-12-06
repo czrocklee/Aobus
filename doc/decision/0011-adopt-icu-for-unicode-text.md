@@ -1,103 +1,35 @@
----
-id: decision.0011.adopt-icu-for-unicode-text
-status: accepted
----
-
 # Decision 0011: adopt ICU for Unicode text
+
+Aobus governs one cross-platform ICU release behind a narrow Core facade for UTF-8 validation, NFC normalization, default case folding, and extended grapheme segmentation.
 
 ## Context
 
-The 2026 Unicode text-correctness review found that Aobus had sound UTF-8 path
-conversion seams and several frontend-local validators, but no project-wide
-implementation for normalization, full case folding, or extended grapheme
-boundaries. Handwritten code covered isolated cases, while metadata could
-still enter the library as malformed UTF-8 or as canonically equivalent byte
-sequences.
-
-Those operations depend on versioned Unicode data. If Linux and Windows use
-different data, rebuilding the same music library can produce different
-derived search, grouping, and ordering keys. The selected implementation must
-therefore align behavior as well as expose the required algorithms.
-
-The review explicitly accepted a governed Unicode dependency and a narrow
-project facade. It also constrained the scope to Unicode text mechanics: this
-decision does not select a localization catalog, a locale-aware collator, or a
-transliteration policy.
+Handwritten UTF-8 helpers and frontend-local checks could not supply full Unicode normalization, caseless matching, or extended grapheme boundaries, allowing canonically equivalent spellings or malformed sequences to diverge across operations.
+Because search, grouping, and ordering keys depend on versioned Unicode tables, differing platform libraries on Linux, macOS, and Windows would produce inconsistent results when rebuilding the same music library.
 
 ## Decision
 
-Aobus uses ICU 78.3 directly for strict UTF-8 processing, NFC normalization,
-default Unicode case folding, and extended grapheme-cluster segmentation. ICU
-78.3 and Unicode 17.0 are one governed cross-platform dependency contract
-resolved by Nix and vcpkg.
+Aobus pins one exact ICU release and Unicode version across Linux (Nix) and macOS/Windows (vcpkg) — adopted at ICU 78.3 and Unicode 17.0 — behind the Core `//lib/utility:unicode_text` target.
+Public Core headers expose only `std::string`, `std::string_view`, byte offsets, and `Result` without leaking ICU headers, types, locales, or exceptions.
 
-ICU is an implementation detail of the narrow Core `ao_unicode_text` target.
-Public Aobus headers expose only `std::string`, `std::string_view`, byte
-offsets, and `Result`; they expose no ICU type, locale object, allocator, or
-exception.
-
-Filesystem paths are outside this contract. They remain native
-`std::filesystem::path` values and cross text boundaries only through the
-explicit UTF-8 path conversion helpers. Aobus does not normalize path spelling.
-
-Unicode operations are control-plane work. They must not run from a realtime
-audio callback.
+Filesystem paths remain native `std::filesystem::path` values that cross UTF-8 boundaries without NFC normalization so on-disk path spellings are never altered.
+Unicode text operations are control-plane work and must never execute on realtime audio callbacks.
 
 ## Alternatives considered
 
-### Maintain Aobus-owned Unicode tables and algorithms
-
-Rejected. Correct normalization, case folding, and grapheme segmentation need
-large generated tables plus continuing conformance work. That would duplicate
-the part of ICU we need while making Unicode upgrades harder to audit.
-
-### Use platform-native implementations
-
-Rejected. GLib normalization on Linux and Windows normalization APIs do not
-provide one aligned case-fold and grapheme contract, and their data versions
-follow different platform release schedules. Platform shims would therefore
-preserve the cross-platform behavior drift this decision is intended to remove.
-
-### Use Boost.Locale with its ICU backend
-
-Rejected for this scope. Boost.Locale is a useful higher-level localization
-layer, but Aobus currently needs four low-level Unicode operations and no
-locale service. The pinned Linux Boost package was built against ICU 76; using
-its locale component while governing ICU 78.3 would either load two ICU
-families or force a complete Boost rebuild. Calling ICU through the Aobus
-facade keeps one behavioral authority without exposing a second abstraction.
-
-The presence of Boost.Locale in a Boost distribution does not make it an
-Aobus dependency: Aobus neither discovers nor links the component.
-
-### Accept whichever ICU version each platform provides
-
-Rejected. Unicode data is an observable input to derived keys and text
-boundaries. An ungoverned version would make a cross-platform rebuild
-nondeterministic at exactly the boundary being repaired.
+- **Maintain custom Unicode tables and algorithms:** duplicates large generated character databases and ongoing Unicode conformance work inside the repository.
+- **Use OS-native APIs (GLib, Core Foundation, Win32):** ties normalization, case-folding, and grapheme behavior to divergent platform APIs and OS release schedules.
+- **Use Boost.Locale with its ICU backend:** introduces an unused locale layer and risks pulling a second transitive ICU release when packaged Boost builds link a different ICU version.
+- **Accept ungoverned system ICU versions:** lets derived keys and cursor/grapheme boundaries drift across platforms and machines.
 
 ## Consequences
 
-- Unicode algorithms and data are maintained upstream instead of being copied
-  into the repository.
-- Nix and vcpkg must resolve the exact ICU release, required imported targets,
-  and declared Unicode capabilities.
-- ICU remains out of source files that do not implement the facade, and an
-  executable only imports ICU when linked code actually uses those operations.
-- ICU upgrades require behavior review. Persisted derived keys must either be
-  stamped with their algorithm/data version or be rebuilt atomically.
-- Locale-aware collation, transliteration, localized article rules, message
-  catalogs, plural/select formatting, and pseudo-locales remain separate work.
-- TUI Backspace uses grapheme boundaries, physical library schema version 7
-  uses strict validation plus NFC admission, and `~` uses Unicode-caseless
-  matching for user-visible text while retaining byte-exact URI behavior.
+- Nix and vcpkg must resolve the governed ICU version and declared Unicode capabilities identically across supported hosts.
+- Only targets that depend on `//lib/utility:unicode_text` link ICU `uc`, keeping ICU headers private to the implementation.
+- Upgrading ICU requires behavior review, and any persisted derived keys would require version stamping or atomic rebuilds.
 
-## Current authorities
+## Related documents
 
-- [Unicode text operations specification](../system/unicode-text.md)
-- [Dependency version governance](../development/dependency-governance.md)
-- [TUI interaction specification](../system/frontend/tui.md)
-
-## Supersession
-
-Not superseded.
+- [Unicode text](../system/unicode-text.md)
+- [Dependency governance](../development/dependency-governance.md)
+- [TUI frontend](../system/frontend/tui.md)

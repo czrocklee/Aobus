@@ -1,216 +1,104 @@
----
-id: library.track-model
----
-
 # Track model
 
-## Scope and version
+A Track is the logical unit of playable audio and curated metadata in an Aobus library, representing either a whole audio file or one segment of a [CUE sheet](../../media/cue-sheet.md) carrier. Physical byte layout belongs to [library database version 1](../storage/database.md), portable field names belong to [library YAML version 1](../format/yaml.md), and application presentation/query bridges belong to the [runtime track field catalog](track-field.md).
 
-This reference enumerates the current logical track values owned by library storage and core read models.
-Physical byte placement belongs to [library database version 1](../storage/database.md), and portable names belong to [library YAML version 1](../format/yaml.md).
-Application-facing ids, presentation capabilities, sort/group mappings, completion flags, and query bridges belong to the [runtime track field catalog](track-field.md).
-
-Zero numeric values and invalid ids represent unknown or absent values unless a narrower contract states otherwise.
-The signed storage type of duration does not define negative values as meaningful playback lengths.
-Before staging dictionary or resource changes, `TrackBuilder` cold-data validation rejects negative durations with `InvalidInput` and values above `2147483647` ms with `ValueTooLarge`.
-Accepted durations are stored without narrowing loss; the [YAML technical-property rules](../format/yaml.md#technical-properties) describe how import reports an unrepresentable value.
-
-## Code boundary
-
-The persisted model belongs to the **core libraries** layer in the [system architecture](../../../system/overview.md) and the [library architecture](../../../system/library/structure.md): core builders/views live under `include/ao/library/` and `lib/library/`.
-Runtime and presentation consumers adapt these values without changing their storage authority.
+Zero numeric scalars and `0` IDs represent unknown or absent values unless noted below.
 
 ## Curated metadata
 
-| Field           | Logical type                                | Persisted representation                                                                  |
-| --------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Title           | Text with an optional explicit clear        | Inline UTF-8 hot title and a hot-header flag                                              |
-| Artist          | Text                                        | Hot `DictionaryId`                                                                        |
-| Album           | Text                                        | Hot `DictionaryId`                                                                        |
-| Album artist    | Text                                        | Hot `DictionaryId`                                                                        |
-| Genre           | Text                                        | Hot `DictionaryId`                                                                        |
-| Composer        | Text                                        | Hot `DictionaryId`                                                                        |
-| Work            | Text                                        | Work-block `DictionaryId`                                                                 |
-| Movement        | Text                                        | Work-block `DictionaryId`                                                                 |
-| Recording date  | Optional partial calendar date              | Performance prefix: year, month, day                                                      |
-| Credits         | Canonical list of name, kind, optional role | Performance tail: name and role dictionary ids and a kind byte per entry, grouped by kind |
-| Year            | Unsigned 16-bit                             | Hot scalar                                                                                |
-| Disc number     | Unsigned 16-bit                             | Cold scalar                                                                               |
-| Disc total      | Unsigned 16-bit                             | Cold scalar                                                                               |
-| Track number    | Unsigned 16-bit                             | Cold scalar                                                                               |
-| Track total     | Unsigned 16-bit                             | Cold scalar                                                                               |
-| Movement number | Unsigned 16-bit                             | Work-block scalar                                                                         |
-| Movement total  | Unsigned 16-bit                             | Work-block scalar                                                                         |
+| Field           | Logical type                                  | Storage location                                        |
+| --------------- | --------------------------------------------- | ------------------------------------------------------- |
+| Title           | UTF-8 NFC text + optional explicit clear flag | Hot inline text (`<= 65,535` B) and `tagLengthAndFlags` |
+| Artist          | UTF-8 NFC text                                | Hot `DictionaryId`                                      |
+| Album           | UTF-8 NFC text                                | Hot `DictionaryId`                                      |
+| Album artist    | UTF-8 NFC text                                | Hot `DictionaryId`                                      |
+| Genre           | UTF-8 NFC text                                | Hot `DictionaryId`                                      |
+| Composer        | UTF-8 NFC text                                | Hot `DictionaryId`                                      |
+| Work            | UTF-8 NFC text                                | Cold work-block `DictionaryId`                          |
+| Movement        | UTF-8 NFC text                                | Cold work-block `DictionaryId`                          |
+| Recording date  | Optional partial proleptic Gregorian date     | Cold performance-block prefix (`year`, `month`, `day`)  |
+| Credits         | Ordered list of `(name, kind, role?)`         | Cold performance-block tail (`DictionaryId`s + `kind`)  |
+| Year            | Unsigned 16-bit integer                       | Hot header                                              |
+| Disc number     | Unsigned 16-bit integer                       | Cold header                                             |
+| Disc total      | Unsigned 16-bit integer                       | Cold header                                             |
+| Track number    | Unsigned 16-bit integer                       | Cold header                                             |
+| Track total     | Unsigned 16-bit integer                       | Cold header                                             |
+| Movement number | Unsigned 16-bit integer                       | Cold work block                                         |
+| Movement total  | Unsigned 16-bit integer                       | Cold work block                                         |
 
-Work and performance are independently optional storage domains.
-The work block is absent when both ids and both movement numbers are zero; performance is absent when RecordingDate is absent and there are no credits.
-A date-only or credits-only performance therefore needs no work block.
-Movement is a leaf value inside the work block; composer remains hot, and application grouping and sorting rules belong to the runtime field and presentation contracts.
-Credits are the only stored authority for credited participants of every kind: Conductor, Ensemble, Soloist, Performer, Lyricist, Arranger, Writer, Producer, Engineer, Mixer, DJ-mixer, and Remixer.
-Category fields are projections, not scalar storage mirrors; Composer, Artist, and AlbumArtist remain separate concepts.
-Neither block establishes a musical entity or a unique recording identity.
-All curated text is scalar-valid UTF-8 in NFC: title is normalized before inline persistence, and dictionary-backed values are normalized before interning.
+Work and performance are independent optional storage blocks (omitted when all fields in that block are empty/zero) rather than relational Work or Performance entities. Credits are the sole stored authority for all twelve participant kinds (`Conductor`, `Ensemble`, `Soloist`, `Performer`, `Lyricist`, `Arranger`, `Writer`, `Producer`, `Engineer`, `Mixer`, `DJ-mixer`, `Remixer`); Conductor, Ensemble, and Soloist table fields are read-only projections ([track browsing](../../../system/presentation/track-browsing.md)), while Composer, Artist, and Album artist remain independent scalar fields.
 
-A title can be nonempty, ordinarily empty, or explicitly cleared. The clear is a per-Track instruction for [YAML transfer](../../../system/library/yaml-transfer.md#export-modes), not edit history or evidence of a previous audio tag. Display, sorting, and queries use the title text alone.
-Refresh, relink, and marking a Track missing preserve both its title and clear state. A fresh media or empty baseline records no clear, even for a new member of the same CUE carrier.
+A title is nonempty, ordinarily empty, or explicitly cleared. The explicit-clear flag instructs [YAML transfer](../../../system/library/yaml-transfer.md) to emit `title: {clear: true}` rather than falling back to media tags; display, sorting, and queries read only the title text. Rescanning, relinking, and missing-file updates preserve both title text and clear state.
 
 ## Tags and custom metadata
 
-Tags are a set of shared-dictionary ids persisted in the hot record, plus a 32-bit bloom filter.
-The builder suppresses duplicate names, while serialization records resolved ids; tag order has no public semantic meaning.
-The serialized tag-id array contains complete membership, and the bloom filter is only an acceleration aid.
-
-Custom metadata is an ordered key/value collection in the cold custom block.
-Keys are `DictionaryId` values and values are inline scalar-valid UTF-8 NFC byte ranges.
-An absent block and an empty collection both expose no entries.
-
-Tag names and custom-metadata keys are normalized to NFC before dictionary identity lookup.
-Canonically equivalent spellings therefore share one dictionary id while the persisted NFC spelling remains suitable for display.
-
-`MetadataPatch` may set or clear curated metadata and custom metadata.
-Tag additions/removals use the separate tag command contract in [library access and mutation](../../../system/library/mutation.md).
+- **Tags:** Unordered set of UTF-8 NFC `DictionaryId` values in the hot record (up to `16,383` tags) paired with a 32-bit acceleration bloom filter. Canonically equivalent spellings collapse to one dictionary ID; tag mutations use dedicated add/remove commands ([library mutation and publication](../../../system/library/mutation-and-publication.md)).
+- **Custom metadata:** Ordered key/value entries in the cold custom block, with UTF-8 NFC `DictionaryId` keys and inline UTF-8 NFC values. Canonically equivalent key spellings share one `DictionaryId`.
 
 ## Technical properties
 
-| Field           | Logical type              | Units or values                                                                                      | Persisted location |
-| --------------- | ------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------ |
-| `duration`      | Signed 32-bit duration    | Milliseconds                                                                                         | Cold header        |
-| `bitrate`       | Unsigned 32-bit           | Bits per second                                                                                      | Cold header        |
-| `sample-rate`   | Unsigned 32-bit           | Hertz                                                                                                | Hot header         |
-| `codec`         | `AudioCodec`              | See codec table                                                                                      | Hot header         |
-| `channels`      | Unsigned 8-bit            | Channel count                                                                                        | Cold header        |
-| `bit-depth`     | Unsigned 8-bit            | Bits per sample                                                                                      | Hot header         |
-| `file-path`     | Text path                 | Music-root-relative URI. Unique for a whole-file Track; shared by the segment Tracks of one carrier. | Cold URI           |
-| `file-size`     | Unsigned 64-bit           | Bytes                                                                                                | Manifest           |
-| `modified-time` | Optional portable instant | Signed 64-bit Unix/POSIX-epoch seconds plus nanoseconds below `1000000000`; absent when unknown      | Manifest           |
-
-Display projects `modified-time` without changing it: a present instant renders in the local zone, or UTC when that zone is unavailable; an instant outside the display calendar's range renders empty, and an absent value renders empty.
+| Field           | Logical type                   | Units or domain                                                             | Storage location |
+| --------------- | ------------------------------ | --------------------------------------------------------------------------- | ---------------- |
+| `duration`      | Signed 32-bit millisecond span | `0..2,147,483,647` ms (negative values rejected with `InvalidInput`)        | Cold header      |
+| `bitrate`       | Unsigned 32-bit integer        | Bits per second                                                             | Cold header      |
+| `sample-rate`   | Unsigned 32-bit integer        | Hertz                                                                       | Hot header       |
+| `codec`         | `AudioCodec`                   | Audio encoding ([Codec values](#codec-values))                              | Hot header       |
+| `channels`      | Unsigned 8-bit integer         | Channel count                                                               | Cold header      |
+| `bit-depth`     | Unsigned 8-bit integer         | Bits per sample                                                             | Hot header       |
+| `file-path`     | Canonical `LibraryUri`         | Music-root-relative path (`1..1,976` raw UTF-8 bytes, never NFC-normalized) | Cold URI         |
+| `file-size`     | Unsigned 64-bit integer        | Bytes                                                                       | Manifest         |
+| `modified-time` | Optional `FileTimestamp`       | Signed 64-bit Unix seconds + nanoseconds `< 10^9` (rendered in local/UTC)   | Manifest         |
 
 ## Segment
 
-A whole-file Track has no segment. A segment Track is one CUE audio track of a carrier file, as the [CUE sheet reference](../../media/cue-sheet.md) defines.
+Whole-file Tracks have no segment block. A CUE segment Track carries:
 
-| Field         | Logical type                  | Meaning                                                                                |
-| ------------- | ----------------------------- | -------------------------------------------------------------------------------------- |
-| `ordinal`     | Unsigned 16-bit, 1 through 99 | CUE `TRACK` number. Stable across rescans, and distinct from the curated track number. |
-| `start-frame` | Unsigned 64-bit               | Inclusive PCM start in the carrier.                                                    |
-| `frame-count` | Unsigned 64-bit, nonzero      | Length in PCM frames. The end is exclusive.                                            |
+| Field         | Logical type              | Meaning                                                                  |
+| ------------- | ------------------------- | ------------------------------------------------------------------------ |
+| `ordinal`     | Unsigned 16-bit (`1..99`) | CUE `TRACK` number (stable across rescans; distinct from `track-number`) |
+| `start-frame` | Unsigned 64-bit           | Inclusive PCM start frame in the carrier                                 |
+| `frame-count` | Unsigned 64-bit (`> 0`)   | Exclusive-end length in PCM frames                                       |
 
-The carrier's exact frame count and the shared sample rate live on the manifest row and in the hot header, not as a second copy of the range.
-Cold `duration` is `floor(frame-count * 1000 / sample-rate)` and is a display value. The builder derives it; a caller cannot store a different duration for a segment Track.
-Byte placement, carrier rows, and the writer rule that no operation changes a stored range belong to the [database reference](../storage/database.md#carrier-mutation).
+Carrier `totalFrames` lives on the shared manifest row, and cold `duration` is deterministically derived as `floor(frame-count * 1000 / sample-rate)` milliseconds from the hot `sample-rate`.
 
 ## Codec values
 
-`AudioCodec` identifies the audio encoding, not the container or filename extension.
+`AudioCodec` names the audio encoding rather than container or file extension:
 
-| Name      | Raw value | Display/YAML name |
-| --------- | --------: | ----------------- |
-| `Unknown` |       `0` | `UNKNOWN`         |
-| `Flac`    |       `1` | `FLAC`            |
-| `Alac`    |       `2` | `ALAC`            |
-| `Wav`     |       `3` | `WAV`             |
-| `Aac`     |     `128` | `AAC`             |
-| `Mp3`     |     `129` | `MP3`             |
-| `Opus`    |     `130` | `Opus`            |
+| Enumerator | Raw byte | Canonical / YAML token |
+| ---------- | -------: | ---------------------- |
+| `Unknown`  |      `0` | `UNKNOWN`              |
+| `Flac`     |      `1` | `FLAC`                 |
+| `Alac`     |      `2` | `ALAC`                 |
+| `Wav`      |      `3` | `WAV`                  |
+| `Aac`      |    `128` | `AAC`                  |
+| `Mp3`      |    `129` | `MP3`                  |
+| `Opus`     |    `130` | `Opus`                 |
 
-`audioCodecName` produces the canonical name, `parseAudioCodecName` parses names case-insensitively, and `audioCodecFromStorage` converts unknown raw values to `Unknown`.
+Formatting emits the canonical token, parsing is ASCII case-insensitive, and unknown raw storage bytes decode as `Unknown`.
 
 ## Cover art
 
-A track has an ordered sequence of `CoverArt` values.
-Each value contains a nonzero `ResourceId` and a `PictureType`; `ResourceStore` holds a descriptor naming the image by digest, and identical content deduplicates to one id.
-
-`CoverArtProxy::primary()` returns the first `FrontCover`, otherwise the first entry, otherwise no value.
-The builder preserves insertion order and supports adding by bytes, by existing resource id, or by a declared descriptor, indexed erase, and complete clearing.
-A scan replaces the whole sequence from the file it read, and a full import restores one from a transfer document; nothing else writes it.
-
-`PictureType` uses the APIC/FLAC numeric vocabulary from `0` (`Other`) through `20` (`PublisherLogo`).
-Unknown imported numeric roles normalize to `Other`.
+Each Track holds an ordered sequence of `(ResourceId, PictureType)` entries referencing SHA-256 descriptors in `resources` ([library database](../storage/database.md)). `PictureType` uses the APIC/FLAC numeric vocabulary `0` (`Other`) through `20` (`PublisherLogo`), normalizing unknown imported media picture types to `Other`. Primary cover selection picks the first `FrontCover` (`3`), falling back to the first entry if present. Only media scans and `full` YAML imports write Track cover sequences.
 
 ## Validation rules
 
-Builder serialization rejects values or aggregate records that exceed their encoded widths.
-It rejects malformed UTF-8 and checks encoded collection and complete-record bounds before dictionary, Resource, or Track mutation.
-Inline text sizes are checked in their normalized NFC representation; credit names and roles are validated directly before interning, where dictionary admission owns NFC.
-Every dictionary and resource reference uses its strongly typed id; zero is the only invalid id sentinel.
-URI and collection layout bounds are enforced before store writes.
-The music-root-relative URI is filesystem identity: it is neither Unicode-normalized nor case-folded by the text admission path.
-
 ### Metadata input values
 
-`MetadataBuilder::title()` with a text argument assigns an ordinary title, even for empty text; `clearTitleExplicitly()` sets empty text and records a clear. Hot and complete reconstruction preserve the text and the clear state together.
-
-Core supplies independent input-value contracts in [`RecordingDate.h`](../../../../include/ao/library/RecordingDate.h) and [`Credits.h`](../../../../include/ao/library/Credits.h), consumed by the persisted builder/view surface.
-`Credit` owns name/role text; `CreditView` borrows it. Both carry a fixed `CreditKind`.
-`MetadataBuilder::credits()` replaces the whole list from owning or borrowed input; an empty list clears credits without clearing RecordingDate.
-Both setters copy descriptors, not the supplied strings: source text must survive through preparation, even for owning inputs.
-Immutable prepared values own every id and byte needed by serialization and no longer depend on the builder or source text.
-`TrackView::work()` and `performance()` borrow their cold blocks.
-`PerformanceView::credits()` spans all physical `TrackCreditEntry` values in kind order; `credits(kind)` spans the run of one kind. Each entry holds dictionary ids and its kind byte, not credit text.
-The spans share the record/buffer or transaction lifetime and do not materialize logical lists.
-Complete reconstruction retains every field and canonical entry; hot reconstruction never fetches cold metadata or credits.
-
-`RecordingDate` carries year, month, and day with zero components beyond its precision; all-zero means absent.
-A present value is a valid partial proleptic Gregorian date in years 0001 through 9999.
-Its parser accepts only canonical present `YYYY`, `YYYY-MM`, and `YYYY-MM-DD` literals, without trimming or accepting empty input; formatting preserves precision and formats absence empty.
-An editing adapter must handle surrounding whitespace and explicit clear separately rather than weakening canonical query-literal admission.
-Exact equality includes precision.
-A day without a month, components without a year, invalid month lengths, and invalid leap days are rejected rather than corrected.
-This is when the performance was recorded, not release or composition date; it is never inferred from Year, album/work text, `DATE`, `YEAR`, or ID3 `TDRC`.
-The existing Year field and its generic file-tag mappings remain independent.
-The separately named literal-precision comparison compares only components supplied by its present literal, retains zero for missing stored components, and returns no comparison for an absent stored value.
-The [predicate reference](../../query/predicate-language.md#recording-date-predicates) owns query operators; those partial comparisons must not replace exact precision-sensitive equality for aggregation, edits, or serialization.
-
-`normalizeCredits` accepts borrowed or owning input and returns owning canonical values.
-It trims only space, tab, carriage return, line feed, form feed, and vertical tab at name/role boundaries, validates scalar UTF-8, and stores NFC.
-A blank authored name or invalid kind rejects the complete input; a blank role becomes absent, represented by an empty string.
-NBSP and other non-ASCII whitespace remain text. No case folding or heuristic name splitting occurs.
-Canonical order is `CreditKind` order (Conductor, Ensemble, Soloist, Performer, Lyricist, Arranger, Writer, Producer, Engineer, Mixer, DJ-mixer, Remixer), with stable within-kind order.
-Duplicates, repeated names/roles, and the same name in different kinds remain distinct entries.
-Equality, NoOp, stored/editor snapshots, Undo, and interchange compare normalized name, kind, role, duplicate multiplicity, and within-kind order. Reordering within a kind is a real edit.
-Role is descriptive free text: it never determines kind and is not independently queryable, sortable, or groupable.
-Names identify supplied text, not entities; there is no primary flag, person registry, deduplication, or cross-entry synchronization.
-
-Builder preflight independently checks every kind, trimmed nonempty name, name/role UTF-8, partial date, counters, and full serialized record bounds before interning or Resource operations, even when callers pass unnormalized borrowed media input.
-It uses wide checked size arithmetic before narrowing, including retained blocks and URI, not only a replacement list.
-Preparation trims, stably groups, and interns credit text; dictionary admission supplies NFC.
-Names receive nonzero dictionary ids and absent roles use id zero; kind labels consume no dictionary entries.
-A failure after interning begins fails the enclosing write and aborts its root transaction: callers cannot catch it and continue committing that transaction, and transaction-private dictionary text is never published before root commit.
-This does not promise allocation-free cold validation or per-call rollback.
-
-The [member predicates](../../query/predicate-language.md) search category names or all credit names, not roles.
-First-entry sorting/grouping and compact counts are distinct [presentation projections](../../../system/presentation/track-presentation.md#credit-projections).
-Runtime writes use the [typed scoped replacement](../../../system/presentation/metadata-editing.md#credits), never category preview text.
-
-[`RecordingDateTest.cpp`](../../../../test/library/RecordingDateTest.cpp) and [`CreditsTest.cpp`](../../../../test/library/CreditsTest.cpp) specify input contracts; [`TrackPerformanceTest.cpp`](../../../../test/library/TrackPerformanceTest.cpp) and [`TrackPerformanceValidationTest.cpp`](../../../../test/library/TrackPerformanceValidationTest.cpp) specify persistence, bounds, and malformed/open behavior.
+- **`RecordingDate`:** Stores `year`, `month`, and `day` with `0` for unspecified trailing components (`0000-00-00` = absent; present years `0001..9999` must form valid proleptic Gregorian dates). Canonical parsing accepts only `YYYY`, `YYYY-MM`, and `YYYY-MM-DD` without trimming or empty-input clear; exact equality includes precision (`1981` != `1981-01`), whereas query predicates define separate literal-precision operators ([predicate language](../../query/predicate-language.md)). Never inferred from `Year`, `DATE`, `YEAR`, or ID3 `TDRC`.
+- **`Credits`:** Normalization trims only ASCII whitespace (` `, `\t`, `\r`, `\n`, `\f`, `\v`; U+00A0 NBSP is preserved) from `name` and `role`, validates scalar UTF-8, normalizes to NFC, rejects blank `name` or invalid `CreditKind`, converts blank `role` to absent, and stably groups entries in `CreditKind` order (`Conductor`, `Ensemble`, `Soloist`, `Performer`, `Lyricist`, `Arranger`, `Writer`, `Producer`, `Engineer`, `Mixer`, `DJ-mixer`, `Remixer`). Duplicate entries and within-kind ordering are preserved and participate in edit/undo/interchange equality ([authoring](../../../system/presentation/authoring.md)). Roles are descriptive text and are not independently queryable, sortable, or groupable.
+- **Record bounds:** Builder preflight validates UTF-8, canonical URI rules, duration bounds (`0..2,147,483,647` ms; `ValueTooLarge` above), post-NFC inline text sizes, and the `65,535`-byte cold-record limit before interning dictionary strings or creating resource descriptors.
 
 ## Compatibility and versioning
 
-Changing a persisted type, codec value, block meaning, or field width requires a library format version increment once that version has been released.
-Database version 1 is the first supported layout. Libraries and documents from development builds before the first release are unsupported, and are never converted, relabeled, backfilled, or deleted automatically.
-Only the exact layouts defined by the database version 1 and YAML version 1 references are accepted; alternative layouts with those version labels are unsupported.
-There is no dual reader, layout autodetection, or migration.
-Portable YAML names and runtime field ids are separate compatibility surfaces owned by their respective references.
-
-## Implementation authority
-
-- [`TrackBuilder.h`](../../../../include/ao/library/TrackBuilder.h) and [`TrackView.h`](../../../../include/ao/library/TrackView.h) define the core logical surface.
-- [`TrackLayout.h`](../../../../include/ao/library/TrackLayout.h) defines persisted representations.
-- [`RecordingDate.h`](../../../../include/ao/library/RecordingDate.h) and [`Credits.h`](../../../../include/ao/library/Credits.h) own canonical partial-date and credit input rules.
-- [`CoverArt.h`](../../../../include/ao/library/CoverArt.h) defines picture roles and primary selection.
-- [`AudioCodec.h`](../../../../include/ao/AudioCodec.h) defines codec values and conversion helpers.
-
-## Test authority
-
-- Track builder/view/layout tests under [`test/library/`](../../../../test/library) lock serialization, validation, covers, tags, and custom metadata.
+Changing a persisted field width, `AudioCodec` raw value, `CreditKind` ordinal, or cold-block layout after the first release requires a library format version increment ([library database](../storage/database.md), [decision 0020](../../../decision/0020-versioning-and-upgrade-policy.md)).
 
 ## Related documents
 
-- [Resource descriptors](../../resource/blob.md)
-- [Supported audio files](../../media/audio-file.md)
-- [CUE sheet](../../media/cue-sheet.md)
+- [Library database](../storage/database.md)
 - [Library YAML format](../format/yaml.md)
 - [Runtime track field catalog](track-field.md)
-- [Track sources](../../../system/library/track-source.md)
-- [Track-list projection](../../../system/library/track-list-projection.md)
+- [Supported audio files](../../media/audio-file.md)
+- [CUE sheet](../../media/cue-sheet.md)
+- [Predicate language](../../query/predicate-language.md)
+- [Library sources and projections](../../../system/library/sources-and-projections.md)

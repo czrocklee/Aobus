@@ -1,142 +1,37 @@
----
-id: decision.0014.admit-scan-plans-by-item-evidence
-status: accepted
----
-
 # Decision 0014: admit scan plans by item evidence
+
+Scan preparation runs outside `Maintenance` on a short-lived manifest snapshot, and commit admits prepared items by per-item filesystem and live-database evidence inside one atomic write transaction.
 
 ## Context
 
-The August 2026 scan hardening review found that live scan apply entered
-`Maintenance` before media parsing and retained it through commit. This kept a
-plan's exact library revision current, but it also disabled all interactive
-authoring during the slowest filesystem, parsing, cover-hashing, and audio-
-fingerprinting work.
-
-Moving that preparation outside `Maintenance` exposed a second problem. An
-exact revision gate would reject the complete prepared plan after any unrelated
-edit, even when the edit did not affect a scanned URI. The same gate also made
-later missing Track evidence an unconditional invariant failure. Without the
-gate, an ordinary deletion during preparation could therefore reach a fatal
-path unless scan-specific staleness was checked before mutation.
-
-LMDB supplies one process-wide writer and no item savepoints that fit the
-existing library abstraction. A scan also carries relationships whose partial
-application is undesirable, especially a move that consumes an old binding and
-creates a new one. The solution must improve interactivity without introducing
-nested transactions or making a single scan visible as a sequence of partial
-commits.
+Entering `Maintenance` before media parsing kept a scan plan's library revision exact through commit, but blocked all interactive metadata and List authoring during slow filesystem walks, tag reads, cover hashing, and audio fingerprinting.
+Moving preparation outside `Maintenance` created two hazards: an exact revision check at commit would discard minutes of valid preparation after any unrelated tag edit, while omitting revision checks without pre-validating item bindings could let a concurrent Track deletion trigger a fatal post-open storage invariant ([Decision 0008](0008-close-library-admission-and-trust-live-storage.md)).
 
 ## Decision
 
-A scan plan remains bound to one persisted library id and records the planner's
-committed revision as provenance, but that revision is not commit authority.
-The planner captures an owned, short-lived manifest snapshot and releases its
-read transaction before filesystem traversal, file I/O, or hashing.
+Scan planning copies a short-lived manifest snapshot, records the planner revision as diagnostic provenance only, and releases its LMDB read transaction before filesystem I/O or media parsing.
+Long-running scan preparation, identity backfill, and YAML import preparation serialize against each other through a non-presentational background lease while leaving interactive authoring open except during YAML import `Maintenance`.
 
-Plan application uses two evidence boundaries:
-
-1. Outside the write transaction, it revalidates current filesystem facts.
-   New and changed files must retain their planned size and modification time,
-   missing paths must remain absent, and moved destinations must retain both
-   their planned size and modification time and their exact audio identity.
-2. Inside the single write transaction and before any mutation, it admits every
-   actionable item against live database evidence. A new destination must
-   remain absent. Existing items must retain the planned manifest key, Track
-   binding, status, size, and modification time. Only moved source rows
-   additionally retain their planned audio identity. A moved destination must
-   remain absent.
-
-Changed-file admission deliberately ignores curated Track metadata and a
-manifest identity backfilled independently. Apply re-reads the live Track and
-merges the prepared technical and cover facts into that current metadata.
-
-Stale `New`, `Changed`, and `Missing` items are counted separately from failures
-and skipped for a later scan. Stale `Moved` evidence reports a failure and
-aborts the complete scan application because relinking is one identity-
-preserving operation and explicit relink uses the same path. All database
-checks happen in a pre-mutation pass, so supported user mutations cannot reach
-the Track/manifest binding invariants later in the same LMDB write transaction.
-
-Every admitted item is still applied in one root write transaction and one
-publication. A recoverable post-effect error aborts that complete transaction.
-There are no nested LMDB transactions, item savepoints, or partial batch
-commits.
-
-Long-running scan preparation and identity backfill hold a background-task
-lease instead of closing authoring admission. The lease serializes them with
-each other and with YAML import preparation, while each short write phase
-reserves the coordinator writer before waiting for it. Callback-executor
-authoring returns `Unavailable` while that reservation is pending or active;
-other writers retain ordinary waiting semantics. YAML import retains its
-stronger `Maintenance` behavior. The lease itself emits no authoring-
-availability transition.
+Plan application rechecks planned filesystem size, modification time, absence, and moved-file audio identity before acquiring the write lane ([Decision 0015](0015-sequence-live-runtime-library-writes.md)), then validates every actionable item's live manifest and Track bindings in a pre-mutation pass inside one root LMDB write transaction.
+Changed files merge fresh technical and cover facts into current curated Track metadata; stale `New`, `Changed`, and `Missing` items are counted and skipped for a later scan, whereas stale `Moved` evidence fails and aborts the entire scan so identity-preserving relinks never apply partially.
 
 ## Alternatives considered
 
-### Keep `Maintenance` around complete preparation
-
-Rejected because filesystem and hashing latency would continue to disable
-unrelated metadata and List authoring for the duration of a large scan or
-backfill.
-
-### Release `Maintenance` but keep exact revision admission
-
-Rejected because any unrelated edit would discard potentially minutes of valid
-preparation. Bounded automatic retries would repeat that cost and could still
-fail under sustained authoring.
-
-### Commit each item or bounded item batch independently
-
-Rejected because it would expose partial scan state, multiply revisions and
-publication traffic, and require a new recovery model for failures between a
-move's related effects. LMDB child transactions would not remove those product-
-level semantics and are not exposed by the library transaction boundary.
-
-### Treat all stale items alike
-
-Rejected because a stale ordinary item can be skipped independently, while a
-move is the plan's assertion that one old and one new path are the same audio
-identity. Preserving the existing whole-scan abort for a stale move avoids a
-partially accepted relink decision.
+- **Hold `Maintenance` across full media preparation:** disables unrelated metadata and List editing for the entire duration of large scans and backfills.
+- **Prepare outside `Maintenance` with an exact revision gate:** discards an entire prepared scan plan whenever a user edits an unrelated Track or List.
+- **Commit per item or in bounded batches:** exposes partial scan states, multiplies revisions and observer churn, and breaks atomic source-to-destination move semantics.
+- **Skip stale `Moved` items alongside ordinary items:** splits an identity-preserving move or explicit relink into inconsistent delete/create state.
 
 ## Consequences
 
-- Unrelated interactive edits may complete while scan media preparation is in
-  progress and do not invalidate otherwise current scan items.
-- A concurrent edit to the same URI becomes an ordinary stale-item skip rather
-  than a reported failure, whole-plan revision conflict, or process abort.
-- Curated metadata changed during preparation is preserved by the changed-file
-  merge.
-- Planning owns URI and manifest-record copies proportional to manifest size so
-  it can release the LMDB read snapshot early.
-- The final write transaction still scales with all admitted items and retains
-  whole-plan rollback cost.
-- Scan, backfill, and import preparation remain mutually exclusive through a
-  non-presentational lease; only import changes authoring availability.
-- Callback-owner authoring remains available during long preparation and fails
-  fast when it observes that a background write is queued or active, preventing
-  the ordinary contention path from waiting on the complete scan transaction.
-- A scheduler-scale check-to-lock window remains if the callback owner passes
-  its admission check immediately before a background writer reserves and
-  acquires the physical writer. Eliminating that exceptional window would
-  require coordinating all writer acquisition through a broader admission
-  protocol; that complexity is not proportionate to this application's risk.
-- The plan revision remains useful diagnostic provenance but no longer proves
-  applicability.
+- Interactive edits proceed during scan preparation without invalidating unaffected scan items, and concurrent edits to a scanned URI become clean stale-item skips while preserving curated metadata on changed files.
+- Planner memory scales with manifest row count so the LMDB read snapshot can close before I/O.
+- Admitted items still commit or roll back together in one atomic LMDB write transaction rather than streaming incremental commits.
 
-## Current authorities
+## Related documents
 
-- [Library architecture](../system/library/structure.md)
-- [Library scan and audio identity specification](../system/library/scan-and-identity.md)
-- [Library task execution specification](../system/library/task-execution.md)
-- [Library change publication specification](../system/library/change-publication.md)
-
-## Supersession
-
-This decision does not supersede
-[Decision 0008](0008-close-library-admission-and-trust-live-storage.md).
-Decision 0008 still owns post-open storage integrity. This decision distinguishes
-ordinary scan staleness, proved by item evidence before mutation, from an
-integrity breach after that evidence has been admitted inside one write
-transaction.
+- [Scan and identity](../system/library/scan-and-identity.md)
+- [Library mutation and publication](../system/library/mutation-and-publication.md)
+- [Library structure](../system/library/structure.md)
+- [Decision 0008: close library admission and trust live storage](0008-close-library-admission-and-trust-live-storage.md)
+- [Decision 0015: sequence live-runtime library writes](0015-sequence-live-runtime-library-writes.md)

@@ -1,93 +1,63 @@
----
-id: user.play-music
----
-
 # Play music in the Linux GTK application
 
-## Outcome
+Start sequential or shuffled playback from any library view in the Linux GTK desktop, reveal the playing track, control how PipeWire or ALSA outputs behave when devices disconnect, and inspect live playback quality. For other frontends, see [Use the Windows desktop](use-windows-desktop.md) and [Use the terminal frontend](use-tui.md).
 
-Playback starts from the selected track in the Linux GTK application.
-The view you start from supplies the eligible tracks and the flat sort used for sequential playback. Shuffle chooses from the same tracks without following that order. Group headings are not part of the sequence. In a grouped view, the table can keep its groups while playback follows a flat order that crosses them differently.
+## Start and control playback
 
-For other frontends, see [Use the Windows desktop](use-windows-desktop.md) or [Use the terminal frontend](use-tui.md).
+1. Open **All Tracks** or a saved List, select the starting track, and press `Enter` or double-click the row.
+   - The view where playback starts supplies the eligible tracks and flat sort order for sequential playback. Group headings are not playable items, so sequential playback crosses groups in flat sort order. Browsing other Lists afterward does not change the active playback sequence.
+2. Control transport from the window, Linux desktop media controls ([MPRIS reference](../reference/linux/mpris.md)), or default [keyboard shortcuts](../reference/shell/keymap.md):
 
-## Steps
+   | Action             | Default shortcut |
+   | ------------------ | ---------------- |
+   | **Play/Pause**     | `Ctrl+P`         |
+   | **Previous**       | `Ctrl+Left`      |
+   | **Next**           | `Ctrl+Right`     |
+   | **Toggle Shuffle** | `Ctrl+U`         |
+   | **Cycle Repeat**   | `Ctrl+R`         |
+   | **Reveal Track**   | `Ctrl+L`         |
+   - **Play** resumes a paused or restored track even if a different row is selected; when stopped with nothing to resume, **Play** starts the first selected track visible in the current view. With Shuffle active, **Previous** walks backward through playback history when it does not restart the current track.
 
-### Start and control playback in GTK
+3. Drag or click the seek slider, or focus it and press `Left` or `Right` without modifiers to step five seconds per press. If a new track starts (or the current track restarts) mid-drag, release the slider and drag again. When total duration displays `--:--`, elapsed time updates normally while seeking is disabled.
+4. Click the volume button for fine slider control, scroll over it in two-percentage-point steps, or middle-click it to **Toggle Mute**.
 
-1. Open a list or library view and select the track where playback should begin.
-2. Press Enter or activate the row to start a sequence from that view.
-3. Use the transport controls for play/pause, previous, next, shuffle, and repeat.
-   Play in the window or from system media controls resumes a paused or restored track, even if another row is selected.
-   When stopped with nothing to resume, Play starts the first selected track still visible in the current view, provided the output is available.
-   The default application shortcuts include Ctrl+P for play/pause, Ctrl+Left and Ctrl+Right for previous and next, Ctrl+U for shuffle, and Ctrl+R for repeat.
-4. Drag or click the seek slider, or focus it and press Left or Right without modifiers to move five seconds per press. Repeated presses add up.
-   If a different track starts or the same track starts again during a drag, the slider and clock show the new playback position. Release and drag again to seek.
-   If the total shows `--:--`, you can still read the elapsed time, but you can't seek.
-5. Use the volume button for precision control, scroll over it for two-percentage-point changes, or middle-click it to toggle mute.
-6. Open **Edit → Settings… → Playback/Output** to choose an output device.
+## Reveal the playing track
 
-### Reveal the current track in GTK
+- Press `Ctrl+L` (or click **Show the currently playing track**) to select and scroll to the active track in the List where playback started, falling back to **All Tracks** if that List was deleted or no longer contains the track.
+- If an active quick filter hides the playing track in that List, Aobus reveals it in an unfiltered view without erasing your filter text; press the mouse Back button once to return to your previous view and filter.
+- When a session reopens with a restorable track, Now Playing displays its cover art before playback starts. If the layout assigns **Jump to Album** to the Now Playing cover slot, clicking the slot selects that track in **All Tracks** under the **Albums** presentation without starting playback (even when the track has no cover art).
 
-Press Ctrl+L to select the playing track in the List where playback started, even if the track also appears in the List you're browsing. If a quick filter hides it there, Aobus shows an unfiltered view without clearing your filter. If the source List was deleted or no longer contains the track, Aobus looks in **All Tracks** instead.
-If reveal changes views, press the mouse Back button once to return to the view and filter you left.
+## Configure PipeWire and ALSA outputs
 
-When a library reopens with a track to resume, Now Playing shows that track's cover if available. Selecting another row doesn't change it.
-If your layout sets the cover slot's action to **Jump to Album**, click the slot to select the restored track in **All Tracks** with the **Albums** presentation. The action works without a cover and does not start playback.
+Choose an output device from the playback bar or **Edit → Settings… → Playback/Output**:
 
-### Choose what happens if a PipeWire device disappears
+### PipeWire outputs
 
-In the output chooser, select your named PipeWire device, such as a USB DAC. Leave **Let system use other outputs** off (the default) if you don't want audio to play through speakers when the DAC is absent at startup or disconnects during playback.
+- **Pin a named device (default):** Select a named output (such as a USB DAC) and leave **Let system use other outputs** off. If that device is absent at startup or disconnects mid-stream, Aobus holds the active track and position rather than playing through built-in speakers. Reconnect the device or select another working output, then press **Play** (pressing **Stop** clears the held track while keeping your output preference).
+- **Allow fallback routing:** Turn **Let system use other outputs** on to let PipeWire route audio to another device when your preferred device is unavailable. In **Exclusive Mode**, rerouted playback still requests exclusive access and fails if the substitute device is busy.
+- **Follow desktop routing:** Choose **System Default** when you do not want to prefer a specific named device.
+- If Aobus reports **Select the PipeWire output again. The saved choice is invalid.** (for example, after a device rename or legacy numeric ID), select the intended device again from the list.
 
-If you request an unavailable output while music is playing, Aobus holds the track and its position. Trying to play another track while the output is unavailable does not replace the held track. Stop discards the held track, but keeps the output choice. Reconnect the device or choose an available output, then press Play; making the output available does not itself resume the track. If a listed device fails to open, check the playback error and choose a working output before retrying.
+### Direct ALSA outputs
 
-If the chooser says the saved PipeWire choice is invalid, select the intended device again. This can happen after upgrading from a version that saved only a device number. Reconnecting alone cannot restore that choice.
-If the device is simply unavailable, check that it is connected. If its name changed, select it again. Aobus does not guess a match from a device number or from a name shared by multiple devices.
+- Saved ALSA selections follow hardware endpoint identity across Linux card-number changes rather than raw `hw:X,Y` indices, and never fall back silently to another device or **System Default**.
+- When configured for ALSA, the compact output button displays **ALSA**; open the output chooser to check whether the target device is currently present.
+- If Aobus reports **Select the ALSA output again. The saved choice is invalid.**—or if moving a USB DAC to another port changed its hardware path—open **Edit → Settings… → Playback/Output** and select the device again. If a USB DAC appears in `aplay -l` yet is missing from Aobus, reconnect it to its original USB port so its playback endpoint can be identified unambiguously.
 
-Turn on **Let system use other outputs** to allow PipeWire to choose a substitute at startup or after disconnection. If your DAC returns while music is playing elsewhere, selecting its highlighted row again does not force the stream back: the row shows your preference, not the current speakers. To require the DAC, turn **Let system use other outputs** off.
+## Inspect playback quality
 
-With **Exclusive Mode**, Aobus still requests exclusive access: playback can fail if the substitute is busy, and other apps may be unable to use it while Aobus holds it.
+Open the **Audio Pipeline** / quality panel while a track is active. The same three questions apply across GTK, the Windows desktop, and the TUI:
 
-Choose **System Default** to follow system routing without preferring a particular device. The rerouting switch is available only for named PipeWire outputs.
+1. **Source fidelity:** Whether the encoded source is lossless or lossy. A lossy source can still achieve **Clean lossy delivery** when no further signal modifications occur downstream.
+2. **Pipeline changes:** Whether the observed software and device path resamples, remaps channels ([channel order reference](../reference/media/channel-order.md)), truncates bit precision, mixes other applications, or applies software gain. Bit-transparent integer padding and lossless float round-trips preserve the signal. Verified hardware volume preserves the digital path; software attenuation alters samples; software amplification warns of clipping risk; unclassified device volume is reported conservatively as an intervention.
+3. **Path verification:** Whether the audio backend exposes complete format evidence all the way to the output sink. **Partially verified path** or **Unknown pipeline** indicates missing backend evidence, not proof of audible degradation.
 
-### Restore a direct ALSA output
-
-If Aobus asks you to choose your ALSA output again, open **Edit → Settings… → Playback/Output** and select the intended device. An old choice such as `hw:2,0` names a slot that may now belong to another device. Reconnecting alone cannot restore that choice. Aobus does not play through the new occupant or switch to the default output.
-
-If the intended output is missing from the chooser and it is a USB device, try reconnecting it to the original port. A device can appear in `aplay -l` but still be absent from Aobus if its playback endpoint cannot be identified unambiguously. If the intended output is still missing, choose another listed output explicitly if you want to play through it.
-
-When an ALSA output is configured, the output button shows **ALSA**, not the device name. A tooltip that says only **ALSA (Exclusive Mode)** gives the configured mode. Open the chooser to check whether the device is listed; neither the tooltip nor a matching row proves a stream is open.
-
-A saved choice follows the playback endpoint across card-number changes if its identity still matches uniquely. Select the device again if moving it changes the topology reported by Linux. A replacement of the same model on the same port may look identical to Aobus if there is no distinct serial number. See [ALSA endpoint identity](../system/playback/audio-execution.md#alsa-endpoint-identity-and-channel-admission) for what Aobus can distinguish.
-
-### Inspect playback quality
-
-Open the quality or pipeline surface while a track is active.
-It reports the decoded stream, processing path, output route, and findings used for the current quality conclusion.
-The interpretation below also applies to Windows and TUI quality surfaces; their controls for opening them differ.
-
-Read three separate questions:
-
-1. **Source fidelity:** is the encoded source known to be lossless or lossy? A lossy source can still be delivered without further signal changes.
-2. **Pipeline changes:** does the observed path resample, change channels or precision, apply software gain, or mix another source? Inspect the findings to locate the change rather than treating every different PCM representation as a loss: padding and proven lossless conversions preserve the signal.
-3. **Verification:** does Aobus have format evidence for the complete path to the reported output sink? Incomplete verification means missing evidence, not proof of degradation. A lossless source alone does not verify the output path.
-
-Hardware volume, when the backend can identify it as such, does not lower the digital-path rating. Software attenuation changes digital samples; software amplification adds a clipping-risk warning, not proof that clipping occurred. A reported volume change whose hardware/software location is unknown is treated conservatively as an intervention.
-
-The headline summarizes delivery rather than simply repeating the source's rating. If it reports incomplete evidence, inspect the available path and output route; do not assume changing the music file will supply missing backend evidence. Treat every conclusion as evidence about the current route, not as metadata stored on the track or a guarantee about audible quality. Track and output changes can change the conclusion.
-
-## Verify the result
-
-- The now-playing track matches the row you activated.
-- Browsing another list does not switch the playback source. With shuffle on, Previous uses playback history when it does not restart the current track.
-- The elapsed position, volume, output device, and quality surface update as playback and output state change.
-
-If a track or output route cannot start, read the activity/notification diagnostic before retrying or changing devices.
+Quality findings describe the live playback route rather than stored track metadata, and update automatically whenever the track or output route changes.
 
 ## Related documents
 
-- [GTK keymap reference](../reference/shell/keymap.md)
-- [Playback cursor specification](../system/playback/cursor.md)
-- [Volume-control specification](../system/presentation/volume-control.md)
-- [Audio-quality architecture](../system/playback/quality.md)
-- [Quality-surface reference](../system/playback/quality-values.md)
+- [Get started](get-started.md)
+- [Customize the GTK application](customize-application.md)
+- [Keymap reference](../reference/shell/keymap.md)
+- [Channel order reference](../reference/media/channel-order.md)
+- [Linux MPRIS reference](../reference/linux/mpris.md)

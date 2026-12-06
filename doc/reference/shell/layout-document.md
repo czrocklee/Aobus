@@ -1,81 +1,54 @@
----
-id: shell.layout-document
----
-
 # Shell layout document
 
-## Scope and version
+GTK and Windows build their shell widget trees from version-1 YAML layout documents, and GTK additionally persists per-node interactive state in standalone version-1 component-state YAML files. Component types, properties, and action IDs belong to the [shell layout schema](layout-schema.md); runtime expansion, fallback, editing, and state promotion belong to [application shell](../../system/shell.md).
 
-This reference owns the exact serialized surface of `uimodel::LayoutDocument` version `1` and its `LayoutNode` and `LayoutValue` members.
-Template expansion, build, editor, and fallback behavior belong to the [shell layout lifecycle specification](../../system/shell/layout-lifecycle.md).
+## Layout document (`version: 1`)
 
-The `version` field is required, emitted as `1`, and only version `1` is accepted.
-An unsupported version returns `NotSupported` before the root or templates are interpreted.
-A preset of a newer version is kept: `ShellLayoutStore` refuses to save over it or remove it, also as `NotSupported`, so Reset in the layout editor reports the failure instead of deleting the file.
-When GTK loads such a preset, at startup or in the layout editor, it uses the built-in layout and posts the newer-layout warning.
-Every preset shares that one notice, which names no preset; each such load replaces it, or posts it again after the user dismissed it.
-Reset also keeps a preset whose bytes the store cannot read, such as one it cannot open or one above its size ceiling, and reports that failure.
-A preset it reads but rejects for any other reason is removed, including a newer one that this build cannot parse.
+### Document root
 
-## Code boundary
+A layout document is a closed mapping (stored under the `layout` top-level `ConfigStore` group in GTK `<config>/layouts/<preset-id>.yaml`, and as standalone files in Windows `Assets\Layout\`):
 
-This surface belongs to the **UIModel** layer in the [system architecture](../../system/overview.md), under the [application shell architecture](../../system/shell/README.md).
-The model and YAML schema are under `app/include/ao/uimodel/layout/document/` and `app/uimodel/layout/document/`; GTK owns built-in documents, stores, and widget factories.
+| Key         | YAML type                            | Required | Meaning                                               |
+| ----------- | ------------------------------------ | -------- | ----------------------------------------------------- |
+| `version`   | Unsigned integer                     | Yes      | Must equal `1` (checked before `root` or `templates`) |
+| `root`      | `LayoutNode` mapping                 | Yes      | Root node of the authored shell tree                  |
+| `templates` | Mapping from `<template-id>` to node | No       | Reusable authored subtrees (exact case-sensitive IDs) |
 
-## Document surface
+GTK compiles built-in `classic` and `modern` presets from `default_layout.yaml` and `modern_layout.yaml`; Windows ships `windows.modern` and `windows.classic` in `Assets\Layout\` ([shell layout schema](layout-schema.md#windows-layout-schema)).
 
-A serialized `LayoutDocument` is a mapping:
+### Node mapping
 
-| Key         | Type                                     | Required | Meaning                                                |
-| ----------- | ---------------------------------------- | -------- | ------------------------------------------------------ |
-| `version`   | Unsigned integer                         | Yes      | Document version marker; current emitted value is `1`. |
-| `root`      | `LayoutNode` mapping                     | Yes      | Root node of the authored layout.                      |
-| `templates` | Mapping from template id to `LayoutNode` | No       | Reusable authored subtrees.                            |
+Every `LayoutNode` is a closed mapping limited to six keys:
 
-GTK persists the document inside the literal `layout` top-level `ConfigStore` group.
-Built-in `classic` and `modern` presets are compiled from `default_layout.yaml` and `modern_layout.yaml` resources.
+| Key        | YAML type                            | Emission            | Meaning                                                         |
+| ---------- | ------------------------------------ | ------------------- | --------------------------------------------------------------- |
+| `id`       | String                               | Omitted when empty  | Optional node identity (required for stateful/reconciled nodes) |
+| `type`     | Non-empty string                     | Always emitted      | Registered component type ID or `template`                      |
+| `props`    | Mapping from string to `LayoutValue` | Omitted when empty  | Component-specific properties and action bindings               |
+| `layout`   | Mapping from string to `LayoutValue` | Omitted when empty  | Common placement and shell-dialect styling fields               |
+| `children` | Sequence of `LayoutNode`             | Omitted when empty  | Ordered child nodes                                             |
+| `tooltip`  | `LayoutNode` mapping                 | Omitted when absent | Authored tooltip subtree (GTK only)                             |
 
-## Node surface
+Common `layout` placement fields shared across shells are `hexpand` and `vexpand` (`bool`), `halign` and `valign` (`fill`, `start`, `end`, `center`), `widthRequest` and `heightRequest` (finite numbers `<= 2,147,483,647`; negative values clear any minimum, omission keeps shell default), and `visible` (`bool`).
 
-Each `LayoutNode` is a mapping:
+### Value types
 
-| Key        | Type                                 | Emission             | Meaning                                                          |
-| ---------- | ------------------------------------ | -------------------- | ---------------------------------------------------------------- |
-| `id`       | String                               | Omitted when empty.  | Stable node identity; required for persistent stateful behavior. |
-| `type`     | String                               | Always emitted.      | Component type id or special `template` reference type.          |
-| `props`    | Mapping from string to `LayoutValue` | Omitted when empty.  | Component properties interpreted through its descriptor/factory. |
-| `layout`   | Mapping from string to `LayoutValue` | Omitted when empty.  | Parent/common placement and CSS properties.                      |
-| `children` | Sequence of `LayoutNode`             | Omitted when empty.  | Ordered structural children.                                     |
-| `tooltip`  | One `LayoutNode`                     | Omitted when absent. | Tooltip-surface subtree.                                         |
+Every entry in `props` and `layout` decodes into one `LayoutValue` variant:
 
-Node keys are closed to the six fields above.
-Unknown or duplicate keys reject the whole document.
-`type` is required and nonempty; `id` remains optional.
-The `props` and `layout` mappings deliberately allow dynamic nonempty keys, while rejecting duplicates and malformed values.
+| Variant         | YAML representation                                            |
+| --------------- | -------------------------------------------------------------- |
+| Null            | Explicit YAML null                                             |
+| Boolean         | Unquoted `true` or `false`                                     |
+| 64-bit integer  | Unquoted signed 64-bit integer scalar                          |
+| Double          | Unquoted floating-point scalar                                 |
+| String          | Quoted scalar, or unquoted scalar not matching bool/int/double |
+| String sequence | Sequence of non-null scalar strings                            |
 
-## Value surface
+Nested mappings and sequences containing null or non-scalar elements are rejected. Schema property descriptors classify expected values as `Bool`, `Int`, `Double`, `String`, `Enum`, `StringList`, or `Size`.
 
-`LayoutValue` is exactly one of:
+### Template expansion
 
-| C++ alternative       | YAML form                                                 |
-| --------------------- | --------------------------------------------------------- |
-| `monostate`           | Null.                                                     |
-| `bool`                | Scalar `true` or `false`.                                 |
-| signed 64-bit integer | Integer scalar.                                           |
-| `double`              | Floating-point scalar.                                    |
-| `string`              | Any remaining scalar.                                     |
-| `vector<string>`      | Sequence whose every element is a non-null scalar string. |
-
-Deserialize preserves every quoted scalar as a string.
-It classifies unquoted scalar text in this order: canonical boolean, complete signed integer parse, complete double parse, then string.
-Maps and sequences containing a null or non-scalar child are not valid `LayoutValue` values.
-
-Typed descriptor kinds are `Bool`, `Int`, `Double`, `String`, `Enum`, `StringList`, and `Size`.
-The descriptor kind informs editors and validation; the stored representation remains a `LayoutValue`.
-
-## Template surface
-
-A template reference is a node with:
+A node with `type: template` expands a named entry from `templates`:
 
 ```yaml
 type: template
@@ -83,12 +56,29 @@ props:
   templateId: playback.defaultBar
 ```
 
-`templateId` is the only reserved template-reference prop.
-The reference may also supply `id`, `layout`, other `props`, appended `children`, and `tooltip`; expansion precedence belongs to the lifecycle specification.
+`templateId` is reserved to name the target template; any `id`, other `props`, `layout` entries, appended `children`, or `tooltip` on the reference node overlay the expanded template ([application shell](../../system/shell.md)). Missing, unknown, or recursive `templateId` references become diagnostic placeholder nodes in GTK (within resource limits) and reject the candidate in Windows.
 
-Template ids are strings and are exact, case-sensitive keys in the document's `templates` mapping.
+### Resource limits
 
-## Example
+Every layout document must satisfy both file and tree budgets (`ValueTooLarge` on overflow):
+
+| Budget dimension                            |   Limit |
+| ------------------------------------------- | ------: |
+| Serialized layout file size                 | 256 KiB |
+| Authored entries (`root` + all `templates`) |   4,096 |
+| Authored tree depth (root = `1`)            |      64 |
+| Authored owned string bytes                 | 256 KiB |
+| Effective entries after template expansion  |   2,048 |
+| Effective depth (including template hops)   |      64 |
+| Effective owned string bytes                | 512 KiB |
+
+Each node, template-map entry, `props`/`layout` entry, and string-list element counts as one entry; owned string bytes sum node `id`/`type` strings, map keys, string values, and string-list elements (including template overlays before replacement). File ceilings apply before YAML parsing and before atomic write replacement; YAML encoding and decoding also cap tree depth at `64`.
+
+### Layout validation and versioning
+
+- Unknown or duplicate keys in root or node maps, empty or duplicate keys in `props`/`layout`/`templates`, unsupported `version`, empty `type`, or malformed sequence items reject the entire document.
+- Preset filenames reject empty IDs and `/`, `\`, or `..`.
+- User layout presets are protected configuration ([persistence and managed state](../../system/persistence/README.md), [decision 0020](../../decision/0020-versioning-and-upgrade-policy.md)): when `<config>/layouts/<preset-id>.yaml` has `version > 1`, GTK falls back to the built-in preset, posts one newer-layout warning, and refuses to overwrite or delete (`Reset`) that file (`NotSupported`). `Reset` also refuses to delete a file whose bytes cannot be read or exceed `256 KiB`.
 
 ```yaml
 layout:
@@ -117,84 +107,51 @@ layout:
             command: playPause
 ```
 
-## Validation rules
+## Runtime component state
 
-- The `layout` group must deserialize as a mapping containing `version` and `root`; only optional `templates` may be omitted.
-- Root and node mappings reject unknown and duplicate fixed keys; dynamic prop, layout, and template mappings reject duplicate or empty keys.
-- The version must be `1`, and every node must have a nonempty scalar `type`.
-- Every sequence element is validated; malformed string-list, child, or template entries reject the complete candidate rather than being skipped.
-- A template reference with no `templateId`, an unknown id, or a recursive expansion chain becomes a diagnostic node.
-- A stateful node needs a non-empty unique id after expansion to persist runtime state.
-- Editor save rejects duplicate stateful ids; anonymous stateful nodes are warnings and remain non-persistent.
-- Component type, property, child-count, surface, and action-binding validation uses the live schema from the [GTK schema reference](layout-schema.md).
-- `widthRequest` and `heightRequest` must be finite numbers no greater than `2,147,483,647`; any negative value explicitly requests no minimum, while omission preserves the frontend default.
-- Preset ids used as file names reject empty values, `/`, `\`, and `..`.
+GTK persists interactive divider positions and pane reveal state per preset in `<state>/aobus/layout-state/<preset-id>.yaml` ([managed file locations](../persistence/location.md)) as a standalone YAML mapping (not a `ConfigStore` group):
 
-## Resource limits
+| Mapping          | Key            | YAML type                            | Meaning                                                            |
+| ---------------- | -------------- | ------------------------------------ | ------------------------------------------------------------------ |
+| Root             | `version`      | Unsigned integer                     | Required; must equal `1` (checked first)                           |
+| Root             | `preset`       | Non-empty string                     | Required; must match filename `<preset-id>`                        |
+| Root             | `components`   | Mapping from `<node-id>` to entry    | Required (may be empty; non-empty unique `<node-id>` keys)         |
+| `components[id]` | `type`         | Non-empty string                     | Required component type ID                                         |
+| `components[id]` | `stateVersion` | Unsigned integer                     | Required; must equal `1` (checked first per entry)                 |
+| `components[id]` | `baselineHash` | Non-empty string                     | Required 16-char XXH3-64 hex hash of state-relevant authored props |
+| `components[id]` | `state`        | Mapping from string to `LayoutValue` | Required type-specific runtime state                               |
 
-`LayoutDocumentLimits` owns the defaults below.
-`ShellLayoutStore` applies the file ceiling, and every document used by the GTK shell must pass the authored/effective ceilings through `prepareLayout()`:
+### Stateful components and promotion
 
-| Dimension                                     |   Limit |
-| --------------------------------------------- | ------: |
-| Serialized custom-layout file                 | 256 KiB |
-| Authored entries                              |   4,096 |
-| Authored depth                                |      64 |
-| Authored owned string bytes                   | 256 KiB |
-| Effective entries after template expansion    |   2,048 |
-| Effective depth, including template traversal |      64 |
-| Effective owned string bytes                  | 512 KiB |
+Only expanded nodes with non-empty unique `id` and `persistentState: true` persist runtime state:
 
-Root depth is `1`.
-Child and tooltip edges increase depth by one; following a template reference also increases effective depth by one.
+| Type               | Runtime `state` keys                   | Authored `baselineHash` inputs                                                                              | Promotion to authored layout                                                                                    |
+| ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `split`            | `positionPercent` (number)             | `orientation`, `initialPositionPercent`, `position`, `resizeStart`, `resizeEnd`, `shrinkStart`, `shrinkEnd` | Writes clamped `initialPositionPercent`; removes authored `position` and runtime `positionPercent`              |
+| `collapsibleSplit` | `size` (integer), `revealed` (boolean) | `orientation`, `collapseSide`, `initialPositionPercent`, `position`, `revealed`                             | Writes `position` (`>= 50`); removes authored `initialPositionPercent` and runtime `size`, retaining `revealed` |
 
-An entry is one layout node, template-map entry, `props`/`layout` map entry, or string-list element.
-Owned string bytes include node ids and types, template keys, property/layout keys, string values, and string-list values.
-Numeric, Boolean, and null values consume their containing map entry but no owned string bytes.
+### Component-state validation and compatibility
 
-Authored limits cover the root and every template, including unused templates.
-Effective limits cover the expanded root and charge each repeated expansion separately.
-Reference id, property, layout, and tooltip overlays are charged when applied even when they replace a value already copied from the template; this bounds transient expansion work as well as the retained tree.
-Missing, unknown, and recursive template references may produce diagnostic nodes only while the resulting diagnostic tree remains within the same effective limits.
+- Root and entry mappings reject unknown or duplicate keys, unsupported `version` or `stateVersion` (`NotSupported`), empty/duplicate dynamic keys, malformed `LayoutValue` entries, or `preset` mismatch against `<preset-id>` (which additionally rejects NUL bytes).
+- State resolution requires `version == 1`, `stateVersion == 1`, matching node `type`, and an exact `baselineHash` match; editing a node's state-relevant authored properties changes `baselineHash`, automatically invalidating and pruning stale runtime entries.
+- Component state is regenerable losable state: deleting or rejecting the file leaves the authored layout intact.
 
-The file ceiling is checked before YAML parsing and before atomic replacement with serialized output.
-Tree-limit exhaustion returns `ValueTooLarge`.
-YAML decoding and encoding also reject a node tree deeper than `64`, so the store never writes a preset it cannot read back.
-Allocation failures during preparation follow the [shared exception-carrier rules](../../system/failure/exception-carriers.md#language-and-asynchronous-transport) rather than being translated to `ResourceExhausted`.
-
-## Compatibility and versioning
-
-There is no migration table; only version `1` is accepted and there is no legacy or permissive fallback.
-Because fixed mappings reject unknown keys, extending the version-1 root or node vocabulary requires an explicit compatibility decision.
-Changing a component type, prop name, template id, or action id can invalidate customized layouts and requires an explicit compatibility policy.
-
-Built-in preset changes alter fallback/default structure but do not overwrite an existing customized preset file.
-A rejected customized file remains in place and byte-identical during startup fallback.
-The structured save path also refuses to replace an existing customized file that is malformed, unsupported, or over budget.
-There is no automatic migration, quarantine, or normalization policy.
-
-## Implementation authority
-
-- [`LayoutDocument.h`](../../../app/include/ao/uimodel/layout/document/LayoutDocument.h) and [`LayoutNode.h`](../../../app/include/ao/uimodel/layout/document/LayoutNode.h) define values.
-- [`LayoutYaml.h`](../../../app/include/ao/uimodel/layout/document/LayoutYaml.h) declares the owner-local value, node, and document schema boundary.
-- [`LayoutDocument.cpp`](../../../app/uimodel/layout/document/LayoutDocument.cpp) defines explicit YAML mapping and validation.
-- [`LayoutPreparation.h`](../../../app/include/ao/uimodel/layout/document/LayoutPreparation.h) defines the limits and prepared proof type.
-- [`LayoutPreparation.cpp`](../../../app/uimodel/layout/document/LayoutPreparation.cpp) defines authored metering and bounded template expansion.
-- [`LayoutValidation.cpp`](../../../app/uimodel/layout/document/LayoutValidation.cpp) defines whole-candidate schema, surface, action, and common-field validation.
-- [`LayoutPresets.cpp`](../../../app/linux-gtk/layout/document/LayoutPresets.cpp) and GTK layout YAML resources own built-in presets.
-
-## Test authority
-
-- [`LayoutModelTest.cpp`](../../../test/uimodel/layout/document/LayoutModelTest.cpp) protects fields, value classification, tooltips, strict node/list validation, version dispatch, unknown-key rejection, and round trip.
-- [`LayoutTemplateExpansionTest.cpp`](../../../test/uimodel/layout/document/LayoutTemplateExpansionTest.cpp) protects template success and error nodes.
-- [`LayoutPreparationTest.cpp`](../../../test/uimodel/layout/document/LayoutPreparationTest.cpp) protects tree-limit boundaries and expansion multiplication.
-- [`LayoutValidationTest.cpp`](../../../test/uimodel/layout/document/LayoutValidationTest.cpp) protects schema, surface, action, and common-field rejection.
-- [`ShellLayoutStoreTest.cpp`](../../../test/linux-gtk/app/ShellLayoutStoreTest.cpp) protects the group, file ceiling, and rejected-file preservation boundary.
+```yaml
+version: 1
+preset: classic
+components:
+  library-detail-split:
+    type: collapsibleSplit
+    stateVersion: 1
+    baselineHash: 0a1b2c3d4e5f6789
+    state:
+      size: 420
+      revealed: true
+```
 
 ## Related documents
 
-- [Application shell architecture](../../system/shell/README.md)
-- [Shell layout lifecycle](../../system/shell/layout-lifecycle.md)
-- [GTK layout schema and action reference](layout-schema.md)
-- [Layout component-state reference](layout-state.md)
+- [Application shell](../../system/shell.md)
+- [Shell layout schema](layout-schema.md)
+- [Managed file locations](../persistence/location.md)
 - [Application managed-state surface](../persistence/application-config.md)

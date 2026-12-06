@@ -1,69 +1,36 @@
----
-id: development.library-format-changes
----
-
 # Library format changes
 
-## Scope
+Use this workflow when modifying the LMDB library layout or library YAML interchange format so every released format version remains upgradable without losing user curation ([Decision 0020](../decision/0020-versioning-and-upgrade-policy.md)).
+Application-managed configuration files follow [managed-state schemas](managed-state-schemas.md) instead; compatibility rules belong to the [library database](../reference/library/storage/database.md), [library YAML](../reference/library/format/yaml.md), and [predicate language](../reference/query/predicate-language.md) references.
 
-This guide is the contributor workflow for changing the library database or library YAML.
-A later release must bring every released version of either format forward without losing curation, so each change has to decide its version before it lands.
-Application-managed payloads follow the [managed-state schema guide](managed-state-schemas.md) instead.
+## Version constants
 
-[Decision 0020](../decision/0020-versioning-and-upgrade-policy.md) records the policy and its reasons.
-The [database reference](../reference/library/storage/database.md#compatibility-and-versioning) and the [YAML reference](../reference/library/format/yaml.md#compatibility-and-versioning) own which changes are incompatible.
+Each format tracks its active version alongside the latest shipped release (`0` before the first release, enforced at compile time by [`LibraryFormatFixtureTest.cpp`](../../test/runtime/library/LibraryFormatFixtureTest.cpp)):
 
-## Versions
-
-Each format keeps its current version beside the last released one:
-
-| Format           | Current                                                                                          | Last released                    |
+| Format           | Current version                                                                                  | Last released version            |
 | ---------------- | ------------------------------------------------------------------------------------------------ | -------------------------------- |
 | Library database | `kLibraryVersion` in [`MetadataLayout.h`](../../include/ao/library/MetadataLayout.h)             | `kLastReleasedLibraryVersion`    |
 | Library YAML     | `kYamlFormatVersion` in [`LibraryTransfer.h`](../../app/include/ao/rt/library/LibraryTransfer.h) | `kLastReleasedYamlFormatVersion` |
 
-A last released version of `0` means that no release has shipped the format, and the current version is then 1.
-After a release, the current version equals the last released one until the first incompatible change of the next cycle increments it by one.
-Every later change in that cycle amends the unreleased version and keeps its number.
-A [format-fixture test](../../test/runtime/library/LibraryFormatFixtureTest.cpp) enforces both rules at compile time.
-
-A predicate-language change that alters the outcome of filter text the current language accepts is incompatible for both formats, as the [predicate language reference](../reference/query/predicate-language.md#compatibility-and-versioning) explains.
+After a release, the current version equals the last released version until the first incompatible change in the next cycle increments it by one; subsequent incompatible changes in the same unreleased cycle amend that version without incrementing again. Any predicate-language change that alters evaluation of previously valid filter text is incompatible for both formats.
 
 ## Amend an unreleased version
 
-An unreleased version has no data that a release must bring forward, so amending it needs no upgrade step.
-Version 1 is unreleased until the first release, and every change amends it.
+While `kLibraryVersion > kLastReleasedLibraryVersion` (including version `1` prior to the first release), incompatible changes require no upgrade step:
 
-1. Change the layout or schema together with its validation.
-2. Update the owning reference so that it still describes exactly what the build reads and writes.
-3. Regenerate the unreleased version's fixtures when the change alters what they hold. The [format-fixture test](../../test/runtime/library/LibraryFormatFixtureTest.cpp) describes how each platform's library and `v1.yaml` were made, and each platform's library is made on that platform.
+1. Update the binary layout or YAML schema together with its admission/validation checks.
+2. Update the owning [database](../reference/library/storage/database.md) or [YAML](../reference/library/format/yaml.md) reference to match exact read/write behavior.
+3. Regenerate affected fixtures per [`LibraryFormatFixtureTest.cpp`](../../test/runtime/library/LibraryFormatFixtureTest.cpp), generating each platform's LMDB fixture natively on that platform.
 
-## Increment a version
+## Increment after a release
 
-The first incompatible change after a release increments the version.
-Open and import refuse to build at that point: [`MusicLibrary.cpp`](../../lib/library/MusicLibrary.cpp) and [`LibraryYamlImporter.cpp`](../../app/runtime/library/LibraryYamlImporter.cpp) each assert that the current version is 1, and the change replaces that assertion with the path for the older version.
+The first incompatible change after a release increments `kLibraryVersion` or `kYamlFormatVersion` by one. [`MusicLibrary.cpp`](../../lib/library/MusicLibrary.cpp) and [`LibraryYamlImporter.cpp`](../../app/runtime/library/LibraryYamlImporter.cpp) fail compilation at their version-1 static assertions until replaced with the upgrade path from the prior version:
 
-Following decision 0020, the change brings:
+- **Database:** add an upgrade step with its own frozen decoder (the first post-release increment also introduces the step runner, pre-upgrade backup, rollback, confirmations, and an internal environment-open path reusing the exclusive open lock held throughout upgrade/rollback rather than conflicting with `MusicLibrary::open`'s shared lock). Never relocate the database directory or its sibling lock files.
+- **YAML:** add a YAML tree-transformation step from the prior version that never opens audio files.
+- **Fixtures:** add native per-platform fixtures for the new version alongside frozen released fixtures (never regenerating released fixtures), plus frozen per-platform key/value dumps of every named database that upgrading the prior fixture must reproduce byte-for-byte.
 
-- for the database, an upgrade step from the previous version with its own frozen decoder; the first such change also builds the step runner, the pre-upgrade copy, rollback, and the confirmations;
-- for YAML, a tree step from the previous version that converts the document without opening an audio file;
-- fixtures of the new version made on every platform, beside the released fixtures, which are never regenerated;
-- for each platform, a frozen dump of every named database's keys and values, which the step must reproduce when it upgrades that platform's fixture of the previous version.
+## Release cut and validation
 
-Upgrade and rollback hold the open lock exclusively for their whole run, so they cannot then call `MusicLibrary::open`: it takes the same lock shared, and a holder in the same process conflicts with it as one in another process does.
-The first database step therefore also gives them a way to open the environment under the lock they already hold.
-
-No change moves the database directory or either of the [lock files beside it](../reference/library/storage/database.md#environment).
-
-## Release
-
-The release commit sets each last released version to its current version, so that the next incompatible change increments it again.
-A format that did not change in the cycle already has equal versions.
-From that commit, the fixtures of every released version are frozen.
-
-The first release also updates the references.
-The [database reference](../reference/library/storage/database.md#compatibility-and-versioning) and the [YAML reference](../reference/library/format/yaml.md#compatibility-and-versioning) each say that version 1 has not been released and that a development build may still change it; the release commit replaces those sentences with the released version's contract.
-
-## Validation
-
-The format-fixture test reads the libraries made on each platform, so it runs on every host; follow [validation and review](test/validation-and-review.md) for the platforms a change needs.
+A release commit sets `kLastReleasedLibraryVersion` and `kLastReleasedYamlFormatVersion` equal to their current versions, freezing those version fixtures permanently (the first release also removes the pre-release notices from the database and YAML references).
+`LibraryFormatFixtureTest` reads every platform's checked-in fixtures on all hosts; complete the native host matrix required by [validation and review](test/validation-and-review.md).

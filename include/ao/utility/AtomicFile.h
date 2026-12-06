@@ -21,7 +21,7 @@ namespace ao::utility
    * Success means the platform replacement call succeeded; it does not promise
    * absolute power-loss durability. For both atomic operations a relative POSIX
    * target requires a stable process working directory throughout the call. See
-   * doc/system/persistence/atomic-replacement.md for the exact boundary.
+   * doc/system/persistence/managed-files.md for the exact boundary.
    */
   Result<> writeAtomically(std::filesystem::path const& targetPath, std::string_view data);
 

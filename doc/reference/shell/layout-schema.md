@@ -1,89 +1,97 @@
----
-id: shell.layout-schema
----
+# Shell layout schema
 
-# GTK layout schema and actions
+GTK and Windows (WinUI) validate [version-1 layout documents](layout-document.md) against registered component and action schemas ([application shell](../../system/shell.md), [decision 0004](../../decision/0004-adopt-layout-documents-for-winui-shell-composition.md)). A shared component vocabulary fixes cross-shell type IDs, child counts, persistent-state participation, base action slots, and shared properties; each shell registers its supported shared subset alongside shell-specific types, property extensions, styling fields, and actions.
 
-## Scope and version
+## Shared component vocabulary
 
-This reference owns the exact stable identities and schema surfaces registered by the current GTK shell.
-The live `LayoutSchema` has no serialized schema version; its string ids are compatibility surfaces for customized layouts and keymaps.
+### Shared component types
 
-Component-specific property schemas are registered beside each factory and are the executable exact authority rendered by the layout editor.
-A type this shell shares with another takes its base schema from the [shared component vocabulary](component-vocabulary.md) instead, and the registration adds only GTK's own properties.
-This document enumerates all registered type and action ids and the common schema vocabulary.
+`template` is expanded before schema validation ([shell layout document](layout-document.md#template-expansion)) and is not a component type. Every shared type defaults to the `Main` surface:
 
-## Code boundary
+| Type ID                         | Display name           | Category      | Children | Persistent state | Shared properties           | Base action slots                                            |
+| ------------------------------- | ---------------------- | ------------- | -------- | :--------------: | --------------------------- | ------------------------------------------------------------ |
+| `box`                           | Box                    | `Container`   | `0..*`   |        No        | `orientation`, `spacing`    | None                                                         |
+| `split`                         | Split Pane             | `Container`   | `2..2`   |       Yes        | `orientation`               | None                                                         |
+| `label`                         | Label                  | `Generic`     | `0..0`   |        No        | `text`                      | None                                                         |
+| `actionButton`                  | Action Button          | `Generic`     | `0..0`   |        No        | `text`                      | `primaryAction`, `primaryLongPressAction`                    |
+| `menuButton`                    | Menu Button            | `Generic`     | `0..0`   |        No        | `text`                      | None                                                         |
+| `app.menuBar`                   | Menu Bar               | `Application` | `0..0`   |        No        | —                           | None                                                         |
+| `track.table`                   | Track Table            | `Track`       | `0..0`   |        No        | —                           | None                                                         |
+| `track.quickFilter`             | Quick Filter           | `Track`       | `0..0`   |        No        | —                           | None                                                         |
+| `track.presentationButton`      | Presentation Button    | `Track`       | `0..0`   |        No        | `variant`                   | None                                                         |
+| `track.coverArt`                | Cover Art              | `Track`       | `0..0`   |        No        | `placeholderStyle`          | None                                                         |
+| `playback.transportButton`      | Transport Button       | `Playback`    | `0..0`   |        No        | `command`                   | None                                                         |
+| `playback.soulButton`           | Soul Button            | `Playback`    | `0..0`   |        No        | `strokeWidth`, `glyphScale` | `primaryAction`, `primaryLongPressAction`, `secondaryAction` |
+| `playback.seekSlider`           | Seek Slider            | `Playback`    | `0..0`   |        No        | —                           | None                                                         |
+| `playback.timeLabel`            | Time Label             | `Playback`    | `0..0`   |        No        | `mode`                      | None                                                         |
+| `playback.volumeControl`        | Volume Control         | `Playback`    | `0..0`   |        No        | —                           | None                                                         |
+| `playback.outputDeviceSelector` | Output Device Selector | `Playback`    | `0..0`   |        No        | —                           | None                                                         |
+| `status.activity`               | Activity Status        | `Status`      | `0..0`   |        No        | —                           | None                                                         |
+| `status.trackCount`             | Track Count            | `Status`      | `0..0`   |        No        | —                           | None                                                         |
+| `status.selectionInfo`          | Selection Info         | `Status`      | `0..0`   |        No        | —                           | None                                                         |
+| `status.message`                | Status Message         | `Status`      | `0..0`   |        No        | —                           | None                                                         |
 
-Schema values belong to the **UIModel** layer in the [system architecture](../../system/overview.md), under the [application shell architecture](../../system/shell/README.md).
-The GTK `ComponentRegistry` and `ActionRegistry` attach concrete factories and handlers without changing the stable schema identities.
+### Shared properties and action slots
 
-## Component schema surface
+| Component                             | Property           | Kind     | Accepted values                                                                          | Default     |
+| ------------------------------------- | ------------------ | -------- | ---------------------------------------------------------------------------------------- | ----------- |
+| `box`, `split`                        | `orientation`      | `Enum`   | `vertical`, `horizontal`                                                                 | `vertical`  |
+| `box`                                 | `spacing`          | `Int`    | Any integer                                                                              | `0`         |
+| `label`, `actionButton`, `menuButton` | `text`             | `String` | Literal visible text                                                                     | `""`        |
+| `track.presentationButton`            | `variant`          | `Enum`   | `default`, `title`, `compact`                                                            | `default`   |
+| `track.coverArt`                      | `placeholderStyle` | `Enum`   | `monogram`, `note`, `vinyl`, `equalizer`, `soul`                                         | `vinyl`     |
+| `playback.transportButton`            | `command`          | `Enum`   | `play`, `pause`, `playPause`, `stop`, `next`, `previous`, `toggleShuffle`, `cycleRepeat` | `playPause` |
+| `playback.soulButton`                 | `strokeWidth`      | `Double` | Any floating-point number                                                                | `9.0`       |
+| `playback.soulButton`                 | `glyphScale`       | `Double` | Any floating-point number                                                                | `1.0`       |
+| `playback.timeLabel`                  | `mode`             | `Enum`   | `combined`, `elapsed`, `duration`                                                        | `combined`  |
 
-Each `ComponentSchema` contains `id`, `displayName`, `category`, `properties`, `layoutProperties`, `minChildren`, optional `optMaxChildren`, `surfaces`, `actionSlots`, `defaultActions`, and `persistentState`.
+Action-capable components expose `primaryAction`, `primaryLongPressAction`, `secondaryAction`, and `secondaryLongPressAction` in `props` according to their enabled slot mask. Authoring `""` or `none` explicitly leaves a slot unbound and suppresses any shell default action. Action entries may declare `RequiresAnchor` and `PresentsMenu` capabilities.
 
-`PropertySchema` entries contain `name`, `kind`, `label`, `defaultValue`, `enumValues`, and optional action-slot metadata. Default action ids live in the component's `defaultActions` entries.
-Property kinds are `Bool`, `Int`, `Double`, `String`, `Enum`, `StringList`, and `Size`.
-Categories are `Container`, `Decorator`, `Track`, `Playback`, `Status`, `Generic`, `Application`, `Library`, and `Layout`.
-Surface capabilities are `Main` and `Tooltip`.
+### Shell extensions on shared types
 
-Action-capable components can expose these standard properties according to their slot mask:
+Shells may add disjoint properties or widen action slots on shared types, but must never redefine a shared property name:
 
-- `primaryAction`
-- `secondaryAction`
-- `primaryLongPressAction`
-- `secondaryLongPressAction`
+| Shared type                                 | GTK extensions                                                                               | Windows extensions                                                   |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `box`                                       | `homogeneous`                                                                                | —                                                                    |
+| `split`                                     | `position`, `initialPositionPercent`, `resizeStart`, `shrinkStart`, `resizeEnd`, `shrinkEnd` | `initialPositionPercent`                                             |
+| `label`                                     | —                                                                                            | `textResourceKey`                                                    |
+| `actionButton`                              | `icon`, `size`, `style`                                                                      | `glyph`, `textResourceKey`, plus `secondaryAction` slot              |
+| `menuButton`                                | `icon`, `style`                                                                              | `menuId`, `glyph`, `textResourceKey`                                 |
+| `track.table`                               | `view`, `groupCoverPlaceholderStyle`                                                         | —                                                                    |
+| `track.coverArt`                            | `targetSize`, `forceSquare`, plus `widthRequest`, `heightRequest`, `cssClasses` layout props | —                                                                    |
+| `playback.transportButton`                  | `showLabel`, `size`                                                                          | —                                                                    |
+| `playback.soulButton`                       | `glyph` (`none`, `sigil`, `seal`), `showFullLogo`, plus `secondaryLongPressAction` slot      | `showGlyph`, plus default `secondaryAction`/`primaryLongPressAction` |
+| `playback.seekSlider`                       | —                                                                                            | `presentation`                                                       |
+| `playback.volumeControl`                    | `orientation`                                                                                | `presentation`                                                       |
+| `status.activity`                           | `variant`, `idleBehavior`, `maxTextChars`                                                    | —                                                                    |
+| `status.trackCount`, `status.selectionInfo` | —                                                                                            | `variant`                                                            |
 
-## Registered component types
+## GTK layout schema
 
-Types marked shared are registered from the [shared component vocabulary](component-vocabulary.md), which owns their display name, category, child range, action slots, and shared properties; this shell adds only what GTK alone can honor.
+GTK compiles built-in `classic` (`default_layout.yaml`) and `modern` (`modern_layout.yaml`) presets and supports user-customized presets in `<config>/layouts/<preset-id>.yaml`.
 
-| Family                      | Type ids                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Container and decorator     | `absoluteCanvas`, **`box`**, `centerBox`, `collapsibleSplit`, `responsiveClass`, `scroll`, `separator`, `spacer`, **`split`**, `tabs`                                                                                                                                                                                                                        |
-| Generic/application/library | **`actionButton`**, **`app.menuBar`**, **`label`**, **`menuButton`**, `library.listTree`, `library.openLibraryButton`, `workspace.withDetailPane`                                                                                                                                                                                                            |
-| Track                       | **`track.coverArt`**, `track.detailScope`, `track.detailUndoBar`, `track.fieldGrid`, **`track.presentationButton`**, **`track.quickFilter`**, `track.selectionRegion`, **`track.table`**, `track.tagEditor`                                                                                                                                                  |
-| Playback                    | `playback.audioPipelinePanel`, `playback.currentArtistLabel`, `playback.currentTitleLabel`, `playback.image`, **`playback.outputDeviceSelector`**, `playback.qualityIndicator`, **`playback.seekSlider`**, **`playback.soulButton`**, `playback.soulPlayPauseButton`, **`playback.timeLabel`**, **`playback.transportButton`**, **`playback.volumeControl`** |
-| Status                      | **`status.activity`**, **`status.message`**, `status.nowPlaying`, `status.playbackDetails`, **`status.selectionInfo`**, **`status.trackCount`**                                                                                                                                                                                                              |
+### GTK component types
 
-Bold ids are shared.
+Shared types are shown in **bold**:
 
-One transport button carries every command: `playback.transportButton` takes a `command` property rather than the shell offering a type per verb.
-`playback.soulPlayPauseButton` remains GTK's own, since it is the soul drawing rather than a transport button.
+| Family                        | Registered type IDs                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Container and decorator       | `absoluteCanvas`, **`box`**, `centerBox`, `collapsibleSplit`, `responsiveClass`, `scroll`, `separator`, `spacer`, **`split`**, `tabs`                                                                                                                                                                                                                        |
+| Generic, application, library | **`actionButton`**, **`app.menuBar`**, **`label`**, **`menuButton`**, `library.listTree`, `library.openLibraryButton`, `workspace.withDetailPane`                                                                                                                                                                                                            |
+| Track                         | **`track.coverArt`**, `track.detailScope`, `track.detailUndoBar`, `track.fieldGrid`, **`track.presentationButton`**, **`track.quickFilter`**, `track.selectionRegion`, **`track.table`**, `track.tagEditor`                                                                                                                                                  |
+| Playback                      | `playback.audioPipelinePanel`, `playback.currentArtistLabel`, `playback.currentTitleLabel`, `playback.image`, **`playback.outputDeviceSelector`**, `playback.qualityIndicator`, **`playback.seekSlider`**, **`playback.soulButton`**, `playback.soulPlayPauseButton`, **`playback.timeLabel`**, **`playback.transportButton`**, **`playback.volumeControl`** |
+| Status                        | **`status.activity`**, **`status.message`**, `status.nowPlaying`, `status.playbackDetails`, **`status.selectionInfo`**, **`status.trackCount`**                                                                                                                                                                                                              |
 
-`template` is a special document node type handled by expansion and is not a registered GTK component.
+GTK dialect rules:
 
-### Absolute canvas measurement
+- **Styling and surfaces:** Accepts `layout.cssClasses` (`string` or `sequence<string>`) and rejects Windows-only `styleKey` and `surface`. `tooltip` subtrees admit only components whose surface mask includes `Tooltip`, and never attach interactive action bindings.
+- **`absoluteCanvas` measurement:** Caps child-derived size requests on each axis at `8,192` logical pixels before margins (children starting at or beyond `8,192` contribute `0` to the parent request while retaining full placement, hit testing, and grid snapping).
+- **Cover-art placeholders:** `track.table` defaults `groupCoverPlaceholderStyle` to `monogram`, `track.coverArt` defaults `placeholderStyle` to `vinyl`, and `playback.image` defaults `placeholderStyle` to `equalizer` (unknown tokens fall back to the component default; `playback.image` on a `Tooltip` surface hides when no decoded artwork is available).
 
-On each axis, `absoluteCanvas` requests enough room for the furthest child edge, up to 8,192 logical pixels before GTK adds margins.
-A child that starts at or beyond this limit does not contribute to that axis's size request, so a distant child does not reserve blank space in a parent or extend its scroll range by itself.
-The limit covers an 8K desktop while leaving room for margins and sibling requests.
-It bounds the request derived from children, not the canvas's allocation: stored positions and dimensions, child placement, hit testing, and grid snapping do not change.
+### GTK action IDs
 
-### Cover-art placeholder properties
-
-The three graphical cover locations expose an enum property with the exact values `monogram`, `note`, `vinyl`, `equalizer`, and `soul`.
-These properties are authored in the layout YAML and are shown by the Layout Editor; they are not application preferences.
-
-| Component        | Property                     | Default     |
-| ---------------- | ---------------------------- | ----------- |
-| `track.table`    | `groupCoverPlaceholderStyle` | `monogram`  |
-| `track.coverArt` | `placeholderStyle`           | `vinyl`     |
-| `playback.image` | `placeholderStyle`           | `equalizer` |
-
-The shipped Classic/default and Modern layouts declare their intended values explicitly.
-The 500-pixel cover inside the Modern playback tooltip uses `vinyl`, while its 58-pixel persistent Now Playing image uses `equalizer`.
-The persistent `playback.image` remains visible and actionable with its configured placeholder, but its tooltip-surface counterpart is visible only while decoded cover art is available.
-Unknown authored values fall back to the component default.
-
-## Action schema surface
-
-An `ActionSchema` contains `id`, `label`, `category`, and a capability mask.
-Capability values are `RequiresAnchor` and `PresentsMenu`.
-The live registry additionally owns one handler and optional availability provider per schema entry.
-`id` is the stable binding identity. `label` and `category` are locale-selected display text; the table lists the English-root category baseline.
-
-| Action id                           | Category  | Capabilities                     |
+| Action ID                           | Category  | Capabilities                     |
 | ----------------------------------- | --------- | -------------------------------- |
 | `playback.play`                     | Playback  | None                             |
 | `playback.pause`                    | Playback  | None                             |
@@ -100,45 +108,123 @@ The live registry additionally owns one handler and optional availability provid
 | `workspace.revealCurrentTrack`      | Workspace | None                             |
 | `track.presentProperties`           | Tracks    | None                             |
 | `track.editTags`                    | Tracks    | `RequiresAnchor`, `PresentsMenu` |
+| `track.orderMoveUp`                 | Tracks    | None                             |
+| `track.orderMoveDown`               | Tracks    | None                             |
+| `track.orderMoveToTop`              | Tracks    | None                             |
+| `track.orderMoveToBottom`           | Tracks    | None                             |
+| `track.orderReset`                  | Tracks    | None                             |
+| `track.orderForgetHidden`           | Tracks    | None                             |
 
-## Validation rules
+Gio action export skips `RequiresAnchor` and `PresentsMenu` actions unless the context provider supplies a valid anchor widget.
 
-- Component and action ids are exact and case-sensitive.
-- Registering a duplicate component or action schema does not create a second stable identity.
-- A component is a container when its schema permits at least one child or has no maximum.
-- A binding is accepted only when the action id exists and the component exposes that action property slot; an authored empty string or `none` explicitly leaves the slot unbound and suppresses its default.
-- Gio export skips an anchored or menu-presenting action unless the context provider can supply a safe anchor.
-- Tooltip construction uses only components whose surface mask admits `Tooltip`; action interaction is not attached on a tooltip surface.
-- GTK accepts `cssClasses` as a string or string list and rejects the Windows-only `styleKey` and `surface` fields.
-- Component property kinds, defaults, enum values, child counts, and allowed surfaces are validated against the live schema registered beside its factory.
+## Windows layout schema
 
-## Compatibility and versioning
+### Shipped Windows presets
 
-There is no explicit schema version or migration registry.
-Removing or renaming a component id can turn an existing customized node into a visible unknown-component error.
-Removing or renaming an action id can invalidate layout bindings and keymap overrides.
-Such changes require a documented migration or a deliberate compatibility break with tests.
+WinUI ships two version-1 layout documents on disk beside the executable (with no templates, disjoint node IDs, and no user layout editor):
 
-Adding a component or action requires registration, schema and behavior tests, editor exposure as appropriate, and an update to this inventory.
+| Preset  | Preset ID         | Packaged path beside executable             |
+| ------- | ----------------- | ------------------------------------------- |
+| Modern  | `windows.modern`  | `Assets\Layout\windows_modern_layout.yaml`  |
+| Classic | `windows.classic` | `Assets\Layout\windows_classic_layout.yaml` |
 
-## Implementation authority
+### Windows component types and properties
 
-- [`LayoutSchema.h`](../../../app/include/ao/uimodel/layout/component/LayoutSchema.h) defines component and action schema values, shared component entries, lookup, and action validation.
-- Component registrations under [`app/linux-gtk/layout/component/`](../../../app/linux-gtk/layout/component) own per-type metadata and factories.
-- [`LayoutDialect.cpp`](../../../app/linux-gtk/layout/document/LayoutDialect.cpp) owns GTK-specific styling and authored-tooltip validation.
-- [`ShellLayoutController.cpp`](../../../app/linux-gtk/app/ShellLayoutController.cpp) owns the action inventory and handlers.
+Shared types are shown in **bold**:
 
-## Test authority
+| Family    | Registered type IDs                                                                                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Container | **`box`**, **`split`**                                                                                                                                                                                       |
+| Shell     | **`app.menuBar`**, `windows.inspectorPane`, `windows.libraryPath`, `windows.navigationPane`, `windows.statusBar`, `windows.titleBar`                                                                         |
+| Track     | **`track.coverArt`**, `track.detail`, **`track.presentationButton`**, **`track.quickFilter`**, **`track.table`**                                                                                             |
+| Playback  | `playback.nowPlayingInfo`, **`playback.outputDeviceSelector`**, **`playback.seekSlider`**, **`playback.soulButton`**, **`playback.timeLabel`**, **`playback.transportButton`**, **`playback.volumeControl`** |
+| Status    | **`status.activity`**, **`status.message`**, **`status.selectionInfo`**, **`status.trackCount`**                                                                                                             |
+| Generic   | **`actionButton`**, **`label`**, **`menuButton`**                                                                                                                                                            |
 
-- [`LayoutSchemaTest.cpp`](../../../test/uimodel/layout/component/LayoutSchemaTest.cpp) protects schema lookup, duplicates, action-slot resolution and validation.
-- GTK component tests under [`test/linux-gtk/layout/components/`](../../../test/linux-gtk/layout/components) protect factory metadata and behavior.
-- Action tests under [`test/linux-gtk/layout/runtime/`](../../../test/linux-gtk/layout/runtime) protect registration, validation, activation, and Gio export.
-- Editor schema tests under [`test/linux-gtk/layout/editor/`](../../../test/linux-gtk/layout/editor) protect schema-driven editing.
+Windows-specific component properties:
+
+| Component                                   | Property                 | Kind     | Accepted values                                                                             | Default          |
+| ------------------------------------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------- | ---------------- |
+| `split`                                     | `initialPositionPercent` | `Double` | Any floating-point number                                                                   | `0.5`            |
+| `windows.navigationPane`                    | `presentation`           | `Enum`   | `navigationView`, `tree`                                                                    | `navigationView` |
+| `playback.seekSlider`                       | `presentation`           | `Enum`   | `overlay`, `inline`                                                                         | `inline`         |
+| `playback.volumeControl`                    | `presentation`           | `Enum`   | `flyout`, `inline`                                                                          | `flyout`         |
+| `status.trackCount`, `status.selectionInfo` | `variant`                | `Enum`   | `status`, `summary`                                                                         | `status`         |
+| `actionButton`, `menuButton`                | `glyph`                  | `String` | Glyph string                                                                                | `""`             |
+| `label`, `actionButton`, `menuButton`       | `textResourceKey`        | `String` | MRT resource key (falls back to `text`; sets tooltip/automation name when `glyph` is shown) | `""`             |
+| `playback.soulButton`                       | `showGlyph`              | `Bool`   | `true`, `false`                                                                             | `true`           |
+| `menuButton`                                | `menuId`                 | `Enum`   | `modernOverflow`, `nowPlayingOverflow`                                                      | `modernOverflow` |
+
+Structural invariants in Windows documents:
+
+- **Child counts:** `box`, `windows.titleBar`, and `windows.statusBar` accept `0..*` children; `split` requires `2`; `windows.inspectorPane` requires `1`; `windows.navigationPane` requires `1` in `navigationView` presentation and `0` in `tree` presentation; all other types require `0`.
+- **Required node IDs:** `track.detail`, `track.table`, `windows.inspectorPane`, and `windows.navigationPane` must declare a non-empty unique `id` so shell switches can reconcile view state.
+- **Width-owning panes:** `windows.inspectorPane` and `tree`-mode `windows.navigationPane` size and collapse themselves from [Windows desktop state](../windows/desktop-state.md); author them inside a `box` without `hexpand` or `widthRequest`.
+
+### Windows action IDs
+
+| Action ID                           | Category | Capabilities                     |
+| ----------------------------------- | -------- | -------------------------------- |
+| `library.open`                      | Library  | `RequiresAnchor`                 |
+| `library.rescan`                    | Library  | None                             |
+| `shell.toggleInspector`             | Shell    | None                             |
+| `shell.showSystemMenu`              | Shell    | `RequiresAnchor`, `PresentsMenu` |
+| `shell.showSoul`                    | Shell    | None                             |
+| `playback.play`                     | Playback | None                             |
+| `playback.pause`                    | Playback | None                             |
+| `playback.playPause`                | Playback | None                             |
+| `playback.stop`                     | Playback | None                             |
+| `playback.next`                     | Playback | None                             |
+| `playback.previous`                 | Playback | None                             |
+| `playback.toggleShuffle`            | Playback | None                             |
+| `playback.cycleRepeat`              | Playback | None                             |
+| `playback.showOutputDeviceSelector` | Playback | `RequiresAnchor`, `PresentsMenu` |
+
+WinUI also registers `workspace.revealCurrentTrack` and `track.orderMove*` directly in its accelerator action handler map without exposing them as layout action slots ([keyboard map](keymap.md)).
+
+Only `actionButton` and `playback.soulButton` accept action slots (`primaryAction` -> `Click`/`Tapped`, `secondaryAction` -> `RightTapped`, `primaryLongPressAction` -> completed `Holding`; `secondaryLongPressAction` is unsupported on Windows). `playback.soulButton` defaults `secondaryAction` to `shell.showSystemMenu` and `primaryLongPressAction` to `shell.showSoul`; leaving `primaryAction` unbound preserves its native play/pause gesture, whereas binding `primaryAction` replaces play/pause.
+
+### Windows layout fields, XAML elements, and themed surfaces
+
+In addition to common `layout` fields (`hexpand`/`vexpand` -> star vs auto Grid slot; `halign`/`valign` -> XAML alignment; `widthRequest`/`heightRequest` -> `MinWidth`/`MinHeight`; `visible` -> collapse gate), Windows accepts `styleKey` (a non-empty XAML `Style` key in `RootGrid.Resources` compatible with the constructed element's type) and `surface` (a themed background slot), and rejects `cssClasses` and authored `tooltip` subtrees.
+
+| Constructed XAML element | Component types                                                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Grid`                   | `box`, `split`, `windows.titleBar`, `windows.statusBar`, `windows.inspectorPane`, `windows.navigationPane` (`tree`), `track.quickFilter`, `playback.nowPlayingInfo`, `status.activity` |
+| `ScrollViewer`           | `track.detail`, `track.table`                                                                                                                                                          |
+| `Border`                 | `track.coverArt`                                                                                                                                                                       |
+| `NavigationView`         | `windows.navigationPane` (`navigationView`)                                                                                                                                            |
+| `MenuBar`                | `app.menuBar`                                                                                                                                                                          |
+| `Button`                 | `track.presentationButton`, `playback.transportButton`, `playback.soulButton`, `playback.outputDeviceSelector`, `playback.volumeControl` (`flyout`), `actionButton`, `menuButton`      |
+| `Slider`                 | `playback.seekSlider`, `playback.volumeControl` (`inline`)                                                                                                                             |
+| `TextBlock`              | `label`, `playback.timeLabel`, `status.message`, `status.selectionInfo`, `status.trackCount`, `windows.libraryPath` _(owns no background; rejects `surface`)_                          |
+
+Shipped `RootGrid.Resources` style keys are `ChromeLessButtonStyle` (`Button`), `ModernTitleBarStyle`, `ModernTrackControlsStyle`, `ModernInspectorStyle`, `ModernNowPlayingStyle`, `ModernNowPlayingRowStyle`, `ClassicPlaybackStripStyle`, `ClassicToolbarStyle`, `ClassicInspectorStyle`, `ClassicStatusBarStyle` (`Grid`), `ModernInspectorCoverStyle`, `ClassicInspectorCoverStyle` (`Border`), `ModernSeekOverlayStyle` (`Slider`), and `ModernLibraryPathStyle`, `ModernSubduedTextStyle`, `ModernTimeLabelStyle` (`TextBlock`). `track.table` additionally requires frame-owned `TrackHeaderCellTemplate` and `TrackRowTemplate`.
+
+Themed `layout.surface` slots resolve against `windows-theme.yaml` ([Windows desktop state](../windows/desktop-state.md)):
+
+| `layout.surface` slot | Theme token                   | Default stock fallback                |
+| --------------------- | ----------------------------- | ------------------------------------- |
+| `window`              | `shared.windowBackground`     | Stock chrome                          |
+| `surface`             | `shared.surface`              | Stock chrome                          |
+| `modern.navigation`   | `modern.navigationBackground` | Stock chrome                          |
+| `modern.inspector`    | `modern.inspectorBackground`  | `CardBackgroundFillColorDefaultBrush` |
+| `modern.nowPlaying`   | `modern.nowPlayingBackground` | `CardBackgroundFillColorDefaultBrush` |
+| `classic.toolbar`     | `classic.toolbarBackground`   | `CardBackgroundFillColorDefaultBrush` |
+| `classic.tree`        | `classic.treeBackground`      | `ApplicationPageBackgroundThemeBrush` |
+| `classic.statusBar`   | `classic.statusBackground`    | `CardBackgroundFillColorDefaultBrush` |
+
+Windows validates a preset as one atomic candidate in deterministic pre-order (`actions` -> `props` -> `layout` -> `children` count -> child traversal), rejecting the whole document on `UnknownComponentType`, `UnsupportedLayoutField`, `InvalidLayoutFieldValue`, `UnknownProperty`, `InvalidPropertyValue`, `ChildCountBelowMinimum`, `ChildCountAboveMaximum`, `MissingRequiredId`, `DuplicateNodeId`, `UnsupportedActionSlot`, `UnknownAction`, or `UnsupportedSurface`.
+
+## Compatibility
+
+Component type IDs, property names, and action IDs carry no separate schema version; renaming or removing an ID invalidates customized GTK layouts or `shortcuts` overrides and requires coordinated schema and preset updates.
 
 ## Related documents
 
-- [Application shell architecture](../../system/shell/README.md)
-- [Shell layout lifecycle](../../system/shell/layout-lifecycle.md)
-- [Layout document reference](layout-document.md)
-- [Shared component vocabulary](component-vocabulary.md)
-- [Keyboard map reference](keymap.md)
+- [Shell layout document](layout-document.md)
+- [Keyboard map](keymap.md)
+- [Windows desktop state](../windows/desktop-state.md)
+- [Application shell](../../system/shell.md)
+- [Windows desktop frontend](../../system/frontend/windows.md)
+- [Decision 0004: Adopt layout documents for WinUI shell composition](../../decision/0004-adopt-layout-documents-for-winui-shell-composition.md)

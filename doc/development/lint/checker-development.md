@@ -1,383 +1,81 @@
----
-id: development.lint.checker-development
----
-
 # Aobus clang-tidy checker development
 
-This page serves maintainers of `tool/lint/` and its integration fixtures.
-The contributor-facing [linting policy](../linting.md) owns triage, suppressions, scope, and fix policy.
-The [coding style](../coding-style.md), [naming conventions](../naming-convention.md), and product specifications own the rules that checkers enforce; a checker must not become a second policy owner.
+This guide covers maintaining custom `aobus-*` checks under `tool/lint/` and their integration fixtures under `test/lint/fixture/`.
+Contributor triage and suppressions live in [linting](../linting.md); enforced contracts belong to [coding style](../coding-style.md), [naming conventions](../naming-convention.md), [naming checks](naming-checks.md), and `system/` pages — a checker must never become a second policy owner.
 
 ## Custom checker development
 
-Checkers live in `tool/lint/check/`.
-Follow the owning check's namespace and register new sources in `tool/lint/AobusLintModule.cpp` and the `lint_checker` `srcs` list in `tool/lint/BUILD.bazel`.
-Keep a helper local until at least two current checks need the same stable contract.
-Existing `AstHelpers.h`, `CalleeQualificationHelpers.h`, and `RaiiHeuristics.h` own shared AST operations.
+Implement checks in `tool/lint/check/`, register each alias in [`tool/lint/AobusLintModule.cpp`](../../../tool/lint/AobusLintModule.cpp), and list implementation `.cpp` files in `lint_checker` `srcs` in [`tool/lint/BUILD.bazel`](../../../tool/lint/BUILD.bazel).
+Keep AST helpers local to a check until at least two checks share the same stable contract (`AstHelpers.h`, `CalleeQualificationHelpers.h`, and `RaiiHeuristics.h` own current shared matchers).
 
-Identify symbols by declarations and qualified names rather than source-text substrings.
-Identify objects by canonical declarations or bound nodes rather than spelling.
-Cover macro boundaries, same-named foreign symbols, and cross-object cases where relevant before diagnosing a match.
-A diagnostic may be valid even when the spelling comes from a macro definition; keep the intended macro behavior explicit in fixtures.
+Identify symbols by resolved declarations and canonical types rather than source-text substrings, compare canonical declarations for object identity, and test macro expansions, foreign same-named declarations, and Objective-C++ constructs explicitly.
+When a matcher shape is uncertain, inspect Clang's raw AST dump using the target's Bazel compile flags and the host's governed LLVM toolchain (Nix on Linux, portal LLVM 22 on macOS, or the governed LLVM SDK on Windows).
 
-Use a raw AST dump when a matcher shape is uncertain, replaying the affected
-target's Bazel compile arguments with the matching toolchain.
-Bazel lint actions prepare their own per-action compilation databases;
-no exported workspace compilation database is required.
-Linux tools come from the project Nix environment, macOS uses the portal-selected LLVM, and Windows uses the governed LLVM SDK.
-An unchanged matcher already exercised by fixtures does not need another AST investigation for a diagnostic-text correction.
+Guard against recurring Clang AST traps:
 
-Common AST traps include:
+- `ignoringParenImpCasts` does not strip `CXXConstructExpr` or `MaterializeTemporaryExpr`; inspect implicit AST nodes before choosing traversal helpers.
+- Bound matcher types must match `getNodeAs<T>()` exactly, and distinct `DeclRefExpr` nodes for one variable must be compared via canonical declarations.
+- `std::ranges` function objects compile as `CXXOperatorCallExpr` calls whose argument `0` is the niebloid callee object.
+- `CallExpr::getNumArgs()` includes synthesized default arguments; check explicit source locations when counting written arguments.
+- C++20 rewritten comparisons synthesize operator calls; filter with `aobus::isWithinRewrittenOperator` to avoid duplicate or inverted diagnostics.
+- `std::initializer_list` constructor detection inspects parameter `0`, and upward AST walks require `clang/AST/ParentMapContext.h`.
 
-- `ignoringParenImpCasts` does not unwrap constructor or materialization nodes; inspect the implicit-node chain before choosing a traversal.
-- The node bound by a matcher must match the type passed to `getNodeAs`.
-- `DeclRefExpr` nodes for one object differ; compare their declarations.
-- Ranges algorithms may be function objects in implementation inline namespaces. Their calls use `CXXOperatorCallExpr`, whose first argument is the callee object.
-- Argument counts include default arguments; count explicit arguments when that is the contract.
-- C++20 rewritten comparisons contain synthesized operators. Use `aobus::isWithinRewrittenOperator` or match the source comparison to avoid duplicate or inverted diagnostics.
-- Initializer-list constructor detection uses the first parameter's type; parent traversal requires `clang/AST/ParentMapContext.h`.
+## Fixture contract
 
-### Fixture contract
+Place integration fixtures under `test/lint/fixture/<check-alias>/`, using inline or immediately preceding line markers:
 
-Place fixtures under `test/lint/fixture/<check-alias>/`; the directory selects the check.
-The [test-suite reference](../test/test-suite.md) owns the complete runner behavior.
-Use these markers immediately before the source line or inline:
+- `// POSITIVE` requires a diagnostic from `<check-alias>` on the target line.
+- `// POSITIVE | required text` also requires `required text` in the diagnostic message (use when logical polarity or a recommended API name matters).
+- `// NEGATIVE` forbids a diagnostic on the target line.
 
-- `// POSITIVE` requires a diagnostic;
-- `// POSITIVE | required text` also requires that text in the diagnostic message; and
-- `// NEGATIVE` forbids a diagnostic.
+Follow these fixture invariants and extend existing files rather than duplicating covered contracts:
 
-Use an optional message assertion when advice must preserve logical polarity or name a particular API.
-Ordinary markers continue to assert normalized file, line, and check identity without pinning wording.
-Use only one marker per physical line. A standalone marker targets the next line;
-an inline marker targets its own line. Distinct aliases may share a target, but
-one alias cannot be both positive and negative or require conflicting message text.
-Repeated identical message text is allowed; a bare positive does not erase it.
-The diagnostic invocation parses the original fixture with the native Clang toolchain; compiler errors fail the fixture even if expected warnings were emitted.
-Compiler-error canaries protect that failure path.
-There is no additional syntax-only compiler pass or GCC fixture-portability gate.
-Extend an owning fixture rather than creating a parallel case for a covered contract.
+- Put at most one marker per physical line (a standalone comment targets the next line; an inline comment targets its own line). Distinct aliases may share a target line, while contradictory positive/negative or conflicting text assertions for one alias fail.
+- Native Clang parses original fixtures directly; any compiler error fails the fixture even when expected warnings were emitted (compiler-error canaries guard this failure path).
+- For C++ fixtures, only the main file's markers act as assertions. For Objective-C++ (`.mm`) fixtures (compiled with blocks enabled), unconditionally literal-included local `.h` context headers are walked recursively and checked for `POSITIVE` and `NEGATIVE` markers.
+- Toolchain preflight enforces a strict 1:1 mapping between registered `aobus-*` checks and `<check-alias>/` directories containing non-blank supported files (including untracked working-tree files), failing closed on either an un-fixtured check or an orphan fixture folder.
 
-For Objective-C++ `.mm` fixtures, local `.h` context headers also participate in diagnostic assertions.
-A marker-bearing context header must be reached through unconditional literal quoted includes or imports in that directory; the runner follows them recursively and checks each file's own markers.
-For other fixture types, the runner loads marker expectations only from the main fixture file; compiling an included header does not make its markers assertions.
-A header diagnostic cannot satisfy or hide a source marker.
-Keep conditional and generated include graphs out of marker-bearing context headers.
-Context headers support `POSITIVE` and `NEGATIVE` only.
+Run fresh fixture assertions after checker or fixture edits (see [tooling and lint fixtures](../test/test-suite.md#tooling-and-lint-fixtures)):
 
-Objective-C++ `.mm` fixtures enable blocks in the diagnostic invocation and use their native Clang compile context.
-Declaration-only fixtures require no Foundation link.
+```bash
+bazel test //test/lint:lint_test --nocache_test_results
+```
 
-C++ toolchain preflight derives its expected `aobus-*` check set from the same
-working-tree fixture discovery as the lint suite, including untracked additions.
-It needs that fixture tree even for a selected production file. Non-blank
-supported files establish inventory membership; they do not prove positive
-coverage. Header-only and marker-free clean inputs are valid fixtures. Native
-`.mm` fixtures participate regardless of host; stock-check groups do not.
-An empty custom inventory or any 1:1 mismatch between registered `aobus-*` checks and `<check-alias>/` directories with non-blank supported files fails preflight closed; diagnostics distinguish fixture checks absent from the selected toolchain from registered checks without fixtures.
-Check working-tree additions and removals before assuming a rebuild is needed.
-
-Use `bazel test //test/lint:lint_test --nocache_test_results` for fresh
-integration-result assertions. The Clang fixture producer may be action-cached;
-see the [test-suite reference](../test/test-suite.md#tooling-and-lint-fixtures).
-For focused diagnosis against an owned product or test translation unit's real compile action (`test/lint/fixture/` files have no `cc_*` compile owner), use:
+To inspect diagnostics on a compile-owned product or test translation unit (`test/lint/fixture/` has no `cc_*` owner), run:
 
 ```bash
 ./ao check lint --tidy-check <alias> <owned-source>
 ```
 
-## Redundant namespace qualification
+## Policy-specific checker boundaries
 
-[`aobus-readability-redundant-namespace-qualification`](../../../tool/lint/check/RedundantNamespaceQualificationCheck.cpp)
-must report an ancestor namespace prefix only when shortening preserves binding.
-Removing `q::` from `q::Outer::Inner` changes lookup of `Outer`, not `Inner`.
-Keep the names that aliases and using-declarations expose; a same-named value
-does not hide a type or namespace before a surviving `::`.
+### Source-root scoping (`AobusSourceRoots`)
 
-- **Written scope.** Semantic parents can miss lambda captures (including
-  init-captures), requires-expression parameter lists, and template or signature
-  owners. Recover the written owners of concept and requires-clause heads and
-  renamed out-of-line template definitions. Diagnose spelled source; reused
-  default arguments or initializers and implicit instantiations do not add
-  lookup scopes.
-- **Declaration order.** A template parameter is not visible in its own
-  default; an ordinary parameter is visible after its complete declarator,
-  including in its default. Use the parameter list at the written declaration,
-  not a different redeclaration or an already-ended nested function type.
-  Requires-expression parameters can hide ordinary names in later parameter
-  types and requirements, not in earlier parameter types. Block-scope unscoped
-  enumerators enter the active enclosing scope only after their complete
-  definitions. A scoped enum definition does not inject its enumerators into
-  that scope; a `using enum` declaration can introduce them.
-- **Class lookup.** An inline friend uses its lexical class. A later member can
-  make lookup at the written position disagree with lookup in the completed
-  class. That can make shortening ill-formed without a required diagnostic, so
-  compiler acceptance is not proof of safety
-  ([class.member.lookup](https://eel.is/c++draft/class.member.lookup#6)).
-- **Unproved lookup.** Keep qualifiers when inherited, using-directive,
-  inline-namespace, or dependent lookup is uncertain. Check directives in the
-  namespace being removed, including earlier namespace blocks: unqualified
-  lookup can add an overload even when qualified lookup finds a direct match.
-  Removing the entire qualifier from a direct call can also enable
-  argument-dependent lookup even when ordinary lookup finds the same declaration.
-  The bounded proof admits only fundamental-typed arguments as written, before
-  implicit conversions, and ignores default arguments. Explicit template
-  arguments, dependent or instantiated source contexts, and unfamiliar
-  function-use forms are outside that proof. A surviving qualifier, a
-  parenthesized callee, or taking the function's address does not enable ADL
-  through this removal.
+`aobus-readability-forbid-raw-fatal`, `aobus-readability-forbid-raw-throw`, and `aobus-portability-explicit-path-conversion` classify source paths against the `AobusSourceRoots` JSON array supplied by the portal and fixture runner (excluding system headers).
+Only root-relative `test/` paths (excluding `test/lint/fixture/`) receive ordinary-test exemptions; nested production directories such as `app/x/test/`, unowned external paths, build-tree paths, or invocations without root metadata remain under strict production policy.
+Windows drive/UNC roots match case-insensitively; POSIX paths match exact case, including on macOS.
 
-The [qualification fixtures](../../../test/lint/fixture/aobus-readability-redundant-namespace-qualification)
-pair shadowed negatives with unshadowed positives, including declaration-order
-and used/unused-default controls. Assert the selected type or callable in the
-original fixture; the runner checks diagnostic markers, not a rewritten program.
+### Header function definitions
 
-When profiling this lookup walk, vary the number of distinct locals, references
-per local, and lambda nesting separately.
+`aobus-readability-header-function-definition` enforces the direct-AST header body contract in [coding style](../coding-style.md#formatting-and-source-layout) on the selected project header main (ignoring system/generated headers, implicit compiler members, and lambdas) without offering automatic fixes.
+Keep the repository at zero findings; suppress with an adjacent comment naming the benchmark and measured regression only when an optimized `release` run ([build guide](../build.md)) demonstrates a material regression that IPO does not recover.
 
-## Prefix comparisons
+### Fatal, exception, cancellation, and path checks
 
-`aobus-modernize-use-starts-with` gives explicit positive or negated prefix advice
-for standard string and string-view `find` comparisons. The starting position
-may be a constant expression evaluating to zero; the value compared against the
-`find` result must be an integer zero literal such as `0` or `0U`.
-Length-limited searches need a proven whole needle before the check can recommend
-`starts_with`; unproved or truncated needles receive no Aobus prefix advice.
-The check emits no replacements.
+Complementing the fast lexical scans in `script/ao/portal/guardrails.py`, these AST checks enforce semantic contracts ([failure and reporting](../../system/failure-and-reporting.md)) and must never be suppressed with `NOLINT`:
 
-LLVM's `modernize-use-starts-ends-with` also provides prefix, suffix, `rfind`, and
-`compare` diagnostics. Both checks are enabled by default, so overlapping `find`
-comparisons receive separate diagnostics. The stock fixture assertions validate
-diagnostic presence and text, not the correctness of upstream fix-its; the portal
-does not apply replacements.
+- **`aobus-readability-forbid-raw-fatal`:** rejects production calls or references to `abort`, `terminate`, `quick_exit`, `_Exit`, `ao::detail::abortFatal`, and `ao::detail::abortRealtime` outside public `AO_*` contract macro expansions and the single `AO_RAW_FATAL_BACKEND()` helper.
+- **`aobus-readability-forbid-raw-throw`:** restricts non-rethrowing production `throw` statements to inventoried helpers starting with `AO_EXCEPTION_CARRIER(reason)`, and requires every continuation path of `catch (...)`, `catch (std::exception const&)`, or `catch (std::bad_alloc const&)` to rethrow, enter `AO_FATAL`, capture `std::current_exception()`, or begin with an inventoried `AO_AUDITED_CATCH(reason)` marker.
+- **`aobus-async-cancellation-guard`:** requires broad coroutine `catch` handlers to begin with `ao::async::rethrowIfOperationCancelled(...)`, an exhaustive non-empty `if (ao::async::isOperationCancelled(err)) { ... } else { ... }`, or `std::current_exception()` assignment into an outer `std::exception_ptr` (`bugprone-throwing-static-initialization` and `bugprone-exception-escape` stay disabled across all modes due to MSVC STL and allocator noise).
+- **`aobus-portability-explicit-path-conversion`:** rejects production `path::string()`, `path::generic_string()`, and narrow-text `std::filesystem::path` construction (permitting encoding-invariant ASCII string literals); callers must use `pathToUtf8()`, `pathToGenericUtf8()`, `pathFromUtf8()`, `pathFromNative()`, or `path::native()`.
 
-## Semantic function and value naming
-
-The [naming-check reference](naming-checks.md) owns the checker inventory, framework identity proof, dependent-template shapes, and bounded automatic inference for bool, Task, Result, pointer, optional, chrono, and record naming.
-Link the complete proof model instead of maintaining another inventory; local comments should explain the particular positive or negative boundary a fixture demonstrates.
-
-## Header function definitions
-
-`aobus-readability-header-function-definition` keeps concrete implementation out of headers so ordinary builds, tests, and lint runs do not repeatedly parse and instantiate it.
-The [C++ coding style](../coding-style.md#formatting-and-source-layout) owns the exact contract.
-The checker uses direct AST statements: it does not infer getters or setters, count source lines or tokens, or treat explicit `inline` as permission.
-
-The checker diagnoses definitions in the selected project header while ignoring system and generated headers, implicit compiler declarations, and lambda call operators.
-Included headers are not diagnosed as though they were the selected main file.
-Moving a definition requires choosing an owning implementation target, so the check is diagnostic-only and offers no automatic fix.
-
-Keep the repository at zero findings rather than adding a baseline allowlist.
-A function receives no exception merely because it looks small or performance-sensitive.
-Move it to the owning implementation and validate optimized behavior with the `release` workflow in [optimized builds](../optimized-builds.md).
-Suppress this checker only after a stable benchmark demonstrates a material regression that IPO does not recover.
-The adjacent English comment must name the benchmark and summarize the measured result; file-level suppression and project allowlists are not acceptable.
-
-## Production-policy source scope
-
-The raw-fatal, raw-throw and explicit-path-conversion checks classify source locations relative to the portal's validated source-root spellings.
-The `AobusSourceRoots` check option carries a JSON array of those paths, including owned compiler views; it is not a root guessed from the working directory or baked into the plugin.
-The tidy portal supplies the same validated roots used by its diagnostic filters.
-Active owned compiler-view inputs are mapped through the workspace authority to checkout paths before classification and deduplication; unowned outside paths remain strict.
-The direct native fixture host supplies its checkout root through the shared configuration serializer.
-Each checker parses and normalizes this immutable scope at construction, not for each AST match.
-A single-entry FileID cache memoizes only path classification within that check's translation unit and SourceManager epoch.
-Location validity, spelling resolution, and system-header status are still checked on every match; system status can change within one file.
-The cache owns no borrowed filenames, dynamic file map, cross-check state, or cross-TU state.
-A scope is confined to its check's AST traversal thread; its const observer does not promise concurrent access.
-`--dump-config` retains its effective check-local option, including the empty default.
-A dump is an effective-value snapshot: check-local values take precedence over a subsequently added global option, as in ordinary Clang-Tidy option lookup.
-The normal serializer and tidy/analyzer diagnostic filters reject an explicitly empty root set.
-Direct-checker malformed JSON, non-array values and unusable entries report a configuration warning while retaining conservative handling; absent metadata and the empty default are valid.
-Valid entries in a mixed array still participate in matching.
-
-Only a root-relative `test/` path receives the ordinary-test exemption; `test/lint/fixture/` remains covered.
-The portal's relaxed-test and lint-fixture selection uses the same root-relative boundary, so nested production components such as `app/x/test/` neither relax nor suppress checks.
-A checkout ancestor named `test` or `test/lint/fixture` does not affect that decision.
-Unmatched paths or unavailable root metadata remain subject to production policy, rather than acquiring a test exemption.
-System headers remain excluded.
-A direct checker invocation without this option therefore does not infer ordinary-test exemptions.
-Windows drive and UNC spellings compare case-insensitively.
-POSIX spellings remain exact, including on case-insensitive macOS volumes: differently cased root or `test/` spellings conservatively retain policy and can report ordinary test code.
-Filesystem acceptance alone does not establish a validated alias; blanket case folding would be unsafe on case-sensitive volumes.
-Generated files outside the validated source roots likewise receive no implicit test exemption from a build-directory component named `test`.
-
-The lint suite's source-policy smoke cases run real diagnostics against temporary checkout layouts, including ordinary tests and production sources under misleading ancestors, malformed or missing root metadata, and configuration dump round trips.
-The multi-check smoke explicitly requires every selected alias, with partial-loss controls for each one; ordinary single-check fixtures retain their selected-check contract.
-Cache controls cover user/system/user locations in one file, an exempt header followed by production code, both translation-unit orders in one host process, and macro-definition spelling in both directions across the test/production boundary.
-The system-region control enables system diagnostics so the checker itself must reject that region; only header-switch controls broaden the header filter.
-Other cases, including metadata dump round trips, retain normal host diagnostic flags.
-Header includes use relative tokens rather than JSON-escaped absolute paths, including under a non-ASCII parent; line-marker filenames remain encoded string literals, with line numbers derived from the assembled source.
-Windows profiles exercise native and forward separators in both inputs and source literals; case variants change only ASCII letters, preserving non-ASCII filename identity.
-The stage freezes each case's ordered input paths, source snapshots, command, and diagnostic flags before using the requested bounded worker pool.
-The parallel regression observes every translation unit and context header per invocation, as well as the complete prepared batch.
-Each dump and semantic replay remains ordered within its case; aggregate logs remain in inventory order, and phase metadata records worker width separately from host-invocation count.
-These controls supplement the rule fixtures, whose maintained paths all lie inside the intentional lint-fixture exception.
-
-## Fatal-contract source guardrails
-
-The shared completion-audit backend lexically scans production C++ under `app/`, `include/`, `lib/`, and `tool/`.
-It rejects the C `assert` macro and raw gsl-lite contract spellings (`gsl_Expects`, `gsl_Ensures`, and `gsl_Assert`).
-The completion `./ao check` gate builds this target explicitly; ordinary incremental application builds do not rerun repository-wide source scans.
-Production code uses AO macros so category, source location, diagnostic context, and abort behavior remain project-owned.
-`static_assert`, third-party source, and test-source assertions remain outside this lexical rule.
-
-New guardrail policy is owned by the shared Python inventory and rules in [`guardrails.py`](../../../script/ao/portal/guardrails.py), which the completion gate runs directly.
-Conditional frontend targets are discovered only when their owner is enabled.
-The lexical check has no per-file production allowlist; isolate foreign code behind its owning adapter or outside production roots rather than suppressing the rule.
-
-The same guardrail rejects:
-
-- the removed general exception surface: `ao/Exception.h`, `ExceptionFormat`, and `throwException`;
-- raw fatal call spellings for `std::terminate`, `std::abort`, `std::quick_exit`, `std::_Exit`, their explicitly global forms, and `_Exit`;
-- `AO_EXPECTS(false, ...)`, `AO_ENSURES(false, ...)`, and `AO_INVARIANT(false, ...)`; and
-- production `std::unreachable()`.
-
-An unconditional terminal branch uses the explicit `AO_FATAL` category.
-Tests remain outside the production scan because death probes and exhaustive-switch fixtures deliberately exercise these spellings.
-Only the Core fatal implementation may invoke the final abort primitive.
-Normal CLI parser exits remain `std::exit` and are not fatal-contract calls.
-
-### Raw-fatal AST authority
-
-`aobus-readability-forbid-raw-fatal` is the semantic authority.
-It resolves standard and global `abort`, `terminate`, `quick_exit`, and `_Exit` declarations, including imported unqualified calls and address-taking, while ignoring unrelated project members with the same leaf name.
-It also rejects direct production references to `ao::detail::abortFatal` and `ao::detail::abortRealtime`; public Contract macro expansions are the only exception.
-
-The one process-termination backend helper must begin with the exact `AO_RAW_FATAL_BACKEND()` macro expansion.
-A direct call to the marker helper, a nested marker, or a later marker does not qualify.
-Ordinary tests are outside production policy; the integration fixture remains covered.
-Do not suppress this check with `NOLINT`.
-The lexical guard remains an early failure for common spellings, not the authority for symbol resolution or backend exceptions.
-
-### Raw-throw and catch authority
-
-`aobus-readability-forbid-raw-throw` enforces the [exception-carrier reference](../../system/failure/exception-carriers.md) without copying its whitelist.
-In production, a non-rethrowing `throw` is valid only when its enclosing helper begins with `AO_EXCEPTION_CARRIER(reason)` and that helper is inventoried by the reference.
-The checker recognizes the exact first-statement macro pattern rather than function or file names; a direct call to the implementation helper, a nested marker, or a later marker does not qualify.
-
-A `catch (...)`, `catch (std::exception const&)`, or `catch (std::bad_alloc const&)` must rethrow, enter AO fatal handling, or explicitly retain the current exception for a later owning boundary with `std::current_exception()`.
-Termination or transfer in a nested catch, lambda, or only one conditional branch does not discharge the outer catch.
-Every continuation path must transfer, terminate, or retain the current exception itself.
-An adapter that can name a narrower foreign exception catches that exact type.
-Ordinary tests may inject arbitrary exceptions; the check's integration fixture remains covered.
-
-An exceptional boundary allowed to continue begins its catch body with `AO_AUDITED_CATCH(reason)`.
-The reason identifies exception classification, best-effort diagnostics during already-safe cleanup, fatal-sink rejection, platform fallback, or preservation of an active primary exception.
-Only the exact first-statement macro pattern qualifies; there is no function-name or file allowlist, and a nested or later marker is insufficient.
-Every production use is inventoried in the exception-carrier reference.
-Do not suppress this check with `NOLINT`.
-
-## Cancellation handling in coroutine catches
-
-`aobus-async-cancellation-guard` prevents a broad coroutine handler from converting cancellation into failure.
-Such a handler must begin with one of these forms:
-
-1. Call `ao::async::rethrowIfOperationCancelled(error)` before handling the remaining exception.
-2. At a boundary that owns mandatory terminal bookkeeping, use an exhaustive `if (ao::async::isOperationCancelled(error)) { ... } else { ... }` as the first statement. Both branches must be non-empty, and the predicate must inspect that handler's catch variable.
-3. Assign `std::current_exception()` to `std::exception_ptr` state declared outside the handler when cleanup must finish before propagation. Use separate state for separate cleanup stages when failure priority matters. The owner must later call `ao::async::rethrowException()` or pass the retained exception to a fatal terminal boundary.
-
-The check proves only that the handler immediately transfers ownership of the active exception.
-It does not perform cross-statement dataflow to prove the later rethrow or fatal disposition; that remains an invariant of the owning workflow and review.
-The second form permits terminal event publication, in-flight retirement, or owner reset before propagation; it does not permit cancellation to be swallowed or normal work to continue.
-
-A `catch (...)` has no typed variable to classify, so it begins with either `ao::async::rethrowIfOperationCancelled()` or the deferred-exception form.
-A sibling catch cannot receive an exception rethrown by another handler; classify or defer locally when cleanup cannot be skipped.
-
-`bugprone-throwing-static-initialization` and `bugprone-exception-escape` are disabled in every source mode.
-On MSVC they are dominated by standard-library implementation details such as `std::map` sentinel allocation, while explicit `noexcept` paths report every potentially allocating error or buffer operation.
-These diagnostics are not actionable enough to justify local suppressions or data-structure churn.
-Review and tests remain responsible for intentional fail-fast boundaries.
-
-## Filesystem path text boundaries
-
-`aobus-portability-explicit-path-conversion` rejects ambient narrow conversion in both directions: narrow-returning `path::string()` or `path::generic_string()`, and construction of a path from narrow text. The construction check deliberately permits an ASCII-only string literal, whose byte interpretation is invariant across the supported native encodings; non-ASCII literals and other narrow sources require an explicit boundary.
-Text and durable interchange use `pathToUtf8()`, `pathToGenericUtf8()`, or `pathFromUtf8()`.
-POSIX APIs supplying native filename bytes enter through `pathFromNative()`, and calls back to a native filesystem API use `path::native()`.
-A narrow-only process API receives explicit UTF-8 under the Windows executable-manifest contract.
-Use these facades rather than site-local `NOLINT` approvals.
-
-Ordinary tests remain outside this policy.
-Shared, POSIX, and Windows production translation units are covered by their host-specific tidy runs.
+Type-aware bool, `Task`, `Result`, pointer, optional, chrono, and record checks are documented in [naming checks](naming-checks.md); individual AST lookup edge cases (such as `RedundantNamespaceQualificationCheck` scope/ADL proof and `UseStartsWithCheck` whole-needle proof) live beside their implementations in `tool/lint/check/`.
 
 ## Native replay and header diagnostics
 
-Clang-tidy requires an exact native compilation command; the lint report actions
-capture real Bazel `CppCompile`/`ObjcCompile` contexts
-([lint reports](../bazel.md#lint-reports) owns the action, cache and gate
-contracts).
-For a selected header, the report aspect pairs it with an unambiguous
-same-component source with the same stem, allowing the `Windows`, `Linux`,
-`Macos`, and `Posix` suffixes. Without a pair, replay requires a configured
-translation unit whose report shows that it included the header. In either
-case, the header becomes the physical main file.
+Bazel lint-report actions replay configured `CppCompile` and `ObjcCompile` commands ([Bazel guide](../bazel.md)):
 
-Derived header-main replay keeps the original command's semantic flags.
-Unix retains its forced includes. The [lint SDK repository](../../../bazel/lint/sdk.bzl)
-generates the Linux compatibility shim for the checker plugin build; it is not
-an authored header selected for replay.
-Windows replay must drop a relative `/FI` include only if its first existing
-match is the selected physical header. To check for a self-include, the action
-looks in its working directory, then the header's directory, then the native
-`/I` directories in order. Keep absolute or drive-qualified values, missing or
-unresolved values, and includes that first match a different file.
-Unix replay appends `-Wno-error`: a compiler warning that only the header main raises must stay a disabled compiler diagnostic, not become a fatal error under the native `-Werror`.
-Windows replay excludes MSVC `/WX` warning promotion alongside the audited code-generation flags. Header mains use explicit `-x` language selection.
-For WinUI it suppresses only the nonportable-include-path compiler diagnostic because generated C++/WinRT headers preserve schema casing while Windows resolves paths case-insensitively.
-Intentional header-only WinUI support has audited implementation companions.
+- **Header mains and include fragments:** a selected header pairs with an unambiguous same-component `.cpp`/`.mm` stem (allowing `Windows`, `Linux`, `Macos`, and `Posix` suffixes) or replays through a configured consumer TU with the header promoted to physical main file (`-x` language explicit, `-Wno-error` appended on Unix, relative self-`/FI` removed on Windows, and WinUI nonportable-include-path warnings suppressed for generated C++/WinRT headers). Include fragments stay inside their consumer TU, filtered to the normalized fragment path while preserving consumer compiler errors.
+- **Windows static host:** Windows builds `tool/lint/AobusClangTidy.exe` statically against the governed LLVM SDK (`ao.bat setup deps`; see [Windows LLVM SDK](../windows.md#llvm-sdk-and-native-lint-tools)) because official `clang-tidy.exe` binaries do not export plugin symbols. Replay strips only exact `/Zc:preprocessor`, `/c`, `/ZW:nostdlib`, `/WX`, `/GL`, `/GL-`, and `/experimental:deterministic` flags and defines `_USE_STD_VECTOR_ALGORITHMS=0` solely during analysis for [microsoft/STL#6294](https://github.com/microsoft/STL/issues/6294).
 
-By default a header-main lint report uses a header filter for that header and
-its declared virtual include spellings. WinUI lint also uses a path line
-filter with native and forward-slash spellings. LLVM filters diagnostic groups:
-a warning in another file can remain visible when an associated note matches.
-
-Include fragments stay inside their consumer. The action passes a basename line
-filter to LLVM so mixed separator spellings do not miss the fragment. It then
-keeps warning blocks with the selected normalized primary path, after checking
-the whole attempt. Consumer errors and unlocated diagnostics are not discarded.
-Replay does not generate a VFS overlay. The [lint report contract](../bazel.md#lint-reports)
-owns unsupported compile contexts and coverage. Keep selected-file positive
-controls alongside excluded-file controls: a successful process with no
-warnings cannot distinguish clean input from a mismatched filter.
-
-A discovered, uncovered header that is platform-incompatible can be deferred in
-a batch scan. A compatible header without a pair or observed consumer fails
-closed; check its declared owner and selected native prerequisites before
-retrying the report action.
-An explicitly selected uncovered file fails.
-These rules cover main-file-only checks and prevent clang-tidy from falling back to a nearby unrelated command.
-
-### Windows lint host
-
-Windows uses the pinned official LLVM development archive provisioned by
-`ao.bat setup deps`; state and the shared verified SDK cache default below
-`%LOCALAPPDATA%\Aobus` ([Windows development](../windows.md) owns paths and
-overrides). The checker build statically links `tool/lint/AobusClangTidy.exe`
-with the Aobus checks from that SDK.
-The official Windows `clang-tidy.exe` does not export the symbols needed by an out-of-tree DLL.
-Never substitute a Visual Studio or `PATH` executable, which would omit every `aobus-*` check.
-WinUI and generated C++/WinRT headers enter through their real configured
-compile contexts; generated trees retain their producers rather than being
-reconstructed from path strings.
-
-Apart from replacing the input and omitting a proved self-include for header
-mains, the replay action removes only exact `/Zc:preprocessor`, `/c`,
-`/ZW:nostdlib`, `/WX`, `/GL`, `/GL-`, and `/experimental:deterministic`
-driver tokens. `/Zc:preprocessor` remains required in product builds; `/c`
-and `/ZW:nostdlib` describe MSVC behavior the clang-tidy driver already
-establishes. `/WX` would promote Clang warnings to errors. Both IPO spellings
-and deterministic output affect code generation rather than analysis.
-Other related spellings, such as `/Zc:preprocessor-`, are retained.
-
-The Windows analysis command defines `_USE_STD_VECTOR_ALGORITHMS=0` only for clang-tidy as a workaround for [microsoft/STL#6294](https://github.com/microsoft/STL/issues/6294), in which Visual Studio 18 sends three-byte element types to a vectorized helper that accepts only one-, two-, four-, or eight-byte types.
-This is an MSVC STL issue, not an LLVM 22 incompatibility, and does not affect product builds.
-Remove the workaround when the corresponding STL fix enters the required Build Tools baseline.
-
-`AOBUS_LLVM_SDK_CACHE_ROOT` relocates the managed shared cache.
-
-## Validation
-
-Run `bazel test //test/lint:lint_test --nocache_test_results` after checker
-or fixture changes.
-Use a focused `./ao check lint --tidy-check <alias> <owned-source>` scope only to inspect owned translation units during diagnosis, not on `test/lint/fixture/` files or as a replacement for the integration gate.
-Changes to portal orchestration also follow the tooling and native-host matrix in [validation and review](../test/validation-and-review.md).
-A platform-specific checker boundary requires its native fixture pass; an unmatched AST on another host is not coverage.
+Changes to portal lint orchestration also follow [validation and review](../test/validation-and-review.md), and platform-specific AST branches require native fixture execution on their target host.

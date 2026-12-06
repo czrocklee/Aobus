@@ -1,72 +1,39 @@
----
-id: decision.0003.terminate-on-library-publication-fault
-status: accepted
----
-
 # Decision 0003: terminate on live library publication fault
+
+Aobus treats post-commit in-process replica or publication failure on a live runtime as a fatal infrastructure fault rather than exposing a degraded `Faulted` library state.
 
 ## Context
 
-The July 2026 error-handling remediation found that a native library commit and its mandatory in-process publication cannot share one rollback boundary.
-Early designs exposed terminal `Faulted` plus reopen, then expanded into mutation receipts, publication tickets, acknowledgement waiters, partial-commit summaries, health axes, and frontend recovery branches.
-Those protocols made rare infrastructure failures recoverable in theory, but required every writer, task, and frontend to understand a database revision that was durable while the live replica might be stale.
+A native LMDB commit and mandatory in-memory replica publication cannot share one atomic rollback boundary.
+Early recovery designs added a public `Faulted` library state, reopen commands, composite commit-and-publication receipts, acknowledgement waiters, and frontend recovery branches so the process could survive a failed post-commit publication, forcing every writer, background task, projection, and frontend to reason about durable database revisions that the live runtime graph had not observed.
 
-Aobus is a single-user desktop music application whose runtime state is rebuilt from the database at process start.
-The product does require an ordinary task return to mean that committed state has reached the mandatory runtime replica; it does not require in-process recovery from executor or publication-invariant failure.
+Aobus is a single-user desktop player that rebuilds its in-memory replica from the validated database on startup.
+Callers require an ordinary mutation completion to guarantee that committed state has reached the mandatory runtime replica; they gain no practical capability from continuing inside a stale process graph.
 
 ## Decision
 
-Pre-commit validation, storage, conflict, and cancellation failures retain their existing typed channels.
-After native commit, the coordinator admits and completes mandatory publication before the operation can release maintenance or return success.
-An invariant, admission, or delivery failure from that commit through publication completion while the runtime is live is an infrastructure fault: Aobus makes a best-effort diagnostic and terminates the process.
+Pre-commit validation, storage, conflict, and cancellation failures return through typed error channels.
+Once the native LMDB transaction commits on a live runtime, mandatory replica update and observer publication must complete before the mutation settles; any invariant, admission, or delivery failure across that window records best-effort diagnostics and terminates the process.
 
-There is no public `Faulted` authoring state, reopen command, publication receipt, committed-but-unpublished task result, or recovery state machine.
-The next process open validates the durable database and reconstructs the runtime replica.
-
-Coordinated Closing is the sole exception.
-It seals writer and task admission before callback admission closes, retires publication or maintenance-finalization callbacks that have not begun, and wakes blocked workers before joining them.
-Retired work produces no task outcome; an already-running publication remains `noexcept` and completes.
+Coordinated runtime `Closing` is the sole exception.
+Shutdown seals writer and task admission before closing callback admission, retiring unstarted publication or finalization callbacks without task completion while letting any already-running `noexcept` publication finish.
 
 ## Alternatives considered
 
-### Expose terminal Faulted and reopen only the library
-
-Rejected because every bound source, view, selection, playback owner, and frontend would need a degraded-session contract while the process retained a stale runtime graph.
-For the current product, restarting the process is operationally equivalent for the user and has a much smaller correctness surface.
-
-### Return a typed commit/publication receipt
-
-Rejected because it makes all callers aggregate durability, publication health, cancellation, and partial-batch outcomes even though no current workflow can safely continue against an unpublished revision.
-
-### Treat publication as optional or catch callback exceptions
-
-Rejected because the single replica is mandatory runtime state, not presentation.
-Replica and notification callbacks are already `noexcept`; catching optional presentation work belongs at those optional boundaries and does not make revision admission or mandatory delivery recoverable.
-
-### Block on a publication acknowledgement object
-
-Rejected because the production callback executor already supplies the required order.
-An owner-thread publication runs inline; a foreign producer admits publication before the same operation admits its final callback continuation into one FIFO.
+- **Expose a terminal `Faulted` state and reopen only the library:** requires every bound source, view, selection model, playback owner, and frontend to support a degraded stale-graph session that is operationally equivalent to restarting the app.
+- **Return composite commit/publication receipts:** pushes unrecoverable split-brain states between durable storage and live memory onto every caller.
+- **Treat publication as optional or swallow callback failures:** the in-memory library replica is mandatory runtime truth rather than optional UI polish.
+- **Block writers on separate acknowledgement objects:** adds synchronization primitives for ordering that sequenced write settlement and FIFO callback execution already guarantee.
 
 ## Consequences
 
-- An ordinary maintenance-task return remains a materialization barrier without a public protocol type.
-- Recoverable pre-commit errors remain distinct from post-commit infrastructure faults.
-- A live publication fault ends the whole process, which has wider session impact than reopening only the library and may interrupt unrelated presentation or playback state.
-- Durable library state survives and is reconstructed on the next validated open; optional in-memory state since its last checkpoint may not.
-- Diagnostics at this terminal boundary are best effort and do not promise allocation-free evidence.
-- Shutdown needs explicit close-before-runtime-stop ordering and weak callback lifetime gates.
-- Fatal admission and allocation failures do not require dedicated fault-injection or death-test infrastructure.
+- Normal mutation completion serves as a replica-materialization barrier without extra public receipt or health types.
+- Post-commit infrastructure faults terminate the entire process, interrupting active playback and losing unsaved transient UI state while preserving durable LMDB commits for the next startup.
+- Shutdown must strictly seal library writes and wait for active settlement before stopping callback and worker executors.
 
-## Current authorities
+## Related documents
 
-- [Library architecture](../system/library/structure.md)
-- [Runtime execution architecture](../system/execution/README.md)
-- [Library change publication](../system/library/change-publication.md)
-- [Library mutations](../system/library/mutation.md)
-- [Library task execution](../system/library/task-execution.md)
-- [Library YAML transfer](../system/library/yaml-transfer.md)
-
-## Supersession
-
-Not superseded.
+- [Library structure](../system/library/structure.md)
+- [Library mutation and publication](../system/library/mutation-and-publication.md)
+- [Execution](../system/execution.md)
+- [Failure and reporting](../system/failure-and-reporting.md)

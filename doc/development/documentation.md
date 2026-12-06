@@ -1,110 +1,84 @@
 # Writing and maintaining documentation
 
-Organize knowledge around a reader's task or question, not a required document type.
-The [documentation home](../README.md) is the reading entrance; this page is only for authors and reviewers.
+Documentation serves reader tasks and non-local contracts, not a prose mirror of the codebase.
+The [documentation home](../README.md) is the reading entrance; this page governs authoring, review, and removal.
+
+## Admission and removal
+
+Admit a page or section into `doc/` only when it satisfies all three conditions:
+
+1. **Reader trigger:** a real reader — a user completing a task, a consumer of a command, language, format, or protocol, an engineer changing a cross-object or cross-thread boundary, or a contributor running a repository workflow — needs the answer before acting and cannot get it faster from `--help`, a single header, or `grep`.
+2. **Irreducible to local code:** the fact is not self-evident from one declaration, function, widget, schema struct, or script. `doc/` owns external and persisted surfaces, cross-boundary ownership/concurrency/lifetime invariants, contributor workflows, and high-reversal-cost decisions.
+3. **Single owner:** each detailed rule has one authoritative home across code and `doc/`. Other pages may route to it in one sentence; never maintain a second condition list, compatibility table, or exception inventory.
+
+Keep the following out of `doc/`:
+
+- **Single-class, widget, or script walkthroughs:** constructor overloads, member defaults, clamp bounds, timer intervals, cell or pixel budgets, internal `script/ao/` modules, Starlark helper plumbing, and individual lint AST branches. Keep local API preconditions on the owning header declaration.
+- **Bugfix scar tissue:** branch-level prose added for individual edge cases. Place a brief comment beside the non-obvious branch and lock the behavior in a unit test.
+- **Standing code and test ledgers:** `Implementation map` and `Test map` lists of `.cpp` and `*Test.cpp` files. `BUILD.bazel`, `grep`, and test names own symbol discovery; name at most an owning directory or entry header when orienting a subsystem.
+- **Duplicated mechanical inventories:** UI copy owned by [`root.txt`](../../app/i18n/catalog/root.txt) and [`MessageInventory.def`](../../app/include/ao/i18n/MessageInventory.def), in-process C++ struct/enum layouts, internal `ConfigStore` writer classes, and mirrors of `BUILD.bazel` or [`guardrails.py`](../../script/ao/portal/guardrails.py), unless an external consumer authors the surface or `./ao check docs` couples to it.
+- **Defensive negative disclaimers:** notes in `system/` or `reference/` about what an individual unit test does not prove, or repeating global layer rules in leaf pages. Keep single-test limits in the test file, harness or probe coverage boundaries in `development/`, and layer rules in the [system overview](../system/overview.md).
+- **Historical diffs and host-private setup:** transitional phrasing relative to older code (`now`, `still`, `no longer`) outside upgrade/compatibility rules or `decision/`, and personal hosts, accounts, VM paths, or sync scripts (which belong in home skills, PRs, or ignored `doc/plan/`).
+
+Documentation is not an append-only ratchet. Remove pages and sections that fail the admission rule, preserving any genuine external or cross-boundary guarantee in its single owning page.
 
 ## File boundaries
 
-- `user/` explains product tasks; `development/` explains contribution and maintenance tasks.
-- `system/` groups current structure and behavioral contracts by topic. A page may explain ownership, behavior, and relevant values together.
-- `reference/` provides independently useful lookup material: languages, commands, protocols, formats, compatibility rules, and semantic tables.
-- `decision/` preserves consequential choices and their historical reasons, not current behavior.
+Each pillar answers one reader question without duplicating another pillar:
 
-Keep project docs machine-independent: platform requirements, portal defaults
-and public interfaces belong here. Put actual hosts, accounts, paths, source
-transfers and login/power recipes in home skills or operator guidance.
-Use generic examples; do not link personal home-directory files.
-When a frontend's support status changes, align the root README and development guide, user tasks, frontend specifications, and persistence references in the same change. In the user guides, give steps only for supported, implemented surfaces.
+- `user/` explains supported end-user workflows in interface and command-line terms. Never expose C++ types, executor mechanics, unreleased development slices, or full syntax inventories.
+- `reference/` defines exact external, user-authored, or persisted surfaces: CLI and TUI commands, query and format grammars, stored schemas and compatibility rules, OS/IPC protocols, and supported media/channel conventions. Exclude in-process-only C++ DTOs and internal writer registries.
+- `system/` defines the [code-layer model](../system/overview.md) and cross-object contracts: state authority, boundary protocols, thread/executor affinity, reentrancy, failure recovery, and ordered teardown. Give each contract domain one cohesive page; never split one mechanism into separate architecture, specification, and values files.
+- `development/` covers build, platform setup, testing, linting, localization, schema/format maintenance, dependency governance, and coding/naming standards. Do not restate `system/` contracts as prose review checklists or narrate internal tooling implementation.
+- `decision/` records why high-reversal-cost choices were made, which alternatives were rejected, and what costs were accepted. Decisions never own current behavior.
 
-Extend an existing page when it answers the same reader question.
-Split only for independent lookup, readers, or evolution of a substantial contract; neither crossing code layers nor mixing explanation and specification requires separate files.
-A short contract can remain a short file. Related complex contracts need not become one manual.
-Use a topic's introduction to explain its model and route readers to the needed detail, not to register classifications, coverage matrices, or every symbol.
-The [system overview](../system/overview.md) defines the shared code-layer model; topic pages refine rather than redefine it.
+Keep project docs machine-independent with generic examples and no home-directory links. When a frontend's support status changes, align the root `README.md`, `development/`, `user/`, `system/frontend/`, and `reference/` in the same change.
+
+Extend an existing page when it answers the same reader question. Split only when a substantial contract has an independent lookup audience; delete material that fails admission rather than merging bloat into a neighboring page. Keep hub `README.md` pages concise (a brief model plus task routing) and collapse single-page `system/` subdirectories into their parent (`reference/` may retain single-page domain directories when disambiguating shared names such as `command.md` or `session-state.md`).
 
 ## Facts and evidence
 
-Give each detailed rule a clear source. Brief explanatory summaries may repeat it and link there; do not maintain two exhaustive copies.
-Headers own declarations and local API preconditions. Documentation retains cross-call and cross-object semantics, compatibility, and reasoning that declarations cannot convey.
-An internal C++ interface can still deserve a contract: PCM byte alignment, exception containment, transactions, cancellation, observer reentrancy, and teardown are not disposable API inventories.
-Use source assets or schemas for mechanical lists; generate a view only when a real reader needs one. Do not maintain a second hand-written copy of catalog messages, constructor parameters, or ordinary member defaults.
+Verify every claim, command, default, schema version, and example against live source, tests, and assets. In user guides, verify interface labels against [`root.txt`](../../app/i18n/catalog/root.txt) and the frontend code that places them. Distinguish source inspection from executed or native UI evidence during review.
 
-Check changed claims against the relevant code and tests. A disagreement may be an implementation bug: do not silently rewrite or weaken a normative contract to match code; report the conflict instead.
-If the contract should stand, keep it and describe what readers can observe beside it under a bold label such as **Known limitation:**. Give a verified workaround if one is known; otherwise say what readers cannot rely on. Keep probe details and reproduction evidence in the PR or an issue.
-Name the relevant implementation and tests where they help readers verify a contract; there is no mandatory exhaustive map for every page.
-When restructuring several owners, keep a temporary fact ledger outside the repository recording the source fact, destination, evidence, affected links, and reason for deletion or consolidation.
-This is migration evidence, not a permanent registry or a requirement for ordinary edits.
-Keep each negative constraint beside the guarantee it limits. A test that proves adapter behavior need not prove native routing or physical input. Drop review-only reports about what a change left untouched; put that evidence in the PR instead.
+When documentation and code disagree, determine whether the code has a bug before editing the contract. Never silently weaken a normative safety or compatibility rule to match broken behavior; report the conflict instead. If the contract stands above a known gap, describe the observable gap beside it under **Known limitation:** with any verified workaround, keeping reproduction logs in the PR or issue. Keep each negative constraint beside the guarantee it qualifies.
+
+During multi-file consolidations, maintain a temporary ledger outside the checkout recording each source contract, its destination or removal reason, and affected inbound links.
 
 ## Writing a page
 
-Use English and descriptive headings; choose their number and order to fit the subject.
-State the scope near the beginning and distinguish explanation from requirements with clear wording such as `must`, `never`, and `may` only for real contracts.
-There is no mandatory template or required section sequence.
-Useful questions, not a form to fill:
+Write in concise English with headings chosen to fit the subject. Never add boilerplate sections (`Code boundary`, `Implementation map`, `Test map`, or `Persistence` sections that merely state nothing is persisted).
 
-- For a task: what does the reader need, what do they do, and how do they recognize success? Lead with the common action or command and its visible result, then give constraints and diagnosis. Branch only the platform-specific steps. Use the words on the screen or command line; explain internal concepts by what the reader sees or can do, without losing the constraint.
-- For a mechanism: who owns state, what crosses a boundary, what can fail, and what happens during cancellation or destruction? Make the responsible object, thread, or boundary the subject. Replace strings of slash-joined nouns with a clause that says who does what.
-- For a format or language: what is accepted, what does it mean, and which compatibility or rejection rules apply? Prefer tables, grammar blocks, and lists. Give rows in the same table parallel structure; use prose to explain meaning, compatibility, or rejection.
-- For a decision: what evidence and consequences explain the choice at the time? State the cost accepted and the concrete reason each alternative was rejected.
+- **Active subject, concrete verb:** make the responsible object, thread, or caller the subject (`PlaybackService serializes observer-issued commands`), not abstract noun chains.
+- **Controlled normative verbs:** reserve `must`, `must not`, `never`, and `may` for real invariants whose violation breaks correctness, safety, or compatibility. State ordinary facts in plain indicative prose.
+- **Current state only:** describe what the system does, not how it changed from a previous design.
+- **Structure over prose walls:** present grammars, state transitions, precedence rules, thread affinities, and frontend differences as compact tables, fenced blocks (always with language labels), or ordered steps. Do not re-narrate table rows in surrounding paragraphs.
+- **Task-first user steps:** state the outcome, lead with the common action and visible result, branch only platform-specific steps, and keep recovery guidance focused on actions the user can actually take.
 
-Describe the current system, not the difference from a previous implementation or a previous version of the page. Keep compatibility rules, upgrade instructions, and domain states when readers still need them. Reasons for replacing an implementation belong in the commit or PR, or in a decision when reversal would be costly.
+Every non-entry page under `doc/` must be reachable from [`doc/README.md`](../README.md) and linked directly from its hub:
 
-For a probe or smoke test, give the command, prerequisites, and what a pass does and does not establish. Let test code own the fixture and sequence of assertions. In an implementation or test map, pair each file with the contract it owns. Document checker maintenance rules and pitfalls; leave individual AST branches to the source and fixtures.
+- `user/`, `reference/`, and `decision/`: `<pillar>/README.md`.
+- `system/`: `system/README.md` for top-level pages, or `system/<subsystem>/README.md` for subsystem pages.
+- `development/`: `development/README.md`, [`development/test.md`](test.md), or [`development/linting.md`](linting.md).
 
-Split paragraphs when readers need to find the topics independently. Use a table for comparable budgets, state transitions, or frontend differences. Keep exact examples valid, use language labels on fenced blocks, and prefer semantic line breaks.
-Link a topic from the tasks it serves. Each non-entry page in the five pillars also needs a direct link from its reader's entry page:
-
-- `user/`, `reference/`, and `decision/`: the pillar's `README.md`.
-- `system/`: `system/README.md` for a top-level page; the subsystem's `README.md` for pages within it.
-- `development/`: `development/README.md`, or the delegated testing or linting entrance (`development/test.md` or `development/linting.md`).
-
-If a page has a `## Related documents` section, end the page there with a list of links. A quoted heading or an example is not a page section. Keep a link and its brief annotation in the same paragraph of a list item. The paragraph may wrap, and entries may contain nested link lists. Put contract text beside the rule it qualifies, not after the list.
-Update inbound links and referenced anchors when moving or consolidating material, including repository instructions, skills, and tooling references.
-Do not leave a second current copy at the old location merely to preserve navigation.
+If a page ends with `## Related documents`, include only a link list (with optional brief inline annotations or nested link lists) through the end of the file. When moving, merging, or deleting a page, update all inbound links, anchors, and doc-path comments across `doc/`, root docs, `.agents/skills/`, headers/sources, and scripts; never leave redirect stubs behind.
 
 ## Proposals and decisions
 
-Ordinary changes need no design document. Use an issue, PR, local plan, or a tracked design note when a significant uncertainty benefits from written comparison.
-There is no required RFC workflow, numbering, dependency graph, prescribed proposal structure, or automatic ADR requirement.
-Make an unimplemented proposal visibly non-current and link the actual baseline; being tracked or reviewed does not make it implemented.
+Ordinary changes require neither a design proposal nor a decision record. Keep local work-in-progress notes in ignored `doc/plan/`; tracked documents must never link into `doc/plan/`. If a tracked proposal is ever introduced for an unimplemented change, mark it visibly non-current at the top, link the live baseline, and retire it into the owning current contracts once implemented.
 
-After implementation, update the affected current contracts and keep only independently useful rationale in a decision or the topic itself; avoid retaining a proposal as a second current description.
-For an abandoned proposal, preserve useful reasons and repair inbound links before removing it.
-Do not invent historical decisions from code alone. When a decision is superseded, make that explicit and link its replacement or current contract without rewriting what was decided at the time.
-Tracked documents must not link into the ignored local `doc/plan/` tree.
+Create a record under `decision/` only when reversing a choice would be expensive and future maintainers are likely to revisit the rejected alternatives. Keep each record focused on context, the decision, concrete reasons alternatives failed, and accepted consequences — link `system/` and `reference/` for current mechanics instead of copying them, and do not invent historical decisions or widen scope from later code alone. Records may be condensed to strip implementation diaries or duplicated current specs while preserving original decision scope, rejected alternatives, and unimplemented forward constraints; retire obsolete intermediate stepping stones cleanly or record explicit supersession when a later decision replaces part of an earlier mechanism.
 
-## Metadata
-
-Front matter is optional. Preserve an existing `id` when moving a document; when consolidating documents, retire redundant ids after updating their consumers rather than creating an alias registry.
-An id, when present, remains unique and uses lowercase words separated by dots or hyphens.
-No `type`, `domain`, `summary`, or `status: current` field is required.
-For historical or proposed material, make its status clear to readers in the body; optional `status` metadata does not replace that explanation.
-The checker validates flat scalar metadata and supplied ids and status values under `doc/`, not a type-specific lifecycle or directory taxonomy.
-All discovered Markdown locations exclude a closed leading front-matter block from links, anchors, and navigation; other locations retain their own metadata schemas.
+Front matter is optional and unneeded on ordinary pages. When present under `doc/`, keys must be flat scalars with unique lowercase `id` values (`a-z0-9` separated by `.` or `-`) and valid `status` tokens.
 
 ## Validation
 
-Run `./ao check docs` from the repository root for documentation semantics, then
-`./ao check format --docs` for read-only formatting verification of the global Markdown inventory.
-The semantics check needs the Markdown parser and accepts no paths or commit scope.
-The formatting check uses the ready Prettier/Node bundle and needs neither the
-parser nor a managed Python tooling environment. Neither check needs a native SDK.
-For formatter policy, see [authored-text formatting](linting.md#authored-text-formatting).
-Both commands discover Markdown under `doc/` (excluding `doc/plan/`), `.agents/skills/`, `tool/`, `app/`, and `asset/`, plus root `README.md`, `AGENTS.md`, and `CONTRIBUTING.md`; Markdown under other trees such as `lib/`, `test/`, `bazel/`, or `script/` is not checked.
-The semantics check validates optional metadata and ids, inline and reference-style links, Markdown anchors, and the ban on links to local plans. Under `doc/` it checks reachability from the documentation home and the direct entry-page links described above. In every discovered document it checks that a Related documents section contains a link list and no other rendered blocks through the end of the page.
-The governed Markdown parser supplies CommonMark block and inline structure, with the GFM table extension enabled.
-Links, reference definitions, headings, and HTML anchors use that same parse; code examples do not contribute links or anchors.
-Link labels may wrap within an inline container, and diagnostics identify the physical opening line.
-Local-target diagnostics show readable decoded destinations; URL resolution keeps the parser's normalized URL so encoded delimiters and literal percent signs retain their meaning.
-Reference matching retains the raw label, including code-span delimiters, rather than the label's rendered text.
-The checker additionally reports undefined explicit references (`[text][label]` or `[label][]`); undefined shortcut text is not an error.
-Image targets are checked but do not make documentation reachable.
-This is a local-link and navigation checker, not a full GitHub renderer or an external-URL availability check.
-The parser and its dependency are pinned through the [tooling dependency contract](dependency-governance.md#repository-tooling).
-It also checks the [naming tooling contract](lint/naming-checks.md) against the audit vocabulary and registered lint checks.
-The checker does not require templates, fixed headings, architecture portfolios, RFC dependency declarations, or registration in another pillar's index. Direct links do not replace reachability from the documentation home.
+Run both checks from the repository root after formatting changed Markdown with `./ao format <paths>`:
 
-Mechanical success does not prove factual agreement. Review the moved facts and try representative reader tasks, especially for transactions, persistence, cancellation, and lifetime guarantees.
-Changes to validators or other code additionally follow [completion validation](test/validation-and-review.md).
-Documentation simplification does not relax code architecture audits, lint rules, or native correctness gates.
+```bash
+./ao check docs
+./ao check format --docs
+```
+
+Both commands discover Markdown under `doc/` (excluding `doc/plan/`), `.agents/skills/`, `tool/`, `app/`, and `asset/`, plus root `README.md`, `AGENTS.md`, and `CONTRIBUTING.md`. Markdown under `lib/`, `test/`, `bazel/`, and `script/` is not checked, inline-code paths are not link-validated, and external URLs are not fetched.
+
+`./ao check docs` validates optional front matter under `doc/`, local file links, heading/HTML anchors, reference-style links, the ban on `doc/plan/` links, reachability from `doc/README.md`, direct hub links, trailing `## Related documents` structure, and the [naming-checker vocabulary coupling](lint/naming-checks.md) against `script/ao/portal/name_audit.py` and `tool/lint/`. Mechanical validation never proves factual accuracy; verify behavior against source and tests.

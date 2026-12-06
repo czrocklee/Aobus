@@ -1,226 +1,111 @@
----
-id: development.naming-convention
----
-
 # Naming conventions
 
-This document is the source of truth for project-owned names.
-Use it to choose vocabulary and roles; it is not a catalog of every noun that may appear in Aobus.
-Mechanical placement rules, checker coverage, and automatic-proof boundaries are documented separately in [naming checks](lint/naming-checks.md).
-Test names and Catch2 tags are owned by [test naming and assertions](test/naming-and-assertion.md).
+This guide defines project-owned identifier, role, file, and function naming rules.
+Mechanical placement audits and type-aware clang-tidy rules are documented in [naming checks](lint/naming-checks.md); Catch2 test names and tags are owned by [testing](test.md).
 
 ## Principles
 
 A name states a contract, owner, lifetime, or boundary.
-Choose the most specific domain phrase that remains true for every supported case.
-Prefer a plain domain noun when a role suffix adds no information.
+Choose the narrowest domain noun that holds across all supported cases, and omit role suffixes when a plain noun is sufficient:
 
-Do not name a type after its storage shape, declaration grouping, current caller, or implementation technique when a domain contract exists.
-Do not add a wrapper merely to obtain a role-shaped name.
-Pure stateless behavior normally uses domain-prefixed free functions; state, identity, lifetime, or invariants justify a type.
-
-Two names that describe the same contract and layer are not a reason for churn.
-When both fit, use the narrower established term.
-A name that misstates responsibility, ownership, lifetime, or layer should be fixed with the code that establishes the surviving contract.
-
-External API, framework, protocol, file-format, and persisted vocabulary may remain at its boundary.
-Translate it before it becomes project-owned API.
+- Never name a type after its storage shape, current caller, or implementation mechanism when a domain contract exists, and never add a wrapper solely to get a role-shaped name.
+- Prefer domain-prefixed free functions for stateless behavior; state, identity, lifetime, or invariants justify a type.
+- Keep established external API, framework, protocol, and file-format vocabulary at its boundary and translate it before exposing project-owned APIs.
+- When renaming a public type during consolidation, update its file, symbols, variables, methods, tests, build targets, and docs in the same change.
 
 ## Enforcement
 
-Contributors choose semantic roles and vocabulary through review.
-`./ao check lint` naming audits, Aobus clang-tidy checks, and built-in `readability-identifier-naming` cover the mechanical and type-aware subset.
-See [naming checks](lint/naming-checks.md#enforcement) for the exact audit inventory, checker names, framework proof, and template boundaries.
-Do not turn semantic inference into a regex with exception churn.
+Semantic role and vocabulary choices belong to code review; `./ao check lint` naming audits, custom `aobus-*` checks, and `readability-identifier-naming` enforce the mechanical and type-aware subset (see [naming checks](lint/naming-checks.md#enforcement)). Never encode fuzzy semantic inference as a regex with exception lists.
 
 ## Identifier forms
 
-Use `PascalCase` for types, classes, enums, scoped enum values, aliases, and concepts.
-Use `camelCase` for functions, methods, parameters, locals, and passive struct fields.
-Use `_camelCase` for non-static class data members.
-Use `kCamelCase` for every `constexpr` variable and every namespace, static, or class constant, including a non-`constexpr` class constant.
-An ordinary non-static local `const` remains `camelCase`.
+- **Types, classes, enums, scoped enumerators, aliases, and concepts:** `PascalCase` (normal acronym casing: `ResourceId`, not `ResourceID`; concepts name capabilities without `C` prefix or `Concept` suffix, such as `Arithmetic`; constrained template parameters use descriptive `PascalCase`, reserving `T` for a single unconstrained type).
+- **Functions, methods, parameters, non-static `const` or mutable locals, and passive `struct` fields:** `camelCase`.
+- **Class non-static data members:** `_camelCase` (reconsider promoting a passive `struct` to a `class` once it acquires invariants or encapsulation).
+- **`constexpr` variables and namespace, static, or class constants:** `kCamelCase`.
+- **Spelling:** use `cancelled` in project identifiers (`canceled` only when matching an external API).
 
-Use full project vocabulary by default: `rowIndex`, `byteOffset`, `dictionaryId`, `transaction`, `argument`, and `metadata`.
-Stable short forms are limited to:
+Spell words in full (`rowIndex`, `byteOffset`, `dictionaryId`, `transaction`, `argument`, `metadata`) except for this closed short-form set when no domain noun is more specific:
 
-- `id`, `ids`, `min`, `max`, `lhs`, and `rhs`;
-- `config`, one-call context `ctx`, generic value `val`, generic string `str`, and generic `ao::Result` value `res`;
-- tiny-loop `i` and `j`, iterator `it`, conversion `src` and `dst`, and argument-list `args`;
-- storage handle `db`, temporary file `temp`, coordinate fields `x` and `y`; and
-- chrono samples `tp` or `t0` through `tN`.
-
-Prefer a concrete domain name whenever the value has a more specific role.
-Review keeps short forms within this vocabulary; there is no general abbreviation checker.
-Preserve external abbreviations only at their boundary.
-
-Use normal acronym casing inside project names: `ResourceId`, not `ResourceID`.
-Concepts use a capability name such as `Arithmetic` or `HasRawMethod`, without a `C` prefix or `Concept` suffix.
-A single unconstrained template type may be `T`; constrained or role-bearing parameters use a descriptive `PascalCase` name.
-
-Classes use underscored members; structs are passive aggregates with plain fields.
-Because that distinction is API-visible, reconsider a struct that starts acquiring encapsulation rather than casually promoting it.
-Use `cancelled` in project vocabulary and `canceled` only to match an external spelling.
+- `id`, `ids`, `min`, `max`, `lhs`, `rhs`
+- `config`, one-call `ctx`, generic `val`, `str`, and `ao::Result` `res`
+- tiny-loop `i`, `j`, iterator `it`, conversion `src`, `dst`, variadic `args`
+- handle `db`, temporary `temp`, coordinates `x`, `y`, chrono points `tp` or `t0`..`tN`
 
 ### Pointer, optional, result, and time names
 
-A `std::unique_ptr`, `std::shared_ptr`, `std::weak_ptr`, or `Glib::RefPtr` variable ends in `Ptr`: `_storePtr`, `providerPtr`.
-A raw pointer does not, because `Ptr` distinguishes an owning or counted handle from a plain observer: `_saveButton`, `targetWindow`.
-References, spans, iterators, handles, callbacks, and value wrappers do not use `Ptr` either.
-Do not use Hungarian prefixes such as `pWindow` or `_pWindow`.
-A pointer-returning factory still describes what it creates: `makeRuntime()`, not `makeRuntimePtr()`.
-
-Objective-C object pointers are a separate language boundary.
-Under ARC, an ordinary object local or ivar is normally a strong owner and `__weak` identifies a non-owning target.
-Keep native names such as `_window` without `Ptr`; the C++ observer interpretation does not apply.
-Project Objective-C class names use an `Aobus` prefix because their runtime names do not use C++ namespaces.
-Preserve framework selectors and the ownership semantics of the `init`, `new`, `copy`, and `mutableCopy` method families.
-C++ declarations in the same `.mm` file continue to follow the C++ naming rules.
-
-An `std::optional` variable begins with `opt`, for example `optTrackId`.
-A function or type describes its semantic result and does not acquire that prefix.
-Pointer nullability and expected error channels are not optionals.
-
-An `ao::Result<T>` variable, parameter, or field is `res` when it has no more specific role, or a descriptive name ending in `Res`, such as `openRes`.
-Class data members retain their underscore: `_res` or `_openRes`; passive struct fields use `res` or `openRes`.
-`result` and `_result` are not generic-name exceptions.
-A function returning `ao::Result<T>` describes its operation and does not acquire a `Result` or `Res` suffix merely because of its return type.
-
-Chrono durations name the phenomenon rather than the storage unit: `timeout`, `elapsed`, and `retryDelay`.
-Numeric representations include the unit: `timeoutMs`, `frameCount`.
-Time points use `time`, `deadline`, `startedAt`, or `updatedAt`.
-Reserve `timestamp` for serialized or protocol values.
+- **Managed pointers (`std::unique_ptr`, `std::shared_ptr`, `std::weak_ptr`, `Glib::RefPtr`):** end variables and members in `Ptr` (`_storePtr`, `providerPtr`). Never put `Ptr` on raw observer pointers (`_saveButton`, `targetWindow`), references, spans, iterators, handles, callbacks, or factory functions (`makeRuntime()`), and never use Hungarian `pX` / `_pX` prefixes.
+- **Objective-C ARC pointers:** keep native spellings without `Ptr` (`_window`), prefix project Objective-C classes with `Aobus`, and preserve Cocoa `init` / `new` / `copy` / `mutableCopy` selector semantics.
+- **Optionals (`std::optional<T>`):** prefix variables, parameters, and fields with `opt` (`optTrackId`), never functions or types.
+- **Results (`ao::Result<T>`):** name variables, parameters, and fields `res`/`_res` or `*Res`/`_*Res` (`openRes`, `_openRes`), never `result` or `_result`; functions returning `ao::Result<T>` name the operation without a `Res` or `Result` suffix.
+- **Time:** name `std::chrono` durations after the phenomenon (`timeout`, `elapsed`, `retryDelay`), numeric counts with explicit units (`timeoutMs`, `frameCount`), and time points `time`, `deadline`, `startedAt`, or `updatedAt` (reserving `timestamp` for serialized/protocol fields).
 
 ## Choosing a role
 
-Walk this decision in order and stop when one contract fits:
+Walk this order and stop at the first matching contract:
 
-1. For passive data, choose its payload role from the table.
-2. For authoritative state, retained derivation, ordered supply, or a bounded live conversation, choose `Store`, `Cache`, `Source`, `Projection`, `Service`, or `Session`.
-3. For toolkit-neutral interaction state, choose a specific model role.
-4. For a pipeline step, choose `Plan`, `Operation`, `Compiler`, `Evaluator`, `Builder`, or `Factory`.
-5. For a boundary crossing or reshaping, choose `Adapter`, `Bridge`, `Provider`, `Reader`, `Writer`, `Importer`, `Exporter`, `Parser`, `Formatter`, or `Resolver`.
-6. For a native surface, use the concrete frontend role.
-7. Otherwise use a plain domain noun.
-   Bare `Model` is a last resort, not a neutral suffix.
+1. Passive data -> payload role (`State`, `Snapshot`, `Config`, `Options`, `Spec`, `Descriptor`, `Request`, `Reply`, `Outcome`, `Result`, `Progress`).
+2. Authoritative state, derived read, or live conversation -> `Store`, `Cache`, `Source`, `Projection`, `Service`, or `Session`.
+3. Toolkit-neutral UI state -> `ViewModel`, `InteractionModel`, `EditorModel`, or `FormModel`.
+4. Pipeline step -> `Plan`, `Operation`, `Compiler`, `Evaluator`, `Builder`, or `Factory`.
+5. Boundary crossing -> `Adapter`, `Bridge`, `Provider`, `Reader`, `Writer`, `Importer`, `Exporter`, `Parser`, `Formatter`, `Resolver`, or `Codec`.
+6. Native UI surface -> `Widget`, `Dialog`, `Panel`, `Component`, `Controller`, `Coordinator`, `Host`, or `Bridge`.
+7. Plain domain noun (use bare `Model` only as a last resort).
 
 ### Role table
 
-| Family                     | Roles and contract                                                                                                                                                                                                                                                                            |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authority and lifetime     | `Service` owns an application/runtime side-effect boundary; `Session` owns a bounded active conversation; `Store` owns source-of-truth state or persistence access.                                                                                                                           |
-| Derived reads              | `Source` supplies ordered membership or a stream; `Projection` derives a read model; `Cache` retains invalidatable non-authoritative data.                                                                                                                                                    |
-| UIModel state              | `ViewModel` publishes UI-facing state and user actions; `InteractionModel` owns transient gestures; `EditorModel` or `FormModel` owns a draft, validation, and collection. Bare `Model` is used only when none is narrower.                                                                   |
-| Pure definition and choice | `Schema` defines valid structure; `Catalog` is a mostly static inventory; `Policy` makes deterministic decisions; `Recommender` chooses a preferred default.                                                                                                                                  |
-| User flow                  | `Workflow` is a stateless or short-lived multi-step user/business operation. It is not a subscription owner or generic helper.                                                                                                                                                                |
-| Prepared execution         | `Plan` describes computed work; `Operation` owns one stateful execution; `Compiler` lowers declarations; `Evaluator` executes a plan or rule.                                                                                                                                                 |
-| Construction               | `Builder` constructs incrementally; `Factory` selects an implementation family. A normal value uses a constructor or `make*` free function.                                                                                                                                                   |
-| Boundary adaptation        | `Adapter` reshapes an interface; `Bridge` crosses an external protocol/framework; `Provider` supplies a capability or backend.                                                                                                                                                                |
-| Data boundaries            | `Reader` and `Writer` perform boundary-scoped access; `Importer` and `Exporter` own durable formats; `Parser` converts syntax or bytes; `Formatter` creates presentation text; `Resolver` binds ids or references using context; `Codec` converts editable text and typed values both ways.   |
-| Passive values             | `State` is passive current state; `Snapshot` is a point-in-time copy; `Config` is required value-only construction data; `Options` is optional knobs; `Spec` is requested shape; `Descriptor` is declared capability or metadata.                                                             |
-| Inputs and results         | `Dependencies` is construction-scoped collaborator wiring; `Context` is one-call non-owning input; `Request` crosses a service/process boundary; `Reply` is a synchronous domain response; `Outcome` classifies completion; `Result` summarizes completed work; `Progress` is in-flight data. |
-| Frontend surfaces          | `Widget`, `Dialog`, `Panel`, and `Component` own native or terminal presentation. `Controller` translates frontend events for one surface; `Coordinator` sequences multiple independent owners; `Host` owns placement/lifetime; `Bridge` adapts a platform protocol.                          |
-| Test support               | `Fixture` owns test lifetime; `TestSupport` is shared setup/assertion code; `Fake`, `Mock`, `Spy`, and `Stub` keep their ordinary test-double meanings.                                                                                                                                       |
+| Family                     | Roles and contract                                                                                                                                                                                                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authority and lifetime     | `Service` owns a Runtime side-effect boundary; `Session` owns a bounded active conversation; `Store` owns source-of-truth state or persistence access.                                                                                                                              |
+| Derived reads              | `Source` supplies ordered membership or streams; `Projection` derives a read model; `Cache` retains invalidatable non-authoritative data.                                                                                                                                           |
+| UIModel state              | `ViewModel` publishes UI state and actions; `InteractionModel` owns transient gestures; `EditorModel` / `FormModel` owns editable drafts and validation.                                                                                                                            |
+| Pure definition and choice | `Schema` defines valid structure; `Catalog` is a static/semi-static inventory; `Policy` makes deterministic decisions; `Recommender` selects a default.                                                                                                                             |
+| User flow and execution    | `Workflow` runs a short-lived multi-step operation; `Plan` describes computed work; `Operation` owns one stateful execution; `Compiler` lowers declarations; `Evaluator` executes a plan or rule.                                                                                   |
+| Construction               | `Builder` constructs incrementally; `Factory` selects an implementation family (ordinary values use constructors or `make*` functions).                                                                                                                                             |
+| Boundary adaptation        | `Adapter` reshapes an interface; `Bridge` crosses an external protocol/framework; `Provider` supplies a backend capability.                                                                                                                                                         |
+| Data boundaries            | `Reader`/`Writer` perform scoped access; `Importer`/`Exporter` own durable interchange; `Parser` decodes syntax/bytes; `Formatter` produces display text; `Resolver` binds IDs using context; `Codec` converts editable text and typed values both ways.                            |
+| Passive values and wiring  | `State` (passive current data), `Snapshot` (point-in-time copy), `Config` (required setup values), `Options` (optional knobs), `Spec` (requested shape), `Descriptor` (capability metadata), `Dependencies` (constructor collaborator bundle), `Context` (one-call borrowed input). |
+| Frontend surfaces          | `Widget`, `Dialog`, `Panel`, and `Component` own native/terminal surfaces; `Controller` handles one surface's events; `Coordinator` sequences multiple owners; `Host` owns placement/lifetime.                                                                                      |
+| Test support               | `Fixture` owns test setup lifetime; `TestSupport` shares setup/assertions; `Fake`, `Mock`, `Spy`, and `Stub` live under `test/`.                                                                                                                                                    |
 
-`View` is valid for a non-owning Core read view or for the product's workspace view concept.
-It does not mean a native widget or a convenient bag of display state.
-A toolkit-neutral display owner with actions is a `ViewModel`; a native surface uses a frontend role.
-
-A bare `Editor` is a frontend surface.
-Toolkit-neutral draft ownership is an `EditorModel` or `FormModel`; pure edit rules use domain functions, or a `Policy` only when they truly decide policy.
-A cohesive capsule file may use an operation noun such as `Editing` or `Authoring` without inventing an owner type, but its declarations still expose concrete contracts.
-
-Framework idioms remain local: GTK `*Object`, C++ `*Deleter` and `*Hash`, range `*Proxy`, and strong-type `*Tag` are not application roles.
+Reserve `View` for non-owning Core read views or workspace views, and bare `Editor` for frontend surfaces. Keep local framework idioms (`*Object`, `*Deleter`, `*Hash`, `*Proxy`, `*Tag`) scoped to their mechanisms.
 
 ## Files and ownership
 
-A public file is a feature capsule, not necessarily a one-type container.
-Several values and functions belong together when they share one owner, vocabulary, and change reason.
-Do not merge unrelated declarations merely to reduce header count.
-
-Name a file after its capsule or principal public contract.
-Implementation files may partition a capsule by algorithm or platform without manufacturing a public header for every partition.
-Tests are organized by behavior and need not mirror each implementation file.
-
-Use lowercase `snake_case` for Python module and script filenames: separate words (`build_env.py`), keep established tool or framework names together (`appkit_process.py`), and prefix test modules in `test/script/` with `test_`.
-
-Use singular feature directories.
-Public UIModel declarations keep the flat `ao::uimodel` namespace; folder context does not excuse ambiguous public names.
-Detailed allocation is owned by [UIModel organization](uimodel-organization.md).
-
-Generic names such as `Common`, `Types`, `Utils`, and `Helpers` hide ownership.
-Test, tool, or detail support may use a plural `Helpers` file only when no domain capsule is honest.
-Do not create static-only production classes to simulate namespace scope.
-
-When a consolidation changes a public type, rename its file, implementation symbols, variables, methods, tests, build entries, and documentation in the same change.
-Make any compatibility or generated-file constraint explicit.
+Treat each public header as a cohesive feature capsule named after its principal contract; partition `.cpp` implementations by algorithm or platform without adding extra public headers, and group tests by behavior.
+Use singular feature directories (see [UIModel organization](uimodel-organization.md) for `ao::uimodel`), and avoid catch-all filenames (`Common`, `Types`, `Utils`, `Helpers`, allowing plural `*Helpers` only in `test/`, `tool/`, or `detail/`).
+Never use static-only classes to simulate namespaces.
+Name Python modules in `snake_case` (`build_env.py`, `appkit_process.py`), prefixing unit modules in `test/script/` with `test_`.
 
 ## Function names
 
-Accessors name the value: `library()`, `rootPath()`, `trackCount()`.
-Use `get*` only when the operation retrieves externally, performs meaningful work, or matches an external API.
-
-A project-owned named function whose source contract fixes a direct `bool` result uses a predicate prefix: `is*`, `was*`, `has*`, `can*`, `should*`, `supports*`, `needs*`, `matches*`, `accepts*`, or `covers*`.
-Use `is*` for current state and `was*` for a recorded outcome, such as `wasResumed()` after a wait.
-An action that reports true on success uses `try*`; `handle*` and other generic action verbs are not blanket exceptions.
-Do not use a bare adjective predicate.
-
-Bool conversions are value APIs rather than predicates.
-Exact `asBool` names a conversion in an `asString`/`asInt`/`asDouble` family, and exact `readBoolOr` names strict true/false scalar reading with a supplied fallback.
-These do not create broad `as*` or `read*` exceptions.
-Standard interface vocabulary remains valid: exact `empty`, `contains*`, `startsWith*`, and `endsWith*`, plus `compare_exchange_strong` and `compare_exchange_weak`.
-A required foreign override or generated non-virtual API may retain its boundary spelling; use a narrow, check-specific `NOLINTNEXTLINE` with an adjacent explanation when the generated boundary cannot be proved automatically.
-Rename an entire project-owned override chain rather than treating it as a framework exception.
-The [naming-check reference](lint/naming-checks.md#bool-function-proof) defines the exact framework identities, source-fixed template proof, and diagnostic limits.
-
-Every project-owned named function whose direct return type is `ao::async::Task<T>` ends in `Async`.
-This includes infrastructure operations such as `sleepForAsync`, `whenAllAsync`, and `makeReadyTaskAsync`.
-It does not apply merely because a function takes a task, or to lambda call operators and launchers returning `void`, `TaskHandle`, or `Future`.
-A framework-fixed name remains unchanged.
-`Async` means callers receive awaitable completion; it does not promise immediate start, a new thread, or an executor switch.
-Template and deduced-return proof is documented in [naming checks](lint/naming-checks.md#async-function-proof).
-
-Use verbs consistently:
-
-- `find*` returns absence normally; `lookup*` queries a keyed authority; `resolve*` binds a reference with context; `require*` fails closed.
-- `read*` and `write*` perform I/O or serialization; `load*` and `save*` cross persistence; `fetch*` retrieves remotely or asynchronously.
-- `create*` makes a domain or persisted entity; `make*` constructs a C++ value; `build*` assembles a compound result.
-- `prepare*` validates and stages; `execute*` performs prepared work; `apply*` applies a patch or decision; `commit*` makes staged work official; `publish*` makes state, events, or artifacts externally visible.
-- `update*` changes from explicit input; `refresh*` rereads or recomputes; `reset*` returns to defaults; `clear*` removes current content; `remove*` removes membership; `delete*` deletes a domain entity.
-- `open*` and `close*` own resource, session, or window boundaries; `start*` and `stop*` own ongoing activities. Prefer construction to `initialize*`; use it only for required post-construction framework setup.
-- `collect*` traverses into a result; `filter*` produces or configures a filtered view; per-item predicates use `matches*` or `accepts*`; `merge*` includes conflict semantics; `combine*` does not.
-- `show*` and `hide*` change visibility; `present*` brings a top-level surface forward; `reveal*` exposes an internal area; `dismiss*` closes a transient surface.
-- `cancel*` is expected termination; `abort*` is forced termination; `reject*` refuses invalid or inadmissible input.
-
-`on*` registers a subscription or names a stored callback slot.
-Project-owned event processing uses `handle*`; producers use `emit*`, `notify*`, `post*`, or `enqueue*` according to the real mechanism.
-Facts use past-tense suffixes such as `Changed`, `Added`, `Removed`, `Requested`, `Completed`, and `Failed`.
-
-Use `register*` for catalogs, providers, types, or actions; `subscribe*` for observations with a lifetime handle; `connect*` only for signal or framework connections.
-`dispatch*` requires real distribution or executor delivery.
-
-Do not encode ordinary ownership with `own*`, `borrow*`, or `retain*`; types and signatures carry it.
-`*Unchecked` is an internal validation escape.
-Reserve `*Unsafe` for a real lifetime, threading, or security escape.
+- **Accessors:** name the value directly (`library()`, `rootPath()`, `trackCount()`), reserving `get*` for external retrieval, nontrivial work, or foreign API parity.
+- **Direct `bool` functions:** prefix with `is*`, `was*` (recorded past outcome), `has*`, `can*`, `should*`, `supports*`, `needs*`, `matches*`, `accepts*`, `covers*`, or action `try*`. Exact conversions `asBool` and `readBoolOr` plus standard vocabulary (`empty`, `contains*`, `startsWith*`, `endsWith*`, `compare_exchange_strong`/`weak`) and proved foreign overrides remain valid; see [bool function proof](lint/naming-checks.md#bool-function-proof).
+- **`ao::async::Task<T>` functions:** end every named coroutine, forwarder, or helper whose direct return type is `Task<T>` in `Async` (`sleepForAsync`, `whenAllAsync`), excluding lambdas and launchers returning `void`, `TaskHandle`, or `Future`; see [async function proof](lint/naming-checks.md#async-function-proof).
+- **Consistent domain verbs:**
+  - `find*` (optional miss), `lookup*` (keyed authority), `resolve*` (contextual binding), `require*` (fail-closed)
+  - `read*`/`write*` (I/O or bytes), `load*`/`save*` (persistence), `fetch*` (async/remote)
+  - `create*` (domain/persisted entity), `make*` (C++ value), `build*` (compound assembly)
+  - `prepare*` -> `execute*` -> `apply*` -> `commit*` -> `publish*`
+  - `update*` (explicit input), `refresh*` (recompute/reread), `reset*` (defaults), `clear*` (empty contents), `remove*` (membership), `delete*` (entity)
+  - `open*`/`close*` (resource/session/window), `start*`/`stop*` (activity; use `initialize*` only when a framework requires post-construction setup)
+  - `show*`/`hide*`, `present*` (top-level), `reveal*` (internal region), `dismiss*` (transient)
+  - `cancel*` (cooperative), `abort*` (forced), `reject*` (inadmissible input)
+  - `on*` (subscription/slot), `handle*` (event consumer), `emit*`/`notify*`/`post*`/`enqueue*` (producer), `register*` / `subscribe*` / `connect*`, past-tense facts (`*Changed`, `*Completed`, `*Failed`)
+- **Escape hatches:** never encode ordinary C++ ownership in verbs (`own*`, `borrow*`, `retain*`). Use `*Unchecked` for skipped-validation internals and `*Unsafe` only for genuine lifetime, threading, or security hazards.
 
 ## Boundary vocabulary
 
-Keep established boundary spellings only while at that boundary, for example LMDB `txn`, SPA/PipeWire `dict` and `param`, ALSA `params`, MP4 `meta` atoms, keyboard `Meta`, persisted keys, CLI flags, and binary-layout terms.
-Translate them before they enter project-owned APIs.
-
-As a verb, `layout` means UI measurement, allocation, or positioning.
-A `*Layout` noun remains valid for binary-format field layouts and the application's declarative shell/layout domain.
+Confine foreign spellings (LMDB `txn`, PipeWire `dict`/`param`, ALSA `params`, MP4 `meta`, persisted keys, CLI flags) to their adapter layers.
+Use `layout` as a verb only for UI measurement/allocation; `*Layout` nouns remain valid for binary record layouts and declarative shell documents.
 
 ## Review
 
-Ask three questions about a proposed public role:
+Ask three questions of any proposed public role:
 
 1. What does it own?
 2. What does it guarantee beyond the types it contains?
 3. Which correctness contract is lost if it is deleted?
 
-If none has an answer, absorb the declaration into its real owner or use a function.
-These are review questions, not a score or lint rule.
-Fix unclear names and responsibilities instead of documenting one-off exceptions.
-General comparison of alternatives belongs in [design review](design-review.md), product boundaries in the relevant [system topic](../system/README.md), and independently useful rationale in [decisions](../decision/README.md).
-[Documentation maintenance](documentation.md) explains when a separate page helps.
+If none has a concrete answer, fold the declaration into its real owner or make it a free function.
+Compare broader structural tradeoffs with [design review](design-review.md), verify layer contracts in [system documentation](../system/README.md), record high-reversal-cost rationale in [decisions](../decision/README.md), and follow [documentation maintenance](documentation.md) when updating docs.

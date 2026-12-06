@@ -1,50 +1,34 @@
----
-id: development.index
----
-
 # Develop Aobus
 
-Use the [contributor workflow](../../CONTRIBUTING.md) to begin a change, then choose only the references needed for the task.
-Product structure and behavior live in the [system guide](../system/README.md), not in a second copy here.
+Start with the [contributor workflow](../../CONTRIBUTING.md), then pick only the
+guides your change touches. Product architecture and runtime invariants live in
+the [system guide](../system/README.md); historical trade-offs live in
+[decisions](../decision/README.md).
 
-## Build and setup
+## Build, hosts, and CI
 
-- [Build and run](build.md): native Bazel quick start, project checks, managed trees, locks, and dependency inspection.
-- [macOS](macos.md) and [Windows](windows.md): native bootstrap, toolchains, state, platform commands, and limitations. Use `ao.bat` on Windows.
-- [Optimized builds](optimized-builds.md): Release, IPO/LTO, profiling, and performance investigation.
-- [Bazel build system](bazel.md): pinned native setup, the graph, profiles, lint, completion, coverage, and local caching.
+- [Build and run](build.md): native Bazel quick start, `./ao` (`ao.bat`) commands, Linux feature flags, Release IPO and `profile` builds, and managed build trees.
+- [Bazel build system](bazel.md): direct Bazel setup without the portal, toolchains, sanitizer and coverage profiles, the completion gate, lint reports, and action caching.
+- [macOS development](macos.md) and [macOS portability](macos-portability.md): Homebrew/Xcode/vcpkg setup, isolated AppKit launches and smoke scenarios, Core Audio prerequisites, and active `libc++`/Clang workarounds.
+- [Windows development](windows.md): Visual Studio `.vsconfig`, `ao.bat` and direct Bazel selectors, WinUI runtime and UIA/desktop probes, and pinned LLVM SDK provisioning.
+- [CI and Release validation](ci.md): change-scope routing, reproducing native lanes locally, manual Release validation, artifacts, and workflow/R2 caches.
 
-## Implement a change
+## Code, schemas, and UI
 
-| Task                                            | Guidance                                                                                                    |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Write ordinary C++                              | [Coding style](coding-style.md) and [naming](naming-convention.md)                                          |
-| Change ownership, a boundary, or an abstraction | [Design review](design-review.md) and the relevant [system topic](../system/README.md)                      |
-| Place runtime, UIModel, or frontend behavior    | [Application-layer review](application-layer-review.md) and [UIModel organization](uimodel-organization.md) |
-| Change GTK signal wiring, binding, or teardown  | [GTK lifetime](gtk-lifetime.md)                                                                             |
-| Change GTK appearance                           | [GTK style](gtk-style.md)                                                                                   |
-| Add messages, translations, or a locale         | [Localization workflow](localization.md)                                                                    |
-| Change a managed payload                        | [Managed-state schemas](managed-state-schemas.md)                                                           |
-| Change the library database or library YAML     | [Library format changes](library-format-changes.md)                                                         |
-| Write, reorganize, or review documentation      | [Documentation maintenance](documentation.md)                                                               |
+| Task                                                     | Guide                                                                              |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Write C++ and name types, files, and callables           | [Coding style](coding-style.md), [naming convention](naming-convention.md)         |
+| Change ownership, boundaries, or application-layer seams | [Design review](design-review.md), [UIModel organization](uimodel-organization.md) |
+| Measure public API declarations, edges, and fan-out      | [Concept metrics](concept-metrics.md)                                              |
+| Wire GTK widgets, signals, actions, or styling           | [GTK lifetime](gtk-lifetime.md), [GTK style](gtk-style.md)                         |
+| Add or translate user-facing UI strings and locales      | [Localization](localization.md)                                                    |
+| Evolve persisted settings or session YAML/plist schemas  | [Managed-state schemas](managed-state-schemas.md)                                  |
+| Evolve the LMDB library schema or library YAML format    | [Library format changes](library-format-changes.md)                                |
+| Author, move, or review repository documentation         | [Documentation maintenance](documentation.md)                                      |
 
-## Test and validate
+## Test, lint, dependencies, and delivery
 
-The [testing guide](test.md) routes layer selection, fixtures, assertions, async, concurrency, UIModel/GTK, coverage, and performance tasks.
-[Validation and review](test/validation-and-review.md) chooses completion checks and native hosts from the changed behavior; [test suites](test/test-suite.md) explains native Bazel selection and prerequisites.
-[CI and Release validation](ci.md) explains workflow routing, local reproduction, job evidence, and workflow caches.
-Do not read every testing topic before making an ordinary change.
-
-## Diagnose or maintain tools
-
-- [Linting](linting.md): investigate findings, scope checks, and decide whether a suppression is justified.
-- [Naming checker semantics](lint/naming-checks.md): framework exceptions and the bounded automatic proofs behind diagnostics.
-- [Checker development](lint/checker-development.md): AST identity, fixture design, registration, and fixes.
-- [Dependency governance](dependency-governance.md) and [dependency upgrade](dependency-upgrade.md): locate existing dependencies or change their pins.
-- [Concept metrics](concept-metrics.md): understand dependency measurements rather than treating one number as a verdict.
-- [macOS portability compromises](macos-portability.md): current deviations and their removal conditions.
-
-## Prepare a review
-
-Use the change-specific validation above and the [commit-message guide](commit-message.md).
-[Decisions](../decision/README.md) preserve important historical reasons; a normal change does not require a proposal or a new decision record.
+- [Testing](test.md): test admission, layer selection, fixtures, async/concurrency/sanitizer workflows, UIModel/GTK testing, coverage, performance review, and completion check selection.
+- [Linting](linting.md): scoped `./ao check lint`, triage, suppressions, formatting, custom `aobus-*` checker development, and naming-check rules.
+- [Dependency governance](dependency-governance.md) and [dependency upgrade](dependency-upgrade.md): pin authorities (`dependency-contract.json`, `shell.nix`, `vcpkg`, `MODULE.bazel`), `./ao check deps`, binary-distribution obligations, and upgrade procedures.
+- [Commit messages](commit-message.md): Conventional Commit format, scopes, and review preparation.

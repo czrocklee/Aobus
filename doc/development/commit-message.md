@@ -1,11 +1,6 @@
----
-id: development.commit-message
----
-
 # Commit message guidelines
 
-Commit messages are part of the project history. Write them for the next person
-debugging, reviewing, reverting, or bisecting the change.
+Write commit messages for engineers debugging, reviewing, reverting, or bisecting project history.
 
 ## Format
 
@@ -18,93 +13,55 @@ type(scope): imperative summary
 Examples:
 
 ```text
-docs(dev): add commit message guidelines
-test(runtime): cover playlist reload cancellation
-fix(gtk): keep tag editor focus after validation error
-refactor(library): simplify metadata import flow
-```
-
-Use the subject alone when the reason for the change is clear. Add a body when
-the diff does not explain the motivation, tradeoff, risk, or validation.
-
-## Types
-
-- `feat`: user-visible capability or supported behavior.
-- `fix`: bug fix or behavior correction.
-- `docs`: documentation-only change.
-- `test`: test-only change or test infrastructure change.
-- `refactor`: restructuring that preserves behavior.
-- `build`: build system, dependency, or packaging change.
-- `ci`: continuous-integration automation.
-- `chore`: repository maintenance that does not fit the other types.
-
-Prefer the most specific accurate type. For example, a documentation
-reorganization is `docs`, not `refactor`.
-
-## Scope
-
-Use a scope when it helps locate the change. Prefer existing project boundaries:
-
-- product layers and frontends: `core`, `runtime`, `uimodel`, `audio`, `i18n`, `cli`, `tui`, `gtk`, `winui`, `appkit`
-- build and tooling: `ao`, `bazel`, `lint`, `ci`, `tooling`
-- documentation areas: `dev`, `user`, `agents`
-
-Omit the scope only when the change is genuinely cross-cutting and no short
-scope would make the subject clearer.
-
-## Subject
-
-- Use imperative mood: `add`, `fix`, `rename`, `remove`, `document`.
-- Keep it specific to the primary technical contribution.
-- Keep it concise; aim for one line that stays readable in `git log --oneline`.
-- Do not end with a period.
-- Do not describe the workflow: avoid `update docs after review`,
-  `address feedback`, or `misc cleanup`.
-
-Good:
-
-```text
 docs(dev): consolidate testing guidance under dev docs
 fix(runtime): stop playback before replacing the active sink
 test(gtk): cover detail field outside-click commits
+refactor(library): simplify metadata import flow
 ```
 
-Weak:
+## Types and scopes
 
-```text
-docs: update
-fix bug
-refactor stuff
-chore: address comments
-```
+Choose the most specific type that matches the change (for example, a documentation reorganization is `docs`, not `refactor`):
+
+- `feat`: user-visible capability or supported behavior
+- `fix`: bug fix or behavior correction
+- `docs`: documentation-only change
+- `test`: test-only or test-infrastructure change
+- `refactor`: behavior-preserving restructuring
+- `build`: build graph, dependency, or packaging change
+- `ci`: continuous-integration workflow or automation change
+- `chore`: repository maintenance outside the categories above
+
+Include a scope whenever it locates the affected boundary, omitting it only for genuinely cross-cutting changes:
+
+- **Product layers and frontends:** `core`, `runtime`, `uimodel`, `audio`, `i18n`, `cli`, `tui`, `gtk`, `winui`, `appkit`
+- **Build and tooling:** `ao`, `bazel`, `lint`, `ci`, `tooling`
+- **Documentation and agent guidance:** `dev`, `user`, `agents`
+
+## Subject
+
+Write a concise single-line imperative summary (`add`, `fix`, `rename`, `remove`, `document`) without a trailing period, naming the technical result rather than review process (`fix(gtk): keep tag editor focus after validation error`, never `address review comments` or `misc cleanup`).
 
 ## Body
 
-Use a body when it adds information the diff cannot carry well:
+Omit the body when the diff and subject already state the motivation clearly. Add a factual body when future readers need:
 
-- why the change is needed
-- what tradeoff was chosen
-- how compatibility, migration, or risk was handled
-- what validation was run when that matters to future readers
+- why the change is necessary
+- which tradeoff, migration, or compatibility path was chosen
+- non-obvious validation evidence
 
-Keep the body factual and project-focused. Avoid AI/tool attribution, internal
-plans, generated-by trailers, and co-author signatures unless the user
-explicitly requires a real human co-author line.
-
-Example:
+Never include AI/tool attribution, generated-by trailers, internal work-in-progress plan notes, or co-author trailers unless a human co-author line was explicitly requested:
 
 ```text
 refactor(runtime): isolate sink reload cancellation
 
 Move cancellation ownership into the reload coordinator so sink replacement and
-shutdown use the same stop path. This keeps the public runtime contract stable
-while making timeout handling testable without a GTK loop.
+shutdown share one stop path. Keep the public runtime contract unchanged while
+making timeout handling testable without a GTK main loop.
 ```
 
 ## Review checklist
 
-- The type matches the change.
-- The scope helps the reader locate the affected area.
-- The subject is imperative and describes the result, not the process.
-- The body explains non-obvious motivation, tradeoffs, or validation.
-- The message contains no AI/tool attribution or internal implementation notes.
+- Type and scope match the changed boundary.
+- Subject is imperative, specific, and readable in `git log --oneline`.
+- Body explains non-obvious motivation, tradeoffs, or risks without AI attribution or process narration.

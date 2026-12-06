@@ -1,115 +1,40 @@
----
-id: decision.0013.adopt-icu-collation
-status: accepted
----
-
 # Decision 0013: adopt ICU collation
+
+Interactive frontends sort and group text through governed ICU collation keys injected via `TextOrderingPolicy`, while the CLI retains deterministic UTF-8 byte order.
 
 ## Context
 
-The 2026-08-21 locale-ordering review compared the existing UTF-8 byte order
-with projection-shaped ICU workloads on Linux and native Windows. The existing
-order is deterministic and inexpensive, but it is not an alphabetic order for
-multilingual metadata and cannot express differences such as German versus
-Swedish placement of `ä`.
-
-[Decision 0011](0011-adopt-icu-for-unicode-text.md) already governs ICU for
-locale-independent Unicode mechanics, while [Decision 0012](0012-adopt-icu-resource-catalogs.md)
-gives each interactive process one canonical startup locale. The remaining
-choice was how to use that locale for presentation order without changing
-stored text, queries, source membership, Manual Order, or CLI automation.
-
-The accepted Release/IPO workload included group identity, ordering-key
-derivation, arena interning, and final sorting rather than timing the ICU facade
-alone. Its worst 50,000-row median was 22.65 ms on the Linux review host and
-38.72 ms on the native Windows review host, within the durable budgets in the
-[performance-review guide](../development/test/performance.md#locale-aware-ordering-gate).
+UTF-8 byte order is fast and locale-independent, but produces non-alphabetic multilingual ordering in interactive track and completion views (such as treating German and Swedish `ä` identically).
+With ICU already governed ([Decision 0011](0011-adopt-icu-for-unicode-text.md)) and each interactive startup resolving one canonical locale ([Decision 0012](0012-adopt-icu-resource-catalogs.md)), 50,000-row projection benchmarks confirmed that precomputing ICU sort keys once per distinct string stayed well within Linux and Windows frame/projection budgets.
 
 ## Decision
 
-Aobus uses governed ICU collation for textual order in GTK, TUI, and WinUI.
-Each interactive composition root constructs one leaf ordering policy from the
-same canonical locale used by its message catalog and injects the ICU-free
-`TextOrderingPolicy` interface into runtime and UIModel consumers. The concrete
-adapter lives in the `ao_app_i18n_ordering` target; runtime, UIModel, Core, and
-CLI contain no ICU collation type.
+Each interactive composition root (GTK, TUI, WinUI, and AppKit) constructs an ICU collator in `//app/i18n:ordering` from its canonical startup locale and injects the ICU-free `TextOrderingPolicy` interface into runtime and UIModel consumers.
+Core, runtime, UIModel, and the CLI link no ICU collation types; the CLI intentionally keeps UTF-8 byte order so automated output never varies with host locale.
 
-Before collation, text uses locale-independent Unicode default case folding.
-Group identity applies that fold to the complete unstripped NFC value. Ordering
-applies it after the existing `the`, `a`, or `an` ordering-only article rule.
-The configured collator always uses secondary strength, non-ignorable alternate
-handling, case level off, and numeric collation off.
-
-Sort keys are length-aware transient binary values materialized outside
-comparators and retained only by the owning projection or vocabulary operation.
-They are never library, YAML, workspace, session, or query-plan data. Equal ICU
-keys use the surface's existing stable identity fallback rather than silently
-changing identity or source order.
-
-The CLI constructs no interactive ordering policy and retains its existing
-byte-order behavior. This is a deliberate automation contract: the CLI has no
-interactive locale owner, and its output must not vary with a desktop locale.
+Group identity applies locale-independent default Unicode case folding to unstripped NFC text, while ordering applies the `the`/`a`/`an` prefix rule before case folding and configures the collator at secondary strength with non-ignorable punctuation, case level off, and numeric collation off.
+Projections and completion materialize length-aware binary sort keys outside sort comparators strictly in transient memory — never persisting them in LMDB, YAML, or session files — and resolve equal sort keys with stable raw-identity tiebreakers.
 
 ## Alternatives considered
 
-### Retain UTF-8 byte order everywhere
-
-Not selected for interactive surfaces because it preserves the visible
-multilingual ordering defect. It remains the non-interactive fallback.
-
-### Use platform-native collators
-
-Not selected because GTK/Unix and Windows would then have different semantics,
-failure behavior, fixtures, and upgrade cadence for the same locale.
-
-### Remove accents or transliterate to ASCII
-
-Not selected because accent removal is not locale-aware and is wrong for such
-languages as Swedish. Transliteration would also require product policy and
-language data far beyond alphabetic collation.
-
-### Compare through ICU inside sort comparators
-
-Not selected because projections compare values repeatedly. Materializing each
-derived key once avoids repeating folding and locale comparison throughout an
-`O(n log n)` sort and fits the existing arena/cache design.
-
-### Use primary or tertiary strength
-
-Primary strength would erase accent distinctions that remain meaningful.
-Tertiary strength would reintroduce distinctions after explicit case folding
-and create larger keys without a selected product requirement.
+- **Keep UTF-8 byte order in interactive views:** preserves visibly wrong multilingual sorting across track lists and field completion.
+- **Use OS-native collators:** yields different sort orders, edge cases, and upgrade behavior across Linux, macOS, and Windows for the same locale tag.
+- **Strip accents or transliterate to ASCII:** misorders languages where accented letters are distinct alphabet positions (such as Swedish) and requires language-specific transliteration rules.
+- **Call ICU comparisons directly inside sort comparators:** repeats case folding and locale comparison `O(n log n)` times instead of interning one key per distinct value.
+- **Use primary or tertiary collation strength:** primary erases meaningful accent differences; tertiary reintroduces case/variant splits after explicit folding and enlarges sort keys.
 
 ## Consequences
 
-- Interactive order may differ by startup locale and after a governed ICU
-  upgrade; the same stored library needs no migration because all keys are
-  derived in memory.
-- Unicode-caseless spellings such as `MÉTAL`/`métal` and
-  `Straße`/`STRASSE` share group identity. The first row in final order supplies
-  the visible raw heading.
-- Article removal remains ordering-only, so `Doors` and `The Doors` stay
-  distinct groups even when they sort together.
-- Secondary strength intentionally allows equal sort keys for some width and
-  kana distinctions. Raw identity fallbacks keep those values deterministic
-  and distinct.
-- Default folding is intentionally not Turkic-specific: it equates `I` with
-  `i`, not dotless `ı`, in Turkish and Azerbaijani as well as other locales.
-  Aobus accepts this exception to keep one identity relation across locales.
-- Pinyin, stroke order, kana reading dictionaries, phonebook variants, numeric
-  text collation, user rules, and live locale switching remain out of scope.
-- Future ICU upgrades must rerun the exact fixtures and the durable
-  cross-platform performance gate.
+- Interactive sort order adapts to the startup locale and governed ICU upgrades without database migrations because sort keys are derived purely in memory.
+- Caseless variants such as `Straße` and `STRASSE` share one group while article-prefixed names (`Doors` vs `The Doors`) sort together as distinct groups; default case folding keeps group identity uniform across locales, accepting non-Turkic `I`/`i` folding.
+- ICU upgrades must re-verify cross-platform collation fixtures and 50,000-row projection performance budgets.
 
-## Current authorities
+## Related documents
 
-- [Presentation architecture](../system/presentation/README.md)
-- [Track-list presentation](../system/presentation/track-presentation.md)
-- [Track-list projection](../system/library/track-list-projection.md)
-- [Track-field value completion](../system/presentation/field-completion.md)
-- [Metadata editing](../system/presentation/metadata-editing.md)
-- [Performance review](../development/test/performance.md)
-
-## Supersession
-
-Not superseded.
+- [Presentation overview](../system/presentation/README.md)
+- [Track browsing](../system/presentation/track-browsing.md)
+- [Filtering and completion](../system/presentation/filtering-and-completion.md)
+- [Sources and projections](../system/library/sources-and-projections.md)
+- [Performance testing](../development/test/performance.md)
+- [Decision 0011: adopt ICU for Unicode text](0011-adopt-icu-for-unicode-text.md)
+- [Decision 0012: adopt ICU resource catalogs](0012-adopt-icu-resource-catalogs.md)

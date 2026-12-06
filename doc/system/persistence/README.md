@@ -1,189 +1,66 @@
----
-id: architecture.persistence-and-managed-state
----
+# Persistence and versioning
 
-# Persistence and managed-state architecture
-
-Aobus does not have one universal persistence service.
-Persisted data follows the component that owns its meaning, while reusable mechanisms provide transactions, YAML trees, grouped files, and atomic file replacement.
-
-Use this page to decide which owner and mechanism a change belongs to.
-Follow the linked topic contracts and references for exact behavior, paths, groups, formats, and versions.
-
-## Choose the contract
-
-- Durable music-library truth: [library architecture](../library/structure.md), [library database reference](../../reference/library/storage/database.md), and [LMDB operation specification](lmdb-operation.md)
-- Grouped application-managed YAML: [grouped configuration store](config-store.md)
-- YAML parsing, scalar conversion, and arena lifetime: [reusable YAML adapter](yaml-adapter.md)
-- File replacement, permissions, cleanup, and durability limits: [atomic file replacement](atomic-replacement.md)
-- How each persisted format treats another version, and which formats are protected: [persisted format versioning](versioning.md)
-- Exact managed paths and overrides: [managed file locations](../../reference/persistence/location.md)
-- Registered groups, payload owners, and current versions: [application managed-state surface](../../reference/persistence/application-config.md)
-- Workspace restore and save: [workspace architecture](../workspace/README.md)
-- Playback-session lifecycle: [playback session persistence](../playback/session-persistence.md)
-- Presentation preferences: [presentation architecture](../presentation/README.md)
-- Shell layout and component state: [application shell architecture](../shell/README.md)
-- User-selected library YAML: [library YAML format](../../reference/library/format/yaml.md) and [transfer specification](../library/yaml-transfer.md)
-
-## Persistence model
-
-The main persistence classes have different authority and recovery expectations:
-
-| Class                     | Examples                                                                                                                                      | Authority                                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Durable library truth     | Tracks, lists, resources, file identity, and library metadata                                                                                 | [`ao::library::MusicLibrary` over LMDB](../library/structure.md)                                                                     |
-| Managed application state | Workspace, playback intent, preferences, shortcuts, and presentation choices                                                                  | [The runtime, UIModel, or frontend component whose live behavior uses the value](../../reference/persistence/application-config.md)  |
-| Authored documents        | Customized shell layouts                                                                                                                      | The [layout document model](../../reference/shell/layout-document.md) and [shell workflow](../shell/layout-lifecycle.md)             |
-| Transient component state | Per-layout split and collapsible-panel state                                                                                                  | The [component-state model and specialized store](../../reference/shell/layout-state.md)                                             |
-| Interchange               | User-selected library YAML imports and exports                                                                                                | The [library format](../../reference/library/format/yaml.md) and [transfer workflow](../library/yaml-transfer.md), not `ConfigStore` |
-| Regenerable output        | [Cover caches](../resource/cover-art-delivery.md), [MPRIS artwork](../frontend/mpris.md), and [logs](../../reference/persistence/location.md) | The producing subsystem; these are not application truth                                                                             |
-
-Deleting a cache must not change library or managed-state facts.
-It can still change what is immediately displayable: cached cover bytes may be the only remaining copy after every carrying audio file is gone.
-
-Managed state normally flows through this boundary:
+Aobus has no monolithic persistence service: each component that owns a value's live behavior owns its typed model, explicit schema, compatibility rules, and save/restore policy, layered over shared LMDB, YAML, and atomic-file mechanisms.
 
 ```text
-semantic owner
-  -> coherent typed candidate or immutable snapshot
-  -> explicit owner-local schema
-  -> ConfigStore or specialized store
-  -> ao::yaml helpers
-  -> AtomicFile replacement
-  -> path selected by the composition root
+semantic owner -> coherent candidate / snapshot -> explicit owner schema
+               -> ConfigStore or specialized store -> ao::yaml -> AtomicFile -> composition-root path
 ```
 
-Load follows the boundary in reverse.
-Parsing a document does not make it usable: the schema and semantic owner must validate a complete candidate before replacing live state.
+## Storage mechanisms and domain owners
 
-## Ownership
+| Stored surface                                          | Mechanism and authority                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Durable music-library records                           | `ao::library::MusicLibrary` ([library structure](../library/structure.md), [database schema](../../reference/library/storage/database.md)) over [`ao::lmdb`](lmdb-operation.md)                                                                                                                            |
+| Grouped managed state, YAML trees, and file replacement | [`ConfigStore`, `ao::yaml`, and `AtomicFile`](managed-files.md); group registry in [application configuration](../../reference/persistence/application-config.md); paths in [managed locations](../../reference/persistence/location.md)                                                                   |
+| Interactive sessions and preferences                    | [Workspace](../workspace.md), [playback session](../playback/session-persistence.md), [presentation](../presentation/README.md), and [shell layouts](../shell.md) ([layout documents](../../reference/shell/layout-document.md))                                                                           |
+| Portable library YAML interchange                       | [Library YAML format](../../reference/library/format/yaml.md) and [YAML transfer](../library/yaml-transfer.md) (never `ConfigStore`)                                                                                                                                                                       |
+| Regenerable caches and logs                             | [Cover art caches](../cover-art-delivery.md), [Linux MPRIS art](../frontend/mpris.md), and [logs](../../reference/persistence/location.md); deleting caches never changes library or managed-state facts, though cached cover bytes may be the last surviving copy if all carrier audio files were removed |
 
-The component whose behavior depends on a value owns:
+## Ownership and composition invariants
 
-- the typed model and defaults;
-- stable schema names and representations;
-- version and migration policy;
-- semantic and cross-field validation;
-- the point at which a restored candidate becomes live; and
-- save triggers, acknowledgement, retry, and user reporting.
+- **Explicit owner schemas:** Every managed payload uses an explicit `ConfigSchema` beside its semantic owner (`ao/yaml/Reflect.h` is one-way output only and forbidden in application managed-state code). Deserialization produces an isolated candidate that the semantic owner validates before installing into live state.
+- **Path discovery boundary:** Composition roots resolve platform config/cache directories, overrides, and store sharing; runtime `LibraryPaths` derives only canonical `<root>/.aobus/...` database, managed-data, and log paths from a supplied music root.
+- **Single writer per target:** Each durable target has one application writer authority. Desktop restarts checkpoint or terminally retire playback state and release all old writers before spawning the successor ([desktop library lifecycle](../desktop-library-lifecycle.md), [session lifecycle](../session-lifecycle.md)); borrowed stores must outlive runtime shutdown.
+- **Library IDs in global stores:** Global files may hold library identities only when their lifecycle pairs the payload with the active library and validates those identities on restore.
+- **Composite multi-store saves:** Operations spanning independent files define per-store outcomes without cross-file rollback (for example, WinUI's desktop-settings commit runs a best-effort workspace checkpoint first, while only the atomic desktop-settings save determines operation success and durable-root admission).
 
-A schema or file store does not gain semantic ownership merely because it serializes a value.
-`ao::yaml` is a domain-neutral tree adapter.
-`ConfigStore` is a schema-neutral grouped-file mechanism.
-Neither discovers application schemas, enum mappings, defaults, or platform paths.
+## Format versioning and persisted data classes
 
-Current ownership is divided as follows:
+Each versioned format uses a monotonically increasing integer starting at `1` in the first release (pre-release development data is unsupported). Versions advance at most once per release cycle; builds read only documented versions and refuse newer ones without forward-compatibility flags ([Decision 0020](../../decision/0020-versioning-and-upgrade-policy.md)). Every persisted format belongs to one of three classes; the first two are closed lists whose membership requires a policy change.
 
-- `MusicLibrary` exclusively owns durable library records.
-- Runtime owns workspace and playback-session semantics.
-- UIModel owns platform-neutral shortcut, presentation, and layout payloads.
-- Frontend workflows own frontend-only preferences and save/restore lifecycle.
-- Composition roots select platform directories, music roots, overrides, and concrete store sharing.
-- `LibraryPaths` derives canonical per-library managed-data, database, and log locations from a supplied music root; it does not discover platform application directories.
+### Library data
 
-Global state may contain library identities only when its lifecycle explicitly pairs the payload with the active library and validates those identities before restore.
-Unrelated global preferences must not retain them.
+The [library database](../../reference/library/storage/database.md) and [library YAML](../../reference/library/format/yaml.md) hold irreplaceable user curation. Both accept version `1` only today, refuse newer versions without modifying them, and after the first release migrate every earlier released version forward without data loss ([library format changes](../../development/library-format-changes.md)).
 
-A composite operation that writes several independent stores defines each store's outcome and acknowledgement explicitly; one aggregate result must not silently describe them all.
-WinUI's desktop-settings candidate is the current composite: its best-effort workspace checkpoint is diagnostic-only, and the checked desktop-settings save that follows is the operation's result and alone gates durable library-root admission.
-Neither write rolls back the other.
+### Protected configuration
 
-## Schema boundary
+Protected formats hold deliberate user configuration that an older build must never silently discard or overwrite:
 
-Every managed payload uses an explicit schema beside its semantic or format owner.
-The schema fixes field names, representations, required and optional values, unknown-key policy, version dispatch, structural rejection, and any validation required before installation.
-Its deserialize operation receives an owner-supplied seed and returns a separate complete candidate.
+- `ConfigStore` groups (`ProtectedConfigSchema`, mapping with `uint32` `version`): `shortcuts` (GTK, TUI, Windows), `runtime` (GTK, TUI), TUI `preferences`, and Windows `desktop`;
+- shell layout presets (`ShellLayoutStore`);
+- AppKit `desktop.plist` (unversioned Foundation dictionary);
+- Windows user-authored theme document (currently unversioned, read-only).
 
-`ConfigStore` requires that schema at each load or save call.
-It has no reflected compatibility path, generic enum casting, application serialization trait, or implicit schema selection.
-The Core reflection helper is one-way output and is not a managed-state reader.
+For versioned protected groups and shell layout presets:
 
-Missing fields, unknown fields, unsupported versions, and malformed nested values are payload decisions, not global YAML policy.
-A compatibility path exists only when its owner specifies one.
+- Every schema change (including additive fields) increments `kVersion`, and every older released version remains readable ([managed-state schemas](../../development/managed-state-schemas.md)).
+- When stored `version > kVersion`, the build keeps session defaults, refuses `load()`, `save()`, `saveTogether()`, and `removeGroup()` with `NotSupported` (`ShellLayoutStore` likewise refuses removing newer or unreadable preset files), and carries newer sibling groups through unchanged on other group writes ([managed files](managed-files.md#protected-groups)).
+- On load, GTK, TUI, and Windows post one member-keyed warning to the [notification feed](../failure-and-reporting.md) stating that this version ignores and will not overwrite the member; subsequent save refusals add no duplicate feed warning unless the initiating command reports its own failure (such as shortcut editing).
+- Because `ConfigStore` caches its initial file snapshot without rereading external edits, concurrent writes by a newer build while an older build is already running can be overwritten on the older build's next sibling save; `ShellLayoutStore` rereads per preset save and avoids this window.
 
-## Store and writer boundaries
+AppKit `desktop.plist` rewrites the dictionary whole while preserving unknown top-level keys: existing top-level keys never change value or subtree schema, new settings use new top-level keys, and type-checked reads fall back per key (or skip invalid list items). The read-only Windows theme document leaves native Windows appearance active and posts a startup warning on load failure, and will gain a version before any breaking token change.
 
-`ConfigStore` owns one lazily established top-level YAML mapping and replaces the complete file for an effective mutation.
-Several groups may share one store only when they also share one writer authority and lifecycle.
-An instance caches its first accepted document and does not merge later external changes.
-Two instances targeting the same file can therefore overwrite each other's groups from stale snapshots.
+### Losable state and caches
 
-`ConfigStore` has no internal synchronization.
-Its owner must confine one instance to an executor or serialize access externally.
-It performs synchronous work and exposes no cancellation point.
+All other persisted artifacts — such as GTK `window`/`session` groups, playback sessions, `workspace`, shell component state, per-library presentation files, and caches — fall back to defaults on version mismatch or rejection, and later saves may overwrite them. The sole exception is `workspace`: when restore fails for any reason other than group absence, the session calls `ConfigStore::preserveGroup("workspace")` to retain the unread bytes until explicit removal while running an in-memory fallback view ([workspace](../workspace.md)).
 
-A specialized store is appropriate when the document boundary or synchronization contract differs.
-For example, shell component state is one complete document with a store-local mutex, while shell layout presets use bounded `ConfigStore` files and layout-specific preparation.
-Such a specialized contract does not extend to other stores.
+## Related documents
 
-Each durable target has one application-level writer authority.
-A parent-spawned desktop restart must release the old authority before launching its successor; independently launched processes are not serialized by the persistence mechanisms.
-
-## Restore and save boundaries
-
-Restore has three distinct stages:
-
-1. The store or file adapter establishes a syntactically acceptable document.
-2. The explicit schema returns an isolated typed candidate.
-3. The semantic owner validates identities and cross-object invariants, then commits, normalizes, falls back, or retains current state.
-
-Absence is not globally an error or a default.
-The owner decides whether it means first run, no customization, no restorable session, or a required-document failure.
-
-A grouped save follows this order:
-
-1. The owner captures one coherent value.
-2. Each schema serializes into an isolated copy of the complete document.
-3. The store emits and atomically replaces that complete candidate.
-4. Only after successful replacement does the store install the matching live document.
-5. The semantic owner acknowledges only the snapshot that actually succeeded.
-
-Atomic replacement prevents the helper from intentionally exposing a partially written target.
-It does not serialize writers, create a multi-file transaction, provide recovery generations, or guarantee survival across every power loss and filesystem.
-Those exact limits belong to the [atomic replacement specification](atomic-replacement.md).
-
-## Composition and lifetime
-
-GTK, TUI, WinUI, and CLI compose different subsets of the persistence model.
-The exact files are listed in the [location reference](../../reference/persistence/location.md); the exact groups and versions are listed in the [application managed-state reference](../../reference/persistence/application-config.md).
-
-Important composition rules are:
-
-- Runtime never discovers platform application directories.
-- Frontends do not duplicate canonical per-library database or managed-data derivation.
-- GTK uses separate per-library workspace state and global application state; its global store is also the injected playback-session store.
-- TUI keeps global preferences and shortcuts separate from its selected workspace/playback file and from per-library terminal presentation state.
-- WinUI keeps desktop settings and playback in independent global files, while database, workspace, and presentation state follow the selected library root.
-- CLI opens the library database and derived cache but does not load interactive managed state.
-- A borrowed playback-session store must outlive runtime persistence shutdown.
-
-Before replacing or destroying a runtime graph, owners run required final checkpoints while the referenced state and stores still exist.
-Playback-session shutdown precedes destruction of its sequence, transport, asynchronous runtime, and borrowed store.
-Frontend stores outlive the windows or controllers that receive their final save opportunity.
-
-Desktop library switching has an additional admission boundary: the old playback payload is removed and the old writer graph is released before a successor starts; the successor admits new playback persistence only after its selected root is durably accepted.
-The [desktop lifecycle specification](../desktop-library-lifecycle.md) and [interactive session lifecycle architecture](../session-lifecycle.md) own that workflow.
-
-## Failure boundary
-
-Persistence mechanisms preserve distinct failure categories so owners can choose fallback, retry, reporting, or transition blocking:
-
-- file inspection and I/O failures;
-- YAML syntax, node-kind, scalar, and schema rejection;
-- unsupported versions;
-- semantic candidate rejection; and
-- LMDB capacity, conflict, stale-map, and operational failures.
-
-Do not rewrite a normative transaction, replacement, or lifetime guarantee to match an implementation defect.
-Report the disagreement at the owning boundary.
-The [failure and reporting architecture](../failure/README.md) owns presentation and retention policy; the linked persistence contracts own their exact result and fatal channels.
-
-## Dependency direction
-
-- Core LMDB, YAML, and atomic-file mechanisms cannot depend on Runtime, UIModel, frontends, or application schemas.
-- Runtime may use Core mechanisms and derive paths from a supplied music root, but it cannot discover platform application directories.
-- UIModel may define serializable platform-neutral values and schemas, but it cannot resolve GTK, terminal, Windows, or XDG locations.
-- Frontends own platform locations, explicit overrides, and frontend-specific file adapters, but not cross-frontend runtime semantics.
-- Library LMDB truth and library YAML interchange never pass through `ConfigStore`.
-
-These boundaries keep one semantic owner, one writer authority, and one compatibility contract for each persisted value without forcing unrelated persistence domains behind one facade.
+- [LMDB operations](lmdb-operation.md)
+- [Managed files, YAML, and atomic replacement](managed-files.md)
+- [Managed file locations](../../reference/persistence/location.md)
+- [Application configuration](../../reference/persistence/application-config.md)
+- [Decision 0020: versioning and upgrade policy](../../decision/0020-versioning-and-upgrade-policy.md)
+- [Library format changes](../../development/library-format-changes.md)
+- [Managed-state schemas](../../development/managed-state-schemas.md)

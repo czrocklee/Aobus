@@ -1,140 +1,45 @@
----
-id: decision.0001.unified-list-ordering
-status: accepted
----
-
 # Decision 0001: unify saved Lists with an independent order overlay
+
+Aobus gives every saved List one derived-membership shape with an optional manual rank overlay instead of distinct Manual, Smart, Folder, and Playlist kinds.
 
 ## Context
 
-Aobus is centered on tag- and expression-based collection.
-The previous persisted Manual, Smart, and Folder distinctions made that model compete with a second copied-membership model, while presentation sorting already supplied most nonmanual order semantics.
-Users still need an authored sequence for Playlist-like listening, and that sequence must survive switching to album, artist, year, or custom presentations.
-
-The July 2026 unified List ordering design and its reviewer exchange accepted this decision before the version-5 implementation was activated.
-That review specifically challenged hidden-rank retention and global revision binding.
-The final verdict withdrew both objections after comparing their observable alternatives, while requiring explicit Remove wording, shared preference cleanup, maintenance feedback, compiled-and-tested intermediate changes, and documented keyboard repeat behavior.
+Aobus centers library curation on tags and predicate expressions, while presentation presets already handle grouped and sorted views.
+Maintaining separate Manual, Smart, Folder, and Playlist persisted kinds introduced a competing copied-membership model, branched editor and transfer rules, and gave tree nesting two incompatible meanings (source derivation versus visual folders), even though listeners still needed an authored track sequence that survives temporary switches to album, artist, or custom sort views.
 
 ## Decision
 
-Every persisted saved List has one shape:
+Every persisted List uses one representation: `parentId` selects the upstream source, `filter` restricts local membership (empty means identity), and `orderTrackIds` stores an optional rank overlay that never defines membership.
+**New Playlist…** is an authoring workflow over a membership tag plus the `list-order` presentation preference, and virtual All Tracks owns no persisted rank record.
 
-- `parentId` selects its upstream source;
-- `filter` is a local predicate, with empty text meaning identity;
-- `orderTrackIds` is an optional rank overlay and never membership;
-- name and description remain ordinary metadata.
-
-There is no persisted Manual, Smart, Folder, or Playlist kind.
-Nesting always means source derivation.
-**New Playlist...** is a tag-backed authoring template that creates an ordinary List and chooses the `list-order` presentation preference.
-
-Effective source order is:
-
-1. current members found in `orderTrackIds`, in raw rank order;
-2. current unranked members, in filtered parent order.
-
-Raw ranked IDs outside current membership are retained as hidden ranks.
-An ordinary predicate, parent, or tag edit does not prune them.
-Explicit **Remove from Playlist** removes the membership tag and forgets the selected List positions atomically; **Forget Hidden Positions** is the separate bulk-prune command.
-The user-visible Remove result must say that positions were forgotten.
-
-The first effective move lazily materializes all current members into rank and rewrites the complete List value.
-No-op moves do not materialize or commit.
-Presentation `sortBy` remains the final visible and playback ordering authority: an empty sort exposes source order, while a nonempty sort leaves saved rank intact but currently hidden.
-Grouping and relative moves through a transient quick filter are not writable order surfaces.
-Absolute **Move to Top** and **Move to Bottom** remain available through a transient quick filter because they are defined against the complete effective sequence, not the filtered projection.
-
-The virtual All Tracks source owns no rank record.
-A user who wants a whole-library authored order creates a root saved List with an identity filter.
-
-An order gesture binds runtime instance, committed library revision, List id, and complete effective TrackId sequence.
-The writer rechecks runtime identity, availability, committed revision, and List existence under its own mutation authority.
-Frontend view/source generation cancels a gesture early but is not transaction proof.
-Maintenance is a discrete unavailable state and must produce visible “library busy” feedback.
-
-List storage uses the version-5 canonical 20-byte header.
-Count and text lengths are 32-bit, and data offsets are derived rather than persisted redundantly.
-The exact byte diagram remains owned by the [database reference](../reference/library/storage/database.md).
+Effective source order places current members found in `orderTrackIds` first in rank order, followed by unranked current members in filtered parent order, while presentation `sortBy` remains the final display and playback ordering step.
+The first effective manual move lazily materializes all current members into `orderTrackIds`; ranks outside current membership persist as hidden positions until explicitly forgotten or removed via **Remove from Playlist**, and reorder commits validate against the runtime instance and committed library revision.
 
 ## Alternatives considered
 
-### Retain Manual, Smart, Folder, and Playlist kinds
-
-Rejected because expression membership and authored order are orthogonal.
-Kinds create branching source, editor, navigation, transfer, and lifecycle behavior without adding user capability.
-A Folder would also give tree indentation two meanings: sometimes derivation, sometimes visual organization.
-If large List collections become hard to navigate, search, pinning, recency, or UI-only collections can address that independently.
-
-### Store order in the presentation
-
-Rejected because a presentation describes reusable shape: grouping, sorting, fields, and suppression.
-Embedding TrackIds there would couple a reusable view spec to one List and make switching presentations lose or duplicate authored sequence.
-
-### Give All Tracks a writable order
-
-Rejected because All Tracks is a virtual system source rather than a saved List record.
-Persisting an unbounded global rank adds large automatic state and confuses library identity with user curation.
-An identity-filter root List provides the same user outcome explicitly.
-
-### Prune hidden ranks on every reorder
-
-Rejected after review.
-It makes an unrelated move of one visible track silently and permanently forget every currently hidden position.
-Whether a returning track recovers its place would then depend on whether an intervening reorder happened, which is less explainable than explicit hidden rank.
-It also does not remove the raw/effective distinction caused by lazy materialization, and hidden IDs would still exist between reorders.
-
-### Prune rank immediately when membership changes
-
-Rejected because ordinary metadata edits can temporarily remove a track.
-Immediate pruning would break the existing useful behavior that restoring membership restores position.
-Explicit Playlist removal remains available when departure should also forget rank.
-
-### Use source generation as writer authority
-
-Rejected because source and view replicas are downstream of committed storage and cannot prove an LMDB transaction current.
-A per-List generation would also need a new persisted or coordinator-owned consistency authority.
-Committed revision already serializes semantic mutations and protects the full effective-sequence evidence.
-Generation remains valuable as an earlier UI cancellation signal.
-
-### Eager materialization or sparse anchors
-
-Rejected because eager materialization writes large values for Lists that may never be manually arranged.
-A sparse TrackId vector cannot independently represent every total order and becomes coupled to a changing implicit parent tail.
-Lazy full materialization pays the complete rewrite only on an effective authored move and keeps semantics deterministic.
-
-### Persist explicit offsets or a 32-byte header
-
-Rejected because canonical packing derives every offset from one count and three lengths.
-Redundant offsets add validation and corruption states without adding capability.
+- **Retain Manual, Smart, Folder, and Playlist kinds:** splits membership across predicates and copied ID lists, multiplies lifecycle and YAML rules, and makes tree indentation ambiguous.
+- **Store manual order inside presentation presets:** couples reusable sort/group/column presets to a single List and destroys authored sequence when switching views.
+- **Give virtual All Tracks a persisted order:** adds an unbounded implicit global rank record when a root saved List with an empty filter expresses whole-library order explicitly.
+- **Prune hidden ranks on every reorder or membership edit:** makes temporary tag or filter edits and unrelated track moves silently erase returning tracks' prior positions.
+- **Eagerly materialize ranks or store sparse anchors:** bloats Lists that are never manually arranged, or fails to represent arbitrary total orders across changing parent tails.
+- **Persist explicit field offsets or a 32-byte header:** redundant with canonical length-derived packing and introduces extra validation and corruption states without adding capability.
+- **Use view-source generation as write authority:** relies on downstream replicas that cannot prove an LMDB write transaction current against committed revisions.
 
 ## Consequences
 
-- Membership has one authority: parent composition plus predicate evaluation.
-- Any saved List can retain manual rank and later expose it through any flat unsorted presentation.
-- Switching presentations never destroys rank, and playback reconstructs the same order as the view.
-- Hidden ranks and unranked tails are intentional concepts that transfer, mutation, source, UI, and tests must distinguish.
-- Each effective move is an O(List record size) rewrite; OS auto-repeat is suppressed so one held key does not issue repeated full rewrites.
-- A global unrelated commit can stale a gesture, but maintenance is explicitly unavailable and frontend generation usually cancels changed views earlier.
-- Renaming a Playlist does not rename its ordinary membership tag.
-- Ordinary deletion rejects dependents; explicit cascade previews and atomically deletes the subtree.
-- Every deleted List id must clear its presentation preference through the shared UIModel lifecycle.
-- Database version 5 and YAML version 3 intentionally reject their predecessors; there is one activation boundary rather than repeated user-visible migrations.
-- Intermediate implementation changes must compile and receive unit coverage while remaining unreachable from shipping frontend composition until the single activation point; they are not excluded from compilation with long-lived conditional code.
+- Parent derivation plus predicate evaluation is the sole membership authority across tree navigation, projections, playback, and YAML transfer.
+- Switching presentations never destroys saved rank, while hidden positions and unranked tails remain explicit states across mutation, transfer, and UI surfaces.
+- Each effective move rewrites the full List record (requiring keyboard auto-repeat suppression) and fails as stale after concurrent library commits.
+- Deleting a List rejects child dependents unless explicitly cascaded and clears orphaned per-List presentation preferences.
 
-## Current authorities
+## Related documents
 
-- [Library architecture](../system/library/structure.md)
-- [Track expression architecture](../system/query/README.md)
-- [Presentation architecture](../system/presentation/README.md)
 - [List model](../reference/library/model/list.md)
 - [Library database](../reference/library/storage/database.md)
 - [Library YAML format](../reference/library/format/yaml.md)
-- [Track sources](../system/library/track-source.md)
-- [Library mutations](../system/library/mutation.md)
-- [Track-list presentation](../system/presentation/track-presentation.md)
-- [List presentation preference](../system/presentation/list-preference.md)
-- [Organize music with Lists and Playlists](../user/organize-with-lists.md)
-
-## Supersession
-
-Not superseded.
+- [Library structure](../system/library/structure.md)
+- [Sources and projections](../system/library/sources-and-projections.md)
+- [Library mutation and publication](../system/library/mutation-and-publication.md)
+- [Track browsing](../system/presentation/track-browsing.md)
+- [Authoring](../system/presentation/authoring.md)
+- [Organize with Lists](../user/organize-with-lists.md)
