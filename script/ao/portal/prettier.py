@@ -12,7 +12,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import urllib.request
 import zipfile
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
@@ -21,11 +20,10 @@ from typing import cast
 from ao.core.build_lock import shared_file_lock
 from ao.core.paths import PROJECT_ROOT
 from ao.portal import build_dir
+from ao.portal.downloads import download, file_sha256
 from ao.portal.ready_tool import ReadyTool, ToolMissing
 
 MANIFEST_PATH = PROJECT_ROOT / "script/ao/prettier.json"
-# A bounded per-socket-operation timeout; the transfer itself is not bounded.
-_DOWNLOAD_TIMEOUT_SECONDS = 60
 _RECEIPT_FILE = ".aobus-prettier-receipt.json"
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 # The same Windows command-line budget Buildifier batches against.
@@ -148,20 +146,6 @@ def _probe(command: Sequence[str], version: str) -> None:
             f"{command[0]} must report Prettier version {version} with a successful --version probe"
             f" ({'; '.join(details)})"
         )
-
-
-def _download(url: str, destination: Path) -> None:
-    """Stream a pinned artifact to a staged file with a bounded socket timeout."""
-    with (
-        urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as source,
-        destination.open("wb") as target,
-    ):
-        shutil.copyfileobj(source, target)
-
-
-def _sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _extract_node(archive: Path, destination: Path, *, windows: bool) -> None:
@@ -309,7 +293,7 @@ def _verify_cache(
         raise PrettierError(damaged)
     try:
         document = _json_document(cache_receipt_path(cache).read_text(encoding="utf-8"))
-        executable_sha256 = _sha256(node)
+        executable_sha256 = file_sha256(node)
         tree_sha256 = _tree_digest(package)
     except (OSError, UnicodeError, PrettierError) as exc:
         raise PrettierError(f"{damaged}: {exc}") from exc
@@ -349,22 +333,22 @@ def _provision(
     stage = Path(tempfile.mkdtemp(prefix=".prettier-stage-", dir=cache.parent))
     try:
         node_archive_file = stage / "node-download"
-        _download(node_url, node_archive_file)
-        if _sha256(node_archive_file) != node_archive:
+        download(node_url, node_archive_file)
+        if file_sha256(node_archive_file) != node_archive:
             raise PrettierError("downloaded Node.js SHA-256 does not match prettier.json")
         node = stage / ("node.exe" if windows else "node")
         _extract_node(node_archive_file, node, windows=windows)
         node.chmod(0o755)
         package_archive_file = stage / "package-download"
-        _download(package_url, package_archive_file)
-        if _sha256(package_archive_file) != package_archive:
+        download(package_url, package_archive_file)
+        if file_sha256(package_archive_file) != package_archive:
             raise PrettierError("downloaded Prettier package SHA-256 does not match prettier.json")
         package = stage / "package"
         package.mkdir()
         _extract_package(package_archive_file, package)
         # Decoded content is checked against the manifest pins before any
         # staged runtime is probed or published.
-        if _sha256(node) != node_executable:
+        if file_sha256(node) != node_executable:
             raise PrettierError("extracted Node.js executable SHA-256 does not match prettier.json")
         if _tree_digest(package) != package_tree:
             raise PrettierError("extracted Prettier package tree does not match prettier.json")

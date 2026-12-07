@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from ao.portal import bazel_remote_cache as remote
-from ao.portal import r2_credentials
+from ao.portal import downloads, r2_credentials
 
 CREDENTIALS = {
     "R2_ENDPOINT": "https://account.r2.cloudflarestorage.com",
@@ -115,19 +115,23 @@ class InstallTest(unittest.TestCase):
         fetch.assert_called_once()
 
     def test_the_default_download_is_bounded_by_a_socket_timeout(self):
-        def served(url, timeout):
+        def served(url, *, timeout):
             self.assertEqual(url, self.selected.url)
-            self.assertEqual(timeout, remote._DOWNLOAD_TIMEOUT_SECONDS)
+            self.assertEqual(timeout, downloads.DOWNLOAD_TIMEOUT_SECONDS)
             return io.BytesIO(self.payload)
 
-        with mock.patch.object(remote.urllib.request, "urlopen", side_effect=served) as urlopen:
+        with mock.patch.object(downloads.urllib.request, "urlopen", side_effect=served) as urlopen:
             binary = remote.install(self.selected, self.directory)
-        urlopen.assert_called_once_with(self.selected.url, timeout=remote._DOWNLOAD_TIMEOUT_SECONDS)
+        urlopen.assert_called_once_with(self.selected.url, timeout=downloads.DOWNLOAD_TIMEOUT_SECONDS)
         self.assertEqual(binary.read_bytes(), self.payload)
 
     def test_a_failed_transport_leaves_no_partial_binary(self):
+        def fail_mid_download(_url, destination):
+            destination.write_bytes(b"partial")
+            raise OSError("download interrupted")
+
         with self.assertRaisesRegex(OSError, "download interrupted"):
-            remote.install(self.selected, self.directory, fetch=mock.Mock(side_effect=OSError("download interrupted")))
+            remote.install(self.selected, self.directory, fetch=fail_mid_download)
         self.assertEqual(list(self.directory.iterdir()), [])
 
 

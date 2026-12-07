@@ -79,7 +79,7 @@ class BazelHostTests(unittest.TestCase):
                 patch.object(native, "native_platform", return_value="windows"),
                 patch.object(native, "host_machine", return_value=machine),
                 patch.object(workspace, "_managed_tool", return_value=executable),
-                patch.object(workspace.urllib.request, "urlretrieve") as download,
+                patch.object(workspace.downloads, "download") as download,
                 patch.object(workspace, "_tool_version") as version,
                 self.assertRaisesRegex(native.BazelWorkspaceError, f"no pinned Bazel artifact for {key}"),
             ):

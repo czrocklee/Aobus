@@ -116,10 +116,9 @@ def _windows_static_link_patch(
         raise native.BazelWorkspaceError(f"unreviewed Windows static library sequence/interleaving: {name}: {actual}")
     if not system_libraries:
         return None
-    # The typed adapter deliberately rejects mixed static/system imports. The
-    # reviewed metadata puts these SDK libraries after every provider archive,
-    # so named linkopts lose no archive/system interleaving. Do not generalize
-    # this translation to unknown metadata or remove the adapter's order guard.
+    # The typed adapter rejects mixed static/system imports. The reviewed metadata
+    # puts these SDK libraries after every provider archive, so named linkopts
+    # lose no archive/system interleaving.
     present = [{"name": library, "kind": "static"} for library in libraries]
     removed = [{"name": library, "kind": "system"} for library in system_libraries]
     added = {"linkopts": [library + ".lib" for library in system_libraries]}

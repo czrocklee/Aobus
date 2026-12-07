@@ -410,9 +410,6 @@ class _Collector:
         line = _line(node)
         header = self._relative_file(current.file)
         if kind in {"CXXRecordDecl", "ClassTemplateDecl"}:
-            if kind == "CXXRecordDecl" and not node.get("completeDefinition") and not node.get("bases"):
-                # Keep incomplete standalone forward declarations; they still name a public type.
-                pass
             self._add(PublicDeclaration("class", qualified, header, self.area, line))
             return True
         if kind == "EnumDecl":

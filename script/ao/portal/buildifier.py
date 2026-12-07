@@ -2,27 +2,23 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
-import urllib.request
 from pathlib import Path
 from typing import Any, TextIO, cast
 
 from ao.core.build_lock import shared_file_lock
 from ao.core.paths import PROJECT_ROOT
 from ao.portal import build_dir
+from ao.portal.downloads import download, file_sha256
 from ao.portal.ready_tool import ReadyTool, ToolMissing
 
 MANIFEST_PATH = PROJECT_ROOT / "script/ao/buildifier.json"
-# A bounded per-socket-operation timeout; urlretrieve has none.
-_DOWNLOAD_TIMEOUT_SECONDS = 60
 
 
 class BuildifierError(RuntimeError):
@@ -105,22 +101,8 @@ def _tool_version(tool: Path, version: str) -> None:
         raise BuildifierError(f"{tool} must report buildifier version: {version} with a successful -version probe")
 
 
-def _download(url: str, destination: Path) -> None:
-    """Stream a pinned artifact to a staged file with a bounded socket timeout."""
-    with (
-        urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as source,
-        destination.open("wb") as target,
-    ):
-        shutil.copyfileobj(source, target)
-
-
-def _sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def _validate_native(tool: Path, sha256: str, version: str) -> None:
-    if _sha256(tool) != sha256:
+    if file_sha256(tool) != sha256:
         raise BuildifierError(f"managed Buildifier SHA-256 mismatch: {tool}; remove the damaged cache explicitly")
     _tool_version(tool, version)
 
@@ -189,8 +171,8 @@ def executable(*, provision: bool = True) -> Path:
             os.close(descriptor)
             staged = Path(name)
             try:
-                _download(url, staged)
-                if _sha256(staged) != sha256:
+                download(url, staged)
+                if file_sha256(staged) != sha256:
                     raise BuildifierError("downloaded Buildifier SHA-256 does not match buildifier.json")
                 staged.chmod(0o755)
                 _validate_native(staged, sha256, version)

@@ -126,6 +126,7 @@ _PORTAL = [
     "script/ao/portal/dependency_checks.py",
     "script/ao/portal/doc_check.py",
     "script/ao/portal/documentation_checks.py",
+    "script/ao/portal/downloads.py",
     "script/ao/portal/git_files.py",
     "script/ao/portal/guardrails.py",
     "script/ao/portal/host_checks.py",
@@ -265,6 +266,7 @@ _WINUI_ADMISSION = [
     "script/ao/policy/dependency_policy.py",
     "script/ao/portal/__init__.py",
     "script/ao/portal/build_dir.py",
+    "script/ao/portal/downloads.py",
     "script/ao/portal/winui.py",
 ]
 

@@ -355,7 +355,7 @@ class PrettierProvisionTest(unittest.TestCase):
         # The pinned Nix shell exports its selection; managed admission, which
         # the lightweight Linux docs CI host also uses, must stay selectable.
         stack.enter_context(mock.patch.dict(os.environ, {"AOBUS_STATE_ROOT": str(self.state), "AO_NIX_PRETTIER": ""}))
-        self.download = stack.enter_context(mock.patch.object(prettier, "_download", side_effect=self._download))
+        self.download = stack.enter_context(mock.patch.object(prettier, "download", side_effect=self._download))
         self.process = stack.enter_context(mock.patch.object(prettier.subprocess, "run", side_effect=self._process))
         real_lock = prettier.shared_file_lock
 

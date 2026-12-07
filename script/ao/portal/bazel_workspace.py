@@ -11,7 +11,6 @@ import os
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -19,7 +18,7 @@ from urllib.parse import urlparse
 
 from ao.core import bazel_native as native
 from ao.core import proc
-from ao.portal import bazel_environment, build_dir
+from ao.portal import bazel_environment, build_dir, downloads
 from ao.portal import bazel_providers as providers
 
 TOOLCHAIN = native.PROJECT_ROOT / "script/ao/bazel-toolchain.json"
@@ -141,10 +140,10 @@ def _publish_tool(download: Path, executable: Path, expected_sha256: str) -> Non
     staged = Path(name)
     try:
         shutil.copyfile(download, staged)
-        if native.sha256(staged) != expected_sha256:
+        if downloads.file_sha256(staged) != expected_sha256:
             raise native.BazelWorkspaceError("staged Bazel SHA-256 does not match bazel-toolchain.json")
         staged.chmod(0o755)
-        if executable.is_file() and native.sha256(executable) == expected_sha256:
+        if executable.is_file() and downloads.file_sha256(executable) == expected_sha256:
             # A concurrent setup already published identical verified bytes.
             return
         try:
@@ -152,27 +151,18 @@ def _publish_tool(download: Path, executable: Path, expected_sha256: str) -> Non
         except OSError:
             # Another setup may have published and started the same executable;
             # Windows cannot replace a running binary. Reuse only verified bytes.
-            if not executable.is_file() or native.sha256(executable) != expected_sha256:
+            if not executable.is_file() or downloads.file_sha256(executable) != expected_sha256:
                 raise
     finally:
         staged.unlink(missing_ok=True)
-
-
-# Bounds each blocking socket operation of a managed Bazel download, not the
-# total transfer; a stalled mirror fails the setup instead of hanging it.
-_DOWNLOAD_TIMEOUT = 60.0
 
 
 def _install_managed_tool(executable: Path, artifact: dict[str, Any]) -> None:
     executable.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="aobus-bazel-") as temporary:
         download = Path(temporary) / "bazel"
-        with (
-            urllib.request.urlopen(artifact["url"], timeout=_DOWNLOAD_TIMEOUT) as response,
-            download.open("wb") as sink,
-        ):
-            shutil.copyfileobj(response, sink)
-        if native.sha256(download) != artifact["sha256"]:
+        downloads.download(artifact["url"], download)
+        if downloads.file_sha256(download) != artifact["sha256"]:
             raise native.BazelWorkspaceError("downloaded Bazel SHA-256 does not match bazel-toolchain.json")
         _publish_tool(download, executable, artifact["sha256"])
 
@@ -197,11 +187,11 @@ def bazel_executable(*, setup: bool = False) -> Path:
             if not setup:
                 raise native.BazelWorkspaceError("managed Bazel is missing; run ao setup bazel")
             _install_managed_tool(executable, artifact)
-        elif setup and native.sha256(executable) != artifact["sha256"]:
+        elif setup and downloads.file_sha256(executable) != artifact["sha256"]:
             # An explicit setup repairs existing corrupt bytes; ready commands
             # keep failing closed on the mismatch check below.
             _install_managed_tool(executable, artifact)
-        if native.sha256(executable) != artifact["sha256"]:
+        if downloads.file_sha256(executable) != artifact["sha256"]:
             raise native.BazelWorkspaceError(f"managed Bazel SHA-256 mismatch: {executable}")
     _tool_version(executable, lock["version"])
     return executable

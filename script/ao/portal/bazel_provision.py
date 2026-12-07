@@ -14,7 +14,6 @@ import os
 import shutil
 import subprocess
 import tarfile
-import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -25,13 +24,12 @@ from ao.core.paths import PROJECT_ROOT
 from ao.policy import dependency_policy, windows_llvm_sdk
 from ao.portal import bazel_providers as providers
 from ao.portal import build_dir
+from ao.portal.downloads import download, file_sha256
 
 NUGET_LOCK = PROJECT_ROOT / "app/windows-winui/packages.config"
 # Every tree's restore writes and reads this marker and lock beside the shared packages.
 _NUGET_MARKER = ".aobus-nuget-complete"
 _NUGET_LOCK_FILE = "restore.lock"
-# A bounded per-socket-operation timeout; urlretrieve has none.
-_DOWNLOAD_TIMEOUT_SECONDS = 60
 
 
 def _run_logged(argv: list[str], log: Path) -> None:
@@ -143,35 +141,21 @@ def restore_nuget(tree: Path) -> Path:
     return packages
 
 
-def _file_sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def _download(url: str, destination: Path) -> None:
-    """Stream a pinned archive to a staged file with a bounded socket timeout."""
-    with (
-        urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as source,
-        destination.open("wb") as target,
-    ):
-        shutil.copyfileobj(source, target)
-
-
 def _llvm_archive(cache: Path, manifest: windows_llvm_sdk.Manifest) -> Path:
     name = f"clang%2Bllvm-{manifest.version}-x86_64-pc-windows-msvc.tar.xz"
     archive = cache / "downloads" / f"llvm-{manifest.version}" / name
-    if archive.is_file() and _file_sha256(archive) == manifest.archive_sha256:
+    if archive.is_file() and file_sha256(archive) == manifest.archive_sha256:
         return archive
     url = f"https://github.com/llvm/llvm-project/releases/download/llvmorg-{manifest.version}/{name}"
     archive.parent.mkdir(parents=True, exist_ok=True)
     partial = archive.with_name(name + ".partial")
     print(f"Downloading LLVM {manifest.version} Windows SDK: {url}", flush=True)
     try:
-        _download(url, partial)
+        download(url, partial)
     except BaseException:
         partial.unlink(missing_ok=True)
         raise
-    if _file_sha256(partial) != manifest.archive_sha256:
+    if file_sha256(partial) != manifest.archive_sha256:
         partial.unlink()
         raise BazelWorkspaceError(f"downloaded LLVM SDK SHA-256 does not match {windows_llvm_sdk.MANIFEST}")
     os.replace(partial, archive)

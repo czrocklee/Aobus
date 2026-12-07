@@ -10,7 +10,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from unittest.mock import Mock, patch
 
@@ -174,15 +174,15 @@ class BazelWorkspaceTests(unittest.TestCase):
             },
         }
 
-        def download(url, timeout=None):
-            return closing(io.BytesIO(b"wrong"))
+        def download(_url, destination):
+            destination.write_bytes(b"wrong")
 
         with (
             patch.object(native, "read_json", return_value=lock),
             patch.object(native, "native_platform", return_value="macos"),
             patch.object(workspace, "_artifact_key", return_value="darwin-arm64"),
             patch.object(workspace, "_managed_tool", return_value=executable),
-            patch.object(workspace.urllib.request, "urlopen", side_effect=download),
+            patch.object(workspace.downloads, "download", side_effect=download),
             patch.dict(os.environ, {}, clear=True),
         ):
             with self.assertRaisesRegex(native.BazelWorkspaceError, "SHA-256"):
@@ -205,7 +205,7 @@ class BazelWorkspaceTests(unittest.TestCase):
             patch.object(workspace, "_artifact_key", return_value="darwin-arm64"),
             patch.object(workspace, "_managed_tool", return_value=executable),
             patch.object(
-                workspace.urllib.request, "urlopen", side_effect=lambda url, timeout=None: closing(io.BytesIO(payload))
+                workspace.downloads.urllib.request, "urlopen", side_effect=lambda url, *, timeout: io.BytesIO(payload)
             ) as fetch,
             patch.object(workspace, "_tool_version") as version,
             patch.object(workspace.os, "replace", wraps=os.replace) as replace,
@@ -243,7 +243,7 @@ class BazelWorkspaceTests(unittest.TestCase):
             patch.object(workspace, "_artifact_key", return_value="darwin-arm64"),
             patch.object(workspace, "_managed_tool", return_value=executable),
             patch.object(
-                workspace.urllib.request, "urlopen", side_effect=lambda url, timeout=None: closing(io.BytesIO(payload))
+                workspace.downloads.urllib.request, "urlopen", side_effect=lambda url, *, timeout: io.BytesIO(payload)
             ) as fetch,
             patch.object(workspace, "_tool_version"),
             patch.dict(os.environ, {}, clear=True),

@@ -9,7 +9,6 @@ provisioner own the contracts these cases compare against.
 """
 
 import hashlib
-import io
 import json
 import os
 import subprocess
@@ -275,7 +274,7 @@ class LlvmSdkProvisionTest(unittest.TestCase):
 
         with (
             patch.dict(os.environ, environment or self.environment, clear=True),
-            patch.object(provision, "_download", side_effect=retrieve),
+            patch.object(provision, "download", side_effect=retrieve),
         ):
             return provision.install_llvm_sdk()
 
@@ -292,21 +291,14 @@ class LlvmSdkProvisionTest(unittest.TestCase):
         self.assertEqual(self.install(), self.sdk)
         self.assertEqual(len(self.downloads), 1)
 
-    def test_the_archive_download_is_bounded_by_a_socket_timeout(self):
-        def served(url, timeout):
-            self.assertEqual(url, self.url)
-            self.assertEqual(timeout, provision._DOWNLOAD_TIMEOUT_SECONDS)
-            return io.BytesIO(self.archive.read_bytes())
-
-        destination = self.root / "staged"
-        with patch.object(provision.urllib.request, "urlopen", side_effect=served):
-            provision._download(self.url, destination)
-        self.assertEqual(destination.read_bytes(), self.archive.read_bytes())
-
     def test_a_failed_transport_leaves_no_partial_archive_or_sdk(self):
+        def fail_mid_download(_url, destination):
+            destination.write_bytes(b"partial")
+            raise OSError("download interrupted")
+
         with (
             patch.dict(os.environ, self.environment, clear=True),
-            patch.object(provision, "_download", side_effect=OSError("download interrupted")),
+            patch.object(provision, "download", side_effect=fail_mid_download),
         ):
             with self.assertRaisesRegex(OSError, "download interrupted"):
                 provision.install_llvm_sdk()

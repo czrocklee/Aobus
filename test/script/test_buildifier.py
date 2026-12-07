@@ -385,7 +385,7 @@ class BuildifierProvisionTest(unittest.TestCase):
         self.windows_state = stack.enter_context(
             mock.patch.object(buildifier.build_dir, "windows_state_root", return_value=self.state)
         )
-        self.download = stack.enter_context(mock.patch.object(buildifier, "_download", side_effect=self._download))
+        self.download = stack.enter_context(mock.patch.object(buildifier, "download", side_effect=self._download))
         self.process = stack.enter_context(mock.patch.object(buildifier.subprocess, "run", side_effect=self._process))
         real_lock = buildifier.shared_file_lock
 
@@ -579,23 +579,6 @@ class BuildifierProvisionTest(unittest.TestCase):
         self.process.assert_not_called()
 
 
-class BuildifierDownloadTest(unittest.TestCase):
-    def test_the_pinned_download_is_bounded_by_a_socket_timeout(self):
-        payload = b"pinned Buildifier executable fixture"
-        url = "https://github.com/bazel-contrib/buildtools/releases/download/v10.1.0/buildifier-darwin-arm64"
-
-        def served(url, timeout):
-            self.assertEqual(timeout, buildifier._DOWNLOAD_TIMEOUT_SECONDS)
-            return io.BytesIO(payload)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            destination = Path(temporary) / "staged"
-            with mock.patch.object(buildifier.urllib.request, "urlopen", side_effect=served) as urlopen:
-                buildifier._download(url, destination)
-            self.assertEqual(destination.read_bytes(), payload)
-        urlopen.assert_called_once_with(url, timeout=buildifier._DOWNLOAD_TIMEOUT_SECONDS)
-
-
 @unittest.skipIf(os.name == "nt", "Nix provider admission uses POSIX store paths")
 class BuildifierNixTest(unittest.TestCase):
     def setUp(self):
@@ -627,7 +610,7 @@ class BuildifierNixTest(unittest.TestCase):
         )
         self.access = stack.enter_context(mock.patch.object(buildifier.os, "access", return_value=True))
         self.process = stack.enter_context(mock.patch.object(buildifier.subprocess, "run", side_effect=self._process))
-        self.download = stack.enter_context(mock.patch.object(buildifier.urllib.request, "urlretrieve"))
+        self.download = stack.enter_context(mock.patch.object(buildifier, "download"))
 
     def _process(self, argv, **kwargs):
         self.assertEqual(argv, [str(self.tool), "-version", "-config=off"])

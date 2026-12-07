@@ -65,11 +65,7 @@ def _paths(value: object, label: str) -> list[str]:
 
 
 def replay_mode(path: str) -> str:
-    """Return the lint mode of one replayed main.
-
-    Keep in sync with _identity_mode in bazel/lint/lint.bzl: test sources stay
-    RELAXED except the deliberately invalid lint fixtures.
-    """
+    """Return the lint mode that ``_identity_mode`` in ``bazel/lint/lint.bzl`` gives one replayed main."""
     return "RELAXED" if path.startswith("test/") and not path.startswith("test/lint/fixture/") else "STRICT"
 
 

@@ -1,5 +1,6 @@
 """Selection and verdicts owned by whole-graph lint."""
 
+import ast
 import io
 import json
 import os
@@ -8,10 +9,12 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from ao.core.paths import PROJECT_ROOT
 from ao.graph import bazel_graph_lint
-from ao.graph.bazel_graph_lint import replay_wrapper, select_consumer
+from ao.graph.bazel_graph_lint import replay_mode, replay_wrapper, select_consumer
 from ao.graph.bazel_graph_lint_gate import load_replay_result
 from ao.graph.bazel_graph_lint_gate import main as gate_main
 from ao.graph.bazel_lint_schema import Identity
@@ -73,6 +76,35 @@ class ReplaySelectionTest(unittest.TestCase):
             for path, identity in entries
         }
         self.assertEqual(select_consumer(_HEADER, candidates, reports)["report"], "local.json")
+
+
+def _aspect_identity_mode():
+    source = PROJECT_ROOT / "bazel/lint/lint.bzl"
+    module = ast.parse(source.read_text(encoding="utf-8"))
+    definition = next(
+        node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == "_identity_mode"
+    )
+    namespace: dict[str, object] = {}
+    exec(compile(ast.Module(body=[definition], type_ignores=[]), str(source), "exec"), namespace)
+    return namespace["_identity_mode"]
+
+
+class ReplayModeTest(unittest.TestCase):
+    def test_replay_mode_matches_the_lint_aspect_for_every_source_class(self):
+        identity_mode = _aspect_identity_mode()
+        for path, expected in (
+            ("lib/sample/Sample.cpp", "STRICT"),
+            ("include/ao/Sample.h", "STRICT"),
+            ("test/sample/SampleTest.cpp", "RELAXED"),
+            ("test/lint/LintTest.cpp", "RELAXED"),
+            ("test/lint/fixtures/Sample.cpp", "RELAXED"),
+            ("test/lint/fixture/Invalid.cpp", "STRICT"),
+            ("app/test/View.cpp", "STRICT"),
+            ("testdata/Sample.cpp", "STRICT"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(replay_mode(path), expected)
+                self.assertEqual(identity_mode(SimpleNamespace(short_path=path), "lint"), expected)
 
 
 class GraphWorkspace(unittest.TestCase):
