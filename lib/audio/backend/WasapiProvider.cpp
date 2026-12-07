@@ -77,8 +77,6 @@ namespace ao::audio::backend
     }
 
     /**
-     * @brief Keeps the process-wide COM multithreaded apartment alive.
-     *
      * Threads that never call CoInitializeEx become implicit members of the
      * MTA while this usage is held, so provider threads can use the MMDevice
      * interfaces without per-thread apartment management.
@@ -216,8 +214,6 @@ namespace ao::audio::backend
   struct WasapiProvider::Impl final
   {
     /**
-     * @brief Endpoint notification sink registered with the device enumerator.
-     *
      * Lifetime is owned by Impl (member, no heap refcount): the enumerator is
      * always unregistered before destruction, so AddRef/Release are inert as
      * in the documented member-embedded IMMNotificationClient pattern.

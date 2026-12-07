@@ -141,7 +141,6 @@ namespace ao::gtk::layout::test
     auto fixture = LayoutRuntimeFixture{"io.github.aobus.collapsible_test"};
     auto& scope = fixture.attachTrackDetailScope();
 
-    // Set up a snapshot with some metadata and technical fields
     auto snap = rt::TrackDetailSnapshot{};
     snap.trackIds = {TrackId{1}};
     rt::trackFieldArrayAt(snap.fields, rt::TrackField::Title).optValue = std::string{"Test Title"};

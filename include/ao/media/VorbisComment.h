@@ -14,8 +14,6 @@
 namespace ao::media
 {
   /**
-   * @brief Whether bytes after the comment list are acceptable.
-   *
    * A FLAC VORBIS_COMMENT block ends exactly at its list, while an OpusTags
    * packet may carry padding or further data after it.
    */

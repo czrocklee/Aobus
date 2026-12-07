@@ -224,9 +224,8 @@ namespace ao::audio::backend::test
         return _firstFormat != nullptr && (secondPositions.empty() || _secondFormat != nullptr);
       }
 
-      // Claims the first add_listener while armed. Leaves the caller's spa_hook
-      // untouched so the zero SpaHookGuard stays a no-op. Does not register a
-      // native listener.
+      // Claims the first add_listener while armed. Leaves the caller's spa_hook untouched so the zero SpaHookGuard
+      // stays a no-op.
       bool tryCaptureListener(::pw_stream* stream, ::pw_stream_events const* events, void* data) noexcept
       {
         if (_retired)

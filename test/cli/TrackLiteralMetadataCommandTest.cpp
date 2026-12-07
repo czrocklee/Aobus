@@ -109,8 +109,7 @@ namespace ao::cli::test
     CHECK(literalTags(tree.rootref()) ==
           std::vector<std::string>{"[[aabb]]", "[]", "[live]", "[source=manual]", "a,b", "live"});
 
-    // Plain and bracketed identities coexist: deletion must not hit the plain
-    // key/tag that CLI11's vector codec formerly substituted.
+    // Plain and bracketed identities coexist: deletion must not hit the plain key/tag.
     result = fixture.run({"track",
                           "update",
                           trackArg,
@@ -412,8 +411,7 @@ namespace ao::cli::test
       std::optional<std::string> optExpected;
     };
 
-    // The patch is keyed by custom key, so applying every --set before every
-    // --unset used to let --unset win whatever the argument order was.
+    // The patch is keyed by custom key, so --set and --unset must take effect in argument order.
     for (auto const& [suffix, optExpected] : std::vector<Case>{
            {.suffix = {"--set", "mood=bright", "--", "--unset", "mood"}, .optExpected = std::nullopt},
            {.suffix = {"--unset", "mood", "--", "--set", "mood=bright"}, .optExpected = "bright"},

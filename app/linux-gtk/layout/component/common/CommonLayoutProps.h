@@ -9,8 +9,5 @@
 
 namespace ao::gtk::layout
 {
-  /**
-   * @brief Apply common layout properties (align, sizing, etc.) to a widget.
-   */
   void applyCommonProps(Gtk::Widget& widget, uimodel::LayoutNode const& node);
 }

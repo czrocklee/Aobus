@@ -68,7 +68,6 @@ namespace ao::audio::backend::test
     CHECK(decoderPtr->streamInfo() == info);
 
     // Parsed observations only: native channel-count admission precedes this stage.
-    // No device is opened, no upmix is requested, and no physical routing is proved.
     SECTION("FC maps while ambiguous or missing positions remain eligible without invented roles")
     {
       struct Observation final

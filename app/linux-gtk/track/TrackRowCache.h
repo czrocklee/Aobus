@@ -29,12 +29,8 @@ namespace ao::gtk
   class TrackRowObject;
 
   /**
-   * TrackRowCache - Central repository and shared cache for UI TrackRows.
-   *
-   * Responsibilities:
-   * - Load track metadata from LMDB on first request.
-   * - Cache and share Glib::RefPtr<TrackRowObject> instances across all playlists/tabs.
-   * - Provider manages its own transactions internally.
+   * Shares Glib::RefPtr<TrackRowObject> instances across all playlists and tabs. The cache manages its own
+   * transactions.
    *
    * A view with FilePath visible can include the path in its first row load.
    * A FilePath cell can also promote an already loaded path-free row at bind;

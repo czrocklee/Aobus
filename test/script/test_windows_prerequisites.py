@@ -147,7 +147,6 @@ class NativePowerShellTest(unittest.TestCase):
         if mock:
             scenario["mock"] = mock
         result = self.run_driver(scenario)
-        # The child stdout must contain exactly one report with its actual exit code.
         result["report"] = json.loads(result["stdout"])
         self.assertEqual(result["report"]["exitCode"], result["exitCode"])
         return result
@@ -334,7 +333,6 @@ class NativePowerShellTest(unittest.TestCase):
         self.assertEqual(result["exitCode"], 0)
         self.assertTrue(result["report"]["vcRuntime"]["ready"])
         self.assertTrue(result["report"]["windowsAppRuntime"]["ready"])
-        # Both files must be verified before the first installer launch.
         boundaries = [call["kind"] for call in result["calls"] if call["kind"] in {"signature", "process"}]
         self.assertEqual(boundaries, ["signature", "signature", "process", "process"])
         signatures = [call for call in result["calls"] if call["kind"] == "signature"]

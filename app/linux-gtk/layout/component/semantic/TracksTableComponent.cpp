@@ -27,9 +27,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief track.table
-     */
     class TracksTableComponent final : public LayoutComponent
     {
     public:

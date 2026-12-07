@@ -62,7 +62,6 @@ namespace ao::rt::test
       }
     }
 
-    // "album-artists" was renamed to "artists"; the former "artists" is now "performers".
     CHECK_FALSE(parseTrackPresetId("album-artists"));
   }
 
@@ -356,8 +355,6 @@ namespace ao::rt::test
 
   TEST_CASE("technical preset - exposes file inspection columns")
   {
-    // FileSize/ModifiedTime are manifest-sourced and not yet sortable, so the
-    // preset falls back to a metadata-only sort order.
     checkSpec(builtinTrackPresentationPreset(BuiltinPreset::Technical).spec,
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Technical,

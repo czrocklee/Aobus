@@ -156,7 +156,6 @@ namespace ao::library::test
       return payload;
     }
 
-    /** The deep verifier must reject the record. */
     void checkVerifierRejects(std::vector<std::byte> const& data)
     {
       auto const reader = detail::TrackColdReader{data};

@@ -378,8 +378,6 @@ namespace ao::audio::test
 
     SECTION("Failure entered by a seek-time format abort")
     {
-      // Re-enter the intact first frame before seeking into the changed
-      // second frame, exercising a seek-target format failure.
       REQUIRE(decoder.seek(std::chrono::milliseconds{0}));
       auto const rereadRes = decoder.readNextBlock();
       REQUIRE(rereadRes);
@@ -393,8 +391,6 @@ namespace ao::audio::test
       CHECK_FALSE(abortSeekRes.error().message.empty());
       checkFirstFrameBlock(*rereadRes, encoding);
 
-      // Another seek without flush preserves the recorded failure together
-      // with its diagnostic location instead of clearing it.
       auto const seekRes = decoder.seek(std::chrono::milliseconds{0});
       REQUIRE_FALSE(seekRes);
       checkPreservedError(seekRes.error(), abortSeekRes.error());

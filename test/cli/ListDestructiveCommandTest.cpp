@@ -205,7 +205,6 @@ namespace ao::cli::test
     CHECK(dryRun.entries[2].name == "Grandchild");
     CHECK(dryRun.entries[2].forgottenPositionCount == "0");
 
-    // The preview commits nothing: every list and the root's saved order remain.
     result = fixture.run({"list", "show"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Root"));
@@ -226,7 +225,6 @@ namespace ao::cli::test
     CHECK(committed.rootListId == std::to_string(rootId));
     CHECK(committed.entries == dryRun.entries);
 
-    // The whole chain is gone root-first and the unrelated list survives.
     result = fixture.run({"list", "show"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Keeper"));
@@ -262,7 +260,6 @@ namespace ao::cli::test
     checkDomainFailure(
       fixture.run({"list", "delete", "--dry-run", std::to_string(parentId)}), "has dependent Lists: Child");
 
-    // Both refusals leave the hierarchy untouched.
     result = fixture.run({"list", "show"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "Parent"));
@@ -384,7 +381,6 @@ namespace ao::cli::test
     requireOrderReport(
       result.out, "reset", std::to_string(playlistId), "applied", std::to_string(playlistOrder.size()));
 
-    // Reset clears only its own list; the sibling keeps its saved ranks.
     result = fixture.run({"-O", "json", "list", "dump"});
     REQUIRE(result.status == 0);
     CHECK(storedOrderIds(result.out, playlistId).empty());
@@ -396,7 +392,6 @@ namespace ao::cli::test
                    "reset list order: " + std::to_string(otherId) + " (applied; forgot " +
                      std::to_string(otherOrder.size()) + " positions)"));
 
-    // An empty order makes reset a no-op that reports zero forgotten positions.
     result = fixture.run({"list", "order", "reset", std::to_string(playlistId)});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "reset list order: " + std::to_string(playlistId) + " (no-op; forgot 0 positions)"));
@@ -461,8 +456,6 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     requireOrderReport(result.out, "forget-hidden", std::to_string(playlistId), "applied", "1");
 
-    // Only the hidden position disappeared; the visible tracks keep their
-    // relative ranks from the saved order.
     result = fixture.run({"-O", "json", "list", "dump"});
     REQUIRE(result.status == 0);
     auto const orderAfter = storedOrderIds(result.out, playlistId);

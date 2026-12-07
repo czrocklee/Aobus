@@ -45,7 +45,6 @@ namespace ao::tui
     std::string path{};
   };
 
-  /// Everything one coherent read produced for an editor.
   struct TrackEditorPreparation final
   {
     std::vector<TrackEditorTarget> targets{};
@@ -71,7 +70,6 @@ namespace ao::tui
     Tracks,
   };
 
-  /// What the editor is currently allowed to do about writing.
   enum class TrackEditorStatus : std::uint8_t
   {
     /// A valid draft can be submitted through the retained session.
@@ -104,9 +102,6 @@ namespace ao::tui
     bool operator==(TrackEditorPatchSummary const&) const = default;
   };
 
-  /**
-   * @brief The centered modal track properties and tags editor for one to many targets.
-   */
   class TrackPropertiesEditor final
   {
   public:
@@ -123,7 +118,6 @@ namespace ao::tui
     std::vector<TrackEditorTarget> const& targets() const noexcept { return _targets; }
     TrackEditorMode mode() const noexcept { return _mode; }
     TrackEditorTab tab() const noexcept { return _tab; }
-    /// Whether any field or tag carries intent to write.
     bool isDirty() const noexcept;
     bool isEditingCredits() const noexcept { return _metadataEditor.isEditingCredits(); }
     /// Whether a dirty Escape or reload is waiting for the user to confirm losing the draft.
@@ -138,7 +132,6 @@ namespace ao::tui
     /// Consumes the pending owner request; a second call reports None.
     TrackEditorRequest takeRequest() noexcept;
 
-    /// Whether Apply would be accepted right now.
     bool canApply() const noexcept;
     /// What the included fields and tag edits would write, for the footer's save summary.
     TrackEditorPatchSummary patchSummary() const noexcept;

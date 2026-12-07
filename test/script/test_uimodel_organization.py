@@ -31,7 +31,6 @@ class UimodelOrganizationTest(unittest.TestCase):
             self.put(name, "field/Example.h", "namespace ao::uimodel {}\n")
         self.assertTrue(self.audit().ok)
 
-        # Test files declare the test namespace; public headers declare detail.
         for name in ("public", "test"):
             with self.subTest(root=name):
                 self.put(name, "field/Example.h", "namespace ao::uimodel::feature {}\n")
@@ -40,7 +39,6 @@ class UimodelOrganizationTest(unittest.TestCase):
                 self.assertIn("declares a feature namespace", result.errors[0].detail)
                 self.put(name, "field/Example.h", "namespace ao::uimodel {}\n")
 
-        # Source files outside the final folder layout are rejected in every root.
         for name in self.roots:
             with self.subTest(root=name):
                 self.put(name, "Outside.cpp", "")

@@ -51,9 +51,6 @@ namespace ao::gtk
   class TrackRowCache;
   class TrackListModel;
 
-  /**
-   * TrackPageEntry holds the per-page state for a track list.
-   */
   struct TrackPageEntry final
   {
     rt::ViewId viewId{};
@@ -61,9 +58,6 @@ namespace ao::gtk
     std::unique_ptr<TrackViewPage> pagePtr = {};
   };
 
-  /**
-   * TrackPageHost manages the creation, lookup, and lifecycle of track pages.
-   */
   class TrackPageHost final
   {
   public:
@@ -82,7 +76,6 @@ namespace ao::gtk
                   std::function<void(Error const&)> onSourceRevealFailed = {});
     ~TrackPageHost();
 
-    // Not copyable or movable
     TrackPageHost(TrackPageHost const&) = delete;
     TrackPageHost& operator=(TrackPageHost const&) = delete;
     TrackPageHost(TrackPageHost&&) = delete;
@@ -107,9 +100,7 @@ namespace ao::gtk
       return _groupCoverPlaceholderStyle;
     }
 
-    /**
-     * @return The list ID of the currently visible page, or rt::kAllTracksListId if none.
-     */
+    // Falls back to rt::kAllTracksListId when no page is visible.
     ListId activeListId() const;
 
   private:

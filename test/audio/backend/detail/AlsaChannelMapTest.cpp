@@ -145,7 +145,6 @@ namespace ao::audio::backend::detail::test
 
     SECTION("no current map")
     {
-      // Default observations contain no current-position evidence for reuse.
     }
 
     SECTION("partial current map")
@@ -381,8 +380,7 @@ namespace ao::audio::backend::detail::test
       REQUIRE(mapRes->observations.optCurrentPositions);
       CHECK(*mapRes->observations.optCurrentPositions == positions);
       CHECK_FALSE(mapRes->delivery.isMapped);
-      // The phase-flagged slot is not clean endpoint evidence; no native set
-      // and no mapped polarity are claimed from the unidentified request.
+      // The phase-flagged slot is not clean endpoint evidence.
       CHECK(mapRes->delivery.nativeSpeakerMask == 0U);
       CHECK_FALSE(mapRes->needsPermutation);
       CHECK(mapRes->sourceSlots[0] == 0U);

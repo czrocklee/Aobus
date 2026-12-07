@@ -171,7 +171,6 @@ def _run_linux(arguments: Sequence[str], environment: Mapping[str, str], selecte
 
 
 def run(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
-    """Run one test command and return its status."""
     if not arguments:
         raise RuntimeError("Bazel test runner requires a test executable")
     selected = test_context.contexts(environment)
@@ -216,7 +215,6 @@ def _resolve(runfiles: Any, key: str) -> Path:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point of the native context test wrapper."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     try:
         environment = dict(os.environ)

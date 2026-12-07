@@ -236,7 +236,6 @@ namespace ao::tui::test
       field.reset(std::string{kFamily});
       REQUIRE(field.cursor() == kFamily.size());
 
-      // Cut into the family emoji cluster
       CHECK_FALSE(field.tryReplaceRange(0, 4, "X"));
       CHECK_FALSE(field.tryReplaceRange(2, kFamily.size(), "X"));
       CHECK(field.value() == kFamily);

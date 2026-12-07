@@ -60,14 +60,12 @@ namespace ao::lmdb::test
     auto temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
-    // Create database first with write transaction
     auto wtxn = beginWriteTransaction(env);
     auto db = openIntegerKeyDatabase(wtxn, "test");
     REQUIRE(wtxn.commit());
 
     auto txn1 = beginReadTransaction(env);
     auto txn2 = ReadTransaction{std::move(txn1)};
-    // Verify moved transaction is valid by using it
     auto reader = db.reader(txn2);
     CHECK(reader.begin() == reader.end());
   }
@@ -77,7 +75,6 @@ namespace ao::lmdb::test
     auto temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
-    // Create database, write data, commit
     auto wtxn = beginWriteTransaction(env);
     auto db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
@@ -88,7 +85,6 @@ namespace ao::lmdb::test
     CHECK_FALSE(wtxn.isActive());
     CHECK(wtxn.isFinished());
 
-    // Start a new transaction - should work now
     auto wtxn2 = beginWriteTransaction(env);
     auto reader = db.reader(wtxn2);
     auto it = reader.begin();
@@ -102,20 +98,16 @@ namespace ao::lmdb::test
     auto temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
-    // Create database
     auto dbTxn = beginWriteTransaction(env);
     auto db = openIntegerKeyDatabase(dbTxn, "test");
     REQUIRE(dbTxn.commit());
 
-    // Write data without committing - transaction should abort on destruction
     {
       auto txn = beginWriteTransaction(env);
       auto writer = db.writer(txn);
       REQUIRE(writer.create(1, createStringData("uncommitted")));
-      // Without commit, transaction aborts on destruction
     }
 
-    // Data should not be visible
     auto txn = beginReadTransaction(env);
     auto reader = db.reader(txn);
     REQUIRE_FALSE(reader.get(1).has_value());
@@ -147,12 +139,10 @@ namespace ao::lmdb::test
     auto temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
-    // First create the database
     auto wtxn = beginWriteTransaction(env);
     auto db = openIntegerKeyDatabase(wtxn, "test");
     REQUIRE(wtxn.commit());
 
-    // Now test move
     auto txn1 = beginWriteTransaction(env);
     auto txn2 = WriteTransaction{std::move(txn1)};
     auto writer = db.writer(txn2);

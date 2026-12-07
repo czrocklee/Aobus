@@ -19,9 +19,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief app.menuBar
-     */
     class MenuBarComponent final : public LayoutComponent
     {
     public:

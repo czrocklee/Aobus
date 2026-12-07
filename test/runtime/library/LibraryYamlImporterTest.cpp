@@ -34,8 +34,7 @@ namespace ao::rt::test
   namespace
   {
     // Wraps one track record's extra fields in a minimal current-version
-    // document, so fixtures do not pin a version literal the planned version
-    // bump would rewrite.
+    // document, so fixtures do not pin a version literal.
     std::string trackDocument(std::string_view trackFields)
     {
       return std::format("version: {}\n"

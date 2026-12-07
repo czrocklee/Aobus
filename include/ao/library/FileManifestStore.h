@@ -29,9 +29,6 @@ namespace ao::library
   class WriteTransaction;
   class MusicLibrary;
 
-  /**
-   * FileManifestStore - Manages the mapping between physical file paths and tracks.
-   */
   class FileManifestStore final
   {
   public:
@@ -104,7 +101,6 @@ namespace ao::library
     };
 
     Iterator begin() const;
-    /** Returns the first manifest whose URI is not less than `uri`. */
     Iterator lowerBound(std::string_view uri) const;
     EndSentinel end() const { return {}; }
 

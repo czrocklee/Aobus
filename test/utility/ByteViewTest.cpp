@@ -91,11 +91,9 @@ namespace ao::utility::test
       REQUIRE(fullRecord != nullptr);
       CHECK(fullRecord->a == 7);
 
-      // Too short for the target type.
       auto const shortSpan = full.subspan(0, sizeof(LayoutRecord) - 1);
       CHECK(bytes::tryLayout<LayoutRecord>(shortSpan) == nullptr);
 
-      // Misaligned for the target type (offset by one from an aligned buffer).
       alignas(LayoutRecord) auto aligned = std::array<std::byte, sizeof(LayoutRecord) + alignof(LayoutRecord)>{};
       auto const misaligned = std::span<std::byte const>{aligned.data() + 1, sizeof(LayoutRecord)};
       CHECK(bytes::tryLayout<LayoutRecord>(misaligned) == nullptr);

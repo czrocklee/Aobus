@@ -51,7 +51,6 @@ namespace ao::tui
     /// TrackListProjection. Cached rows are kept unless @p pathMode differs
     /// from the mode they were read with.
     void assign(std::vector<TrackId> ids, rt::TrackRowPathMode pathMode);
-    /// Empties the display order and the cache.
     void clear() noexcept;
     /// Drops the cached rows of @p ids, so their next access reads them again.
     void evict(std::span<TrackId const> ids) noexcept;

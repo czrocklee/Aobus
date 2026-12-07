@@ -206,7 +206,6 @@ namespace ao::gtk::test
         auto columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
         columnView.append_column(columnPtr);
 
-        // Realizing the cell materializes the row for the displayed label.
         realizeColumnView(window, columnView);
 
         auto* const label = findLabelByText(columnView, "Test Title");
@@ -214,8 +213,7 @@ namespace ao::gtk::test
         CHECK(label->get_single_line_mode());
         CHECK(label->get_lines() == 1);
 
-        // Drive the now-playing highlight through the model signal (the path used
-        // in production); the per-cell subscription must restyle the realized row.
+        // Drive the highlight through the model signal, as production does.
         CHECK(findWidgetByClass<Gtk::Widget>(columnView, "ao-playing-row") == nullptr);
 
         modelPtr->setPlayingTrackId(trackId);

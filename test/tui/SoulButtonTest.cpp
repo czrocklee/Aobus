@@ -259,7 +259,6 @@ namespace ao::tui::test
     frameTime = pauseSettleTime(clock, paused, frameTime);
     auto const heldElapsed = clock.animation().elapsed();
 
-    // No redraw is requested while settled; the next one arrives on resume.
     frameTime += std::chrono::seconds{10};
     clock.update(playing, false, frameTime);
     CHECK(clock.animation().elapsed() == heldElapsed);

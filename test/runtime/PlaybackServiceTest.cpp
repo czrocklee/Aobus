@@ -178,18 +178,14 @@ namespace ao::rt::test
     REQUIRE(snapshots.size() == 1);
 
     auto const& published = snapshots.front();
-    // The transport subject and the succession subject describe one track.
     CHECK(published.transport.nowPlaying.trackId == fixture.firstTrackId);
     CHECK(published.succession.currentTrackId == fixture.firstTrackId);
     CHECK(published.succession.sourceState == PlaybackSourceState::Live);
     CHECK(published.transport.transport != audio::Transport::Idle);
-    // Output readiness and quality are captured inside the same value rather
-    // than arriving as independently correlated public state.
     CHECK(published.transport.output == fixture.application.playbackTransport.state().output);
     CHECK(published.transport.ready == fixture.application.playbackTransport.state().ready);
     CHECK(published.transport.quality == fixture.application.playbackTransport.state().quality);
 
-    // snapshot() reflects the same coherent state on demand.
     auto const observed = fixture.playback().snapshot();
     CHECK(observed == published);
   }
@@ -212,7 +208,6 @@ namespace ao::rt::test
     REQUIRE(snapshots.size() == 2);
     CHECK(snapshots.back().succession.shuffle == ShuffleMode::On);
 
-    // Re-issuing the same shuffle mode changes no content and must not publish.
     fixture.commands().setShuffleMode(ShuffleMode::On);
     CHECK(snapshots.size() == 2);
     CHECK(fixture.playback().snapshot() == snapshots.back());

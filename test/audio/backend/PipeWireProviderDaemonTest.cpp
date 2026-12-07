@@ -523,7 +523,6 @@ namespace ao::audio::backend::test
   {
     auto const envGuard = PipeWireEnvironmentGuard{};
 
-    // Quick check if we can connect to a daemon
     {
       auto loopPtr = utility::makeUniquePtr<::pw_main_loop_destroy>(::pw_main_loop_new(nullptr));
       REQUIRE(loopPtr);

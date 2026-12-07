@@ -155,8 +155,8 @@ namespace ao::uimodel::test
       CHECK(seekEvents.back().mode == PlaybackTransport::SeekMode::Final);
       CHECK(seekEvents.back().elapsed == std::chrono::milliseconds{0});
 
-      // Hold the end request while exercising saturation: a playing end now
-      // completes the occurrence, so further guarded seeks would be stale.
+      // Hold the end request while exercising saturation: a playing end completes
+      // the occurrence, so further guarded seeks would be stale.
       playbackTransport.pause();
       fixture.executor.drain();
       REQUIRE(playbackTransport.state().transport == audio::Transport::Paused);
@@ -271,7 +271,6 @@ namespace ao::uimodel::test
     auto const lastElapsed = std::chrono::milliseconds{600};
 
     auto log = ao::test::RenderLog<PlaybackPositionViewState>{};
-    // Like the slider, ignore clock updates while the hold is active.
     PlaybackPositionViewModel const* observedModel = nullptr;
     auto viewModel =
       PlaybackPositionViewModel{playback,

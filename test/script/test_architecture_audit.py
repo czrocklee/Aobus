@@ -14,8 +14,6 @@ from ao.portal import guardrails
 
 class ArchitectureAuditTest(unittest.TestCase):
     def test_rule_examples_are_adjudicated_by_the_self_test(self):
-        # The self-test proves every registered rule classifies its published
-        # rejected/allowed sample pair; it fails closed on coverage drift.
         guardrails.architecture_self_test()
 
     def test_audit_reports_all_violations_from_a_governed_source_tree(self):
@@ -182,7 +180,6 @@ class ArchitectureAuditTest(unittest.TestCase):
         self.assertNotIn(("uimodel_platform", "app/uimodel/Documented.h"), findings)
         for rule in ("frontend_core", "managed_state_mechanism", "playback_internal", "frontend_library_path"):
             self.assertIn((rule, "app/macos-appkit/Violation.mm"), findings)
-        # The remediation guidance for unsupported suffixes stays observable.
         self.assertTrue(any("use .cpp, .mm, .h, .hpp, or .def" in finding.detail for finding in result.errors))
 
 

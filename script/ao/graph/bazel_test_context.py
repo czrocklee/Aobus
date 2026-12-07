@@ -19,10 +19,8 @@ ALLOWED_CONTEXTS = LINUX_CONTEXTS | {UIA_CONTEXT}
 
 
 def parse(value: str) -> frozenset[str]:
-    """Read the comma-separated private-fixture markers from one value."""
     return frozenset(part.strip() for part in value.split(",") if part.strip())
 
 
 def contexts(environment: Mapping[str, str]) -> frozenset[str]:
-    """Read the private-fixture markers from a test environment."""
     return parse(environment.get(CONTEXT_ENV, ""))

@@ -32,9 +32,8 @@ class FrontendDependencyPolicyTest(unittest.TestCase):
                 self.assertEqual(packages & {"giomm", "date_tz"}, expected)
 
     def test_mimalloc_metadata_translation_uses_the_closed_producer_rule(self):
-        # A future dotted release translates through one closed, host-independent
-        # rule; no per-host pin remains. The malformed-format and wrong-module
-        # rejections below are equivalence classes of that same rule.
+        # A future dotted release translates through one closed, host-independent rule; the malformed-format and
+        # wrong-module rejections below are equivalence classes of it.
         self.assertEqual(
             dependencies._metadata_versions("mimalloc", "4.1.2", ["mimalloc"], "linux"), {"mimalloc": "4.1"}
         )
@@ -219,13 +218,10 @@ class FrontendProjectionTest(unittest.TestCase):
         repository, _ = self.refresh()
         manifest = repository["manifest"]
         packages = {p["name"]: p for p in manifest["packages"]}
-        # The unicode-only import keeps a narrower archive closure than full ICU.
         self.assertEqual([p["name"] for p in packages["icu_uc"]["resolved_libraries"]], ["icuuc", "icudata"])
         self.assertIn("icui18n", [p["name"] for p in packages["icu"]["resolved_libraries"]])
-        # FTXUI stays a complete three-archive static interface on Linux metadata.
         self.assertEqual(packages["ftxui"]["linkage"], "static")
         self.assertEqual(len(packages["ftxui"]["resolved_libraries"]), 3)
-        # Provider metadata defines and link flags project into the interface.
         self.assertEqual(packages["spdlog"]["interface"]["defines"], self.defines)
         self.assertEqual(packages["spdlog"]["interface"]["linkopts"], ["-pthread"])
         admitted = {p["name"]: p for p in repository["packages"]}
@@ -235,10 +231,8 @@ class FrontendProjectionTest(unittest.TestCase):
             [Path(library["source"]).name for library in admitted["icu_uc"]["libraries"]],
             ["libicuuc.so", "libicudata.so"],
         )
-        # Header-only consumers keep their selected include directories.
         self.assertEqual(packages["stb"]["interface"]["header_dirs"], [str(self.include / "stb")])
         self.assertIn(str(self.include / "gio-unix-2.0"), packages["giomm"]["interface"]["header_dirs"])
-        # The mimalloc metadata translation is applied end to end.
         self.assertEqual(manifest["modules"]["mimalloc"]["version"], "3.5")
 
     def test_catalog_refresh_selects_only_icu_and_passes_its_compilation_mode(self):
@@ -258,10 +252,8 @@ class StbInterfaceTest(unittest.TestCase):
         (self.provider / "include/stb").mkdir(parents=True)
 
     def test_stb_interface_owns_versions_through_provider_recipes_not_python_pins(self):
-        # Linux: an unknown future release passes structurally; the pinned Nix
-        # recipe and report own the actual source, so no banner literal or
-        # suffix is re-pinned here. The refresh routing keeps its own
-        # projection witness above; this exercises the interface contract.
+        # Linux: an unknown future release passes structurally; the pinned Nix recipe and report own the actual
+        # source, so no banner literal or suffix is re-pinned here.
         header = self.provider / "include/stb/stb_image_resize2.h"
         header.write_text(
             "/* stb_image_resize2 - v2.19 - future release */\n"
@@ -273,11 +265,9 @@ class StbInterfaceTest(unittest.TestCase):
             dependencies._stb_interface([self.provider], "linux", "2.19"),
             {"header_dirs": [str(self.provider / "include/stb")]},
         )
-        # A banner without the actually consumed resize API is not a valid interface.
         header.write_text("/* stb_image_resize2 - v2.19 - future release */\n", encoding="utf-8")
         with self.assertRaisesRegex(native.BazelWorkspaceError, "stb resize2 interface is missing"):
             dependencies._stb_interface([self.provider], "linux", "2.19")
-        # Native hosts still compare the observed version against the overlay owner.
         native_header = self.provider / "include/stb_image_resize2.h"
         native_header.write_text(
             "/* stb_image_resize2 - fixture overlay */\n#define stbir_resize_uint8_srgb 1\n#define STBIR_RGBA 1\n",
@@ -342,7 +332,6 @@ class NativeFrontendArtifactTest(unittest.TestCase):
             for config in ("debug", "release"):
                 selected = self.prefix / "debug" if config == "debug" else self.prefix
                 with self.subTest(host=host, config=config):
-                    # CLI11 and the FTXUI closure keep one spelling on every configuration.
                     cli = self.interface("cli11", host, config)
                     self.assertEqual([item["name"] for item in cli["libraries"]], ["CLI11"])
                     self.assertTrue(all(item["kind"] == "static" for item in cli["libraries"]))
@@ -357,7 +346,6 @@ class NativeFrontendArtifactTest(unittest.TestCase):
                         ["ftxui-component", "ftxui-dom", "ftxui-screen"],
                     )
                     self.assertTrue(all(item["kind"] == "static" for item in ftxui["libraries"]))
-                    # spdlog and mimalloc follow bounded debug spellings and selected roots.
                     spdlog = self.interface("spdlog", host, config)
                     spelling = "spdlogd" if config == "debug" else "spdlog"
                     self.assertEqual(spdlog["libraries"][0]["name"], spelling)
@@ -395,7 +383,6 @@ class NativeFrontendArtifactTest(unittest.TestCase):
         (self.prefix / "lib/mimalloc.lib").write_bytes(b"old static fixture")
         with self.assertRaisesRegex(native.BazelWorkspaceError, "missing/ambiguous"):
             self.interface("mimalloc", "windows", "release")
-        # Static-only CLI11 still rejects a DLL-bearing producer shape.
         (self.prefix / "bin/CLI11.dll").write_bytes(b"unreviewed shared CLI11")
         with self.assertRaisesRegex(native.BazelWorkspaceError, "unsupported static provider shape"):
             self.interface("cli11", "windows", "release")
@@ -466,9 +453,7 @@ class WindowsCli11RefreshTest(unittest.TestCase):
         )
 
     def query(self, argv, **kwargs):
-        # The external boundary is part of the contract: the known resolver is
-        # queried for the CLI11 module with the reviewed static arguments, so a
-        # wrong executable, option or module fails instead of being answered.
+        # Only the known resolver is queried, for the CLI11 module with the reviewed static arguments.
         if argv[0] != str(self.resolver):
             raise AssertionError(f"unexpected resolver executable: {argv}")
         environment = kwargs.get("env") or {}
@@ -602,7 +587,7 @@ class CatalogSdkTest(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.icu_version = "78.3"  # selected provider observation
         self.icu_report = "78.3"  # genrb -V report, an independent observation
-        self.genrb = None  # the selected genrb executable
+        self.genrb = None
         self.genrb_queries = []
 
     def fixture_contract(self, version):
@@ -625,10 +610,8 @@ class CatalogSdkTest(unittest.TestCase):
         uvernum.write_text("".join(lines), encoding="utf-8")
 
     def genrb_version(self, argv, **kwargs):
-        # The external tool boundary is part of the contract: exactly the
-        # selected genrb executable is queried with "-V", without check and
-        # with captured output, in a compiler-stripped child environment. A
-        # wrong executable or missing flag fails instead of being answered.
+        # Only the selected genrb is queried with "-V", unchecked, with captured output, in a compiler-stripped
+        # child environment.
         if argv != [str(self.genrb), "-V"]:
             raise AssertionError(f"unexpected genrb version query: {argv}")
         if kwargs.get("check") is not False or not kwargs.get("capture_output") or not kwargs.get("text"):
@@ -738,7 +721,6 @@ class CatalogSdkTest(unittest.TestCase):
             self.assertEqual(self.genrb_queries, [[str(self.genrb), "-V"]])
             self.assertIn(native.PROJECT_ROOT / "config/dependency-contract.json", evidence)
             self.assertIn(uvernum, evidence)
-            # A tool report that drifts from the selected provider version fails.
             for reported in ("77.1", "78.3.1", "78.30", "78.3rc", "78.3-beta"):
                 self.icu_report = reported
                 with (
@@ -747,12 +729,10 @@ class CatalogSdkTest(unittest.TestCase):
                 ):
                     host_tools._catalog_sdk(root / ("wrong-" + reported), None, "linux")
             self.icu_report = "78.3"
-            # The installed header must carry the actual provider macros.
             self.write_uvernum(uvernum, "78.4")
             with self.assertRaisesRegex(native.BazelWorkspaceError, "header version mismatch"):
                 host_tools._catalog_sdk(root / "wrong-header", None, "linux")
             self.write_uvernum(uvernum, "78.3")
-            # A future three-component release needs the fixture contract's approval.
             self.icu_version = "79.2.1"
             self.icu_report = "79.2.1"
             self.write_uvernum(uvernum, "79.2.1")
@@ -763,7 +743,6 @@ class CatalogSdkTest(unittest.TestCase):
             with self.contract("79.2.1"):
                 tools, inputs, evidence = host_tools._catalog_sdk(root / "upgraded", None, "linux")
             self.assertIn(uvernum, evidence)
-            # Only two- or three-component numeric ICU releases are producer formats.
             self.icu_version = "78.3.1.2"
             self.icu_report = "78.3.1.2"
             self.write_uvernum(uvernum, "78.3.1.2")
@@ -897,7 +876,6 @@ class CatalogSdkTest(unittest.TestCase):
                         with patch.dict(os.environ, {"SYSTEMROOT": str(base / "other-windows")}):
                             host_tools._catalog_sdk(base / "resolution", prefix, host)
                         self.assertNotEqual(identity_path.read_bytes(), original)
-                    # A changed raw port revision with the same upstream stays structurally valid.
                     status.write_text(status_text("2"), encoding="utf-8")
                     tools, _, _ = host_tools._catalog_sdk(base / "revised-port", prefix, host)
                     self.assertEqual(Path(tools["genrb"]).parent, tool_bin)
@@ -946,26 +924,21 @@ class CatalogSdkTest(unittest.TestCase):
             patch.object(subprocess, "run", side_effect=self.genrb_version),
             self.contract("78.3"),
         ):
-            # The fixture contract admits only its own ICU release on the native branch.
             with self.assertRaisesRegex(
                 native.BazelWorkspaceError, r"ICU 79\.1 does not satisfy config/dependency-contract\.json"
             ):
                 host_tools._catalog_sdk(base / "contract-drift", prefix, "windows")
             with self.contract("79.1"):
-                # An approved contract change plus a coherent next SDK passes structurally;
-                # the catalog helper reads the contract, never a Bazel policy pin.
                 tools, _, evidence = host_tools._catalog_sdk(base / "resolution", prefix, "windows")
                 self.assertEqual(self.genrb_queries[-1], [str(self.genrb), "-V"])
                 self.assertEqual(tools["genrb"], str(tool_bin / "genrb.exe"))
                 self.assertIn(uvernum, evidence)
                 self.assertIn(ownership, evidence)
                 self.assertIn(native.PROJECT_ROOT / "config/dependency-contract.json", evidence)
-                # The installed header must match the actual provider observation.
                 self.write_uvernum(uvernum, "78.3")
                 with self.assertRaisesRegex(native.BazelWorkspaceError, "header version mismatch"):
                     host_tools._catalog_sdk(base / "wrong-header", prefix, "windows")
                 self.write_uvernum(uvernum, "79.1")
-                # The actual tool report must match the provider version.
                 self.icu_report = "78.3"
                 with self.assertRaisesRegex(native.BazelWorkspaceError, "does not report ICU version 79.1"):
                     host_tools._catalog_sdk(base / "wrong-tool", prefix, "windows")
@@ -1021,7 +994,6 @@ class AppVersionProjectionTest(unittest.TestCase):
             root = Path(directory)
             path = root / "VERSION.txt"
             path.write_text("1.2.3\n", encoding="utf-8")
-            # A legacy bare VERSION must not be admitted as the version.
             (root / "VERSION").write_text("9.9.9\n", encoding="utf-8")
             self.assertEqual(host_tools._app_version(root), "1.2.3")
             for text in (
@@ -1040,7 +1012,6 @@ class AppVersionProjectionTest(unittest.TestCase):
                 with self.subTest(text=text), self.assertRaisesRegex(ValueError, "x.y.z"):
                     host_tools._app_version(root)
             path.unlink()
-            # The ignored bare VERSION is not a fallback for the missing fact.
             with self.assertRaisesRegex(ValueError, "missing shared root version file"):
                 host_tools._app_version(root)
 

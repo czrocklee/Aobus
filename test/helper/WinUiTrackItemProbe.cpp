@@ -111,7 +111,6 @@ namespace
   class RecordingRowProvider final
   {
   public:
-    /// The next @p failures requests for @p displayIndex return null.
     void failNext(std::size_t displayIndex, std::size_t failures) { _statePtr->pendingNulls[displayIndex] += failures; }
 
     std::size_t callsOf(std::size_t displayIndex) const
@@ -174,7 +173,6 @@ namespace
     return lhs.as<::IUnknown>().get() == rhs.as<::IUnknown>().get();
   }
 
-  /// The materialized item must be a real first-party projected track row.
   void checkRowProjection(ScenarioReport& report, Item const& item, std::size_t expectedDisplayIndex)
   {
     auto const row = item.try_as<ProjectedTrackRow>();

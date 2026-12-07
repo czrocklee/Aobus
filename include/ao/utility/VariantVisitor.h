@@ -11,7 +11,6 @@ namespace ao::utility
   namespace detail
   {
     template<typename... Ts>
-    // Multiple inheritance is the canonical overload-set adapter for std::visit.
     struct Overload : Ts...
     {
       using Ts::operator()...;

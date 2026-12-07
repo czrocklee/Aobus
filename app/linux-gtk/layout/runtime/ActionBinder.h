@@ -24,15 +24,7 @@ namespace ao::gtk::layout
   public:
     ActionBinder(ActionRegistry const& registry, Gtk::Window& parentWindow);
 
-    /**
-     * @brief Binds a layout action to a property.
-     * @param node The layout node.
-     * @param schema The component schema that owns the action slot.
-     * @param slot The interaction slot to resolve.
-     * @param anchorWidget The anchor widget for the action context.
-     *                     NOTE: The caller must ensure 'anchorWidget' outlives the returned function.
-     * @return A function that activates the action.
-     */
+    /** The caller must ensure @p anchorWidget outlives the returned function. */
     std::function<void()> bind(uimodel::LayoutNode const& node,
                                uimodel::ComponentSchema const& schema,
                                uimodel::ActionSlot slot,

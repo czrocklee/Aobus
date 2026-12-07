@@ -303,7 +303,7 @@ namespace ao::gtk::layout::test
 
       REQUIRE(compPtr != nullptr);
       CHECK(dynamic_cast<Gtk::Box*>(&compPtr->widget()) != nullptr);
-      CHECK(ctx.detailScope == nullptr); // Ensure context is restored
+      CHECK(ctx.detailScope == nullptr);
     }
 
     SECTION("track.selectionRegion creates box container")

@@ -146,7 +146,6 @@ def installed_component(
     *,
     environ: Mapping[str, str] | None = None,
 ) -> str | None:
-    """Return the canonical or product-equivalent installed component ID."""
     candidates = (component, *VISUAL_STUDIO_COMPONENT_ALTERNATIVES.get(component, ()))
     for candidate in candidates:
         if visual_studio_installation(component=candidate, environ=environ) is not None:

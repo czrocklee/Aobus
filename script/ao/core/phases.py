@@ -304,7 +304,6 @@ _END_REQUIRED = frozenset(
 
 
 def _row_problem(row: object) -> str | None:
-    """Return the contract violation of one parsed row, or None when valid."""
     if not isinstance(row, dict):
         return "row is not a JSON object"
     kind = row.get("kind")

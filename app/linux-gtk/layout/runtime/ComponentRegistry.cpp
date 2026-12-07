@@ -47,9 +47,7 @@ namespace ao::gtk::layout
   {
     auto const type = schema.id;
 
-    // Preserve the established test/composition seam: once a schema is
-    // authoritative, a later registration for that type replaces only the
-    // native factory. The schema cannot drift through this path.
+    // Once a schema is authoritative, a later registration for that type replaces only the native factory.
     if (_schema.component(type))
     {
       _factories[type] = std::move(factory);
@@ -71,9 +69,7 @@ namespace ao::gtk::layout
                                                   uimodel::ComponentSchemaExtension extension,
                                                   ComponentFactory factory)
   {
-    // Preserve the registry's established replacement seam: tests and narrow
-    // composition roots may replace a factory while the first schema entry
-    // remains authoritative.
+    // Tests and narrow composition roots may replace a factory; the first schema entry remains authoritative.
     if (!_schema.component(id))
     {
       auto const added = _schema.tryAddSharedComponent(id, std::move(extension));
@@ -116,7 +112,6 @@ namespace ao::gtk::layout
     applyCommonProps(componentPtr->widget(), node);
     componentPtr->onAuthoredPropsApplied();
 
-    // Phase 2: Automatic interaction controller attachment
     auto interactionControllerPtr = std::unique_ptr<ComponentInteractionController>{};
 
     if (optComponentSchema && ctx.surface != uimodel::LayoutSurface::Tooltip)
@@ -152,7 +147,6 @@ namespace ao::gtk::layout
 
       ctx.surface = uimodel::LayoutSurface::Tooltip;
 
-      // Ignore nested tooltips when already building a tooltip surface.
       if (guard.saved != uimodel::LayoutSurface::Tooltip)
       {
         tooltipComponentPtr = create(ctx, *node.optTooltip->nodePtr);

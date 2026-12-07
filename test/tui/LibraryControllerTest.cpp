@@ -2127,7 +2127,6 @@ namespace ao::tui::test
     CHECK(rows.cachedRowCount() == 2);
     CHECK(rowOf(edited)->title == "Second edited");
     CHECK(rows.cachedRowCount() == 3);
-    // The untouched tracks keep the very rows read before the edit.
     CHECK(rowOf(first) == firstRow);
     CHECK(rowOf(last) == lastRow);
   }

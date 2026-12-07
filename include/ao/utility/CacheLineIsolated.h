@@ -63,7 +63,6 @@ namespace ao::utility
       return (std::numeric_limits<std::size_t>::max() - kAlignment) / sizeof(T);
     }
 
-    /// @pre @p count <= max_size().
     T* allocate(std::size_t const count)
     {
       AO_EXPECTS(count <= max_size());

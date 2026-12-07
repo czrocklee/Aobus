@@ -32,7 +32,6 @@ ITEM_STATUSES = ("covered", "deferred", "uncovered")
 
 
 def load_inventory(path: Path) -> dict[str, Any]:
-    """Load and validate the gate's declared graph inventory."""
     data = load_json(path)
     if set(data) != {"schema", "platform", "owners", "replays"}:
         raise ValueError("inventory must contain exactly the graph gate fields")
@@ -74,7 +73,6 @@ def load_inventory(path: Path) -> dict[str, Any]:
 
 
 def load_owner_inventory(owner: dict[str, Any]) -> dict[str, Any]:
-    """Load one owner's index and validate its declared reports."""
     index = load_json(Path(owner["index"]))
     if set(index) != {"schema", "owner", "configuration", "sources", "authored", "uncovered", "reports"}:
         raise ValueError("owner index must contain exactly the index fields")

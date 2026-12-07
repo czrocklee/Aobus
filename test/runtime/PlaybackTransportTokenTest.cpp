@@ -101,7 +101,6 @@ namespace ao::rt::test
     auto const missingRes = playbackRequestForTrack(fixture.libraryFixture.library(), TrackId{99999});
     REQUIRE_FALSE(missingRes);
     CHECK(missingRes.error().code == Error::Code::NotFound);
-    // The rejected missing-track replacement preserves the active token identity.
     CHECK(fixture.playbackTransport.clearPreparedNext() == token);
   }
 
@@ -356,7 +355,6 @@ namespace ao::rt::test
     REQUIRE(tokenRes);
     auto const token = *tokenRes;
 
-    // The disarm acknowledgement returns the exact armed token, then nothing.
     CHECK(fixture.playbackTransport.clearPreparedNext() == token);
     CHECK_FALSE(fixture.playbackTransport.clearPreparedNext());
   }
@@ -400,8 +398,6 @@ namespace ao::rt::test
 
     fixture.playbackTransport.stop();
 
-    // stop() covers and removes the armed prepared-next commitment: nothing
-    // remains to clear, and now-playing is cleared.
     CHECK_FALSE(fixture.playbackTransport.clearPreparedNext());
     CHECK(fixture.playbackTransport.state().nowPlaying.trackId == kInvalidTrackId);
   }

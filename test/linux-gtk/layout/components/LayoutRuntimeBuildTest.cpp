@@ -135,7 +135,6 @@ namespace ao::gtk::layout::test
       auto const fullLayoutPtr = buildLayoutTree(ctx, preparedLayout(doc));
 
       REQUIRE(fullLayoutPtr != nullptr);
-      // Find the playback row child within the root box.
       auto* const rootBox = dynamic_cast<Gtk::Box*>(&fullLayoutPtr->widget());
       REQUIRE(rootBox != nullptr);
 

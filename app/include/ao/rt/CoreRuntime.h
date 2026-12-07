@@ -40,21 +40,13 @@ namespace ao::rt
   class NotificationService;
   class TextOrderingPolicy;
 
-  /**
-   * The core application environment, containing frontend-neutral services
-   * for data management and business logic.
-   */
   class CoreRuntime final
   {
   public:
     /// Returns a move-only value whose implementation graph has stable internal
     /// addresses. Place the wrapper before publishing a borrow of the facade.
-    /// @param cacheDirectory Where derived caches live, resolved by the
-    ///        composition root: the runtime owns paths derived from a supplied
-    ///        root and does not discover platform application directories. Empty
-    ///        is supported: a cover read then re-extracts from a carrier file
-    ///        every time, which costs latency, and costs the image itself for
-    ///        content whose carrier files are all gone.
+    /// @param cacheDirectory Resolved by the composition root. Empty is supported: a cover read then
+    ///        re-extracts from a carrier file every time, and loses the image once all carrier files are gone.
     static Result<CoreRuntime> create(
       std::unique_ptr<async::Executor> executorPtr,
       std::filesystem::path musicRoot,

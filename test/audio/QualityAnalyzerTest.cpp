@@ -431,8 +431,7 @@ namespace ao::audio::test
 
   TEST_CASE("QualityAnalyzer - an endpoint narrower than the source reports truncation")
   {
-    // Same 32-bit container, but now the source really has 32 bits, so the
-    // endpoint discards eight of them.
+    // Same 32-bit container, but the source really has 32 bits, so the endpoint discards eight of them.
     auto graph = buildBaseMergedGraph();
     signalAt(graph, 0).precisionBits = 32;
     pcmAt(graph, 1) = pcm(SampleEncoding::Signed32Le);

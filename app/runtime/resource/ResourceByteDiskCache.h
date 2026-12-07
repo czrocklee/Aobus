@@ -16,12 +16,8 @@
 namespace ao::rt
 {
   /**
-   * @brief Where cover entries live under an application cache root.
-   *
-   * A composition root supplies the cache root; which subdirectory covers occupy
-   * is a path derived from a supplied root, which the runtime owns. Deciding it
-   * here keeps it one decision rather than one per frontend, and lets anything
-   * that needs to name the same location agree with the runtime.
+   * The runtime owns which subdirectory of the supplied cache root covers occupy, so frontends and anything
+   * else naming the location agree.
    *
    * An empty root stays empty: that is how a frontend says it has no cache.
    */
@@ -101,12 +97,8 @@ namespace ao::rt
     bool isEnabled() const noexcept { return !_config.directory.empty(); }
 
     /**
-     * @brief Bytes that hash to @p digest, or nothing.
-     *
-     * An entry whose content does not match its name is discarded rather than
-     * served, which is the general acceptance rule applied to the cache rather
-     * than a rule about caches. A discard that fails to delete still reports a
-     * miss, so the walk continues to the carriers either way.
+     * An entry whose content does not match its name is discarded rather than served. A discard that fails to
+     * delete still reports a miss, so the walk continues to the carriers.
      */
     std::optional<std::vector<std::byte>> read(utility::Sha256Digest const& digest) const;
 

@@ -138,7 +138,6 @@ namespace ao::gtk
 
     auto* mainBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, kBoxSpacing * 2);
 
-    // Section 1: View details.
     auto* detailsList = Gtk::make_managed<FormBoxedList>();
     _nameEntry.set_placeholder_text(gtkText(_textCatalog, MessageId::GtkCustomViewLabelPlaceholder));
     detailsList->addEntryRow(gtkText(_textCatalog, MessageId::GtkCustomViewName), _nameEntry);

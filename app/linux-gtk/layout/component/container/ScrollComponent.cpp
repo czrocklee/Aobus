@@ -22,9 +22,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief A scrollable container component (Gtk::ScrolledWindow).
-     */
     class ScrollComponent final : public LayoutComponent
     {
     public:

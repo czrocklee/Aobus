@@ -146,8 +146,7 @@ namespace ao::uimodel
       return roles;
     }
 
-    // Truthful compact channel description for the effective identity. Only
-    // the FC mono and FL-FR stereo sets carry the localized Mono/Stereo words;
+    // Only the FC mono and FL-FR stereo sets carry the localized Mono/Stereo words;
     // a zero mask never guesses roles from the channel count.
     std::string channelText(MessageCatalog const& catalog, std::uint8_t const channels, std::uint32_t const speakerMask)
     {

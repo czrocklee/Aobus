@@ -156,10 +156,9 @@ namespace ao::tui
     bool trySetSelectedTrackById(TrackId trackId);
     TrackId focusedTrackId() const noexcept;
     void invalidateFocusedCredits() noexcept;
-    // Position of the id in the installed display order.
     std::optional<std::size_t> rowIndexOf(TrackId trackId) const;
-    // As above, through @p projection, the loaded projection already locked by
-    // a caller that looks up many ids, or nullptr when it has expired.
+    // @p projection is the loaded projection already locked by a caller that
+    // looks up many ids, or nullptr when it has expired.
     std::optional<std::size_t> rowIndexOf(TrackId trackId, rt::TrackListProjection const* projection) const;
     bool containsTrackId(TrackId trackId) const;
     void clearMarkState();

@@ -164,13 +164,11 @@ namespace clang::tidy::modernize
       return;
     }
 
-    // Get template args check
     if (specDecl->getTemplateArgs().size() == 0)
     {
       return;
     }
 
-    // Find the init list
     auto const* const outerList = getInitList(initExpr);
 
     if (outerList == nullptr)
@@ -178,7 +176,6 @@ namespace clang::tidy::modernize
       return;
     }
 
-    // Get the syntactic form of the initializer list
     auto const* syntaxOuter = outerList;
 
     if (outerList->isSemanticForm() && outerList->getSyntacticForm() != nullptr)
@@ -191,26 +188,20 @@ namespace clang::tidy::modernize
       return;
     }
 
-    // Check for explicit template arguments (like std::array<T, N>)
     auto const typeLoc = varDecl->getTypeSourceInfo()->getTypeLoc();
     bool const hasExplicitArgs = hasExplicitTemplateArgs(typeLoc.getUnqualifiedLoc());
 
-    // Check if we have double braces syntactically
     auto const* const syntaxInner =
       (syntaxOuter->getNumInits() == 1) ? dyn_cast<InitListExpr>(syntaxOuter->getInit(0)->IgnoreImplicit()) : nullptr;
 
     auto const* const targetList = syntaxInner != nullptr ? syntaxInner : syntaxOuter;
     bool const hasTypeRemoval = hasRedundantElementType(targetList);
 
-    // Only warn if:
-    // 1. Spelled with explicit template arguments (e.g. std::array<T, N>)
-    // 2. OR contains explicit type name inside the initializer elements (e.g. std::array codecs{ CodecName{...} })
     if (!hasExplicitArgs && !hasTypeRemoval)
     {
       return;
     }
 
-    // Diagnostics builder
     diag(loc, "use std::to_array instead of std::array for array creation");
   }
 } // namespace clang::tidy::modernize

@@ -204,7 +204,6 @@ namespace ao::audio::test
     REQUIRE(native.framesPerPacket == kLcFramesPerAu);
     auto const codedFrames = native.codedPackets * kLcFramesPerAu;
     CAPTURE(native.addedDelayFrames, codedFrames);
-    // Verify that the target starts after the last coded block with the installed provider's delay.
     REQUIRE(kTailFrame + kMediaStart + native.addedDelayFrames >= codedFrames);
 
     auto const decoderPtr = ao::test::requireValue(AacDecoderSession::open(path, SampleEncoding::Signed16Le));

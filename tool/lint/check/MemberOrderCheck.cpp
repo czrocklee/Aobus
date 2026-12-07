@@ -120,13 +120,11 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Skip truly empty records (no fields, no methods, no bases)
     if (record->field_empty() && (record->method_begin() == record->method_end()) && record->getNumBases() == 0)
     {
       return;
     }
 
-    // class: default is private (2), struct: default is public (0)
     std::int32_t const lastAccessValue = (record->isClass() && !record->isStruct()) ? 2 : 0;
     bool const sawMemberInImplicit = hasImplicitMembersBeforeAccessSpecifier(record);
 

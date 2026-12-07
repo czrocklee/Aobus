@@ -93,15 +93,12 @@ namespace ao::media::wav::test
       return std::vector<std::uint8_t>{bytes.begin(), bytes.end()};
     }
 
-    // Parse results for one file under both parse extents.
     struct ExtentParse final
     {
       Result<ParsedWave> completeRes{};
       Result<ParsedWave> requiredRes{};
     };
 
-    // Parses the same bytes under both extents so a case can assert
-    // preservation facts on each independently.
     ExtentParse parseBothExtents(std::vector<std::uint8_t> const& data)
     {
       auto const bytes = utility::bytes::view(data.data(), data.size());
@@ -111,10 +108,8 @@ namespace ao::media::wav::test
       };
     }
 
-    // Standard extensible 16-bit PCM arrange: a complete wave with two marker
-    // frames and the given raw mask written without validation. The caller
-    // owns the returned bytes and must keep them alive while parsed spans are
-    // read, so parseBothExtents stays a separate call at the use site.
+    // A complete extensible 16-bit PCM wave with two marker frames and the raw mask written unvalidated.
+    // The caller must keep the returned bytes alive while parsed spans are read.
     std::vector<std::uint8_t> makeExtensiblePcmWave(std::uint16_t const channels,
                                                     std::uint32_t const channelMask,
                                                     std::span<std::uint8_t const> const audio,
@@ -130,8 +125,6 @@ namespace ao::media::wav::test
       });
     }
 
-    // The parsed audio span must equal the authored marker bytes and carry
-    // whole frames only.
     void checkAudioSpan(ParsedWave const& parsed,
                         std::span<std::uint8_t const> const expectedAudio,
                         std::size_t const expectedFrameCount)
@@ -143,9 +136,7 @@ namespace ao::media::wav::test
       CHECK(std::ranges::equal(parsed.data, utility::bytes::view(expectedAudio)));
     }
 
-    // Expected preservation facts for one successfully parsed extent: the
-    // declared layout, the raw mask, and the authored marker audio. Both
-    // extents of one file must select the same declaration and audio range.
+    // Both extents of one file must select the same declaration and audio range.
     struct PreservedWave final
     {
       std::uint16_t channels = 0;
@@ -156,8 +147,6 @@ namespace ao::media::wav::test
       std::size_t frameCount = 0;
     };
 
-    // One successfully parsed result must keep the declared layout, publish
-    // the raw mask, and keep the authored marker audio.
     void checkPreservedWave(ParsedWave const& parsed, PreservedWave const& expected)
     {
       CHECK(parsed.format.channels == expected.channels);
@@ -197,8 +186,7 @@ namespace ao::media::wav::test
       CHECK_FALSE(extents.requiredRes->format.optChannelMask);
       checkAudioSpan(*extents.requiredRes, kStereoMarkerAudio, 2);
 
-      // Arrange guard: a legacy fmt chunk is 16 bytes and has no channel
-      // mask slot, so even a nonzero spec mask cannot create one.
+      // A legacy fmt chunk is 16 bytes with no channel mask slot, so even a nonzero spec mask cannot create one.
       CHECK(readLe32At(data, kFmtChunkSizeFieldOffset) == 16);
     }
 
@@ -230,8 +218,7 @@ namespace ao::media::wav::test
       CHECK_FALSE(extents.requiredRes->format.optChannelMask);
       checkAudioSpan(*extents.requiredRes, kFloatMarkerAudio, 2);
 
-      // Arrange guard: a legacy fmt chunk is 16 bytes and has no channel
-      // mask slot.
+      // A legacy fmt chunk is 16 bytes with no channel mask slot.
       CHECK(readLe32At(data, kFmtChunkSizeFieldOffset) == 16);
     }
   }
@@ -248,9 +235,8 @@ namespace ao::media::wav::test
     });
     auto extents = parseBothExtents(data);
 
-    // Arrange guard: the built fmt payload is the full 40-byte extensible
-    // layout, so the parser faces a present mask slot holding zero rather
-    // than a missing slot.
+    // The built fmt payload is the full 40-byte extensible layout, so the parser faces a present
+    // mask slot holding zero rather than a missing slot.
     CHECK(readLe32At(data, kFmtChunkSizeFieldOffset) == kExtensibleFmtPayloadSize);
 
     auto const expected = PreservedWave{
@@ -457,8 +443,7 @@ namespace ao::media::wav::test
 
   TEST_CASE("WAV RIFF parser - validates extensible fmt payload length and declared extension size")
   {
-    // Known-good extensible fmt arrange: stereo, 48 kHz, 16-bit PCM, mask 0x3,
-    // with two valid audio frames in the data chunk.
+    // Known-good extensible fmt: stereo, 48 kHz, 16-bit PCM, mask 0x3, with two valid audio frames.
     auto const spec = ao::test::wav::Spec{
       .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
       .channels = 2,

@@ -192,8 +192,7 @@ class NativeWorkflowStorageTest(unittest.TestCase):
 @unittest.skipIf(os.name == "nt", "The CI key step runs in Bash; exercise it on a POSIX tooling host.")
 class WindowsWorkflowCacheTest(unittest.TestCase):
     def _mock_manifest_hashes(self, key_step: str) -> dict[str, str]:
-        # Stub the hosted hashFiles result, not the workflow's call. The legacy
-        # response requires the ordered selectors from 19e9b3864, relocated.
+        # Stub the hosted hashFiles result, not the workflow's call.
         manifest = ("'config/vcpkg/vcpkg.json'", "'config/vcpkg/vcpkg-configuration.json'")
         responses = {
             (*manifest, "'config/vcpkg/ports/**'"): "current",

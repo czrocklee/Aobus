@@ -155,7 +155,6 @@ namespace ao::audio::test
                                        _firstRender.release();
                                      }
 
-                                     // A drained backend run must not render again.
                                      if (result.drained)
                                      {
                                        break;

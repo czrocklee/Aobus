@@ -325,7 +325,6 @@ namespace ao::audio::backend
         break;
       }
 
-      // Use the ALSA areas formula for the first whole frame.
       auto* const dst = static_cast<std::byte*>(areas[0].addr) + ((areas[0].first + (offset * areas[0].step)) / 8);
       auto const bytesToRead = static_cast<std::size_t>(frames) * bytesPerFrame;
 
@@ -348,7 +347,7 @@ namespace ao::audio::backend
       }
       else
       {
-        ::snd_pcm_mmap_commit(pcmPtr.get(), offset, 0); // Release back to ALSA
+        ::snd_pcm_mmap_commit(pcmPtr.get(), offset, 0);
 
         if (renderRes.drained)
         {

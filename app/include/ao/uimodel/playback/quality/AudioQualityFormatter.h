@@ -41,10 +41,7 @@ namespace ao::uimodel
     std::string nodeTypeLabel(audio::flow::NodeType type) const;
 
     /**
-     * @brief Formats a sample format as "kHz · bit · channels" for display.
-     *
-     * Signal nodes report logical precision; PCM nodes report their concrete
-     * container width.
+     * Signal nodes report logical precision; PCM nodes report their concrete container width.
      */
     std::string formatLabel(audio::NodeFormat const& format) const;
     std::string findingLabel(audio::QualityFinding const& finding) const;

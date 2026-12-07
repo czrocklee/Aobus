@@ -34,8 +34,6 @@ namespace ao::library
   }
 
   /**
-   * TrackStore - Binary storage for tracks using hot/cold separation.
-   *
    * Uses two LMDB databases:
    * - tracks_hot: TrackHotHeader + payload (hot fields for fast filtering)
    * - tracks_cold: TrackColdHeader + optional cold payloads + uri (cold fields)
@@ -69,22 +67,16 @@ namespace ao::library
     friend class detail::PhysicalStoreAccess;
   };
 
-  /**
-   * TrackStore::Reader - Read-only access to tracks.
-   */
   class TrackStore::Reader final
   {
   public:
     class Iterator;
 
-    /**
-     * LoadMode - Controls which data is loaded for each track.
-     */
     enum class LoadMode : std::uint8_t
     {
-      Hot,  // Only hot data
-      Cold, // Only cold data
-      Both  // Both hot and cold
+      Hot,
+      Cold,
+      Both
     };
 
     struct EndSentinel
@@ -94,7 +86,6 @@ namespace ao::library
     EndSentinel end() const { return {}; }
 
     /**
-     * Get a track by ID.
      * @return TrackView, or std::nullopt only when the requested Track is
      *         absent. A post-open native read fault is fatal, and a loaded
      *         side that violates the open-time structural proof fails an
@@ -139,9 +130,6 @@ namespace ao::library
     friend class TrackStore;
   };
 
-  /**
-   * TrackStore::Reader::Iterator - Iterator over tracks.
-   */
   class TrackStore::Reader::Iterator final
   {
   public:
@@ -245,22 +233,15 @@ namespace ao::library
   {
   public:
     /**
-     * Get track by ID with specified load mode.
      * @return TrackView, or std::nullopt if the selected row is missing. In
      *         Both mode, exactly one side present violates the validated
      *         Track-pair invariant.
      */
     std::optional<TrackView> get(TrackId id, Reader::LoadMode mode = Reader::LoadMode::Both) const;
 
-    /**
-     * Delete both hot and cold track data.
-     * @return true if a row was removed, false if the id was absent.
-     */
+    /** Deletes both hot and cold data. Returns false when the id was absent. */
     bool tryRemove(TrackId id);
 
-    /**
-     * Clear all tracks.
-     */
     Result<> clear();
 
   private:

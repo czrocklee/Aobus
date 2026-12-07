@@ -29,7 +29,6 @@ namespace ao::gtk
     PlaybackDetailsWidget(rt::PlaybackService& playback, i18n::MessageCatalog const& textCatalog);
     ~PlaybackDetailsWidget();
 
-    // Not copyable or movable
     PlaybackDetailsWidget(PlaybackDetailsWidget const&) = delete;
     PlaybackDetailsWidget& operator=(PlaybackDetailsWidget const&) = delete;
     PlaybackDetailsWidget(PlaybackDetailsWidget&&) = delete;

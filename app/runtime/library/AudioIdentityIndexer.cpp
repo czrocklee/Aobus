@@ -480,8 +480,7 @@ namespace ao::rt
         async::throwOperationCancelled();
       }
 
-      // Phase 1: snapshot a batch of pending rows. A plain read transaction is
-      // a consistent LMDB snapshot, and every row is revalidated before its
+      // A plain read transaction is a consistent LMDB snapshot, and every row is revalidated before its
       // write, so no mutation lock is needed here.
       auto rows = collectPendingRows(_library, optAfterUri);
 
@@ -492,9 +491,8 @@ namespace ao::rt
 
       optAfterUri = rows.back().uri;
 
-      // Phase 2: fingerprint the batch concurrently, without any lock or LMDB
-      // transaction. The coordinator is suspended while workers run, so it
-      // holds no worker-pool thread.
+      // Fingerprint without any lock or LMDB transaction. The coordinator is suspended while workers run,
+      // so it holds no worker-pool thread.
       auto slots = std::vector<RowSlot>(rows.size());
       auto cursor = std::atomic<std::size_t>{0};
       auto batch = FingerprintBatch{.rows = rows,
@@ -531,9 +529,8 @@ namespace ao::rt
         }
       }
 
-      // Phase 3: serial write-back. Flush even on cancellation so already-computed
-      // hashes are not lost. Runtime composition supplies the sequencer-owned
-      // commit callback; explicit offline composition uses the core writer gate.
+      // Flush even on cancellation so already-computed hashes are not lost. Runtime composition supplies the
+      // sequencer-owned commit callback; explicit offline composition uses the core writer gate.
       if (std::ranges::any_of(slots, [](auto const& slot) { return slot.status == RowStatus::Hashed; }))
       {
         auto commitRes = co_await commitBatchCallback(

@@ -170,7 +170,6 @@ namespace ao::media::file::mpeg::id3v2
       forEachNulSeparatedValue(text, apply);
     }
 
-    // Decodes a text frame and applies each of its values in order.
     template<typename Apply>
     void forEachDecodedTextValue(detail::ContentBuilder& builder,
                                  std::span<std::byte const> content,
@@ -514,7 +513,6 @@ namespace ao::media::file::mpeg::id3v2
                          });
       }
 
-      // Work and grouping admit through the rank-aware setter.
       if (optWorkSource)
       {
         forEachTextValue(
@@ -737,7 +735,6 @@ namespace ao::media::file::mpeg::id3v2
 
     std::size_t offset = 0;
 
-    // An extended header (flag 0x40) precedes the frame list.
     if ((header.flags & kExtendedHeaderFlag) != 0)
     {
       auto const optSkip = extendedHeaderSkip(bytes, header.majorVersion);

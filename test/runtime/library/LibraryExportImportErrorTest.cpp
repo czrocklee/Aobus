@@ -466,7 +466,6 @@ library:
         - 999
 )";
       }
-      // Import should succeed but the list will be empty (or the ghost track ignored)
       auto const res = importer.importFromYamlOffline(yamlPath);
       REQUIRE(res);
 

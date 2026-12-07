@@ -118,7 +118,6 @@ def validated_key_prefix(value: str) -> str:
 
 
 def artifact(runner_os: str, runner_arch: str, manifest: Path = MANIFEST_PATH) -> Artifact:
-    """Select the pinned release binary for a GitHub runner OS and architecture."""
     key = _ARTIFACT_KEYS.get((runner_os, runner_arch))
     if key is None:
         raise RemoteCacheError(f"no pinned bazel-remote for {runner_os} {runner_arch}")
@@ -182,7 +181,6 @@ def install(
     name: str = "bazel-remote",
     fetch: Callable[[str, Path], object] = _download,
 ) -> Path:
-    """Reuse or download the verified artifact into the state directory."""
     binary = directory / f"{name}-{selected.sha256[:16]}"
     if binary.is_file() and _file_sha256(binary) == selected.sha256:
         return binary

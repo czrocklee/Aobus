@@ -71,7 +71,6 @@ namespace ao::query::detail
   constexpr auto kUserVarTypes =
     lexy::symbol_table<VariableType>.map<LEXY_SYMBOL("#")>(VariableType::Tag).map<LEXY_SYMBOL("%")>(VariableType::Custom);
 
-  // Boolean keywords are matched case-insensitively (true/TRUE/True ... all fold to the same value).
   constexpr auto kBoolTable =
     lexy::symbol_table<bool>.case_folding(dsl::ascii::case_folding).map<LEXY_SYMBOL("true")>(true).map<LEXY_SYMBOL("false")>(false);
 

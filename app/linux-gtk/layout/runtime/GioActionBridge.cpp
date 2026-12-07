@@ -71,8 +71,7 @@ namespace ao::gtk::layout
 
     for (auto const& actionSchema : actionSchemas)
     {
-      // Phase 3c: support anchored or menu-presenting actions only when a context provider can supply the needed
-      // parent/anchor safely.
+      // Anchored or menu-presenting actions are exported only when the context provider can supply a safe anchor.
       if (!contextProvider.canProvideSafeAnchor(actionSchema) &&
           (actionSchema.supports(uimodel::ActionCapability::RequiresAnchor) ||
            actionSchema.supports(uimodel::ActionCapability::PresentsMenu)))
@@ -83,7 +82,6 @@ namespace ao::gtk::layout
 
       auto actionPtr = Gio::SimpleAction::create(actionSchema.id);
 
-      // Initialize the state based on the current context
       auto ctx = contextProvider.actionContext(actionSchema.id);
       auto const initialState = registry.state(actionSchema.id, ctx);
       actionPtr->set_enabled(initialState.enabled);

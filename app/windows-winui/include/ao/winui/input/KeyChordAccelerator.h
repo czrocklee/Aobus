@@ -41,7 +41,6 @@ namespace ao::winui
   inline constexpr std::uint32_t kAcceleratorModifierWindows = 8;
   /// @}
 
-  /// A character's key on some keyboard layout, and whether reaching it needs Shift.
   struct CharacterKey final
   {
     std::uint32_t virtualKey = 0;

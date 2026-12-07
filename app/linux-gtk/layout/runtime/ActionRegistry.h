@@ -29,7 +29,6 @@ namespace ao::gtk::layout
     std::string componentId;
   };
 
-  /// Whether a layout action can be activated in the current context.
   struct ActionAvailability final
   {
     bool enabled = true;

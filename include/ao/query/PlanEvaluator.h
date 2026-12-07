@@ -52,9 +52,6 @@ namespace ao::query
   };
 
   /**
-   * PlanEvaluator - Fast execution engine for compiled queries.
-   *
-   * Uses bloom filter for fast tag rejection and linear instruction execution.
    * Evaluation mutates scratch registers and may update the binding's cache;
    * do not share an evaluator or binding across concurrent evaluations.
    */
@@ -67,12 +64,9 @@ namespace ao::query
     bool matches(PlanBinding const& binding, library::TrackView const& track) const;
 
     /**
-     * Convenience evaluation for a context-free plan.
-     *
-     * Requires `plan.requiresDictionary == false`. This constructs a binding per
-     * call; reuse PlanBinding when evaluating a batch.
+     * Constructs a binding per call; reuse PlanBinding when evaluating a batch.
+     * @pre `plan.requiresDictionary == false` and @p track satisfies `plan.accessProfile`.
      */
-    /// @pre `plan.requiresDictionary == false` and @p track satisfies `plan.accessProfile`.
     bool matches(ExecutionPlan const& plan, library::TrackView const& track) const;
 
     /// @pre @p track provides every storage tier required by the bound plan's access profile.
@@ -82,7 +76,6 @@ namespace ao::query
     bool matchesFullPlan(ExecutionPlan const& plan, library::TrackView const& track) const;
 
   private:
-    // Register stack for evaluation
     mutable std::vector<std::int64_t> _registers;
   };
 } // namespace ao::query

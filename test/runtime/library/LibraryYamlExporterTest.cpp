@@ -151,8 +151,8 @@ namespace ao::rt::test
     // No media reader populates a recording date, so a delta baseline always
     // carries an absent date. The reachable delta paths are a stored date
     // against that absent baseline, and absence against absence; the clear
-    // form (a baseline date versus a stored absent date) has no producible
-    // producer fixture today and is covered by the import-side clear tests.
+    // form (a baseline date versus a stored absent date) cannot be produced here
+    // and is covered by the import-side clear tests.
     SECTION("a stored date and list are recorded against the absent baseline")
     {
       auto const temp = ao::test::TempDir{};

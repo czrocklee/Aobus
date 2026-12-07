@@ -296,8 +296,6 @@ namespace
                          static_cast<std::uint32_t>(color.B));
     }
 
-    // --- Setup ---------------------------------------------------------------
-
     void setup()
     {
       auto resourceRes = ao::winui::configureResourceLanguage("en");
@@ -496,8 +494,6 @@ namespace
       return true;
     }
 
-    // --- Loaded-native foreground oracle --------------------------------------
-
     /// Wait until the requested window-local theme is observed and one native
     /// rendering pass has run. Both are events; the probe never sleeps.
     void requestTheme(ElementTheme const theme, Step const next)
@@ -601,8 +597,6 @@ namespace
       _root.RequestedTheme(ElementTheme::Default);
       enqueue(&WinUiActivityStatusProbeApplication::emptyIdle);
     }
-
-    // --- Lifecycle and automation scenarios ------------------------------------
 
     void checkAdmission(winrt::hstring const& name, bool enabled)
     {

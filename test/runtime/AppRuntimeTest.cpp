@@ -424,18 +424,14 @@ namespace ao::rt::test
     runtime.addAudioProvider(
       makeReadyAudioProvider(audio::BackendProvider::Status{.descriptor = {.id = audio::BackendId{"dummy"}}}));
 
-    // reloadAllTracks
     CHECK_NOTHROW(runtime.sources().reloadAllTracks());
 
-    // playSelectionInFocusedView (with no focused view)
     auto const withoutFocusRes = runtime.playSelectionInFocusedView();
     REQUIRE_FALSE(withoutFocusRes);
     CHECK(withoutFocusRes.error().code == Error::Code::InvalidState);
 
-    // Add a view and focus it
     REQUIRE(runtime.workspace().navigate({.target = GlobalViewKind::AllTracks}));
 
-    // playSelectionInFocusedView (with focused view but no selection)
     auto const withoutSelectionRes = runtime.playSelectionInFocusedView();
     REQUIRE_FALSE(withoutSelectionRes);
     CHECK(withoutSelectionRes.error().code == Error::Code::NotFound);

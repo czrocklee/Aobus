@@ -21,9 +21,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief playback.volumeControl
-     */
     class VolumeControlComponent final : public LayoutComponent
     {
     public:

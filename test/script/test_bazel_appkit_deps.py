@@ -168,11 +168,8 @@ class AppKitBoostProcessRefreshTest(unittest.TestCase):
                         "BOOST_FILESYSTEM_NO_LIB",
                     },
                 )
-                # Only port-owned headers and the reviewed archives are
-                # projected. boost/version.hpp stays deliberately unowned in
-                # this minimal fixture, proving no ambient include leaks in;
-                # the complete refresh adds the coherent family ports (the
-                # common boost package selects e.g. boost-headers) that own it.
+                # Only port-owned headers and the reviewed archives are projected.
+                # boost/version.hpp stays unowned in this minimal fixture, proving no ambient include leaks in.
                 self.assertEqual(
                     {file["source"] for p in repository["packages"] for tree in p["headers"] for file in tree["files"]}
                     | {library["source"] for p in repository["packages"] for library in p["libraries"]},

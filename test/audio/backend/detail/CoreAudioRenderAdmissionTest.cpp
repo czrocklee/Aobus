@@ -85,7 +85,6 @@ namespace ao::audio::backend::detail::test
     auto const admittedGeneration = control.current();
     admission.open(admittedGeneration);
 
-    // Stop advances the control generation while admission is still open.
     auto const advancedScope = control.advance();
     CHECK(advancedScope.generation() == admittedGeneration + 1U);
     CHECK(control.current() == admittedGeneration + 1U);
@@ -171,7 +170,6 @@ namespace ao::audio::backend::detail::test
     CHECK(optResumedPacket->generation == pausedGeneration);
     CHECK(optResumedPacket->kind == CoreAudioFault::RenderTargetMissing);
 
-    // Stop replaces the interval; the previous scopes have already settled.
     auto const replacementGeneration = control.advance().generation();
     admission.closeAndWait();
     admission.open(replacementGeneration);
@@ -216,7 +214,7 @@ namespace ao::audio::backend::detail::test
       // Exactly one borrow is outstanding: admission still admits entries.
       auto optProbeScope = admission.tryEnter();
       REQUIRE(optProbeScope);
-    } // The moved scope ends here and returns the single borrow.
+    }
 
     // Quiescence completes only if the fence counter returned to exactly zero,
     // and the settled interval reopens for the next generation.
@@ -400,7 +398,7 @@ namespace ao::audio::backend::detail::test
                      {
                        return;
                      }
-                   }}; // The held scope ends here.
+                   }};
 
     admittedLatch.wait();
     REQUIRE(admittedResult.load(std::memory_order_acquire));

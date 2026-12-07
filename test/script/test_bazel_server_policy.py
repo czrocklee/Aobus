@@ -147,7 +147,6 @@ class BazelServerPolicyTest(unittest.TestCase):
         self.assertIn(["startup", "--output_base=" + (tree / "state/output").as_posix()], tokens)
         self.assertEqual(old_output.joinpath("sentinel").read_text(encoding="utf-8"), "old server state")
         self.assertEqual(old_install.joinpath("sentinel").read_text(encoding="utf-8"), "old installation")
-        # Preparation writes configuration only; Bazel creates its native state.
         self.assertFalse((tree / "state/output").exists())
 
     def test_state_selection_retains_overrides_without_redirecting_the_native_disk_cache(self):
@@ -164,7 +163,6 @@ class BazelServerPolicyTest(unittest.TestCase):
                 tokens = self.prepare(tree, host=host, environment=environment)
                 self.assertIn(["startup", "--output_user_root=" + (expected / "bazel").as_posix()], tokens)
                 self.assertIn(["startup", "--output_base=" + (tree / "state/output").as_posix()], tokens)
-                # Prepared launches inherit the repository cache policy, even with a separate state root.
                 self.assertEqual(_disk_cache_options(tokens), [])
 
 

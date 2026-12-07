@@ -10,7 +10,6 @@
 
 namespace ao::audio::backend::detail
 {
-  /** @brief Releases an owned Core Foundation reference. */
   template<typename Reference>
   struct CoreFoundationDeleter final
   {

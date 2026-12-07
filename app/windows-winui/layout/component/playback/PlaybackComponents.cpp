@@ -123,7 +123,6 @@ namespace ao::winui::layout
       TransportButton _transport;
     };
 
-    /// The position slider, in the presentation the document asked for.
     class SeekSliderComponent final : public LayoutComponent
     {
     public:
@@ -190,7 +189,6 @@ namespace ao::winui::layout
       SeekControl _seek;
     };
 
-    /// The clock beside the seek slider, in one of its three readings.
     class TimeLabelComponent final : public LayoutComponent
     {
     public:
@@ -262,7 +260,6 @@ namespace ao::winui::layout
       VolumeControl _volume;
     };
 
-    /// The button that names the active output backend and offers the others.
     class OutputDeviceButtonComponent final : public LayoutComponent
     {
     public:

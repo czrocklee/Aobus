@@ -32,7 +32,6 @@ namespace ao::lmdb::detail
       return std::error_code{static_cast<std::int32_t>(errorCode), std::system_category()}.message();
     }
 
-    /// Whether @p errorCode means the filesystem has no sparse support at all.
     bool isSparseUnsupported(DWORD const errorCode) noexcept
     {
       // A volume whose driver does not implement the control answers with one of

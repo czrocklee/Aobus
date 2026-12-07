@@ -30,7 +30,6 @@ namespace ao::audio
 
 namespace ao::audio::backend
 {
-  /** @brief Shared-mode macOS output through the AudioUnit HAL output unit. */
   class CoreAudioBackend final : public Backend
   {
   public:

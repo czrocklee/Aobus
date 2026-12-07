@@ -14,9 +14,7 @@
 namespace ao::library::detail
 {
   /**
-   * TrackColdReader - Deep structural verifier for cold track records.
-   *
-   * This is the deep counterpart to TrackView's O(1) read gate: it
+   * The deep counterpart to TrackView's O(1) read gate: it
    * re-checks every write-side invariant (no inter-block gaps, zeroed
    * padding and reserved fields, exact block sizes, sorted custom keys,
    * contiguous value ranges). It is intentionally O(record) and belongs in

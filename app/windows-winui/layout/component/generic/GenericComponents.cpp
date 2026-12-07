@@ -114,7 +114,6 @@ namespace ao::winui::layout
       Button _button{};
     };
 
-    /// A button that presents one of the shell's named menus.
     class MenuButtonComponent final : public LayoutComponent
     {
     public:

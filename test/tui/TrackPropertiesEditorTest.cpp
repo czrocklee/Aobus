@@ -475,7 +475,6 @@ namespace ao::tui::test
 
       editor.tryHandleEvent(applyEvent());
       CHECK(editor.takeRequest() == TrackEditorRequest::Apply);
-      // The request is taken once; a second read must not resubmit it.
       CHECK(editor.takeRequest() == TrackEditorRequest::None);
     }
 
@@ -625,7 +624,6 @@ namespace ao::tui::test
       editor.tryHandleEvent(applyEvent());
       CHECK(editor.takeRequest() == TrackEditorRequest::None);
 
-      // Removing the bad month restores a valid year-precision draft.
       editor.tryHandleEvent(ftxui::Event::Backspace);
       editor.tryHandleEvent(ftxui::Event::Backspace);
       editor.tryHandleEvent(ftxui::Event::Backspace);
@@ -638,7 +636,6 @@ namespace ao::tui::test
 
     SECTION("An explicit clear writes the typed absence sentinel")
     {
-      // Clear an existing date: clearing an already absent value is a no-op.
       editor = makeEditor({TrackFixture{.title = "So What",
                                         .album = "Kind of Blue",
                                         .year = 1959,
@@ -650,7 +647,6 @@ namespace ao::tui::test
 
       auto const patch = editor.buildPatch();
 
-      // Clearing a date writes the typed all-zero absence, not empty text.
       REQUIRE(patch.metadata.optRecordingDate);
       CHECK(*patch.metadata.optRecordingDate == library::RecordingDate{});
       CHECK(patch.metadata.optRecordingDate->year == 0);

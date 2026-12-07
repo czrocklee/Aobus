@@ -155,9 +155,6 @@ namespace ao::media::file::test
     }
   }
 
-  // ============================================================================
-  // Media file tests - high-resolution metadata
-  // ============================================================================
   TEST_CASE("Media File - hires fixture exposes metadata")
   {
     auto const* const format = GENERATE("flac", "m4a", "mp3", "wav");
@@ -244,9 +241,6 @@ namespace ao::media::file::test
     }
   }
 
-  // ============================================================================
-  // Media file tests - audio properties
-  // ============================================================================
   TEST_CASE("Media File - basic fixture exposes audio properties")
   {
     auto const* const format = GENERATE("flac", "m4a", "mp3", "wav");
@@ -260,10 +254,8 @@ namespace ao::media::file::test
     CHECK(prop.duration() >= std::chrono::milliseconds{950});
     CHECK(prop.duration() <= std::chrono::milliseconds{1050});
 
-    // Standard sample rates
     CHECK(prop.sampleRate() == 44100);
 
-    // Stereo
     CHECK(prop.channels() == 2);
 
     // Bit depth (FLAC 16-bit, M4A/MP3 vary but should be 16+)
@@ -286,22 +278,16 @@ namespace ao::media::file::test
     CHECK(prop.duration() >= std::chrono::milliseconds{950});
     CHECK(prop.duration() <= std::chrono::milliseconds{1050});
 
-    // HiRes sample rates
     if (std::string{format} == "mp3")
     {
-      // MP3: 48kHz for hi-res
       CHECK(prop.sampleRate() == 48000);
-      // MP3 is always 16-bit
       CHECK(prop.bitDepth() == 16);
-      // MP3 hi-res: 320kbps
       CHECK(prop.bitrate() >= 300000);
       CHECK(prop.bitrate() <= 350000);
     }
     else if (std::string{format} == "flac")
     {
-      // FLAC: 96kHz for hi-res
       CHECK(prop.sampleRate() == 96000);
-      // FLAC hi-res: 24-bit
       CHECK(prop.bitDepth() == 24);
       // FLAC bitrate varies
       CHECK(prop.bitrate() >= 500000);
@@ -314,19 +300,13 @@ namespace ao::media::file::test
     }
     else
     {
-      // M4A: ALAC 96kHz for hi-res
       CHECK(prop.sampleRate() == 96000);
-      // ALAC is lossless, 24-bit
       CHECK(prop.bitDepth() == 24);
     }
 
-    // Stereo
     CHECK(prop.channels() == 2);
   }
 
-  // ============================================================================
-  // Cover Art Extraction Tests
-  // ============================================================================
   TEST_CASE("Media File - cover art fixture exposes primary artwork")
   {
     auto const* const format = GENERATE("flac", "m4a", "mp3", "opus");
@@ -337,7 +317,6 @@ namespace ao::media::file::test
     auto const libraryUri = path.filename().generic_string();
     builder.property().uri(libraryUri);
 
-    // Create temp LMDB environment to test cover art serialization
     auto const tempDir = ao::test::TempDir{};
     auto musicLibrary = library::test::makeTestMusicLibrary(tempDir.path(), tempDir.path() / "db");
     auto transaction = library::test::writeTransaction(musicLibrary);
@@ -348,7 +327,6 @@ namespace ao::media::file::test
     CHECK(!hotData.empty());
     CHECK(!coldData.empty());
 
-    // Check cover art is present via TrackView
     auto const view = library::TrackView{hotData, coldData};
     REQUIRE(view.coverArt().count() == 1);
     // MP4 covr entries and Opus METADATA_BLOCK_PICTURE name a front cover; the
@@ -399,9 +377,6 @@ namespace ao::media::file::test
     CHECK(prop.channels() == (std::string_view{fixture} == "mono.opus" ? 1 : 2));
   }
 
-  // ============================================================================
-  // Empty/Missing Metadata Tests
-  // ============================================================================
   TEST_CASE("Media File - empty fixture exposes empty metadata")
   {
     auto const* const format = GENERATE("flac", "m4a", "mp3", "wav", "opus");
@@ -412,12 +387,10 @@ namespace ao::media::file::test
     auto& metadata = builder.metadata();
     auto& prop = builder.property();
 
-    // Empty files should still have audio properties
     CHECK(prop.duration() > std::chrono::milliseconds{0});
     CHECK(prop.sampleRate() > 0);
     CHECK(prop.channels() > 0);
 
-    // But metadata should be empty
     CHECK(metadata.title().empty());
     CHECK(metadata.artist().empty());
     CHECK(metadata.album().empty());

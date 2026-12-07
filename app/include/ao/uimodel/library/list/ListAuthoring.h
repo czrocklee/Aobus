@@ -51,7 +51,6 @@ namespace ao::uimodel
                                                rt::DeleteListSubtreeReply const& preview,
                                                bool includeDescendants);
 
-  /** Narrow List CRUD functions shared by native authoring workflows. */
   async::Task<Result<ListId>> saveListAsync(LibraryEditing editing, rt::ListDraft draft);
   async::Task<Result<rt::DeleteListSubtreeReply>> previewListDeletionAsync(LibraryEditing editing,
                                                                            ListId listId,

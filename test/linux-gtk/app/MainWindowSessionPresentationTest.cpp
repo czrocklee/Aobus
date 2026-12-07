@@ -176,7 +176,6 @@ namespace ao::gtk::test
     auto window = makeSessionWindow(*ownerPtr, tempDir);
     REQUIRE(window.prepareSession());
 
-    // navigateToList is what the navigation tree drives when a list is picked.
     REQUIRE(window.navigateToList(listId));
     drainGtkEvents();
     auto const firstViewId = runtime.workspace().snapshot().activeViewId;

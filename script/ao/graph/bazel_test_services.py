@@ -28,8 +28,6 @@ _POLL_INTERVAL = 0.05
 
 @dataclass(frozen=True)
 class PipeWireTools:
-    """The declared executable paths for the private audio stack."""
-
     pipewire: str
     wireplumber: str
     pw_cli: str
@@ -212,7 +210,6 @@ def _session_bus_config(directory: Path, index: int, ipc_root: Path | None) -> t
 def _owned_bus_address(
     bus: subprocess.Popen[bytes], label: str, fixed_address: str | None, check_cancelled: Callable[[], None]
 ) -> str:
-    """Complete one private bus startup handshake and return its address."""
     address = _daemon_ready(bus, label, check_cancelled)
     if not address.startswith("unix:"):
         raise native.BazelWorkspaceError(f"{label} failed to start. Output: {address}")

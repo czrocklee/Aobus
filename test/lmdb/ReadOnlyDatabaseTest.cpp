@@ -522,7 +522,6 @@ namespace ao::lmdb::test
       }
       else
       {
-        // A read-only owner's cursors close before its native transaction ends.
         iterator = {};
         seekIterator = {};
       }

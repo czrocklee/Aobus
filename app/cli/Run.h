@@ -19,9 +19,8 @@ namespace ao::cli
     std::uint64_t musicLibraryPinnedMapBytes = 0;
     rt::LibraryDurability musicLibraryDurability = rt::LibraryDurability::Durable;
 
-    /// Where derived caches live, or nothing to resolve the platform location.
-    /// An in-process caller supplies one to keep the machine's own cover cache
-    /// out of what it observes and out of what it evicts.
+    /// Overrides the platform cache location; an in-process caller supplies one to keep the machine's own
+    /// cover cache out of what it observes and evicts.
     std::optional<std::filesystem::path> optCacheDirectory{};
   };
 

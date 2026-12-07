@@ -74,7 +74,6 @@ namespace ao::winui
 
       auto output = std::string(static_cast<std::size_t>(required), '\0');
 
-      // The conversion call uses the same counted-input contract as the sizing call above.
       if (::WideCharToMultiByte(CP_UTF8,
                                 WC_ERR_INVALID_CHARS,
                                 value.data(), // NOLINT(bugprone-suspicious-stringview-data-usage)

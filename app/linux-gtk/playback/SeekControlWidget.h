@@ -25,9 +25,6 @@ namespace ao::rt
 
 namespace ao::gtk
 {
-  /**
-   * @brief A composite widget providing a seek slider for playback.
-   */
   class SeekControlWidget final
   {
   public:

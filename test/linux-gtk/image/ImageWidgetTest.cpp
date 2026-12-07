@@ -727,7 +727,6 @@ namespace ao::gtk::test
         [&] { return static_cast<bool>(loader.getThumbnail(resourceId, physicalSize)); }, std::chrono::seconds{5}));
       CHECK(availabilityChanges == 0);
 
-      // The runtime remains usable afterwards.
       auto widget = CoverArtView{};
       auto controller = ResourceImageController{widget, loader};
       controller.enableThumbnailMode(kLogicalSize);

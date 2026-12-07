@@ -65,7 +65,6 @@ def _command(executable: Path, arguments: Sequence[str], environment: Mapping[st
 
 
 def run(arguments: Sequence[str], environment: Mapping[str, str] | None = None) -> int:
-    """Resolve and launch one native executable from runfiles."""
     if not arguments:
         raise RuntimeError("native test smoke requires a runfiles executable path")
     current_environment = dict(os.environ if environment is None else environment)
@@ -87,7 +86,6 @@ def run(arguments: Sequence[str], environment: Mapping[str, str] | None = None) 
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point for the generated py_test."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     try:
         return run(arguments, dict(os.environ))

@@ -315,7 +315,6 @@ class CurrentReportsTest(ReportsTestCase):
             '//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers="{'
             '\\"@@//lib/sample:sample\\":[[\\"lib/sample/Sample.cpp\\",\\"include/ao/sample/Sample.h\\"]]}",aobus_lint_inputs="off"]',
         )
-        # The payload keeps its actual spelling; it is not re-encoded or validated.
         self.assertEqual(
             lint_aspect_id('{"a": 1}'),
             '//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers="{\\"a\\": 1}",aobus_lint_inputs="off"]',
@@ -336,10 +335,8 @@ class CurrentReportsTest(ReportsTestCase):
         self.events[4]["id"]["targetCompleted"]["aspect"] = lint_aspect_id(consumers)
         self.save()
         self.assertEqual(read_reports(self.bep, [self.owner], consumers=consumers)[0].owner, self.owner)
-        # The default empty parameterization cannot stand in for the mapping.
         with self.assertRaises(ValueError):
             read_reports(self.bep, [self.owner])
-        # The mapping parameterization cannot stand in for the default BEP either.
         self.events[4]["id"]["targetCompleted"]["aspect"] = (
             '//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers="{}",aobus_lint_inputs="off"]'
         )
@@ -845,10 +842,8 @@ class AnalyzerProfileTest(ReportsTestCase):
         self.save()
         inventories = read_reports(self.bep, [self.owner], profile="analyzer")
         self.assertEqual(inventories[0].reports[0].identity.mode, "ANALYZER")
-        # The ordinary lint profile cannot accept the analyzer completion.
         with self.assertRaises(ValueError):
             read_reports(self.bep, [self.owner])
-        # The analyzer profile cannot accept the ordinary lint aspect either.
         self.events[4]["id"]["targetCompleted"]["aspect"] = self.LINT_ASPECT
         self.save()
         with self.assertRaises(ValueError):

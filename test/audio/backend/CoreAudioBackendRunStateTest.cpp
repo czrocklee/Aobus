@@ -68,7 +68,6 @@ namespace ao::audio::backend::test
     }
 
     // A nonzero configured status is a controlled result without an SDK call.
-    // It does not claim that the SDK itself failed to start or stop the unit.
     struct NativeRunState final
     {
       std::atomic<::OSStatus> startStatus{::noErr};

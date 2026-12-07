@@ -72,29 +72,17 @@ namespace ao::audio::backend::detail
       float minUnclassifiedGain = 0.0F;
     };
 
-    /**
-     * @brief Classifies the volume state based on hardware and software evidence.
-     */
     VolumeClassification classifyVolume(
       VolumeClassificationScope scope = VolumeClassificationScope::Sink) const noexcept;
   };
 
-  /**
-   * @brief Checks if a media class string represents an audio sink.
-   */
   bool isSinkMediaClass(std::string_view mediaClass) noexcept;
 
-  /**
-   * @brief Parses a PipeWire decimal uint32 string.
-   */
   std::optional<std::uint32_t> parsePipeWireUint32(char const* value) noexcept;
 
   /** @brief Reads a live 64-bit object serial suitable for native target selection. */
   std::optional<std::uint64_t> pipeWireObjectSerial(::spa_dict const* props) noexcept;
 
-  /**
-   * @brief Parses a NodeRecord from PipeWire registry events.
-   */
   NodeRecord parseNodeRecord(std::uint32_t version, ::spa_dict const* props) noexcept;
 
   /**
@@ -117,8 +105,5 @@ namespace ao::audio::backend::detail
                                         std::uint32_t paramId,
                                         ::spa_pod const* param);
 
-  /**
-   * @brief Merges sink properties from a SPA Props pod.
-   */
   void mergeSinkProps(SinkProps& sinkProps, ::spa_pod const* param);
 } // namespace ao::audio::backend::detail

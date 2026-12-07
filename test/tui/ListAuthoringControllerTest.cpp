@@ -185,7 +185,6 @@ namespace ao::tui::test
     CHECK_FALSE(editor->isDirty());
     CHECK(fixture.refreshCount > 0);
 
-    // The root parent previews the whole library through the shared state.
     CHECK(editor->viewState().isAllTracks);
     CHECK(editor->viewState().matchCount == 1);
     CHECK(editor->viewState().previewStatusText == "Showing all tracks: 1");
@@ -273,7 +272,6 @@ namespace ao::tui::test
     CHECK(editor->viewState().previewStatusText == parentStatus);
     CHECK(editor->previewTracks().size() == 2);
 
-    // An expression drafts computed membership and narrows the live preview.
     focusField(controller, 2);
     typeText(controller, "#rock");
     // Each keystroke reschedules the debounce, so exactly one delay stays pending.
@@ -300,8 +298,6 @@ namespace ao::tui::test
     typeText(controller, "#rock");
     typeText(controller, " and #jazz");
 
-    // Every edit replaced its predecessor, so exactly one debounce stays
-    // pending and firing it can only ever apply the newest draft.
     REQUIRE(fixture.sleeperPtr->tryWaitForPendingDelays({std::chrono::milliseconds{200}}));
     REQUIRE(fixture.sleeperPtr->tryFireNext());
     REQUIRE(fixture.executor->tryDrainUntil([&] { return editor->viewState().matchCount == 0; }));
@@ -398,7 +394,6 @@ namespace ao::tui::test
     CHECK(savedIt->expression == "$albumArtist = 'Queen'");
     CHECK(savedIt->parentId == kInvalidListId);
 
-    // The save shows the created List, exactly as before the preference change.
     REQUIRE_FALSE(fixture.openedLists.empty());
     CHECK(fixture.openedLists.back() == savedIt->id);
 
@@ -444,7 +439,6 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.listPresentations.presentationIdForList(listId));
     CHECK(changeCount == 0);
 
-    // Editing rewrote exactly one List; no sibling appeared beside it.
     CHECK(fixture.runtime.library().snapshot().lists().size() == 1);
   }
 
@@ -507,7 +501,6 @@ namespace ao::tui::test
     REQUIRE(controller.tryOpenEdit(listId));
     draftNamedList(controller, "Renamed");
 
-    // The target disappears while its editor is open; the retry then fails.
     std::ignore = ao::test::requireValue(rt::test::runRuntimeTask(
       fixture.runtime, fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(listId, rt::DeleteListOptions{})));
 
@@ -618,7 +611,6 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::CtrlS));
     REQUIRE(controller.hasPendingSubmission());
 
-    // Graceful exit takes the surface away without waiting for the write.
     controller.retire();
     CHECK_FALSE(controller.isActive());
     CHECK(controller.hasPendingSubmission());
@@ -656,8 +648,6 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::Home));
     CHECK(controller.isActive());
 
-    // Escape asks about the edited draft, Return confirms the discard, and the
-    // next event belongs to the workspace again.
     CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
     REQUIRE(controller.activeEditor()->isConfirmingDiscard());
     CHECK(controller.tryHandleEvent(ftxui::Event::Return));
@@ -688,7 +678,6 @@ namespace ao::tui::test
     CHECK_FALSE(confirmation->includeDescendants);
     CHECK(confirmation->question.contains("\"Roadsongs\""));
 
-    // Escape cancels without deleting, and the flow is gone.
     CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
     CHECK_FALSE(controller.isActive());
     CHECK(fixture.listNode(listId).has_value());
@@ -737,7 +726,6 @@ namespace ao::tui::test
     CHECK(confirmation->deletedListNames[0] == "Tours");
     CHECK(confirmation->deletedListNames[1] == "2026");
 
-    // The subtree question names both removed Lists through the modal.
     auto const rendered = renderElement(controller.activeModal(80, 24), 80, 24);
     CHECK(findTextCells(rendered.screen, "Delete 2 Lists in this derived subtree?"));
     CHECK(findTextCells(rendered.screen, "• Tours"));
@@ -768,7 +756,6 @@ namespace ao::tui::test
     CHECK(confirmation->tagImpactQuestion.contains("#live"));
     CHECK_FALSE(confirmation->removeWritableTag);
 
-    // Space toggles the cleanup offer, and the deletion applies the choice.
     CHECK(controller.tryHandleEvent(ftxui::Event::Character(" ")));
     REQUIRE(controller.activeDeleteConfirmation()->removeWritableTag);
     CHECK(controller.tryHandleEvent(ftxui::Event::Return));
@@ -852,8 +839,6 @@ namespace ao::tui::test
     CHECK_FALSE(findTextCells(normal.screen, "Stop 05"));
     CHECK(findTextCells(normal.screen, "+7 more Lists"));
 
-    // A short terminal shrinks the window further, and the footer chips stay
-    // on screen behind whatever rows remain.
     auto const small = renderElement(controller.activeModal(80, 16), 80, 16);
     CHECK(findTextCells(small.screen, "Tours"));
     CHECK(findTextCells(small.screen, "Stop 03"));
@@ -872,7 +857,6 @@ namespace ao::tui::test
     REQUIRE(controller.tryDelete(listId));
     showDeleteQuestion(fixture, controller);
 
-    // The cancel chip follows the Escape protocol through the bound event.
     auto const cancelRendered = renderElement(controller.activeModal(80, 24), 80, 24);
     auto const optCloseChip = findTextCells(cancelRendered.screen, "cancel");
     REQUIRE(optCloseChip);
@@ -884,7 +868,6 @@ namespace ao::tui::test
     CHECK_FALSE(controller.isActive());
     CHECK(fixture.listNode(listId).has_value());
 
-    // The confirm chip admits the deletion through its bound event.
     REQUIRE(controller.tryDelete(listId));
     showDeleteQuestion(fixture, controller);
     auto const confirmRendered = renderElement(controller.activeModal(80, 24), 80, 24);
@@ -932,7 +915,6 @@ namespace ao::tui::test
     REQUIRE(controller.activeDeleteConfirmation() != nullptr);
     CHECK(controller.activeDeleteConfirmation()->listId == keptId);
 
-    // Once drawn, the question answers its own chip.
     std::ignore = renderElement(controller.activeModal(80, 24), 80, 24);
     CHECK(controller.tryHandleEvent(click));
     CHECK_FALSE(controller.isActive());
@@ -946,7 +928,6 @@ namespace ao::tui::test
     auto const listId = fixture.addList("Vanishing");
     auto controller = fixture.makeController();
 
-    // The target disappears between the command and its preview.
     std::ignore = ao::test::requireValue(rt::test::runRuntimeTask(
       fixture.runtime, fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(listId, rt::DeleteListOptions{})));
 
@@ -974,7 +955,6 @@ namespace ao::tui::test
     CHECK_FALSE(controller.hasPendingSubmission());
     CHECK_FALSE(controller.activeDeleteConfirmation()->deleting);
 
-    // Once the filled question has been drawn, Return answers it.
     std::ignore = renderElement(controller.activeModal(80, 24), 80, 24);
     CHECK(controller.tryHandleEvent(ftxui::Event::Return));
     CHECK(controller.activeDeleteConfirmation()->deleting);
@@ -989,7 +969,6 @@ namespace ao::tui::test
     auto const secondId = fixture.addList("Second");
     auto controller = fixture.makeController();
 
-    // The waiting question shows only Escape, and Escape closes it at once.
     REQUIRE(controller.tryDelete(firstId));
     auto const waiting = renderElement(controller.activeModal(80, 24), 80, 24);
     CHECK(findTextCells(waiting.screen, "Esc cancel"));
@@ -1004,7 +983,6 @@ namespace ao::tui::test
     CHECK_FALSE(fixture.hasNotifications());
     CHECK(fixture.listNode(firstId).has_value());
 
-    // The next question is filled by its own preview only.
     REQUIRE(controller.tryDelete(secondId));
     showDeleteQuestion(fixture, controller);
     CHECK(controller.activeDeleteConfirmation()->listId == secondId);
@@ -1022,7 +1000,6 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::Return));
     REQUIRE(controller.hasPendingSubmission());
 
-    // Graceful exit takes the surface away and waits for the write it admitted.
     controller.retire();
     CHECK_FALSE(controller.isActive());
     CHECK(controller.hasPendingSubmission());
@@ -1059,7 +1036,6 @@ namespace ao::tui::test
     REQUIRE(controller.tryOpenNew(rt::kAllTracksListId));
     auto const* const editor = controller.activeEditor();
 
-    // Land a rejecting preview for a broken expression.
     draftNamedList(controller, "Corrected");
     focusField(controller, 2);
     typeText(controller, "#rock (");

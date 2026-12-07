@@ -18,7 +18,6 @@ namespace ao::winui::layout
 {
   class FocusedDetail;
 
-  /// One complete Windows view generation built from one document.
   struct ShellGeneration final
   {
     std::unique_ptr<LayoutComponent> rootPtr;
@@ -79,13 +78,11 @@ namespace ao::winui::layout
     /// Abandon a candidate whose construction or binding failed.
     void discard(ShellGeneration candidate);
 
-    /// Whether a generation is currently live.
     bool hasActiveGeneration() const noexcept { return _active.rootPtr != nullptr; }
 
     /// The live generation's title bar element, or nothing when its preset has none.
     winrt::Microsoft::UI::Xaml::FrameworkElement activeTitleBar() const { return _active.titleBarElement; }
 
-    /// Detach and destroy the live generation.
     void retire() noexcept;
 
   private:

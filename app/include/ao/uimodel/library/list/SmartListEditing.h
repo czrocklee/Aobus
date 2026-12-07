@@ -75,14 +75,10 @@ namespace ao::uimodel
   // Combine display-ready diagnostics, writer first and any distinct visible preview error on its own line.
   std::string formatSmartListEditorErrorText(std::string_view mutationError, SmartListEditorViewState const& state);
 
-  // Expression text
-
   std::string formatSmartListExpressionDisplayText(i18n::MessageCatalog const& textCatalog,
                                                    std::string_view expression);
 
   std::string combineSmartListEffectiveExpression(std::string_view parent, std::string_view local);
-
-  // Preview
 
   /// Maximum leading rows to sample; not a match count or a viewport size.
   inline constexpr std::size_t kSmartListPreviewLimit = 10;

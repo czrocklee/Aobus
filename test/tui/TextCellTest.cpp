@@ -72,7 +72,6 @@ namespace ao::tui::test
   {
     CHECK(truncateToCellWidth("雨", 1).empty());
     CHECK(fitCellText("雨", 1) == " ");
-    // One cell is exactly the marker, so it is all the budget can say.
     CHECK(ellipsizeToCellWidth("雨", 1) == "…");
     CHECK(cellWidth(ellipsizeToCellWidth("雨", 1)) == 1);
   }
@@ -92,7 +91,6 @@ namespace ao::tui::test
     // A wide glyph cannot be halved to spend the odd cell, so the marker lands early.
     CHECK(ellipsizeToCellWidth("雨雨雨", 4) == "雨…");
     CHECK(cellWidth(ellipsizeToCellWidth("雨雨雨", 4)) <= 4);
-    // The acute stays with the vowel it belongs to.
     CHECK(ellipsizeToCellWidth("e\u0301abc", 2) == "e\u0301\u2026");
   }
 
@@ -118,7 +116,6 @@ namespace ao::tui::test
   {
     auto const shortened = ellipsizeToCellWidth(std::string{kWomanTechnologist} + "abc", 4);
 
-    // The cluster does not fit beside the marker, so only the marker survives.
     CHECK(shortened == "…");
     CHECK(ellipsizeToCellWidth(std::string{kWomanTechnologist} + "abc", 6) == std::string{kWomanTechnologist} + "…");
     CHECK(ellipsizeToCellWidth(std::string{kWomanTechnologist} + "abc", 5) == "…");

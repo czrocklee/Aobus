@@ -218,7 +218,6 @@ namespace ao::audio::test
     REQUIRE(disarmed == node);
     timeline.dropDisarmedLookahead(disarmed);
 
-    // Exercise the Engine consumer as well as the independent timeline owner.
     auto eventWorkerEntered = std::binary_semaphore{0};
     auto holdEventWorker = std::binary_semaphore{0};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();

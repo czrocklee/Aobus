@@ -122,8 +122,6 @@ namespace ao::test::mp4
                                       }));
     REQUIRE(optEdit);
 
-    // Turn only the edit container into padding. Keep every sample table,
-    // packet and byte offset unchanged.
     constexpr std::size_t kTypeOffset = 4;
     constexpr auto kFreeType = std::to_array<std::uint8_t>({'f', 'r', 'e', 'e'});
     REQUIRE(optEdit->bytes().size() >= kTypeOffset + kFreeType.size());

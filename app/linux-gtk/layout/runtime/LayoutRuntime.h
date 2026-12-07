@@ -26,7 +26,6 @@ namespace ao::gtk::layout
   class ComponentRegistry;
   struct LayoutBuildContext;
 
-  /// Build the prepared root with this traversal's component registry.
   std::unique_ptr<LayoutComponent> buildLayoutTree(LayoutBuildContext& ctx, uimodel::PreparedLayout const& layout);
 
   /// Register the built-in factories. Each captures only its own collaborators, not the aggregate.

@@ -53,7 +53,6 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - negates grouped expressions")
   {
-    // Use "not(" for explicit grouping, or check if parser handles precedence
     auto expr = parseOk("!($year = 2020)");
     auto plan = compileOk(expr);
     auto evaluator = PlanEvaluator{};
@@ -101,22 +100,18 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches OR expressions combining LIKE and comparison operands")
   {
-    // Test that $title ~ "Bach" or $year > 2021 evaluates correctly
     auto expr = parseOk(R"($title ~ "Bach" or $year > 2021)");
     auto plan = compileOk(expr);
     auto evaluator = PlanEvaluator{};
 
-    // Track with title containing "Bach"
     auto track1 = TestTrack{"Bach Greatest Hits", "Artist", "Album", "path", 2021};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
-    CHECK(result == true); // matches title ~ "Bach"
+    CHECK(result == true);
 
-    // Track with year > 2021 but title doesn't contain "Bach"
     auto track2 = TestTrack{"Classical Music", "Artist", "Album", "path", 2022};
     result = evaluator.matchesFullPlan(plan, track2.view());
-    CHECK(result == true); // matches year > 2021
+    CHECK(result == true);
 
-    // Track with neither matching
     auto track3 = TestTrack{"Classical Music", "Artist", "Album", "path", 2021};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
@@ -124,22 +119,18 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches OR expressions combining numeric comparisons")
   {
-    // Test $year > 2000 or $year > 1990 to verify OR works with two numeric comparisons
     auto expr = parseOk("$year > 2000 or $year > 1990");
     auto plan = compileOk(expr);
     auto evaluator = PlanEvaluator{};
 
-    // year 2021: 2021 > 2000 is true, so OR should be true
     auto track1 = TestTrack{"Title", "Artist", "Album", "path", 2021};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    // year 1995: 1995 > 2000 is false, but 1995 > 1990 is true, so OR should be true
     auto track2 = TestTrack{"Title", "Artist", "Album", "path", 1995};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == true);
 
-    // year 1980: both are false, so OR should be false
     auto track3 = TestTrack{"Title", "Artist", "Album", "path", 1980};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);

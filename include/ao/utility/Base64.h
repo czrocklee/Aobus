@@ -12,9 +12,6 @@
 
 namespace ao::utility
 {
-  /**
-   * Encodes binary data to a Base64 string.
-   */
   std::string base64Encode(std::span<std::byte const> data);
 
   /**

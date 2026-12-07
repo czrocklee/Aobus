@@ -66,7 +66,6 @@ namespace ao::tui
     /// Column budget for one referenced List name inside the tag warning.
     constexpr std::int32_t kReferenceNameColumns = 24;
 
-    /// Everything one preview recomputation produced for the open editor.
     struct ListPreview final
     {
       uimodel::SmartListEditorViewState viewState{};
@@ -204,7 +203,6 @@ namespace ao::tui
       }
     }
 
-    /// Recomputes and installs everything the editor shows about its draft.
     void refreshPreviewFor(SmartListEditor& editor)
     {
       auto const draft = editor.draft();
@@ -232,7 +230,6 @@ namespace ao::tui
       }
     }
 
-    /// Installs a prepared editor over its baseline, preview included.
     void installEditor(ListEditorMode const mode, rt::ListDraft baseline)
     {
       auto completionProvider = SmartListEditor::CompletionProvider{
@@ -340,7 +337,6 @@ namespace ao::tui
       requestRefresh();
     }
 
-    /// Fills the waiting confirmation from one settled deletion preview.
     void presentDeletePreview(Result<rt::DeleteListSubtreeReply> previewRes)
     {
       expectCallbackExecutor();
@@ -804,7 +800,6 @@ namespace ao::tui
 
     if (event == ftxui::Event::Character(" "))
     {
-      // Only a writable membership tag offers the extra cleanup step.
       if (!confirmation.tagImpactQuestion.empty())
       {
         confirmation.removeWritableTag = !confirmation.removeWritableTag;

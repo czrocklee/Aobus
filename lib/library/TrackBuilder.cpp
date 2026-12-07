@@ -186,10 +186,6 @@ namespace ao::library
     }
   } // namespace
 
-  //=============================================================================
-  // TrackBuilder - factory methods
-  //=============================================================================
-
   TrackBuilder TrackBuilder::makeEmpty()
   {
     return TrackBuilder{};
@@ -371,10 +367,6 @@ namespace ao::library
     return _customMetadataBuilder;
   }
 
-  //=============================================================================
-  // MetadataBuilder
-  //=============================================================================
-
   TrackBuilder::MetadataBuilder& TrackBuilder::MetadataBuilder::title(std::string_view text)
   {
     _title = text;
@@ -500,10 +492,6 @@ namespace ao::library
     return *this;
   }
 
-  //=============================================================================
-  // PropertyBuilder
-  //=============================================================================
-
   std::chrono::milliseconds TrackBuilder::PropertyBuilder::duration() const
   {
     return _optSegment ? std::chrono::milliseconds{segmentDuration(_optSegment->frameCount, _sampleRate)
@@ -559,10 +547,6 @@ namespace ao::library
     return *this;
   }
 
-  //=============================================================================
-  // TagsBuilder
-  //=============================================================================
-
   TrackBuilder::TagsBuilder& TrackBuilder::TagsBuilder::add(std::string_view tagName)
   {
     _tagNames.push_back(tagName);
@@ -580,10 +564,6 @@ namespace ao::library
     _tagNames.clear();
     return *this;
   }
-
-  //=============================================================================
-  // CoverArtBuilder
-  //=============================================================================
 
   TrackBuilder::CoverArtBuilder& TrackBuilder::CoverArtBuilder::add(PictureType type, ResourceId resourceId)
   {
@@ -632,10 +612,6 @@ namespace ao::library
     return *this;
   }
 
-  //=============================================================================
-  // CustomMetadataBuilder
-  //=============================================================================
-
   TrackBuilder::CustomMetadataBuilder& TrackBuilder::CustomMetadataBuilder::add(std::string_view key,
                                                                                 std::string_view value)
   {
@@ -654,10 +630,6 @@ namespace ao::library
     _customPairs.clear();
     return *this;
   }
-
-  //=============================================================================
-  // TrackBuilder - serialization
-  //=============================================================================
 
   std::uint32_t TrackBuilder::computeBloomFilter(std::span<DictionaryId const> tagIds)
   {
@@ -891,10 +863,6 @@ namespace ao::library
     return std::pair{materializePrepared(hot), materializePrepared(cold)};
   }
 
-  //=============================================================================
-  // Prepared structures for zero-copy serialization
-  //=============================================================================
-
   void TrackBuilder::PreparedHot::setTitle(std::string title, bool explicitClear)
   {
     _title = std::move(title);
@@ -913,7 +881,6 @@ namespace ao::library
 
   void TrackBuilder::PreparedHot::writeTo(std::span<std::byte> out) const noexcept
   {
-    // Exact size validation and alignment check
     AO_EXPECTS(out.size() == _size);
     AO_EXPECTS(utility::bytes::isAligned(out.data(), kSerializedAlignmentBytes));
 
@@ -943,14 +910,12 @@ namespace ao::library
       offset += tagBytes.size();
     }
 
-    // Write title
     if (!_title.empty())
     {
       std::memcpy(out.data() + offset, _title.data(), _title.size());
       offset += _title.size();
     }
 
-    // Pad to 4 bytes
     while (offset % 4 != 0)
     {
       out[offset++] = std::byte{0};
@@ -1190,7 +1155,6 @@ namespace ao::library
 
   void TrackBuilder::PreparedCold::writeTo(std::span<std::byte> out) const noexcept
   {
-    // Exact size validation and alignment check
     AO_EXPECTS(out.size() == _size);
     AO_EXPECTS(utility::bytes::isAligned(out.data(), kSerializedAlignmentBytes));
 

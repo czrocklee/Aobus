@@ -40,7 +40,6 @@ class Manifest(NamedTuple):
 
 
 def read_manifest(path: Path) -> Manifest:
-    """Read the governed manifest and derive its required SDK files."""
     value = json.loads(path.read_text(encoding="utf-8"))
     version = value["version"]
     return Manifest(
@@ -51,7 +50,6 @@ def read_manifest(path: Path) -> Manifest:
 
 
 def marker_text(manifest: Manifest) -> str:
-    """Return the completion marker that a verified automatic extraction writes."""
     return f"version={manifest.version}\nsha256={manifest.archive_sha256}\n"
 
 

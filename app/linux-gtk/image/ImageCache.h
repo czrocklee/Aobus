@@ -15,10 +15,7 @@
 
 namespace ao::gtk
 {
-  /**
-   * @brief ImageCache provides an LRU cache for track cover art Pixbufs.
-   * Keyed by resource plus usage/size so thumbnails and full-size images cannot collide.
-   */
+  /** Resource plus usage/size, so thumbnails and full-size images cannot collide. */
   struct ImageCacheKey final
   {
     ResourceId resourceId{kInvalidResourceId};
@@ -44,29 +41,16 @@ namespace ao::gtk
     explicit ImageCache(std::size_t maxSize = kDefaultMaxSize);
     ~ImageCache();
 
-    // Not copyable or movable
     ImageCache(ImageCache const&) = delete;
     ImageCache& operator=(ImageCache const&) = delete;
     ImageCache(ImageCache&&) = delete;
     ImageCache& operator=(ImageCache&&) = delete;
 
-    /**
-     * @brief Try to get a Pixbuf from the cache.
-     * @param key The resource and usage/size bucket.
-     * @return The cached Pixbuf or an empty RefPtr if not found.
-     */
+    /** Returns an empty RefPtr when @p key is not cached. */
     Glib::RefPtr<Gdk::Pixbuf> get(ImageCacheKey key);
 
-    /**
-     * @brief Add a Pixbuf to the cache.
-     * @param key The resource and usage/size bucket.
-     * @param pixbufPtr The Pixbuf to cache.
-     */
     void put(ImageCacheKey key, Glib::RefPtr<Gdk::Pixbuf> const& pixbufPtr);
 
-    /**
-     * @brief Clear all cached entries.
-     */
     void clear();
 
   private:

@@ -39,7 +39,6 @@ namespace ao::uimodel::test
 
   TEST_CASE("trackSelectionSummaryText appends positive duration")
   {
-    // formatDuration: 200s -> "3:20", 300s -> "5:00".
     auto const& textCatalog = ao::test::englishMessageCatalog();
     CHECK(trackSelectionSummaryText(textCatalog, 1, std::chrono::seconds{200}) == "1 item selected (3:20)");
     CHECK(trackSelectionSummaryText(textCatalog, 2, std::chrono::seconds{300}) == "2 items selected (5:00)");

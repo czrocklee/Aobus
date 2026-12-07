@@ -172,8 +172,7 @@ namespace ao::audio::test
     auto const uncertain = fixture.playerPtr->status();
     CHECK(uncertain.quality.channelConfidence == ChannelConfidence::Unverified);
     CHECK(uncertain.quality.overall == Quality::BitwisePerfect);
-    // Source identity cannot fill missing native roles; the redundant open
-    // delivery copy no longer exists in the route aggregate.
+    // Source identity cannot fill missing native roles.
     CHECK_FALSE(uncertain.flow.nodes[3].channelDelivery.isMapped);
     CHECK(uncertain.flow.nodes[3].channelDelivery.nativeSpeakerMask == 0);
 

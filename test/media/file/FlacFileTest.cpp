@@ -47,14 +47,12 @@ namespace ao::media::file::flac::test
     {
       auto data = std::vector<std::uint8_t>{'f', 'L', 'a', 'C'};
 
-      // StreamInfo block
       addBlockHeader(data, MetadataBlockType::StreamInfo, false, 34);
       auto si = StreamInfoLayout{};
       si.packedFields = (44100ULL << 44) | (1ULL << 41) | (15ULL << 36) | 44100ULL;
       auto const* siAddr = reinterpret_cast<std::uint8_t const*>(&si);
       data.insert(data.end(), siAddr, siAddr + 34);
 
-      // Vorbis Comment block
       auto vc = std::vector<std::uint8_t>{};
       auto addString = [&](std::string_view s)
       {
@@ -189,7 +187,6 @@ namespace ao::media::file::flac::test
       return std::string{readContent(file).text(TextField::Work)};
     };
 
-    // All six ASCII whitespace characters.
     auto const blank = std::string{" \t\n\r\f\v"};
 
     SECTION("WORK before GROUPING")
@@ -415,7 +412,6 @@ namespace ao::media::file::flac::test
     {
       auto data = std::vector<std::uint8_t>{'f', 'L', 'a', 'C'};
 
-      // 1. Valid StreamInfo block
       addBlockHeader(data, MetadataBlockType::StreamInfo, false, 34);
       auto si = StreamInfoLayout{};
       auto const* siAddr = reinterpret_cast<std::uint8_t const*>(&si);
@@ -423,7 +419,7 @@ namespace ao::media::file::flac::test
 
       // 2. Out-of-bounds VorbisComment block (not the last block so increment runs)
       addBlockHeader(data, MetadataBlockType::VorbisComment, false, 1000);
-      data.insert(data.end(), 34, 0); // Only provide 34 bytes
+      data.insert(data.end(), 34, 0);
 
       auto const temp = TempFile{data, ".flac"};
       auto const file = File{temp.path};
@@ -550,7 +546,7 @@ namespace ao::media::file::flac::test
         0,
         0,
         0,
-        0, // Empty vendor string.
+        0,
         0xFF,
         0xFF,
         0xFF,

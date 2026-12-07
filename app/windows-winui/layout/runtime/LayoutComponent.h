@@ -37,7 +37,6 @@ namespace ao::winui::layout
     virtual winrt::Microsoft::UI::Xaml::FrameworkElement element() const = 0;
   };
 
-  /// A built component and the placement its parent must allocate for it.
   struct PlacedChild final
   {
     std::unique_ptr<LayoutComponent> componentPtr;

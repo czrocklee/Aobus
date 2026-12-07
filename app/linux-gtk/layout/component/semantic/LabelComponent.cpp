@@ -18,9 +18,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief A simple text label component.
-     */
     class LabelComponent final : public LayoutComponent
     {
     public:

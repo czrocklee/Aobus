@@ -105,7 +105,6 @@ namespace ao::audio::test
       return samples;
     }
 
-    // One channel's samples, extracted from an interleaved collection.
     std::vector<std::int16_t> channelOf(std::vector<std::int16_t> const& samples,
                                         std::uint8_t channels,
                                         std::uint8_t channel)
@@ -286,8 +285,6 @@ namespace ao::audio::test
       return ao::test::ogg::toUnsignedBytes(ao::test::ogg::makeStream(pages));
     }
 
-    // Parses one fixture and reframes it in a single pass, for callers that
-    // remux a fixture only once.
     std::vector<std::uint8_t> remuxWithHead(std::string_view fixtureName, HeadVariant const& variant)
     {
       return remuxWithHead(parseOpusFixture(fixtureName), variant);
@@ -433,7 +430,6 @@ namespace ao::audio::test
 
       auto const channels = static_cast<std::uint8_t>(row.wireSpeakers.size());
 
-      // One parse serves every pattern and both mapping families of this row.
       auto const fixture = parseOpusFixture(row.fixture);
 
       // Sorting the declared speakers by mask bit gives the WAV channel
@@ -449,12 +445,9 @@ namespace ao::audio::test
         auto const info = decoderPtr->streamInfo();
         checkLayout(info, channels, speakerMask, origin);
 
-        // collectSamples pins the row's exact frame extent and the stable
-        // empty end-of-stream block behind every decode compared below.
         auto const samples = collectSamples(*decoderPtr, row.frames);
         REQUIRE(samples.size() == row.frames * channels);
 
-        // Reading the whole stream leaves the published info unchanged.
         CHECK(decoderPtr->streamInfo() == info);
         return samples;
       };
@@ -592,7 +585,6 @@ namespace ao::audio::test
       return samples;
     }();
 
-    // The family 255 rewrite publishes the head's own slot order instead.
     auto const ordinal = [&]
     {
       auto const tempFile = ao::test::TempFile{remuxWithHead(fixture, variant), ".opus"};
@@ -674,8 +666,6 @@ namespace ao::audio::test
     CHECK(channel(remapped, 2) == channel(original, 2)); // FC
     CHECK(channel(remapped, 4) == channel(original, 4)); // BL
 
-    // The duplicated back-right slot is byte-identical to back-left, not
-    // merely similar.
     CHECK(channel(remapped, 5) == channel(remapped, 4));
 
     // The silent (255) LFE slot decodes to silence under the Opus mapping API.
@@ -791,8 +781,6 @@ namespace ao::audio::test
       auto decoderPtr = ao::test::requireValue(OpusDecoderSession::open(testFile, encodings[index]));
       auto const info = decoderPtr->streamInfo();
 
-      // The helper asserts the complete published pair for the requested
-      // encoding, including the unchanged 16-bit integer source format.
       checkLayout(info, 6, 0x3F, ChannelLayoutOrigin::Identified, encodings[index]);
 
       auto const blockRes = decoderPtr->readNextBlock();

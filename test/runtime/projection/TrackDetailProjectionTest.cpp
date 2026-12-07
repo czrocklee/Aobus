@@ -99,14 +99,11 @@ namespace ao::rt::test
     REQUIRE(titleAgg.optValue);
     CHECK(aggregateString(titleAgg) == "Before");
 
-    // Mutate the track in the library using the service
     {
       auto const patch = MetadataPatch{.optTitle = "After"};
       auto const targetIds = std::array{id1};
       REQUIRE(env.commandsFixture.updateMetadata(targetIds, patch));
     }
-
-    // Mutation service already published the signal
 
     snap = projPtr->snapshot();
     CHECK(aggregateString(snap.fields[static_cast<std::size_t>(F::Title)]) == "After");
@@ -336,16 +333,13 @@ namespace ao::rt::test
 
     CHECK(snap.selectionKind == SelectionKind::Multiple);
 
-    // Titles differ
     CHECK(snap.fields[static_cast<std::size_t>(F::Title)].mixed);
 
-    // Artists are the same
     auto const& artistAgg = snap.fields[static_cast<std::size_t>(F::Artist)];
     CHECK_FALSE(artistAgg.mixed);
     REQUIRE(artistAgg.optValue);
     CHECK(aggregateString(artistAgg) == "Same");
 
-    // Albums differ
     CHECK(snap.fields[static_cast<std::size_t>(F::Album)].mixed);
   }
 
@@ -426,7 +420,6 @@ namespace ao::rt::test
 
     auto const projPtr = env.workspace.detailProjection(FocusedViewTarget{});
 
-    // Subscribe to verify notifications
     std::int32_t callCount = 0;
     auto sub = projPtr->subscribe([&](TrackDetailSnapshot const&) noexcept { callCount++; });
     CHECK(callCount == 1); // Called immediately
@@ -452,7 +445,6 @@ namespace ao::rt::test
     CHECK(callCount >= 2);
     CHECK(aggregateString(projPtr->snapshot().fields[static_cast<std::size_t>(F::Title)]) == "Song A");
 
-    // Change selection in the focused view
     REQUIRE(env.views.setSelection(reply1, {id2}));
 
     while (env.executor.tryRunReadyTurn())
@@ -529,7 +521,6 @@ namespace ao::rt::test
     auto env = TrackDetailProjectionFixture{};
     auto const id1 = env.addTrack(library::test::TrackSpec{.title = "Song A"});
 
-    // Add tag
     auto const targetIds = std::vector{id1};
     auto const tagsToAdd = std::vector<std::string>{"MyTag"};
     REQUIRE(env.commandsFixture.editTags(targetIds, tagsToAdd, {}));
@@ -548,7 +539,6 @@ namespace ao::rt::test
     auto const id1 = env.addTrack("Song 1");
     auto const id2 = env.addTrack("Song 2");
 
-    // Add custom metadata to id1
     {
       auto patch = MetadataPatch{};
       patch.customUpdates["Key1"] = "Value1";
@@ -557,7 +547,6 @@ namespace ao::rt::test
       REQUIRE(env.commandsFixture.updateMetadata(std::vector{id1}, patch));
     }
 
-    // Add custom metadata to id2
     {
       auto patch = MetadataPatch{};
       patch.customUpdates["Key2"] = "Value2";

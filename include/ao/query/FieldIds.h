@@ -8,7 +8,6 @@
 namespace ao::query
 {
   /**
-   * Field - Identifies which field to read from a track.
    * Values are the internal query bytecode field ids. Presentation order comes
    * from the field catalog, but keep the enum grouped by query domain so
    * white-box tests and hand-built plans stay readable. Query bytecode is
@@ -19,11 +18,9 @@ namespace ao::query
    */
   enum class Field : std::uint8_t
   {
-    // String fields
     Title = 0,
     Uri = 1,
 
-    // Property fields (@ prefix) - audio technical properties
     Duration = 2,
     Bitrate = 3,
     SampleRate = 4,
@@ -31,7 +28,6 @@ namespace ao::query
     BitDepth = 6,
     Codec = 7,
 
-    // Metadata ID fields (Dictionary IDs)
     ArtistId = 9,
     AlbumId = 10,
     GenreId = 11,
@@ -40,22 +36,18 @@ namespace ao::query
     CoverArtId = 14,
     WorkId = 15,
 
-    // Metadata numeric fields
     Year = 16,
     TrackNumber = 17,
     TrackTotal = 18,
     DiscNumber = 19,
     DiscTotal = 20,
 
-    // Tag fields
     TagBloom = 21,
     TagCount = 22,
     Tag = 23,
 
-    // Custom field (for %custom_key lookups from cold storage)
     Custom = 24,
 
-    // Cold work and performance metadata.
     MovementId = 25,
     MovementNumber = 26,
     MovementTotal = 27,
@@ -64,15 +56,11 @@ namespace ao::query
     Ensemble = 29,
     Soloist = 30,
 
-    // Independent typed performance fields.
     RecordingDate = 31,
     Performer = 32,
     Credit = 33,
   };
 
-  /**
-   * AccessProfile - Indicates which storage tier(s) an expression needs.
-   */
   enum class AccessProfile : std::uint8_t
   {
     NoTrackData = 0,

@@ -206,7 +206,6 @@ namespace ao::gtk::test
       emitClicked(**addButton);
     }
 
-    // Borrow the RecordingYear row again from the replacement list.
     auto const dropdowns = collectAll<Gtk::DropDown>(dialog);
     REQUIRE(dropdowns.size() == dropdownCount + 1U);
     auto& recordingYear = *dropdowns[1U + recordingYearIndex];

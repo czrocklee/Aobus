@@ -67,7 +67,6 @@ namespace ao::winui::test
       }
     }
 
-    /// Every node that shows a status reading, either kind.
     void collectStatusReadings(LayoutNode const& node, std::vector<LayoutNode const*>& readings)
     {
       if (node.type == "status.trackCount" || node.type == "status.selectionInfo")
@@ -139,7 +138,6 @@ namespace ao::winui::test
       }
     }
 
-    /// Whether @p node runs play/pause when the user clicks it.
     bool isPlayPauseControl(uimodel::LayoutSchema const& schema, LayoutNode const& node)
     {
       if (node.type == "playback.transportButton")
@@ -265,8 +263,7 @@ namespace ao::winui::test
                                         { REQUIRE(offeredActions.emplace(id).second); });
     REQUIRE(offeredActions.size() == 7);
 
-    // Only non-extracted native registrations retain lexical guards. These
-    // source checks do not activate playback or forward a selector anchor.
+    // Only non-extracted native registrations retain lexical guards.
     auto const builder = readShellBuilderSource();
     auto const schema = layoutSchema();
 
@@ -328,7 +325,6 @@ namespace ao::winui::test
     CHECK(contains(actions, "shell.toggleInspector"));
 
     // Classic reaches this command from composeMenuBar(), not the document.
-    // This is a source guard, not evidence of native menu activation.
     auto const builder = readShellBuilderSource();
     CHECK(builder.contains("\"track_details_title\""));
     CHECK(builder.contains("commands.toggleInspector"));

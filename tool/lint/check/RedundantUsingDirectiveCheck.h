@@ -8,10 +8,6 @@
 
 namespace clang::tidy::readability
 {
-  /**
-   * @brief Detects redundant 'using namespace' declarations inside a namespace that is already a child of the nominated
-   * namespace.
-   */
   class RedundantUsingDirectiveCheck final : public ClangTidyCheck
   {
   public:

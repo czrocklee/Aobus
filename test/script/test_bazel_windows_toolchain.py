@@ -139,8 +139,6 @@ class WindowsToolchainPreparationTest(unittest.TestCase):
             with self.subTest(name=name, conflict=conflict):
                 with self.assertRaisesRegex(native.BazelWorkspaceError, name):
                     self.prepare(dict(self.selected, **{name: conflict}))
-        # Equivalent spellings of the selected values are admitted, and the
-        # derived selection is emitted, never the ambient spelling.
         equivalent = {
             "BAZEL_VC": (PureWindowsPath(self.selected["VSINSTALLDIR"]) / "VC").as_posix().upper(),
             "BAZEL_VC_FULL_VERSION": self.selected["VCToolsVersion"].upper(),

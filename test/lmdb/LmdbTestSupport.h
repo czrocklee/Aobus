@@ -17,14 +17,8 @@
 
 namespace ao::lmdb::test
 {
-  /**
-   * Create a vector filled with test data.
-   */
   std::vector<std::byte> createTestData(std::size_t size);
 
-  /**
-   * Simple string data for testing.
-   */
   std::vector<std::byte> createStringData(std::string_view str);
 
   Environment openEnvironment(std::filesystem::path const& path, Environment::Options const& options = {});

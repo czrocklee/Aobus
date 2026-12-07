@@ -261,11 +261,9 @@ namespace ao::library::test
     }
 
     /**
-     * @brief A persisted descriptor row whose digest derives @p homeKey.
-     *
-     * The gate checks placement and uniqueness, never that a digest hashes any
-     * real content, so a crafted digest is exactly what these sections need.
-     * @p discriminator keeps two rows in one cluster distinct.
+     * A persisted descriptor row whose digest derives @p homeKey. The gate checks placement and uniqueness, never
+     * that a digest hashes real content, so a crafted digest suffices. @p discriminator keeps two rows in one cluster
+     * distinct.
      */
     std::array<std::byte, kResourceDescriptorSize> resourceDescriptorRow(std::uint32_t const homeKey,
                                                                          std::uint8_t const discriminator)
@@ -1317,7 +1315,6 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
     auto const ml = makeTestMusicLibrary(temp.path(), temp.path());
 
-    // All store accessors should be callable without crashing
     CHECK_NOTHROW(ml.tracks());
     CHECK_NOTHROW(ml.lists());
     CHECK_NOTHROW(ml.resources());

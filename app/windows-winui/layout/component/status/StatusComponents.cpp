@@ -205,13 +205,11 @@ namespace ao::winui::layout
       return node.propertyOr<std::string>("variant", std::string{kStatusVariant}) == kSummaryVariant;
     }
 
-    /// Collapse @p element unless @p state is the width class a summary survives.
     void applySummaryWidth(FrameworkElement const& element, ShellState const& state)
     {
       element.Visibility(state.widthClass == ShellWidthClass::Wide ? Visibility::Visible : Visibility::Collapsed);
     }
 
-    /// How many rows the active list currently holds.
     class TrackCountComponent final : public LayoutComponent
     {
     public:

@@ -85,7 +85,6 @@ namespace ao::rt
 
     spdlog::init_thread_pool(kAsyncQueueSize, kAsyncThreadCount);
 
-    // Drop existing loggers to replace them with async versions
     spdlog::drop("app");
     spdlog::drop("audio");
     spdlog::drop("fatal");

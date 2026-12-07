@@ -33,7 +33,7 @@ EXCLUSIONS: tuple[str, ...] = (
 )
 
 # Each overload is one callable declaration, keyed by qualified name plus
-# canonical type. Changing this would move the Phase 0 denominator.
+# canonical type.
 OVERLOAD_TREATMENT = "each public callable overload, free function or explicit member, is one declaration"
 DEPENDENCY_EDGE_TREATMENT = (
     "one edge per source overload and target public type; a member callable has an owner edge so member/free "

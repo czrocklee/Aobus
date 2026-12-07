@@ -56,7 +56,6 @@ namespace ao::gtk
 
   void AudioPipelinePanel::apply(uimodel::AudioPipelineViewState const& view)
   {
-    // Remove all existing children
     while (auto* child = get_first_child())
     {
       remove(*child);
@@ -77,7 +76,6 @@ namespace ao::gtk
       set_visible(true);
     }
 
-    // Title / Header
     auto* headerBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL);
     headerBox->set_spacing(kPanelSpacing);
     headerBox->set_margin_bottom(4);
@@ -100,7 +98,6 @@ namespace ao::gtk
 
     append(*headerBox);
 
-    // Separator after title
     auto* topSeparator = Gtk::make_managed<Gtk::Separator>(Gtk::Orientation::HORIZONTAL);
     topSeparator->set_margin_bottom(2);
     append(*topSeparator);
@@ -110,7 +107,6 @@ namespace ao::gtk
       auto* row = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL);
       row->set_spacing(2);
 
-      // Node header
       auto* headerBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL);
       headerBox->set_spacing(4);
 
@@ -123,7 +119,6 @@ namespace ao::gtk
       auto* nameWidget = Gtk::make_managed<Gtk::Label>(assessment.nodeName);
       headerBox->append(*nameWidget);
 
-      // Format details
       if (assessment.optFormat)
       {
         auto const formatStr = std::string{"("} + formatter.formatLabel(*assessment.optFormat) + ")";
@@ -134,7 +129,6 @@ namespace ao::gtk
 
       row->append(*headerBox);
 
-      // Quality findings
       for (auto const& finding : assessment.findings)
       {
         auto const findingText = formatter.findingLabel(finding);
@@ -172,7 +166,6 @@ namespace ao::gtk
       append(*row);
     }
 
-    // Conclusion separator
     auto const presentation = uimodel::AudioQualityFormatter{_textCatalog}.presentation(view.quality);
 
     if (!presentation.headline.empty())

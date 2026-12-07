@@ -215,8 +215,6 @@ class BazelWorkspaceTests(unittest.TestCase):
             self.assertEqual(workspace.bazel_executable(), executable)
         self.assertEqual(executable.read_bytes(), payload)
         self.assertEqual(version.call_count, 2)
-        # The download is bounded by an explicit socket timeout, and only the
-        # installing call fetches; the ready call reuses the verified bytes.
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(fetch.call_args.args[0], lock["artifacts"]["darwin-arm64"]["url"])
         self.assertTrue(0 < fetch.call_args.kwargs["timeout"] < float("inf"))
@@ -250,7 +248,6 @@ class BazelWorkspaceTests(unittest.TestCase):
             patch.object(workspace, "_tool_version"),
             patch.dict(os.environ, {}, clear=True),
         ):
-            # A ready command keeps failing closed on corrupt bytes without downloading.
             with self.assertRaisesRegex(native.BazelWorkspaceError, "SHA-256 mismatch"):
                 workspace.bazel_executable()
             fetch.assert_not_called()
@@ -301,7 +298,6 @@ class BazelWorkspaceTests(unittest.TestCase):
             workspace._publish_tool(download, executable, hashlib.sha256(payload).hexdigest())
         replace.assert_called_once()
         self.assertEqual(executable.read_bytes(), payload)
-        # A blocked replace reuses only verified bytes: corrupt bytes stay an error.
         executable.write_bytes(b"corrupt managed bytes")
         with patch.object(workspace.os, "replace", side_effect=PermissionError("started executable")):
             with self.assertRaises(PermissionError):
@@ -894,8 +890,7 @@ class BazelWorkspaceTests(unittest.TestCase):
         symbolizer.touch()
         symbolizer.chmod(0o755)
         # Keep the resolver's audit hook isolated from the unittest process.
-        # Each new consumer has an authored subplan/SDK selection, independent
-        # of gperf. Production provider guards are not changed for this fixture.
+        # Each new consumer has an authored subplan/SDK selection, independent of gperf.
         controller = textwrap.dedent(
             """\
             import json

@@ -212,7 +212,6 @@ class DirectFixtureToolsTest(unittest.TestCase):
 
 class DeclaredFixtureClosureTest(unittest.TestCase):
     def test_helper_import_closure_excludes_portal(self):
-        # Execute the helper exactly as Bazel starts it, then read its closure.
         probe = (
             "import pathlib, runpy, sys\n"
             "runpy.run_path('script/ao/graph/bazel_lint_fixture.py', run_name='fixture_probe')\n"

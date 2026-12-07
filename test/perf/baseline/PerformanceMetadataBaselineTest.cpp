@@ -49,9 +49,8 @@ namespace ao::rt::test
     constexpr auto kLibrarySizes = std::to_array<std::size_t>({10000, 100000});
     constexpr std::size_t kMovementsPerPerformance = 10;
 
-    // Keep legacy fixture text and report scenario labels for comparison. All
-    // former list members are Performer credits; operations and oracles stay fixed.
-    // One quarter has neither date nor credits, so its block is omitted.
+    // Legacy fixture text and report scenario labels are kept for comparison. All list members are Performer
+    // credits; operations and oracles stay fixed. One quarter has neither date nor credits, so its block is omitted.
     constexpr std::size_t kDateKindPeriod = 4;
     constexpr std::size_t kNameCount = 256;
     constexpr std::size_t kYearPeriod = 40;

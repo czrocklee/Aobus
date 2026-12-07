@@ -179,7 +179,6 @@ namespace ao::gtk::test
       CHECK(receivedPtr->get_width() <= kPixelSize);
       CHECK(receivedPtr->get_width() < 256);
 
-      // The shared cache now holds the same decoded pixbuf.
       auto const cachedPtr = loader.getThumbnail(resourceId, kPixelSize);
       REQUIRE(cachedPtr);
       CHECK(cachedPtr.get() == receivedPtr.get());

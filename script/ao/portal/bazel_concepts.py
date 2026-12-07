@@ -1459,7 +1459,6 @@ def _native_observation(
 
 
 def _native_compiler_family(entry: str) -> str:
-    """Classify one selected native compiler entry without executing it."""
     name = PurePosixPath(entry.replace("\\", "/")).name
     if name in {"gcc", "g++"}:
         return "GNU"
@@ -1469,7 +1468,6 @@ def _native_compiler_family(entry: str) -> str:
 
 
 def _native_dependency_method(actions: Sequence[CompileAction], platform: str) -> str:
-    """Name the exact dependency producer the native passes ran."""
     if platform == "windows":
         return "MSVC /P plus sourceDependencies Version 1.2 JSON"
     families = {_native_compiler_family(action.argv[0]) for action in actions}

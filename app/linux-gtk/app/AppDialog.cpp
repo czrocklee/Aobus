@@ -53,7 +53,6 @@ namespace ao::gtk
     _actionBar.set_visible(false);
     _rootBox.append(_actionBar);
 
-    // Standard dialogs are usually modal.
     set_modal(true);
 
     signal_close_request().connect(
@@ -108,7 +107,6 @@ namespace ao::gtk
 
   void AppDialog::setContentWidget(Gtk::Widget& widget)
   {
-    // Clear existing content if any
     while (auto* const child = _contentWrapper.get_first_child())
     {
       _contentWrapper.remove(*child);

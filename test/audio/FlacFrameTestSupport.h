@@ -10,14 +10,12 @@
 
 namespace ao::audio::test
 {
-  // Independently authored STREAMINFO declaring 48000 Hz and 16-sample
-  // fixed blocks. Defaults preserve the original stereo 16-bit fixture bytes.
+  // Independently authored STREAMINFO declaring 48000 Hz and 16-sample fixed blocks.
   std::vector<std::uint8_t> buildFlacStreaminfoBytes(std::uint64_t totalSamples = 32,
                                                      std::uint8_t channels = 2,
                                                      std::uint8_t bitsPerSample = 16);
 
-  // Appends a VORBIS_COMMENT block to metadata-only bytes, updating last-block
-  // flags. Length-prefixed strings preserve embedded NUL bytes.
+  // Updates last-block flags. Length-prefixed strings preserve embedded NUL bytes.
   void appendFlacCommentBlock(std::vector<std::uint8_t>& metadataBytes, std::span<std::string const> comments);
 
   // Appends an internally arbitrary VC payload in a complete metadata block.

@@ -61,16 +61,10 @@ namespace ao::audio::test
     Result<PropertyValue> property(PropertyId id) const override;
     PropertyInfo queryProperty(PropertyId id) const noexcept override;
 
-    // Helpers for tests
     void setMockPropertyInfo(PropertyId id, PropertyInfo const& info);
 
-    /**
-     * @brief Makes open() fail with the given error and causal admission.
-     *
-     * `cause` defaults to OutputFailure so legacy fault injections keep the
-     * conservative native-fault classification. A success value restores the
-     * normal open path.
-     */
+    /// Fails open() with `cause` (default OutputFailure, the conservative native-fault classification).
+    /// A success value restores the normal open path.
     void setOpenResult(Result<> res, BackendOpenFailure::Cause cause = BackendOpenFailure::Cause::OutputFailure);
     void setPrewarmEncoding(std::optional<SampleEncoding> optEncoding);
     // Overrides the full advisory mode, including intentionally stale identity.
@@ -78,12 +72,8 @@ namespace ao::audio::test
     void setPrewarmFormat(std::optional<PcmFormat> optFormat);
     void setSelectedEncoding(std::optional<SampleEncoding> optEncoding);
     void setStereoIdentityReuse(bool enabled);
-    /**
-     * @brief Makes open() report a confirmed endpoint of the given precision.
-     *
-     * Endpoint evidence is absent by default. Presence describes a direct
-     * endpoint but never authorizes this fake to return a lossy client mode.
-     */
+    /// Endpoint evidence is absent by default. Presence describes a direct endpoint but never
+    /// lets this fake return a lossy client mode.
     void setConfirmedEndpointPrecision(std::optional<std::uint8_t> optPrecisionBits);
     void setPropertyError(std::optional<Error::Code> optErr);
     std::vector<Event> events() const;
@@ -92,7 +82,6 @@ namespace ao::audio::test
     RenderTarget* target() const;
     PcmFormat currentFormat() const;
 
-    // Trigger callbacks
     void emitRouteReady(std::string_view anchor);
     void emitFormatChanged(PcmFormat const& format);
     void emitBackendError(std::string_view message);

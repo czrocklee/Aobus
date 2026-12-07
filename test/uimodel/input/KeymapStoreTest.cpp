@@ -77,7 +77,6 @@ namespace ao::uimodel::test
     auto const reloaded = loadKeymap(store, sampleDefaults());
 
     CHECK(reloaded.chordsFor("playback.next") == expectedChords);
-    // Unmodified action still resolves to its default.
     CHECK(reloaded.chordsFor("playback.playPause") == std::vector<KeyChord>{chord("Ctrl+P")});
   }
 
@@ -203,7 +202,6 @@ namespace ao::uimodel::test
 
   TEST_CASE("an unversioned shortcuts map is malformed rather than newer")
   {
-    // The flat shape that development builds wrote before version 1.
     auto const tempDir = ao::test::TempDir{};
     auto const configPath = tempDir.path() / "config.yaml";
     {

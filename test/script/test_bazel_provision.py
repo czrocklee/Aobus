@@ -141,7 +141,6 @@ class NugetRestoreTest(unittest.TestCase):
         self.nuget.parent.mkdir()
         self.nuget.write_bytes(b"")
         self.environment = {"VCPKG_ROOT": str(self.vcpkg.parent), "AOBUS_STATE_ROOT": str(self.root / "state")}
-        # The provisioner's managed NuGet cache location.
         self.managed = self.root / "state/n" / DIGEST[:12] / "p"
         self.installs = []
 
@@ -188,7 +187,7 @@ class NugetRestoreTest(unittest.TestCase):
 
     def test_marked_complete_closure_is_reused_without_fetching_nuget(self):
         _restore_packages(self.managed, LOCKED)
-        # Historical CRLF markers from the CMake-era restore stay readable.
+        # CRLF-terminated completion markers stay readable.
         (self.managed.parent / ".aobus-nuget-complete").write_bytes(f"{DIGEST}\r\n".encode())
         with (
             patch.dict(os.environ, self.environment, clear=True),

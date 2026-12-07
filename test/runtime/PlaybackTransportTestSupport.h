@@ -49,9 +49,7 @@ namespace ao::rt::test
                                                      ResourceId coverArtId = kInvalidResourceId,
                                                      ViewId sourceViewId = kInvalidViewId);
 
-  // Canonical single-backend, single-device provider status shared by every
-  // fixture instance below: "mock_backend" exposes one default "mock_device"
-  // and the shared profile.
+  // "mock_backend" exposes one default "mock_device" and the shared profile.
   audio::BackendProvider::Status makeMockProviderStatus();
 
   namespace detail
@@ -72,16 +70,9 @@ namespace ao::rt::test
 
   using rt::test::QueuedExecutor;
 
-  // Shared wiring for the PlaybackTransport tests: a music library, a spy backend,
-  // and a mocked BackendProvider that hands out that backend.
   // ExecutorT selects the dispatch model (InlineExecutor runs inline; QueuedExecutor
-  // defers until drain()). The provider's devices/graph callbacks and the render
-  // target are captured into public members so a test can drive them.
-  //
-  // The constructor wires the mocks and registers the provider, but it does NOT
-  // notify devices: each test triggers onDevicesChangedCb itself because the call
-  // sites need different priming (auto-select-and-edge-cases, a single
-  // notify-then-drain, or no notify at all to exercise ensureReady()).
+  // defers until drain()). The constructor does not notify devices: each test triggers
+  // onDevicesChangedCb itself because call sites need different priming, or none to exercise ensureReady().
   template<typename ExecutorT>
   struct PlaybackTransportFixture final
   {

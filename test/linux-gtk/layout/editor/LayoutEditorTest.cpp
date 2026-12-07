@@ -47,9 +47,6 @@ namespace ao::gtk::layout::editor::test
   using ao::gtk::test::findLabelByText;
   using ao::gtk::test::findWidget;
 
-  // ---------------------------------------------------------------------------
-  // LayoutEditorDialog
-  // ---------------------------------------------------------------------------
   TEST_CASE("LayoutEditorDialog - renders and edits the current layout document")
   {
     auto const appPtr = Gtk::Application::create("io.github.aobus.layout_editor_test");

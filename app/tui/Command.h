@@ -100,7 +100,6 @@ namespace ao::tui
   std::span<CommandAliasSpec const> commandAliasSpecs();
   /// The root shortcut worth showing beside a command alias, when one has the same semantics.
   std::optional<KeyAction> shortcutActionForCommand(CommandAction action) noexcept;
-  /// The command action with the same semantics as a root key action.
   std::optional<CommandAction> commandActionForKeyAction(KeyAction action) noexcept;
   /// Effective direct shortcut, or the Go to menu path when no direct key is bound.
   std::string commandShortcut(KeymapPlan const& keymapPlan, CommandAction action);

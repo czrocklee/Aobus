@@ -40,7 +40,6 @@ namespace ao::gtk::test
     GtkNativePointerFixture(GtkNativePointerFixture&&) = delete;
     GtkNativePointerFixture& operator=(GtkNativePointerFixture&&) = delete;
 
-    /// Moves the X pointer above the target-relative point.
     void movePointerTo(double widgetX, double widgetY);
 
     /// Presses the configured button at the current pointer position and waits

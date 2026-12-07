@@ -20,9 +20,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief track.presentationButton component wrapper
-     */
     class TrackPresentationButtonComponent final : public LayoutComponent
     {
     public:

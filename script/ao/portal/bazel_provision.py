@@ -53,7 +53,6 @@ def _vcpkg() -> Path:
 
 
 def install_vcpkg(tree: Path) -> Path:
-    """Install the manifest into the tree with vcpkg's manifest-mode arguments."""
     vcpkg = _vcpkg()
     target, host = providers.vcpkg_triplets()
     manifest_root = PROJECT_ROOT / providers.VCPKG_DIRECTORY
@@ -108,7 +107,6 @@ def restored_nuget_packages(environ: Mapping[str, str]) -> Path | None:
 
 
 def restore_nuget(tree: Path) -> Path:
-    """Restore the locked WinUI closure into the managed cache that every Bazel tree shares."""
     packages, digest = _nuget_packages(os.environ)
     with build_lock.shared_file_lock(packages.parent / _NUGET_LOCK_FILE):
         if _nuget_restored(packages, digest):
@@ -160,7 +158,6 @@ def _download(url: str, destination: Path) -> None:
 
 
 def _llvm_archive(cache: Path, manifest: windows_llvm_sdk.Manifest) -> Path:
-    """Reuse or download the official release archive under its upstream file name."""
     name = f"clang%2Bllvm-{manifest.version}-x86_64-pc-windows-msvc.tar.xz"
     archive = cache / "downloads" / f"llvm-{manifest.version}" / name
     if archive.is_file() and _file_sha256(archive) == manifest.archive_sha256:
@@ -182,7 +179,6 @@ def _llvm_archive(cache: Path, manifest: windows_llvm_sdk.Manifest) -> Path:
 
 
 def install_llvm_sdk() -> Path:
-    """Verify and extract the pinned Windows LLVM SDK into its shared managed cache."""
     manifest = windows_llvm_sdk.read_manifest(windows_llvm_sdk.MANIFEST)
     if os.environ.get("AOBUS_LLVM_SDK_ROOT"):
         # A pre-provisioned root is only validated, never replaced.

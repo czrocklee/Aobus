@@ -103,7 +103,6 @@ namespace ao::winui::layout
     constexpr double kRecoveryMargin = 12.0;
     constexpr double kRecoverySpacing = 8.0;
 
-    /// The horizontal panel the header strip lays its cells out in.
     constexpr auto kHeaderPanelMarkup =
       std::string_view{R"(<ItemsPanelTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">)"
                        R"(<StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>)"};

@@ -65,7 +65,6 @@ namespace ao::rt::test
 
   namespace
   {
-    // Counts the failures the operation pushes through its failure callback.
     struct FailureCounts final
     {
       std::int32_t failed = 0;
@@ -720,7 +719,6 @@ namespace ao::rt::test
 
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
 
-    // First scan to populate the manifest
     {
       auto scanner = LibraryScan{ml};
       auto plan = scanner.buildPlan().value();
@@ -729,7 +727,6 @@ namespace ao::rt::test
       REQUIRE(runRes);
     }
 
-    // Second scan should find unchanged file
     auto const revisionBefore = readLibraryRevision(ml);
     auto scanner = LibraryScan{ml};
     auto plan = scanner.buildPlan().value();
@@ -764,7 +761,6 @@ namespace ao::rt::test
 
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
 
-    // First scan to populate the manifest
     {
       auto scanner = LibraryScan{ml};
       auto plan = scanner.buildPlan().value();
@@ -783,7 +779,6 @@ namespace ao::rt::test
       oldSignature = optManifest->audioSignature();
     }
 
-    // Modify targetFile and advance mtime
     auto const oldMTime = std::filesystem::last_write_time(targetFile);
     {
       auto out = std::ofstream{targetFile, std::ios::binary | std::ios::app};
@@ -831,7 +826,6 @@ namespace ao::rt::test
 
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
 
-    // First scan to populate the manifest
     {
       auto scanner = LibraryScan{ml};
       auto plan = scanner.buildPlan().value();
@@ -840,7 +834,6 @@ namespace ao::rt::test
       REQUIRE(runRes);
     }
 
-    // Remove the file
     std::filesystem::remove(targetFile);
 
     auto scanner = LibraryScan{ml};

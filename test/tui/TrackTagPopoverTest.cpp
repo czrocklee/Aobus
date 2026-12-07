@@ -249,7 +249,6 @@ namespace ao::tui::test
               CHECK(rendered.text.contains(i18n::requiredText(catalog, exitLabel)));
             }
 
-            // The label starts after the key and its single separating space.
             auto const clickColumn = clickLabel ? optExitKeyBox->x_max + 2 : optExitKeyBox->x_min;
             CHECK(rendered.screen.PixelAt(clickColumn, optExitKeyBox->y_min).character != " ");
             auto const mouse = ftxui::Mouse{.button = ftxui::Mouse::Left,

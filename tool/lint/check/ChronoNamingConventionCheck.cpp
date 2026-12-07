@@ -109,7 +109,6 @@ namespace clang::tidy::readability
           continue;
         }
 
-        // The suffix must begin a camelCase segment or follow an underscore.
         char const boundary = name[name.size() - suffix.size()];
         char const before = name[name.size() - suffix.size() - 1];
 
@@ -240,7 +239,6 @@ namespace clang::tidy::readability
         return;
       }
 
-      // Skip template parameters of generic template functions
       if (auto const* fd = dyn_cast<FunctionDecl>(decl->getDeclContext()); fd != nullptr)
       {
         if (fd->getTemplatedKind() != FunctionDecl::TK_NonTemplate)
@@ -249,7 +247,6 @@ namespace clang::tidy::readability
         }
       }
 
-      // Conversion / factory functions are named after their input, not the type.
       if (isFunction && isConversionFunctionName(decl->getName()))
       {
         return;

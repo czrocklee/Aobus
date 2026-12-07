@@ -121,10 +121,7 @@ namespace ao::winui
   // stores. Named fields so the two std::function<void(ListId)> persist ports
   // cannot be confused at the call site.
   //
-  // These ports are the only writers of their config groups. Column edits also
-  // went through LibrarySession::saveSettings(), which rewrote the whole
-  // settings file a second time for every gesture once the stores persisted
-  // themselves; those call sites are gone.
+  // These ports are the only writers of their config groups.
   struct InteractiveBorrowerBindings final
   {
     uimodel::ListPresentations::Snapshot restoredListPresentations{};
@@ -556,8 +553,7 @@ namespace ao::winui
     auto& storage = *_storagePtr;
     auto& runtime = this->runtime();
 
-    // The two presentation groups moved to the per-library layout document and
-    // are written only by the stores' own persist ports.
+    // The two presentation groups are written only by the stores' own persist ports.
     return persistDesktopSettingsCandidate(
       runtime.workspace(), runtime.workspaceConfigStore(), *storage.settingsStorePtr, settings);
   }

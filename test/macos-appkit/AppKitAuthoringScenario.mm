@@ -753,7 +753,6 @@ namespace ao::appkit::test
       auto model =
         LibraryEditorModel{fixture.editing(), runtime.async(), runtime.notifications(), session.catalog(), [] {}};
 
-      // A full typed date through the shared Date editor parsing.
       requireAdmission(model.beginProperties(std::array{trackId}), "The recording-date property edit must begin");
       auto const dateField = std::ranges::find_if(model.state().fields,
                                                   [](LibraryEditorField const& candidate)
@@ -773,7 +772,6 @@ namespace ao::appkit::test
       }
       model.cancel();
 
-      // An invalid date is rejected before submission; the durable value stands.
       requireAdmission(model.beginProperties(std::array{trackId}), "The invalid recording-date edit must begin");
       auto const invalidDateField = std::ranges::find_if(
         model.state().fields,
@@ -796,7 +794,6 @@ namespace ao::appkit::test
       }
       model.cancel();
 
-      // An empty Date-editor value is the explicit clear.
       requireAdmission(model.beginProperties(std::array{trackId}), "The recording-date clear must begin");
       auto const clearDateField = std::ranges::find_if(
         model.state().fields,
@@ -915,7 +912,6 @@ namespace ao::appkit::test
       }
       fixture.finish();
 
-      // Collapse the performance section, then require invalid Save to reveal, focus, and describe it.
       requireAdmission(model.beginProperties(std::array{trackId}), "The native invalid recording-date edit must begin");
       fixture.present();
       auto* const invalidPerformance =
@@ -956,7 +952,6 @@ namespace ao::appkit::test
       }
       fixture.finish();
 
-      // The production clear action, not a model edit, then Save.
       requireAdmission(model.beginProperties(std::array{trackId}), "The native recording-date clear must begin");
       fixture.present();
       auto* const clearPerformance =
@@ -2352,7 +2347,6 @@ namespace ao::appkit::test
       AO_INVARIANT(findShownCompletionTable() == nil, "Acceptance must dismiss the completion popover");
       fixture.finish();
 
-      // Query expression completion for a system field prefix.
       requireAdmission(model.beginList(), "The expression completion draft must begin");
       fixture.present();
       auto* const expression = requireTextField(fixture, @"Expression");
@@ -2698,7 +2692,6 @@ namespace ao::appkit::test
                                                                         : std::string{"<non-text>"});
       };
 
-      // Applied add: the busy contract settles into completed with one exact post.
       requireAdmission(model.beginMembership(std::array{tracks[0], tracks[1]}, probeListId, false),
                        "The applied add membership must begin");
       AO_INVARIANT(model.state().busy, "A membership edit must enter the busy state on admission");
@@ -2709,7 +2702,6 @@ namespace ao::appkit::test
                    "The applied add must settle idle with both durable probe tags");
       model.cancel();
 
-      // Applied remove of one captured track.
       requireAdmission(
         model.beginMembership(std::array{tracks[0]}, probeListId, true), "The applied remove membership must begin");
       requireWaitUntil([&] { return model.state().completed; }, "The applied remove must complete");
@@ -2720,7 +2712,6 @@ namespace ao::appkit::test
                    "The applied remove must drop only the captured track's durable probe tag");
       model.cancel();
 
-      // A genuine no-op re-add still completes and posts its shared no-op text.
       requireAdmission(
         model.beginMembership(std::array{tracks[1]}, probeListId, false), "The no-op re-add membership must begin");
       requireWaitUntil([&] { return model.state().completed; }, "The no-op re-add must complete");
@@ -2728,7 +2719,6 @@ namespace ao::appkit::test
       requireLastPosted(expectedNotification(uimodel::ListMembershipOperation::Add, rt::AuthoringStatus::NoOp, 1));
       model.cancel();
 
-      // A failed authoring result publishes its editor error without any feed post.
       requireAdmission(
         model.beginMembership(std::array{tracks[0]}, ListId{9999}, false), "The failed membership must begin");
       requireWaitUntil([&] { return !model.state().busy && !model.state().error.empty(); },
@@ -3051,7 +3041,6 @@ namespace ao::appkit::test
     verifyNativeBlankTitleClear(fixture);
     verifyNativeTagPasteboard(fixture, tracks);
     verifyNativeEmptyTagToggle(fixture);
-    // This step closes the shared fixture's session; it must run last.
     closeSessionAndVerifyPropertiesSave(fixture, musicRoot, stateRoot, tracks);
     return 0;
   }

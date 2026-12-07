@@ -109,7 +109,6 @@ namespace ao::rt::test
     // a merge partner.
     constexpr auto kRebuildThreadBudgets = std::to_array<std::size_t>({2, 3, 4});
 
-    // Compares every group section, headings included, with the oracle's.
     void requireSameSections(TrackListProjection const& actual, TrackListProjection const& expected)
     {
       REQUIRE(actual.groupCount() == expected.groupCount());
@@ -203,7 +202,6 @@ namespace ao::rt::test
         CHECK(parallelProjection.groupIndexAt(row) == serialProjection.groupIndexAt(row));
       }
 
-      // Without a comparator the chunks join in source order.
       auto unsortedProjection = TrackListProjection{kInvalidViewId,
                                                     TrackSourceLease{sourcePtr},
                                                     libraryFixture.library(),
@@ -350,7 +348,6 @@ namespace ao::rt::test
       auto const countsAfter = ::ao::rt::detail::RuntimeOperationProbe::counts(parallelProjection);
       CHECK(countsAfter.fullProjectionRebuilds == countsBefore.fullProjectionRebuilds);
       CHECK(countsAfter.parallelProjectionRebuilds == countsBefore.parallelProjectionRebuilds);
-      // The re-sort itself took the two-, three-, or four-run merge.
       CHECK(countsAfter.mergedSortRuns - countsBefore.mergedSortRuns == threadBudget);
       REQUIRE(batches.size() == 1);
       REQUIRE(batches.front().deltas.size() == 1);

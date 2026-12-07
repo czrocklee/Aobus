@@ -137,7 +137,6 @@ namespace ao::tui
       return trackIndexForVisualRow(static_cast<std::int32_t>(visualRow), trackCount, sections);
     }
 
-    /// Whether a temporary popover occupies the screen.
     bool isOverlayActive(Overlay const overlay) noexcept
     {
       return overlay != Overlay::None;

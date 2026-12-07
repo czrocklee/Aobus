@@ -74,7 +74,6 @@ PINNED_REPO_ENV = (
 
 
 def validate_remote_cache(value: str) -> str:
-    """Admit an explicitly selected trusted Bazel action-cache transport."""
     if not isinstance(value, str) or urlparse(value).scheme not in {"http", "https", "grpc", "grpcs"}:
         raise native.BazelWorkspaceError("remote cache requires an http(s) or grpc(s) URL")
     return value
@@ -148,7 +147,6 @@ def _publish_tool(download: Path, executable: Path, expected_sha256: str) -> Non
         if executable.is_file() and native.sha256(executable) == expected_sha256:
             # A concurrent setup already published identical verified bytes.
             return
-        # Missing or corrupt existing bytes are replaced by the verified stage.
         try:
             os.replace(staged, executable)
         except OSError:
@@ -166,7 +164,6 @@ _DOWNLOAD_TIMEOUT = 60.0
 
 
 def _install_managed_tool(executable: Path, artifact: dict[str, Any]) -> None:
-    """Download the pinned artifact and publish it through a verified stage."""
     executable.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="aobus-bazel-") as temporary:
         download = Path(temporary) / "bazel"
@@ -211,7 +208,6 @@ def bazel_executable(*, setup: bool = False) -> Path:
 
 
 def _git_bash() -> Path | None:
-    """Return the MSYS bash that Git for Windows installs beside its git executable."""
     if git := shutil.which("git"):
         for root in Path(git).resolve().parents[:3]:
             if (bash := root / "usr/bin/bash.exe").is_file():

@@ -200,7 +200,6 @@ namespace ao::compat::test
 
     auto expectedPtr = initialPtr;
     CHECK(slot.compare_exchange_strong(expectedPtr, replacementPtr));
-    // A successful exchange leaves the caller's expectation alone.
     CHECK(expectedPtr == initialPtr);
     CHECK(slot.load() == replacementPtr);
   }

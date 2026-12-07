@@ -90,10 +90,10 @@ namespace ao::rt::test
     // t2 matches -> won't match (removed)
     // t1 doesn't match -> will match (inserted)
     // t3 matches -> still matches (updated)
-    libraryFixture.updateTrack(t2, [](library::test::TrackSpec& spec) { spec.year = 2010; }); // Remove
+    libraryFixture.updateTrack(t2, [](library::test::TrackSpec& spec) { spec.year = 2010; });
     source.insert(t1, source.size()); // re-add t1 to source so it can be updated
-    libraryFixture.updateTrack(t1, [](library::test::TrackSpec& spec) { spec.year = 2025; });       // Insert
-    libraryFixture.updateTrack(t3, [](library::test::TrackSpec& spec) { spec.title = "Updated"; }); // Update
+    libraryFixture.updateTrack(t1, [](library::test::TrackSpec& spec) { spec.year = 2025; });
+    libraryFixture.updateTrack(t3, [](library::test::TrackSpec& spec) { spec.title = "Updated"; });
 
     auto spy = TrackSourceBatchSpy{list};
     auto const operationCountsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(engine);

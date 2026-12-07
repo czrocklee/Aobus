@@ -275,7 +275,6 @@ class BoostProcessSdkTest(unittest.TestCase):
             {"BOOST_PROCESS_NO_LIB", "BOOST_PROCESS_DYN_LINK", "BOOST_FILESYSTEM_NO_LIB", "BOOST_FILESYSTEM_DYN_LINK"},
         )
         self.assertEqual(interface["header_dirs"], [str(self.provider / "include")])
-        # Future coherent provider observations pass without a Bazel version edit.
         self.version = self.library_version = "1.93.0"
         self.header.write_text("#define BOOST_VERSION 109300\n")
         self.interface()

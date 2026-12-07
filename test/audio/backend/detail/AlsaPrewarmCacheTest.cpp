@@ -15,10 +15,7 @@ namespace ao::audio::backend::detail::test
 {
   namespace
   {
-    // The cache is a pure in-memory advisory record: these tests construct it
-    // directly, so no ALSA device is opened and no native positions are
-    // observed. A miss only withholds an optimistic client format; it never
-    // asserts anything about a physical endpoint.
+    // The cache is a pure in-memory advisory record: a miss only withholds an optimistic client format.
     //
     // Entries key on the complete signal. Both layouts below share the sample
     // rate, channel count, and precision, and differ only in their WAVE-style

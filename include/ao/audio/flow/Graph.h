@@ -14,9 +14,6 @@
 
 namespace ao::audio::flow
 {
-  /**
-   * @brief Type of an audio processing node in the playback graph.
-   */
   enum class NodeType : std::uint8_t
   {
     Source,
@@ -28,9 +25,6 @@ namespace ao::audio::flow
     ExternalSource,
   };
 
-  /**
-   * @brief Represents a semantic component in the audio pipeline.
-   */
   struct Node final
   {
     std::string id{};
@@ -56,9 +50,6 @@ namespace ao::audio::flow
     bool operator==(Node const&) const = default;
   };
 
-  /**
-   * @brief Represents a connection between two audio nodes.
-   */
   struct Connection final
   {
     std::string sourceId{};
@@ -68,9 +59,6 @@ namespace ao::audio::flow
     bool operator==(Connection const&) const = default;
   };
 
-  /**
-   * @brief Topological representation of the entire playback path.
-   */
   struct Graph final
   {
     std::vector<Node> nodes{};

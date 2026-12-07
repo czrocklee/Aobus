@@ -30,9 +30,6 @@ namespace ao::gtk::layout
       return *playbackActions;
     }
 
-    /**
-     * @brief One transport command, as a button.
-     */
     class TransportButtonComponent final : public LayoutComponent
     {
     public:

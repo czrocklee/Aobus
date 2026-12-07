@@ -27,13 +27,10 @@ namespace ao::library
    */
   using TrackDuration = std::chrono::duration<std::int32_t, std::milli>;
   /**
-   * TrackHotHeader - POD struct for hot track storage.
    * Hot fields are used for fast filtering/sorting operations.
    *
-   * Layout uses strictly descending member sizes (4→2→1) for natural alignment.
-   * Total size: 36 bytes with 4-byte alignment. The members end exactly on a 4-byte
-   * boundary (7×4 + 3×2 + 2×1 = 36), so there is no internal or trailing padding and
-   * every byte is a real field — on-disk serialization is fully deterministic.
+   * Members are in strictly descending size order (4→2→1), so the 36-byte record has no
+   * internal or trailing padding and on-disk serialization is deterministic.
    *
    * Layout:
    *   ┌─────────────────────────────────────┐  ← hot data begin
@@ -54,26 +51,22 @@ namespace ao::library
    */
   struct TrackHotHeader final
   {
-    // 4-byte section
-    std::uint32_t tagBloom{};     // Bloom filter for tags (32-bit)
-    DictionaryId artistId{};      // Dictionary ID for artist
-    DictionaryId albumId{};       // Dictionary ID for album
-    DictionaryId genreId{};       // Dictionary ID for genre
-    DictionaryId albumArtistId{}; // Dictionary ID for album artist
-    DictionaryId composerId{};    // Dictionary ID for composer
-    SampleRate sampleRate{};      // Sample rate in Hz
+    std::uint32_t tagBloom{};
+    DictionaryId artistId{};
+    DictionaryId albumId{};
+    DictionaryId genreId{};
+    DictionaryId albumArtistId{};
+    DictionaryId composerId{};
+    SampleRate sampleRate{}; // Sample rate in Hz
 
-    // 2-byte section
-    std::uint16_t year{};              // Release year
-    std::uint16_t titleLength{};       // Length of title string
+    std::uint16_t year{}; // Release year
+    std::uint16_t titleLength{};
     std::uint16_t tagLengthAndFlags{}; // Tag count in bits 15:2; bit 1 reserved, bit 0 explicit title clear
 
-    // 1-byte section
-    BitDepth bitDepth{}; // Bits per sample
-    AudioCodec codec{};  // Audio codec
+    BitDepth bitDepth{};
+    AudioCodec codec{};
   };
 
-  // Binary layout constants
   constexpr std::size_t kTrackHotHeaderSize = 36;
   constexpr std::size_t kTrackHotHeaderAlignment = 4;
 
@@ -136,7 +129,6 @@ namespace ao::library
            (!isTrackHotTitleExplicitlyCleared(header.tagLengthAndFlags) || header.titleLength == 0);
   }
 
-  /** Storage representation for one typed cover-art resource reference. */
   struct CoverArtEntry final
   {
     ResourceId id{};     // 4 bytes - Links to the blob in ResourceStore
@@ -311,15 +303,11 @@ namespace ao::library
   static_assert(offsetof(CustomMetadataBlockHeader, reserved) ==
                 offsetof(CustomMetadataBlockHeader, payloadLength) + sizeof(CustomMetadataBlockHeader::payloadLength));
 
-  /**
-   * CustomMetadataEntry - Binary entry for custom key-value metadata in the custom block payload.
-   * 8 bytes total, 4-byte aligned.
-   */
   struct CustomMetadataEntry final
   {
-    DictionaryId keyId{};          // 4 bytes - Links to the key string in DictionaryStore
-    std::uint16_t valueOffset = 0; // 2 bytes - byte offset from custom payload start to value
-    std::uint16_t valueLength = 0; // 2 bytes - value length in bytes
+    DictionaryId keyId{};
+    std::uint16_t valueOffset = 0; // Byte offset from custom payload start to value
+    std::uint16_t valueLength = 0;
   };
 
   static_assert(sizeof(CustomMetadataEntry) == 8, "CustomMetadataEntry must be exactly 8 bytes");
@@ -332,17 +320,9 @@ namespace ao::library
                 offsetof(CustomMetadataEntry, valueOffset) + sizeof(CustomMetadataEntry::valueOffset));
 
   /**
-   * TrackColdHeader - POD struct for cold track fixed fields and extension block offsets.
-   * Layout uses strictly descending member sizes (4→2→1) for natural alignment.
-   *
-   * Cold fixed fields are those not used in high-frequency filter/sort operations:
-   *   - duration, bitrate, channels: audio properties
-   *   - trackNumber, trackTotal, discNumber, discTotal: track and disc numbering
-   *   - extension block area: cover art, work, custom metadata, performance, segment
-   *   - uri: playback path, stored after the block area
-   *
-   * Total size: 32 bytes with 4-byte alignment. The whole record, header
-   * included, is at most kTrackColdRecordSizeLimit bytes.
+   * Cold fixed fields are those not used in high-frequency filter/sort operations.
+   * Members are in strictly descending size order (4→2→1) for natural alignment.
+   * The whole record, header included, is at most kTrackColdRecordSizeLimit bytes.
    *
    * Layout:
    *   ┌─────────────────────────────────────┐  ← cold data begin
@@ -361,25 +341,21 @@ namespace ao::library
    */
   struct TrackColdHeader final
   {
-    // 4-byte section
-    TrackDuration duration{}; // Track duration (millisecond span)
-    Bitrate bitrate{};        // Bitrate in bps
+    TrackDuration duration{};
+    Bitrate bitrate{}; // Bitrate in bps
 
-    // 2-byte section
-    std::uint16_t trackNumber{};                                        // Track number
-    std::uint16_t trackTotal{};                                         // Total tracks in album
-    std::uint16_t discNumber{};                                         // Disc number
-    std::uint16_t discTotal{};                                          // Total discs in album
+    std::uint16_t trackNumber{};
+    std::uint16_t trackTotal{};
+    std::uint16_t discNumber{};
+    std::uint16_t discTotal{};
     std::array<std::uint16_t, kTrackColdBlockSlotCount> blockOffsets{}; // 0 means absent
     std::uint16_t uriOffset{};                                          // Byte offset from header start to uri string
-    std::uint16_t uriLength{};                                          // Length of URI string
+    std::uint16_t uriLength{};
 
-    // 1-byte section
-    Channels channels{}; // Number of audio channels
+    Channels channels{};
     std::uint8_t reserved8{};
   };
 
-  // Binary layout constants
   constexpr std::size_t kTrackColdHeaderSize = 32;
   constexpr std::size_t kTrackColdHeaderAlignment = 4;
   // Covers the header, every block, and the URI. Records are four-byte

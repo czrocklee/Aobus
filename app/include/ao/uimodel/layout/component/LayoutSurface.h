@@ -22,9 +22,6 @@ namespace ao::uimodel
     Tooltip,
   };
 
-  /**
-   * @brief Surfaces a registered component type declares support for.
-   */
   enum class LayoutSurfaceCapability : std::uint8_t
   {
     Main = 1,

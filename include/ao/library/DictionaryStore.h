@@ -52,8 +52,6 @@ namespace ao::library
     ~DictionaryStore() = default;
 
     /**
-     * Look up a string by its ID using in-memory index.
-     * @param id The dictionary ID
      * @return A borrowed view that remains valid until this store is destroyed.
      *         Published non-empty entries are immutable.
      * Passing zero or an out-of-range ID violates the caller contract.
@@ -61,11 +59,8 @@ namespace ao::library
     std::string_view get(DictionaryId id) const;
 
     /**
-     * Look up a string by its ID, returning a default if the ID is invalid.
-     * @param id The dictionary ID
-     * @param defaultValue Value to return when id is 0 or out of range
-     * @return The stored string as a borrowed view, or defaultValue. A stored
-     *         non-empty view remains valid until this store is destroyed.
+     * Returns defaultValue when id is 0 or out of range. A stored non-empty view
+     * remains valid until this store is destroyed.
      */
     std::string_view getOrDefault(DictionaryId id, std::string_view defaultValue = {}) const;
 
@@ -76,9 +71,8 @@ namespace ao::library
     std::optional<std::string_view> findText(DictionaryId id) const;
 
     /**
-     * Look up a committed ID by its canonical stored text.
      * Callers admitting external text must normalize it to NFC first.
-     * @return The committed ID, or std::nullopt when the text is absent.
+     * Returns std::nullopt when the text is absent.
      */
     std::optional<DictionaryId> findId(std::string_view str) const;
 
@@ -89,10 +83,6 @@ namespace ao::library
      */
     std::uint64_t generation() const;
 
-    /**
-     * Get the total number of dictionary entries.
-     * @return The number of entries
-     */
     std::size_t size() const;
 
   private:
@@ -203,7 +193,6 @@ namespace ao::library
     // the store is destroyed.
     TextTable _texts;
 
-    // In-memory index: string_view → id (transparent lookup)
     boost::unordered_flat_set<DictionaryId, DictHash, DictEqual> _stringToId;
 
     std::uint64_t _generation = 1;

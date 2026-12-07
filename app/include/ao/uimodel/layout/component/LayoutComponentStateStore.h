@@ -12,9 +12,6 @@ namespace ao::uimodel
   class PreparedLayout;
   class LayoutSchema;
 
-  /**
-   * @brief Storage backend for per-preset layout component runtime state.
-   */
   class LayoutComponentStateStore
   {
   public:

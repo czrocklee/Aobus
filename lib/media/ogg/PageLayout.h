@@ -18,7 +18,6 @@ namespace ao::media::ogg
 
   inline constexpr std::uint8_t kSupportedVersion = 0;
 
-  // Header type flags carried by every page.
   inline constexpr std::uint8_t kContinuedPacketFlag = 0x01;
   inline constexpr std::uint8_t kBeginOfStreamFlag = 0x02;
   inline constexpr std::uint8_t kEndOfStreamFlag = 0x04;

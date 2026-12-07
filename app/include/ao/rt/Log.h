@@ -56,16 +56,12 @@ namespace ao::rt
     static std::mutex _lifecycleMutex;
   };
 
-  /**
-   * @brief Internal helper to convert C++20 source_location to spdlog source_loc.
-   */
   inline spdlog::source_loc toSpdlog(std::source_location const& loc)
   {
     return {loc.file_name(), static_cast<std::int32_t>(loc.line()), loc.function_name()};
   }
 } // namespace ao::rt
 
-// Core log macros
 #define AO_LOG_CALL(loggerExpr, level, loc, ...)                                                                       \
   do /* NOLINT(cppcoreguidelines-avoid-do-while) */                                                                    \
   {                                                                                                                    \

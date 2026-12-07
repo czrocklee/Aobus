@@ -21,7 +21,6 @@ namespace ao::utility
 {
   namespace
   {
-    /// Windows application-data directories are conventionally capitalized.
     constexpr auto kApplicationDirectoryName = std::wstring_view{L"Aobus"};
 
     /// Windows has no separate per-user cache root, so derived caches take a

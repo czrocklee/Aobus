@@ -63,7 +63,6 @@ namespace ao::gtk::layout
 {
   class ComponentRegistry;
 
-  // Composition-root groups.
   void registerContainerComponents(ComponentRegistry& registry, i18n::MessageCatalog const& textCatalog);
   void registerPlaybackComponents(ComponentRegistry& registry,
                                   rt::AppRuntime& runtime,
@@ -99,7 +98,6 @@ namespace ao::gtk::layout
                                      TagEditController* tagEditController,
                                      i18n::MessageCatalog const& textCatalog);
 
-  // Leaf registrations implemented beside their widgets.
   void registerAbsoluteCanvasComponent(ComponentRegistry& registry);
   void registerBoxComponent(ComponentRegistry& registry);
   void registerCenterBoxComponent(ComponentRegistry& registry);

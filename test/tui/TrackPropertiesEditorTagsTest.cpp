@@ -144,7 +144,6 @@ namespace ao::tui::test
       typeText(editor, "mod");
       editor.tryHandleEvent(ftxui::Event::Return);
 
-      // The list returns to its full form so the change is read in context.
       auto const text = frame(editor);
       CHECK(text.contains("Jazz"));
       CHECK(text.contains("Acoustic"));
@@ -200,7 +199,6 @@ namespace ao::tui::test
       CHECK(editor.buildPatch().tagsToAdd.empty());
       CHECK(frame(editor).contains("Jazz"));
 
-      // With the query gone, the next Escape is about the editor again.
       editor.tryHandleEvent(ftxui::Event::Escape);
       CHECK(editor.takeRequest() == TrackEditorRequest::Close);
     }
@@ -316,8 +314,6 @@ namespace ao::tui::test
       // A field that shrank its segments instead would lose the tail and the
       // caret with it, so further typing would land out of sight.
       CHECK(hasCaretOnLine(rendered.screen, queryLine));
-      // Scrolling is horizontal only: still one line of query, one rule, then
-      // the list.
       CHECK(lineIndexContaining(rendered.text, "Add new tag") == queryLine + 2);
     }
 

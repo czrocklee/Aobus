@@ -67,7 +67,6 @@ def _scope_key(args: argparse.Namespace) -> dict[str, object]:
 
 
 def record_source_scope(args: argparse.Namespace, scope: SourceScope) -> None:
-    """Freeze discovered files and their individual-file selection provenance."""
     args._resolved_sources = list(scope.files)
     args._explicit_sources = list(scope.explicit_files)
     if destination := os.environ.get("AOBUS_PREFLIGHT_SCOPE"):
@@ -137,7 +136,6 @@ def requires_parsed_build_env(args: argparse.Namespace) -> bool:
 
 
 def requires_python_tools(command: str, arguments: Sequence[str] = ()) -> bool:
-    """Return True when `command` needs the portal's managed Python tools."""
     from ao.command import COMMAND_MODULES
 
     if _help_requested(arguments):
@@ -149,7 +147,6 @@ def requires_python_tools(command: str, arguments: Sequence[str] = ()) -> bool:
 
 
 def requires_parsed_python_tools(args: argparse.Namespace) -> bool:
-    """Evaluate the owning command's static or option-dependent tooling intent."""
     from ao.command import COMMAND_MODULES
 
     for module in COMMAND_MODULES:

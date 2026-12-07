@@ -173,7 +173,6 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackFieldFormatter - negative Unix seconds render pre-epoch dates")
   {
-    // 1938-07-01 12:00:00 UTC predates the Unix epoch.
     auto const mtime = FileTimestamp{.seconds = -994161600};
     auto const modificationTime =
       std::chrono::sys_days{std::chrono::year{1938} / std::chrono::July / std::chrono::day{1}} + std::chrono::hours{12};
@@ -362,8 +361,7 @@ namespace ao::uimodel::test
     CHECK(formatTrackFieldRawValue(catalog,
                                    TrackField::ModifiedTime,
                                    Raw{std::in_place_type<FileTimestamp>, modifiedTime}) == formatTime(modifiedTime));
-    // Only the FileTimestamp alternative formats a modification time; the raw
-    // uint64 count no longer carries one.
+    // Only the FileTimestamp alternative formats a modification time.
     CHECK(formatTrackFieldRawValue(catalog,
                                    TrackField::ModifiedTime,
                                    Raw{std::in_place_type<std::uint64_t>, static_cast<std::uint64_t>(1719835259)})

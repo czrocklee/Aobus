@@ -451,8 +451,7 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("WasapiGraphRegistry - a five-point-one side client into a seven-point-one mix converts only at the sink")
   {
-    // Independent engine descriptor and accepted-client descriptor models;
-    // this test executes neither GetMixFormat nor Initialize.
+    // Independent engine descriptor and accepted-client descriptor models.
     auto mix = WAVEFORMATEXTENSIBLE{};
     mix.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     mix.Format.nChannels = 8;
@@ -530,8 +529,7 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("WasapiGraphRegistry - parsed engine positions establish only the software sink boundary")
   {
-    // Independent engine descriptor and accepted-client descriptor models;
-    // this test executes neither GetMixFormat nor Initialize.
+    // Independent engine descriptor and accepted-client descriptor models.
     auto mix = WAVEFORMATEXTENSIBLE{};
     mix.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     mix.Format.nChannels = 2;

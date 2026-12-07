@@ -18,9 +18,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief playback.seekSlider
-     */
     class SeekSliderComponent final : public LayoutComponent
     {
     public:

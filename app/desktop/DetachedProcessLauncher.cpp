@@ -87,7 +87,6 @@ namespace ao::desktop
 
       auto converted = std::wstring(static_cast<std::size_t>(required), L'\0');
 
-      // The conversion call uses the same counted-input contract as the sizing call above.
       if (::MultiByteToWideChar(CP_UTF8,
                                 MB_ERR_INVALID_CHARS,
                                 argument.data(), // NOLINT(bugprone-suspicious-stringview-data-usage)

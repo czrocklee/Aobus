@@ -28,7 +28,6 @@ namespace ao::gtk
                rt::TextOrderingPolicy const* textOrderingPolicy = nullptr);
     ~TagPopover() override;
 
-    // Not copyable or movable
     TagPopover(TagPopover const&) = delete;
     TagPopover& operator=(TagPopover const&) = delete;
     TagPopover(TagPopover&&) = delete;

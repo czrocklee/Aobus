@@ -39,6 +39,5 @@ namespace ao::query
     AccessProfile accessProfile = AccessProfile::NoTrackData;
   };
 
-  /// Compile scalar format text without exposing the intermediate expression tree.
   Result<FormatPlan> compileFormatText(std::string_view text);
 } // namespace ao::query

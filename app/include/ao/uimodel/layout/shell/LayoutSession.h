@@ -67,9 +67,6 @@ namespace ao::uimodel
 
   class LayoutSession;
 
-  /**
-   * @brief Generation-fenced state access retained by one stateful component.
-   */
   class ComponentStateBinding final
   {
   public:
@@ -95,9 +92,6 @@ namespace ao::uimodel
     std::optional<LayoutComponentStateEntry> _optRestored;
   };
 
-  /**
-   * @brief Mutable layout document, component state, and generation owned by one shell session.
-   */
   class LayoutSession final
   {
   public:

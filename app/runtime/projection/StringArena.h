@@ -27,8 +27,7 @@ namespace ao::rt::detail
 
     bool empty() const noexcept { return _bytes == nullptr; }
 
-    /// Compares the bytes; equal strings from one arena share a handle, so
-    /// those compare without reading their bytes.
+    /// Equal strings from one arena share a handle, so pointer equality avoids reading their bytes.
     std::int32_t compare(ArenaString const other) const noexcept
     {
       return _bytes == other._bytes ? 0 : view().compare(other.view());
@@ -54,12 +53,8 @@ namespace ao::rt::detail
   /**
    * Interning arena for immutable projection strings.
    *
-   * Stores each unique string once in monotonic (bump-allocated) blocks and deduplicates by
-   * content. intern() returns an ArenaString that stays valid until clear() or destruction.
-   *
-   * Bump allocation replaces a per-string heap allocation with amortized block allocation.
-   * The flat dedup index stores views into arena bytes, so rehashing never invalidates the
-   * strings held by a TrackListProjection.
+   * intern() returns an ArenaString that stays valid until clear() or destruction. The dedup index stores views
+   * into arena bytes, so rehashing never invalidates the strings held by a TrackListProjection.
    */
   class StringArena final
   {

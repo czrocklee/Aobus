@@ -48,8 +48,6 @@ namespace ao::uimodel
     constexpr std::string_view kPositionPercentStateKey = "positionPercent";
     constexpr std::string_view kSizeStateKey = "size";
 
-    // Once a state key has been folded back into the node's authored props, the
-    // stored entry keeps only what is left -- or disappears when nothing is.
     void writeResidualState(LayoutNode const& node,
                             LayoutComponentStateEntry const& entry,
                             std::string_view const promotedKey,

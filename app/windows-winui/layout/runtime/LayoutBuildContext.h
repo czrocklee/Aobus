@@ -39,15 +39,10 @@ namespace ao::winui::layout
     /// Turns an authored `surface` slot into the brush the active theme paints it with.
     SurfaceBrushResolver surfaceBrush;
 
-    /**
-     * @brief Current shell state captured for the generation being built.
-     */
     ShellState const& shellState;
 
-    /// Current native-window activity at build time.
     WindowActivityState const& windowActivity;
 
-    /// Current transient message at build time.
     std::string const& statusMessage;
 
     /// The generation being constructed. Callbacks capture it weakly.

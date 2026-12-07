@@ -795,7 +795,6 @@ namespace ao::audio::backend::detail::test
 
     SECTION("mergeSinkProps - preserves hardware flags across unflagged updates")
     {
-      // First event has hardware flag
       auto f1 = ::spa_pod_frame{};
       ::spa_pod_builder_push_object(&b, &f1, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, SPA_POD_PROP_FLAG_HARDWARE);
@@ -808,7 +807,6 @@ namespace ao::audio::backend::detail::test
       mergeSinkProps(props, pod1);
       CHECK(props.channelVolumesAreHardware == true);
 
-      // Second event updates volume without repeating hardware flag (e.g. just raw param update)
       auto f2 = ::spa_pod_frame{};
       ::spa_pod_builder_push_object(&b, &f2, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
@@ -819,7 +817,6 @@ namespace ao::audio::backend::detail::test
 
       mergeSinkProps(props, pod2);
 
-      // Hardware flag should be preserved
       CHECK(props.channelVolumesAreHardware == true);
       auto const cls = props.classifyVolume();
       CHECK(cls.hardwareNotUnity == true);
@@ -863,11 +860,9 @@ namespace ao::audio::backend::detail::test
       auto f = ::spa_pod_frame{};
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
 
-      // Scalar volume with hardware flag
       ::spa_pod_builder_prop(&b, SPA_PROP_volume, SPA_POD_PROP_FLAG_HARDWARE);
       ::spa_pod_builder_float(&b, 0.25F);
 
-      // Channel volume without hardware flag
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
@@ -1071,7 +1066,7 @@ namespace ao::audio::backend::detail::test
       auto const vols = std::to_array<float>({0.5F, 0.5F});
       auto f = ::spa_pod_frame{};
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
-      ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0); // No hardware flag
+      ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
 
@@ -1143,10 +1138,9 @@ namespace ao::audio::backend::detail::test
       auto const vols = std::to_array<float>({0.5F, 0.5F});
       auto f = ::spa_pod_frame{};
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
-      ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0); // No hardware flag
+      ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      // No softVolumes
       auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};

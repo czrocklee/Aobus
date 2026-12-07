@@ -1,9 +1,7 @@
 """Render CI evidence (completion attempts, Bazel events, R2 cache accounting) as Markdown.
 
-Read-only observability for evidence the workflow already produced. A missing or
-truncated input is displayed as unavailable, incomplete or unknown, never as a
-passed result or a zero count, so an evidence gap can never mask the product
-result. The renderer gates nothing and trusts the pinned tools' output.
+A missing or truncated input is displayed as unavailable, incomplete or unknown, never as a
+passed result or a zero count, so an evidence gap can never mask the product result.
 """
 
 from __future__ import annotations
@@ -26,7 +24,6 @@ _CHECK_BEP = "tests.bep.json"
 
 
 def _cell(value: Any) -> str:
-    """Keep cell text single-line without Markdown table separators."""
     return " ".join(str(value).split()).replace("|", "\\|")
 
 
@@ -272,7 +269,6 @@ def _test_summary_line(summaries: dict[tuple[str, str], dict[str, Any]]) -> str:
 
 
 def _check_attempt_lines(tree: Path, directory: Path, *, expect_wasapi: bool) -> list[str]:
-    """A native check attempt reports the standard BEP verdict and its test summaries."""
     path = directory / _CHECK_BEP
     events, summaries, state = _bep_stream(path)
     lines = [

@@ -20,9 +20,7 @@ namespace ao::media::file::test
   // NOLINTBEGIN(misc-include-cleaner) — <chrono> provides std::operator""ms
   TEST_CASE("Decoder - bitrateFromBytes computes average bitrate")
   {
-    // 4,320,000 bytes over 180 s == 192 kbps.
     CHECK(bitrateFromBytes(4'320'000, 180'000ms) == 192'000U);
-    // 1,411,200 bytes/s (CD) over exactly one second.
     CHECK(bitrateFromBytes(1'411'200, 1'000ms) == 1'411'200U * 8U);
   }
 
@@ -51,17 +49,14 @@ namespace ao::media::file::test
 
   TEST_CASE("Decoder - parseSlashPair tolerates missing or invalid components")
   {
-    // Empty primary before the slash.
     auto const leadingSlash = parseSlashPair("/7");
     CHECK_FALSE(leadingSlash.optPrimary);
     REQUIRE(leadingSlash.optSecondary);
     CHECK(*leadingSlash.optSecondary == 7U);
 
-    // Wholly empty and non-numeric inputs yield no values.
     CHECK_FALSE(parseSlashPair("").optPrimary);
     CHECK_FALSE(parseSlashPair("abc").optPrimary);
 
-    // A malformed component does not discard its valid counterpart.
     auto const malformedPrimary = parseSlashPair("3x/12");
     CHECK_FALSE(malformedPrimary.optPrimary);
     REQUIRE(malformedPrimary.optSecondary);
@@ -72,7 +67,6 @@ namespace ao::media::file::test
     CHECK(*malformedSecondary.optPrimary == 3U);
     CHECK_FALSE(malformedSecondary.optSecondary);
 
-    // The uint16 boundary is accepted independently from an overflowing peer.
     auto const secondaryOverflow = parseSlashPair("65535/65536");
     REQUIRE(secondaryOverflow.optPrimary);
     CHECK(*secondaryOverflow.optPrimary == 65535U);
@@ -83,7 +77,6 @@ namespace ao::media::file::test
     REQUIRE(primaryOverflow.optSecondary);
     CHECK(*primaryOverflow.optSecondary == 65535U);
 
-    // Out-of-range for uint16 is rejected (not silently truncated).
     CHECK_FALSE(parseSlashPair("70000").optPrimary);
   }
 

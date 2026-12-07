@@ -409,9 +409,8 @@ class WindowsLaunchBoundaryTest(unittest.TestCase):
         (portal / "__init__.py").write_text("", encoding="utf-8")
         (portal / "python_env.py").write_text(_FIXTURE_PYTHON_ENV, encoding="utf-8")
 
-        # Managed cases reuse only an already validated base installation. There
-        # are no symlinks/junctions, runtime copies or provisioning in this fixture.
-        # A missing vcpkg sentinel stops an unexpected reuse failure before download.
+        # Managed cases reuse only an already validated base installation. A missing vcpkg sentinel stops an unexpected
+        # reuse failure before download.
         self.missing_vcpkg = self.root / "missing-vcpkg"
         self.percent_value = "%AOBUS_FIXTURE_SECOND%"
         self.second_value = "second-value"

@@ -39,8 +39,7 @@ namespace ao::gtk::test
 {
   namespace
   {
-    // Counts the editor's direct chip children carrying the given CSS class. Chips are direct
-    // children of the editor (the flow is hand-rolled, not a GtkFlowBox), so no cell wrapper.
+    // Chips are direct children of the editor (hand-rolled flow), so there is no cell wrapper.
     std::int32_t countChipsByClass(Gtk::Widget& container, std::string_view const className)
     {
       std::int32_t count = 0;
@@ -61,7 +60,6 @@ namespace ao::gtk::test
       return tryEmitGesturePressed(window, 1, x, y);
     }
 
-    // Returns the first suggested chip among the editor's direct children, if present.
     Gtk::Widget* firstSuggestedChip(Gtk::Widget& container)
     {
       for (auto* child = container.get_first_child(); child != nullptr; child = child->get_next_sibling())
@@ -75,7 +73,6 @@ namespace ao::gtk::test
       return nullptr;
     }
 
-    // Returns the current chip whose label matches `text`, searching the editor's direct children.
     Gtk::Widget* currentChipWithLabel(Gtk::Widget& container, std::string_view const text)
     {
       for (auto* child = container.get_first_child(); child != nullptr; child = child->get_next_sibling())
@@ -254,7 +251,6 @@ namespace ao::gtk::test
       CHECK(countChipsByClass(editor, "ao-tag-chip-current") == 3);
       CHECK(countChipsByClass(editor, "ao-tag-chip-suggested") == 1); // Jazz
 
-      // The inline add trigger lives in the same flow as a trailing button.
       auto* const addButton = findWidgetByClass<Gtk::Button>(editor, "ao-tag-add-trigger");
       REQUIRE(addButton != nullptr);
       CHECK(addButton->get_label() == "Add…");
@@ -262,10 +258,8 @@ namespace ao::gtk::test
 
     SECTION("Open add entry leaves the remaining suggested chip at its natural width")
     {
-      // Regression: under GtkFlowBox the inline entry shared a grid column with a chip and inflated
-      // it, so the lone suggested chip left after the current tags hide ballooned to the entry's
-      // width. The custom flow layout sizes every child independently — the chip keeps its own
-      // natural width.
+      // Regression: a chip sharing a column with the inline entry was inflated to the entry's width.
+      // Every child must keep its own natural width.
       auto* const addButton = findWidgetByClass<Gtk::Button>(editor, "ao-tag-add-trigger");
       REQUIRE(addButton != nullptr);
       emitClicked(*addButton);
@@ -285,17 +279,14 @@ namespace ao::gtk::test
       editor.measure(Gtk::Orientation::VERTICAL, 280, edMinH, edNatH, b1, b2);
       editor.size_allocate(Gtk::Allocation{0, 0, 280, edNatH}, -1);
 
-      // The chip stays at (or below) its own natural width; it is never inflated to share the
-      // entry's width the way a GtkFlowBox grid column would. The old bug ballooned it to ~198.
+      // The chip must not be inflated to share the entry's width.
       constexpr std::int32_t kSlack = 2;
       CHECK(chip->get_width() <= chipNatW + kSlack);
     }
 
     SECTION("Suggested chips in a wrapped flow each keep their own natural width")
     {
-      // Reproduces the all-suggestions layout (a track with no current tags). Under GtkFlowBox a
-      // narrow chip that shared a grid column with a wide chip in another row inherited the wide
-      // width; the custom flow sizes every child independently, regardless of row.
+      // All-suggestions layout (a track with no current tags): a narrow chip must not inherit a wide chip's width.
       editor.setup(runtime.library(), {emptyTrackId});
       drainGtkEvents();
 
@@ -323,7 +314,6 @@ namespace ao::gtk::test
         std::int32_t cNat = 0;
         child->measure(Gtk::Orientation::HORIZONTAL, -1, cMin, cNat, b1, b2);
 
-        // No chip may be inflated past its own natural width by a column-sharing neighbour.
         CHECK(child->get_width() <= cNat + 2);
         ++checked;
       }
@@ -368,7 +358,7 @@ namespace ao::gtk::test
       std::int32_t modernNat = 0;
       editor.measure(Gtk::Orientation::HORIZONTAL, -1, minW, modernNat, b1, b2);
 
-      // Preserve the original Classic 4 -> Modern 8 geometry witness at every seam.
+      // Classic gap is 4, modern gap is 8.
       constexpr std::int32_t kGapDelta = 4;
       CHECK(modernNat == classicNat + (seams * kGapDelta));
 
@@ -729,7 +719,7 @@ namespace ao::gtk::test
 
       CHECK(countChipsByClass(editor, "ao-tag-chip-current") == 4);
       CHECK(entry->get_text().empty()); // cleared for rapid successive adds
-      CHECK(entry->get_visible());      // stays open
+      CHECK(entry->get_visible());
       REQUIRE(tagChanges.size() == 1);
       CHECK((tagChanges[0] == TagChange{{"Funk"}, {}}));
 
@@ -769,7 +759,7 @@ namespace ao::gtk::test
 
       CHECK_FALSE(entry->get_visible());
       CHECK(addButton->get_visible());
-      CHECK(countChipsByClass(editor, "ao-tag-chip-current") == 3); // nothing added
+      CHECK(countChipsByClass(editor, "ao-tag-chip-current") == 3);
       CHECK(tagChanges.empty());
     }
 
@@ -780,15 +770,15 @@ namespace ao::gtk::test
 
       auto* const rockChip = currentChipWithLabel(editor, "Rock");
       REQUIRE(rockChip != nullptr);
-      CHECK(rockChip->get_visible()); // shown in the default browse view
+      CHECK(rockChip->get_visible());
 
       emitClicked(*addButton);
       drainGtkEvents();
-      CHECK_FALSE(rockChip->get_visible()); // hidden while adding/searching
+      CHECK_FALSE(rockChip->get_visible());
 
       REQUIRE(tryEmitWindowOutsideClick(window));
       drainGtkEvents();
-      CHECK(rockChip->get_visible()); // restored once the entry is dismissed
+      CHECK(rockChip->get_visible());
     }
 
     SECTION("Typing in the add entry filters the suggested chips")
@@ -804,11 +794,11 @@ namespace ao::gtk::test
       auto* const jazz = firstSuggestedChip(editor); // only Jazz is suggested
       REQUIRE(jazz != nullptr);
 
-      entry->set_text("xyz"); // matches nothing
+      entry->set_text("xyz");
       drainGtkEvents();
       CHECK_FALSE(jazz->get_visible());
 
-      entry->set_text("ja"); // matches Jazz
+      entry->set_text("ja");
       drainGtkEvents();
       CHECK(jazz->get_visible());
     }

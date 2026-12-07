@@ -40,7 +40,6 @@ namespace ao::gtk::test
       // Access 1 to make it MRU
       cache.get(ImageCacheKey::full(kResource1));
 
-      // Put 3, should evict 2
       cache.put(ImageCacheKey::full(kResource3), pix3Ptr);
 
       CHECK(cache.get(ImageCacheKey::full(kResource1)) == pix1Ptr);

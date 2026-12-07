@@ -78,7 +78,6 @@ namespace ao::media::wav::test
     CHECK(parsed.format.bitsPerSample == 24);
     CHECK(parsed.format.validBitsPerSample == 24);
     CHECK_FALSE(parsed.format.isFloat);
-    // The fixture stores an extensible fmt chunk declaring a raw stereo mask.
     REQUIRE(parsed.format.optChannelMask);
     CHECK(*parsed.format.optChannelMask == 0x3U);
     CHECK((parsed.data.size() % parsed.format.blockAlign) == 0);
@@ -292,7 +291,7 @@ namespace ao::media::wav::test
         .channels = 1,
         .sampleRate = 48000,
         .bitsPerSample = 16,
-        .audioData = {0x64, 0x00, 0x65, 0x00}, // 16-bit samples 100, 101
+        .audioData = {0x64, 0x00, 0x65, 0x00},
       };
       declaredSampleRate = 48000;
       declaredByteRate = 96000;

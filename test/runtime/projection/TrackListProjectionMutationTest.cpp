@@ -85,13 +85,9 @@ namespace ao::rt::test
     auto id4 = env.libraryFixture.addTrack(library::test::makeTrackSpec("C", 2020));
     auto id5 = env.libraryFixture.addTrack(library::test::makeTrackSpec("E", 2020));
 
-    // Simulate batch insertion from source
-    // In our TrackListProjectionFixture, the filtered (SmartListSource) is the one attached to proj.
-    // We notify the evaluator about the new tracks in the base source.
+    // The filtered SmartListSource attached to proj reacts to base-source insertions.
     env.source.batchInsert({{id3, id4, id5}});
-    // SmartListSource reacts to source changes.
 
-    // After updates, the projection should have updated incrementally
     REQUIRE(proj.size() == 5);
     CHECK(proj.trackIdAt(0) == id3); // A
     CHECK(proj.trackIdAt(1) == id1); // B
@@ -99,7 +95,6 @@ namespace ao::rt::test
     CHECK(proj.trackIdAt(3) == id2); // D
     CHECK(proj.trackIdAt(4) == id5); // E
 
-    // Verify positionIndex
     CHECK(proj.indexOf(id3) == 0);
     CHECK(proj.indexOf(id1) == 1);
     CHECK(proj.indexOf(id4) == 2);
@@ -124,9 +119,7 @@ namespace ao::rt::test
 
     REQUIRE(proj.size() == 4);
 
-    // Remove B and D
-    // In our improved MutableTrackSource, we can now use batchRemove
-    // But since filtered is a SmartListSource, it will handle the removal notification.
+    // The filtered SmartListSource handles the removal notification.
     env.source.batchRemove({{id2, id4}});
 
     REQUIRE(proj.size() == 2);

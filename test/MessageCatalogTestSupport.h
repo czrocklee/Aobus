@@ -9,7 +9,6 @@
 
 namespace ao::test
 {
-  /** Catalog fixtures backed by the embedded locale data. */
   i18n::MessageCatalog messageCatalog(std::string_view locale);
   i18n::MessageCatalog const& englishMessageCatalog();
 } // namespace ao::test

@@ -14,8 +14,7 @@ namespace ao::rt
     using Clock = std::chrono::steady_clock;
 
     // The label is stored non-owning: callers must pass a string literal or another label
-    // whose storage outlives the timer. This keeps construction allocation-free on the hot
-    // measurement paths (a previous owning std::string copied/allocated every scope).
+    // whose storage outlives the timer. This keeps construction allocation-free on hot measurement paths.
     explicit ScopedTimer(std::string_view label)
       : _label{label}, _start{Clock::now()}
     {

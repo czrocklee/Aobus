@@ -583,7 +583,6 @@ namespace ao::gtk::test
     REQUIRE(sectionValidityDuringEvents.size() == 1);
     CHECK(sectionValidityDuringEvents.front());
 
-    // Verify all section ranges remain valid
     for (::guint i = 0; i < 4; ++i)
     {
       auto const range = sectionRangeAt(sectionModel, i);

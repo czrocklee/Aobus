@@ -145,7 +145,6 @@ def selected_compiler(args: NativeRequest) -> str:
 
 
 def feature_options(args: NativeRequest) -> tuple[str, ...]:
-    """Forward explicit graph features and target-compiler selection to Bazel."""
     compiler = selected_compiler(args)
     options = tuple(
         f"--//bazel:{setting}={'true' if feature_enabled(value, option) else 'false'}"

@@ -65,7 +65,6 @@ namespace ao::winui::layout
       return winrt::Microsoft::UI::Xaml::VerticalAlignment::Stretch;
     }
 
-    /// The XAML type name a Style declares, reduced to its unqualified spelling.
     std::string_view unqualifiedTypeName(std::string_view const name) noexcept
     {
       auto const separator = name.rfind('.');
@@ -195,7 +194,6 @@ namespace ao::winui::layout
                                         : GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto};
     }
 
-    /// What a slot measures while the element in it is collapsed: nothing at all.
     constexpr auto kCollapsedSlot = GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Pixel};
 
     /**

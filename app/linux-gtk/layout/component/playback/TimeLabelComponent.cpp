@@ -20,9 +20,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief playback.timeLabel
-     */
     class TimeLabelComponent final : public LayoutComponent
     {
     public:

@@ -29,7 +29,6 @@ namespace ao::rt
 
 namespace ao::tui
 {
-  /// One manual List order intent the terminal shell can submit.
   enum class ListOrderCommand : std::uint8_t
   {
     MoveUp,

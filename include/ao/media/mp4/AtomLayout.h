@@ -85,15 +85,7 @@ namespace ao::media::mp4
   static_assert(alignof(DiskAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<DiskAtomLayout>);
 
-  // mdhd (Media Header) - timescale and duration
-  // Version 0 layout (most common):
-  // bytes 0-3: length
-  // bytes 4-7: "mdhd"
-  // bytes 8-11: version (0) + flags (24 bits)
-  // bytes 12-15: creation time
-  // bytes 16-19: modification time
-  // bytes 20-23: timescale (samples per second)
-  // bytes 24-27: duration (in timescale units)
+  // mdhd (Media Header), version 0 layout (most common)
   struct MdhdAtomLayout
   {
     static constexpr std::size_t kByteCount = 28;
@@ -113,9 +105,7 @@ namespace ao::media::mp4
   static_assert(alignof(MdhdAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<MdhdAtomLayout>);
 
-  // stsd (Sample Description Box)
-  // Fixed header: length + type + version/flags + entryCount (16 bytes)
-  // Followed by entryCount sample entries
+  // stsd (Sample Description Box), followed by entryCount sample entries
   struct StsdAtomLayout
   {
     static constexpr std::size_t kByteCount = 16;
@@ -130,9 +120,7 @@ namespace ao::media::mp4
   static_assert(alignof(StsdAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<StsdAtomLayout>);
 
-  // stts (Time To Sample Box)
-  // Fixed header: length + type + version/flags + entryCount (16 bytes)
-  // Followed by entryCount entries of 8 bytes each
+  // stts (Time To Sample Box), followed by entryCount entries of 8 bytes each
   struct SttsAtomLayout
   {
     static constexpr std::size_t kByteCount = 16;
@@ -153,8 +141,7 @@ namespace ao::media::mp4
   static_assert(alignof(SttsAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<SttsAtomLayout>);
 
-  // stsz (Sample Size Box)  // Fixed header: length + type + version/flags + sampleSize + sampleCount (20 bytes)
-  // Followed by sampleCount entries of 4 bytes each (when sampleSize == 0)
+  // stsz (Sample Size Box), followed by sampleCount entries of 4 bytes each (when sampleSize == 0)
   struct StszAtomLayout
   {
     static constexpr std::size_t kByteCount = 20;
@@ -175,9 +162,7 @@ namespace ao::media::mp4
   static_assert(alignof(StszAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<StszAtomLayout>);
 
-  // stsc (Sample To Chunk Box)
-  // Fixed header: length + type + version/flags + entryCount (16 bytes)
-  // Followed by entryCount entries of 12 bytes each
+  // stsc (Sample To Chunk Box), followed by entryCount entries of 12 bytes each
   struct StscAtomLayout
   {
     static constexpr std::size_t kByteCount = 16;
@@ -199,9 +184,7 @@ namespace ao::media::mp4
   static_assert(alignof(StscAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<StscAtomLayout>);
 
-  // stco (Chunk Offset Box - 32-bit)
-  // Fixed header: length + type + version/flags + entryCount (16 bytes)
-  // Followed by entryCount entries of 4 bytes each
+  // stco (Chunk Offset Box - 32-bit), followed by entryCount entries of 4 bytes each
   struct StcoAtomLayout
   {
     static constexpr std::size_t kByteCount = 16;
@@ -221,9 +204,7 @@ namespace ao::media::mp4
   static_assert(alignof(StcoAtomLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<StcoAtomLayout>);
 
-  // co64 (Chunk Offset Box - 64-bit)
-  // Fixed header: length + type + version/flags + entryCount (16 bytes)
-  // Followed by entryCount entries of 8 bytes each
+  // co64 (Chunk Offset Box - 64-bit), followed by entryCount entries of 8 bytes each
   struct Co64AtomLayout
   {
     static constexpr std::size_t kByteCount = 16;
@@ -244,15 +225,6 @@ namespace ao::media::mp4
   static_assert(utility::layout::kIsBinaryLayoutType<Co64AtomLayout>);
 
   // AudioSampleEntry for stsd - contains audio codec info
-  // Full AudioSampleEntry with header is 28 bytes:
-  // bytes 0-3: reserved (4)
-  // bytes 4-5: data reference index (2)
-  // bytes 6-7: reserved (2)
-  // bytes 8-9: channel count (2)
-  // bytes 10-11: sample size (2)
-  // bytes 12-13: pre-defined + reserved (2)
-  // bytes 14-15: reserved (2)
-  // bytes 16-19: sample rate (4)
   struct AudioSampleEntryLayout
   {
     static constexpr std::size_t kByteCount = 36;

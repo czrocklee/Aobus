@@ -48,8 +48,6 @@ def parse_invocation(arguments: list[str]) -> argparse.Namespace | None:
 
 def dispatch(args: argparse.Namespace, *, build_environment_required: bool | None = None) -> int:
     """Execute an already parsed invocation, including any prepared source scope."""
-    # Native commands own their governed Bazel tree. No implicit configure,
-    # source projection or alternate build graph runs before the selected command.
     with phases.measure("command", command=args.command) as phase:
         status: int = args.func(args) or 0
         phase.status = status

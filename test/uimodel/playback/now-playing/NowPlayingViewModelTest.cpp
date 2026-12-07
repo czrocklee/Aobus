@@ -229,7 +229,6 @@ namespace ao::uimodel::test
 
       REQUIRE(playbackTransport.play(desc, ListId{1}));
       REQUIRE(!log.empty());
-      // A missing library track cannot retain its captured cover.
       CHECK(log.last().coverArtId == kInvalidResourceId);
       CHECK(log.last().title == "Song");
       CHECK(log.last().artist == "Artist");
@@ -528,7 +527,6 @@ namespace ao::uimodel::test
       auto const formatter = AudioQualityFormatter{ao::test::englishMessageCatalog()};
       REQUIRE_FALSE(after.quality.assessments.empty());
       REQUIRE(after.quality.assessments.front().optFormat);
-      // Backend resampling must preserve the FLAC source's displayed resolution and identified stereo layout.
       CHECK(log.last().streamInfo == "44.1 kHz · 16-bit · Stereo");
       CHECK(log.last().audioPipeline.plainTextFallback.contains("Pipeline intervention"));
       auto const presentation = formatter.presentation(after.quality);

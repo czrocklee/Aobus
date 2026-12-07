@@ -222,7 +222,6 @@ namespace ao::query::test
 
   TEST_CASE("Serializer - parenthesizes nested binary expressions")
   {
-    // ($artist = "Bach") and ($year >= 2020)
     auto lhsPtr = std::make_unique<BinaryExpression>();
     lhsPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "artist"};
     lhsPtr->optOperation = BinaryExpression::Operation{.op = Operator::Equal, .operand = std::string{"Bach"}};

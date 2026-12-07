@@ -57,11 +57,8 @@ namespace ao::audio::test
 
     std::int32_t runCallbackFenceFatalProbe(std::string_view const scenario)
     {
-      // Deterministic public-API preconditions on a single thread: open the
-      // fence, then reopen it either while it is still open or after close()
-      // with an admitted borrow still outstanding. The invalid reopen must
-      // abort at the quiescence invariant. This is not the historical
-      // concurrent fetch_add/undo race window; no timing is involved.
+      // Single-threaded public-API preconditions: open the fence, then reopen it while still open or after close()
+      // with an admitted borrow outstanding. The reopen must abort at the quiescence invariant.
       auto fence = backend::detail::CallbackFence{};
       fence.open();
 

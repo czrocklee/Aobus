@@ -80,7 +80,6 @@ namespace ao::uimodel::test
 
   TEST_CASE("LibraryScanOutcome - relinking a moved file is news, not a warning")
   {
-    // Nothing was lost, so nobody has to do anything; saying so is a courtesy.
     auto result = rt::ScanApplyResult{};
     result.relinkedFileCount = 1;
     result.relinkedIds.emplace_back(1);
@@ -153,7 +152,6 @@ namespace ao::uimodel::test
     CHECK(formatLibraryScanMessage(ao::test::englishMessageCatalog(), outcome)
             .starts_with("Library scan complete\nimage.cue: "));
 
-    // A failure still outranks a notice.
     workflow->optApplyResult->failureCount = 1;
     CHECK(decideLibraryScanOutcome(workflow).verdict == LibraryScanVerdict::CompletedWithErrors);
   }
@@ -244,11 +242,9 @@ namespace ao::uimodel::test
                                .isNotice = true});
     auto const outcome = decideLibraryScanOutcome(ScanResult{workflow});
     REQUIRE(outcome.issues == workflow.issues);
-    // A notice asks for review; it is not a failure.
     CHECK(outcome.verdict == LibraryScanVerdict::NeedsReview);
     CHECK(outcome.failureCount == 0);
     CHECK(libraryScanSeverity(outcome.verdict) == rt::NotificationSeverity::Warning);
-    // Nothing was applied, so the library is still current.
     CHECK(formatLibraryScanMessage(ao::test::englishMessageCatalog(), outcome)
             .starts_with("Library is up to date\n音乐/image.flac: "));
     auto catalogRes = i18n::MessageCatalog::create("zh-Hans");

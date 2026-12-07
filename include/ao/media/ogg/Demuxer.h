@@ -57,21 +57,11 @@ namespace ao::media::ogg
     Demuxer(Demuxer&&) noexcept = default;
     Demuxer& operator=(Demuxer&&) = delete;
 
-    /**
-     * @brief Parses the first logical bitstream of an Ogg file.
-     * @return A ready-to-use demuxer, or Error::Code::CorruptData when the
-     *         page structure, capture pattern, or version is unusable.
-     */
+    /** Returns Error::Code::CorruptData when the page structure, capture pattern, or version is unusable. */
     static Result<Demuxer> parse(std::span<std::byte const> fileBytes);
 
-    /**
-     * @brief Serial number of the demuxed logical bitstream.
-     */
     std::uint32_t serialNumber() const noexcept;
 
-    /**
-     * @brief Number of complete packets recovered from the logical bitstream.
-     */
     std::size_t packetCount() const noexcept;
 
     /**
@@ -118,9 +108,7 @@ namespace ao::media::ogg
      */
     std::size_t pageGroupCount() const noexcept;
 
-    /**
-     * @brief Returns one page group. The index must be below pageGroupCount().
-     */
+    /** The index must be below pageGroupCount(). */
     PageGroup pageGroup(std::size_t index) const noexcept;
 
     struct Restart final
@@ -169,12 +157,9 @@ namespace ao::media::ogg
       bool endsOnEndOfStreamPage = false;
     };
 
-    // A packet still being assembled from the pages it spans.
     struct PendingPacket final
     {
-      // Where the packet begins in _reassembled.
       std::size_t startOffset = 0;
-      // File offset of the page the packet began on.
       std::size_t pageOffset = 0;
     };
 

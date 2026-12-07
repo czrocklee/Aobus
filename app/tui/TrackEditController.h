@@ -58,7 +58,6 @@ namespace ao::tui
   public:
     struct Outputs final
     {
-      /// Asks the shell to redraw after asynchronous state changed.
       std::function<void()> requestRefresh;
       /// Reports one submitted write settling, for the graceful-exit gate.
       std::function<void()> notifySubmittedWriteSettled{};
@@ -97,10 +96,10 @@ namespace ao::tui
      */
     bool tryOpenCredits(std::vector<TrackId> targetIds, std::bitset<library::kCreditKindCount> kinds);
 
-    /// The editor to render and route input to, or null when none is tryOpen.
+    /// The editor to render and route input to, or null when none is open.
     TrackPropertiesEditor const* activeEditor() const noexcept;
     bool isActive() const noexcept { return activeEditor() != nullptr; }
-    /// Whether a submitted write is still settling, editor tryOpen or not.
+    /// Whether a submitted write is still settling, editor open or not.
     bool hasPendingSubmission() const noexcept;
 
     /// Routes @p event to the open editor; reports false only when none is open.

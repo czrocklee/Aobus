@@ -35,7 +35,6 @@ namespace ao::tui
   {
     using i18n::MessageId;
 
-    /// Width of the tag name column.
     constexpr std::int32_t kTagColumns = 32;
     /// Minimum width of the column carrying how many targets already carry a tag.
     constexpr std::int32_t kTagStatusColumns = 8;

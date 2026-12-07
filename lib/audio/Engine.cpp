@@ -72,8 +72,6 @@ namespace ao::audio
     }
   } // namespace
 
-  // ── Engine::Impl: data bucket + callbacks + handlers ────────────
-
   struct Engine::Impl final
   {
     struct EngineRenderTarget;
@@ -585,7 +583,6 @@ namespace ao::audio
     // before the callbacks and state it accesses are destroyed.
     std::unique_ptr<Backend> backendPtr;
 
-    // ── Construction & Destruction ────────────────────────────────
     Impl(std::unique_ptr<Backend> backendPtr, Device device, DecoderFactoryFn decoderFactory)
       : currentDevice{std::move(device)}, decoderFactory{std::move(decoderFactory)}, backendPtr{std::move(backendPtr)}
     {
@@ -685,11 +682,9 @@ namespace ao::audio
     Impl(Impl&&) = delete;
     Impl& operator=(Impl&&) = delete;
 
-    // ── Timeline publication ─────────────────────────────────────
     void publishCurrentNode(std::unique_ptr<TrackNode> nodePtr) { timeline.publishCurrent(std::move(nodePtr)); }
     std::shared_ptr<PcmSource> currentSource() const { return timeline.current(); }
 
-    // ── Transition state ──────────────────────────────────────────
     static bool isGaplessCapable(DecodedStreamInfo const& info) noexcept
     {
       return !info.isLossy &&
@@ -803,7 +798,6 @@ namespace ao::audio
       optCurrentEndpoint = std::move(optEndpoint);
     }
 
-    // ── Helpers ────────────────────────────────────────────────────
     struct BackendIdentity final
     {
       BackendId backendId;
@@ -1103,7 +1097,6 @@ namespace ao::audio
       return *renderTargetPtr;
     }
 
-    // ── Playback State Helpers ─────────────────────────────────────
     void resetPlaybackStatePreservingOutput()
     {
       auto const backendId = status.backendId;
@@ -1153,7 +1146,6 @@ namespace ao::audio
           .state = routeTracker.state(), .optAnchor = routeTracker.anchor(), .generation = playbackGeneration}};
     }
 
-    // ── Playback State Transitions ──────────────────────────────────
     Notifications completeCurrentPlayback(std::uint64_t playbackGeneration, bool const endedWithoutPcm = false)
     {
       auto receipt = NaturalEndReceipt{};
@@ -1205,7 +1197,6 @@ namespace ao::audio
       return completeCurrentPlayback(playbackGeneration);
     }
 
-    // ── Playback Event Dispatch ────────────────────────────────────
     // Non-const: DeferredNotifications hands its payload out by move.
     Notifications processPlaybackEvent(PlaybackEvent& event)
     {
@@ -1242,7 +1233,6 @@ namespace ao::audio
 
     Notifications processPlaybackEvent(DeferredNotifications& event) { return std::move(event.notifications); }
 
-    // ── Notification Builders ──────────────────────────────────────
     static void appendStateChangedNotification(Notifications& notifications, std::function<void()> callback)
     {
       if (callback)
@@ -1345,14 +1335,13 @@ namespace ao::audio
       appendPlaybackFailureNotification(notifications, std::move(callback), std::move(failure));
     }
 
-    // ── Render Signal Reducers ─────────────────────────────────────
     // Complete a gapless splice on the event thread. The render thread already
     // made `session`'s source active; here we install the owning shared_ptr,
-    // retire the previous source (destroying it — and joining its decode thread —
+    // retire the previous source (destroying it, and joining its decode thread,
     // off the RT thread), refresh the current-track format the next arm gates
     // against, and surface the advance to observers. If the render target was
-    // retired between the splice and now, the session is simply dropped (its
-    // source is destroyed here, still off the RT thread).
+    // retired between the splice and now, the session is dropped here, still off
+    // the RT thread.
     Notifications processSpliceAdvancedSignal(TrackNode* session, std::uint64_t generation)
     {
       if (session == nullptr)
@@ -1397,7 +1386,7 @@ namespace ao::audio
       }
 
       // Promote the lookahead node to current; the retired node is destroyed
-      // when `retired` leaves scope, after all locks are released.
+      // when `retiredPtr` leaves scope, after all locks are released.
       auto const retiredPtr = timeline.promoteSplicedLookahead(session);
 
       appendTrackAdvancedNotification(
@@ -1410,7 +1399,6 @@ namespace ao::audio
       return notifications;
     }
 
-    // ── Playback Event Reducers ────────────────────────────────────
     Notifications processBackendErrorEvent(BackendErrorEvent const& event)
     {
       if (!isActiveRenderTarget(event.generation))
@@ -1653,7 +1641,6 @@ namespace ao::audio
       return notifications;
     }
 
-    // ── Track opening ──────────────────────────────────────────────
     detail::TrackSession::OpenedTrack activateTrack(detail::TrackSession::PreparedTrack prepared,
                                                     std::uint64_t sourceGeneration,
                                                     std::uint64_t playbackGeneration)
@@ -2434,8 +2421,6 @@ namespace ao::audio
     status.volumeIsHardwareAssisted = volumeProperty.isHardwareAssisted;
     return res;
   }
-
-  // ── Engine ──────────────────────────────────────────────────────
 
   Engine::Engine(std::unique_ptr<Backend> backendPtr, Device const& device, DecoderFactoryFn decoderFactory)
     : _implPtr{std::make_unique<Impl>(std::move(backendPtr), device, std::move(decoderFactory))}

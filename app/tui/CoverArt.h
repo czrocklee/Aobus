@@ -93,10 +93,6 @@ namespace ao::tui
    */
   double queryTerminalCellAspectRatio() noexcept;
 
-  /**
-   * @brief Derives the column count required to render artwork square at
-   *        @p rows rows given @p cellAspectRatio.
-   */
   std::int32_t coverArtColumns(std::int32_t rows, double cellAspectRatio) noexcept;
 
   struct CoverArtDecodeLimits final
@@ -107,12 +103,8 @@ namespace ao::tui
   };
 
   /**
-   * Decodes embedded raster artwork supported by stb_image: PNG, JPEG, BMP,
-   * GIF, TGA, PSD, HDR, PIC, and
-   * PNM. Vector and plugin-defined formats such
-   * as SVG, TIFF, and WebP are intentionally not part of the portable
-   * TUI
-   * decoder contract.
+   * Decodes embedded raster artwork supported by stb_image: PNG, JPEG, BMP, GIF, TGA, PSD, HDR, PIC, and PNM.
+   * Vector and plugin-defined formats such as SVG, TIFF, and WebP are not part of the portable decoder contract.
    */
   std::optional<CoverArtRows> decodeCoverArtPreview(std::span<std::byte const> bytes,
                                                     std::size_t columns,

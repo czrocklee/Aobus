@@ -40,7 +40,6 @@ namespace ao::gtk::layout
     _target = &target;
     _tooltipComponent = &tooltipComponent;
 
-    // Configure the popover
     _popover.set_parent(target);
     _popover.set_child(tooltipComponent.widget());
     _popover.set_has_arrow(false);
@@ -59,7 +58,6 @@ namespace ao::gtk::layout
       }
     }
 
-    // Set up hover interaction
     _motionControllerPtr = Gtk::EventControllerMotion::create();
     _motionPointerEnteredConn =
       _motionControllerPtr->signal_enter().connect([this](double, double) { handlePointerEntered(); });
@@ -110,7 +108,7 @@ namespace ao::gtk::layout
                                            _popover.popup();
                                          }
 
-                                         return false; // run once
+                                         return false;
                                        }};
 
     _hoverTimeout = _timeoutScheduler ? _timeoutScheduler(kDefaultHoverDelay, std::move(callback))

@@ -37,7 +37,6 @@ namespace ao::media::file::mpeg
       {kSamplingRate44100, kSamplingRate48000, kSamplingRate32000, 0}  // V1 (11)
     }};
 
-    // Number of possible bitrate index values in MPEG audio
     constexpr std::size_t kBitrateCount = 16;
     using BitrateChoices = std::array<std::uint16_t, kBitrateCount>;
 
@@ -201,25 +200,21 @@ namespace ao::media::file::mpeg
 
     auto const& header = layout();
 
-    // sync1 must be 0xFF
     if (header.sync1() != kFrameSyncByte)
     {
       return false;
     }
 
-    // sync2 bits (top 3 bits of second byte) must be 0b111
     if (header.sync2() != kSync2Expected)
     {
       return false;
     }
 
-    // versionId cannot be Reserved (0b01)
     if (header.versionId() == VersionId::Reserved)
     {
       return false;
     }
 
-    // layer cannot be Reserved (0b00)
     if (header.layer() == LayerDescription::Reserved)
     {
       return false;
@@ -231,7 +226,6 @@ namespace ao::media::file::mpeg
       return false;
     }
 
-    // samplingRateIndex cannot be 3 (reserved)
     if (header.samplingRateIndex() == kSamplingRateIndexReserved)
     {
       return false;
@@ -348,7 +342,6 @@ namespace ao::media::file::mpeg
   std::uint8_t FrameView::channels() const
   {
     auto const& fl = layout();
-    // SingleChannel = 1, all others = 2
     return fl.channelMode() == ChannelMode::SingleChannel ? 1 : 2;
   }
 
@@ -405,7 +398,6 @@ namespace ao::media::file::mpeg
       offset = (fl.channelMode() == ChannelMode::SingleChannel) ? kXingOffsetVer2Mono : kXingOffsetVer2Stereo;
     }
 
-    // Header is 4 bytes
     offset += kXingHeaderSize;
 
     if (fl.protectionBit() == Protection::Protected)

@@ -20,9 +20,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief A visual separator component (Gtk::Separator).
-     */
     class SeparatorComponent final : public LayoutComponent
     {
     public:

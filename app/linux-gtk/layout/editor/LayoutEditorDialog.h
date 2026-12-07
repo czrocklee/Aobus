@@ -96,7 +96,6 @@ namespace ao::gtk::layout::editor
     void on_hide() override;
 
   private:
-    // Tree Model columns
     struct ModelColumns : Gtk::TreeModel::ColumnRecord
     {
       ModelColumns();
@@ -108,12 +107,12 @@ namespace ao::gtk::layout::editor
 
     void buildUi();
 
-    /** Rebuilds the tree store from the document.
+    /**
+     * Rebuilds the tree store from the document.
      *
-     * optSelectedNodePath is a child-index path from the document root (an empty
-     * path is the root node). When present, the matching row is re-expanded and
-     * selected after the rebuild so structural mutations keep a meaningful node
-     * selected by its document child-index path instead of a rebuild-invalidated pointer.
+     * optSelectedNodePath is a child-index path from the document root (an empty path is the root node).
+     * When present, the matching row is re-expanded and selected after the rebuild, because node
+     * pointers do not survive it.
      */
     void populateTree(std::optional<std::vector<std::size_t>> optSelectedNodePath = std::nullopt);
     void selectRowByDocumentPath(std::vector<std::size_t> const& documentPath);

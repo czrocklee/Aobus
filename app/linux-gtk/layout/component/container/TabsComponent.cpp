@@ -26,9 +26,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief A stack of tabs (Gtk::Stack).
-     */
     class TabsComponent final : public LayoutComponent
     {
     public:

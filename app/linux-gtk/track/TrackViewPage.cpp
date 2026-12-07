@@ -292,7 +292,6 @@ namespace ao::gtk
     buildStatusBar();
     configureHeaderFactory();
 
-    // 1. Configure columns and layout first (Off-tree)
     auto const visibleFields =
       uimodel::visibleTrackFieldsInStoredLayout(presentation, _columnLayouts.layoutForList(_listId));
     _viewHostPtr->configureColumns(columnFactoryProvider(visibleFields));
@@ -302,12 +301,10 @@ namespace ao::gtk
     _viewHostPtr->columnController().updateTitlePositionVariable();
     configureColumnSorting();
 
-    // 2. Configure decorators and styles
     updateSectionHeaders();
 
     applyColumnViewStyles(_viewHostPtr->columnView());
 
-    // 3. Finally attach model and add to scrolled window
     _viewHostPtr->columnView().set_model(_selectionModelPtr);
 
     _scrolledWindow.set_child(_viewHostPtr->columnView());

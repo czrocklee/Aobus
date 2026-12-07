@@ -34,7 +34,6 @@ namespace ao::rt
 
     constexpr auto kCoverDirectoryName = std::string_view{"cover"};
 
-    /// One entry as eviction needs it.
     struct CachedEntry final
     {
       std::filesystem::path path{};
@@ -81,7 +80,6 @@ namespace ao::rt
       std::filesystem::remove(path, errorCode);
     }
 
-    /// One entry's eviction inputs, or nothing when the entry cannot be measured.
     /// Check each query immediately; the next successful query can clear the error code.
     std::optional<CachedEntry> measureEntry(std::filesystem::directory_entry const& entry)
     {

@@ -61,7 +61,6 @@ def _database_files(installed: Path) -> list[Path]:
 
 
 def installed_abis(installed: Path) -> set[str]:
-    """Return package ABIs recorded as installed in one vcpkg_installed tree."""
     # Later update files supersede earlier paragraphs for the same package row.
     rows: dict[tuple[str, str, str], dict[str, str]] = {}
     for path in _database_files(installed):
@@ -86,7 +85,6 @@ def find_installed_trees(roots: Iterable[Path]) -> list[Path]:
 
 
 def prune(cache_dir: Path, abis: set[str]) -> PruneResult:
-    """Remove archives for ABIs outside ``abis`` and report the retained set."""
     kept: set[str] = set()
     removed = 0
     size = 0

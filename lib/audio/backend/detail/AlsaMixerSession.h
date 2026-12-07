@@ -25,7 +25,6 @@ namespace ao::audio::backend::detail
   /** @brief ALSA's native long-valued raw and dB scale, preserving the C API's platform width. */
   using AlsaMixerLevel = long;
 
-  /** @brief Stable identity of one ALSA simple-mixer element. */
   struct AlsaMixerElementId final
   {
     std::string name;
@@ -34,7 +33,6 @@ namespace ao::audio::backend::detail
     bool operator==(AlsaMixerElementId const&) const = default;
   };
 
-  /** @brief Inclusive native range for one mixer scale. */
   struct AlsaMixerLevelRange final
   {
     AlsaMixerLevel min = 0L;
@@ -44,8 +42,6 @@ namespace ao::audio::backend::detail
   };
 
   /**
-   * @brief Fresh readable state for one active playback-volume element.
-   *
    * A snapshot is valid only until the next refresh. The I/O boundary exposes
    * identities rather than native element pointers so every operation must
    * relocate an element after ALSA event handling.
@@ -69,7 +65,6 @@ namespace ao::audio::backend::detail
     AlsaVolumeControlMode volumeMode = AlsaVolumeControlMode::Unavailable;
   };
 
-  /** @brief Narrow I/O owned by one open ALSA mixer conversation. */
   class AlsaMixerIo
   {
   public:

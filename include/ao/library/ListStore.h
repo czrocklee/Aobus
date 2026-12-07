@@ -29,9 +29,6 @@ namespace ao::library
   class WriteTransaction;
   class MusicLibrary;
 
-  /**
-   * ListStore - Binary storage for lists using ListLayout.
-   */
   class ListStore final
   {
   public:
@@ -57,9 +54,6 @@ namespace ao::library
     friend class detail::PhysicalStoreAccess;
   };
 
-  /**
-   * ListStore::Reader - Read-only access to lists.
-   */
   class ListStore::Reader final
   {
   public:
@@ -81,9 +75,6 @@ namespace ao::library
     friend class ListStore;
   };
 
-  /**
-   * ListStore::Reader::Iterator - Iterator over lists.
-   */
   class ListStore::Reader::Iterator
   {
   public:
@@ -112,9 +103,6 @@ namespace ao::library
     friend class Reader;
   };
 
-  /**
-   * ListStore::Writer - Write access to lists.
-   */
   class [[nodiscard]] ListStore::Writer final
   {
   public:

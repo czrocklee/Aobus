@@ -293,7 +293,6 @@ namespace ao::winui::layout
         _root.Children().InsertAt(0, _content);
       }
 
-      /// The persisted width, or the one a session that has none starts from.
       double paneWidth() const
       {
         return _settings.inspectorWidth ? _settings.inspectorWidth() : kDefaultInspectorPaneWidth;

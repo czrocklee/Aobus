@@ -515,7 +515,6 @@ namespace ao::audio::test
       player.handleRouteChanged(engineSnap, player.playbackGeneration());
       executor.drain();
 
-      // Fire a system graph that has NO Stream node
       onGraphChanged(flow::Graph{.nodes = {flow::Node{.id = "sys-sink", .type = flow::NodeType::Sink}}});
       REQUIRE(executor.tryDrainUntil(
         [&]
@@ -526,11 +525,9 @@ namespace ao::audio::test
         }));
 
       auto const snap = player.status();
-      // Should still work, but no connection from engine to system
       CHECK(snap.flow.nodes.size() == 4); // Source, Decoder, Engine, Sink
       CHECK(snap.quality.fullyVerified == false);
 
-      // The source node is labelled with the detected codec.
       auto const sourceIt = std::ranges::find(snap.flow.nodes, std::string_view{"ao-source"}, &flow::Node::id);
       REQUIRE(sourceIt != snap.flow.nodes.end());
       CHECK(sourceIt->name == "FLAC");
@@ -592,7 +589,6 @@ namespace ao::audio::test
       // Increment generation
       player.stop();
 
-      // Fire graph change, which captures the old gen
       onGraphChanged(flow::Graph{});
       executor.drain();
 
@@ -630,22 +626,19 @@ namespace ao::audio::test
     auto const dacId = DeviceId{"node:studio-dac"};
     CHECK(player.setOutputDevice(kBackendPipeWire, dacId, kProfileShared));
 
-    // Verify that it's NOT yet active (engine still has null backend/default device)
     auto const snapBefore = player.status();
     CHECK(snapBefore.engine.currentDeviceId == "null");
 
-    // 1b. Call play while pending - should be ignored
+    // play() while the output is pending is ignored.
     CHECK_FALSE(player.play(Engine::PlaybackItem{
       .id = Engine::PlaybackItemId{1},
       .input = PlaybackInput{.filePath = "song.flac"},
     }));
     CHECK(player.status().engine.transport == Transport::Idle);
 
-    // 2. Simulate devices being discovered
     REQUIRE(onOutputDevicesChanged);
     onOutputDevicesChanged({Device{.id = dacId, .displayName = "Studio DAC", .backendId = kBackendPipeWire}});
 
-    // 3. Verify that the output was automatically restored
     auto const snapAfter = player.status();
     CHECK(snapAfter.engine.currentDeviceId == dacId);
     CHECK(snapAfter.engine.backendId == kBackendPipeWire);
@@ -2470,10 +2463,8 @@ namespace ao::audio::test
       CHECK(player.setOutputDevice(kBackendAlsa, DeviceId{"alsa-device"}, kProfileExclusive));
     }
 
-    // Old (broken) order was: providers.clear() → enginePtr.reset(), which destroyed the provider
-    // before the engine had a chance to close the backend — backends that touch provider-owned state
-    // (e.g. AlsaGraphRegistry) during close() would access a destroyed object.
-    // Correct order: provider shutdown → engine destroy (backend close) → provider destroy.
+    // Order: provider shutdown, engine destroy (backend close), provider destroy. Backends that touch
+    // provider-owned state during close() (e.g. AlsaGraphRegistry) need the provider still alive.
     CHECK_FALSE(events.hasOverflow);
     CHECK(events.count == events.values.size());
     CHECK(events.values == std::array{std::string_view{"provider shutdown"},

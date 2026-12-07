@@ -47,7 +47,6 @@ def _locate(runfiles: Any, key: str) -> Path:
 
 
 def run(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
-    """Interpret one completed gate result and return the test status."""
     if len(arguments) != 3:
         raise RuntimeError("lint graph result requires result, log and platform arguments")
     result_key, log_key, platform = arguments
@@ -68,7 +67,6 @@ def run(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point of the lint graph result py_test."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     try:
         return run(arguments, dict(os.environ))

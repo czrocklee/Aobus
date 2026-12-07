@@ -22,13 +22,13 @@ namespace ao::gtk::layout::track_field_grid::test
 
   TEST_CASE("validUtf8Text preserves 2-byte UTF-8 sequences")
   {
-    auto const input = std::string{"caf\xC3\xA9"}; // "café"
+    auto const input = std::string{"caf\xC3\xA9"};
     CHECK(validUtf8Text(input) == input);
   }
 
   TEST_CASE("validUtf8Text preserves 3-byte UTF-8 sequences")
   {
-    auto const input = std::string{"\xE4\xB8\xAD\xE6\x96\x87"}; // "中文"
+    auto const input = std::string{"\xE4\xB8\xAD\xE6\x96\x87"};
     CHECK(validUtf8Text(input) == input);
   }
 

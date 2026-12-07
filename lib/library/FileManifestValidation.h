@@ -20,7 +20,6 @@ namespace ao::library
     class PaddedFileManifestKey final
     {
     public:
-      /// The size of the key of a URI of the maximum length.
       static constexpr std::size_t kCapacity = (LibraryUri::kMaxLength + 3U) & ~std::size_t{3U};
 
       explicit PaddedFileManifestKey(std::string_view uri);

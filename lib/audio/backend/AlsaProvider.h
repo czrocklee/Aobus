@@ -23,9 +23,6 @@ namespace ao::audio::backend::detail
 
 namespace ao::audio::backend
 {
-  /**
-   * @brief Provider for ALSA audio backends.
-   */
   class AlsaProvider final : public BackendProvider
   {
   public:

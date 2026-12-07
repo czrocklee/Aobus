@@ -34,15 +34,9 @@ namespace ao::gtk
     GtkLayoutStateStore(GtkLayoutStateStore&&) noexcept;
     GtkLayoutStateStore& operator=(GtkLayoutStateStore&&) noexcept;
 
-    /**
-     * @brief Load the layout state from disk.
-     */
     void load(uimodel::TrackColumnLayouts::Snapshot& layoutState,
               uimodel::ListPresentations::Snapshot& prefState) const;
 
-    /**
-     * @brief Save the layout state to disk.
-     */
     void save(uimodel::TrackColumnLayouts::Snapshot const& layoutState,
               uimodel::ListPresentations::Snapshot const& prefState);
 

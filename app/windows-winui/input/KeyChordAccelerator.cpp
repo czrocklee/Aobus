@@ -101,7 +101,6 @@ namespace ao::winui
       return kVirtualKeyF1 + number - 1;
     }
 
-    /// The key a one-character token names, and whether reaching it needs Shift.
     std::optional<PunctuationKey> singleCharacterKey(std::string_view const token)
     {
       if (token.size() != 1)

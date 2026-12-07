@@ -248,9 +248,6 @@ class QueryGraphTest(unittest.TestCase):
         self.assertEqual(self.graph.header_owners("lib/sample/Only.h"), ())
 
     def test_all_header_declarations_reach_consumer_owners(self):
-        # The current ownership contract: hdrs, textual_hdrs and non-source
-        # ``srcs`` declarations must all reach the declarer map that
-        # ``consumer_owners`` answers over.
         for path in ("include/ao/sample/Sample.h", "lib/sample/Internal.h", "lib/sample/Sample.h"):
             with self.subTest(path=path):
                 self.assertEqual(self.graph.consumer_owners(path), ("//lib/sample:sample",))
@@ -458,8 +455,6 @@ class _OrchestrationHarness:
                 "remote_cache": remote_cache,
                 "isolate_rc": isolate_rc,
                 "output_groups": tuple(group_options[0].removeprefix(_OUTPUT_GROUP_OPTION).split(",")),
-                # The consumer mapping the report pass selected through the
-                # named config line in the real generated rc.
                 "consumers": decode_consumer_parameters(prepared),
             }
         )
@@ -1016,16 +1011,12 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             patch.object(bazel_lint.bazel_workspace, "_git_bash", return_value=shell),
         ):
             self.assertEqual(self.run_quiet(explicit_scope("lib/sample/Sample.cpp")), 0)
-            # A real child observes the environment handed to the Bazel client.
             stdout, stderr = self.root / "child.env.json", self.root / "child.stderr"
             self.assertEqual(self.real_run_process([sys.executable, "-c", child], stdout, stderr), 0)
         self.assertEqual(
             json.loads(stdout.read_text(encoding="utf-8")),
             {"AOBUS_BAZEL_LINT_CONFIGURATION": "lint-selection", "BAZEL_SH": str(shell)},
         )
-        # Every query launches through the governed rc selection: personal,
-        # system and workspace rc files are disabled and only the repository
-        # and generated rc files remain.
         for command in self.commands:
             self.assertEqual(command[1:4], ["--nosystem_rc", "--nohome_rc", "--noworkspace_rc"])
             self.assertEqual(
@@ -1035,7 +1026,6 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
                     f"--bazelrc={self.tree / 'configuration' / 'aobus.bazelrc'}",
                 ],
             )
-        # The report build requests the same isolation as the completion gate.
         self.assertTrue(self.execute_calls)
         self.assertTrue(all(call["isolate_rc"] for call in self.execute_calls))
 
@@ -1049,7 +1039,6 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             status = self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), compiler="clang", gtk="off")
         self.assertEqual(status, 0)
         self.assertFalse(self.prepare_calls[0]["lockfile_readonly"])
-        # The scoped portal shares the same prepared analysis interface.
         self.assertEqual(
             self.prepare_calls[0]["graph_options"],
             ("--//bazel:gtk_enabled=false", "--compiler=clang"),
@@ -1166,8 +1155,6 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertEqual(receipt["selected"], ["include/ao/sample/Sample.h"])
 
     def test_discovered_owner_labels_with_punctuation_are_quoted_in_queries(self):
-        # A discovered (not explicitly named) owner joins the cquery expression
-        # as one literal word instead of being rejected or injected.
         self.query_xml = (
             '<query><rule class="cc_library" name="//lib/odd:odd@rule">'
             '<list name="srcs"><label value="//lib/odd:Source=File.cpp"/></list></rule></query>'
@@ -1837,7 +1824,6 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         # Other Bazel commands replace the convenience log by writing in place.
         latest.write_bytes(b"unrelated Bazel command output\n")
         self.assertEqual((run_dir / "consumers.log").read_bytes(), replay_output)
-        # The next run must not inherit the previous header replay or modify its logs.
         self.inventories = (self.owner_inventory(owner, source),)
         self.assertEqual(self.run_quiet(explicit_scope("lib/util/Clock.cpp")), 0)
         self.assertEqual(self.execute_calls[-1]["consumers"], {})
@@ -1973,7 +1959,6 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
                 path.unlink()
             return present
 
-        # The report build cannot materialize the selected source after deletion.
         self.build_status = 1
         with patch.object(Path, "is_file", remove_after_check):
             self.assertEqual(self.run_quiet(SourceScope((name,))), 2)
@@ -2070,9 +2055,8 @@ class AnalyzerOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
         self.assertIn("unknown type", err)
 
     def test_explicit_covered_but_unreported_objective_cpp_requires_an_exact_context(self):
-        # A compatible owner whose configured build captured no Objective-C++
-        # compile action leaves the explicit .mm unreported; the analyzer never
-        # borrows a context, so the historical exactness error stays a failure.
+        # A compatible owner whose configured build captured no Objective-C++ compile action leaves the explicit .mm
+        # unreported; the analyzer never borrows a context, so the exactness error stays a failure.
         self.cquery_text = "@@//app/macos-appkit:appkit|False\n"
         owner = "@@//app/macos-appkit:appkit"
         self.touch("app/macos-appkit/Other.cpp")

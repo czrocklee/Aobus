@@ -256,7 +256,6 @@ class StartTest(unittest.TestCase):
                 "BAZEL_REMOTE_S3_SECRET_ACCESS_KEY",
             },
         )
-        # The shared R2 cache bucket, under the Bazel-only prefix.
         self.assertEqual(argv[argv.index("--s3.bucket") + 1], r2_credentials.R2_BUCKET)
         self.assertEqual(argv[argv.index("--s3.prefix") + 1], "bazel-v1")
 
@@ -300,7 +299,6 @@ class StartTest(unittest.TestCase):
         )
 
     def test_unsafe_prefixes_fail_before_any_install_or_server_io(self):
-        # Preserve path grammar, whole-string matching and ASCII boundaries.
         for prefix in (
             "",
             "/absolute",
@@ -676,7 +674,6 @@ class WslStartTest(unittest.TestCase):
             self.wsl.fail = {action}
             with self.subTest(action=action), self.assertRaisesRegex(remote.RemoteCacheError, f"WSL {action} failed"):
                 self.start()
-            # Import is inside the rollback try, so a failed import unregisters too.
             self.assertEqual(self.wsl.actions()[-2:], ["unregister", "distribution list"])
             self.assertEqual(self.wsl.calls[-1][1], _LIST_ARGUMENTS)
             self.assertFalse((self.state / remote.SERVER_NAME).exists())

@@ -167,7 +167,6 @@ namespace ao::rt::test
       CHECK(direct.trackIdAt(index) == stepped.trackIdAt(index));
     }
 
-    // Title ascending: Alpha, Bravo, Charlie.
     CHECK(direct.trackIdAt(0) == id2);
     CHECK(direct.trackIdAt(1) == id1);
     CHECK(direct.trackIdAt(2) == id3);

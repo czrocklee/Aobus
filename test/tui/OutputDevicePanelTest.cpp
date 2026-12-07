@@ -191,7 +191,6 @@ namespace ao::tui::test
       .outputDeviceStatus = std::string{i18n::requiredText(french, MessageId::OutputDevicePendingStatus)},
     };
 
-    // Overflow the viewport so the scrollbar is painted beside the help text.
     for (std::int32_t index = 0; index < 20; ++index)
     {
       auto const name = std::format("DAC {}", index);

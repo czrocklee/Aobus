@@ -35,14 +35,12 @@ namespace ftxui
 
 namespace ao::tui
 {
-  /// Whether the editor drafts a new List or rewrites an existing one.
   enum class ListEditorMode : std::uint8_t
   {
     New,
     Edit,
   };
 
-  /// What the editor is currently allowed to do about writing.
   enum class ListEditorStatus : std::uint8_t
   {
     /// A valid draft can be submitted; a prior failure's diagnostic may still show.
@@ -57,7 +55,6 @@ namespace ao::tui
     None,
     Close,
     Submit,
-    /// A field edit changed what the preview must recompute.
     PreviewChanged,
   };
 
@@ -72,7 +69,6 @@ namespace ao::tui
   class SmartListEditor final
   {
   public:
-    /// Supplies expression completion candidates for the current text and cursor.
     using CompletionProvider = std::function<std::optional<rt::CompletionResult>(std::string_view, std::size_t)>;
 
     /// @p baseline carries the parent and edited ids plus the values each field starts from;
@@ -86,7 +82,6 @@ namespace ao::tui
     ListEditorMode mode() const noexcept { return _mode; }
     ListId parentListId() const noexcept { return _baseline.parentId; }
     ListId editListId() const noexcept { return _baseline.listId; }
-    /// Whether any field left its baseline value.
     bool isDirty() const noexcept;
     /// Whether the last applied preview admits the current draft; the owner
     /// re-applies a fresh preview before trusting it for a submission.
@@ -102,12 +97,10 @@ namespace ao::tui
     /// Consumes the pending owner request; a second call reports None.
     ListEditorRequest takeRequest() noexcept;
 
-    /// The definition the current field values describe.
     rt::ListDraft draft() const;
 
     uimodel::SmartListEditorViewState const& viewState() const noexcept { return _viewState; }
     std::vector<std::string> const& previewTracks() const noexcept { return _previewTracks; }
-    /// Replaces everything the controller recomputed about the draft's matches.
     void applyPreview(uimodel::SmartListEditorViewState viewState, std::vector<std::string> previewTracks);
 
     /// Consumes @p event; an active editor answers for every key the terminal delivers.
@@ -121,7 +114,6 @@ namespace ao::tui
     static constexpr std::size_t kExpressionField = 2;
     static constexpr std::size_t kFieldCount = kExpressionField + 1;
 
-    /// One editable definition field.
     struct FieldRow final
     {
       i18n::MessageId labelId{};
@@ -141,7 +133,6 @@ namespace ao::tui
     void noteFieldEdited();
     void maybeTriggerCompletion(bool explicitRequest);
     bool tryHandleCompletionEvent(ftxui::Event const& event);
-    /// Replaces the focused field's completion range with the selected candidate.
     void acceptSelectedCompletion();
     bool tryHandleDiscardConfirmation(ftxui::Event const& event);
     void closeCompletion();

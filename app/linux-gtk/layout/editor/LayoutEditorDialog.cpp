@@ -519,9 +519,7 @@ namespace ao::gtk::layout::editor
 
   namespace
   {
-    // Descends the tree appending each child index to path (top-down) and reports
-    // success when target is reached. Building the path by appending avoids the
-    // O(depth^2) insert-at-front work the prior prepend-each-level recursion did.
+    // Appends child indices top-down, avoiding O(depth^2) insert-at-front work; true once target is reached.
     bool tryAppendNodePath(LayoutNode const& root, LayoutNode const& target, std::vector<std::size_t>& path)
     {
       if (&root == &target)
@@ -544,7 +542,6 @@ namespace ao::gtk::layout::editor
       return false;
     }
 
-    // Returns the child-index path of target within root, or std::nullopt when absent.
     std::optional<std::vector<std::size_t>> findNodePath(LayoutNode const& root, LayoutNode const& target)
     {
       if (auto path = std::vector<std::size_t>{}; tryAppendNodePath(root, target, path))
@@ -615,7 +612,6 @@ namespace ao::gtk::layout::editor
     if (optComponentSchema && optComponentSchema->optMaxChildren &&
         parentNode->children.size() >= *optComponentSchema->optMaxChildren)
     {
-      // Cannot add more children
       return;
     }
 
@@ -650,7 +646,7 @@ namespace ao::gtk::layout::editor
 
     if (targetNode == nullptr || targetNode == &_document.root)
     {
-      return; // Cannot wrap root
+      return;
     }
 
     auto* const parentNode = findParentOf(&_document.root, targetNode);
@@ -670,10 +666,8 @@ namespace ao::gtk::layout::editor
         // The wrapper occupies the wrapped node's slot, so it is the follow-up selection target.
         auto optSelectedNodePath = findNodePath(_document.root, *parentNode);
         auto const targetIndex = static_cast<std::size_t>(std::distance(parentNode->children.begin(), it));
-        // Move the target node into the new container
         containerNode.children.push_back(std::move(*it));
 
-        // Replace the target node in the parent with the container
         *it = std::move(containerNode);
 
         if (optSelectedNodePath)
@@ -770,7 +764,6 @@ namespace ao::gtk::layout::editor
         auto const targetIndex = static_cast<std::size_t>(std::distance(parentNode->children.begin(), it));
         std::iter_swap(it, it - 1);
 
-        // The moved node now occupies the previous slot within its parent.
         auto optSelectedNodePath = optParentNodePath;
 
         if (optSelectedNodePath)
@@ -807,7 +800,6 @@ namespace ao::gtk::layout::editor
         auto const targetIndex = static_cast<std::size_t>(std::distance(parentNode->children.begin(), it));
         std::iter_swap(it, it + 1);
 
-        // The moved node now occupies the next slot within its parent.
         auto optSelectedNodePath = optParentNodePath;
 
         if (optSelectedNodePath)
@@ -1028,13 +1020,10 @@ namespace ao::gtk::layout::editor
       labelWidget->set_halign(Gtk::Align::START);
       labelWidget->set_size_request(100, -1);
 
-      // If it's a switch or something we want right-aligned, let it expand?
-      // Actually we can just let editor set its own halign.
       editor.set_valign(Gtk::Align::CENTER);
 
       hbox->append(*labelWidget);
 
-      // Let the editor expand if it's an entry
       if (dynamic_cast<Gtk::Entry*>(&editor) != nullptr)
       {
         editor.set_hexpand(true);
@@ -1303,7 +1292,6 @@ namespace ao::gtk::layout::editor
       list->append(*row);
     };
 
-    // 1. General Section (ID + Component properties)
     addSectionTitle(gtkText(_textCatalog, MessageId::GtkLayoutGeneral));
     auto* const generalList = Gtk::make_managed<Gtk::ListBox>();
     generalList->add_css_class("ao-boxed-list");
@@ -1320,7 +1308,6 @@ namespace ao::gtk::layout::editor
 
     _propertiesBox.append(*generalList);
 
-    // 2. Layout properties (component-specific + common)
     {
       auto layoutProps = optComponentSchema ? optComponentSchema->layoutProperties : std::vector<PropertySchema>{};
       auto const addCommon = [&](PropertySchema prop)

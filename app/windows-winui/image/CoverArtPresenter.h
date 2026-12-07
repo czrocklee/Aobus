@@ -46,7 +46,6 @@ namespace ao::winui
     void select(ResourceId resourceId, uimodel::CoverArtPlaceholderIdentity identity, bool hasEntity);
 
   private:
-    /// Establish a blank state before the first model or resource snapshot.
     void resetPresentation();
     void stop() noexcept;
 

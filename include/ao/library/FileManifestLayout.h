@@ -16,32 +16,25 @@
 
 namespace ao::library
 {
-  /**
-   * FileManifestHeader - POD struct for physical file tracking.
-   * Total size: 52 bytes with 4-byte alignment.
-   */
   struct FileManifestHeader final
   {
-    // 4-byte section
-    TrackId trackId{};                // 4B: Links to the logical track
-    std::uint32_t fileSizeLo{};       // 4B: Lower 32 bits of file size
-    std::uint32_t fileSizeHi{};       // 4B: Upper 32 bits of file size
-    std::uint32_t mtimeSecondsLo{};   // 4B: Lower 32 bits of the mtime Unix seconds
-    std::uint32_t mtimeSecondsHi{};   // 4B: Upper 32 bits of the mtime Unix seconds
-    std::uint32_t mtimeNanoseconds{}; // 4B: Sub-second fraction, in [0, 1000000000)
+    TrackId trackId{};
+    std::uint32_t fileSizeLo{};
+    std::uint32_t fileSizeHi{};
+    std::uint32_t mtimeSecondsLo{};
+    std::uint32_t mtimeSecondsHi{};
+    std::uint32_t mtimeNanoseconds{}; // Sub-second fraction, in [0, 1000000000)
 
-    std::uint32_t audioPayloadLengthLo{}; // 4B: Lower 32 bits of audio payload length
-    std::uint32_t audioPayloadLengthHi{}; // 4B: Upper 32 bits of audio payload length
+    std::uint32_t audioPayloadLengthLo{};
+    std::uint32_t audioPayloadLengthHi{};
 
-    std::array<std::byte, 16> audioSignatureBytes{}; // 16B: 128-bit audio payload signature
+    std::array<std::byte, 16> audioSignatureBytes{};
 
-    // 1-byte section
-    FileStatus status = FileStatus::Available; // 1B
-    std::uint8_t hasMtime = 0;                 // 1B: 1 marks the three time words as a present instant
+    FileStatus status = FileStatus::Available;
+    std::uint8_t hasMtime = 0; // 1 marks the three time words as a present instant
 
     std::uint16_t segmentCount{};
 
-    // Reconstruct stored values
     std::uint64_t fileSize() const noexcept { return (static_cast<std::uint64_t>(fileSizeHi) << 32) | fileSizeLo; }
 
     // The stored instant when hasMtime is 1, absent when the flag is 0. Absence
@@ -55,7 +48,6 @@ namespace ao::library
 
     utility::Hash128 audioSignature() const noexcept { return {.bytes = audioSignatureBytes}; }
 
-    // Set stored values
     void fileSize(std::uint64_t val) noexcept;
 
     // Stores the instant, or canonicalizes the three time words for absence.

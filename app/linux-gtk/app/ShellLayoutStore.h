@@ -18,7 +18,6 @@ namespace ao::uimodel
 
 namespace ao::gtk
 {
-  /// The config group that holds the document in each preset file.
   inline constexpr auto kShellLayoutConfigGroup = std::string_view{"layout"};
 
   /**

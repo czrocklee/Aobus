@@ -59,7 +59,6 @@ def _digest(value: object, label: str) -> str:
 
 
 def _pinned_archive(record: object, label: str) -> tuple[str, str]:
-    """Return the url and archive digest of a pinned download."""
     if not isinstance(record, dict):
         raise PrettierError(f"invalid Prettier manifest {MANIFEST_PATH}: {label} must be an object")
     url = record.get("url")
@@ -129,7 +128,6 @@ def _invoke(argv: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def _diagnostic(text: str) -> str:
-    """Collapse a child diagnostic into one bounded line for error messages."""
     collapsed = " ".join(text.split())
     if len(collapsed) > _PROBE_DIAGNOSTIC_LIMIT:
         collapsed = collapsed[: _PROBE_DIAGNOSTIC_LIMIT - 3] + "..."
@@ -273,7 +271,6 @@ def _receipt(
 
 
 def cache_receipt_path(cache: Path) -> Path:
-    """Return the provenance receipt required by a ready managed bundle."""
     return cache / _RECEIPT_FILE
 
 
@@ -386,7 +383,6 @@ def _provision(
         node_archive_file.unlink()
         package_archive_file.unlink()
         os.replace(stage, cache)
-        # The staged paths died with the rename; hand back the published pair.
         return cache / node.name, cache / "package"
     finally:
         shutil.rmtree(stage, ignore_errors=True)

@@ -160,7 +160,6 @@ namespace ao::rt
     void eraseRetiredBuckets();
 
     library::MusicLibrary const& _ml;
-    // Runner for partitioned membership scans; serial by default.
     async::ChunkRunner _scanChunks{};
     boost::unordered_flat_map<TrackSource const*, std::unique_ptr<SourceBucket>> _buckets;
     bool _alive = true;

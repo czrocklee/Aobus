@@ -9,23 +9,14 @@
 
 namespace ao::audio
 {
-  /**
-   * @brief Unique identifiers for runtime backend properties.
-   */
   enum class PropertyId : std::uint8_t
   {
     Volume,
     Muted,
   };
 
-  /**
-   * @brief A type-safe container for any supported property value.
-   */
   using PropertyValue = std::variant<float, bool>;
 
-  /**
-   * @brief Runtime status of a backend property.
-   */
   struct PropertyInfo final
   {
     bool canRead = false;
@@ -54,9 +45,6 @@ namespace ao::audio
     PropertyInfo info;
   };
 
-  /**
-   * @brief A type-tag for compile-time property safety.
-   */
   template<typename T, PropertyId Id>
   struct TypedProperty final
   {
@@ -64,9 +52,6 @@ namespace ao::audio
     static constexpr PropertyId kId = Id;
   };
 
-  /**
-   * @brief Standard property definitions for convenient access.
-   */
   namespace props
   {
     inline constexpr auto kVolume = TypedProperty<float, PropertyId::Volume>{};

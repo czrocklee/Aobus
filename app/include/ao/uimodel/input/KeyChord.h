@@ -10,12 +10,7 @@
 
 namespace ao::uimodel
 {
-  /**
-   * @brief Platform-neutral keyboard modifier flags.
-   *
-   * These are deliberately decoupled from any toolkit (GDK, WinUI). Frontends
-   * translate to/from their native modifier types at the platform boundary.
-   */
+  /** Frontends translate to/from their native modifier types at the platform boundary. */
   enum class KeyModifier : std::uint8_t
   {
     None = 0,
@@ -68,7 +63,6 @@ namespace ao::uimodel
     return KeyModifiers{lhs} | KeyModifiers{rhs};
   }
 
-  /// What a media key token starts with, and what makes it one.
   inline constexpr auto kMediaKeyPrefix = std::string_view{"Media:"};
 
   /**
@@ -125,9 +119,7 @@ namespace ao::uimodel
      */
     static std::optional<KeyChord> parse(std::string_view text);
 
-    /**
-     * @brief Renders the canonical chord string (modifiers in Ctrl/Shift/Alt/Super order).
-     */
+    /** Modifiers render in Ctrl/Shift/Alt/Super order. */
     std::string toString() const;
   };
 } // namespace ao::uimodel

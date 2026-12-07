@@ -12,9 +12,6 @@
 
 namespace ao::library::test
 {
-  /**
-   * Serialize a POD struct to a byte vector.
-   */
   template<typename T>
   std::vector<std::byte> serializeHeader(T const& header)
   {
@@ -25,8 +22,5 @@ namespace ao::library::test
     return data;
   }
 
-  /**
-   * Append a null-terminated string to the payload.
-   */
   void appendString(std::vector<std::byte>& payload, std::string_view str);
 } // namespace ao::library::test

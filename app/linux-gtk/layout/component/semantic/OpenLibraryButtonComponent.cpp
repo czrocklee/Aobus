@@ -22,9 +22,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief library.openLibraryButton
-     */
     class OpenLibraryButton final : public LayoutComponent
     {
     public:

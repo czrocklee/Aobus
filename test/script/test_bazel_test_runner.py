@@ -133,7 +133,6 @@ class BazelTestRunnerTests(unittest.TestCase):
             try:
                 yield {"marker": str(marker)}
             finally:
-                # Services must exit while their runtime directory still exists.
                 self.assertTrue(marker.is_file())
 
         selected = frozenset({"dbus"})

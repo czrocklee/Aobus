@@ -288,11 +288,9 @@ namespace ao::query::test
     CHECK(detail::lookupVariableField(VariableType::Metadata, "artist") == Field::ArtistId);
     CHECK(detail::lookupVariableField(VariableType::Property, "duration") == Field::Duration);
 
-    // Tag and Custom variables always resolve to their fixed fields.
     CHECK(detail::lookupVariableField(VariableType::Tag, "anything") == Field::Tag);
     CHECK(detail::lookupVariableField(VariableType::Custom, "anything") == Field::Custom);
 
-    // Unknown property/metadata names degrade to nullopt instead of throwing.
     CHECK_FALSE(detail::lookupVariableField(VariableType::Metadata, "not_a_field").has_value());
     CHECK_FALSE(detail::lookupVariableField(VariableType::Metadata, "musician"));
     CHECK(completeQueryVariable(VariableType::Metadata, "musician").empty());

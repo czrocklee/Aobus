@@ -22,10 +22,6 @@ namespace ao::audio
   };
 
   /**
-   * @brief Interface for receiving render requests and events from an audio backend.
-   *
-   * This interface decouples the Engine logic from the specific backend implementation.
-   *
    * Implementer note: while any callback below is running, the implementation
    * must defer close(), open(), and target replacement on the same backend that
    * invoked the callback until that callback returns. This also covers graph or
@@ -67,10 +63,8 @@ namespace ao::audio
      */
     virtual RenderPcmResult renderPcm(std::span<std::byte> output) noexcept = 0;
 
-    /// Called by the backend when an underrun occurs.
     virtual void handleUnderrun() noexcept = 0;
 
-    /// Called by the backend to report playback progress.
     virtual void handlePositionAdvanced(std::uint32_t frames) noexcept = 0;
 
     /// Called at most once after the final drained render of one backend run.
@@ -79,10 +73,8 @@ namespace ao::audio
     /// Called by the backend when the stream's runtime node ID or route anchor is stable.
     virtual void handleRouteReady(std::string_view routeAnchor) noexcept = 0;
 
-    /// Called by the backend when its input stream format is negotiated or changes.
     virtual void handleFormatChanged(PcmFormat const& format) noexcept = 0;
 
-    /// Called by the backend when a runtime property changes externally.
     virtual void handlePropertyChanged(PropertySnapshot snapshot) noexcept = 0;
 
     /// Called by the backend when a terminal error occurs (e.g. device lost).

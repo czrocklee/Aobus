@@ -44,7 +44,7 @@ namespace ao::uimodel
 
       if (shifted % wideGrid < 0)
       {
-        --quotient; // Convert truncating division to floor division.
+        --quotient;
       }
 
       // The negative minimum divided toward zero is the first representable grid index.

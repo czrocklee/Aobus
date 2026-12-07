@@ -479,7 +479,6 @@ namespace ao::audio
   void Player::Impl::initializeNullEngine(DecoderFactoryFn decoderFactory)
   {
     ensureOnExecutor();
-    // Start with a NullBackend until a provider provides something real
     enginePtr = std::make_unique<Engine>(std::make_unique<NullBackend>(),
                                          Device{.id = DeviceId{"null"},
                                                 .displayName = "None",
@@ -578,7 +577,6 @@ namespace ao::audio
   void Player::Impl::handleOutputDevicesChanged(BackendProvider* provider, std::vector<Device> const& devices)
   {
     ensureOnExecutor();
-    // Update individual provider cache
     auto const it =
       std::ranges::find_if(providers, [&](auto const& recordPtr) { return recordPtr->providerPtr.get() == provider; });
 
@@ -587,7 +585,6 @@ namespace ao::audio
       (*it)->devices = devices;
     }
 
-    // Rebuild global cache from all providers
     auto allProviderDevices = std::vector<Device>{};
     auto snapshots = std::vector<BackendProvider::Status>{};
 
@@ -604,7 +601,6 @@ namespace ao::audio
     cachedBackends = std::move(snapshots);
     allDevices = std::move(allProviderDevices);
 
-    // Keep the engine's current device identity and metadata up-to-date.
     auto const currentSnap = enginePtr->status();
     auto const activeIt =
       std::ranges::find_if(allDevices,
@@ -618,7 +614,6 @@ namespace ao::audio
 
     if (optPendingOutputDeviceSelection)
     {
-      // Try to apply pending output
       std::ignore = setOutputDevice(*optPendingOutputDeviceSelection);
     }
 

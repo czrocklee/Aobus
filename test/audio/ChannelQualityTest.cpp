@@ -979,7 +979,6 @@ namespace ao::audio::test
     CHECK(result.assessments[5].nodeId == "sink");
     CHECK_FALSE(result.assessments[3].optFormat);
 
-    // One intervention at the actual formatless conflict.
     auto const& stream = result.assessments[3];
     REQUIRE(stream.findings.size() == 1U);
     auto const& streamFinding = stream.findings.front();
@@ -990,7 +989,6 @@ namespace ao::audio::test
     CHECK_FALSE(streamFinding.optToFormat);        // The formatless boundary invents no format.
     CHECK(streamFinding.optToSpeakerMask == 0x4U); // The observed native FC role.
 
-    // One intervention where the Intermediary receives the retained count.
     auto const& intermediary = result.assessments[4];
     REQUIRE(intermediary.findings.size() == 1U);
     auto const& receivingFinding = intermediary.findings.front();

@@ -326,7 +326,6 @@ namespace ao::winui::layout
       menu.Title(winrt::to_hstring(resourceString(titleResourceId)));
       fill(menu.Items());
 
-      // A titled menu that opens on nothing is worse than no menu at all.
       if (menu.Items().Size() > 0)
       {
         bar.Items().Append(menu);

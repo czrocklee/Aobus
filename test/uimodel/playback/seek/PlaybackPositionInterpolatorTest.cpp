@@ -58,15 +58,12 @@ namespace ao::uimodel::test
 
       CHECK(interpolator.isPlaying() == true);
 
-      // First frame establishes the base timestamp and reports the known elapsed.
       auto const startTime = FrameClock::fromMicros(1'000'000);
       CHECK(interpolator.interpolateElapsed(startTime) == elapsed);
 
-      // 500ms later
       CHECK(interpolator.interpolateElapsed(startTime + std::chrono::milliseconds{500}) ==
             elapsed + std::chrono::milliseconds{500});
 
-      // Past duration is clamped
       CHECK(interpolator.interpolateElapsed(startTime + std::chrono::seconds{10}) == duration);
     }
 

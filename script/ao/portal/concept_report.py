@@ -130,7 +130,7 @@ def assemble_report(
     root: Path = PROJECT_ROOT,
     chains: Sequence[concept_scope.ConstructionChain] | None = None,
 ) -> dict[str, object]:
-    """Assemble unchanged concept arithmetic only from complete admitted observations."""
+    """Assemble concept metrics only from complete admitted observations."""
     catalog = concept_scope.CONSTRUCTION_CHAINS if chains is None else tuple(chains)
     if chains is None:
         missing_chains = concept_scope.validate_construction_chains(root)

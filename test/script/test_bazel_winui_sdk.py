@@ -1,21 +1,13 @@
 """Behavioral tests for the lazy WinUI NuGet SDK Bazel repository projection.
 
-MSBuild is faked at the subprocess boundary and must discriminate the selected
-executable, query, and imported project; no test claims native Windows build
-behavior. NuGet archives are real minimal zips so the production
-dependency_policy verifier and policy checks stay real. Library fixtures are
-real minimal AMD64 COFF archives so the shared production classifier keeps
-assigning the actual static/interface import roles; other payload bytes are
-dummies that assert admission and projection only, and the Foundation bootstrap
-runtime is asserted structurally from its locked provider. Projection stays
-selective: queried include subtrees, package build metadata, the selected
-generation tool roots, and the Full-CLR MSBuild host, selected VC targets, and
-SDK metadata/MIDL families, never the whole installation.
+MSBuild is faked at the subprocess boundary and must discriminate the selected executable, query, and imported
+project; no test claims native Windows build behavior. NuGet archives are real minimal zips so the production
+dependency_policy verifier stays real. Library fixtures are real minimal AMD64 COFF archives so the shared
+classifier assigns the actual static/interface import roles; other payload bytes are dummies. Projection stays
+selective, never the whole installation.
 
-The admitted native facts are pipelined through the actual checked-in Starlark
-materialization and BUILD loader: repository_ctx is faked at its I/O boundary
-and rule declarations are captured, so the tests observe the real projection
-mechanism instead of a Python-rendered copy of it.
+Admitted native facts are piped through the checked-in Starlark materialization and BUILD loader: repository_ctx
+is faked at its I/O boundary and rule declarations are captured.
 """
 
 import json
@@ -64,7 +56,6 @@ def _write_lock(path, entries):
 
 
 def _write_nupkg(directory, package_id, version, *, nuspec_id=None, nuspec_version=None):
-    """Create one restored archive whose nuspec declares the given identity."""
     nuspec = (
         '<?xml version="1.0" encoding="utf-8"?>'
         '<package xmlns="urn:microsoft:nuspec:2013">'
@@ -100,7 +91,6 @@ def _fixture_archive(*members: bytes) -> bytes:
 
 
 def _coff_object(section: bytes, payload: bytes) -> bytes:
-    """A minimal real-shaped AMD64 COFF object: header, one named section, data."""
     return (
         (0x8664).to_bytes(2, "little")  # AMD64 machine
         + (1).to_bytes(2, "little")  # one section
@@ -124,7 +114,6 @@ def _coff_object(section: bytes, payload: bytes) -> bytes:
 
 
 def _short_import_object() -> bytes:
-    """A real-shaped COFF short import object (Version 0): a DLL import member."""
     return (
         (0).to_bytes(2, "little")  # anonymous object signature
         + (0xFFFF).to_bytes(2, "little")
@@ -145,7 +134,6 @@ IMPORT_ARCHIVE = _fixture_archive(_archive_member(b"fixture.obj/", _short_import
 
 
 def _representative_contract():
-    """Minimal valid contract covering the two governed NuGet dependencies."""
     return {
         "schemaVersion": 2,
         "leadResolver": "nix",
@@ -218,9 +206,7 @@ class LockedPackagesTest(unittest.TestCase):
         return bazel_winui._locked_packages(self.packages_root.resolve())
 
     def test_lock_admits_restored_packages_with_normalized_and_casefold_identity(self):
-        # CppWinRT's nuspec spells its id in lower case and pads the version with
-        # a trailing zero component; both are accepted by the shared verifier, and
-        # extra locked entries (BuildTools, Foundation) stay admitted providers.
+        # CppWinRT's nuspec lower-cases its id and pads the version with a trailing zero component.
         self.restore(LOCKED, identities={CPPWINRT_ID: (CPPWINRT_ID.lower(), "2.0.240113.1.0")})
         self.assertEqual(
             self.locked(),
@@ -356,7 +342,6 @@ class WindowsProjectionTest(unittest.TestCase):
         self.package_buildtools = self.packages_root / f"{BUILDTOOLS_ID}.{BUILDTOOLS_VERSION}"
         self.package_foundation = self.packages_root / f"{FOUNDATION_ID}.{FOUNDATION_VERSION}"
         _write_nupkg(self.package_a, APPSDK_ID, APPSDK_VERSION)
-        # The CppWinRT nuspec needs case folding and version normalization.
         _write_nupkg(
             self.package_b,
             CPPWINRT_ID,
@@ -520,15 +505,11 @@ class WindowsProjectionTest(unittest.TestCase):
 
     def query(self, command, **kwargs):
         project = self.tree / "AobusSdk.vcxproj"
-        # Discriminate the selected executable, project, and query; unrelated
-        # flag spelling and ordering stay free.
         self.assertEqual(command[0], str(self.msbuild))
         self.assertEqual(command[1], str(project))
         self.assertIn("/t:AobusSdkInterface", command)
         self.assertIn("/nr:false", command)
         self.assertIn("/noautoresponse", command)
-        # The query must request the properties the projection depends on;
-        # unrelated property spelling and ordering stay free.
         self.assertLessEqual(
             {
                 "VCToolsInstallDir",
@@ -566,9 +547,6 @@ class WindowsProjectionTest(unittest.TestCase):
         self.assertEqual(environment["MSBUILD_EXE_PATH"], str(self.msbuild))
         self.assertNotIn("AOBUS_NUGET_PACKAGES_DIR", environment)
         self.assertNotIn("AOBUS_SECRET_TOKEN", environment)
-        # Observed Windows host architecture and shell runtime inputs pass
-        # through verbatim, present or absent; the optional 32-bit alias is
-        # never fabricated, and ambient compiler flags stay filtered.
         for key in ("PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432", "WINDIR", "COMSPEC"):
             self.assertEqual(environment.get(key), self.environment.get(key))
         self.assertNotIn("CL", environment)
@@ -576,9 +554,6 @@ class WindowsProjectionTest(unittest.TestCase):
         # query, un-suppressed, against the real locked packages.config copied
         # into the private query directory before the tool is invoked.
         self.assertEqual((self.tree / "packages.config").read_bytes(), self.lock.read_bytes())
-        # The generated project's own content belongs to the focused
-        # interface-project test; the fake stays bounded to the external
-        # subprocess protocol.
         stdout = self.stdout if self.stdout is not None else self.query_output()
         return SimpleNamespace(returncode=self.exit_code, stdout=stdout, stderr=self.stderr)
 
@@ -604,10 +579,7 @@ class WindowsProjectionTest(unittest.TestCase):
         self.payload["Items"]["AobusEvaluatorInput"] = original
 
     def test_admitted_facts_carry_no_bazel_program_or_destination_protocol(self):
-        # The native boundary returns admitted observations only: the exact
-        # record keys and absolute source identities asserted below. Bazel
-        # program, destination and alias naming belong entirely to the
-        # checked-in Starlark materialization.
+        # Bazel program, destination and alias naming belong to the checked-in Starlark materialization.
         facts = bazel_winui.resolve_sdk(self.tree, self.request, self.environment)
         self.assertEqual(
             set(facts),

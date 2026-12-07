@@ -103,7 +103,6 @@ class PrettierRunTest(unittest.TestCase):
         self.assertEqual(kwargs["errors"], "strict")
         self.assertNotIn("NODE_OPTIONS", {key.upper() for key in kwargs["env"]})
         self.assertNotIn("NODE_PATH", {key.upper() for key in kwargs["env"]})
-        # Every invocation carries exactly its intended mode flag, never both.
         flag = self._mode(argv)
         self.assertEqual(argv.count("--check"), 1 if flag == "--check" else 0)
         self.assertEqual(argv.count("--write"), 1 if flag == "--write" else 0)
@@ -173,7 +172,6 @@ class PrettierRunTest(unittest.TestCase):
             {"NODE_OPTIONS": "--require evil", "NODE_PATH": "/ambient", "node_options": "--require evil"},
         ):
             self.assertEqual(self._run()[0], 0)
-            # The caller's ambient environment stays intact; only the child is filtered.
             self.assertEqual(os.environ["NODE_OPTIONS"], "--require evil")
         environment = self.process.call_args.kwargs["env"]
         self.assertNotIn("NODE_OPTIONS", environment)
@@ -500,7 +498,6 @@ class PrettierProvisionTest(unittest.TestCase):
     def test_existing_cache_is_reverified_and_reused_without_any_download(self):
         expected = (str(self._node()), str(self._cache() / "package/bin/prettier.cjs"))
         self.assertEqual(prettier.command(), expected)
-        # The producer publishes exactly the three execution entries.
         self.assertEqual(sorted(path.name for path in self._cache().iterdir()), [RECEIPT, "node", "package"])
         self.download.reset_mock()
         self.process.reset_mock()
@@ -768,7 +765,6 @@ class PrettierProvisionTest(unittest.TestCase):
         self._select("darwin", "aarch64", "darwin-arm64")
         self.assertEqual(prettier.command()[0], str(self._node("darwin-arm64")))
         self.assertEqual(self._node("darwin-arm64").read_bytes(), self.node_payloads["darwin-arm64"])
-        # Four separate platform caches, each provisioned from two archives.
         self.assertEqual(self.download.call_count, 8)
 
     def test_unsupported_hosts_and_machines_fail_before_cache_creation(self):
@@ -871,7 +867,6 @@ class PrettierProvisionTest(unittest.TestCase):
 
     def test_windows_node_archives_admit_only_one_unambiguous_executable(self):
         self._select("win32", "AMD64", "windows-x86_64")
-        # The official one-directory layout provisions; a flat archive does too.
         self.archives["windows-x86_64"] = _windows_node_zip("node.exe", self.node_payload)
         self._repin("windows-x86_64")
         self.assertEqual(prettier.command()[0], str(self._node("windows-x86_64")))

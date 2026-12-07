@@ -27,7 +27,6 @@ namespace ao::library
 
     static Result<LibraryUri> parse(std::string_view text);
 
-    // Derive the canonical URI of a disk input (absolute or root-relative).
     // Once its spelling enters root, no later component may redirect outside.
     static Result<LibraryUri> fromFilePath(std::filesystem::path const& root, std::filesystem::path const& input);
 

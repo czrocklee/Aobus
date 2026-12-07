@@ -103,7 +103,6 @@ namespace ao::tui
           keptBefore.begin(), keptBefore.begin() + static_cast<std::ptrdiff_t>(firstAbsentIndex) + 1, std::size_t{0});
       }
 
-      // Kept rows are compacted in place.
       auto keptCount = firstAbsentIndex;
 
       for (auto index = firstAbsentIndex + 1; index < rowCount; ++index)

@@ -93,9 +93,6 @@ namespace ao::gtk::layout
       std::int32_t _widthHint = 0;
     };
 
-    /**
-     * @brief playback.image
-     */
     class PlaybackImageComponent final : public LayoutComponent
     {
     public:
@@ -188,7 +185,7 @@ namespace ao::gtk::layout
           _button.set_child(*_imageWidgetPtr);
         }
 
-        _button.set_has_frame(false); // Make it flat
+        _button.set_has_frame(false);
         _button.set_overflow(Gtk::Overflow::HIDDEN);
         _button.add_css_class("ao-image-button");
         _button.set_visible(false);

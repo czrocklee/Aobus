@@ -545,12 +545,10 @@ namespace
       AO_INVARIANT(!optFailure, "{}: {}", obligation, optFailure->message);
     };
 
-    // Absent initial: the raw scanned fixture carries neither field.
     renderFromSnapshot();
     AO_INVARIANT(!renderedRows().contains(dateLabelText), "an absent recording date must not render its row");
     AO_INVARIANT(!renderedRows().contains(creditsHeadingText), "an absent Credits list must not render its heading");
 
-    // A stored release year must not infer a recording date on the native surface.
     seedPerformanceMetadata(
       ao::rt::MetadataPatch{.optYear = std::uint16_t{1970}}, "the inspector seed year must apply");
     renderFromSnapshot();
@@ -558,14 +556,12 @@ namespace
       renderedRows().contains(yearLabelText + "\n1970\n"), "the seeded release year must render its own row");
     AO_INVARIANT(!renderedRows().contains(dateLabelText), "a release year must not infer a recording date");
 
-    // Year-only precision.
     seedPerformanceMetadata(ao::rt::MetadataPatch{.optRecordingDate = ao::library::RecordingDate{.year = 1981}},
                             "the inspector seed year-only recording date must apply");
     renderFromSnapshot();
     AO_INVARIANT(renderedRows().contains(dateLabelText + "\n1981\n"),
                  "a year-only recording date must render its stored precision");
 
-    // Month precision replaces the coarser row.
     seedPerformanceMetadata(
       ao::rt::MetadataPatch{.optRecordingDate = ao::library::RecordingDate{.year = 1981, .month = 5}},
       "the inspector seed month recording date must apply");

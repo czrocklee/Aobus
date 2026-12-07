@@ -143,7 +143,6 @@ _ANALYZER_TEST_EXCEPTION = "-clang-analyzer-cplusplus.NewDeleteLeaks"
 
 
 def _analyzer_checks(policy: dict[str, Any], main: str) -> str:
-    """Resolve the clang-analyzer check list for one analyzed main."""
     if policy["check"]:
         return f"-*,{policy['check']}"
     groups = list(_ANALYZER_CHECK_GROUPS)
@@ -482,7 +481,6 @@ def _ascii_lower(path: str) -> str:
 
 
 def _virtual_headers(context: dict[str, Any]) -> dict[str, str | None]:
-    """Map the aspect's virtual include inputs to their checkout headers."""
     return {
         virtual: None if original is None else exec_path(original)
         for virtual, original in context["virtual_headers"].items()
@@ -551,7 +549,6 @@ def _header_filter(
 
 
 def _analyzer_header_folder(original: str) -> bool:
-    """Return whether a checkout header belongs to an analyzer scope folder."""
     return re.match(r"^(?:lib|app|include|test|tool/lint)(?:/|$)", original) is not None
 
 

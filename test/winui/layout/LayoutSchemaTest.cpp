@@ -143,12 +143,8 @@ namespace ao::winui::test
   {
     auto const schema = layoutSchema();
 
-    // Asserting the primary slot alone is how this shell quietly lost its
-    // right-click binding once: adopting a shared component narrowed the
-    // policy, the binder still implemented the gesture, and nothing noticed.
-    // Every slot `ActionBinder` binds is named here - and the one it refuses is
-    // named too, because offering a slot the binder rejects fails the whole
-    // node at build time after the document already validated.
+    // Every slot `ActionBinder` binds is named here, and so is the one it refuses: offering a slot the binder
+    // rejects fails the whole node at build time after the document already validated.
     auto const optButton = schema.component("actionButton");
     REQUIRE(optButton);
 
@@ -184,11 +180,9 @@ namespace ao::winui::test
 
   TEST_CASE("layoutSchema - localization is a shell property, not a second meaning for shared text")
   {
-    // `text` is the words a reader sees, and a document that sets it must read
-    // the same in every shell. Resolving it against this shell's resource
-    // dictionary made `text: AppTitleValue` show "Aobus" here and
-    // "AppTitleValue" in GTK - one property, two meanings. Naming a resource is
-    // this shell's own property instead.
+    // `text` is the words a reader sees, and a document that sets it must read the same in every shell.
+    // Resolving it against this shell's resource dictionary would show different words per shell;
+    // naming a resource is this shell's own property instead.
     auto const schema = layoutSchema();
 
     for (auto const* const type : {"label", "actionButton", "menuButton"})
@@ -299,7 +293,6 @@ namespace ao::winui::test
     // The tree presentation reports the cell it shares with its resize thumb,
     // not the tree inside it.
     CHECK(componentElementKind(paneWith("tree")) == ElementKind::Grid);
-    // The component default applies when the document authors nothing.
     CHECK(componentElementKind(LayoutNode{.type = "windows.navigationPane"}) == ElementKind::NavigationView);
 
     // The cover reports the Border that rounds and clips it, not the Image.

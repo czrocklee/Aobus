@@ -671,7 +671,6 @@ namespace ao::uimodel::test
 
     SECTION("summary fields when no output is selected")
     {
-      // No provider added, so no output device can be selected
       viewModel.refresh();
 
       auto const& view = log.last();

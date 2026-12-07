@@ -23,9 +23,6 @@
 
 namespace ao::query
 {
-  /**
-   * OpCode - Operations in the execution plan.
-   */
   enum class OpCode : std::uint8_t
   {
     Nop = 0,
@@ -76,8 +73,6 @@ namespace ao::query
   };
 
   /**
-   * Instruction - A single operation in the execution plan.
-   *
    * Field-bearing ops (LoadField, the comparisons, Like, Exists, InSet) carry their
    * left Field directly in `field`, so the evaluator never has to scan back for the
    * nearest LoadField to recover an operand's type. CompareText also carries the
@@ -115,8 +110,6 @@ namespace ao::query
   };
 
   /**
-   * ExecutionPlan - Compiled query ready for fast execution.
-   *
    * Exposed to consumers as an opaque handle via <ao/query/ExecutionPlan.h>;
    * the concrete layout below is an internal detail of the query engine.
    */
@@ -129,13 +122,11 @@ namespace ao::query
     std::vector<std::string> dictionarySymbols;
     std::vector<std::uint32_t> requiredTagSymbols;
 
-    // If true, the query matches all tracks (no conditions)
     bool matchesAll = false;
 
     // True when evaluation needs a DictionaryReadContext for symbol or id-to-text lookup.
     bool requiresDictionary = false;
 
-    // Access profile for the query
     AccessProfile accessProfile = AccessProfile::HotOnly;
   };
 } // namespace ao::query

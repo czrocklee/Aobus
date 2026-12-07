@@ -258,8 +258,6 @@ printf 'path=%s\\n' "$PATH"
                 for key, value in shared.items():
                     self.assertEqual(values[key], value)
                 self.assertIn(f"shim:{llvm}|{lock['homebrew']['llvmMajorVersion']}.1.8|{state}", results[route].stdout)
-        # The ready-only Bazel route keeps its two-entry tool PATH and never
-        # provisions; the build route keeps the full ordering and bootstraps.
         self.assertEqual(queried_by_route["bazel"], [lock["homebrew"]["llvmFormula"], "pkgconf"])
         self.assertEqual(
             sorted(queried_by_route["build"]),

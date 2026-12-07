@@ -180,7 +180,7 @@ namespace ao::uimodel
     {
       if (auto const defaultIt = _defaults.find(actionId); defaultIt != _defaults.end() && defaultIt->second == chords)
       {
-        continue; // identical to default; no override needed
+        continue;
       }
 
       overrides[actionId] = serialize(chords);

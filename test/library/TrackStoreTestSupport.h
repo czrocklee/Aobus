@@ -45,12 +45,9 @@ namespace ao::library::test
   };
 
   /**
-   * Canonical raw record bytes for direct LMDB seeding.
-   *
-   * TrackStore no longer accepts caller-supplied record bytes, so these exist
-   * only for tests that plant rows in "tracks_hot"/"tracks_cold" behind the
-   * store, which is how persisted-corruption cases reach MusicLibrary::open().
-   * Tests that just need a track to exist go through TrackBuilder instead.
+   * Canonical raw record bytes for direct LMDB seeding, for tests that plant rows in "tracks_hot"/"tracks_cold"
+   * behind the store so persisted-corruption cases reach MusicLibrary::open(). Tests that just need a track to exist
+   * go through TrackBuilder instead.
    */
   std::vector<std::byte> makeHotData(TrackHotHeader header = {}, std::string_view title = {});
   std::vector<std::byte> makeColdData(TrackColdHeader header = {}, std::string_view uri = "track.flac");

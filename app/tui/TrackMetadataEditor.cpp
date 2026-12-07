@@ -51,7 +51,6 @@ namespace ao::tui
       return i18n::requiredFormat(textCatalog, id, {{"count", count}});
     }
 
-    /// One inverted cell standing in for the caret of an empty input.
     ftxui::Element emptyInputCaret()
     {
       using namespace ftxui;

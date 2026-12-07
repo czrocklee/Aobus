@@ -450,7 +450,6 @@ namespace ao::audio::test
 
     bool isReferenceGoldenSampleWithinOneLsb(std::int16_t actual, std::int16_t expected) noexcept
     {
-      // Widen before subtraction: the full int16 difference range fits int32.
       auto const delta = static_cast<std::int32_t>(actual) - static_cast<std::int32_t>(expected);
       return delta >= -1 && delta <= 1;
     }
@@ -520,7 +519,6 @@ namespace ao::audio::test
       CHECK_FALSE(blockRes->endOfStream);
       CHECK(std::ranges::equal(copySigned16LeSamples(blockRes->bytes), expected));
 
-      // An explicit natural request and the factory publish the same identity.
       auto const nulloptPtr = ao::test::requireValue(AacDecoderSession::open(testFile, std::nullopt));
       CHECK(nulloptPtr->streamInfo() == info);
       auto const factoryPtr = ao::test::requireValue(openDecoderSession(testFile, std::nullopt));
@@ -1070,7 +1068,6 @@ namespace ao::audio::test
 
     SECTION("A forward scan continues from an undrained checkpoint")
     {
-      // Leave the producer just past the first two DRC-bearing access units.
       checkEditedDrcRange(decoder, native, 0, kNativeFramePastDrcOnset - native.addedDelayFrames);
       displaceWithEarlyRead();
       REQUIRE(decoder.needsSeekWorker(kLateOffset));
@@ -1291,7 +1288,6 @@ namespace ao::audio::test
     CHECK(info.sourceFormat.speakerMask == 0x3);
     CHECK(info.sourceChannelLayout.origin == ChannelLayoutOrigin::Identified);
 
-    // The cached single block is nonempty and already reports end of stream.
     auto const blockRes = decoder.readNextBlock();
     REQUIRE(blockRes);
     CHECK(blockRes->frames == kAacFramesPerPacket);

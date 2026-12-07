@@ -118,18 +118,11 @@ namespace ao::gtk::test
       std::filesystem::path const& fifoPath() const { return _fifoPath; }
 
       /**
-       * @brief The child's output, once @p expectedLines lines have arrived.
+       * The child's output, once @p expectedLines lines have arrived.
        *
-       * A line count rather than a read to end of stream, because this holds the
-       * FIFO open for writing to keep the path valid before the child starts:
-       * there is always a writer, so the reader is never handed the end and has
-       * to be told how much to wait for.
-       *
-       * Waiting matters. The probe is a shell `printf` with one conversion per
-       * line, which reaches the FIFO as one write per line, so a single read
-       * returns whichever lines had landed by then — usually all of them, and
-       * under load the first one alone. That made a correct child look like a
-       * child that dropped its environment.
+       * A line count rather than a read to end of stream: this holds the FIFO open for writing to keep the path valid
+       * before the child starts, so the reader never sees the end. The probe is a shell `printf` with one conversion
+       * per line, which reaches the FIFO as one write per line, so a single read returns only the lines that landed.
        */
       std::string read(std::size_t const expectedLines)
       {

@@ -125,7 +125,7 @@ namespace ao::media::file::test
    */
   std::vector<std::byte> requireSoleEmbeddedPicture(std::filesystem::path const& path);
 
-  /** Test facade preserving the old parser-test shape while exercising only the public API. */
+  /** Test facade exercising only the public API. */
   class TestFile final
   {
   public:

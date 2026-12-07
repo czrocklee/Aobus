@@ -1,16 +1,12 @@
 """Focused CommonMark and GFM regressions for the documentation link checker.
 
-These regressions cover the doc_check parser findings from the second review of
-the markdown link rewrite: stray opening brackets, GFM table row barriers,
-anchors after fenced and setext headings, multiline images, and malformed
-trailing constructs.
+Covers stray opening brackets, GFM table row barriers, anchors after fenced and setext headings, multiline images,
+and malformed trailing constructs.
 
-The contract is standard CommonMark plus the GFM table extension. Where exact
-line numbers matter, the test-only `parse_links` fact-snapshot projection
-reports the opening line of each link; public `check_tree` fixtures cover
-target validity, navigation reachability, and anchor existence. Expectations
-marked as controls exercise behavior the shared block and inline
-interpretation already handles for links, definitions, and anchors.
+The contract is standard CommonMark plus the GFM table extension. Where exact line numbers matter, the test-only
+`parse_links` fact-snapshot projection reports the opening line of each link; public `check_tree` fixtures cover
+target validity, navigation reachability, and anchor existence. Expectations marked as controls exercise behavior
+the shared block and inline interpretation already handles for links, definitions, and anchors.
 """
 
 import tempfile
@@ -58,9 +54,6 @@ class DocCheckMarkdownRegressionTest(unittest.TestCase):
                 self.assertEqual(self._parse(source), (expected, []))
 
     def test_setext_and_post_fence_headings_supply_anchors(self):
-        # A heading after a list-prefixed fence, and a setext heading, are
-        # real anchors; the '# Fake' heading inside the fenced code is not.
-        # The fake anchor is the only broken one in the tree.
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             self._write(
@@ -87,9 +80,6 @@ class DocCheckMarkdownRegressionTest(unittest.TestCase):
         self.assertIn("'#fake'", issues[0].message)
 
     def test_multiline_image_keeps_the_surrounding_real_link_visible(self):
-        # Control: a wrapped image is checked for its own target but must not
-        # hide the real link that follows it; only that real link provides
-        # navigation to the guide document.
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             self._write(
@@ -105,11 +95,6 @@ class DocCheckMarkdownRegressionTest(unittest.TestCase):
         self.assertIn("missing.png", issues[0].message)
 
     def test_malformed_later_constructs_do_not_corrupt_earlier_facts(self):
-        # Control: an unclosed bracket, a definition-shaped line without a
-        # closing bracket, a stray closer, and an unclosed fence at the end of
-        # the document are literal text or trailing code; the earlier inline
-        # link, the earlier definition, and the shortcut that uses it must
-        # all survive, keeping both destinations reachable and the tree clean.
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             self._write(

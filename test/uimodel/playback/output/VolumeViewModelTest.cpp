@@ -76,11 +76,11 @@ namespace ao::uimodel::test
       viewModel.handleVolumeChanged(0.5F);
       viewModel.handleMutedChanged(true);
 
-      viewModel.handleScroll(-1.0); // scroll up
+      viewModel.handleScroll(-1.0);
       CHECK(playbackTransport.state().volume.level == Catch::Approx{0.52F}.margin(0.001F));
-      CHECK(playbackTransport.state().volume.muted == false); // Clears mute
+      CHECK(playbackTransport.state().volume.muted == false);
 
-      viewModel.handleScroll(1.0); // scroll down
+      viewModel.handleScroll(1.0);
       CHECK(playbackTransport.state().volume.level == Catch::Approx{0.50F}.margin(0.001F));
     }
 

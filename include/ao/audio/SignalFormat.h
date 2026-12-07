@@ -30,7 +30,6 @@ namespace ao::audio
     return mask != 0U && (mask & ~kWaveSpeakerMask) == 0U && std::cmp_equal(std::popcount(mask), channels);
   }
 
-  /** @brief Logical audio signal properties, independent of PCM storage. */
   struct SignalFormat final
   {
     std::uint32_t sampleRate = 0;

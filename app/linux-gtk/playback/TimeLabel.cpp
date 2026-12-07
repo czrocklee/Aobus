@@ -26,9 +26,8 @@ namespace ao::gtk
     _label.set_valign(Gtk::Align::CENTER);
     _label.add_css_class("ao-time-label");
 
-    // Use Pango to measure the exact pixel width of the template string.
-    // This ensures a tight fit without layout jitter when time changes.
-    // The "tnum" feature in app.css guarantees all digits have the same width.
+    // Measure the template with Pango for a tight, jitter-free width; the "tnum" feature in app.css gives
+    // all digits the same width.
     auto const templateText = ao::uimodel::describeTimeTemplate(_mode);
 
     auto const pangoLayoutPtr = _label.create_pango_layout(templateText);
@@ -36,7 +35,6 @@ namespace ao::gtk
     std::int32_t textHeight = 0;
     pangoLayoutPtr->get_pixel_size(textWidth, textHeight);
 
-    // Lock the width to the measured size, with a small tolerance.
     _label.set_size_request(textWidth + 2, -1);
 
     _mapConnection = _label.signal_map().connect(

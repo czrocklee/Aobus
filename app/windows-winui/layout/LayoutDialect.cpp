@@ -18,12 +18,8 @@ namespace ao::winui
   namespace
   {
     /**
-     * @brief The field the GTK shell styles through.
-     *
-     * GTK styles its widgets through CSS classes. This shell resolves appearance
-     * through XAML resources, so an authored `cssClasses` field is a document
-     * defect rather than an ignorable field. Named here rather than in the
-     * schema because rejecting it is all this shell has to say about it.
+     * GTK styles widgets through CSS classes; this shell resolves appearance through XAML
+     * resources, so an authored `cssClasses` field is a document defect, not an ignorable field.
      */
     constexpr auto kGtkCssClassesLayoutProp = std::string_view{"cssClasses"};
 

@@ -392,7 +392,6 @@ def _driver_family(arguments: Sequence[str]) -> str | None:
 
 
 def _release_ipo_flag(family: str) -> str:
-    """Release IPO switch of the selected compiler family."""
     return "-flto=auto" if family == "gcc" else "-flto=thin"
 
 
@@ -984,7 +983,6 @@ def link_archive_contract_errors(
 
 
 def _primary_compiler(actions: Sequence[CompileAction]) -> str:
-    """Infer the target-configuration compiler family from the actual drivers."""
     families = {_driver_family(action.argv) for action in actions}
     family = families.pop() if len(families) == 1 else None
     if family is None:

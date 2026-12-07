@@ -76,7 +76,6 @@ namespace ao::library
     }
   } // namespace
 
-  // TrackStore implementation
   TrackStore::TrackStore(lmdb::IntegerKeyDatabase hotDb,
                          lmdb::IntegerKeyDatabase coldDb,
                          detail::LibraryIdentity const& identity)
@@ -116,7 +115,6 @@ namespace ao::library
     return _hotDb.reader(transaction.native(*_identity)).maxKey();
   }
 
-  // TrackStore::Reader implementation
   TrackStore::Reader::Reader(lmdb::IntegerKeyDatabase::Reader hotReader, lmdb::IntegerKeyDatabase::Reader coldReader)
     : _hotReader{std::move(hotReader)}, _coldReader{std::move(coldReader)}
   {
@@ -219,7 +217,6 @@ namespace ao::library
     AO_FATAL("Unknown Track load mode");
   }
 
-  // TrackStore::Reader::Iterator implementation
   TrackStore::Reader::Iterator::Iterator(lmdb::IntegerKeyDatabase::Reader::Iterator&& hotIter,
                                          lmdb::IntegerKeyDatabase::Reader::Iterator&& coldIter,
                                          Reader::LoadMode mode)
@@ -344,7 +341,6 @@ namespace ao::library
     return {trackId, view};
   }
 
-  // TrackStore::Writer implementation
   TrackStore::Writer::Writer(lmdb::IntegerKeyDatabase::Writer hotWriter, lmdb::IntegerKeyDatabase::Writer coldWriter)
     : _hotWriter{std::move(hotWriter)}, _coldWriter{std::move(coldWriter)}
   {

@@ -53,10 +53,8 @@ namespace ao::gtk::test
 {
   namespace
   {
-    // One-consumer editable cell factory for the long-press section: each cell
-    // is a Gtk::Stack whose "display" page is a label bound to the item's
-    // track id and whose "edit" page is an entry, mirroring the inline-edit
-    // stack the production long-press handler switches.
+    // Each cell is a Gtk::Stack with a "display" label page and an "edit" entry page, mirroring the
+    // production inline-edit stack.
     Glib::RefPtr<Gtk::SignalListItemFactory> createEditableCellFactory()
     {
       auto const factoryPtr = Gtk::SignalListItemFactory::create();
@@ -154,7 +152,6 @@ namespace ao::gtk::test
       {
         CHECK(controller.selectedTrackCount() == 0);
 
-        // Select first track
         selectionModelPtr->select_item(0, true);
         drainGtkEvents();
 

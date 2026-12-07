@@ -106,11 +106,9 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    // Robustly match std::optional by looking for the template specialization
     auto isOptionalType = hasType(qualType(hasUnqualifiedDesugaredType(
       recordType(hasDeclaration(classTemplateSpecializationDecl(hasName("::std::optional")))))));
 
-    // Rule 1: Match all variables and fields of type std::optional
     finder->addMatcher(
       declaratorDecl(isOptionalType, unless(hasAncestor(functionDecl(clang::ast_matchers::isTemplateInstantiation()))))
         .bind("optional_decl"),
@@ -142,7 +140,6 @@ namespace clang::tidy::readability
   {
     auto const& sm = *result.SourceManager;
 
-    // Check Rule 1: Naming
     if (auto const* decl = result.Nodes.getNodeAs<DeclaratorDecl>("optional_decl"); decl != nullptr)
     {
       if (sm.isInSystemHeader(decl->getLocation()) || decl->getLocation().isMacroID())
@@ -163,7 +160,6 @@ namespace clang::tidy::readability
       }
     }
 
-    // Check Rule 2: .has_value() usage on named optionals
     if (auto const* call = result.Nodes.getNodeAs<CXXMemberCallExpr>("has_value_call"); call != nullptr)
     {
       if (!isContextualBoolUse(call, *result.Context))
@@ -181,7 +177,6 @@ namespace clang::tidy::readability
            "prefer concise boolean conversion for named optional variables and fields");
     }
 
-    // Check Rule 3: static_cast<bool>(optional)
     if (auto const* cast = result.Nodes.getNodeAs<CXXStaticCastExpr>("optional_bool_static_cast"); cast != nullptr)
     {
       if (auto const beginLoc = cast->getBeginLoc();

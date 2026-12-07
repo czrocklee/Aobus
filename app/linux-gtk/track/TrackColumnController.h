@@ -49,7 +49,6 @@ namespace ao::gtk
     TrackColumnController(TrackColumnController&&) = delete;
     TrackColumnController& operator=(TrackColumnController&&) = delete;
 
-    // Column setup — calls factoryProvider for each presentable field
     void configureColumns(FactoryProvider const& factoryProvider);
     void prependUtilityColumn(Glib::RefPtr<Gtk::ColumnViewColumn> const& columnPtr);
     void configureSorting(std::optional<rt::TrackColumnSort> optColumnSort,
@@ -57,7 +56,6 @@ namespace ao::gtk
     void disconnectSorting();
     bool hasPendingSort() const noexcept { return _queuedSortConnection.connected(); }
 
-    // Layout management
     void applyColumnLayout(std::span<rt::TrackField const> visibleFields);
     bool hasCurrentLayout() const noexcept;
     void queueSharedColumnLayoutUpdate();

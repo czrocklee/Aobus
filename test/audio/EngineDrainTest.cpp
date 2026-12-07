@@ -424,7 +424,6 @@ namespace ao::audio::test
     // against this baseline.
     auto const closesAfterPlay = backendRaw->closeCount();
 
-    // Consume the track and let the drain fallback engage (no successor armed).
     auto out = std::array<std::byte, 4>{};
     REQUIRE(target->renderPcm(out).bytesWritten == out.size());
     CHECK(target->renderPcm(out).drained);

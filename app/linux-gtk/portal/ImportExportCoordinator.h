@@ -72,7 +72,6 @@ namespace ao::gtk::portal
                             ImportExportCallbacks callbacks,
                             ThemeCoordinator& themeCoordinator);
 
-    // Not copyable or movable due to GTK and runtime references/subscriptions
     ImportExportCoordinator(ImportExportCoordinator const&) = delete;
     ImportExportCoordinator& operator=(ImportExportCoordinator const&) = delete;
     ImportExportCoordinator(ImportExportCoordinator&&) = delete;

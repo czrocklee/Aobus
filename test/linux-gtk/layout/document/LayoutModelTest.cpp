@@ -15,10 +15,6 @@
 #include <string>
 #include <vector>
 
-// ---------------------------------------------------------------------------
-// YAML serialization — GTK-dependent tests that use makeDefaultLayout
-// ---------------------------------------------------------------------------
-
 namespace ao::gtk::layout::test
 {
   using namespace uimodel;
@@ -172,9 +168,6 @@ namespace ao::gtk::layout::test
     CHECK(search.layoutOr<bool>("hexpand", false) == true);
   }
 
-  // ---------------------------------------------------------------------------
-  // Built-in Presets
-  // ---------------------------------------------------------------------------
   TEST_CASE("LayoutModel - default built-in layout does not add a modern root class")
   {
     auto const doc = makeDefaultLayout();

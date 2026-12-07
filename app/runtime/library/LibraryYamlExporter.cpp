@@ -357,14 +357,10 @@ namespace ao::rt
     });
 
     /**
-     * @brief Emits `mtime`, the manifest's Unix/POSIX modification instant.
-     *
-     * The key is never omitted. A present instant is the map the library
-     * stores — signed seconds and the fraction within one second — and an
-     * unknown one is an explicit null: an omitted key tells an import to
-     * preserve its own facts, and the unknown state would then be rebuilt from
-     * the target filesystem instead of surviving the round trip. No timezone
-     * and no raw clock value travels with the document.
+     * The key is never omitted. A present instant is the map the library stores (signed seconds and the fraction
+     * within one second) and an unknown one is an explicit null: an omitted key tells an import to preserve its
+     * own facts, and the unknown state would then be rebuilt from the target filesystem instead of surviving the
+     * round trip. No timezone and no raw clock value travels with the document.
      */
     void emitTrackMtime(ryml::NodeRef& node, std::optional<FileTimestamp> const& optMtime)
     {
@@ -449,12 +445,9 @@ namespace ao::rt
     };
 
     /**
-     * @brief The descriptors the exported tracks reach, and nothing else.
-     *
-     * Descriptors are append-only, so a scanned library accumulates rows no track
-     * references any more. A document is a record of a library's live state, not
-     * of everything it has ever seen, and a restore that recreated the dead rows
-     * would be reconstructing history rather than content.
+     * Descriptors are append-only, so a scanned library accumulates rows no track references any more. A document
+     * is a record of a library's live state, not of everything it has ever seen, and a restore that recreated the
+     * dead rows would be reconstructing history rather than content.
      */
     ReachableResources collectReachableResources(library::TrackStore::Reader const& trackReader,
                                                  library::ResourceStore::Reader const& resourceReader,

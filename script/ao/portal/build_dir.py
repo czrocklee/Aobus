@@ -27,7 +27,6 @@ _CHECKOUT_KEY_LENGTH = 12
 
 
 def _windows_canonical_path(path: str) -> str | None:
-    """Return the final DOS/UNC spelling of a Windows filesystem path."""
     if os.name != "nt":
         return None
 
@@ -66,7 +65,6 @@ def state_root(*, environ: Mapping[str, str] | None = None, system: str | None =
 
 
 def windows_state_root(*, environ: Mapping[str, str] | None = None) -> Path:
-    """Return the native Windows state root shared by Aobus checkouts."""
     return state_root(environ=environ, system="Windows")
 
 
@@ -144,7 +142,6 @@ def windows_checkout_key(
     create_id: bool | None = None,
     os_name: str = "nt",
 ) -> str:
-    """Return a stable key for a native Windows checkout and its resolved share."""
     environment = os.environ if environ is None else environ
     create = os.name == "nt" if create_id is None else create_id
     path_module = ntpath if os_name == "nt" else os.path
@@ -163,7 +160,6 @@ def windows_build_root(
     project_root: Path = PROJECT_ROOT,
     create_id: bool | None = None,
 ) -> Path:
-    """Return the checkout-isolated Windows build root on local storage."""
     environment = os.environ if environ is None else environ
     base = (
         Path(environment["AOBUS_BUILD_ROOT"])
@@ -189,7 +185,6 @@ WINDOWS_PROFILE = PlatformProfile("windows")
 
 
 def platform_profile(os_name: str | None = None) -> PlatformProfile:
-    """Return the native development profile for an ``os.name`` value."""
     if (os.name if os_name is None else os_name) == "nt":
         return WINDOWS_PROFILE
     # os.name is "posix" for both Linux and macOS, so the two are separated by

@@ -50,7 +50,6 @@ namespace ao::gtk
     _button.set_has_frame(false);
     _button.add_css_class("ao-volume-button-modern");
 
-    // Gesture for clicks
     auto const clickGesturePtr = Gtk::GestureClick::create();
     clickGesturePtr->set_button(0); // Listen to all buttons
     clickGesturePtr->signal_pressed().connect(
@@ -68,7 +67,6 @@ namespace ao::gtk
       false);
     _button.add_controller(clickGesturePtr);
 
-    // Scroll controller
     auto const scrollControllerPtr = Gtk::EventControllerScroll::create();
     scrollControllerPtr->set_flags(Gtk::EventControllerScroll::Flags::VERTICAL);
     scrollControllerPtr->signal_scroll().connect(
@@ -76,7 +74,6 @@ namespace ao::gtk
       {
         _volumeViewModel.handleScroll(dy);
 
-        // Show bubble
         if (!_popover.get_visible())
         {
           _scrollBubble.popup();
@@ -101,7 +98,6 @@ namespace ao::gtk
       false);
     _button.add_controller(scrollControllerPtr);
 
-    // Setup Precision Popover
     _popover.set_parent(_button);
     _popover.set_position(Gtk::PositionType::TOP);
     _popover.set_autohide(true);
@@ -153,7 +149,6 @@ namespace ao::gtk
 
     _popover.set_child(*vbox);
 
-    // Setup Scroll Bubble
     _scrollBubble.set_parent(_button);
     _scrollBubble.set_position(Gtk::PositionType::TOP);
     _scrollBubble.set_autohide(false);

@@ -244,7 +244,6 @@ namespace ao::tui::bench
 
     for (std::int32_t frame = 0; frame < kFrames; ++frame)
     {
-      // A page-down keypress between frames moves the focus one viewport on.
       controller.moveTrackSelection(kViewportRows);
       auto const start = std::chrono::steady_clock::now();
       auto const elementPtr = trackTableView(ao::test::englishMessageCatalog(),

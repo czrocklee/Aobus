@@ -373,8 +373,6 @@ namespace ao::cli
       auto const rows = resolveRows(snapshot, ids);
       auto const order = snapshot.listOrderTrackIds(listId);
 
-      // YAML and JSON share one detail document shape: a `list` payload key,
-      // mirroring the `lists` key of the collection document.
       if (cli.options().format != OutputFormat::Plain)
       {
         auto const dto = toListDetailDto(*optNode, order, rows);

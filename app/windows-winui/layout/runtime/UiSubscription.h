@@ -37,7 +37,6 @@ namespace ao::winui::layout
     }
   }
 
-  /** Connect @p signal to one component-scoped XAML update. */
   template<typename... Args, typename Handler>
   async::Subscription subscribeUiUpdate(async::Signal<Args...>& signal,
                                         std::string_view const component,

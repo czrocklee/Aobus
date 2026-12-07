@@ -54,7 +54,6 @@ namespace ao::gtk::test
     windowState.height = 800;
     configStore.loadWindow(windowState);
 
-    // Default loaded when not found should not modify the values
     CHECK(windowState.width == 1200);
     CHECK(windowState.height == 800);
   }

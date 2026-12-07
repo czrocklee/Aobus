@@ -18,10 +18,9 @@
 
 namespace ao::library::test
 {
-  // TrackStore only accepts prepared records, which serialize into storage-owned
-  // bytes, so a non-canonical Track can no longer be offered to the writer. What
-  // still has to hold is that such a record never survives being read back: the
-  // canonical validators run again over persisted bytes at MusicLibrary::open().
+  // TrackStore accepts only prepared records, which serialize into storage-owned bytes, so a non-canonical Track
+  // cannot be offered to the writer. Such a record must still never survive being read back: the canonical
+  // validators run again over persisted bytes at MusicLibrary::open().
   TEST_CASE("MusicLibrary - open rejects a non-canonical persisted hot Track record")
   {
     auto const temp = ao::test::TempDir{};

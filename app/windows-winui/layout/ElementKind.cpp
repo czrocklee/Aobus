@@ -43,8 +43,6 @@ namespace ao::winui
       {.kind = ElementKind::MenuBar, .name = "MenuBar", .optBase = ElementKind::Control},
     });
 
-    // The table is indexed by the enumerator, so the row order must track the
-    // declaration order rather than merely contain every kind.
     consteval bool isElementKindTableIndexed()
     {
       for (std::size_t index = 0; index < kElementKinds.size(); ++index)

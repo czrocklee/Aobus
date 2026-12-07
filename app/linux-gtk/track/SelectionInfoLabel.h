@@ -24,9 +24,6 @@ namespace ao::rt
 
 namespace ao::gtk
 {
-  /**
-   * SelectionInfoLabel displays "N items selected" with optional total duration.
-   */
   class SelectionInfoLabel final
   {
   public:
@@ -36,7 +33,6 @@ namespace ao::gtk
                        i18n::MessageCatalog textCatalog);
     ~SelectionInfoLabel();
 
-    // Not copyable or movable
     SelectionInfoLabel(SelectionInfoLabel const&) = delete;
     SelectionInfoLabel& operator=(SelectionInfoLabel const&) = delete;
     SelectionInfoLabel(SelectionInfoLabel&&) = delete;

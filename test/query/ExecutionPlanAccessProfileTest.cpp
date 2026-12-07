@@ -45,7 +45,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports HotAndCold access for mixed predicates")
   {
-    // Mix of hot and cold -> HotAndCold
     auto expr = parseOk("$artist = Bach && %customkey = value");
     auto plan = compileOk(expr);
 
@@ -79,7 +78,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports HotOnly access for tag fields")
   {
-    // Tag variable -> HotOnly
     auto expr = parseOk("#rock");
     auto plan = compileOk(expr);
 
@@ -88,7 +86,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for cold metadata fields")
   {
-    // TrackNumber field is in cold storage -> ColdOnly
     auto expr = parseOk("$trackNumber > 5");
     auto plan = compileOk(expr);
 
@@ -133,7 +130,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports HotAndCold access for hot and cold fields")
   {
-    // Mix of hot ($year) and cold ($trackNumber) -> HotAndCold
     auto expr = parseOk("$year > 2020 && $trackNumber > 5");
     auto plan = compileOk(expr);
 
@@ -142,7 +138,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for custom fields")
   {
-    // Custom variable -> ColdOnly
     auto expr = parseOk("%customkey = value");
     auto plan = compileOk(expr);
 

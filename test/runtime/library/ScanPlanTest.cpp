@@ -228,7 +228,6 @@ namespace ao::rt::test
 
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
 
-    // Setup manifest for existing files
     {
       auto transaction = library::test::writeTransaction(ml);
       REQUIRE(transaction.apply(
@@ -236,7 +235,6 @@ namespace ao::rt::test
         {
           auto trackWriter = write.tracks();
 
-          // Unchanged
           char const* const unchangedUri = "unchanged.mp3";
           auto builder1 = library::FileManifestBuilder::makeEmpty();
           builder1.fileSize(std::filesystem::file_size(musicRoot / unchangedUri))
@@ -245,7 +243,6 @@ namespace ao::rt::test
           track1.property().uri(unchangedUri);
           REQUIRE(trackWriter.create(track1, builder1));
 
-          // Changed (different size)
           char const* const changedUri = "changed.m4a";
           auto builder2 = library::FileManifestBuilder::makeEmpty();
           // The stored row keeps no modification time, which stays distinct
@@ -255,7 +252,6 @@ namespace ao::rt::test
           track2.property().uri(changedUri);
           REQUIRE(trackWriter.create(track2, builder2));
 
-          // Missing (in manifest but not on disk)
           char const* const missingUri = "missing.flac";
           auto builder3 = library::FileManifestBuilder::makeEmpty();
           auto track3 = library::TrackBuilder::makeEmpty();
@@ -280,7 +276,6 @@ namespace ao::rt::test
     // The non-audio file is filtered at the walk: it never enters the plan.
     CHECK(plan.size() == 4);
 
-    // Verify specific items
     bool foundMissing = false;
 
     for (auto const& item : plan.items())
@@ -364,11 +359,6 @@ namespace ao::rt::test
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
     auto scanner = LibraryScan{ml};
     auto const plan = scanner.buildPlan().value();
-
-    // We expect:
-    // 1. ok_dir/song1.flac (New)
-    // 2. another.mp3 (New)
-    // 3. restricted_dir (Error)
 
     bool foundOk = false;
     bool foundAnother = false;
@@ -730,7 +720,6 @@ namespace ao::rt::test
 
     REQUIRE(plan.size() == 1);
 
-    // Verify that the computed URI is standard, generic, and uses forward slashes
     for (auto const& item : plan.items())
     {
       CHECK(item.uri == "nested/dir/song.flac");

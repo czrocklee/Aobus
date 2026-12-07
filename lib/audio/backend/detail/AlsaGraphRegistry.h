@@ -17,7 +17,6 @@
 
 namespace ao::audio::backend::detail
 {
-  /** @brief Operational mode for ALSA volume control. */
   enum class AlsaVolumeControlMode : std::uint8_t
   {
     Unavailable,
@@ -25,7 +24,6 @@ namespace ao::audio::backend::detail
     SoftwareGain,
   };
 
-  /** @brief Current runtime state for an ALSA route. */
   struct AlsaRouteState final
   {
     std::string routeAnchor;
@@ -43,7 +41,6 @@ namespace ao::audio::backend::detail
 
   struct AlsaGraphPublicationState;
 
-  /** @brief Lifetime-safe backend handle for ALSA graph publication. */
   class AlsaGraphPublisher final
   {
   public:
@@ -61,8 +58,6 @@ namespace ao::audio::backend::detail
   };
 
   /**
-   * @brief Registry for ALSA graph snapshots.
-   *
    * Providers own and retire this registry. Backends retain only a publisher
    * over the independently shared publication state, which becomes inert when
    * the registry shuts down.

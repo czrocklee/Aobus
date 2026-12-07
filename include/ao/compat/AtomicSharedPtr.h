@@ -16,21 +16,15 @@ namespace ao::compat::detail
    *
    * libc++ does not implement the shared_ptr partial specialization of
    * std::atomic, so naming it there selects the primary template and fails the
-   * "T must be trivially copyable" mandate. This supplies the subset the
-   * project uses: load, store, exchange and compare-exchange. Only the TUI's
-   * Windows signal watcher compares-and-exchanges today, and that translation
-   * unit never selects this class -- which is why the operation is implemented
-   * and tested here rather than left out until something misses it.
+   * "T must be trivially copyable" mandate. This supplies load, store, exchange
+   * and compare-exchange.
    *
-   * Serialised by a mutex rather than being genuinely lock-free. That matches
-   * how libstdc++ and libc++ implement shared_ptr atomics internally (both use
-   * a lock table), so is_lock_free() reports false and callers that would
-   * deadlock taking a lock must not use this in a signal handler -- the fatal
-   * path's async-signal-safe writer in lib/utility/Fatal.cpp is separate.
+   * Serialised by a mutex rather than being genuinely lock-free, matching how
+   * libstdc++ and libc++ implement shared_ptr atomics internally (a lock table),
+   * so is_lock_free() reports false and this must not be used in a signal handler.
    *
    * Defined on every platform rather than only where it is selected, so the
-   * implementation is compiled and unit tested everywhere instead of only on
-   * the one platform that has no alternative.
+   * implementation is compiled and unit tested everywhere.
    *
    * Retirement condition: doc/development/macos-portability.md.
    */
@@ -86,12 +80,6 @@ namespace ao::compat::detail
       return std::exchange(_value, std::move(desired));
     }
 
-    /**
-     * @brief Replaces the held pointer when it is equivalent to @p expected.
-     *
-     * Returns false and reports the current value through @p expected
-     * otherwise, matching std::atomic<std::shared_ptr<T>>.
-     */
     bool compare_exchange_strong( // NOLINT(readability-identifier-naming) -- standard compatibility API
       std::shared_ptr<T>& expected,
       std::shared_ptr<T> desired,

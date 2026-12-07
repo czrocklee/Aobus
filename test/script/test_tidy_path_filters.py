@@ -211,7 +211,6 @@ class SelectedFileContextTest(unittest.TestCase):
             ),
         ):
             with self.subTest(root=root):
-                # Mixed separators, case-varied virtual directory and basename.
                 path = alias.replace("/", "\\") + "/BAZEL-OUT/native/BIN/LIB/_VIRTUAL_INCLUDES/SAMPLE/josé/vALUE.DEF"
                 text = f"Error while processing {path}.\n{path}:2:3: error: bad [clang-diagnostic-error]\n"
                 self.assertEqual(

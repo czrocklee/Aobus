@@ -179,7 +179,6 @@ namespace ao::lmdb::test
     REQUIRE(writer.create(1, createStringData("hello")));
     REQUIRE(wtxn.commit());
 
-    // Verify via reader
     auto const rtxn = beginReadTransaction(env);
     auto const reader = db.reader(rtxn);
     auto const optData = reader.get(1);
@@ -212,7 +211,6 @@ namespace ao::lmdb::test
 
     REQUIRE(wtxn.commit());
 
-    // Verify via reader
     auto const rtxn = beginReadTransaction(env);
     auto const reader = db.reader(rtxn);
     auto const optData = reader.get(1);
@@ -240,7 +238,6 @@ namespace ao::lmdb::test
 
     REQUIRE(wtxn.commit());
 
-    // Verify via reader
     auto const rtxn = beginReadTransaction(env);
     auto const reader = db.reader(rtxn);
     auto const optData1 = reader.get(1);
@@ -292,7 +289,6 @@ namespace ao::lmdb::test
 
     REQUIRE(wtxn.commit());
 
-    // Verify via reader
     auto const rtxn = beginReadTransaction(env);
     auto const reader = db.reader(rtxn);
     auto const optData1 = reader.get(1);
@@ -463,17 +459,14 @@ namespace ao::lmdb::test
     auto db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
-    // Create initial record
     REQUIRE(writer.create(1, createStringData("original")));
     REQUIRE(wtxn.commit());
 
-    // Update the record
     auto wtxn2 = beginWriteTransaction(env);
     auto writer2 = db.writer(wtxn2);
     REQUIRE(writer2.update(1, createStringData("updated")));
     REQUIRE(wtxn2.commit());
 
-    // Verify via reader
     auto const rtxn = beginReadTransaction(env);
     auto const reader = db.reader(rtxn);
     auto const optData = reader.get(1);
@@ -559,7 +552,6 @@ namespace ao::lmdb::test
     REQUIRE(writer.create(1, createStringData("test")));
     REQUIRE(wtxn.commit());
 
-    // Verify exists
     {
       auto const rtxn = beginReadTransaction(env);
       auto const reader = db.reader(rtxn);
@@ -567,7 +559,6 @@ namespace ao::lmdb::test
       REQUIRE(optData1);
     }
 
-    // Delete
     {
       auto deleteTransaction = beginWriteTransaction(env);
       auto deleteWriter = db.writer(deleteTransaction);
@@ -575,7 +566,6 @@ namespace ao::lmdb::test
       REQUIRE(deleteTransaction.commit());
     }
 
-    // Verify deleted
     {
       auto const rtxn = beginReadTransaction(env);
       auto const reader = db.reader(rtxn);
@@ -756,8 +746,6 @@ namespace ao::lmdb::test
         }
         catch (detail::TransactionFailure const& failure)
         {
-          // A value larger than the whole map exhausts it, which is capacity
-          // rather than plain IO.
           CHECK(failure.error().code == Error::Code::StorageFull);
         }
 
@@ -773,8 +761,6 @@ namespace ao::lmdb::test
         }
         catch (detail::TransactionFailure const& failure)
         {
-          // A value larger than the whole map exhausts it, which is capacity
-          // rather than plain IO.
           CHECK(failure.error().code == Error::Code::StorageFull);
         }
       }
@@ -791,8 +777,6 @@ namespace ao::lmdb::test
         }
         catch (detail::TransactionFailure const& failure)
         {
-          // A value larger than the whole map exhausts it, which is capacity
-          // rather than plain IO.
           CHECK(failure.error().code == Error::Code::StorageFull);
         }
 

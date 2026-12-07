@@ -1223,7 +1223,6 @@ namespace
                : nullptr;
     }
 
-    // Select a realized shipping sidebar row, driving its SelectionChanged handler.
     void selectSidebarList(winrt::hstring const& name, Step next)
     {
       auto const pane = findVisualById<Controls::NavigationView>(_root, L"modern-navigation");

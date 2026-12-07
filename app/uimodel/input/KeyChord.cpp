@@ -111,7 +111,6 @@ namespace ao::uimodel
     {
       auto const trimmed = utility::trim(token);
 
-      // Single ASCII letters are normalized to uppercase for a stable, readable form.
       if (trimmed.size() == 1 && utility::isAsciiAlpha(trimmed.front()))
       {
         return std::string{utility::toAsciiUpper(trimmed.front())};
@@ -160,7 +159,6 @@ namespace ao::uimodel
       return std::nullopt;
     }
 
-    // Split on '+'. All segments but the last must be modifiers; the last is the key token.
     auto segments = std::vector<std::string_view>{};
     std::size_t start = std::size_t{0};
 

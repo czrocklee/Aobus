@@ -155,9 +155,6 @@ namespace ao::tui::test
       }
     };
 
-    /**
-     * @brief Moves row selection onto @p label's row.
-     */
     void focusRowInput(TrackEditController& controller, std::string_view const label)
     {
       auto const spec = uimodel::buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
@@ -549,7 +546,6 @@ namespace ao::tui::test
     CHECK(fixture.lastMessage() == "Updated 2 tracks");
     CHECK(fixture.trackSpec(firstId).album == "Blue");
     CHECK(fixture.trackSpec(secondId).album == "Blue");
-    // Only the included field is written; the rest keep each target's own value.
     CHECK(fixture.trackSpec(firstId).title == "First");
     CHECK(fixture.trackSpec(secondId).title == "Second");
   }
@@ -1050,7 +1046,6 @@ namespace ao::tui::test
     fixture.commitUnrelatedChange();
     REQUIRE(controller.activeEditor()->status() == TrackEditorStatus::Stale);
 
-    // Reload is destructive while dirty, so it asks before discarding.
     controller.tryHandleEvent(reloadEvent());
     REQUIRE(controller.activeEditor()->isConfirmingReload());
     controller.tryHandleEvent(ftxui::Event::Return);
@@ -1060,7 +1055,6 @@ namespace ao::tui::test
     CHECK_FALSE(controller.activeEditor()->isDirty());
     CHECK(controller.activeEditor()->targetCount() == 1);
 
-    // The rebound session can write, which is the point of reloading.
     replaceField(controller, "Album", "Green");
     REQUIRE(controller.activeEditor()->canApply());
     controller.tryHandleEvent(applyEvent());
@@ -1082,7 +1076,6 @@ namespace ao::tui::test
     controller.tryHandleEvent(applyEvent());
     REQUIRE(controller.hasPendingSubmission());
 
-    // Graceful exit takes the editor away without waiting for the write.
     controller.retire();
     CHECK_FALSE(controller.isActive());
     CHECK(controller.hasPendingSubmission());
@@ -1091,7 +1084,6 @@ namespace ao::tui::test
 
     CHECK(fixture.settledCount == 1);
     CHECK(fixture.trackSpec(trackId).album == "Blue");
-    // Retirement suppresses late presentation, exactly as it does for scans.
     CHECK_FALSE(fixture.hasNotifications());
   }
 
@@ -1104,16 +1096,13 @@ namespace ao::tui::test
 
     REQUIRE(controller.tryOpen({firstId, secondId}));
 
-    // Edit metadata: replace Album with "Blue"
     replaceField(controller, "Album", "Blue");
 
-    // Switch to Tags tab
     controller.tryHandleEvent(ftxui::Event::Tab);
     REQUIRE(controller.activeEditor()->tab() == TrackEditorTab::Tags);
 
     // The tag query is always live, so a new tag is named by typing it
     typeText(controller, "jazz");
-    // Enter to add tag to all
     controller.tryHandleEvent(ftxui::Event::Return);
 
     REQUIRE(controller.activeEditor()->canApply());

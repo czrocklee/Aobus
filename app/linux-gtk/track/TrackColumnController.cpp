@@ -255,7 +255,6 @@ namespace ao::gtk
 
     if (auto const columnsPtr = _columnView.get_columns(); columnsPtr)
     {
-      // Reorder columns to match visibleFields order
       for (auto const& [index, field] : compat::views::enumerate(visibleFields))
       {
         auto* const binding = findColumnBinding(field);

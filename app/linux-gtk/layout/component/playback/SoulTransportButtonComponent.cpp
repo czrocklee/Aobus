@@ -38,9 +38,6 @@ namespace ao::gtk::layout
       return *playbackActions;
     }
 
-    /**
-     * @brief playback.soulPlayPauseButton
-     */
     class SoulTransportButtonComponent final : public LayoutComponent
     {
     public:

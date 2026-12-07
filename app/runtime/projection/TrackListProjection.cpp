@@ -817,9 +817,7 @@ namespace ao::rt
       return buildOrderEntry(id, view, dictionary, dictionaryTextCache, stringArena, normScratch, headings);
     }
 
-    // Keeps the headings that entries point at; an ungrouped build has none.
-    // Moving a vector leaves its elements where they are, so the entries still
-    // point at their headings.
+    // Moving a vector leaves its elements where they are, so entries keep valid pointers into headingStorage.
     void keepHeadings(std::vector<EntryHeading> headings)
     {
       if (!headings.empty())
@@ -828,7 +826,6 @@ namespace ao::rt
       }
     }
 
-    // Heading storage with room for the headings of entryCount grouped entries.
     std::vector<EntryHeading> reserveHeadings(std::size_t const entryCount) const
     {
       auto headings = std::vector<EntryHeading>{};
@@ -1016,12 +1013,9 @@ namespace ao::rt
       rowIndexByTrackId.clear();
       sections.clear();
 
-      // A full rebuild discards every container that holds an arena-backed key, so this is
-      // the one safe point to reclaim the arena: clear the key holders first, then the text
-      // cache (whose derived values are arena keys too), then the arena itself. Without
-      // this the arena would only grow across presentation switches / resets, trading the
-      // allocation wins for unbounded memory. Incremental insert/update/remove must NOT clear:
-      // they keep existing entries whose keys still point into the arena.
+      // A full rebuild discards every container holding an arena-backed key, so this is the one safe point to
+      // reclaim the arena: clear the key holders, then the text cache, then the arena. Incremental
+      // insert/update/remove must not clear: existing entries keep keys pointing into the arena.
       clearDerivedTextStorage();
 
       auto const& source = sourceLease.source();
@@ -1083,13 +1077,10 @@ namespace ao::rt
                                     : std::max(kMinimumArenaRebaseBytes, allocatedBytes * 2U);
     }
 
-    // Splits the per-track load and sort-key phase across the runtime worker
-    // pool and leaves orderIndex in its final order. Each chunk reads through
-    // its own read transaction/reader and interns into its own arena shard and
-    // dictionary-key cache, so chunks share no mutable state. With a
-    // comparator, each chunk sorts its rows while they are still in its
-    // worker's cache and the sorted runs are merged; without one, the runs are
-    // concatenated in chunk order, which is the upstream source order.
+    // Each chunk reads through its own read transaction/reader and interns into its own arena shard and
+    // dictionary-key cache, so chunks share no mutable state. With a comparator, each chunk sorts its rows while
+    // they are still in its worker's cache and the sorted runs merge; without one, chunks concatenate in chunk
+    // order to keep upstream source order intact.
     void buildOrderEntriesParallel(async::ChunkPlan const plan,
                                    library::DictionaryStore const& dictionary,
                                    bool const entriesDependOnTrackData)
@@ -1179,8 +1170,6 @@ namespace ao::rt
       }
     }
 
-    // Re-sorts the order index by the current comparator, keeping every entry
-    // and its derived keys.
     void sortOrderIndex()
     {
       auto const rowCount = orderIndex.size();
@@ -1227,9 +1216,8 @@ namespace ao::rt
       mergeRunsInto(mergeRunPairs(slices), orderIndex);
     }
 
-    // Merges each pair of sorted runs into a new run, the pairs on the worker
-    // pool. An odd last run is copied into its new run as it is: a slice of
-    // the order index cannot move out, since the last level writes over it.
+    // An odd last run is copied into a new buffer rather than moved: a slice of orderIndex cannot move out
+    // because the final merge level writes over it.
     template<typename Run>
     std::vector<std::vector<OrderEntry>> mergeRunPairs(std::vector<Run> const& runs) const
     {
@@ -1252,17 +1240,13 @@ namespace ao::rt
                                      });
     }
 
-    // Merges two or more sorted runs into out, a level at a time with each
-    // level's merges on the worker pool. The last level merges into out,
-    // reusing its storage.
     void mergeRunsInto(std::vector<std::vector<OrderEntry>> runs, std::vector<OrderEntry>& out) const
     {
       AO_EXPECTS(runs.size() >= 2);
 
       while (runs.size() > 2)
       {
-        // A run without a merge partner moves up a level instead of being
-        // copied.
+        // Keep an odd owned run out of mergeRunPairs so it moves up a level instead of being copied.
         auto optUnpaired = std::optional<std::vector<OrderEntry>>{};
 
         if (runs.size() % 2 != 0)

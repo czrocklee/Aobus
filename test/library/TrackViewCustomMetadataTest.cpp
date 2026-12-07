@@ -154,7 +154,6 @@ namespace ao::library::test
     auto const data = makeColdTrackViewData({}, pairs, "");
     auto const view = makeColdTrackView(data);
 
-    // ID 99 was never assigned
     auto const optValue = view.customMetadata().get(DictionaryId{99});
     CHECK_FALSE(optValue);
   }

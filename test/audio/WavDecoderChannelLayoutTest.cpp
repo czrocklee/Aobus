@@ -556,7 +556,7 @@ namespace ao::audio::test
     }
 
     auto format = ao::test::wav::makeFmtChunk(spec);
-    format[18] = 0; // Existing extensible zero-valid-bits normalization is unchanged.
+    format[18] = 0; // Zero valid-bits normalization for extensible formats.
     format[19] = 0;
     auto const data = ao::test::wav::makeWav(spec, format);
     auto const temp = ao::test::TempFile{data, ".wav"};

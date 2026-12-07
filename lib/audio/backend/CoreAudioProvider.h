@@ -23,7 +23,6 @@ namespace ao::audio
 
 namespace ao::audio::backend
 {
-  /** @brief Provider for concrete macOS Core Audio output devices. */
   class CoreAudioProvider final : public BackendProvider
   {
   public:

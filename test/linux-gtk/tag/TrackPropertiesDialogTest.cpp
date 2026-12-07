@@ -541,8 +541,7 @@ namespace ao::gtk::test
 
       CHECK(dialog.get_title() == "Properties — 2 tracks selected");
 
-      // Title and artist differ across the two tracks. UIModel owns the mixed-state decision; this
-      // adapter test only asserts that the dialog reflects that row view in GTK widgets.
+      // UIModel owns the mixed-state decision; this adapter test only asserts the dialog reflects it.
       auto const entries = collectAll<Gtk::Entry>(dialog);
       auto const mixedText = i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues);
       auto const mixedCount = std::ranges::count_if(

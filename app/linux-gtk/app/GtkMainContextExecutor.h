@@ -15,7 +15,6 @@ namespace ao::gtk
     GtkMainContextExecutor();
     ~GtkMainContextExecutor() override = default;
 
-    // Not copyable or movable
     GtkMainContextExecutor(GtkMainContextExecutor const&) = delete;
     GtkMainContextExecutor& operator=(GtkMainContextExecutor const&) = delete;
     GtkMainContextExecutor(GtkMainContextExecutor&&) = delete;

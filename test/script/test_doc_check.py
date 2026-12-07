@@ -387,9 +387,8 @@ class DocCheckTest(unittest.TestCase):
         lines = ("![Missing", "image][unknown]", r"\![Visible][missing]")
 
         self.assertEqual(parse_links(lines), ([], [(1, "unknown"), (3, "missing")]))
-        # Undefined reference diagnostics are independent of navigation edges:
-        # include_images=False drops image link edges but keeps image
-        # reference-definition diagnostics, unlike the previous seam.
+        # Undefined reference diagnostics are independent of navigation edges: include_images=False drops image link
+        # edges but keeps image reference-definition diagnostics.
         self.assertEqual(parse_links(lines, include_images=False), ([], [(1, "unknown"), (3, "missing")]))
 
     def test_image_alternative_text_does_not_supply_links_or_undefined_references(self):

@@ -146,7 +146,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles parenthesized LIKE and EQUAL in OR expressions")
   {
-    // Explicit grouping with parentheses should also work
     auto expr = parseOk(R"(($title ~ "Bach") or ($artist = "Bach"))");
     auto plan = compileOk(expr);
 
@@ -178,7 +177,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles title LIKE chained with AND")
   {
-    // Title LIKE should work with AND
     auto expr = parseOk(R"($title ~ "Bach" and $year > 2000)");
     auto plan = compileOk(expr);
 

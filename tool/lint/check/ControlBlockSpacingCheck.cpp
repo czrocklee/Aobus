@@ -161,7 +161,6 @@ namespace clang::tidy::readability
       return codeIndex;
     }
 
-    // Returns the whitespace between two consecutive tokens in source order.
     StringRef tokenGap(Token const& left, Token const& right, StringRef buffer, SourceManager const& sm)
     {
       std::uint32_t const leftEnd = sm.getFileOffset(left.getLocation()) + left.getLength();
@@ -301,7 +300,6 @@ namespace clang::tidy::readability
 
     finder->addMatcher(compoundStmt().bind("block"), this);
 
-    // Match control-block bodies for blank-line-after check
     finder->addMatcher(
       compoundStmt(
         hasParent(stmt(anyOf(

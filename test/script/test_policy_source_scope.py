@@ -24,10 +24,7 @@ def posix_tools(plugin):
 
 
 class SourcePolicyScopeSmokeTest(unittest.TestCase):
-    # ---------- shared command and input inspection ----------
-
     def _command_units(self, command):
-        """Return the translation units of a recorded command in argv order."""
         separator = command.index("--")
         return [Path(argument) for argument in command[:separator] if argument.endswith(".cpp")]
 
@@ -53,7 +50,6 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
         return sources
 
     def _command_case(self, command):
-        """Identify the source-policy or metadata case a recorded command serves."""
         stems = [unit.stem for unit in self._command_units(command)]
         names = [name for name, *_ in lint_test._source_policy_cases(Path("source-policy"))]
         names += [name for name, *_ in lint_test._source_policy_metadata_cases(Path("source-policy"))]
@@ -62,13 +58,11 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
         return max(matches, key=len)
 
     def _profile_of(self, command):
-        """Return the path-spelling profile a recorded command was prepared for."""
         return next(
             parent.name for parent in self._command_units(command)[0].parents if parent.name in ("native", "forward")
         )
 
     def _declared_context_header(self, case):
-        """Return the declared context-header directory and file name for a case."""
         if case in ("header-file-switch", "header-file-switch-unicode"):
             return "test", f"{case}-ordinary.h"
         if case == "macro-spelling-exempt-definition":
@@ -83,12 +77,8 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
         return match.group(1)
 
     def _assert_context_include(self, command, case, profile, *, windows):
-        """Assert the generated include token is relative and resolves to its header.
-
-        The native Windows profile spells the relative header with single
-        backslash separators; every other profile (including the POSIX native
-        one) uses forward slashes.
-        """
+        """The native Windows profile spells the relative header with single backslash separators; every other profile
+        uses forward slashes."""
         main = self._command_units(command)[-1]
         token = self._first_include_token(main.read_text(encoding="utf-8"))
         directory, header_name = self._declared_context_header(case)
@@ -100,7 +90,6 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
         return header
 
     def _assert_case_flags(self, command, case):
-        """Diagnostic flags are scoped to the one control that needs them."""
         if case == "same-file-system":
             self.assertIn("--system-headers", command)
             self.assertNotIn("--header-filter=.*", command)
@@ -110,8 +99,6 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
         else:
             self.assertNotIn("--system-headers", command)
             self.assertNotIn("--header-filter=.*", command)
-
-    # ---------- mocked native host ----------
 
     def native_result(self, command, **_kwargs):
         if "--dump-config" in command:
@@ -137,8 +124,6 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
                     check = line.split("// POSITIVE:", 1)[1]
                     output += f"{path}:{line_number}:1: warning: expected [{check}]\n"
         return subprocess.CompletedProcess(command, 0, stdout=output)
-
-    # ---------- passing smoke and explicit roots ----------
 
     def test_scope_smoke_passes_only_with_all_required_diagnostics_and_explicit_roots(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -261,22 +246,6 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
                     self.assertFalse(success)
                     self.assertIn(f"[{dropped}]", log.read_text(encoding="utf-8"))
 
-    # ---------- case inventory and derived counters ----------
-
-    # ---------- per-case diagnostic flags ----------
-
-    # ---------- lexical include contract ----------
-
-    # ---------- macro spelling controls ----------
-
-    # ---------- GNU line markers ----------
-
-    # ---------- multi-translation-unit orders ----------
-
-    # ---------- POSIX case sensitivity ----------
-
-    # ---------- Windows dual-profile smoke ----------
-
     def test_windows_smoke_uses_both_path_profiles_and_the_prepared_static_host(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -316,10 +285,6 @@ class SourcePolicyScopeSmokeTest(unittest.TestCase):
                         expected = units[-1].as_posix() if profile == "forward" else str(units[-1])
                         self.assertEqual(f'"{match.group(2)}"', json.dumps(expected))
             self.assertEqual(profiles, {"native": expected_per_profile, "forward": expected_per_profile})
-
-    # ---------- parallel bounds and per-invocation input freezing ----------
-
-    # ---------- lint gate integration ----------
 
     def test_source_policy_failure_fails_the_lint_gate_and_preserves_its_workspace(self):
         with tempfile.TemporaryDirectory() as temporary:

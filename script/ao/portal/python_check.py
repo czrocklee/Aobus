@@ -45,7 +45,6 @@ def governed_python_version() -> str:
 
 
 def ruff_target_version() -> str:
-    """Return Ruff's pyXY spelling of the governed Python target."""
     return "py" + governed_python_version().replace(".", "")
 
 

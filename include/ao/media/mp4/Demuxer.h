@@ -15,9 +15,6 @@
 
 namespace ao::media::mp4
 {
-  /**
-   * @brief Demuxer for extracting specific streams (like ALAC/AAC packets) from an MP4 file container.
-   */
   class Demuxer final
   {
   public:
@@ -46,18 +43,12 @@ namespace ao::media::mp4
     Demuxer& operator=(Demuxer&&) = delete;
 
     /**
-     * @brief Parses an MP4 audio track matching the given format (e.g. "alac").
-     * @return A ready-to-use demuxer, or a parse error.
-     *
      * Error model: the media decode entry returns Result (it sits on the audio open/seek path);
      * malformed required MP4 structures return Error::Code::FormatRejected here.
      * See doc/system/media-reading.md.
      */
     static Result<Demuxer> parse(std::span<std::byte const> fileData, std::string_view targetFormat);
 
-    /**
-     * @brief Returns the codec-specific magic cookie/extradata found during parsing.
-     */
     std::span<std::byte const> magicCookie() const;
 
     /**
@@ -68,20 +59,11 @@ namespace ao::media::mp4
      */
     OptionalAtom alacSampleEntry() const noexcept;
 
-    /**
-     * @brief Returns the total number of audio samples.
-     */
     std::uint32_t sampleCount() const;
 
-    /**
-     * @brief Gets the offset and size information for a given sample index.
-     */
     SampleEntry sampleInfo(std::uint32_t index) const;
 
-    /**
-     * @brief Retrieves the payload bytes for a given sample index directly from the file buffer.
-     * @return A span of bytes, or an empty span if index is out of range or bytes are missing.
-     */
+    /** Returns an empty span if index is out of range or bytes are missing. */
     std::span<std::byte const> samplePayload(std::uint32_t index) const;
 
     /**
@@ -90,9 +72,6 @@ namespace ao::media::mp4
      */
     std::uint32_t sampleIndexAtTime(std::uint64_t time) const noexcept;
 
-    /**
-     * @brief The timescale parsed from the media header (mdhd). Useful for calculating durations.
-     */
     std::uint32_t timescale() const;
 
     /**

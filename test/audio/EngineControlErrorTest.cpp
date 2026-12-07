@@ -28,12 +28,8 @@ namespace ao::audio::test
     constexpr auto kControlledStopError = std::string_view{"controlled stop error"};
   } // namespace
 
-  // Not native SDK failure tests: FakeCapturingBackend::stop() always succeeds.
-  // The event observer injects the terminal error callback a native backend may
-  // report from inside the stop a control command issues (for example a failed
-  // native stop under Core Audio). The assertions prove how Engine treats such
-  // a delivered error around its own stop/flush/start sequencing; they do not
-  // demonstrate an actual native SDK stop failure or its recoverability.
+  // Not a native SDK failure test: FakeCapturingBackend::stop() always succeeds, so the event observer
+  // injects the terminal error a native backend may report from inside a control command's stop.
   TEST_CASE("Engine - terminal backend error reported during seek stop persists after successful flush and start",
             "[concurrency]")
   {
@@ -58,14 +54,10 @@ namespace ao::audio::test
     REQUIRE(engine.transport() == Transport::Playing);
     auto const generation = engine.playbackGeneration();
 
-    // FakeCapturingBackend::recordEvent invokes the observer while the fake
-    // mutex is held, so the observer must not call backend->target(),
-    // emitBackendError(), or any other fake query that locks. The live target
-    // is therefore captured before the observer is installed, and the
-    // callback-origin external target call is made directly on it — the same
-    // seam emitBackendError uses, minus the lock it would deadlock on. The
-    // once flag disarms the injection so the raw target pointer is never
-    // touched again after close() or during later engine cleanup.
+    // FakeCapturingBackend::recordEvent invokes the observer while the fake mutex is held, so the
+    // observer must not call a locking fake query (backend->target(), emitBackendError()). The live
+    // target is captured beforehand and called directly; the once flag disarms the injection so the
+    // raw pointer is not touched after close() or during later cleanup.
     auto* const target = backend->target();
     REQUIRE(target != nullptr);
     backend->setEventObserver(
@@ -104,8 +96,6 @@ namespace ao::audio::test
     CHECK(seekStatus.transport == Transport::Playing);
     CHECK(seekStatus.elapsed == std::chrono::milliseconds{50});
 
-    // Release the worker and flush the event queue with one more public defer:
-    // once that marker runs, the queued error has settled.
     releaseWorker.reset();
     engine.defer([&] { workerFlushed.release(); });
     REQUIRE(workerFlushed.try_acquire_for(std::chrono::seconds{5}));

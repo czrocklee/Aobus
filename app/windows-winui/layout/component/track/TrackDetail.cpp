@@ -70,7 +70,6 @@ namespace ao::winui::layout
     constexpr double kShowEmptyButtonVerticalPadding = 4.0;
     constexpr double kContentMargin = 16.0;
 
-    /// The elements one collapsible detail section is made of.
     struct DetailSection final
     {
       Button headerButton{nullptr};
@@ -142,7 +141,6 @@ namespace ao::winui::layout
       return section;
     }
 
-    /// The scrolling detail region the inspector shows for the focused selection.
     class TrackDetailComponent final : public LayoutComponent
     {
     public:

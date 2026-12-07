@@ -33,9 +33,6 @@ namespace ao::audio
   struct PlaybackInput;
 
   /**
-   * @brief High-level player that coordinates multiple backends and tracks playback state.
-   * Manages audio routing graphs and quality analysis.
-   *
    * State-change callbacks are delivered after asynchronous Engine
    * backend/source events, provider device/graph events, or Player
    * output-selection readiness changes. Player marshals those internal
@@ -155,10 +152,8 @@ namespace ao::audio
     void setOnPlaybackFailure(std::function<void(Engine::PlaybackFailure const&)> callback);
     void setOnStateChanged(std::function<void()> callback);
 
-    /// Called when available output devices change; receives per-provider status snapshots.
     void setOnOutputDevicesChanged(std::function<void(std::vector<BackendProvider::Status> const&)> callback);
 
-    /// Called when playback quality or readiness changes.
     void setOnQualityChanged(std::function<void(QualityResult const& quality, bool ready)> callback);
 
     // Internal visibility for tests

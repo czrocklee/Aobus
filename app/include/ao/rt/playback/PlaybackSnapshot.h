@@ -44,7 +44,6 @@ namespace ao::rt
     Invalidated,
   };
 
-  /** Application transport portion of a coherent playback snapshot. */
   struct PlaybackTransportSnapshot final
   {
     audio::Transport transport = audio::Transport::Idle;
@@ -81,7 +80,6 @@ namespace ao::rt
     }
   };
 
-  /** Live-source succession portion of a coherent playback snapshot. */
   struct PlaybackSuccessionSnapshot final
   {
     PlaybackSourceState sourceState = PlaybackSourceState::Inactive;

@@ -22,7 +22,6 @@ namespace ao::audio
   public:
     ~FlacDecoderSession() override;
 
-    // Not copyable or movable
     FlacDecoderSession(FlacDecoderSession const&) = delete;
     FlacDecoderSession& operator=(FlacDecoderSession const&) = delete;
     FlacDecoderSession(FlacDecoderSession&&) = delete;

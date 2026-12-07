@@ -15,9 +15,7 @@ namespace ao::audio
   class RenderTarget;
 
   /**
-   * @brief A backend that does nothing (used when no hardware is selected).
-   *
-   * Not marked final — TestBackend (in PlayerTest.cpp) inherits from it.
+   * Backend used when no hardware is selected. Not final: TestBackend (PlayerTest.cpp) derives from it.
    */
   class NullBackend : public Backend
   {

@@ -23,10 +23,6 @@ namespace ao::library
   class FileManifestStore;
   class WritableMusicLibrary;
 
-  /**
-   * @brief High-level facade for the music library database.
-   * Coordinates multiple specialized stores and manages the LMDB environment.
-   */
   class MusicLibrary final
   {
   public:

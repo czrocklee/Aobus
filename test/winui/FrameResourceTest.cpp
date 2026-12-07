@@ -60,7 +60,6 @@ namespace ao::winui::test
         ao::test::testInputPath(std::string{"app/windows-winui/layout/"} + std::string{shellPresetResource(preset)}));
     }
 
-    /// The value of attribute @p name in @p tag, or nullopt when it carries none.
     std::optional<std::string> attribute(std::string_view const tag, std::string_view const name)
     {
       auto const marker = std::string{name} + "=\"";
@@ -96,7 +95,6 @@ namespace ao::winui::test
       return std::string{end == std::string_view::npos ? body : body.substr(0, end)};
     }
 
-    /// Whether @p tag closes the element it names rather than opening one.
     bool isClosingTag(std::string_view const tag)
     {
       return tag.size() > 1 && tag[1] == '/';
@@ -230,7 +228,6 @@ namespace ao::winui::test
       return found == resources.end() ? nullptr : &*found;
     }
 
-    /// The XAML type name a `TargetType` names, reduced to its unqualified spelling.
     std::string_view unqualified(std::string_view const name)
     {
       auto const separator = name.rfind('.');

@@ -429,7 +429,6 @@ namespace ao::audio::test
 
   TEST_CASE("OpusDecoderSession - a borrowed block stays byte-stable across seek and flush until the next read")
   {
-    // A 500 ms seek at 48 kHz lands on frame 24000.
     constexpr std::uint64_t kSeekTargetFrames = 24000;
     constexpr std::uint8_t kSurroundChannels = 6;
 

@@ -8,7 +8,6 @@
 
 namespace clang::tidy::readability::function_naming
 {
-  /// Returns whether a function is a named declaration owned by project source.
   bool isProjectOwnedNamedFunction(FunctionDecl const& function, SourceManager const& sourceManager);
 
   /// Returns the project source declaration that owns an instantiated function.

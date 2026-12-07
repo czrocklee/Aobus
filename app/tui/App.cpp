@@ -337,7 +337,6 @@ namespace ao::tui
         AnchoredOverlayOptions{.fallbackToBottom = true});
     }
 
-    /// How an overlay treats the workspace it covers.
     enum class OverlayBackdrop : std::uint8_t
     {
       /// Left lit, because the workspace is still what the surface is about.
@@ -349,12 +348,8 @@ namespace ao::tui
     /**
      * @brief Composes @p overlayPtr over @p rootPtr, or reports nothing composed.
      *
-     * Dimming belongs to a centred modal surface and nothing else. Such a
-     * surface stands on its own rather than beside the control that opened it,
-     * and what it covers is not what the user is acting on, so the terminal's
-     * one depth cue is worth spending. An anchored menu is a menu over live
-     * content, and the quick filter must leave the workspace lit because the
-     * track table behind it is the very thing the typing changes.
+     * Only a centred modal surface is dimmed. Anchored menus and the quick filter leave the workspace lit,
+     * because the track table behind the filter is what the typing changes.
      *
      * @p rootPtr is left untouched when @p overlayPtr is null, so a caller can
      * offer candidates in turn and still fall through to the bare root.
@@ -1231,7 +1226,6 @@ namespace ao::tui
       return *std::move(dirRes);
     }
 
-    /// The exit gate's one answer for "is a submitted write still settling?".
     std::function<bool()> makeSubmittedWriteGate(TrackEditController& trackEdit, ListAuthoringController& listAuthoring)
     {
       return [&trackEdit, &listAuthoring]

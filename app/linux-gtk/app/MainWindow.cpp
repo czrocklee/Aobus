@@ -702,7 +702,6 @@ namespace ao::gtk
 
   void MainWindow::loadSessionState()
   {
-    // Window state
     _configStorePtr->loadWindow(_implPtr->windowState);
     set_default_size(_implPtr->windowState.width, _implPtr->windowState.height);
 
@@ -711,7 +710,6 @@ namespace ao::gtk
       maximize();
     }
 
-    // Column layouts (widths and order)
     auto columnState = ao::uimodel::TrackColumnLayouts::Snapshot{};
     auto prefState = ao::uimodel::ListPresentations::Snapshot{};
     _implPtr->layoutStateStore.load(columnState, prefState);
@@ -722,7 +720,6 @@ namespace ao::gtk
     _implPtr->trackColumnLayouts.restore(columnState, knownListIds);
     _implPtr->listPresentations.restore(prefState, knownListIds);
 
-    // App prefs (playback restoration)
     auto prefs = rt::AppPrefsState{};
     _configStorePtr->loadAppPrefs(prefs);
     auto session = rt::AppSessionState{};

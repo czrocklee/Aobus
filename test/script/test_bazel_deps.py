@@ -1433,7 +1433,6 @@ class BazelDependencyTest(unittest.TestCase):
         self.assertNotIn("UNINSTALLED_ONLY=1", defines)
         self.assertEqual(manifest["modules"]["foo"]["version"], "1.2.3")
         self.assertEqual(manifest["modules"]["foo"]["metadata"], str(self.pcfile))
-        # Installed-only selection does not weaken the bounded metadata inventory.
         self.assertIn(str(uninstalled), [entry["path"] for entry in manifest["inputs"]])
 
     def test_real_shared_metadata_respects_native_missing_private_dependency_behavior(self):

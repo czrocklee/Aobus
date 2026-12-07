@@ -269,7 +269,6 @@ class ResolverRequestTest(unittest.TestCase):
                     self.assertEqual(report["imports"][config]["manifest"], {"configuration": config})
                 self.assertNotIn("winui", report)
                 self.assertNotIn("error", report)
-                # The resolver's own source stays an explicit repository input.
                 self.assertIn(str(Path(bazel_resolver.__file__).resolve()), report["watch_files"])
 
     def test_winui_group_observes_absent_sdk_facts_without_dependency_resolution(self):
@@ -285,8 +284,7 @@ class ResolverRequestTest(unittest.TestCase):
 
 class LaunchConfigurationTest(unittest.TestCase):
     def test_windows_runtime_profile_is_explicit_in_the_generated_launcher(self):
-        # The repository rule no longer selects the runtime profile; the shared
-        # environment repository consumes these launcher repo_env selectors.
+        # The shared environment repository consumes these launcher repo_env selectors.
         runtime = {"USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOMEDRIVE", "HOMEPATH", "SYSTEMROOT", "SYSTEMDRIVE"}
         with tempfile.TemporaryDirectory(prefix="aobus-native-runtime-") as temporary:
             root = Path(temporary)
@@ -381,7 +379,6 @@ class LaunchConfigurationTest(unittest.TestCase):
                 stamp = (prepared / "aobus.bazelrc").stat().st_mtime_ns
                 self.assertEqual(workspace.prepare_workspace(tree, "debug"), prepared)
                 self.assertEqual((prepared / "aobus.bazelrc").stat().st_mtime_ns, stamp)
-            # The portal request is mode-neutral; the generated rc selects the profile.
             self.assertNotIn("config", request)
             self.assertIsNone(request["prefix"])
             self.assertIn("--repo_env=AOBUS_BAZEL_CONFIGURATION=", rc)

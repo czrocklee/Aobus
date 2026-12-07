@@ -18,7 +18,6 @@
 
 namespace ao::tui
 {
-  /// An application action the terminal shell can execute at its root scope.
   enum class KeyAction : std::uint8_t
   {
     Quit,

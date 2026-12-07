@@ -92,11 +92,10 @@ namespace ao::gtk::layout::test
     };
 
     /**
-     * @brief Writes a `full` document naming @p optCover by digest.
+     * Writes a `full` document naming @p optCover by digest.
      *
-     * A document carries no cover bytes, so the import writes a reference and the
-     * cover is materialized from a source afterwards; the caller installs those
-     * bytes in the cover cache for synthetic imagery that no audio file carries.
+     * A document carries no cover bytes, so the import writes a reference and the cover is materialized from a source
+     * afterwards; the caller installs those bytes in the cover cache for synthetic imagery that no audio file carries.
      */
     void writeCoverImport(std::filesystem::path const& path, std::optional<std::span<std::byte const>> optCover)
     {

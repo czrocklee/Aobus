@@ -38,13 +38,11 @@ namespace ao::gtk::test
   ResourceId writeCoverResource(library::MusicLibrary& library, std::int32_t side);
 
   /**
-   * @brief Installs @p bytes in the cover cache under @p cacheDirectory.
+   * Installs @p bytes in the cover cache under @p cacheDirectory.
    *
-   * A resource row names content and holds none, so a runtime request finds
-   * bytes through the derived cover cache or through an audio file that carries
-   * them. Synthetic test imagery has no carrier, so the cache is its source; the
-   * entry is installed through the production cache so the test depends on the
-   * real layout and verification rather than a hand-built path.
+   * A resource row names content and holds none, so a runtime request finds bytes through the derived cover cache or
+   * an audio file that carries them. Synthetic test imagery has no carrier, so the cache is its source; installing
+   * through the production cache keeps the test on the real layout and verification.
    */
   void installCoverCacheEntry(std::filesystem::path const& cacheDirectory, std::span<std::byte const> bytes);
 } // namespace ao::gtk::test

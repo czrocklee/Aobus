@@ -38,7 +38,6 @@ namespace ao::library::test
 
     auto payload = builder.serialize();
 
-    // Validate via view
     auto view = FileManifestView{payload};
 
     CHECK(view.trackId() == ao::TrackId{100});
@@ -84,7 +83,7 @@ namespace ao::library::test
     auto view = FileManifestView{payload1};
 
     auto builder2 = FileManifestBuilder::fromView(view);
-    builder2.fileSize(333); // Modify one field
+    builder2.fileSize(333);
 
     auto payload2 = builder2.serialize();
     auto view2 = FileManifestView{payload2};

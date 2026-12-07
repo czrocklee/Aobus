@@ -41,7 +41,6 @@ namespace ao::gtk
     auto buildUiDefs()
     {
       return std::to_array<TrackFieldUiDefinition>({
-        // ---- Metadata: text ----
         {
           .field = F::Title,
           .readRowText = +[](TrackRowObject const& row) -> std::string
@@ -111,7 +110,6 @@ namespace ao::gtk
           { return library::formatRecordingDate(row.recordingDate()); },
           .parseInlineEdit = uimodel::parseRecordingDateEditValue,
         },
-        // ---- Metadata: number ----
         {
           .field = F::Year,
           .readRowText = +[](TrackRowObject const& row) -> std::string { return uimodel::formatUint16(row.year()); },
@@ -153,18 +151,15 @@ namespace ao::gtk
           { return uimodel::formatUint16(row.movementTotal()); },
           .parseInlineEdit = uimodel::parseUint16EditValue,
         },
-        // ---- Duration ----
         {
           .field = F::Duration,
           .readRowText = +[](TrackRowObject const& row) -> std::string
           { return uimodel::formatDuration(row.duration()); },
         },
-        // ---- Tags ----
         {
           .field = F::Tags,
           .readRowText = +[](TrackRowObject const& row) -> std::string { return row.tags().raw(); },
         },
-        // ---- Technical ----
         {
           .field = F::FilePath,
           .readRowText = +[](TrackRowObject const& row) -> std::string
@@ -204,7 +199,6 @@ namespace ao::gtk
           .readRowText = +[](TrackRowObject const& row) -> std::string
           { return uimodel::formatTime(row.modifiedTime()); },
         },
-        // ---- Synthetic ----
         {
           .field = F::DisplayTrackNumber,
           .readRowText = readDisplayTrackNumber,
@@ -216,7 +210,6 @@ namespace ao::gtk
         {
           .field = F::Quality,
           .readRowText = +[](TrackRowObject const&) -> std::string { return ""; },
-          // Future synthetic field — no readers yet.
         },
 
       });

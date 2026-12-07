@@ -494,9 +494,6 @@ class BuildifierProvisionTest(unittest.TestCase):
         self.assertEqual(self._tool().read_bytes(), self.payload)
 
     def test_malformed_version_output_or_exit_one_cannot_publish_a_download(self):
-        # One representative per distinct probe failure: nonzero exit, the
-        # required version line missing, the pinned version token mismatched,
-        # and a disallowed suffix after the version.
         for output, code in (
             ("buildifier version: 10.1.0\n", 1),
             ("10.1.0\n", 0),
@@ -638,8 +635,7 @@ class BuildifierNixTest(unittest.TestCase):
         return subprocess.CompletedProcess(argv, self.status, self.version_output, "")
 
     def test_recorded_nix_version_report_with_trailing_spaces_is_accepted(self):
-        # Exact stdout from version-probe-v1.json; this remains an I/O fake,
-        # not a new native process claim or a dependency on external evidence.
+        # Exact stdout from version-probe-v1.json; an I/O fake, not native process evidence.
         self.version_output = "buildifier version: 10.1.0 \nbuildifier scm revision: v10.1.0 \n"
         self.assertEqual(buildifier.executable(), self.tool)
         self.download.assert_not_called()

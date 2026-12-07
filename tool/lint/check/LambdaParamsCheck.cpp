@@ -37,15 +37,10 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Enforce the empty-parameter-list omission for no-argument lambdas.
     if (lambda->hasExplicitParameters() && lambda->getCallOperator()->getNumParams() == 0)
     {
-      // We found a lambda with explicit but empty parameters.
-      // We need to check if they can be safely removed.
-      // In C++26, nearly all empty parameter lists can be omitted even with
-      // mutable, noexcept, etc.
+      // C++26 allows omitting the empty list even with mutable, noexcept, etc.
 
-      // We'll use the lexer to find the parentheses.
       SourceLocation const introducerEnd = lambda->getIntroducerRange().getEnd();
       SourceLocation const bodyStart = lambda->getBody()->getBeginLoc();
 
@@ -54,11 +49,8 @@ namespace clang::tidy::readability
         return;
       }
 
-      // Search for '(' between the introducer and the body.
-      // Note: We skip the introducer end itself (the ']').
       auto searchLoc = introducerEnd.getLocWithOffset(1);
 
-      // Use Lexer to find the first '(' token.
       auto tok = Token{};
       bool foundLParen = false;
       auto lParenLoc = SourceLocation{};

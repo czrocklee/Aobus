@@ -31,9 +31,6 @@ namespace ao::test
     return *res;
   }
 
-  /**
-   * RAII temporary directory for test files.
-   */
   class [[nodiscard]] TempDir final
   {
   public:
@@ -83,7 +80,6 @@ namespace ao::test
   // initialization fails or TEST_WORKSPACE is empty.
   std::string resolveBazelTestRunfile(std::string_view relativePath);
 
-  // Resolves an exact checked-in input file relative to the workspace root.
   std::filesystem::path testInputPath(std::string_view workspaceRelativePath);
 
   template<typename TState>

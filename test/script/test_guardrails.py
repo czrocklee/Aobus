@@ -330,7 +330,7 @@ class CompletionAuditTest(unittest.TestCase):
         disabled = guardrails.run(self.root, self.output, "linux", gtk=False)
         self.assertEqual(disabled.exit_code, 0)
         report = json.loads(disabled.report_path.read_text())
-        self.assertEqual(report["failed"], [])  # No stale failure receipt.
+        self.assertEqual(report["failed"], [])
         self.assertFalse(next(a for a in report["inventory"] if a["condition"] == "gtk")["enabled"])
         path.write_text("AppRuntime& runtime;\n", encoding="utf-8")
         result = guardrails.run(self.root, self.output, "windows")

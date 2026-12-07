@@ -10,12 +10,6 @@
 
 namespace ao::audio
 {
-  /**
-   * @brief Snapshot of the active playback route's format chain.
-   *
-   * Lives in a public audio header so Engine/Player status structs can embed it
-   * without exposing RouteTracker internals.
-   */
   struct AudioRouteFormatState final
   {
     SignalFormat sourceFormat;

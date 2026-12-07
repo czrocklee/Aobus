@@ -51,8 +51,7 @@ def gcc_analysis_projection(arguments: Iterable[str]) -> list[str]:
 
     Only the admitted GCC-only producer flags are dropped; every semantic
     define, include, workaround macro and warning stays, and the native GCC
-    dependency observations keep the full unmodified argv. Nothing is
-    rewritten, filtered by prefix or globally suppressed.
+    dependency observations keep the full unmodified argv.
     """
     return [argument for argument in arguments if argument not in GCC_ANALYSIS_ONLY_ARGUMENTS]
 
@@ -115,7 +114,6 @@ def winui_auxiliary_context(key: str, auxiliary: Mapping[str, str] = WINUI_AUXIL
 
 
 def winui_compile_context(relative: str) -> bool:
-    """Return whether a repository-relative path compiles in the WinUI context."""
     key = os.path.normcase(relative).replace("\\", "/")
     return key.startswith(_WINUI_FRONTEND_PREFIX) or winui_auxiliary_context(key)
 
@@ -152,8 +150,8 @@ def windows_analysis_arguments(resource_dir: Path, *, driver_mode: bool = False)
     """Return the Windows analysis arguments shared by tidy and lint fixtures.
 
     The VS 18 STL lets Clang classify three-byte records as SIMD-find
-    candidates, but its vectorized helper supports only 1/2/4/8-byte elements.
-    clang-tidy does not link or execute the TU, so disabling that optional STL
+    candidates, but its vectorized helper supports only 1/2/4/8-byte elements
+    (microsoft/STL#6294). clang-tidy does not link or execute the TU, so disabling that optional STL
     implementation path preserves the analyzed API. Tidy passes the arguments
     as extra-args-before; ``driver_mode`` returns the same two arguments with
     the clang-cl ``/clang:`` and ``/D`` spellings the fixture runner needs.

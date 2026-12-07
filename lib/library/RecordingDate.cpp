@@ -105,7 +105,6 @@ namespace ao::library
       return false;
     }
 
-    // A day without a month is never valid.
     if (month == 0)
     {
       return day == 0;

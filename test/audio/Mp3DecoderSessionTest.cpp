@@ -174,7 +174,6 @@ namespace ao::audio::test
   {
     auto const testFile = requireAudioFixture("hires.mp3");
 
-    // Aobus often uses 32-bit float for internal processing
     auto decoderPtr = ao::test::requireValue(Mp3DecoderSession::open(testFile, SampleEncoding::Float32Le));
     auto& decoder = *decoderPtr;
 

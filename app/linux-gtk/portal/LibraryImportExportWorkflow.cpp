@@ -275,9 +275,7 @@ namespace ao::gtk::portal
 
   void LibraryImportExportWorkflow::presentScanOutcome(uimodel::LibraryScanOutcome const& outcome)
   {
-    // The verdict, the sentence, and how long it stays reachable are all
-    // decided in uimodel, which is what keeps this window and the Windows one
-    // reporting the same scan the same way. Posting it is all that is left.
+    // Verdict, message and lifetime come from uimodel so this window and the Windows one report scans identically.
     _notifications.post(uimodel::libraryScanSeverity(outcome.verdict),
                         uimodel::formatLibraryScanMessage(_textCatalog, outcome),
                         uimodel::libraryScanLifetime(outcome.verdict));

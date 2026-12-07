@@ -310,7 +310,6 @@ namespace ao::rt
         return false;
       }
 
-      // Proactively check if this is a directory we can't enter
       if (auto entryEc = std::error_code{}; std::filesystem::is_directory(*resolvedPathRes, entryEc))
       {
         auto testEc = std::error_code{};
@@ -1307,14 +1306,12 @@ namespace ao::rt
     // are added from their resolved paths after the walk.
     auto sheetDirectories = std::set<std::filesystem::path>{};
 
-    // Track which URIs we've seen on disk to identify MISSING tracks later
     auto seenUris = std::unordered_set<std::string>{};
     // A present entry that cannot be inspected safely prevents both that URI
     // and its descendants from being classified as missing.
     auto blockedUriPrefixes = std::unordered_set<std::string>{};
     auto unrepresentedNames = std::vector<std::string>{};
 
-    // 1. Walk Filesystem
     auto ec = std::error_code{};
     auto it = std::filesystem::recursive_directory_iterator{*rootRes, ec};
 
@@ -1359,7 +1356,6 @@ namespace ao::rt
       }
     }
 
-    // 2. Identify MISSING (In manifest but not on disk)
     addMissingEntries(items, snapshot.manifest, seenUris, blockedUriPrefixes, stopToken);
     auto spellings = classifySpellingEntries(resolvedRoot, unrepresentedNames, items, stopToken);
     auto pairedSources = classifyMovedEntries(items, spellings.fallbackPairs, stopToken);

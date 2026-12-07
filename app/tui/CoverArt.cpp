@@ -90,7 +90,6 @@ namespace ao::tui
 
     stbi_uc const* asStbiBytes(std::span<std::byte const> const encodedBytes) noexcept
     {
-      // stb's C API accepts an unsigned-byte view over the encoded byte buffer.
       return utility::bytes::unsignedCharData(encodedBytes);
     }
 

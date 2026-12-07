@@ -131,14 +131,11 @@ namespace ao::gtk::layout::test
   };
 
   /**
-   * @brief Whether @p widget or anything under it is an unknown-type placeholder.
+   * Whether @p widget or anything under it is an unknown-type placeholder.
    *
-   * A registry answers an unknown component type with a red placeholder label
-   * rather than a failure, so a document naming a type that was renamed away
-   * still builds a widget tree of the expected shape. A test that only checks
-   * the enclosing container therefore keeps passing while it exercises nothing
-   * but error placeholders; anything asserting a document "builds" has to ask
-   * this as well.
+   * A registry answers an unknown component type with a red placeholder label rather than a failure, so a test that
+   * only checks the enclosing container keeps passing while exercising nothing but error placeholders; anything
+   * asserting a document "builds" has to ask this as well.
    */
   bool containsLayoutErrorPlaceholder(Gtk::Widget& widget);
 

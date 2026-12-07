@@ -82,8 +82,6 @@ namespace ao::audio::test
   DecoderFactoryFn makeCountingDecoderFactory(std::vector<ScriptedTrack> tracks,
                                               std::shared_ptr<DecoderLifeCounters> countersPtr);
 
-  // A ScriptedTrack plus an optional post-seek read script (see
-  // ScriptedDecoderSession::setSeekReadScript).
   struct RegisteredTrack final
   {
     ScriptedTrack track;

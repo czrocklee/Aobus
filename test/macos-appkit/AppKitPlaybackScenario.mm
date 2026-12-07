@@ -695,7 +695,6 @@ namespace ao::appkit::test
 
             if (replaceNow && !options.pauseReplacement)
             {
-              // Advance the playing frame without changing its committed anchor.
               anchorElapsed = 8s;
               [playback renderFrameForState:session.state() elapsed:anchorElapsed modern:YES];
               requireSeekFrame(playback, slider, anchorElapsed, anchorTransport.duration, "Latest held frame");

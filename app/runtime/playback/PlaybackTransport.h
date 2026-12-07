@@ -72,6 +72,7 @@ namespace ao::rt
     friend class PlaybackTransport;
   };
 
+  // Call every public member on the executor's owning thread; an always-on contract rejects any other caller.
   class PlaybackTransport final
   {
   public:
@@ -134,22 +135,15 @@ namespace ao::rt
     PlaybackTransport(PlaybackTransport&&) = delete;
     PlaybackTransport& operator=(PlaybackTransport&&) = delete;
 
-    // Returns the latest published state. Control methods refresh this snapshot
-    // synchronously before they return, so after a control call returns state()
-    // already reflects that command's result. Only the asynchronous Player
-    // callbacks (backend/source events) advance the snapshot on a later executor
-    // turn. Like every public method below, must be called on the executor's
-    // owning thread (see the affinity note above the subscription methods).
+    // Control methods refresh this snapshot before returning, so state() already reflects the command's result.
+    // Only asynchronous Player callbacks advance it, on a later executor turn.
     PlaybackState const& state() const;
     bool hasDeferredResume() const;
     std::chrono::milliseconds elapsed() const;
 
-    // Subscription registration is part of the executor-affinity contract: these
-    // onXxx() methods must be called on the executor's owning thread, and the
-    // returned subscription must likewise be reset on that thread. Handlers are
-    // invoked on the executor thread when the matching signal is emitted. A
-    // handler must not synchronously destroy this transport; Debug contracts
-    // require teardown to be deferred to a later executor turn.
+    // Reset each returned subscription on the executor's owning thread as well. Handlers run on that thread when the
+    // matching signal is emitted and must not synchronously destroy this transport; Debug contracts require teardown
+    // to be deferred to a later executor turn.
 
     async::Subscription onPreparing(compat::MoveOnlyFunction<void()> handler);
     async::Subscription onStarted(compat::MoveOnlyFunction<void()> handler);
@@ -170,13 +164,9 @@ namespace ao::rt
     async::Subscription onRevealTrackRequested(compat::MoveOnlyFunction<void(RevealTrackRequested const&)> handler);
     async::Subscription onSeekUpdate(compat::MoveOnlyFunction<void(SeekUpdate const&)> handler);
 
-    // Starts a track by id, optionally suppressing playback announcements.
     Result<PreparedCancellationBarrier> playTrack(TrackId trackId, ListId sourceListId, bool announce = true);
 
-    // Lower-level playback entry point: start a fully-resolved request.
-    // playTrack() resolves a TrackId via the library and forwards here.
-    // Returns a failure when the track cannot be resolved or playback is
-    // rejected before the engine starts.
+    // Returns a failure when the track cannot be resolved or playback is rejected before the engine starts.
     Result<PreparedPlaybackStart> stagePlayback(PlaybackRequest const& request,
                                                 ListId sourceListId,
                                                 std::chrono::milliseconds initialOffset = {});
@@ -257,9 +247,7 @@ namespace ao::rt
     std::unique_ptr<Impl> _implPtr;
   };
 
-  // Resolves a library track into a fully-formed playback request. Shared by
-  // the transport's own track-addressed entry points and by succession, which
-  // resolves requests ahead of time to stage them off the executor.
+  // Also used by succession, which resolves requests ahead of time to stage them off the executor.
   Result<PlaybackTransport::PlaybackRequest> playbackRequestForTrack(library::MusicLibrary const& library,
                                                                      TrackId trackId);
   Result<PlaybackTransport::PlaybackRequest> playbackRequestForTrack(library::MusicLibrary const& library,

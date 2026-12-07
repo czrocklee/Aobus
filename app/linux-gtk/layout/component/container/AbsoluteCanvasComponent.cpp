@@ -282,7 +282,6 @@ namespace ao::gtk::layout
           crPtr->rectangle(0, 0, width, height);
           crPtr->stroke();
 
-          // Resize handles at 4 corners
           double const handleSize = 8.0;
 
           auto const drawHandle = [&](std::int32_t handleX, std::int32_t handleY)

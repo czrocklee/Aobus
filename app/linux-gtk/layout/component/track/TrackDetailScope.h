@@ -9,9 +9,6 @@
 
 namespace ao::gtk::layout
 {
-  /**
-   * @brief Interface for track detail data scope providers.
-   */
   class TrackDetailScope
   {
   public:

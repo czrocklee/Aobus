@@ -36,9 +36,7 @@ namespace ao::rt
 
 namespace ao::gtk
 {
-  /**
-   * @brief TrackQuickFilter is a global entry control that manages filtering for the focused track view.
-   */
+  // Global control acting on the focused track view.
   class TrackQuickFilter final : public Gtk::Box
   {
   public:

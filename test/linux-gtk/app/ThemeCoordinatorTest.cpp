@@ -45,7 +45,6 @@ namespace ao::gtk::test
       CHECK(window.has_css_class("ao-theme-modern"));
     }
 
-    // Token destroyed, window should be unregistered AND its active theme class removed
     CHECK_FALSE(window.has_css_class("ao-theme-modern"));
 
     coordinator.setTheme(uimodel::ThemePreset::Classic);

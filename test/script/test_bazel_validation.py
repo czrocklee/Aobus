@@ -71,7 +71,6 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertTrue(any(orphan in error for error in errors), errors)
         self.assertFalse(deferred or required)
 
-        # A test can also supply build evidence for a binary it requires.
         (self.root / orphan).unlink()
         reached = _document(executed=[test_owner, bench_owner])
         self.assertEqual(validation.registration_audit([reached], self.root), ([], {}, ["//test:engine_test"]))

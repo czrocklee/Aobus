@@ -321,7 +321,6 @@ class WinUiTest(unittest.TestCase):
             with mock.patch.object(winui.urllib.request, "urlopen", side_effect=served) as urlopen:
                 installer = winui._download_verified_installer(runtime, state_root)
                 self.assertEqual(installer.read_bytes(), payload)
-                # A verified download is reused without contacting the network again.
                 self.assertEqual(winui._download_verified_installer(runtime, state_root), installer)
             urlopen.assert_called_once_with(runtime.installer_url, timeout=winui._DOWNLOAD_TIMEOUT_SECONDS)
 

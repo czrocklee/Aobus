@@ -55,7 +55,6 @@ namespace ao::library::test
       std::atomic<bool> returned{false};
     };
 
-    // Non-owning markers for the two workers' individual public calls.
     struct ThreadProbes final
     {
       CommitGate* writer = nullptr;

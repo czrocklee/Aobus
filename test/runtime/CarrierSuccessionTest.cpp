@@ -264,7 +264,6 @@ namespace ao::rt::test
     CHECK(eventOrder.empty());
 
     auto captured = std::vector<std::byte>{};
-    // Cross A -> B and consume one quarter of B without delivering owner turns.
     renderExact(*fixture.renderTarget, kSegmentFrames + 147, captured);
     CHECK(nowPlaying.empty());
     CHECK(transport.state().nowPlaying.trackId == ids[0]);
@@ -391,7 +390,6 @@ namespace ao::rt::test
       expected.push_back(static_cast<std::byte>(byte));
     }
 
-    // The second segment starts at its own first frame.
     CHECK(captured == expected);
     CHECK(carrier.succession.state().currentTrackId == ids[1]);
   }

@@ -18,8 +18,7 @@
 
 namespace ao::winui::layout::test
 {
-  // These guards pin the native source wiring, not execution or control flow.
-  // They do not prove native dispatch, weak-target liveness, or retirement.
+  // These guards pin the native source wiring, not execution, dispatch, weak-target liveness, or retirement.
   namespace
   {
     std::string readSource(std::filesystem::path const& path)
