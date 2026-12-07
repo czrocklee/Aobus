@@ -6,20 +6,60 @@
 #include <boost/unordered/unordered_flat_set.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory_resource>
 #include <string_view>
 
 namespace ao::rt::detail
 {
   /**
+   * A string interned by a StringArena, held as one pointer: the arena stores
+   * each string's length just before its bytes, so the handle takes half the
+   * space of a string_view. Valid until its arena is cleared or destroyed. A
+   * default-constructed handle is the empty string.
+   */
+  class ArenaString final
+  {
+  public:
+    ArenaString() = default;
+
+    std::string_view view() const noexcept;
+
+    bool empty() const noexcept { return _bytes == nullptr; }
+
+    /// Compares the bytes; equal strings from one arena share a handle, so
+    /// those compare without reading their bytes.
+    std::int32_t compare(ArenaString const other) const noexcept
+    {
+      return _bytes == other._bytes ? 0 : view().compare(other.view());
+    }
+
+    friend bool operator==(ArenaString const lhs, ArenaString const rhs) noexcept
+    {
+      return lhs._bytes == rhs._bytes || lhs.view() == rhs.view();
+    }
+
+  private:
+    friend class StringArena;
+
+    // stored is the arena's copy, which its length precedes.
+    explicit ArenaString(std::string_view const stored) noexcept
+      : _bytes{stored.data()}
+    {
+    }
+
+    char const* _bytes = nullptr;
+  };
+
+  /**
    * Interning arena for immutable projection strings.
    *
    * Stores each unique string once in monotonic (bump-allocated) blocks and deduplicates by
-   * content. intern() returns a string_view that stays valid until clear() or destruction.
+   * content. intern() returns an ArenaString that stays valid until clear() or destruction.
    *
    * Bump allocation replaces a per-string heap allocation with amortized block allocation.
    * The flat dedup index stores views into arena bytes, so rehashing never invalidates the
-   * views held by a TrackListProjection.
+   * strings held by a TrackListProjection.
    */
   class StringArena final
   {
@@ -32,10 +72,13 @@ namespace ao::rt::detail
     StringArena& operator=(StringArena&&) = delete;
     ~StringArena() = default;
 
-    /** Stable view of the stored copy; equal inputs return the same view. */
-    std::string_view intern(std::string_view str);
+    /**
+     * Stable handle to the stored copy; equal inputs return the same handle.
+     * @pre @p str is shorter than 4 GiB.
+     */
+    ArenaString intern(std::string_view str);
 
-    /** Drop all interned strings and invalidate every previously returned view. */
+    /** Drop all interned strings and invalidate every previously returned handle. */
     void clear();
 
     std::size_t size() const noexcept { return _index.size(); }

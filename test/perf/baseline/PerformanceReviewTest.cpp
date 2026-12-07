@@ -268,7 +268,7 @@ namespace ao::rt::test
                                    std::size_t& generatedKeyBytes)
     {
       auto const sizeBefore = arena.size();
-      auto const interned = arena.intern(value);
+      auto const interned = arena.intern(value).view();
 
       if (arena.size() != sizeBefore)
       {

@@ -56,6 +56,8 @@ namespace ao::rt
     {
       std::size_t sortKeys = 0;
       std::size_t orderEntry = 0;
+      // Each row of a grouped projection keeps a heading beside its order entry.
+      std::size_t entryHeading = 0;
       std::size_t dictionaryCacheEntry = 0;
     };
 

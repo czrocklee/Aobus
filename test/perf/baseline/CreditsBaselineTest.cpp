@@ -679,6 +679,7 @@ namespace ao::rt::test
     for (auto const& [scenario, bytes] : std::to_array<std::pair<std::string_view, std::size_t>>({
            {"sort-keys-sizeof", sizes.sortKeys},
            {"order-entry-sizeof", sizes.orderEntry},
+           {"entry-heading-sizeof", sizes.entryHeading},
            {"dictionary-cache-entry-sizeof", sizes.dictionaryCacheEntry},
          }))
     {
@@ -708,7 +709,7 @@ namespace ao::rt::test
       measureScopedEdits(fixture, commands, changes, entries, dataset, measurements, warmups, samples);
     }
 
-    REQUIRE(measurements.size() == 104);
+    REQUIRE(measurements.size() == 105);
     writeReport(measurements, warmups, samples);
   }
 
