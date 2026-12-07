@@ -37,6 +37,8 @@ namespace ao::rt
       std::uint64_t rowIndexRebuilds = 0;
       // Full rebuilds whose load/sort-key phase ran as runChunks chunks.
       std::uint64_t parallelProjectionRebuilds = 0;
+      // Sorted chunk runs that full rebuilds and re-sorts merged into one order.
+      std::uint64_t mergedSortRuns = 0;
       // Resets issued because an incremental batch hit a snapshot mismatch:
       // missing or structurally invalid store rows, including the internally
       // divergent no-missing-rows class the reset silently heals.
@@ -56,6 +58,8 @@ namespace ao::rt
     {
       std::size_t sortKeys = 0;
       std::size_t orderEntry = 0;
+      // Each row of a grouped projection keeps a heading beside its order entry.
+      std::size_t entryHeading = 0;
       std::size_t dictionaryCacheEntry = 0;
     };
 

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 //
-// Serial versus runtime-partitioned projection rebuilds and smart-list
-// membership scans. Synthetic measurement with no machine-dependent pass/fail
-// thresholds; each policy's result is checked against the serial result.
+// Serial versus runtime-partitioned projection rebuilds, projection re-sorts,
+// and smart-list membership scans. Synthetic measurement with no
+// machine-dependent pass/fail thresholds; each policy's result is checked
+// against the serial result.
 
 #include "runtime/RuntimeOperationProbe.h"
 #include "runtime/source/SmartListEvaluator.h"
@@ -33,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <print>
@@ -198,10 +200,14 @@ namespace ao::rt::test
       auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(bench.ids);
 
-      for (auto const preset : {BuiltinPreset::Albums, BuiltinPreset::Songs})
+      // Source order needs no sort keys or headings, the least work per row to
+      // spread over chunks.
+      for (auto const& [scenario, spec] : std::to_array<std::pair<std::string_view, TrackPresentationSpec>>({
+             {"albums-preset", builtinTrackPresentationPreset(BuiltinPreset::Albums).spec},
+             {"songs-preset", builtinTrackPresentationPreset(BuiltinPreset::Songs).spec},
+             {"source-order", TrackPresentationSpec{}},
+           }))
       {
-        auto const spec = builtinTrackPresentationPreset(preset).spec;
-        auto const scenario = std::string_view{preset == BuiltinPreset::Albums ? "albums-preset" : "songs-preset"};
         auto const expectedOrder = projectionOrder(
           TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, bench.musicLibrary, spec, nullptr, {}});
 
@@ -233,6 +239,60 @@ namespace ao::rt::test
                                          .inputCount = trackCount};
           setPercentiles(measurement, elapsed);
           measurements.push_back(std::move(measurement));
+        }
+
+        if (spec.sortBy.empty())
+        {
+          continue;
+        }
+
+        // Reversing every term, or giving them a new precedence, keeps the sort
+        // fields, so setPresentation() re-sorts the entries the projection has
+        // instead of rebuilding them. Reversed chunks merge without
+        // interleaving; a new primary key interleaves every chunk.
+        auto reversedSpec = spec;
+
+        for (auto& term : reversedSpec.sortBy)
+        {
+          term.ascending = !term.ascending;
+        }
+
+        auto reprioritizedSpec = spec;
+        std::ranges::rotate(reprioritizedSpec.sortBy, std::next(reprioritizedSpec.sortBy.begin()));
+
+        for (auto const& [capability, resortSpec] :
+             {std::pair{std::string_view{"projection-resort"}, reversedSpec},
+              std::pair{std::string_view{"projection-reprioritize"}, reprioritizedSpec}})
+        {
+          auto const expectedResortOrder = projectionOrder(
+            TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, bench.musicLibrary, resortSpec, nullptr, {}});
+          REQUIRE(expectedResortOrder != expectedOrder);
+
+          for (auto const& policy : policies)
+          {
+            auto elapsed = sample(
+              warmups,
+              samples,
+              [&]
+              {
+                return std::make_unique<TrackListProjection>(
+                  ViewId{1}, TrackSourceLease{sourcePtr}, bench.musicLibrary, spec, nullptr, policy.runner);
+              },
+              [&](TrackListProjection& projection) { projection.setPresentation(resortSpec); },
+              [&](TrackListProjection const& projection)
+              {
+                REQUIRE(::ao::rt::detail::RuntimeOperationProbe::counts(projection).fullProjectionRebuilds == 1);
+                REQUIRE(projectionOrder(projection) == expectedResortOrder);
+              });
+
+            auto measurement = Measurement{.capability = std::string{capability},
+                                           .optPolicy = policy.name,
+                                           .scenario = std::string{scenario},
+                                           .dataset = dataset,
+                                           .inputCount = trackCount};
+            setPercentiles(measurement, elapsed);
+            measurements.push_back(std::move(measurement));
+          }
         }
       }
 

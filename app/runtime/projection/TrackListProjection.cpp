@@ -74,22 +74,22 @@ namespace ao::rt
       std::uint16_t trackNumber = 0;
       std::uint16_t movementNumber = 0;
       std::chrono::milliseconds duration{0};
-      std::string_view titleKey{};
-      std::string_view artistKey{};
-      std::string_view albumKey{};
-      std::string_view albumArtistKey{};
-      std::string_view genreKey{};
-      std::string_view composerKey{};
-      std::string_view conductorKey{};
-      std::string_view ensembleKey{};
-      std::string_view workKey{};
-      std::string_view soloistKey{};
+      detail::ArenaString titleKey{};
+      detail::ArenaString artistKey{};
+      detail::ArenaString albumKey{};
+      detail::ArenaString albumArtistKey{};
+      detail::ArenaString genreKey{};
+      detail::ArenaString composerKey{};
+      detail::ArenaString conductorKey{};
+      detail::ArenaString ensembleKey{};
+      detail::ArenaString workKey{};
+      detail::ArenaString soloistKey{};
     };
 
     struct GroupIdentityKey final
     {
-      std::string_view first{};
-      std::string_view second{};
+      detail::ArenaString first{};
+      detail::ArenaString second{};
 
       bool operator==(GroupIdentityKey const&) const = default;
     };
@@ -123,6 +123,20 @@ namespace ao::rt
         value);
     }
 
+    // The heading values of a grouped entry. Only the first entry of a section
+    // and the album-artist vote read them, so they stay out of OrderEntry,
+    // which sorts and merges move.
+    struct EntryHeading final
+    {
+      GroupSection::HeadingValue primary{};
+      GroupSection::HeadingValue secondary{};
+      GroupSection::HeadingValue tertiary{};
+      // Group identity of the track artist that an Album entry without an album
+      // artist names in its secondary slot; empty otherwise.
+      detail::ArenaString trackArtistIdentity{};
+      ResourceId imageId{kInvalidResourceId};
+    };
+
     struct OrderEntry final
     {
       TrackId trackId{};
@@ -131,17 +145,21 @@ namespace ao::rt
       // (the running index); parallel rebuilds assign chunk-relative ranks
       // (chunk begin + local size), so the value is not an array index --
       // only its relative order is contractual.
-      std::size_t sourceRank = 0;
+      std::uint32_t sourceRank = 0;
+      // Set when the presentation groups entries; storage that never
+      // reallocates owns the heading.
+      EntryHeading const* heading = nullptr;
       SortKeys keys{};
       GroupIdentityKey groupIdentity{};
-      GroupSection::HeadingValue primary{};
-      GroupSection::HeadingValue secondary{};
-      GroupSection::HeadingValue tertiary{};
-      // Group identity of the track artist that an Album entry without an album
-      // artist names in its secondary slot; empty otherwise.
-      std::string_view trackArtistIdentity{};
-      ResourceId imageId{kInvalidResourceId};
     };
+
+    // A source holds each 32-bit track id at most once, so its positions fit
+    // in a source rank.
+    std::uint32_t sourceRankAt(std::size_t const position)
+    {
+      AO_INVARIANT(position <= std::numeric_limits<std::uint32_t>::max());
+      return static_cast<std::uint32_t>(position);
+    }
 
     constexpr std::size_t kArticleAnLength = 3;
 
@@ -354,9 +372,9 @@ namespace ao::rt
       return term.ascending ? normalized : -normalized;
     }
 
-    std::string_view groupIdentityComponent(TrackGroupKey const groupBy,
-                                            TrackSortField const field,
-                                            GroupIdentityKey const& identity)
+    detail::ArenaString groupIdentityComponent(TrackGroupKey const groupBy,
+                                               TrackSortField const field,
+                                               GroupIdentityKey const& identity)
     {
       if (groupBy == TrackGroupKey::Album && field == TrackSortField::Album)
       {
@@ -441,8 +459,8 @@ namespace ao::rt
     struct CachedDictionaryText final
     {
       std::string_view raw;
-      std::string_view identityKey;
-      std::string_view sortKey;
+      detail::ArenaString identityKey;
+      detail::ArenaString sortKey;
     };
 
     // Resolve a dictionary id once for display, group identity, and ordering.
@@ -499,7 +517,7 @@ namespace ao::rt
                      std::string& scratch,
                      TextOrderingPolicy const* textOrderingPolicy)
     {
-      auto const sortText = [&](DictionaryId id) -> std::string_view
+      auto const sortText = [&](DictionaryId id) -> detail::ArenaString
       { return dictionaryTextCached(textCache, arena, scratch, dictionary, id, textOrderingPolicy).sortKey; };
 
       switch (field)
@@ -557,7 +575,7 @@ namespace ao::rt
       }
     }
 
-    std::string_view internPaddedYearKey(detail::StringArena& arena, std::uint16_t year)
+    detail::ArenaString internPaddedYearKey(detail::StringArena& arena, std::uint16_t year)
     {
       auto buf = std::array<char, kYearStrLen>{};
       auto const res = std::format_to_n(buf.data(), buf.size(), "{:05}", year);
@@ -565,6 +583,7 @@ namespace ao::rt
     }
 
     void fillGroupMetadata(OrderEntry& entry,
+                           EntryHeading& heading,
                            library::TrackView const& view,
                            library::DictionaryStore const& dictionary,
                            TrackGroupKey groupBy,
@@ -583,14 +602,14 @@ namespace ao::rt
         {
           auto const text = dictionaryText(view.metadata().artistId());
           entry.groupIdentity.first = text.identityKey;
-          entry.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Artist}
-                                           : GroupSection::HeadingValue{text.raw};
+          heading.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Artist}
+                                             : GroupSection::HeadingValue{text.raw};
         }
         break;
         case TrackGroupKey::Album:
           if (auto const optPrimary = view.coverArt().primary(); optPrimary)
           {
-            entry.imageId = optPrimary->resourceId;
+            heading.imageId = optPrimary->resourceId;
           }
 
           {
@@ -598,27 +617,27 @@ namespace ao::rt
             auto const albumArtist = dictionaryText(view.metadata().albumArtistId());
             entry.groupIdentity = {.first = albumArtist.identityKey, .second = album.identityKey};
 
-            entry.primary = album.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Album}
-                                              : GroupSection::HeadingValue{album.raw};
+            heading.primary = album.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Album}
+                                                : GroupSection::HeadingValue{album.raw};
 
             if (!albumArtist.raw.empty())
             {
-              entry.secondary = albumArtist.raw;
+              heading.secondary = albumArtist.raw;
             }
             else if (auto const artist = dictionaryText(view.metadata().artistId()); !artist.raw.empty())
             {
               // Without an album artist the slot names the track artist;
               // resolveTrackArtist() settles the artist of the whole group.
-              entry.secondary = artist.raw;
-              entry.trackArtistIdentity = artist.identityKey;
+              heading.secondary = artist.raw;
+              heading.trackArtistIdentity = artist.identityKey;
             }
             else
             {
-              entry.secondary = MissingTrackValueKind::Artist;
+              heading.secondary = MissingTrackValueKind::Artist;
             }
 
             auto const year = view.metadata().year();
-            entry.tertiary =
+            heading.tertiary =
               year != 0 ? GroupSection::HeadingValue{year} : GroupSection::HeadingValue{MissingTrackValueKind::Year};
           }
 
@@ -627,40 +646,40 @@ namespace ao::rt
         {
           auto const text = dictionaryText(view.metadata().albumArtistId());
           entry.groupIdentity.first = text.identityKey;
-          entry.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Artist}
-                                           : GroupSection::HeadingValue{text.raw};
+          heading.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Artist}
+                                             : GroupSection::HeadingValue{text.raw};
         }
         break;
         case TrackGroupKey::Genre:
         {
           auto const text = dictionaryText(view.metadata().genreId());
           entry.groupIdentity.first = text.identityKey;
-          entry.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Genre}
-                                           : GroupSection::HeadingValue{text.raw};
+          heading.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Genre}
+                                             : GroupSection::HeadingValue{text.raw};
         }
         break;
         case TrackGroupKey::Composer:
         {
           auto const text = dictionaryText(view.metadata().composerId());
           entry.groupIdentity.first = text.identityKey;
-          entry.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Composer}
-                                           : GroupSection::HeadingValue{text.raw};
+          heading.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Composer}
+                                             : GroupSection::HeadingValue{text.raw};
         }
         break;
         case TrackGroupKey::Conductor:
         {
           auto const text = dictionaryText(firstCreditNameId(view, library::CreditKind::Conductor));
           entry.groupIdentity.first = text.identityKey;
-          entry.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Conductor}
-                                           : GroupSection::HeadingValue{text.raw};
+          heading.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Conductor}
+                                             : GroupSection::HeadingValue{text.raw};
         }
         break;
         case TrackGroupKey::Ensemble:
         {
           auto const text = dictionaryText(firstCreditNameId(view, library::CreditKind::Ensemble));
           entry.groupIdentity.first = text.identityKey;
-          entry.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Ensemble}
-                                           : GroupSection::HeadingValue{text.raw};
+          heading.primary = text.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Ensemble}
+                                             : GroupSection::HeadingValue{text.raw};
         }
         break;
         case TrackGroupKey::Work:
@@ -668,17 +687,17 @@ namespace ao::rt
           auto const work = dictionaryText(view.work().workId());
           auto const composer = dictionaryText(view.metadata().composerId());
           entry.groupIdentity = {.first = composer.identityKey, .second = work.identityKey};
-          entry.primary = work.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Work}
-                                           : GroupSection::HeadingValue{work.raw};
-          entry.secondary = composer.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Composer}
-                                                 : GroupSection::HeadingValue{composer.raw};
+          heading.primary = work.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Work}
+                                             : GroupSection::HeadingValue{work.raw};
+          heading.secondary = composer.raw.empty() ? GroupSection::HeadingValue{MissingTrackValueKind::Composer}
+                                                   : GroupSection::HeadingValue{composer.raw};
         }
         break;
         case TrackGroupKey::Year:
         {
           std::uint16_t const year = entry.keys.year;
           entry.groupIdentity.first = internPaddedYearKey(arena, year);
-          entry.primary =
+          heading.primary =
             (year == 0) ? GroupSection::HeadingValue{MissingTrackValueKind::Year} : GroupSection::HeadingValue{year};
         }
 
@@ -729,26 +748,31 @@ namespace ao::rt
     std::vector<TrackSortTerm> sortBy;
     Comparator comparator;
     library::TrackStore::Reader::LoadMode loadMode = library::TrackStore::Reader::LoadMode::Hot;
-    // Derived sort/group key views in orderIndex/sections/dictionaryTextCache point into
-    // the arena (bump-allocated and content-deduplicated), so it is declared first to outlive
+    // Derived sort/group keys in orderIndex/sections/headingStorage/dictionaryTextCache point
+    // into the arena (bump-allocated and content-deduplicated), so it is declared first to outlive
     // them. Raw cache views borrow the library dictionary, which outlives this projection.
     // normScratch is a reused buffer that keeps the per-track normalization path allocation-free.
     detail::StringArena stringArena;
     std::string normScratch;
     DictionaryTextCache dictionaryTextCache;
     // Parallel full rebuilds shard their derived strings across worker chunks;
-    // each chunk owns one shard, so no locking is needed and the views stay
+    // each chunk owns one shard, so no locking is needed and the keys stay
     // valid until the next full rebuild clears them. std::deque keeps shard
     // references stable while shards are appended. Chunks intern into their
     // shards at once, so each shard gets cache lines of its own.
     std::deque<utility::CacheLineIsolated<detail::StringArena>> parallelArenas;
+    // Headings of grouped entries, in blocks that never reallocate, so entries
+    // can point at them. Incremental updates leave the headings of replaced
+    // and removed entries in place; the full rebuild that shouldRebase()
+    // forces once enough rows have changed clears them with the arenas.
+    std::deque<std::vector<EntryHeading>> headingStorage;
     async::ChunkRunner rebuildChunks{};
 
     std::vector<TrackId> sourceOrder;
     std::vector<OrderEntry> orderIndex;
     // Flat (open-addressing) map: contiguous bucket array, so rebuilding the index costs
     // no per-entry node allocation. Values are plain indices that nobody aliases, so the
-    // rehash-on-grow relocation is safe here (unlike the arena-backed views, which stay
+    // rehash-on-grow relocation is safe here (unlike the arena-backed keys, which stay
     // valid only because the arena bytes never move).
     boost::unordered_flat_map<TrackId, std::size_t, std::hash<TrackId>> rowIndexByTrackId;
     std::vector<GroupSection> sections;
@@ -759,12 +783,15 @@ namespace ao::rt
     bool sourceInvalidated = false;
     async::Subscription sourceSubscription;
 
+    // A grouped entry's heading is appended to headings, which must have room
+    // for it, so that the headings already there do not move.
     OrderEntry buildOrderEntry(TrackId id,
                                library::TrackView const& view,
                                library::DictionaryStore const& dictionary,
                                DictionaryTextCache& textCache,
                                detail::StringArena& arena,
-                               std::string& scratch)
+                               std::string& scratch,
+                               std::vector<EntryHeading>& headings)
     {
       auto entry = OrderEntry{.trackId = id};
       fillSortKeys(
@@ -772,15 +799,46 @@ namespace ao::rt
 
       if (presentation.groupBy != TrackGroupKey::None)
       {
-        fillGroupMetadata(entry, view, dictionary, presentation.groupBy, textCache, arena, scratch, textOrderingPolicy);
+        AO_EXPECTS(headings.size() < headings.capacity());
+        auto& heading = headings.emplace_back();
+        fillGroupMetadata(
+          entry, heading, view, dictionary, presentation.groupBy, textCache, arena, scratch, textOrderingPolicy);
+        entry.heading = &heading;
       }
 
       return entry;
     }
 
-    OrderEntry buildOrderEntry(TrackId id, library::TrackView const& view, library::DictionaryStore const& dictionary)
+    OrderEntry buildOrderEntry(TrackId id,
+                               library::TrackView const& view,
+                               library::DictionaryStore const& dictionary,
+                               std::vector<EntryHeading>& headings)
     {
-      return buildOrderEntry(id, view, dictionary, dictionaryTextCache, stringArena, normScratch);
+      return buildOrderEntry(id, view, dictionary, dictionaryTextCache, stringArena, normScratch, headings);
+    }
+
+    // Keeps the headings that entries point at; an ungrouped build has none.
+    // Moving a vector leaves its elements where they are, so the entries still
+    // point at their headings.
+    void keepHeadings(std::vector<EntryHeading> headings)
+    {
+      if (!headings.empty())
+      {
+        headingStorage.push_back(std::move(headings));
+      }
+    }
+
+    // Heading storage with room for the headings of entryCount grouped entries.
+    std::vector<EntryHeading> reserveHeadings(std::size_t const entryCount) const
+    {
+      auto headings = std::vector<EntryHeading>{};
+
+      if (presentation.groupBy != TrackGroupKey::None)
+      {
+        headings.reserve(entryCount);
+      }
+
+      return headings;
     }
 
     std::size_t totalArenaBytes() const noexcept
@@ -797,31 +855,31 @@ namespace ao::rt
 
     void clearDerivedTextStorage()
     {
+      headingStorage.clear();
       dictionaryTextCache.clear();
       stringArena.clear();
       parallelArenas.clear();
       normScratch.clear();
     }
 
-    // A full rebuild's load/sort-key phase and sort are split into exactly
-    // kParallelRebuildChunks chunks of at least kParallelRebuildMinChunkRows
-    // rows, or not at all. Measured on a 32-thread machine: two chunks were
-    // slower than serial, because the chunk results copy and merge cost more
-    // than half the per-row work saves, and more than four chunks gained
-    // nothing, because chunks contend on the shared dictionary and every merge
-    // level is memory-bound.
+    // A full rebuild's load/sort-key phase and sort take one chunk per thread
+    // of the runner, but no more than kParallelRebuildMaxChunks chunks or one
+    // per kParallelRebuildMinChunkRows rows. Measured on 100,000 rows, two
+    // chunks already rebuilt about 40% faster than serial. Eight chunks rebuilt
+    // 9-18% faster than four and re-sorted interleaved keys 8-9% faster, but a
+    // re-sort over them merges a third level, which keeps three copies of the
+    // rows, and slowed reversed re-sorts by 8-10%.
     static constexpr std::size_t kParallelRebuildMinChunkRows = 2048;
-    static constexpr std::size_t kParallelRebuildChunks = 4;
+    static constexpr std::size_t kParallelRebuildMaxChunks = 4;
+    // A row that needs neither sort keys nor a heading costs only its store
+    // lookup, about a fifth of a sorted row, so a chunk needs more of them to
+    // pay for its setup. On two CPUs, two chunks of 2,048 such rows rebuilt 7%
+    // slower than serial at the median, and two of 4,096 rows 31% faster.
+    static constexpr std::size_t kParallelIdOnlyMinChunkRows = 4096;
 
-    async::ChunkPlan rebuildChunkPlan(std::size_t const rowCount) const noexcept
+    async::ChunkPlan rebuildChunkPlan(std::size_t const rowCount, std::size_t const minChunkRows) const noexcept
     {
-      if (auto const plan = rebuildChunks.planChunks(rowCount, kParallelRebuildMinChunkRows, kParallelRebuildChunks);
-          plan.count == kParallelRebuildChunks)
-      {
-        return plan;
-      }
-
-      return async::ChunkPlan{.count = 1, .size = rowCount};
+      return rebuildChunks.planChunks(rowCount, minChunkRows, kParallelRebuildMaxChunks);
     }
 
     Impl(ViewId vid,
@@ -863,13 +921,14 @@ namespace ao::rt
       {
         if (auto const& entry = orderIndex[index]; sections.empty() || sections.back().identity != entry.groupIdentity)
         {
+          auto const& heading = *entry.heading;
           sections.push_back(GroupSection{
             .rows = {.start = index, .count = 1},
             .identity = entry.groupIdentity,
-            .primary = entry.primary,
-            .secondary = entry.secondary,
-            .tertiary = entry.tertiary,
-            .imageId = entry.imageId,
+            .primary = heading.primary,
+            .secondary = heading.secondary,
+            .tertiary = heading.tertiary,
+            .imageId = heading.imageId,
           });
         }
         else
@@ -894,13 +953,15 @@ namespace ao::rt
     static void resolveTrackArtist(GroupSection& section, std::span<OrderEntry const> rows) noexcept
     {
       // Boyer-Moore majority vote: only this candidate can hold a majority.
-      auto candidate = std::string_view{};
+      auto candidate = detail::ArenaString{};
       std::size_t lead = 0;
       std::size_t artistRows = 0;
 
       for (auto const& row : rows)
       {
-        if (row.trackArtistIdentity.empty())
+        auto const identity = row.heading->trackArtistIdentity;
+
+        if (identity.empty())
         {
           continue;
         }
@@ -909,10 +970,10 @@ namespace ao::rt
 
         if (lead == 0)
         {
-          candidate = row.trackArtistIdentity;
+          candidate = identity;
           lead = 1;
         }
-        else if (row.trackArtistIdentity == candidate)
+        else if (identity == candidate)
         {
           ++lead;
         }
@@ -927,16 +988,16 @@ namespace ao::rt
         return;
       }
 
-      OrderEntry const* firstVote = nullptr;
+      EntryHeading const* firstVote = nullptr;
       std::size_t votes = 0;
 
       for (auto const& row : rows)
       {
-        if (row.trackArtistIdentity == candidate)
+        if (row.heading->trackArtistIdentity == candidate)
         {
           if (votes == 0)
           {
-            firstVote = &row;
+            firstVote = row.heading;
           }
 
           ++votes;
@@ -955,17 +1016,16 @@ namespace ao::rt
       rowIndexByTrackId.clear();
       sections.clear();
 
-      // A full rebuild discards every container that holds an arena-backed view, so this is
-      // the one safe point to reclaim the arena: clear the view holders first, then the text
-      // cache (whose derived values are arena views too), then the arena itself. Without
+      // A full rebuild discards every container that holds an arena-backed key, so this is
+      // the one safe point to reclaim the arena: clear the key holders first, then the text
+      // cache (whose derived values are arena keys too), then the arena itself. Without
       // this the arena would only grow across presentation switches / resets, trading the
       // allocation wins for unbounded memory. Incremental insert/update/remove must NOT clear:
-      // they keep existing entries whose views still point into the arena.
+      // they keep existing entries whose keys still point into the arena.
       clearDerivedTextStorage();
 
       auto const& source = sourceLease.source();
       sourceOrder.reserve(source.size());
-      orderIndex.reserve(source.size());
 
       for (std::size_t index = 0; index < source.size(); ++index)
       {
@@ -974,33 +1034,44 @@ namespace ao::rt
 
       auto const entriesDependOnTrackData = comparator || presentation.groupBy != TrackGroupKey::None;
 
-      if (auto const plan = rebuildChunkPlan(sourceOrder.size()); plan.count > 1)
+      auto const minChunkRows = entriesDependOnTrackData ? kParallelRebuildMinChunkRows : kParallelIdOnlyMinChunkRows;
+
+      if (auto const plan = rebuildChunkPlan(sourceOrder.size(), minChunkRows); plan.count > 1)
       {
         ++operationCounts.parallelProjectionRebuilds;
         buildOrderEntriesParallel(plan, library.dictionary(), entriesDependOnTrackData);
       }
       else
       {
-        auto const transaction = library.readTransaction();
-        auto const reader = library.tracks().reader(transaction);
-        auto const& dictionary = library.dictionary();
+        orderIndex.reserve(sourceOrder.size());
+        auto headings = reserveHeadings(sourceOrder.size());
 
-        reader.visitTracks(sourceOrder,
-                           loadMode,
-                           [&](TrackId trackId, library::TrackView const& view)
-                           {
-                             if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+        // Entries hold arena and dictionary text, not store pages, so the read
+        // snapshot ends before the sort.
+        {
+          auto const transaction = library.readTransaction();
+          auto const reader = library.tracks().reader(transaction);
+          auto const& dictionary = library.dictionary();
+
+          reader.visitTracks(sourceOrder,
+                             loadMode,
+                             [&](TrackId trackId, library::TrackView const& view)
                              {
-                               auto entry = buildOrderEntry(trackId, view, dictionary);
-                               entry.sourceRank = orderIndex.size();
-                               orderIndex.push_back(std::move(entry));
-                             }
-                           });
-      }
+                               if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+                               {
+                                 auto entry = buildOrderEntry(trackId, view, dictionary, headings);
+                                 entry.sourceRank = sourceRankAt(orderIndex.size());
+                                 orderIndex.push_back(std::move(entry));
+                               }
+                             });
+        }
 
-      if (comparator)
-      {
-        sortOrderIndex();
+        keepHeadings(std::move(headings));
+
+        if (comparator)
+        {
+          std::ranges::sort(orderIndex, std::ref(comparator));
+        }
       }
 
       rebuildRowIndex();
@@ -1013,10 +1084,12 @@ namespace ao::rt
     }
 
     // Splits the per-track load and sort-key phase across the runtime worker
-    // pool. Each chunk reads through its own read transaction/reader and
-    // interns into its own arena shard and dictionary-key cache, so chunks
-    // share no mutable state; results are merged in chunk order to keep the
-    // upstream source order (and therefore sourceRank tie-breaking) intact.
+    // pool and leaves orderIndex in its final order. Each chunk reads through
+    // its own read transaction/reader and interns into its own arena shard and
+    // dictionary-key cache, so chunks share no mutable state. With a
+    // comparator, each chunk sorts its rows while they are still in its
+    // worker's cache and the sorted runs are merged; without one, the runs are
+    // concatenated in chunk order, which is the upstream source order.
     void buildOrderEntriesParallel(async::ChunkPlan const plan,
                                    library::DictionaryStore const& dictionary,
                                    bool const entriesDependOnTrackData)
@@ -1028,46 +1101,90 @@ namespace ao::rt
         parallelArenas.emplace_back();
       }
 
+      if (comparator && chunkCount > 2)
+      {
+        // Holding the previous order's storage through a merge level would
+        // keep a third copy of the rows; two chunks merge straight into it.
+        orderIndex = std::vector<OrderEntry>{};
+      }
+
+      struct ChunkEntries final
+      {
+        std::vector<OrderEntry> entries;
+        std::vector<EntryHeading> headings;
+      };
+
       auto results = rebuildChunks.mapChunks(
         chunkCount,
         [this, &dictionary, entriesDependOnTrackData, chunkSize](std::size_t const chunk)
         {
           auto const begin = chunk * chunkSize;
           auto const end = std::min(begin + chunkSize, sourceOrder.size());
-          auto const transaction = library.readTransaction();
-          auto const reader = library.tracks().reader(transaction);
-          auto scratch = std::string{};
-          auto textCache = DictionaryTextCache{};
-          auto local = std::vector<OrderEntry>{};
-          local.reserve(end - begin);
-          auto& arena = parallelArenas[chunk].value;
-          auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
+          auto local = ChunkEntries{.entries = {}, .headings = reserveHeadings(end - begin)};
+          local.entries.reserve(end - begin);
 
-          reader.visitTracks(ids,
-                             loadMode,
-                             [&](TrackId trackId, library::TrackView const& view)
-                             {
-                               if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+          // Entries hold arena and dictionary text, not store pages, so the read
+          // snapshot ends before the sort.
+          {
+            auto const transaction = library.readTransaction();
+            auto const reader = library.tracks().reader(transaction);
+            auto scratch = std::string{};
+            auto textCache = DictionaryTextCache{};
+            auto& arena = parallelArenas[chunk].value;
+            auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
+
+            reader.visitTracks(ids,
+                               loadMode,
+                               [&](TrackId trackId, library::TrackView const& view)
                                {
-                                 auto entry = buildOrderEntry(trackId, view, dictionary, textCache, arena, scratch);
-                                 entry.sourceRank = begin + local.size();
-                                 local.push_back(std::move(entry));
-                               }
-                             });
+                                 if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+                                 {
+                                   auto entry = buildOrderEntry(
+                                     trackId, view, dictionary, textCache, arena, scratch, local.headings);
+                                   entry.sourceRank = sourceRankAt(begin + local.entries.size());
+                                   local.entries.push_back(std::move(entry));
+                                 }
+                               });
+          }
+
+          if (comparator)
+          {
+            std::ranges::sort(local.entries, std::ref(comparator));
+          }
+
           return local;
         });
 
-      for (auto& local : results)
+      auto runs = std::vector<std::vector<OrderEntry>>{};
+      runs.reserve(results.size());
+
+      for (auto& result : results)
       {
-        orderIndex.insert(
-          orderIndex.end(), std::make_move_iterator(local.begin()), std::make_move_iterator(local.end()));
+        keepHeadings(std::move(result.headings));
+        runs.push_back(std::move(result.entries));
+      }
+
+      if (comparator)
+      {
+        operationCounts.mergedSortRuns += runs.size();
+        mergeRunsInto(std::move(runs), orderIndex);
+        return;
+      }
+
+      orderIndex.reserve(sourceOrder.size());
+
+      for (auto& run : runs)
+      {
+        orderIndex.insert(orderIndex.end(), std::make_move_iterator(run.begin()), std::make_move_iterator(run.end()));
       }
     }
 
+    // Re-sorts the order index by the current comparator, keeping every entry
+    // and its derived keys.
     void sortOrderIndex()
     {
       auto const rowCount = orderIndex.size();
-      auto const [chunkCount, chunkSize] = rebuildChunkPlan(rowCount);
+      auto const [chunkCount, chunkSize] = rebuildChunkPlan(rowCount, kParallelRebuildMinChunkRows);
 
       if (chunkCount <= 1)
       {
@@ -1075,66 +1192,98 @@ namespace ao::rt
         return;
       }
 
-      // Sort contiguous chunks on the worker pool, then merge the sorted runs
-      // with a parallel pairwise merge tree (ping-pong between orderIndex and a
-      // scratch buffer). The comparator only reads arena-backed views, which are
-      // immutable once the build phase has finished.
-      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
-      chunks.reserve(chunkCount);
+      // Each chunk sorts its slice in place. The first merge level copies the
+      // sorted slices out, so the last can merge back into the order index and
+      // reuse its storage. The comparator only reads arena-backed keys, which
+      // stay valid.
+      static_assert(kParallelRebuildMaxChunks <= 4,
+                    "More slices would merge another level while the order index still holds the rows, "
+                    "keeping three copies of them.");
+      auto slices = std::vector<std::span<OrderEntry const>>{};
+      auto sorts = std::vector<compat::MoveOnlyFunction<void()>>{};
+      slices.reserve(chunkCount);
+      sorts.reserve(chunkCount);
 
       for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
       {
         auto const begin = chunk * chunkSize;
-        auto const end = std::min(begin + chunkSize, rowCount);
-        chunks.emplace_back(
-          [this, begin, end]
-          {
-            std::sort(orderIndex.begin() + static_cast<std::ptrdiff_t>(begin),
-                      orderIndex.begin() + static_cast<std::ptrdiff_t>(end),
-                      std::ref(comparator));
-          });
+        auto const rows = std::span{orderIndex}.subspan(begin, std::min(chunkSize, rowCount - begin));
+        slices.emplace_back(rows);
+        sorts.emplace_back([this, rows] { std::ranges::sort(rows, std::ref(comparator)); });
       }
 
-      rebuildChunks.runChunks(std::move(chunks));
+      rebuildChunks.runChunks(std::move(sorts));
+      operationCounts.mergedSortRuns += chunkCount;
 
-      // The merge tree ping-pongs between the order index and a full-size
-      // scratch, so a parallel sort transiently doubles the index's peak
-      // memory for the duration of the sort.
-      auto buffer = std::vector<OrderEntry>{};
-      buffer.resize(rowCount);
-      auto* src = &orderIndex;
-      auto* dst = &buffer;
-      auto width = chunkSize;
-
-      while (width < rowCount)
+      // Two halves merge in place through a buffer of the shorter one, which
+      // costs less than merging them into new storage.
+      if (chunkCount == 2)
       {
-        auto merges = std::vector<compat::MoveOnlyFunction<void()>>{};
+        std::ranges::inplace_merge(
+          orderIndex, orderIndex.begin() + static_cast<std::ptrdiff_t>(chunkSize), std::ref(comparator));
+        return;
+      }
 
-        for (std::size_t base = 0; base < rowCount; base += (2 * width))
+      mergeRunsInto(mergeRunPairs(slices), orderIndex);
+    }
+
+    // Merges each pair of sorted runs into a new run, the pairs on the worker
+    // pool. An odd last run is copied into its new run as it is: a slice of
+    // the order index cannot move out, since the last level writes over it.
+    template<typename Run>
+    std::vector<std::vector<OrderEntry>> mergeRunPairs(std::vector<Run> const& runs) const
+    {
+      return rebuildChunks.mapChunks((runs.size() + 1) / 2,
+                                     [this, &runs](std::size_t const pair)
+                                     {
+                                       auto const& lhs = runs[2 * pair];
+                                       auto merged = std::vector<OrderEntry>{};
+
+                                       if ((2 * pair) + 1 == runs.size())
+                                       {
+                                         merged.assign(lhs.begin(), lhs.end());
+                                         return merged;
+                                       }
+
+                                       auto const& rhs = runs[(2 * pair) + 1];
+                                       merged.reserve(lhs.size() + rhs.size());
+                                       std::ranges::merge(lhs, rhs, std::back_inserter(merged), std::ref(comparator));
+                                       return merged;
+                                     });
+    }
+
+    // Merges two or more sorted runs into out, a level at a time with each
+    // level's merges on the worker pool. The last level merges into out,
+    // reusing its storage.
+    void mergeRunsInto(std::vector<std::vector<OrderEntry>> runs, std::vector<OrderEntry>& out) const
+    {
+      AO_EXPECTS(runs.size() >= 2);
+
+      while (runs.size() > 2)
+      {
+        // A run without a merge partner moves up a level instead of being
+        // copied.
+        auto optUnpaired = std::optional<std::vector<OrderEntry>>{};
+
+        if (runs.size() % 2 != 0)
         {
-          auto const mid = std::min(base + width, rowCount);
-          auto const hi = std::min(base + (2 * width), rowCount);
-          merges.emplace_back(
-            [this, src, dst, base, mid, hi]
-            {
-              std::merge(src->begin() + static_cast<std::ptrdiff_t>(base),
-                         src->begin() + static_cast<std::ptrdiff_t>(mid),
-                         src->begin() + static_cast<std::ptrdiff_t>(mid),
-                         src->begin() + static_cast<std::ptrdiff_t>(hi),
-                         dst->begin() + static_cast<std::ptrdiff_t>(base),
-                         std::ref(comparator));
-            });
+          optUnpaired = std::move(runs.back());
+          runs.pop_back();
         }
 
-        rebuildChunks.runChunks(std::move(merges));
-        std::swap(src, dst);
-        width *= 2;
+        auto merged = mergeRunPairs(runs);
+
+        if (optUnpaired)
+        {
+          merged.push_back(std::move(*optUnpaired));
+        }
+
+        runs = std::move(merged);
       }
 
-      if (src != &orderIndex)
-      {
-        orderIndex = std::move(*src);
-      }
+      out.clear();
+      out.reserve(runs[0].size() + runs[1].size());
+      std::ranges::merge(runs[0], runs[1], std::back_inserter(out), std::ref(comparator));
     }
 
     void rebuildRowIndex()
@@ -1319,6 +1468,7 @@ namespace ao::rt
         return replacementEntries;
       }
 
+      auto headings = reserveHeadings(replacementIds.size());
       auto const transaction = library.readTransaction();
       auto const reader = library.tracks().reader(transaction);
       auto const& dictionary = library.dictionary();
@@ -1337,10 +1487,11 @@ namespace ao::rt
           return std::nullopt;
         }
 
-        replacementEntries.push_back(entriesDependOnTrackData ? buildOrderEntry(trackId, *optView, dictionary)
+        replacementEntries.push_back(entriesDependOnTrackData ? buildOrderEntry(trackId, *optView, dictionary, headings)
                                                               : OrderEntry{.trackId = trackId});
       }
 
+      keepHeadings(std::move(headings));
       return replacementEntries;
     }
 
@@ -1367,14 +1518,14 @@ namespace ao::rt
         {
           auto const rank = sourceRanks.find(entry.trackId);
           AO_INVARIANT(rank != sourceRanks.end(), "Retained projection entry is absent from the final source");
-          entry.sourceRank = rank->second;
+          entry.sourceRank = sourceRankAt(rank->second);
         }
 
         for (auto& entry : replacementEntries)
         {
           auto const rank = sourceRanks.find(entry.trackId);
           AO_INVARIANT(rank != sourceRanks.end(), "Replacement projection entry is absent from the final source");
-          entry.sourceRank = rank->second;
+          entry.sourceRank = sourceRankAt(rank->second);
         }
 
         // Moves are remove/insert pairs, so moved and updated entries are
@@ -1558,8 +1709,8 @@ namespace ao::rt
 
       for (auto const& section : sections)
       {
-        combineHash(fingerprint.hash, std::hash<std::string_view>{}(section.identity.first));
-        combineHash(fingerprint.hash, std::hash<std::string_view>{}(section.identity.second));
+        combineHash(fingerprint.hash, std::hash<std::string_view>{}(section.identity.first.view()));
+        combineHash(fingerprint.hash, std::hash<std::string_view>{}(section.identity.second.view()));
         combineHeadingHash(fingerprint.hash, section.primary);
         combineHeadingHash(fingerprint.hash, section.secondary);
         combineHeadingHash(fingerprint.hash, section.tertiary);
@@ -1975,6 +2126,7 @@ namespace ao::rt
     {
       return {.sortKeys = sizeof(SortKeys),
               .orderEntry = sizeof(OrderEntry),
+              .entryHeading = sizeof(EntryHeading),
               .dictionaryCacheEntry = sizeof(DictionaryTextCache::value_type)};
     }
   } // namespace detail
