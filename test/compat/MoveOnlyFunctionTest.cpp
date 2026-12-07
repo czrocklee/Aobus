@@ -116,6 +116,13 @@ namespace ao::compat::test
     CHECK(valid() == 7);
   }
 
+  TEST_CASE("MoveOnlyFunction - a function named without & holds that function")
+  {
+    auto function = Portable<std::int32_t()>{freeFunction};
+    REQUIRE(function);
+    CHECK(function() == 7);
+  }
+
   TEST_CASE("MoveOnlyFunction - moving empties the source and keeps one live target")
   {
     std::int32_t liveCount = 0;

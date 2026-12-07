@@ -46,7 +46,7 @@ namespace ao::compat::detail
       requires(!std::is_same_v<Callable, PortableMoveOnlyFunction> && std::is_invocable_r_v<R, Callable&, Args...>)
     PortableMoveOnlyFunction(F&& callable)
     {
-      if constexpr (std::is_pointer_v<Callable> || std::is_member_pointer_v<Callable>)
+      if constexpr (std::is_pointer_v<std::remove_cvref_t<F>> || std::is_member_pointer_v<Callable>)
       {
         // The standard type is empty when built from a null pointer, and
         // ScopedRegistration-style `if (function)` guards depend on that.
