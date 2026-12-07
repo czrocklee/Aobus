@@ -103,6 +103,25 @@ git diff --no-index --no-ext-diff --exit-code "$audit/expected" "$audit/actual"
 shasum -a 256 "$audit/vcpkg.tar.gz"
 ```
 
+## Updating the macOS LLVM toolchain archive
+
+Homebrew builds no Intel macOS bottles, so the `macOS LLVM toolchain` workflow
+builds relocatable LLVM archives for both macOS architectures from the
+llvm-project source pinned in `script/ao/macos-llvm-toolchain.json`.
+`script/ao/macos-llvm-build.sh` follows Homebrew's macOS `llvm` configuration,
+including its `libc++` availability annotations, without the PGO bootstrap,
+MLIR, Polly, OpenMP, Z3, zstd, libffi, or targets other than AArch64 and X86.
+
+1. Update `version` and `sourceSha256`, cross-checking the checksum against the
+   llvm-project release signature or the Homebrew `llvm` formula, and reset
+   `revision` to 1. Increment `revision` instead when only the build recipe
+   changes.
+2. Open a pull request; the workflow builds both archives on the CI runner
+   images.
+3. After merge, run the workflow on `main` with **publish** set. It attests each
+   archive's build provenance and creates the `macos-llvm-<version>-<revision>`
+   release; it fails rather than replace an existing release.
+
 ## Updating Python, Ruff, mypy, or the documentation parser
 
 1. Update exact versions in `script/ao/toolchain.json` (and update

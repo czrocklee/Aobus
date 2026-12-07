@@ -18,6 +18,7 @@ and digests; follow [dependency upgrade](dependency-upgrade.md) to change pins.
 | Structural C++ import closures, ABI defines, and metadata repairs     | `config/bazel/dependencies.json` (no accepted-version table)                                 |
 | Bazel executable version                                              | `.bazelversion`, `script/ao/bazel-toolchain.json`                                            |
 | macOS compiler formula, deployment target, and vcpkg source archive   | `script/ao/macos-toolchain.json`                                                             |
+| macOS LLVM toolchain archive source, revision, and build recipe       | `script/ao/macos-llvm-toolchain.json`, `script/ao/macos-llvm-build.sh`                       |
 | Windows LLVM SDK archive, SHA-256, and required files                 | `script/ao/windows-llvm-sdk.json`                                                            |
 | CI `bazel-remote` proxy and Windows WSL2 rootfs digests               | `script/ao/bazel-remote.json`                                                                |
 | Buildifier and Prettier/Node runtime versions and digests             | `script/ao/buildifier.json`, `script/ao/prettier.json`                                       |

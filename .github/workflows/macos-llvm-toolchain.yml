@@ -1,0 +1,97 @@
+name: macOS LLVM toolchain
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/macos-llvm-toolchain.yml
+      - script/ao/macos-llvm-build.sh
+      - script/ao/macos-llvm-toolchain.json
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the archives as the release named by the locked version and revision
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS ${{ matrix.label }} / LLVM toolchain
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Intel
+            runner: macos-15-intel
+            arch: x86_64
+            link_jobs: 2
+          - label: ARM64
+            runner: macos-15
+            arch: arm64
+            link_jobs: 1
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the toolchain archive
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+          AOBUS_LLVM_LINK_JOBS: ${{ matrix.link_jobs }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_ARCH"
+          df -h "$RUNNER_TEMP"
+          script/ao/macos-llvm-build.sh "$RUNNER_TEMP/llvm-work" "$RUNNER_TEMP/llvm-dist"
+      - name: Attest the archive provenance
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/llvm-dist/*.tar.xz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-llvm-${{ matrix.arch }}
+          path: ${{ runner.temp }}/llvm-dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Publish the toolchain release
+    needs: build
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-llvm-*
+          path: ${{ runner.temp }}/llvm-dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version script/ao/macos-llvm-toolchain.json)"
+          tag="macos-llvm-$version-$(jq -r .revision script/ao/macos-llvm-toolchain.json)"
+          {
+            printf 'LLVM %s for macOS, built by this workflow from the locked llvm-project source.\n\n' "$version"
+            printf 'Verify an archive with:\n\n    gh attestation verify ARCHIVE --repo %s\n\nSHA-256:\n\n' "$GITHUB_REPOSITORY"
+            sed 's/^/    /' "$RUNNER_TEMP"/llvm-dist/*.sha256
+          } >"$RUNNER_TEMP/notes.md"
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "macOS LLVM $version toolchain" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest=false \
+            "$RUNNER_TEMP"/llvm-dist/*
