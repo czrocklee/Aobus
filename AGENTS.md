@@ -9,6 +9,7 @@
 ## Repository rules
 
 - Use English for code comments, commit messages, and documentation.
+- Write a code comment only when the [comment rules](doc/development/coding-style.md#comments) admit it, and fix or delete each comment a change invalidates.
 - Put throwaway artifacts outside the checkout, in the platform temporary directory.
 - Preserve build trees when diagnosing failures.
 - Never silently drop review feedback, including non-blocking items: apply valid in-scope improvements or state why not.
