@@ -862,25 +862,24 @@ namespace ao::rt
       normScratch.clear();
     }
 
-    // A full rebuild's load/sort-key phase and sort are split into exactly
-    // kParallelRebuildChunks chunks of at least kParallelRebuildMinChunkRows
-    // rows, or not at all. Measured on a 32-thread machine: two chunks were
-    // slower than serial, because the chunk results copy and merge cost more
-    // than half the per-row work saves, and more than four chunks gained
-    // nothing, because chunks contend on the shared dictionary and every merge
-    // level is memory-bound.
+    // A full rebuild's load/sort-key phase and sort take one chunk per thread
+    // of the runner, but no more than kParallelRebuildMaxChunks chunks or one
+    // per kParallelRebuildMinChunkRows rows. Measured on 100,000 rows, two
+    // chunks already rebuilt about 40% faster than serial. Eight chunks rebuilt
+    // 9-18% faster than four and re-sorted interleaved keys 8-9% faster, but a
+    // re-sort over them merges a third level, which keeps three copies of the
+    // rows, and slowed reversed re-sorts by 8-10%.
     static constexpr std::size_t kParallelRebuildMinChunkRows = 2048;
-    static constexpr std::size_t kParallelRebuildChunks = 4;
+    static constexpr std::size_t kParallelRebuildMaxChunks = 4;
+    // A row that needs neither sort keys nor a heading costs only its store
+    // lookup, about a fifth of a sorted row, so a chunk needs more of them to
+    // pay for its setup. On two CPUs, two chunks of 2,048 such rows rebuilt 7%
+    // slower than serial at the median, and two of 4,096 rows 31% faster.
+    static constexpr std::size_t kParallelIdOnlyMinChunkRows = 4096;
 
-    async::ChunkPlan rebuildChunkPlan(std::size_t const rowCount) const noexcept
+    async::ChunkPlan rebuildChunkPlan(std::size_t const rowCount, std::size_t const minChunkRows) const noexcept
     {
-      if (auto const plan = rebuildChunks.planChunks(rowCount, kParallelRebuildMinChunkRows, kParallelRebuildChunks);
-          plan.count == kParallelRebuildChunks)
-      {
-        return plan;
-      }
-
-      return async::ChunkPlan{.count = 1, .size = rowCount};
+      return rebuildChunks.planChunks(rowCount, minChunkRows, kParallelRebuildMaxChunks);
     }
 
     Impl(ViewId vid,
@@ -1035,7 +1034,9 @@ namespace ao::rt
 
       auto const entriesDependOnTrackData = comparator || presentation.groupBy != TrackGroupKey::None;
 
-      if (auto const plan = rebuildChunkPlan(sourceOrder.size()); plan.count > 1)
+      auto const minChunkRows = entriesDependOnTrackData ? kParallelRebuildMinChunkRows : kParallelIdOnlyMinChunkRows;
+
+      if (auto const plan = rebuildChunkPlan(sourceOrder.size(), minChunkRows); plan.count > 1)
       {
         ++operationCounts.parallelProjectionRebuilds;
         buildOrderEntriesParallel(plan, library.dictionary(), entriesDependOnTrackData);
@@ -1100,10 +1101,10 @@ namespace ao::rt
         parallelArenas.emplace_back();
       }
 
-      if (comparator)
+      if (comparator && chunkCount > 2)
       {
-        // Holding the previous order's storage through the merge would keep
-        // a third copy of the rows.
+        // Holding the previous order's storage through a merge level would
+        // keep a third copy of the rows; two chunks merge straight into it.
         orderIndex = std::vector<OrderEntry>{};
       }
 
@@ -1165,6 +1166,7 @@ namespace ao::rt
 
       if (comparator)
       {
+        operationCounts.mergedSortRuns += runs.size();
         mergeRunsInto(std::move(runs), orderIndex);
         return;
       }
@@ -1182,7 +1184,7 @@ namespace ao::rt
     void sortOrderIndex()
     {
       auto const rowCount = orderIndex.size();
-      auto const [chunkCount, chunkSize] = rebuildChunkPlan(rowCount);
+      auto const [chunkCount, chunkSize] = rebuildChunkPlan(rowCount, kParallelRebuildMinChunkRows);
 
       if (chunkCount <= 1)
       {
@@ -1194,6 +1196,9 @@ namespace ao::rt
       // sorted slices out, so the last can merge back into the order index and
       // reuse its storage. The comparator only reads arena-backed keys, which
       // stay valid.
+      static_assert(kParallelRebuildMaxChunks <= 4,
+                    "More slices would merge another level while the order index still holds the rows, "
+                    "keeping three copies of them.");
       auto slices = std::vector<std::span<OrderEntry const>>{};
       auto sorts = std::vector<compat::MoveOnlyFunction<void()>>{};
       slices.reserve(chunkCount);
@@ -1208,11 +1213,23 @@ namespace ao::rt
       }
 
       rebuildChunks.runChunks(std::move(sorts));
+      operationCounts.mergedSortRuns += chunkCount;
+
+      // Two halves merge in place through a buffer of the shorter one, which
+      // costs less than merging them into new storage.
+      if (chunkCount == 2)
+      {
+        std::ranges::inplace_merge(
+          orderIndex, orderIndex.begin() + static_cast<std::ptrdiff_t>(chunkSize), std::ref(comparator));
+        return;
+      }
+
       mergeRunsInto(mergeRunPairs(slices), orderIndex);
     }
 
     // Merges each pair of sorted runs into a new run, the pairs on the worker
-    // pool. An odd last run is copied into its new run as it is.
+    // pool. An odd last run is copied into its new run as it is: a slice of
+    // the order index cannot move out, since the last level writes over it.
     template<typename Run>
     std::vector<std::vector<OrderEntry>> mergeRunPairs(std::vector<Run> const& runs) const
     {
@@ -1244,7 +1261,24 @@ namespace ao::rt
 
       while (runs.size() > 2)
       {
-        runs = mergeRunPairs(runs);
+        // A run without a merge partner moves up a level instead of being
+        // copied.
+        auto optUnpaired = std::optional<std::vector<OrderEntry>>{};
+
+        if (runs.size() % 2 != 0)
+        {
+          optUnpaired = std::move(runs.back());
+          runs.pop_back();
+        }
+
+        auto merged = mergeRunPairs(runs);
+
+        if (optUnpaired)
+        {
+          merged.push_back(std::move(*optUnpaired));
+        }
+
+        runs = std::move(merged);
       }
 
       out.clear();

@@ -20,14 +20,17 @@
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSourceLease.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <memory>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -38,8 +41,7 @@ namespace ao::rt::test
 {
   namespace
   {
-    // Enough rows for four uneven rebuild chunks, so a runtime-backed projection
-    // takes the sharded build/sort path wherever four threads can run.
+    // Enough rows for four uneven rebuild chunks, the most a rebuild takes.
     constexpr std::int32_t kParallelTrackCount = 9'003;
 
     std::vector<TrackId> addParallelTracks(library::MusicLibrary& library,
@@ -102,6 +104,38 @@ namespace ao::rt::test
       }
     }
 
+    // Runner budgets for two, three, and four rebuild chunks: a two-chunk
+    // re-sort merges its halves in place, and three chunks leave a run without
+    // a merge partner.
+    constexpr auto kRebuildThreadBudgets = std::to_array<std::size_t>({2, 3, 4});
+
+    // Compares every group section, headings included, with the oracle's.
+    void requireSameSections(TrackListProjection const& actual, TrackListProjection const& expected)
+    {
+      REQUIRE(actual.groupCount() == expected.groupCount());
+
+      for (std::size_t group = 0; group < expected.groupCount(); ++group)
+      {
+        auto const expectedSection = expected.groupAt(group);
+        auto const actualSection = actual.groupAt(group);
+        CHECK(actualSection.rows.start == expectedSection.rows.start);
+        CHECK(actualSection.rows.count == expectedSection.rows.count);
+        CHECK(actualSection.imageId == expectedSection.imageId);
+        CHECK(trackGroupHeadingText(actualSection.heading.primary) ==
+              trackGroupHeadingText(expectedSection.heading.primary));
+        CHECK(trackGroupHeadingText(actualSection.heading.secondary) ==
+              trackGroupHeadingText(expectedSection.heading.secondary));
+        CHECK(trackGroupHeadingText(actualSection.heading.tertiary) ==
+              trackGroupHeadingText(expectedSection.heading.tertiary));
+        CHECK(trackGroupHeadingYear(actualSection.heading.primary) ==
+              trackGroupHeadingYear(expectedSection.heading.primary));
+        CHECK(trackGroupHeadingYear(actualSection.heading.tertiary) ==
+              trackGroupHeadingYear(expectedSection.heading.tertiary));
+        CHECK(trackGroupHeadingMissingKind(actualSection.heading.secondary) ==
+              trackGroupHeadingMissingKind(expectedSection.heading.secondary));
+      }
+    }
+
     TrackPresentationSpec parallelTestPresentation()
     {
       return TrackPresentationSpec{
@@ -128,61 +162,89 @@ namespace ao::rt::test
       nullptr,
       {},
     };
+    requireRebuiltInParallel(serialProjection, {});
+    auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
 
+    for (auto const threadBudget : kRebuildThreadBudgets)
+    {
+      CAPTURE(threadBudget);
+      auto const runner = scanRuntime.chunkRunnerWithThreadBudget(threadBudget);
+      auto parallelProjection = TrackListProjection{
+        kInvalidViewId,
+        TrackSourceLease{sourcePtr},
+        libraryFixture.library(),
+        parallelTestPresentation(),
+        nullptr,
+        runner,
+      };
+
+      requireRebuiltInParallel(parallelProjection, runner);
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(parallelProjection).mergedSortRuns == threadBudget);
+      REQUIRE(parallelProjection.size() == serialProjection.size());
+      REQUIRE(parallelProjection.size() == trackIds.size());
+
+      for (std::size_t index = 0; index < serialProjection.size(); ++index)
+      {
+        REQUIRE(parallelProjection.trackIdAt(index) == serialProjection.trackIdAt(index));
+      }
+
+      for (std::size_t const index :
+           {std::size_t{0}, std::size_t{1}, serialProjection.size() / 2, serialProjection.size() - 1})
+      {
+        auto const id = serialProjection.trackIdAt(index);
+        CHECK(parallelProjection.indexOf(id) == serialProjection.indexOf(id));
+        CHECK(parallelProjection.indexOf(id) == index);
+      }
+
+      requireSameSections(parallelProjection, serialProjection);
+
+      for (std::size_t const row : {std::size_t{0}, serialProjection.size() / 3, serialProjection.size() - 1})
+      {
+        CHECK(parallelProjection.groupIndexAt(row) == serialProjection.groupIndexAt(row));
+      }
+
+      // Without a comparator the chunks join in source order.
+      auto unsortedProjection = TrackListProjection{kInvalidViewId,
+                                                    TrackSourceLease{sourcePtr},
+                                                    libraryFixture.library(),
+                                                    TrackPresentationSpec{},
+                                                    nullptr,
+                                                    runner};
+      requireRebuiltInParallel(unsortedProjection, runner);
+      CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(unsortedProjection).mergedSortRuns == 0);
+      REQUIRE(unsortedProjection.size() == trackIds.size());
+
+      for (std::size_t index = 0; index < trackIds.size(); ++index)
+      {
+        REQUIRE(unsortedProjection.trackIdAt(index) == trackIds[index]);
+      }
+    }
+  }
+
+  TEST_CASE("TrackListProjection - a parallel runner rebuilds serially below two chunks of rows", "[concurrency]")
+  {
+    // A sorted or grouped rebuild takes at most one chunk per 2,048 rows, so
+    // 4,096 rows are the fewest that split. Rows that need no sort keys or
+    // headings take 4,096 rows per chunk.
+    constexpr std::int32_t kTwoChunkRows = 4'096;
+    auto libraryFixture = MusicLibraryFixture{};
+    auto const trackIds = addParallelTracks(libraryFixture.library(), "threshold", kTwoChunkRows);
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto const runner = scanRuntime.chunkRunnerWithThreadBudget(4);
-    auto parallelProjection = TrackListProjection{
-      kInvalidViewId,
-      TrackSourceLease{sourcePtr},
-      libraryFixture.library(),
-      parallelTestPresentation(),
-      nullptr,
-      runner,
+
+    auto const parallelRebuildsOver = [&](std::size_t const rowCount, TrackPresentationSpec const& presentation)
+    {
+      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      sourcePtr->setInitial(std::span{trackIds}.first(rowCount));
+      auto const projection = TrackListProjection{
+        kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), presentation, nullptr, runner};
+      REQUIRE(projection.size() == rowCount);
+      return ::ao::rt::detail::RuntimeOperationProbe::counts(projection).parallelProjectionRebuilds;
     };
 
-    requireRebuiltInParallel(serialProjection, {});
-    requireRebuiltInParallel(parallelProjection, runner);
-    REQUIRE(parallelProjection.size() == serialProjection.size());
-    REQUIRE(parallelProjection.size() == trackIds.size());
-
-    for (std::size_t index = 0; index < serialProjection.size(); ++index)
-    {
-      REQUIRE(parallelProjection.trackIdAt(index) == serialProjection.trackIdAt(index));
-    }
-
-    for (std::size_t const index :
-         {std::size_t{0}, std::size_t{1}, serialProjection.size() / 2, serialProjection.size() - 1})
-    {
-      auto const id = serialProjection.trackIdAt(index);
-      CHECK(parallelProjection.indexOf(id) == serialProjection.indexOf(id));
-      CHECK(parallelProjection.indexOf(id) == index);
-    }
-
-    REQUIRE(parallelProjection.groupCount() == serialProjection.groupCount());
-
-    for (std::size_t group = 0; group < serialProjection.groupCount(); ++group)
-    {
-      auto const serialSection = serialProjection.groupAt(group);
-      auto const parallelSection = parallelProjection.groupAt(group);
-      CHECK(parallelSection.rows.start == serialSection.rows.start);
-      CHECK(parallelSection.rows.count == serialSection.rows.count);
-      CHECK(parallelSection.imageId == serialSection.imageId);
-      CHECK(trackGroupHeadingText(parallelSection.heading.primary) ==
-            trackGroupHeadingText(serialSection.heading.primary));
-      CHECK(trackGroupHeadingText(parallelSection.heading.secondary) ==
-            trackGroupHeadingText(serialSection.heading.secondary));
-      CHECK(trackGroupHeadingText(parallelSection.heading.tertiary) ==
-            trackGroupHeadingText(serialSection.heading.tertiary));
-      CHECK(trackGroupHeadingYear(parallelSection.heading.primary) ==
-            trackGroupHeadingYear(serialSection.heading.primary));
-      CHECK(trackGroupHeadingMissingKind(parallelSection.heading.secondary) ==
-            trackGroupHeadingMissingKind(serialSection.heading.secondary));
-    }
-
-    for (std::size_t const row : {std::size_t{0}, serialProjection.size() / 3, serialProjection.size() - 1})
-    {
-      CHECK(parallelProjection.groupIndexAt(row) == serialProjection.groupIndexAt(row));
-    }
+    CHECK(parallelRebuildsOver(trackIds.size() - 1, parallelTestPresentation()) == 0);
+    CHECK(parallelRebuildsOver(trackIds.size(), parallelTestPresentation()) == 1);
+    CHECK(parallelRebuildsOver(trackIds.size(), TrackPresentationSpec{}) == 0);
   }
 
   TEST_CASE("TrackListProjection - incremental insert and update after a parallel rebuild match a serial oracle",
@@ -264,53 +326,49 @@ namespace ao::rt::test
                  TrackSortTerm{.field = TrackSortField::Title}},
     };
 
-    auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
-    auto const runner = scanRuntime.chunkRunnerWithThreadBudget(4);
-    auto parallelProjection = TrackListProjection{
-      kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), initial, nullptr, runner};
-    requireRebuiltInParallel(parallelProjection, runner);
-    auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(parallelProjection);
-
-    auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    auto const subscription = parallelProjection.subscribe([&batches](TrackListProjectionDeltaBatch const& batch)
-                                                           { batches.push_back(batch); });
-    batches.clear();
-    parallelProjection.setPresentation(updated);
-
-    auto const countsAfter = ::ao::rt::detail::RuntimeOperationProbe::counts(parallelProjection);
-    CHECK(countsAfter.fullProjectionRebuilds == countsBefore.fullProjectionRebuilds);
-    CHECK(countsAfter.parallelProjectionRebuilds == countsBefore.parallelProjectionRebuilds);
-    REQUIRE(batches.size() == 1);
-    REQUIRE(batches.front().deltas.size() == 1);
-    CHECK(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
-
     // A serial projection built directly in the new order is the oracle.
     auto serialProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), updated, nullptr, {}};
-    REQUIRE(parallelProjection.size() == serialProjection.size());
-    REQUIRE(parallelProjection.size() == trackIds.size());
+    REQUIRE(serialProjection.size() == trackIds.size());
+    auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
 
-    for (std::size_t index = 0; index < serialProjection.size(); ++index)
+    for (auto const threadBudget : kRebuildThreadBudgets)
     {
-      REQUIRE(parallelProjection.trackIdAt(index) == serialProjection.trackIdAt(index));
-    }
+      CAPTURE(threadBudget);
+      auto const runner = scanRuntime.chunkRunnerWithThreadBudget(threadBudget);
+      auto parallelProjection = TrackListProjection{
+        kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), initial, nullptr, runner};
+      requireRebuiltInParallel(parallelProjection, runner);
+      auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(parallelProjection);
 
-    for (std::size_t const index : {std::size_t{0}, serialProjection.size() / 2, serialProjection.size() - 1})
-    {
-      auto const id = serialProjection.trackIdAt(index);
-      CHECK(parallelProjection.indexOf(id) == index);
-    }
+      auto batches = std::vector<TrackListProjectionDeltaBatch>{};
+      auto const subscription = parallelProjection.subscribe([&batches](TrackListProjectionDeltaBatch const& batch)
+                                                             { batches.push_back(batch); });
+      batches.clear();
+      parallelProjection.setPresentation(updated);
 
-    REQUIRE(parallelProjection.groupCount() == serialProjection.groupCount());
+      auto const countsAfter = ::ao::rt::detail::RuntimeOperationProbe::counts(parallelProjection);
+      CHECK(countsAfter.fullProjectionRebuilds == countsBefore.fullProjectionRebuilds);
+      CHECK(countsAfter.parallelProjectionRebuilds == countsBefore.parallelProjectionRebuilds);
+      // The re-sort itself took the two-, three-, or four-run merge.
+      CHECK(countsAfter.mergedSortRuns - countsBefore.mergedSortRuns == threadBudget);
+      REQUIRE(batches.size() == 1);
+      REQUIRE(batches.front().deltas.size() == 1);
+      CHECK(std::holds_alternative<ProjectionReset>(batches.front().deltas.front()));
+      REQUIRE(parallelProjection.size() == serialProjection.size());
 
-    for (std::size_t group = 0; group < serialProjection.groupCount(); ++group)
-    {
-      auto const serialSection = serialProjection.groupAt(group);
-      auto const parallelSection = parallelProjection.groupAt(group);
-      CHECK(parallelSection.rows.start == serialSection.rows.start);
-      CHECK(parallelSection.rows.count == serialSection.rows.count);
-      CHECK(trackGroupHeadingText(parallelSection.heading.primary) ==
-            trackGroupHeadingText(serialSection.heading.primary));
+      for (std::size_t index = 0; index < serialProjection.size(); ++index)
+      {
+        REQUIRE(parallelProjection.trackIdAt(index) == serialProjection.trackIdAt(index));
+      }
+
+      for (std::size_t const index : {std::size_t{0}, serialProjection.size() / 2, serialProjection.size() - 1})
+      {
+        auto const id = serialProjection.trackIdAt(index);
+        CHECK(parallelProjection.indexOf(id) == index);
+      }
+
+      requireSameSections(parallelProjection, serialProjection);
     }
   }
 
