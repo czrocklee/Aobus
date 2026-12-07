@@ -237,7 +237,7 @@
     "rapidyaml": {
       "linux": { "linkage": "static", "libraries": ["ryml"] },
       "windows": { "linkage": "static", "libraries": ["ryml", "c4core"], "defines": ["C4_CPP=17"] },
-      "macos": { "linkage": "static", "libraries": ["ryml", "c4core"], "defines": ["C4_CPP=17"] }
+      "macos": { "linkage": "static", "libraries": ["ryml", "c4core"] }
     },
     "xxhash": {
       "windows": { "linkage": "shared", "libraries": ["xxhash"], "defines": ["XXH_IMPORT=1"] },

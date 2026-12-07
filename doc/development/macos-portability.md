@@ -20,7 +20,6 @@ macOS, and Windows.
 | 4   | `libc++` `expected` shim           | `script/ao/macos-vcpkg-bootstrap.sh`, `bazel/macos_cc_config.bzl`                           | `libc++` C++26 `std::expected::operator==` hidden-friend constraint self-recurses via ADL                                                           | `libc++` constrains `expected` equality without self-reference                                                                  |
 | 5   | `-Wno-c2y-extensions`              | `bazel/compiler_policy.bzl`                                                                 | FakeIt `Method()` expands `__COUNTER__`, diagnosed by Clang under `-Wpedantic`                                                                      | FakeIt stops expanding `__COUNTER__` or Clang drops the warning                                                                 |
 | 6   | `StringMaker<file_time_type>`      | `test/FilesystemTestSupport.h`                                                              | Darwin `file_time_type` uses `__int128` ticks with no `operator<<` for Catch2 decomposition                                                         | Catch2 formats `__int128` or Darwin changes its `file_clock` representation                                                     |
-| 7   | `c4core` `C4_CPP=17`               | `bazel/imports.bzl` (Darwin Clang only)                                                     | `c4core` maps C++26 to C++23 likelihood attributes rejected by Darwin Clang 22 in `rapidyaml`                                                       | Darwin Clang compiles `rapidyaml` consumers in C++26 without `C4_CPP=17`                                                        |
 | 8   | Objective-C++26 flag mapping       | `bazel/macos_cc_config.bzl`, `app/macos-appkit/DesktopApplication.mm`                       | `apple_support` omits Objective-C++26 standard flags (`DesktopApplication.mm` asserts version)                                                      | Composed `apple_support` supplies Objective-C++26 flags directly in Debug and Release                                           |
 | 9   | `__cpp_lib_chrono` clock branches  | `lib/library/FileClockConversion.h`, `test/FilesystemTestSupport.h`                         | `libc++` lacks `utc_clock` and `clock_cast` (`__cpp_lib_chrono < 201907L`)                                                                          | `libc++` defines `__cpp_lib_chrono >= 201907L` (keep the UTC/`clock_cast` path used by MSVC)                                    |
 | 10  | Howard Hinnant `date` tz fallback  | `config/vcpkg/vcpkg.json`, `bazel/imports.bzl`, `app/uimodel/field/TrackFieldFormatter.cpp` | Homebrew `llvm` builds `libc++` with `_LIBCPP_HAS_TIME_ZONE_DATABASE 0`                                                                             | `libc++` ships an enabled C++20 tzdb (`__cpp_lib_chrono >= 201907L`)                                                            |
@@ -44,10 +43,9 @@ Retirement and maintenance invariants:
   removing the bootstrap transform, toolchain include, and lint-fixture wiring,
   and verifying `std::vector<std::expected<T, E>>` reallocation under
   `-std=gnu++26`.
-- **`c4core`, Objective-C++26, and `file_clock` scopes (7–9):** Keep Linux Clang
-  outside the Darwin `C4_CPP=17` condition and retain the separate MSVC `c4core`
-  setting. Keep the language-version `static_assert` in `DesktopApplication.mm`
-  when removing the explicit Objective-C++26 flag mapping. When retiring the
+- **Objective-C++26 and `file_clock` scopes (8–9):** Keep the language-version
+  `static_assert` in `DesktopApplication.mm` when removing the explicit
+  Objective-C++26 flag mapping. When retiring the
   `__cpp_lib_chrono` branches in `FileClockConversion.h` and
   `FilesystemTestSupport.h`, drop both preprocessor guards and retain the
   `to_utc` and `clock_cast` path required by MSVC's `file_clock`.
