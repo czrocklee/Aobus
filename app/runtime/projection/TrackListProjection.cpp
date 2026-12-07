@@ -965,7 +965,6 @@ namespace ao::rt
 
       auto const& source = sourceLease.source();
       sourceOrder.reserve(source.size());
-      orderIndex.reserve(source.size());
 
       for (std::size_t index = 0; index < source.size(); ++index)
       {
@@ -981,26 +980,32 @@ namespace ao::rt
       }
       else
       {
-        auto const transaction = library.readTransaction();
-        auto const reader = library.tracks().reader(transaction);
-        auto const& dictionary = library.dictionary();
+        orderIndex.reserve(sourceOrder.size());
 
-        reader.visitTracks(sourceOrder,
-                           loadMode,
-                           [&](TrackId trackId, library::TrackView const& view)
-                           {
-                             if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+        // Entries hold arena and dictionary text, not store pages, so the read
+        // snapshot ends before the sort.
+        {
+          auto const transaction = library.readTransaction();
+          auto const reader = library.tracks().reader(transaction);
+          auto const& dictionary = library.dictionary();
+
+          reader.visitTracks(sourceOrder,
+                             loadMode,
+                             [&](TrackId trackId, library::TrackView const& view)
                              {
-                               auto entry = buildOrderEntry(trackId, view, dictionary);
-                               entry.sourceRank = orderIndex.size();
-                               orderIndex.push_back(std::move(entry));
-                             }
-                           });
-      }
+                               if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+                               {
+                                 auto entry = buildOrderEntry(trackId, view, dictionary);
+                                 entry.sourceRank = orderIndex.size();
+                                 orderIndex.push_back(std::move(entry));
+                               }
+                             });
+        }
 
-      if (comparator)
-      {
-        sortOrderIndex();
+        if (comparator)
+        {
+          std::ranges::sort(orderIndex, std::ref(comparator));
+        }
       }
 
       rebuildRowIndex();
@@ -1013,10 +1018,12 @@ namespace ao::rt
     }
 
     // Splits the per-track load and sort-key phase across the runtime worker
-    // pool. Each chunk reads through its own read transaction/reader and
-    // interns into its own arena shard and dictionary-key cache, so chunks
-    // share no mutable state; results are merged in chunk order to keep the
-    // upstream source order (and therefore sourceRank tie-breaking) intact.
+    // pool and leaves orderIndex in its final order. Each chunk reads through
+    // its own read transaction/reader and interns into its own arena shard and
+    // dictionary-key cache, so chunks share no mutable state. With a
+    // comparator, each chunk sorts its rows while they are still in its
+    // worker's cache and the sorted runs are merged; without one, the runs are
+    // concatenated in chunk order, which is the upstream source order.
     void buildOrderEntriesParallel(async::ChunkPlan const plan,
                                    library::DictionaryStore const& dictionary,
                                    bool const entriesDependOnTrackData)
@@ -1028,42 +1035,69 @@ namespace ao::rt
         parallelArenas.emplace_back();
       }
 
-      auto results = rebuildChunks.mapChunks(
+      if (comparator)
+      {
+        // Holding the previous order's storage through the merge would keep
+        // a third copy of the rows.
+        orderIndex = std::vector<OrderEntry>{};
+      }
+
+      auto runs = rebuildChunks.mapChunks(
         chunkCount,
         [this, &dictionary, entriesDependOnTrackData, chunkSize](std::size_t const chunk)
         {
           auto const begin = chunk * chunkSize;
           auto const end = std::min(begin + chunkSize, sourceOrder.size());
-          auto const transaction = library.readTransaction();
-          auto const reader = library.tracks().reader(transaction);
-          auto scratch = std::string{};
-          auto textCache = DictionaryTextCache{};
           auto local = std::vector<OrderEntry>{};
           local.reserve(end - begin);
-          auto& arena = parallelArenas[chunk].value;
-          auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
 
-          reader.visitTracks(ids,
-                             loadMode,
-                             [&](TrackId trackId, library::TrackView const& view)
-                             {
-                               if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+          // Entries hold arena and dictionary text, not store pages, so the read
+          // snapshot ends before the sort.
+          {
+            auto const transaction = library.readTransaction();
+            auto const reader = library.tracks().reader(transaction);
+            auto scratch = std::string{};
+            auto textCache = DictionaryTextCache{};
+            auto& arena = parallelArenas[chunk].value;
+            auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
+
+            reader.visitTracks(ids,
+                               loadMode,
+                               [&](TrackId trackId, library::TrackView const& view)
                                {
-                                 auto entry = buildOrderEntry(trackId, view, dictionary, textCache, arena, scratch);
-                                 entry.sourceRank = begin + local.size();
-                                 local.push_back(std::move(entry));
-                               }
-                             });
+                                 if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
+                                 {
+                                   auto entry = buildOrderEntry(trackId, view, dictionary, textCache, arena, scratch);
+                                   entry.sourceRank = begin + local.size();
+                                   local.push_back(std::move(entry));
+                                 }
+                               });
+          }
+
+          if (comparator)
+          {
+            std::ranges::sort(local, std::ref(comparator));
+          }
+
           return local;
         });
 
-      for (auto& local : results)
+      if (comparator)
       {
-        orderIndex.insert(
-          orderIndex.end(), std::make_move_iterator(local.begin()), std::make_move_iterator(local.end()));
+        mergeRunsInto(std::move(runs), orderIndex);
+        return;
+      }
+
+      orderIndex.reserve(sourceOrder.size());
+
+      for (auto& run : runs)
+      {
+        orderIndex.insert(orderIndex.end(), std::make_move_iterator(run.begin()), std::make_move_iterator(run.end()));
       }
     }
 
+    // Re-sorts the order index by the current comparator, keeping every entry
+    // and its derived keys.
     void sortOrderIndex()
     {
       auto const rowCount = orderIndex.size();
@@ -1075,66 +1109,66 @@ namespace ao::rt
         return;
       }
 
-      // Sort contiguous chunks on the worker pool, then merge the sorted runs
-      // with a parallel pairwise merge tree (ping-pong between orderIndex and a
-      // scratch buffer). The comparator only reads arena-backed views, which are
-      // immutable once the build phase has finished.
-      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
-      chunks.reserve(chunkCount);
+      // Each chunk sorts its slice in place. The first merge level copies the
+      // sorted slices out, so the last can merge back into the order index and
+      // reuse its storage. The comparator only reads arena-backed views, which
+      // stay valid.
+      auto slices = std::vector<std::span<OrderEntry const>>{};
+      auto sorts = std::vector<compat::MoveOnlyFunction<void()>>{};
+      slices.reserve(chunkCount);
+      sorts.reserve(chunkCount);
 
       for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
       {
         auto const begin = chunk * chunkSize;
-        auto const end = std::min(begin + chunkSize, rowCount);
-        chunks.emplace_back(
-          [this, begin, end]
-          {
-            std::sort(orderIndex.begin() + static_cast<std::ptrdiff_t>(begin),
-                      orderIndex.begin() + static_cast<std::ptrdiff_t>(end),
-                      std::ref(comparator));
-          });
+        auto const rows = std::span{orderIndex}.subspan(begin, std::min(chunkSize, rowCount - begin));
+        slices.emplace_back(rows);
+        sorts.emplace_back([this, rows] { std::ranges::sort(rows, std::ref(comparator)); });
       }
 
-      rebuildChunks.runChunks(std::move(chunks));
+      rebuildChunks.runChunks(std::move(sorts));
+      mergeRunsInto(mergeRunPairs(slices), orderIndex);
+    }
 
-      // The merge tree ping-pongs between the order index and a full-size
-      // scratch, so a parallel sort transiently doubles the index's peak
-      // memory for the duration of the sort.
-      auto buffer = std::vector<OrderEntry>{};
-      buffer.resize(rowCount);
-      auto* src = &orderIndex;
-      auto* dst = &buffer;
-      auto width = chunkSize;
+    // Merges each pair of sorted runs into a new run, the pairs on the worker
+    // pool. An odd last run is copied into its new run as it is.
+    template<typename Run>
+    std::vector<std::vector<OrderEntry>> mergeRunPairs(std::vector<Run> const& runs) const
+    {
+      return rebuildChunks.mapChunks((runs.size() + 1) / 2,
+                                     [this, &runs](std::size_t const pair)
+                                     {
+                                       auto const& lhs = runs[2 * pair];
+                                       auto merged = std::vector<OrderEntry>{};
 
-      while (width < rowCount)
+                                       if ((2 * pair) + 1 == runs.size())
+                                       {
+                                         merged.assign(lhs.begin(), lhs.end());
+                                         return merged;
+                                       }
+
+                                       auto const& rhs = runs[(2 * pair) + 1];
+                                       merged.reserve(lhs.size() + rhs.size());
+                                       std::ranges::merge(lhs, rhs, std::back_inserter(merged), std::ref(comparator));
+                                       return merged;
+                                     });
+    }
+
+    // Merges two or more sorted runs into out, a level at a time with each
+    // level's merges on the worker pool. The last level merges into out,
+    // reusing its storage.
+    void mergeRunsInto(std::vector<std::vector<OrderEntry>> runs, std::vector<OrderEntry>& out) const
+    {
+      AO_EXPECTS(runs.size() >= 2);
+
+      while (runs.size() > 2)
       {
-        auto merges = std::vector<compat::MoveOnlyFunction<void()>>{};
-
-        for (std::size_t base = 0; base < rowCount; base += (2 * width))
-        {
-          auto const mid = std::min(base + width, rowCount);
-          auto const hi = std::min(base + (2 * width), rowCount);
-          merges.emplace_back(
-            [this, src, dst, base, mid, hi]
-            {
-              std::merge(src->begin() + static_cast<std::ptrdiff_t>(base),
-                         src->begin() + static_cast<std::ptrdiff_t>(mid),
-                         src->begin() + static_cast<std::ptrdiff_t>(mid),
-                         src->begin() + static_cast<std::ptrdiff_t>(hi),
-                         dst->begin() + static_cast<std::ptrdiff_t>(base),
-                         std::ref(comparator));
-            });
-        }
-
-        rebuildChunks.runChunks(std::move(merges));
-        std::swap(src, dst);
-        width *= 2;
+        runs = mergeRunPairs(runs);
       }
 
-      if (src != &orderIndex)
-      {
-        orderIndex = std::move(*src);
-      }
+      out.clear();
+      out.reserve(runs[0].size() + runs[1].size());
+      std::ranges::merge(runs[0], runs[1], std::back_inserter(out), std::ref(comparator));
     }
 
     void rebuildRowIndex()
