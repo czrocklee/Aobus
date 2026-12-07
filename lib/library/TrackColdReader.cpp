@@ -54,8 +54,7 @@ namespace ao::library::detail
       return std::ranges::all_of(entries,
                                  [](CoverArtEntry const& entry)
                                  {
-                                   return entry.id != kInvalidResourceId &&
-                                          entry.type <= static_cast<std::uint8_t>(PictureType::PublisherLogo) &&
+                                   return entry.id != kInvalidResourceId && entry.type <= PictureType::PublisherLogo &&
                                           std::ranges::all_of(
                                             entry.reserved, [](std::uint8_t value) { return value == 0; });
                                  });

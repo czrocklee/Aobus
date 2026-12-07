@@ -150,11 +150,6 @@ namespace ao::gtk::layout
       if (guard.saved != uimodel::LayoutSurface::Tooltip)
       {
         tooltipComponentPtr = create(ctx, *node.optTooltip->nodePtr);
-
-        if (tooltipComponentPtr)
-        {
-          // applyCommonProps is now handled inside create()
-        }
       }
 
       if (tooltipComponentPtr)

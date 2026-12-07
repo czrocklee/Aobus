@@ -139,8 +139,7 @@ namespace ao::tui
     std::vector<rt::TrackField> sortableTrackColumns() const;
     Result<> sortByColumn(std::string_view columnId);
     Result<bool> openList(ListId id);
-    std::vector<LibraryNavEntry> const& libraryEntries() const noexcept { return _libraryEntries; }
-    std::vector<std::string> const& libraryLabels() const noexcept { return _libraryLabels; }
+    LibraryChooserRows const& chooserRows() const noexcept { return _chooserRows; }
     std::int32_t selectedList() const noexcept { return _selectedList; }
     void selectListRow(std::int32_t index);
     void revealActiveList();
@@ -208,8 +207,7 @@ namespace ao::tui
     uimodel::ListPresentations& _listPresentations;
     uimodel::TrackColumnLayouts const& _trackColumnLayouts;
     ListNavigationModel _navigation{};
-    std::vector<LibraryNavEntry> _libraryEntries{};
-    std::vector<std::string> _libraryLabels{};
+    LibraryChooserRows _chooserRows{};
     std::int32_t _selectedList = 0;
     std::string _viewSyncError{};
     std::vector<TrackPresentationNavEntry> _presentationEntries{};

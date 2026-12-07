@@ -31,10 +31,8 @@ namespace ao::tui
                                          std::vector<std::string> const& labels,
                                          KeymapPlan const& keymapPlan,
                                          std::int32_t terminalColumns);
-  /// Labels and items must have equal sizes and matching row order.
   ftxui::Element libraryChooserPane(i18n::MessageCatalog const& textCatalog,
-                                    std::vector<std::string> const& labels,
-                                    std::vector<LibraryNavEntry> const& items,
+                                    LibraryChooserRows const& rows,
                                     std::int32_t selected,
                                     KeymapPlan const& keymapPlan,
                                     std::int32_t columns,

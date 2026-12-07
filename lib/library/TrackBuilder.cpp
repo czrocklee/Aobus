@@ -996,9 +996,7 @@ namespace ao::library
 
     for (auto const& cover : covers)
     {
-      writePod(std::span<std::byte>{payload},
-               offset,
-               CoverArtEntry{.id = cover.resourceId, .type = static_cast<std::uint8_t>(cover.type)});
+      writePod(std::span<std::byte>{payload}, offset, CoverArtEntry{.id = cover.resourceId, .type = cover.type});
       offset += sizeof(CoverArtEntry);
     }
 

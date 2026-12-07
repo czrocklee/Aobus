@@ -7,6 +7,7 @@
 #include <ao/AudioScalars.h>
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
+#include <ao/PictureType.h>
 #include <ao/library/RecordingDate.h>
 
 #include <array>
@@ -131,8 +132,8 @@ namespace ao::library
 
   struct CoverArtEntry final
   {
-    ResourceId id{};     // 4 bytes - Links to the blob in ResourceStore
-    std::uint8_t type{}; // 1 byte - PictureType enum value
+    ResourceId id{};
+    PictureType type{};
     std::array<std::uint8_t, 3> reserved{};
   };
 

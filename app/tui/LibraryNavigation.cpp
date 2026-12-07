@@ -50,6 +50,19 @@ namespace ao::tui
         .detail = row.localExpression.empty() ? std::string{} : std::format("[{}]", row.localExpression),
       });
     }
+
+    std::vector<std::string> libraryNavigationLabels(std::vector<LibraryNavEntry> const& items)
+    {
+      auto labels = std::vector<std::string>{};
+      labels.reserve(items.size());
+
+      for (auto const& item : items)
+      {
+        labels.push_back(item.detail.empty() ? item.label : std::format("{} {}", item.label, item.detail));
+      }
+
+      return labels;
+    }
   } // namespace
 
   std::vector<LibraryNavEntry> makeLibraryNavigation(i18n::MessageCatalog const& textCatalog,
@@ -99,16 +112,8 @@ namespace ao::tui
     return items;
   }
 
-  std::vector<std::string> libraryNavigationLabels(std::vector<LibraryNavEntry> const& items)
+  LibraryChooserRows::LibraryChooserRows(std::vector<LibraryNavEntry> entries)
+    : _entries{std::move(entries)}, _labels{libraryNavigationLabels(_entries)}
   {
-    auto labels = std::vector<std::string>{};
-    labels.reserve(items.size());
-
-    for (auto const& item : items)
-    {
-      labels.push_back(item.detail.empty() ? item.label : std::format("{} {}", item.label, item.detail));
-    }
-
-    return labels;
   }
 } // namespace ao::tui

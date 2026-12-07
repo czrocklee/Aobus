@@ -6,7 +6,6 @@
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
-#include <ao/PictureType.h>
 #include <ao/library/CoverArt.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
@@ -403,7 +402,7 @@ namespace ao::library
     {
     }
 
-    value_type operator*() const { return {.resourceId = _entry->id, .type = static_cast<PictureType>(_entry->type)}; }
+    value_type operator*() const { return {.resourceId = _entry->id, .type = _entry->type}; }
 
     Iterator& operator++();
 

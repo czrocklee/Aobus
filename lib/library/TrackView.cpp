@@ -65,7 +65,7 @@ namespace ao::library
   {
     AO_EXPECTS(index < count());
     auto const& entry = _entries[index];
-    return {.resourceId = entry.id, .type = static_cast<PictureType>(entry.type)};
+    return {.resourceId = entry.id, .type = entry.type};
   }
 
   std::optional<CoverArt> CoverArtProxy::primary() const noexcept

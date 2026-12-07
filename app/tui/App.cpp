@@ -246,12 +246,12 @@ namespace ao::tui
         return {};
       }
 
-      auto const columns = libraryChooserPaneColumns(textCatalog, library.libraryLabels(), keymapPlan, terminalColumns);
+      auto const& chooserRows = library.chooserRows();
+      auto const columns = libraryChooserPaneColumns(textCatalog, chooserRows.labels(), keymapPlan, terminalColumns);
       auto const rows =
-        std::min(kLibraryChooserRows, std::max(1, static_cast<std::int32_t>(library.libraryEntries().size())) + 5);
+        std::min(kLibraryChooserRows, std::max(1, static_cast<std::int32_t>(chooserRows.entries().size())) + 5);
       return followingAnchoredOverlay(mousePanel(libraryChooserPane(textCatalog,
-                                                                    library.libraryLabels(),
-                                                                    library.libraryEntries(),
+                                                                    chooserRows,
                                                                     library.selectedList(),
                                                                     keymapPlan,
                                                                     columns,

@@ -10,7 +10,6 @@
 #include "ShellInteractionModel.h"
 #include "Style.h"
 #include "TextCell.h"
-#include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
 
 #include <ftxui/dom/elements.hpp>
@@ -43,8 +42,7 @@ namespace ao::tui
   }
 
   ftxui::Element libraryChooserPane(i18n::MessageCatalog const& textCatalog,
-                                    std::vector<std::string> const& labels,
-                                    std::vector<LibraryNavEntry> const& items,
+                                    LibraryChooserRows const& chooserRows,
                                     std::int32_t const selected,
                                     KeymapPlan const& keymapPlan,
                                     std::int32_t columns,
@@ -53,7 +51,8 @@ namespace ao::tui
                                     ftxui::Box& viewportBox)
   {
     using namespace ftxui;
-    AO_EXPECTS(labels.size() == items.size(), "Chooser labels and items must have matching rows");
+    auto const& labels = chooserRows.labels();
+    auto const& items = chooserRows.entries();
 
     if (columns <= 0)
     {

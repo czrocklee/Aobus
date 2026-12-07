@@ -75,6 +75,7 @@ namespace ao::winui::layout
     using winrt::Microsoft::UI::Xaml::Controls::ListViewSelectionMode;
     using winrt::Microsoft::UI::Xaml::Controls::MenuFlyout;
     using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem;
+    using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase;
     using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator;
     using winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem;
     using winrt::Microsoft::UI::Xaml::Controls::RowDefinition;
@@ -92,6 +93,7 @@ namespace ao::winui::layout
     using winrt::Windows::Foundation::IInspectable;
 
     using ProjectedTrackRowItem = winrt::Aobus::TrackRowItem;
+    using MenuItems = winrt::Windows::Foundation::Collections::IVector<MenuFlyoutItemBase>;
 
     constexpr auto kHeaderTemplateKey = std::string_view{"TrackHeaderCellTemplate"};
     constexpr auto kRowTemplateKey = std::string_view{"TrackRowTemplate"};
@@ -560,157 +562,172 @@ namespace ao::winui::layout
         }
       }
 
-      // The context menu is one ordered surface whose branching mirrors its
-      // visible sections; keeping the assembly together preserves that order.
-      // NOLINTNEXTLINE(readability-function-cognitive-complexity)
       void onRightTapped(IInspectable const& /*sender*/, RightTappedRoutedEventArgs const& args)
       {
         auto const row = trackRowForGesture(args.OriginalSource());
 
-        if (!row)
+        if (!row || !trySelectContextRow(row))
         {
           return;
         }
 
-        if (auto const trackId = TrackId{row.TrackId()}; !std::ranges::contains(_trackList.selection(), trackId))
-        {
-          auto const revision = _selectionEvents.revision();
-          _rows.SelectedItem(row);
-
-          if (!revision.isAlive() || !acceptsTrackRow(row) || !std::ranges::contains(_trackList.selection(), trackId))
-          {
-            return;
-          }
-        }
-
         dismissContextMenu();
         _contextFlyout = MenuFlyout{};
-        auto const appendItem = [this, &row](auto const& items,
-                                             std::string_view const text,
-                                             std::function<void()> callback,
-                                             bool const enabled = true,
-                                             std::string_view const accelerator = {})
-        {
-          auto item = MenuFlyoutItem{};
-          item.Text(winrt::to_hstring(text));
-          item.IsEnabled(enabled);
-
-          if (!accelerator.empty())
-          {
-            item.KeyboardAcceleratorTextOverride(winrt::to_hstring(accelerator));
-          }
-
-          if (callback)
-          {
-            _contextClickRevokers.push_back(
-              item.Click(winrt::auto_revoke,
-                         [this, row, callback = std::move(callback)](
-                           IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
-                         {
-                           if (acceptsTrackRow(row))
-                           {
-                             callback();
-                           }
-                         }));
-          }
-
-          items.Append(item);
-        };
-
-        auto properties = MenuFlyoutItem{};
-        properties.Text(winrt::to_hstring(resourceString("winui_track_properties_command")));
-        properties.KeyboardAcceleratorTextOverride(L"Alt+Enter");
-        _contextClickRevokers.push_back(
-          properties.Click(winrt::auto_revoke,
-                           [this, row](IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
-                           {
-                             if (acceptsTrackRow(row))
-                             {
-                               std::ignore = _actions.tryInvoke("track.presentProperties", ActionContext{});
-                             }
-                           }));
-        _contextFlyout.Items().Append(properties);
-
-        if (_membershipTargets && _editMembership)
-        {
-          auto const membership =
-            uimodel::listMembershipMenu(_textCatalog, _membershipTargets(), _trackList.activeListId());
-          auto addSubmenu = MenuFlyoutSubItem{};
-          addSubmenu.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListAddToPlaylist)));
-
-          for (auto const& target : membership.addTargets)
-          {
-            appendItem(addSubmenu.Items(),
-                       target.label,
-                       [edit = _editMembership, listId = target.listId] { edit(listId, true); });
-          }
-
-          if (membership.addTargets.empty())
-          {
-            appendItem(addSubmenu.Items(),
-                       i18n::requiredText(_textCatalog, i18n::MessageId::ListNoMembershipAddTargets),
-                       {},
-                       false);
-          }
-
-          _contextFlyout.Items().Append(addSubmenu);
-
-          if (membership.optRemoveFromCurrent)
-          {
-            appendItem(_contextFlyout.Items(),
-                       membership.optRemoveFromCurrent->label,
-                       [edit = _editMembership, listId = membership.optRemoveFromCurrent->listId]
-                       { edit(listId, false); });
-          }
-        }
-
-        if (_orderCapabilities && _applyOrder)
-        {
-          _contextFlyout.Items().Append(MenuFlyoutSeparator{});
-          auto ordering = MenuFlyoutSubItem{};
-          ordering.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListManualOrder)));
-
-          if (auto const capabilities = _orderCapabilities(); !capabilities.canAuthorOrder)
-          {
-            appendItem(ordering.Items(), capabilities.disabledReason, {}, false);
-          }
-          else
-          {
-            auto const action = [this](std::string_view const id)
-            { return [this, id = std::string{id}] { std::ignore = _actions.tryInvoke(id, ActionContext{}); }; };
-            appendItem(ordering.Items(),
-                       i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveUp),
-                       action("track.orderMoveUp"),
-                       capabilities.canRelativeMove,
-                       _shortcutHint("track.orderMoveUp"));
-            appendItem(ordering.Items(),
-                       i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveDown),
-                       action("track.orderMoveDown"),
-                       capabilities.canRelativeMove,
-                       _shortcutHint("track.orderMoveDown"));
-            appendItem(ordering.Items(),
-                       i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveToTop),
-                       action("track.orderMoveToTop"),
-                       capabilities.canAbsoluteMove,
-                       _shortcutHint("track.orderMoveToTop"));
-            appendItem(ordering.Items(),
-                       i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveToBottom),
-                       action("track.orderMoveToBottom"),
-                       capabilities.canAbsoluteMove,
-                       _shortcutHint("track.orderMoveToBottom"));
-            appendItem(
-              ordering.Items(),
-              i18n::requiredText(_textCatalog, i18n::MessageId::ListResetOrder),
-              [apply = _applyOrder] { apply(ListOrderCommand::Reset); },
-              capabilities.canResetOrder);
-          }
-
-          _contextFlyout.Items().Append(ordering);
-        }
+        appendContextItem(
+          _contextFlyout.Items(),
+          row,
+          resourceString("winui_track_properties_command"),
+          [this] { std::ignore = _actions.tryInvoke("track.presentProperties", ActionContext{}); },
+          true,
+          "Alt+Enter");
+        appendMembershipItems(row);
+        appendOrderingItems(row);
 
         auto const anchor = _rows.ContainerFromItem(row).try_as<FrameworkElement>();
         _contextFlyout.ShowAt(anchor ? anchor : _rows);
         args.Handled(true);
+      }
+
+      bool trySelectContextRow(ProjectedTrackRowItem const& row)
+      {
+        auto const trackId = TrackId{row.TrackId()};
+
+        if (std::ranges::contains(_trackList.selection(), trackId))
+        {
+          return true;
+        }
+
+        auto const revision = _selectionEvents.revision();
+        _rows.SelectedItem(row);
+        return revision.isAlive() && acceptsTrackRow(row) && std::ranges::contains(_trackList.selection(), trackId);
+      }
+
+      void appendContextItem(MenuItems const& items,
+                             ProjectedTrackRowItem const& row,
+                             std::string_view const text,
+                             std::function<void()> callback,
+                             bool const enabled = true,
+                             std::string_view const accelerator = {})
+      {
+        auto item = MenuFlyoutItem{};
+        item.Text(winrt::to_hstring(text));
+        item.IsEnabled(enabled);
+
+        if (!accelerator.empty())
+        {
+          item.KeyboardAcceleratorTextOverride(winrt::to_hstring(accelerator));
+        }
+
+        if (callback)
+        {
+          _contextClickRevokers.push_back(
+            item.Click(winrt::auto_revoke,
+                       [this, row, callback = std::move(callback)](
+                         IInspectable const&, winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
+                       {
+                         if (acceptsTrackRow(row))
+                         {
+                           callback();
+                         }
+                       }));
+        }
+
+        items.Append(item);
+      }
+
+      void appendMembershipItems(ProjectedTrackRowItem const& row)
+      {
+        if (!_membershipTargets || !_editMembership)
+        {
+          return;
+        }
+
+        auto const membership =
+          uimodel::listMembershipMenu(_textCatalog, _membershipTargets(), _trackList.activeListId());
+        auto addSubmenu = MenuFlyoutSubItem{};
+        addSubmenu.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListAddToPlaylist)));
+
+        for (auto const& target : membership.addTargets)
+        {
+          appendContextItem(addSubmenu.Items(),
+                            row,
+                            target.label,
+                            [edit = _editMembership, listId = target.listId] { edit(listId, true); });
+        }
+
+        if (membership.addTargets.empty())
+        {
+          appendContextItem(addSubmenu.Items(),
+                            row,
+                            i18n::requiredText(_textCatalog, i18n::MessageId::ListNoMembershipAddTargets),
+                            {},
+                            false);
+        }
+
+        _contextFlyout.Items().Append(addSubmenu);
+
+        if (membership.optRemoveFromCurrent)
+        {
+          appendContextItem(_contextFlyout.Items(),
+                            row,
+                            membership.optRemoveFromCurrent->label,
+                            [edit = _editMembership, listId = membership.optRemoveFromCurrent->listId]
+                            { edit(listId, false); });
+        }
+      }
+
+      void appendOrderingItems(ProjectedTrackRowItem const& row)
+      {
+        if (!_orderCapabilities || !_applyOrder)
+        {
+          return;
+        }
+
+        _contextFlyout.Items().Append(MenuFlyoutSeparator{});
+        auto ordering = MenuFlyoutSubItem{};
+        ordering.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListManualOrder)));
+
+        if (auto const capabilities = _orderCapabilities(); !capabilities.canAuthorOrder)
+        {
+          appendContextItem(ordering.Items(), row, capabilities.disabledReason, {}, false);
+        }
+        else
+        {
+          auto const action = [this](std::string_view const id)
+          { return [this, id = std::string{id}] { std::ignore = _actions.tryInvoke(id, ActionContext{}); }; };
+          appendContextItem(ordering.Items(),
+                            row,
+                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveUp),
+                            action("track.orderMoveUp"),
+                            capabilities.canRelativeMove,
+                            _shortcutHint("track.orderMoveUp"));
+          appendContextItem(ordering.Items(),
+                            row,
+                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveDown),
+                            action("track.orderMoveDown"),
+                            capabilities.canRelativeMove,
+                            _shortcutHint("track.orderMoveDown"));
+          appendContextItem(ordering.Items(),
+                            row,
+                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveToTop),
+                            action("track.orderMoveToTop"),
+                            capabilities.canAbsoluteMove,
+                            _shortcutHint("track.orderMoveToTop"));
+          appendContextItem(ordering.Items(),
+                            row,
+                            i18n::requiredText(_textCatalog, i18n::MessageId::ListMoveToBottom),
+                            action("track.orderMoveToBottom"),
+                            capabilities.canAbsoluteMove,
+                            _shortcutHint("track.orderMoveToBottom"));
+          appendContextItem(
+            ordering.Items(),
+            row,
+            i18n::requiredText(_textCatalog, i18n::MessageId::ListResetOrder),
+            [apply = _applyOrder] { apply(ListOrderCommand::Reset); },
+            capabilities.canResetOrder);
+        }
+
+        _contextFlyout.Items().Append(ordering);
       }
 
       ScrollViewer _viewport{};

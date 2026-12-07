@@ -251,7 +251,7 @@ namespace ao::gtk
         list->addRow(row.label, *widget);
       }
 
-      _editors.push_back(editor);
+      _editors.push_back(std::make_unique<FieldEditor>(editor));
     }
 
     _metadataBox.append(*list);
@@ -378,11 +378,11 @@ namespace ao::gtk
   {
     _creditsEditor.refresh();
 
-    for (auto& editor : _editors)
+    for (auto const& editorPtr : _editors)
     {
-      applyRowView(editor.widget, _formModel.rowView(editor.field));
+      applyRowView(editorPtr->widget, _formModel.rowView(editorPtr->field));
       // Only input after hydration can stage a field edit.
-      bindEditor(editor);
+      bindEditor(*editorPtr);
     }
 
     for (auto& row : _readonlyRows)
@@ -549,8 +549,9 @@ namespace ao::gtk
     auto const interactionCanEdit = _interactionState == InteractionState::Editing;
     _creditsEditor.set_sensitive(sessionCanEdit && interactionCanEdit);
 
-    for (auto const& editor : _editors)
+    for (auto const& editorPtr : _editors)
     {
+      auto const& editor = *editorPtr;
       auto const view = _formModel.rowView(editor.field);
       auto const writable = sessionCanEdit && interactionCanEdit && view.editable;
 
@@ -582,7 +583,7 @@ namespace ao::gtk
 
   bool TrackPropertiesDialog::hasInvalidInput() const
   {
-    return std::ranges::any_of(_editors, &FieldEditor::invalid);
+    return std::ranges::any_of(_editors, [](auto const& editorPtr) { return editorPtr->invalid; });
   }
 
   void TrackPropertiesDialog::bindEditor(FieldEditor& editor)

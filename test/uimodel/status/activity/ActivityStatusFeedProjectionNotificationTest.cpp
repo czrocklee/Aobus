@@ -8,8 +8,10 @@
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <chrono>
+#include <optional>
 
 namespace ao::uimodel::test
 {
@@ -66,6 +68,38 @@ namespace ao::uimodel::test
 
       CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Idle);
     }
+  }
+
+  TEST_CASE("ActivityStatusFeedProjection - only retained info notifications arm the default compact timeout")
+  {
+    // The WinUI status control keeps one armed tick across compact replacements and relies on a single duration.
+    using rt::NotificationLifetime;
+    using enum rt::NotificationSeverity;
+    auto const transient = NotificationLifetime::transient(std::chrono::milliseconds{1500});
+    auto const optNone = std::optional<std::chrono::milliseconds>{};
+    auto const optArmed = std::optional{kActivityStatusDefaultAutoDismissTimeout};
+    auto const [severity, lifetime, expectedKind, expected] =
+      GENERATE_COPY(table<rt::NotificationSeverity,
+                          NotificationLifetime,
+                          ActivityStatusKind,
+                          std::optional<std::chrono::milliseconds>>({
+        {Info, transient, ActivityStatusKind::Info, optNone},
+        {Info, NotificationLifetime::history(), ActivityStatusKind::Info, optArmed},
+        {Info, NotificationLifetime::pinned(), ActivityStatusKind::Info, optArmed},
+        {Warning, transient, ActivityStatusKind::Warning, optNone},
+        {Warning, NotificationLifetime::history(), ActivityStatusKind::Warning, optNone},
+        {Warning, NotificationLifetime::pinned(), ActivityStatusKind::Warning, optNone},
+        {Error, transient, ActivityStatusKind::Error, optNone},
+        {Error, NotificationLifetime::history(), ActivityStatusKind::Error, optNone},
+        {Error, NotificationLifetime::pinned(), ActivityStatusKind::Error, optNone},
+      }));
+    auto feedProjection = ActivityStatusFeedProjection{ao::test::englishMessageCatalog(), feed({})};
+    auto const currentFeed = feed({entry(rt::NotificationId{30}, severity, "Status", lifetime)});
+
+    feedProjection.handleFeedUpdated(postedUpdate(currentFeed, rt::NotificationId{30}));
+
+    REQUIRE(feedProjection.viewState().compact.kind == expectedKind);
+    CHECK(feedProjection.viewState().compact.optAutoDismissTimeout == expected);
   }
 
   TEST_CASE("ActivityStatusFeedProjection - local compact dismissal preserves notification histories")

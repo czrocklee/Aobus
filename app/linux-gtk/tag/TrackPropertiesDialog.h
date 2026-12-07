@@ -26,7 +26,6 @@
 #include <sigc++/scoped_connection.h>
 
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <optional>
 #include <span>
@@ -142,9 +141,7 @@ namespace ao::gtk
     Gtk::Box _propertiesBox{Gtk::Orientation::VERTICAL};
 
     layout::TrackCreditsEditor _creditsEditor;
-    // End insertion preserves references captured by the scoped editor connections; do not erase or insert in the
-    // middle.
-    std::deque<FieldEditor> _editors;
+    std::vector<std::unique_ptr<FieldEditor>> _editors;
     std::vector<FieldEditor> _readonlyRows;
     std::vector<CompletionControllerBinding> _completionControllers;
     std::vector<sigc::scoped_connection> _editorConnections;
