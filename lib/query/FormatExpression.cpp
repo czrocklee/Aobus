@@ -110,7 +110,7 @@ namespace ao::query
 
     std::string_view readDictionaryFieldValue(library::TrackView const& track,
                                               Field field,
-                                              library::DictionaryReadContext* dictionary)
+                                              library::DictionaryReadContext const* dictionary)
     {
       if (dictionary == nullptr)
       {
@@ -133,7 +133,7 @@ namespace ao::query
     void appendFieldText(std::string& output,
                          library::TrackView const& track,
                          FormatInstruction const& instr,
-                         library::DictionaryReadContext* dictionary,
+                         library::DictionaryReadContext const* dictionary,
                          std::span<DictionaryId const> dictionaryIds)
     {
       auto const field = instr.field;
@@ -358,7 +358,7 @@ namespace ao::query
 
   struct FormatBinding::Impl final
   {
-    explicit Impl(FormatPlan const& sourcePlan, library::DictionaryReadContext* readContext)
+    explicit Impl(FormatPlan const& sourcePlan, library::DictionaryReadContext const* readContext)
       : plan{&sourcePlan}, dictionary{readContext}
     {
       AO_EXPECTS(!sourcePlan.requiresDictionary || readContext != nullptr);
@@ -373,7 +373,7 @@ namespace ao::query
     }
 
     FormatPlan const* plan;
-    library::DictionaryReadContext* dictionary;
+    library::DictionaryReadContext const* dictionary;
     std::vector<DictionaryId> dictionaryIds;
   };
 
@@ -382,7 +382,7 @@ namespace ao::query
   {
   }
 
-  FormatBinding::FormatBinding(FormatPlan const& plan, library::DictionaryReadContext& dictionary)
+  FormatBinding::FormatBinding(FormatPlan const& plan, library::DictionaryReadContext const& dictionary)
     : _implPtr{std::make_unique<Impl>(plan, &dictionary)}
   {
   }

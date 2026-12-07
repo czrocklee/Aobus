@@ -23,8 +23,6 @@ namespace ao::query
    *
    * The binding borrows the plan and, when supplied, the dictionary context; each
    * borrowed object must outlive the binding. Reuse one binding for a batch.
-   * Concurrent batches must use separate DictionaryReadCache instances or
-   * cache-free dictionary contexts.
    */
   class FormatBinding final
   {
@@ -33,7 +31,9 @@ namespace ao::query
     explicit FormatBinding(FormatPlan const& plan);
 
     /// @pre @p plan and @p dictionary both outlive the binding.
-    FormatBinding(FormatPlan const& plan, library::DictionaryReadContext& dictionary);
+    FormatBinding(FormatPlan const& plan, library::DictionaryReadContext const& dictionary);
+    /// The binding keeps the context's address, so a temporary context would dangle.
+    FormatBinding(FormatPlan const& plan, library::DictionaryReadContext const&& dictionary) = delete;
     ~FormatBinding();
 
     FormatBinding(FormatBinding const&) = delete;

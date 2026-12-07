@@ -28,6 +28,7 @@
 #include <ao/rt/source/TrackSource.h>
 #include <ao/rt/source/TrackSourceDelta.h>
 #include <ao/rt/source/TrackSourceLease.h>
+#include <ao/utility/CacheLineIsolated.h>
 #include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
 
@@ -738,8 +739,9 @@ namespace ao::rt
     // Parallel full rebuilds shard their derived strings across worker chunks;
     // each chunk owns one shard, so no locking is needed and the views stay
     // valid until the next full rebuild clears them. std::deque keeps shard
-    // references stable while shards are appended.
-    std::deque<detail::StringArena> parallelArenas;
+    // references stable while shards are appended. Chunks intern into their
+    // shards at once, so each shard gets cache lines of its own.
+    std::deque<utility::CacheLineIsolated<detail::StringArena>> parallelArenas;
     async::ChunkRunner rebuildChunks{};
 
     std::vector<TrackId> sourceOrder;
@@ -787,7 +789,7 @@ namespace ao::rt
 
       for (auto const& arena : parallelArenas)
       {
-        total += arena.allocatedBytes();
+        total += arena.value.allocatedBytes();
       }
 
       return total;
@@ -1026,41 +1028,34 @@ namespace ao::rt
         parallelArenas.emplace_back();
       }
 
-      auto results = std::vector<std::vector<OrderEntry>>(chunkCount);
-      auto chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
-      chunks.reserve(chunkCount);
+      auto results = rebuildChunks.mapChunks(
+        chunkCount,
+        [this, &dictionary, entriesDependOnTrackData, chunkSize](std::size_t const chunk)
+        {
+          auto const begin = chunk * chunkSize;
+          auto const end = std::min(begin + chunkSize, sourceOrder.size());
+          auto const transaction = library.readTransaction();
+          auto const reader = library.tracks().reader(transaction);
+          auto scratch = std::string{};
+          auto textCache = DictionaryTextCache{};
+          auto local = std::vector<OrderEntry>{};
+          local.reserve(end - begin);
+          auto& arena = parallelArenas[chunk].value;
+          auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
 
-      for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
-      {
-        auto const begin = chunk * chunkSize;
-        auto const end = std::min(begin + chunkSize, sourceOrder.size());
-        chunks.emplace_back(
-          [this, &dictionary, entriesDependOnTrackData, chunk, begin, end, &results]
-          {
-            auto const transaction = library.readTransaction();
-            auto const reader = library.tracks().reader(transaction);
-            auto scratch = std::string{};
-            auto textCache = DictionaryTextCache{};
-            auto& local = results[chunk];
-            local.reserve(end - begin);
-            auto& arena = parallelArenas[chunk];
-            auto const ids = std::span{sourceOrder}.subspan(begin, end - begin);
-
-            reader.visitTracks(ids,
-                               loadMode,
-                               [&](TrackId trackId, library::TrackView const& view)
+          reader.visitTracks(ids,
+                             loadMode,
+                             [&](TrackId trackId, library::TrackView const& view)
+                             {
+                               if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
                                {
-                                 if (!entriesDependOnTrackData || hasRequiredTrackData(view, loadMode))
-                                 {
-                                   auto entry = buildOrderEntry(trackId, view, dictionary, textCache, arena, scratch);
-                                   entry.sourceRank = begin + local.size();
-                                   local.push_back(std::move(entry));
-                                 }
-                               });
-          });
-      }
-
-      rebuildChunks.runChunks(std::move(chunks));
+                                 auto entry = buildOrderEntry(trackId, view, dictionary, textCache, arena, scratch);
+                                 entry.sourceRank = begin + local.size();
+                                 local.push_back(std::move(entry));
+                               }
+                             });
+          return local;
+        });
 
       for (auto& local : results)
       {

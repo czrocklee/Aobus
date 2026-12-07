@@ -24,9 +24,15 @@
 #include <format>
 #include <span>
 #include <string_view>
+#include <type_traits>
 
 namespace ao::query::test
 {
+  // A binding keeps the context's address, so it accepts only a context that
+  // outlives the constructor call.
+  static_assert(std::is_constructible_v<PlanBinding, ExecutionPlan const&, library::DictionaryReadContext const&>);
+  static_assert(!std::is_constructible_v<PlanBinding, ExecutionPlan const&, library::DictionaryReadContext>);
+
   TEST_CASE("PlanEvaluator - matches work metadata equality and LIKE expressions")
   {
     auto trackWithWork = TrackFixture{TrackSpec{.work = "Symphony No. 5"}};
@@ -142,7 +148,7 @@ namespace ao::query::test
     CHECK(matchesFullPlanWithDictionary(PlanEvaluator{}, plan, track.view(), track.dictionary()));
   }
 
-  TEST_CASE("PlanEvaluator - dictionary cache preserves string predicate results")
+  TEST_CASE("PlanEvaluator - a reused binding evaluates each track's dictionary string predicates")
   {
     auto dictionaryFixture = DictionaryFixture{};
     auto transaction = dictionaryFixture.writeTransaction();
@@ -160,8 +166,7 @@ namespace ao::query::test
     auto missingArtistHotData = makeHotOnlyTrack();
     auto missingArtistTrack = library::TrackView{missingArtistHotData, std::span<std::byte const>{}};
 
-    auto dictionaryCache = library::DictionaryReadCache{dictionary};
-    auto dictionaryContext = library::DictionaryReadContext{dictionaryCache};
+    auto const dictionaryContext = library::DictionaryReadContext{dictionary};
 
     struct PredicateCase final
     {

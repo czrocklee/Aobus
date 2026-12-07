@@ -24,6 +24,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -79,8 +80,7 @@ namespace ao::query::test
     {
       auto ast = parseOk(expression);
       auto plan = compileFormatOk(ast);
-      auto cache = library::DictionaryReadCache{fixture.dictionary()};
-      auto context = library::DictionaryReadContext{cache};
+      auto const context = library::DictionaryReadContext{fixture.dictionary()};
       auto const binding = FormatBinding{plan, context};
       auto evaluator = FormatEvaluator{};
       auto output = std::string{};
@@ -88,6 +88,11 @@ namespace ao::query::test
       return output;
     }
   } // namespace
+
+  // A binding keeps the context's address, so it accepts only a context that
+  // outlives the constructor call.
+  static_assert(std::is_constructible_v<FormatBinding, FormatPlan const&, library::DictionaryReadContext const&>);
+  static_assert(!std::is_constructible_v<FormatBinding, FormatPlan const&, library::DictionaryReadContext>);
 
   TEST_CASE("FormatExpression - text compilation preserves parser and scalar diagnostics")
   {
@@ -166,8 +171,7 @@ namespace ao::query::test
   TEST_CASE("FormatExpression - credit formatting declares cold and dictionary dependencies even for empty lists")
   {
     auto fixture = TrackFixture{};
-    auto cache = library::DictionaryReadCache{fixture.dictionary()};
-    auto context = library::DictionaryReadContext{cache};
+    auto const context = library::DictionaryReadContext{fixture.dictionary()};
     auto evaluator = FormatEvaluator{};
 
     for (auto const* expression : {"$conductor", "$ensemble", "$soloist", "$performer", "$credit"})
@@ -290,8 +294,7 @@ namespace ao::query::test
     auto plan = compileFormatOk(ast);
     auto evaluator = FormatEvaluator{};
     auto output = std::string{"stale data"};
-    auto cache = library::DictionaryReadCache{fixture.dictionary()};
-    auto context = library::DictionaryReadContext{cache};
+    auto const context = library::DictionaryReadContext{fixture.dictionary()};
     auto const binding = FormatBinding{plan, context};
 
     evaluator.evaluate(binding, fixture.view(), output);

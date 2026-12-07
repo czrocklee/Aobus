@@ -175,8 +175,7 @@ namespace ao::rt
         return validateTracksExist(library, transaction, trackIds);
       }
 
-      auto dictionaryCache = library::DictionaryReadCache{library.dictionary()};
-      auto dictionaryContext = library::DictionaryReadContext{dictionaryCache};
+      auto const dictionaryContext = library::DictionaryReadContext{library.dictionary()};
       auto bindings = std::vector<query::PlanBinding>{};
       bindings.reserve(plans.size());
 

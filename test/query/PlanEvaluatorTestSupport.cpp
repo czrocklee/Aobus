@@ -67,8 +67,7 @@ namespace ao::query::test
                                      TrackView const& track,
                                      DictionaryStore const& dictionary)
   {
-    auto cache = DictionaryReadCache{dictionary};
-    auto context = DictionaryReadContext{cache};
+    auto const context = DictionaryReadContext{dictionary};
     auto const binding = PlanBinding{plan, context};
     return evaluator.matchesFullPlan(binding, track);
   }
@@ -78,8 +77,7 @@ namespace ao::query::test
                              TrackView const& track,
                              DictionaryStore const& dictionary)
   {
-    auto cache = DictionaryReadCache{dictionary};
-    auto context = DictionaryReadContext{cache};
+    auto const context = DictionaryReadContext{dictionary};
     auto const binding = PlanBinding{plan, context};
     return evaluator.matches(binding, track);
   }

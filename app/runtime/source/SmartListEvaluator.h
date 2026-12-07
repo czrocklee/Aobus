@@ -9,6 +9,7 @@
 #include <ao/async/Subscription.h>
 #include <ao/rt/TrackEditScript.h>
 #include <ao/rt/source/TrackSourceDelta.h>
+#include <ao/utility/CacheLineIsolated.h>
 
 #include <boost/unordered/unordered_flat_map.hpp>
 
@@ -133,22 +134,18 @@ namespace ao::rt
 
     void evaluatePendingLists(SourceBucket& bucket);
     void rebuildLists(SourceBucket& bucket, std::span<SmartListSource*> lists);
-    // Fills nextMembers[listIndex] with the matching upstream ids in upstream
-    // order. Large scans are partitioned onto _scanChunks; each chunk uses its
-    // own read transaction, store reader, dictionary cache, bindings and
-    // evaluator, so chunks never share mutable evaluation state. Falls back to
-    // the serial scan when the runner is serial or the scan is too small.
-    void scanUpstreamTracks(std::span<TrackId const> upstreamIds,
-                            std::span<SmartListSource* const> lists,
-                            std::vector<std::vector<TrackId>>& nextMembers);
-    void runScanChunk(std::span<TrackId const> chunkIds,
-                      std::span<SmartListSource* const> lists,
-                      std::span<std::vector<TrackId>> outMembers) const;
-    void scanUpstreamParallel(std::size_t chunkCount,
-                              std::size_t chunkSize,
-                              std::span<TrackId const> upstreamIds,
-                              std::span<SmartListSource* const> lists,
-                              std::vector<std::vector<TrackId>>& nextMembers) const;
+    // A scan chunk pushes each match onto its list's vector, so the array of
+    // those vectors is isolated from the arrays that other chunks push to.
+    using MembersByList = std::vector<std::vector<TrackId>, utility::CacheLineIsolatedAllocator<std::vector<TrackId>>>;
+
+    // Returns, for each of @p lists, its members among @p upstreamIds in
+    // upstream order. Large scans are partitioned onto _scanChunks; each chunk
+    // uses its own read transaction, store reader, bindings and evaluator, so
+    // chunks never share mutable evaluation state. Falls back to the serial
+    // scan when the runner is serial or the scan is too small.
+    MembersByList scanUpstreamTracks(std::span<TrackId const> upstreamIds, std::span<SmartListSource* const> lists);
+    // Returns, for each of @p lists, its members among @p chunkIds in order.
+    MembersByList scanChunk(std::span<TrackId const> chunkIds, std::span<SmartListSource* const> lists) const;
 
     static bool isEvaluatable(SmartListSource const& list);
     static bool isInstalledForScan(SmartListSource const* list);

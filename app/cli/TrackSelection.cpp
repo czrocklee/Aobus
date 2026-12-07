@@ -58,8 +58,7 @@ namespace ao::cli
     }
 
     auto evaluator = query::PlanEvaluator{};
-    auto dictionaryCache = library::DictionaryReadCache{library.dictionary()};
-    auto dictionaryContext = library::DictionaryReadContext{dictionaryCache};
+    auto const dictionaryContext = library::DictionaryReadContext{library.dictionary()};
     auto binding = query::PlanBinding{*planRes, dictionaryContext};
     auto const profile = query::accessProfile(*planRes);
 

@@ -22,7 +22,6 @@
 #include <string>
 #include <string_view>
 #include <thread>
-#include <tuple>
 #include <utility>
 
 namespace ao::library::test
@@ -265,42 +264,28 @@ namespace ao::library::test
     REQUIRE(seed.commit());
     auto const stableView = library.dictionary().get(stableId);
 
+    // Ten thousand entries span several storage blocks; each must still
+    // resolve to its own text.
+    constexpr std::uint32_t kGrowthCount = 10'000;
     auto growth = writeTransaction(library);
 
-    for (std::int32_t index = 0; index < 10000; ++index)
+    for (std::uint32_t index = 0; index < kGrowthCount; ++index)
     {
-      std::ignore = requireIntern(growth, "growth_" + std::to_string(index));
+      REQUIRE(requireIntern(growth, "growth_" + std::to_string(index)) == DictionaryId{stableId.raw() + 1 + index});
     }
 
     REQUIRE(growth.commit());
     CHECK(stableView == "stable");
     CHECK(library.dictionary().get(stableId).data() == stableView.data());
     CHECK(library.dictionary().findId("stable") == stableId);
-  }
 
-  TEST_CASE("DictionaryReadCache - resolves values after bounded collisions")
-  {
-    auto const temp = ao::test::TempDir{};
-    auto library = openTestLibrary(temp);
-    auto transaction = writeTransaction(library);
-    // IDs separated by the cache capacity map to the same slot.
-    auto const first = requireIntern(transaction, "first");
-
-    for (std::uint32_t index = 1; index < detail::kDictionaryReadCacheCapacity; ++index)
+    for (std::uint32_t index = 0; index < kGrowthCount; ++index)
     {
-      std::ignore = requireIntern(transaction, "filler_" + std::to_string(index));
+      if (library.dictionary().get(DictionaryId{stableId.raw() + 1 + index}) != "growth_" + std::to_string(index))
+      {
+        FAIL("Dictionary ID " << stableId.raw() + 1 + index << " does not resolve to its committed text");
+      }
     }
-
-    auto const second = requireIntern(transaction, "second");
-    REQUIRE(second.raw() == first.raw() + detail::kDictionaryReadCacheCapacity);
-    REQUIRE(transaction.commit());
-
-    auto cache = DictionaryReadCache{library.dictionary()};
-    CHECK(cache.get(first) == "first");
-    CHECK(cache.get(first) == "first");
-    CHECK(cache.get(second) == "second");
-    CHECK(cache.get(first) == "first");
-    CHECK(cache.get(second) == "second");
   }
 
   TEST_CASE("DictionaryStore - readers observe complete committed publications", "[concurrency]")
@@ -312,27 +297,52 @@ namespace ao::library::test
     REQUIRE(seed.commit());
 
     auto const seedGeneration = library.dictionary().generation();
+    // 4,097 entries cross two storage block boundaries, at IDs 1,025 and
+    // 3,073; the discarded batches before batches 31 and 95 span them.
     constexpr std::uint32_t kBatchCount = 128;
-    constexpr std::uint32_t kBatchSize = 8;
+    constexpr std::uint32_t kBatchSize = 32;
+    constexpr std::uint32_t kDiscardEvery = 4;
     constexpr std::size_t kFinalSize = 1 + (kBatchCount * kBatchSize);
     constexpr std::ptrdiff_t kWorkerCount = 4;
     auto ready = std::latch{kWorkerCount};
     auto start = std::latch{1};
     auto failed = std::atomic<bool>{false};
     auto writerDone = std::atomic<bool>{false};
+    auto const batchText = [](std::string_view const prefix, std::uint32_t const batch, std::uint32_t const index)
+    { return std::string{prefix} + std::to_string(batch) + "_" + std::to_string(index); };
 
     auto reader = [&]
     {
       ready.count_down();
       start.wait();
-      auto context = DictionaryReadContext{library.dictionary()};
+      auto const context = DictionaryReadContext{library.dictionary()};
       std::uint32_t probeBatch = 0;
+      std::uint32_t newestRead = stableId.raw();
 
       while (true)
       {
+        // Loaded before the probes below, so the round that sees the writer
+        // finish also reads every entry the writer published.
+        auto const writerFinished = writerDone.load(std::memory_order_acquire);
+
         if (library.dictionary().get(stableId) != "stable" || library.dictionary().findId("stable") != stableId)
         {
           failed.store(true, std::memory_order_relaxed);
+        }
+
+        // Each newly published entry is found and read through findText()
+        // alone, without a lock, while the writer appends, discards, and
+        // allocates storage blocks above it.
+        for (auto optText = library.dictionary().findText(DictionaryId{newestRead + 1}); optText;
+             optText = library.dictionary().findText(DictionaryId{newestRead + 1}))
+        {
+          if (auto const offset = newestRead - 1;
+              *optText != batchText("batch_", offset / kBatchSize, offset % kBatchSize))
+          {
+            failed.store(true, std::memory_order_relaxed);
+          }
+
+          ++newestRead;
         }
 
         if (auto const size = library.dictionary().size();
@@ -346,7 +356,7 @@ namespace ao::library::test
 
         for (std::uint32_t index = 0; index < kBatchSize; ++index)
         {
-          symbols[index] = "batch_" + std::to_string(probeBatch) + "_" + std::to_string(index);
+          symbols[index] = batchText("batch_", probeBatch, index);
         }
 
         // Unlike separate calls to findId() and generation(), bind() must
@@ -367,10 +377,15 @@ namespace ao::library::test
 
         probeBatch = (probeBatch + 1) % kBatchCount;
 
-        if (writerDone.load(std::memory_order_acquire) || failed.load(std::memory_order_relaxed))
+        if (writerFinished || failed.load(std::memory_order_relaxed))
         {
           break;
         }
+      }
+
+      if (!failed.load(std::memory_order_relaxed) && newestRead != kFinalSize)
+      {
+        failed.store(true, std::memory_order_relaxed);
       }
     };
 
@@ -388,23 +403,42 @@ namespace ao::library::test
         ready.count_down();
         start.wait();
 
-        for (std::uint32_t batch = 0; batch < kBatchCount; ++batch)
+        auto const internBatch =
+          [&](WriteTransaction& transaction, std::string_view const prefix, std::uint32_t const batch)
         {
-          auto transaction = writeTransaction(library);
-
           for (std::uint32_t index = 0; index < kBatchSize; ++index)
           {
-            auto const res =
-              physicalDictionary(transaction).intern("batch_" + std::to_string(batch) + "_" + std::to_string(index));
+            if (!physicalDictionary(transaction).intern(batchText(prefix, batch, index)))
+            {
+              return false;
+            }
+          }
 
-            if (!res)
+          return true;
+        };
+
+        for (std::uint32_t batch = 0; batch < kBatchCount; ++batch)
+        {
+          if (batch % kDiscardEvery == kDiscardEvery - 1)
+          {
+            // A failed commit prepares its tail above the published entries
+            // and then removes it, so the next batch reuses its IDs.
+            auto discarded = writeTransaction(
+              library,
+              WriteTransaction::Options{
+                .optInjectedCommitFailure = Error{.code = Error::Code::IoError, .message = "injected commit failure"},
+              });
+
+            if (!internBatch(discarded, "discarded_", batch) || discarded.commit())
             {
               failed.store(true, std::memory_order_relaxed);
               break;
             }
           }
 
-          if (failed.load(std::memory_order_relaxed) || !transaction.commit())
+          auto transaction = writeTransaction(library);
+
+          if (!internBatch(transaction, "batch_", batch) || !transaction.commit())
           {
             failed.store(true, std::memory_order_relaxed);
             break;

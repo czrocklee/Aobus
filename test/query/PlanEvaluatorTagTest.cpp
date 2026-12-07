@@ -38,8 +38,7 @@ namespace ao::query::test
     auto const plan = compileOk(parseOk(R"($artist ~ "Aimer" or #Aimer)"));
     CHECK(plan.requiredTagSymbols.empty());
 
-    auto cache = library::DictionaryReadCache{dictionary};
-    auto context = library::DictionaryReadContext{cache};
+    auto const context = library::DictionaryReadContext{dictionary};
     auto const binding = PlanBinding{plan, context};
     auto const evaluator = PlanEvaluator{};
 
@@ -223,7 +222,7 @@ namespace ao::query::test
       .requiresDictionary = true,
       .accessProfile = AccessProfile::HotOnly,
     };
-    auto context = library::DictionaryReadContext{dictionaryFixture.dictionary()};
+    auto const context = library::DictionaryReadContext{dictionaryFixture.dictionary()};
     auto const binding = PlanBinding{plan, context};
     auto data = makeHotOnlyTrack();
     auto track = library::TrackView{data, std::span<std::byte const>{}};
@@ -249,7 +248,7 @@ namespace ao::query::test
     auto dictionaryFixture = DictionaryFixture{};
     auto const& dictionary = dictionaryFixture.dictionary();
     auto const plan = compileOk(parseOk("#future"));
-    auto oldContext = library::DictionaryReadContext{dictionary};
+    auto const oldContext = library::DictionaryReadContext{dictionary};
     auto const oldBinding = PlanBinding{plan, oldContext};
 
     auto transaction = dictionaryFixture.writeTransaction();
@@ -264,7 +263,7 @@ namespace ao::query::test
 
     CHECK_FALSE(evaluator.matches(oldBinding, track));
 
-    auto newContext = library::DictionaryReadContext{dictionary};
+    auto const newContext = library::DictionaryReadContext{dictionary};
     auto const newBinding = PlanBinding{plan, newContext};
     CHECK(evaluator.matches(newBinding, track));
   }
