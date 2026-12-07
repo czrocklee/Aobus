@@ -21,7 +21,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <variant>
 
 // NOLINTNEXTLINE(misc-include-cleaner) -- each standard library defines the macro in a different header.
@@ -254,7 +253,7 @@ namespace ao::uimodel
 
     bool first = true;
 
-    auto append = [&]<typename... Args>(bool condition, std::format_string<Args...> fmtStr, Args&&... args)
+    auto append = [&]<typename... Args>(bool condition, std::format_string<Args...> fmtStr, Args const&... args)
     {
       if (condition)
       {
@@ -263,7 +262,7 @@ namespace ao::uimodel
           result.append(" \u00b7 ");
         }
 
-        std::format_to(std::back_inserter(result), fmtStr, std::forward<Args>(args)...);
+        std::vformat_to(std::back_inserter(result), fmtStr.get(), std::make_format_args(args...));
         first = false;
       }
     };

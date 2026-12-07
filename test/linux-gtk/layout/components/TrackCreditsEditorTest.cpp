@@ -139,7 +139,7 @@ namespace ao::gtk::layout::test
       CHECK((focus == &widget || focus->is_ancestor(widget)));
     }
 
-    std::vector<Credit> credits(rt::AppRuntime& runtime, TrackId id)
+    std::vector<Credit> credits(rt::AppRuntime const& runtime, TrackId id)
     {
       auto snapshot = runtime.library().snapshot();
       auto optEntries = snapshot.trackCredits(id);
@@ -147,7 +147,7 @@ namespace ao::gtk::layout::test
       return *optEntries;
     }
 
-    rt::TrackDetailSnapshot detail(rt::AppRuntime& runtime, std::vector<TrackId> ids)
+    rt::TrackDetailSnapshot detail(rt::AppRuntime const& runtime, std::vector<TrackId> ids)
     {
       auto snapshot = runtime.library().snapshot();
       auto sections = ao::test::requireValue(uimodel::loadTrackCreditsEditorBaseline(snapshot, ids));

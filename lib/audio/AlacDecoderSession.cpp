@@ -460,7 +460,7 @@ namespace ao::audio
 
     std::vector<std::byte> targetPcm;
 
-    Impl(std::optional<SampleEncoding> optOutputEncoding)
+    explicit Impl(std::optional<SampleEncoding> optOutputEncoding)
       : outputAdapter{optOutputEncoding}
     {
       decoderPtr = std::make_unique<ALACDecoder>();

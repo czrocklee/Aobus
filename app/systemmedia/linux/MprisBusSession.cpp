@@ -248,13 +248,10 @@ namespace ao::systemmedia
         return false;
       }
 
-      if (response == "DATA" || response == "DATA ")
+      if ((response == "DATA" || response == "DATA ") && (!tryWriteAuth(stream, "DATA\r\n", cancellable, error) ||
+                                                          !tryReadAuthLine(stream, cancellable, response, error)))
       {
-        if (!tryWriteAuth(stream, "DATA\r\n", cancellable, error) ||
-            !tryReadAuthLine(stream, cancellable, response, error))
-        {
-          return false;
-        }
+        return false;
       }
 
       auto const* const guid = response.starts_with("OK ") ? response.c_str() + 3 : "";

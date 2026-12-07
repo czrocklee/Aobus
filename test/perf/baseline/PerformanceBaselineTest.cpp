@@ -18,7 +18,6 @@
 #include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
-#include <ao/compat/Enumerate.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/ListBuilder.h>
@@ -267,7 +266,7 @@ namespace ao::rt::test
         expr += std::to_string(1900 + value);
       }
 
-      expr += "]";
+      expr += ']';
       return expr;
     }
 
@@ -496,7 +495,7 @@ namespace ao::rt::test
       auto ranks = StringRanks{};
       ranks.reserve(sortedViews.size());
 
-      for (auto const& [index, value] : sortedViews | compat::views::enumerate)
+      for (auto const& [index, value] : sortedViews | std::views::enumerate)
       {
         ranks.emplace(value, static_cast<std::uint32_t>(index + 1));
       }
@@ -810,7 +809,7 @@ namespace ao::rt::test
       auto positionIndex = boost::unordered_flat_map<TrackId, std::size_t, std::hash<TrackId>>{};
       positionIndex.reserve(entries.size());
 
-      for (auto const& [index, entry] : entries | compat::views::enumerate)
+      for (auto const& [index, entry] : entries | std::views::enumerate)
       {
         positionIndex[entry.trackId] = static_cast<std::size_t>(index);
       }
@@ -1143,14 +1142,14 @@ namespace ao::rt::test
                      });
     }
 
-    InThresholdTiming measureYearInThreshold(ScaleBench& bench, std::size_t listSize)
+    InThresholdTiming measureYearInThreshold(ScaleBench const& bench, std::size_t listSize)
     {
       auto expandedPlan = makeExpandedYearInPlan(listSize);
       auto setPlan = makeSetYearInPlan(listSize);
       auto expandedBinding = query::PlanBinding{expandedPlan};
       auto setBinding = query::PlanBinding{setPlan};
       auto evaluator = query::PlanEvaluator{};
-      auto& lib = bench.musicLibrary;
+      auto const& lib = bench.musicLibrary;
       auto transaction = lib.readTransaction();
       auto reader = lib.tracks().reader(transaction);
 

@@ -86,7 +86,9 @@ namespace ao::rt::test
       return probe;
     }
 
-    BindingStopResult requestStopDuringBinding(RestoreStopProbe& probe, unsigned int const flags, int const result)
+    BindingStopResult requestStopDuringBinding(RestoreStopProbe const& probe,
+                                               unsigned int const flags,
+                                               int const result)
     {
       if ((flags & MDB_RDONLY) == 0)
       {

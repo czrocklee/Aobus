@@ -101,12 +101,10 @@ namespace clang::tidy::modernize
             typeRangeToRemove = tempObj->getTypeSourceInfo()->getTypeLoc().getSourceRange();
           }
         }
-        else if (auto const* const funcCast = dyn_cast<CXXFunctionalCastExpr>(clean); funcCast != nullptr)
+        else if (auto const* const funcCast = dyn_cast<CXXFunctionalCastExpr>(clean);
+                 funcCast != nullptr && funcCast->getTypeInfoAsWritten() != nullptr)
         {
-          if (funcCast->getTypeInfoAsWritten() != nullptr)
-          {
-            typeRangeToRemove = funcCast->getTypeInfoAsWritten()->getTypeLoc().getSourceRange();
-          }
+          typeRangeToRemove = funcCast->getTypeInfoAsWritten()->getTypeLoc().getSourceRange();
         }
 
         if (typeRangeToRemove.isValid())

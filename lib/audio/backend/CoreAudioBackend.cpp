@@ -370,7 +370,7 @@ namespace ao::audio::backend
          .clientSampleRate = clientSampleRate});
     }
 
-    void silence(::AudioBufferList* const buffers) noexcept
+    void silence(::AudioBufferList const* const buffers) noexcept
     {
       if (buffers == nullptr)
       {
@@ -379,7 +379,7 @@ namespace ao::audio::backend
 
       for (::UInt32 index = 0U; index < buffers->mNumberBuffers; ++index)
       {
-        if (auto& buffer = buffers->mBuffers[index]; buffer.mData != nullptr && buffer.mDataByteSize != 0U)
+        if (auto const& buffer = buffers->mBuffers[index]; buffer.mData != nullptr && buffer.mDataByteSize != 0U)
         {
           std::memset(buffer.mData, 0, buffer.mDataByteSize);
         }

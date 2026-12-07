@@ -240,7 +240,7 @@ def macos_toolchain(llvm, llvm_real, llvm_version, sdk, linker, developer_dir, d
     )
 
     apple_cc_toolchain(
-        name = "llvm22",
+        name = "llvm23",
         target = cpu + "-apple-macosx" + deployment,
         module_map = "@apple_support//crosstool:module.modulemap",
         sysroot_feature = ":sysroot",
@@ -253,9 +253,9 @@ def macos_toolchain(llvm, llvm_real, llvm_version, sdk, linker, developer_dir, d
         extra_known_features = ":known_policy",
     )
     native.toolchain(
-        name = "registered_llvm22",
+        name = "registered_llvm23",
         exec_compatible_with = constraints,
         target_compatible_with = constraints,
-        toolchain = ":llvm22",
+        toolchain = ":llvm23",
         toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
     )

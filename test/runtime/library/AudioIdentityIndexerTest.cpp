@@ -76,7 +76,7 @@ namespace ao::rt::test
       std::filesystem::copy_file(sourceFile, musicRoot / std::filesystem::path{uri});
     }
 
-    ManifestIdentityState manifestIdentity(library::MusicLibrary& ml, std::string_view uri)
+    ManifestIdentityState manifestIdentity(library::MusicLibrary const& ml, std::string_view uri)
     {
       auto transaction = ml.readTransaction();
       auto optManifest = ml.manifest().reader(transaction).get(uri);
@@ -85,7 +85,7 @@ namespace ao::rt::test
         .audioPayloadLength = optManifest->audioPayloadLength(), .audioSignature = optManifest->audioSignature()};
     }
 
-    bool hasManifestIdentity(library::MusicLibrary& ml, std::string_view uri)
+    bool hasManifestIdentity(library::MusicLibrary const& ml, std::string_view uri)
     {
       auto const identity = manifestIdentity(ml, uri);
       return library::hasAudioIdentity(identity.audioPayloadLength, identity.audioSignature);

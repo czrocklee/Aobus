@@ -136,7 +136,7 @@ namespace ao::library::test
     CHECK(res.error().message == expectedMessage);
   }
 
-  TrackId requireCreate(MusicLibrary& library, WriteTransaction& transaction, TrackBuilder const& builder)
+  TrackId requireCreate(MusicLibrary const& library, WriteTransaction& transaction, TrackBuilder const& builder)
   {
     auto preparedRes = physicalPrepareTrack(builder, transaction, library.resources());
     REQUIRE(preparedRes);

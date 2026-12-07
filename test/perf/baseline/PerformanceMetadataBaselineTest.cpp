@@ -407,7 +407,7 @@ namespace ao::rt::test
       measurements.push_back(std::move(measurement));
     }
 
-    void measureDateQueries(PerformanceMetadataFixture& fixture,
+    void measureDateQueries(PerformanceMetadataFixture const& fixture,
                             std::span<TrackId const> candidates,
                             std::vector<Measurement>& measurements,
                             std::size_t warmups,
@@ -474,7 +474,7 @@ namespace ao::rt::test
       }
     }
 
-    void measureMusicianQueries(PerformanceMetadataFixture& fixture,
+    void measureMusicianQueries(PerformanceMetadataFixture const& fixture,
                                 std::span<TrackId const> candidates,
                                 std::vector<Measurement>& measurements,
                                 std::size_t warmups,

@@ -303,7 +303,7 @@ namespace ao::audio::test
 
       auto const res = Mp3DecoderSession::open(tempFile.path, SampleEncoding::Signed16Le);
       REQUIRE_FALSE(res);
-      CHECK(res.error().message.contains(":"));
+      CHECK(res.error().message.contains(':'));
       CHECK(res.error().message != "Failed to get MP3 format: A generic mpg123 error.");
     }
   }

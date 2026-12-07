@@ -35,7 +35,7 @@ namespace ao::winui::layout
    * a document naming a capability the shell does not provide is a shipped
    * artifact defect, not something to discover when the user clicks.
    */
-  Result<> bindActions(LayoutBuildContext& ctx,
+  Result<> bindActions(LayoutBuildContext const& ctx,
                        ActionRegistry const& actions,
                        uimodel::LayoutNode const& node,
                        uimodel::ComponentSchema const& schema,

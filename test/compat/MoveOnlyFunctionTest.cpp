@@ -133,7 +133,7 @@ namespace ao::compat::test
       CHECK(liveCount == 1);
 
       auto moved = std::move(source);
-      CHECK_FALSE(source); // NOLINT(bugprone-use-after-move)
+      CHECK_FALSE(source);
       REQUIRE(moved);
       CHECK(moved() == 11);
       CHECK(liveCount == 1);

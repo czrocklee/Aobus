@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "deploymentTarget": "15.0",
   "homebrew": {
-    "llvmFormula": "llvm@22",
-    "llvmMajorVersion": "22",
+    "llvmFormula": "llvm",
+    "llvmMajorVersion": "23",
     "pythonFormula": "python@3.14",
     "pythonMajorMinorVersion": "3.14"
   },

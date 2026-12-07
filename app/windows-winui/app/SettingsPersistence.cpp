@@ -46,7 +46,7 @@ namespace ao::winui
     _callbackGate.retire();
   }
 
-  Result<> persistDesktopSettingsCandidate(rt::WorkspaceService& workspace,
+  Result<> persistDesktopSettingsCandidate(rt::WorkspaceService const& workspace,
                                            rt::ConfigStore& workspaceStore,
                                            rt::ConfigStore& settingsStore,
                                            DesktopSettings const& settings)

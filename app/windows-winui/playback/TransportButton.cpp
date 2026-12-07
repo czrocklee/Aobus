@@ -21,7 +21,7 @@ namespace ao::winui
     winrt::Microsoft::UI::Xaml::Controls::Symbol symbolForTransport(uimodel::TransportIcon const icon) noexcept
     {
       using Icon = uimodel::TransportIcon;
-      using Symbol = winrt::Microsoft::UI::Xaml::Controls::Symbol;
+      using winrt::Microsoft::UI::Xaml::Controls::Symbol;
 
       switch (icon)
       {

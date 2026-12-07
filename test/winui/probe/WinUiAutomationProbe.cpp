@@ -3835,7 +3835,7 @@ namespace
   };
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char* argv[])
 {
   auto optListPreviewLocale = std::optional<std::string_view>{};
 

@@ -246,9 +246,9 @@ namespace ao::tui
         *state.activityStatusBox = kEmptyMouseBox;
       }
 
-      auto parts = Elements{text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)}) |
-                              style::accent() | bold,
-                            filler()};
+      auto parts =
+        Elements{text(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)) | style::accent() | bold,
+                 filler()};
       auto const keepKey = keymapPlan.shortcutFor(KeyAction::SelectVisual);
 
       if (!keepKey.empty())
@@ -420,7 +420,7 @@ namespace ao::tui
                           ? fullHint
                           : i18n::requiredText(textCatalog, i18n::MessageId::TuiPanelResizeKeysCompact);
       return hbox({hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
-                   text(std::string{target}) | style::accent() | bold,
+                   text(target) | style::accent() | bold,
                    text("  "),
                    text(ellipsizeToCellWidth(hint, columns)) | dim});
     }
@@ -472,7 +472,7 @@ namespace ao::tui
       if (!state.navigationSearching)
       {
         auto const searchLabel = i18n::requiredText(catalog, i18n::MessageId::TuiNavigationSearch);
-        auto searchPtr = text(std::string{searchLabel}) | dim;
+        auto searchPtr = text(searchLabel) | dim;
         availableColumns = std::max(0, availableColumns - cellWidth(searchLabel) - 3);
 
         if (state.navigationSearchBox != nullptr)
@@ -518,7 +518,7 @@ namespace ao::tui
 
       hints.push_back(text(ellipsizeToCellWidth(keys, availableColumns)) | dim);
       return hbox({hasActivity ? activityStatusSlot(state) | xflex : filler() | xflex,
-                   text(std::string{title}) | style::accent() | bold,
+                   text(title) | style::accent() | bold,
                    text("  "),
                    hbox(std::move(hints))});
     }
@@ -586,7 +586,7 @@ namespace ao::tui
   {
     auto parts = ftxui::Elements{};
     auto color = plain ? ftxui::nothing : activityKindColor(compact.kind);
-    parts.push_back(ftxui::text(std::string{activityKindLabel(compact.kind)}) | color | ftxui::bold);
+    parts.push_back(ftxui::text(activityKindLabel(compact.kind)) | color | ftxui::bold);
     parts.push_back(ftxui::text(" "));
     parts.push_back(ftxui::text(compact.text) | color);
 

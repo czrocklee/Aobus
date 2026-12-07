@@ -26,6 +26,8 @@ namespace ao::uimodel
 
     constexpr KeyModifiers() = default;
 
+    // Masks accumulate single modifiers, as in `modifiers |= KeyModifier::Ctrl`.
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     constexpr KeyModifiers(KeyModifier mod)
       : mask{static_cast<std::uint8_t>(mod)}
     {

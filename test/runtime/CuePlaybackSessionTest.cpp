@@ -62,7 +62,7 @@ namespace ao::rt::test
       return createdRes->trackIds;
     }
 
-    PlaybackSessionState sessionForCarrier(AppRuntime& runtime, TrackId const trackId)
+    PlaybackSessionState sessionForCarrier(AppRuntime const& runtime, TrackId const trackId)
     {
       auto const reader = runtime.library().snapshot();
       auto const optSegment = reader.trackSegment(trackId);

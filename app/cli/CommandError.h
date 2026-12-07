@@ -23,7 +23,10 @@ namespace ao::cli
     std::format_string<Args...> format;
     std::source_location location;
 
+    // Call sites convert format literals implicitly so the default argument
+    // can capture the caller's source location.
     template<typename T>
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     consteval CommandFormat(T const& formatString,
                             std::source_location sourceLocation = std::source_location::current())
       : format{formatString}, location{sourceLocation}

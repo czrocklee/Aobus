@@ -56,7 +56,7 @@ namespace ao::audio::backend::detail::test
   // Dispatch for the executable's INFO wraps, only for the scoped handle and its INFO object.
   // Join the PCM worker before changing the script or retiring the registration.
   utility::ScopedRegistration scriptPcmInfo(AlsaPcmInfoScript& script);
-  std::optional<std::int32_t> readScriptedPcmInfo(::snd_pcm_t* pcm, ::snd_pcm_info_t* info);
+  std::optional<std::int32_t> readScriptedPcmInfo(::snd_pcm_t const* pcm, ::snd_pcm_info_t* info);
   std::optional<std::int32_t> readScriptedPcmInfoCard(::snd_pcm_info_t const* info);
 
   // Admit a fake PCM unconditionally and report whether hardware controls were selected.

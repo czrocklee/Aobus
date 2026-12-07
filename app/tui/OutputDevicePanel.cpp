@@ -254,14 +254,14 @@ namespace ao::tui
       }
     }
 
-    rows.push_back(style::scrollablePanelBody(selectableList(
-      std::move(listRows),
-      SelectableListOptions{
-        .focusRow = focusRow,
-        .height = kOutputDeviceRows,
-        .emptyText = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDevicesFound)},
-        .horizontalScroll = false,
-        .viewportBox = viewportBox})));
+    rows.push_back(style::scrollablePanelBody(
+      selectableList(std::move(listRows),
+                     SelectableListOptions{
+                       .focusRow = focusRow,
+                       .height = kOutputDeviceRows,
+                       .emptyText = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDevicesFound),
+                       .horizontalScroll = false,
+                       .viewportBox = viewportBox})));
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(
       vbox(wrappedOutputLines(outputDeviceFooter(textCatalog, view), "", bodyColumns, true, kMaximumStatusLines))));

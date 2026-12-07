@@ -259,7 +259,7 @@ namespace ao::tui::test
     // some input methods. Tag names reach storage in NFC, so matching the typed
     // bytes would read the tag as one nobody carries.
     typeText(editor, "Cafe");
-    editor.tryHandleEvent(ftxui::Event::Character(std::string{"\u0301"}));
+    editor.tryHandleEvent(ftxui::Event::Character("\u0301"));
 
     auto const text = frame(editor);
     CHECK(text.contains("Caf\u00e9"));

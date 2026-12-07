@@ -102,6 +102,13 @@ namespace
   using ao::library::CreditKind;
   using winrt::Windows::Foundation::IInspectable;
 
+  // UIA probe failures use the WinRT error contract: winrt::hresult_error
+  // models an HRESULT and does not derive from std::exception.
+  [[noreturn]] void probeFail(winrt::hstring const& message)
+  {
+    throw winrt::hresult_invalid_argument{message}; // NOLINT(bugprone-std-exception-baseclass)
+  }
+
   // Wraps the runtime's single XAML executor so Save steps can hold callbacks without a second worker pool.
   class ProbeCallbackExecutor final : public ao::async::Executor
   {
@@ -817,7 +824,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Required semantic Credits button is not present"};
+      probeFail(L"Required semantic Credits button is not present");
     }
 
     void invoke(MessageId const id, std::size_t const occurrence = 0)
@@ -1045,7 +1052,7 @@ namespace
                                  target && target.IsLoaded(),
                                  target && target.IsEnabled(),
                                  target && isVisible(target));
-        throw winrt::hresult_invalid_argument{L"Workflow button is not loaded, visible and enabled"};
+        probeFail(L"Workflow button is not loaded, visible and enabled");
       }
 
       auto peer = Automation::Peers::ButtonAutomationPeer{target};
@@ -1069,7 +1076,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Shipping category entrypoint is missing"};
+      probeFail(L"Shipping category entrypoint is missing");
     }
 
     void invokeDialogButton(std::wstring_view name)
@@ -1100,7 +1107,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Native ContentDialog command is missing"};
+      probeFail(L"Native ContentDialog command is missing");
     }
 
     AutoSuggestBox singleCreditName()
@@ -1109,7 +1116,7 @@ namespace
 
       if (names.size() != 1)
       {
-        throw winrt::hresult_invalid_argument{L"Scoped coordinator child must contain exactly one name"};
+        probeFail(L"Scoped coordinator child must contain exactly one name");
       }
 
       return names.front();
@@ -1127,7 +1134,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Properties text input is missing"};
+      probeFail(L"Properties text input is missing");
     }
 
     TextBox titleInput() const { return textField(ao::rt::TrackField::Title); }
@@ -1214,7 +1221,7 @@ namespace
 
       if (auto presentRes = _coordinatorPtr->present(); !presentRes)
       {
-        throw winrt::hresult_invalid_argument{winrt::to_hstring(presentRes.error().message)};
+        probeFail(winrt::to_hstring(presentRes.error().message));
       }
 
       _workflowDialog = _coordinatorPtr->element();
@@ -1276,7 +1283,7 @@ namespace
 
       if (!bindingRes)
       {
-        throw winrt::hresult_invalid_argument{winrt::to_hstring(bindingRes.error().message)};
+        probeFail(winrt::to_hstring(bindingRes.error().message));
       }
 
       auto submission =
@@ -1386,14 +1393,14 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Required shipping Credits scope action is missing"};
+      probeFail(L"Required shipping Credits scope action is missing");
     }
 
     void requireNativeRows(std::size_t const count)
     {
       if (inputs(MessageId::TrackCreditName).size() != count || inputs(MessageId::TrackCreditRole).size() != count)
       {
-        throw winrt::hresult_invalid_argument{L"Feedback scenario must retain the expected complete native rows"};
+        probeFail(L"Feedback scenario must retain the expected complete native rows");
       }
     }
 
@@ -1404,7 +1411,7 @@ namespace
 
       if (textBoxes.empty())
       {
-        throw winrt::hresult_invalid_argument{L"Loaded suggestion template lacks its native TextBox"};
+        probeFail(L"Loaded suggestion template lacks its native TextBox");
       }
 
       return textBoxes.front();
@@ -1502,7 +1509,7 @@ namespace
 
       if (!optSuggestion)
       {
-        throw winrt::hresult_invalid_argument{L"Loaded native suggestion list lacks the expected vocabulary item"};
+        probeFail(L"Loaded native suggestion list lacks the expected vocabulary item");
       }
 
       auto const& item = optSuggestion->second;
@@ -2050,7 +2057,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Properties suggestion input is missing"};
+      probeFail(L"Properties suggestion input is missing");
     }
 
     AutoSuggestBox albumInput() const { return suggestedField(ao::rt::TrackField::Album); }
@@ -2067,7 +2074,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Missing Properties Add input"};
+      probeFail(L"Missing Properties Add input");
     }
 
     TextBox pendingCustomValue() const
@@ -2082,7 +2089,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Missing pending custom value input"};
+      probeFail(L"Missing pending custom value input");
     }
 
     bool isTextVisible(winrt::hstring const& expected) const
@@ -2113,7 +2120,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Missing Add action for the input"};
+      probeFail(L"Missing Add action for the input");
     }
 
     void stageAuxiliaryInput(MessageId id, std::string_view rejectedKey = {})
@@ -2159,7 +2166,7 @@ namespace
         }
       }
 
-      throw winrt::hresult_invalid_argument{L"Missing clear action naming the field and target count"};
+      probeFail(L"Missing clear action naming the field and target count");
     }
 
     void stageAlbumClear() { toggleFieldClear(ao::rt::TrackField::Album, true); }
@@ -2334,7 +2341,7 @@ namespace
 
           if (!viewRes || !_runtime->views().setSelection(*viewRes, {_trackId, _emptyTrackId}))
           {
-            throw winrt::hresult_invalid_argument{L"Could not select the original two targets"};
+            probeFail(L"Could not select the original two targets");
           }
 
           openProperties(_runtime->views().trackListState(*viewRes).selection);
@@ -2695,7 +2702,7 @@ namespace
 
       if (!isFocusedWithin(input) || focus == nullptr || ::GetAncestor(focus, GA_ROOTOWNER) != window)
       {
-        throw winrt::hresult_invalid_argument{L"Enter must target the probe window's focused tag field"};
+        probeFail(L"Enter must target the probe window's focused tag field");
       }
 
       _tagQuerySubmitted = false;
@@ -2769,7 +2776,7 @@ namespace
 
       if (!bindingRes)
       {
-        throw winrt::hresult_invalid_argument{winrt::to_hstring(bindingRes.error().message)};
+        probeFail(winrt::to_hstring(bindingRes.error().message));
       }
 
       observeCommand(
@@ -2951,7 +2958,7 @@ namespace
 
       if (buttons.size() != 1 || winrt::unbox_value_or<winrt::hstring>(buttons.front().Content(), {}) != title)
       {
-        throw winrt::hresult_invalid_argument{L"Expected exactly one empty-tag action with the requested label"};
+        probeFail(L"Expected exactly one empty-tag action with the requested label");
       }
 
       return buttons.front();

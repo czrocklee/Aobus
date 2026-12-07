@@ -104,7 +104,7 @@ namespace ao::winui::layout
     }
   } // namespace
 
-  Result<> bindActions(LayoutBuildContext& ctx,
+  Result<> bindActions(LayoutBuildContext const& ctx,
                        ActionRegistry const& actions,
                        uimodel::LayoutNode const& node,
                        uimodel::ComponentSchema const& schema,

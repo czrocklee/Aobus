@@ -211,7 +211,7 @@ namespace ao::audio::backend::detail::test
                                        }};
   }
 
-  std::optional<std::int32_t> readScriptedPcmInfo(::snd_pcm_t* pcm, ::snd_pcm_info_t* info)
+  std::optional<std::int32_t> readScriptedPcmInfo(::snd_pcm_t const* pcm, ::snd_pcm_info_t* info)
   {
     auto* const script = activePcmInfo().load();
     lastScriptedInfo() = nullptr;

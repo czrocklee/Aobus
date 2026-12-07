@@ -7,7 +7,7 @@
 #include "test/FilesystemTestSupport.h"
 #include "test/TestFixtureSupport.h"
 #include "test/audio/AudioFixtureSupport.h"
-#include "test/audio/BackendTestSupport.h" // NOLINT(misc-include-cleaner) -- provides SpyBackend to FakeIt.
+#include "test/audio/BackendTestSupport.h"
 #include "test/audio/ScriptedDecoderSession.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"

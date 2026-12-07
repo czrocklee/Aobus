@@ -32,7 +32,7 @@ namespace ao::rt::test
 {
   namespace
   {
-    library::RecordingDate storedRecordingDate(library::MusicLibrary& storage, TrackId const trackId)
+    library::RecordingDate storedRecordingDate(library::MusicLibrary const& storage, TrackId const trackId)
     {
       auto transaction = storage.readTransaction();
       auto const optView =
@@ -41,7 +41,7 @@ namespace ao::rt::test
       return optView->performance().recordingDate();
     }
 
-    std::vector<library::Credit> storedPerformers(library::MusicLibrary& storage, TrackId const trackId)
+    std::vector<library::Credit> storedPerformers(library::MusicLibrary const& storage, TrackId const trackId)
     {
       auto transaction = storage.readTransaction();
       auto const optView =
@@ -58,7 +58,7 @@ namespace ao::rt::test
       return credits;
     }
 
-    std::string storedTitle(library::MusicLibrary& storage, TrackId const trackId)
+    std::string storedTitle(library::MusicLibrary const& storage, TrackId const trackId)
     {
       auto transaction = storage.readTransaction();
       auto const optView =
@@ -67,7 +67,7 @@ namespace ao::rt::test
       return std::string{optView->metadata().title()};
     }
 
-    std::string storedSoloist(library::MusicLibrary& storage, TrackId const trackId)
+    std::string storedSoloist(library::MusicLibrary const& storage, TrackId const trackId)
     {
       auto transaction = storage.readTransaction();
       auto const optView =

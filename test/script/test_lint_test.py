@@ -765,6 +765,38 @@ class LintTestRunnerTest(unittest.TestCase):
 
             self.assertTrue(success)
 
+    def test_host_environment_override_reaches_diagnostic_and_compiler_error_launches(self):
+        tools = replace(_TEST_TOOLS, environment={"PATH": "sdk-runtime"})
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            fixture_path = root / "BasicFixture.cpp"
+            fixture_path.write_text("int bad; // POSITIVE\n", encoding="utf-8")
+            environments = []
+
+            def run_native(command, **kwargs):
+                environments.append(kwargs.get("env"))
+                name = Path(command[command.index("--") - 1]).stem
+                if name == "BasicFixture":
+                    return lint_test.subprocess.CompletedProcess(
+                        command, 0, stdout=f"{fixture_path}:1:1: warning: expected [aobus-example]\n"
+                    )
+                if name == "unused-code":
+                    return lint_test.subprocess.CompletedProcess(command, 0, stdout="")
+                return lint_test.subprocess.CompletedProcess(
+                    command, 1, stdout=f"{name}.cpp:1:1: error: injected [clang-diagnostic-error]\n"
+                )
+
+            with mock.patch.object(lint_test.subprocess, "run", side_effect=run_native):
+                diagnostic, _log = lint_test._run_diagnostic(
+                    lint_test.Fixture(fixture_path, "aobus-example"), root, root, tools=tools
+                )
+                smoke, _log = lint_test._run_compiler_error_smoke(root, root, tools=tools)
+
+            self.assertTrue(diagnostic)
+            self.assertTrue(smoke)
+            self.assertGreater(len(environments), 1)
+            self.assertEqual(environments, [tools.environment] * len(environments))
+
     def test_compiler_error_smoke_rejects_crashes_and_arbitrary_failures_even_after_a_tagged_error(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

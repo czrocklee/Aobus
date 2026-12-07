@@ -87,7 +87,7 @@ namespace ao::tui::test
       CAPTURE(line, needle);
       REQUIRE(position != std::string_view::npos);
 
-      return static_cast<std::int32_t>(ftxui::string_width(std::string{line.substr(0, position)}));
+      return static_cast<std::int32_t>(ftxui::string_width(line.substr(0, position)));
     }
 
     // The widths at which a cell's placeholder contract must hold: a roomy
@@ -125,7 +125,7 @@ namespace ao::tui::test
     {
       auto const header = lineContaining(rendered.text, "Title");
       auto const rowLine = lineIndexContaining(rendered.text, rowNeedle);
-      auto const endColumn = cellPosition(header, headerLabel) + ftxui::string_width(std::string{headerLabel}) - 1;
+      auto const endColumn = cellPosition(header, headerLabel) + ftxui::string_width(headerLabel) - 1;
 
       REQUIRE(rowLine >= 0);
       return rendered.screen.PixelAt(endColumn, rowLine);

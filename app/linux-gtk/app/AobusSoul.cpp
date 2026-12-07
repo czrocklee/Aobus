@@ -441,11 +441,11 @@ namespace ao::gtk
 
     static constexpr float kCoreOffset = static_cast<float>(uimodel::kAobusSoulCoreGradientStop);
     stops[0].offset = 0.0F;
-    stops[0].color = *(shiftedCyan.gobj());
+    stops[0].color = *shiftedCyan.gobj();
     stops[1].offset = kCoreOffset;
-    stops[1].color = *(shiftedAura.gobj());
+    stops[1].color = *shiftedAura.gobj();
     stops[2].offset = 1.0F;
-    stops[2].color = *(shiftedAura.gobj());
+    stops[2].color = *shiftedAura.gobj();
 
     float const normalizedStrokeWidth = currentStrokeBase / kRefHeight;
     float const outerRadius = kUnitRadius + normalizedStrokeWidth;

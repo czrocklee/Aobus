@@ -42,7 +42,7 @@ namespace ao::tui::test
       return ownerPtr;
     }
 
-    std::string lastMessage(rt::NotificationService& notifications)
+    std::string lastMessage(rt::NotificationService const& notifications)
     {
       auto const feed = notifications.feed();
       REQUIRE_FALSE(feed.entries.empty());

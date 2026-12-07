@@ -23,7 +23,7 @@ namespace ao::rt
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 - (instancetype)initWithModel:(ao::appkit::LibraryEditorModel&)model
                    completion:(ao::rt::CompletionService&)completion
-                      changed:(void (^)(void))changed NS_DESIGNATED_INITIALIZER;
+                      changed:(void (^)())changed NS_DESIGNATED_INITIALIZER;
 - (void)refreshWithBlocked:(BOOL)blocked;
 - (void)detach;
 @end

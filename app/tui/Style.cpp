@@ -26,7 +26,7 @@ namespace ao::tui::style
   {
     ftxui::Element frameEdge(std::string_view const text)
     {
-      return ftxui::text(std::string{text}) | ftxui::color(ftxui::Color::Default);
+      return ftxui::text(text) | ftxui::color(ftxui::Color::Default);
     }
 
     bool hasEdgeButton(PanelEdgeButton const& button)
@@ -53,7 +53,7 @@ namespace ao::tui::style
 
       if (!button.label.empty())
       {
-        auto labelPtr = ftxui::text(std::string{button.label});
+        auto labelPtr = ftxui::text(button.label);
         parts.push_back(button.hovered ? std::move(labelPtr) : std::move(labelPtr) | muted());
       }
 
@@ -64,7 +64,7 @@ namespace ao::tui::style
 
       if (!button.value.empty())
       {
-        auto valuePtr = ftxui::text(std::string{button.value});
+        auto valuePtr = ftxui::text(button.value);
         parts.push_back(button.hovered ? std::move(valuePtr) : std::move(valuePtr) | accent() | ftxui::bold);
       }
 
@@ -103,7 +103,7 @@ namespace ao::tui::style
     {
       return ftxui::clear_under(ftxui::hbox({
         frameEdge("─ "),
-        ftxui::text(std::string{label}) | accent() | ftxui::bold,
+        ftxui::text(label) | accent() | ftxui::bold,
         frameEdge(" "),
       }));
     }
@@ -228,19 +228,19 @@ namespace ao::tui::style
   ftxui::Element shortcutChip(std::string_view const key, std::string_view const label)
   {
     return ftxui::hbox({
-      ftxui::text(std::string{key}) | accent() | ftxui::bold,
+      ftxui::text(key) | accent() | ftxui::bold,
       ftxui::text(" " + std::string{label}) | ftxui::dim,
     });
   }
 
   ftxui::Element mutedSeparator(std::string_view const separator)
   {
-    return ftxui::text(std::string{separator}) | ftxui::dim;
+    return ftxui::text(separator) | ftxui::dim;
   }
 
   ftxui::Element panelFooterHint(std::string_view const hint)
   {
-    return ftxui::text(std::string{hint}) | ftxui::dim;
+    return ftxui::text(hint) | ftxui::dim;
   }
 
   ftxui::Element statusSlot(ftxui::Element bodyPtr, std::int32_t const minColumns)
@@ -347,7 +347,7 @@ namespace ao::tui::style
   {
     auto titlePart = [](std::string_view const label, ftxui::Box* const box)
     {
-      auto elementPtr = ftxui::text(std::string{label}) | accent() | ftxui::bold;
+      auto elementPtr = ftxui::text(label) | accent() | ftxui::bold;
 
       if (box != nullptr)
       {

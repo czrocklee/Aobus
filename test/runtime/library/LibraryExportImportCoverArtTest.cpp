@@ -109,7 +109,7 @@ namespace ao::rt::test
     };
 
     /// The descriptor each of @p uri's cover references names, in record order.
-    std::vector<CoverSnapshot> coverSnapshots(MusicLibrary& ml, std::string_view const uri)
+    std::vector<CoverSnapshot> coverSnapshots(MusicLibrary const& ml, std::string_view const uri)
     {
       auto transaction = ml.readTransaction();
       auto const tracks = tracksByUri(ml, transaction);

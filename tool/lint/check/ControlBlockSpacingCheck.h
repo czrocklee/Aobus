@@ -38,7 +38,7 @@ namespace clang::tidy::readability
     void checkSpacingBefore(size_t tokenIndex,
                             std::vector<Token> const& tokens,
                             StringRef buffer,
-                            SourceManager& sm,
+                            SourceManager const& sm,
                             StringRef stmtName);
     void checkControlStatement(SourceLocation loc, SourceManager& sm, ASTContext& context, StringRef stmtName);
     void checkBlockStart(SourceLocation loc, SourceManager& sm, ASTContext& context);

@@ -574,7 +574,7 @@ namespace
     auto const& value = state.fields[index];
     auto* const field = [NSTextField textFieldWithString:nativeText(value.text)];
     field.tag = static_cast<NSInteger>(index);
-    field.identifier = nativeText(std::string{ao::rt::trackFieldId(value.spec.field)});
+    field.identifier = nativeText(ao::rt::trackFieldId(value.spec.field));
     field.delegate = self;
     auto controllerPtr = std::unique_ptr<ao::appkit::EntryCompletionAdapter>{};
 

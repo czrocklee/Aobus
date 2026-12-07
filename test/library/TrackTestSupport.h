@@ -62,9 +62,9 @@ namespace ao::library::test
   TrackSpec makeEmptyTrackSpec(std::string_view uri);
   void applyTrackSpec(TrackBuilder& builder, TrackSpec const& spec);
   TrackSpec trackSpecFromView(MusicLibrary const& library, TrackView const& view);
-  TrackId addTrack(MusicLibrary& library, LibraryWrite& write, TrackSpec const& spec);
+  TrackId addTrack(MusicLibrary const& library, LibraryWrite& write, TrackSpec const& spec);
   TrackId addTrack(MusicLibrary& library, TrackSpec const& spec);
-  TrackId addTrackWithUniqueFixtureUri(MusicLibrary& library, LibraryWrite& write, TrackSpec const& spec);
+  TrackId addTrackWithUniqueFixtureUri(MusicLibrary const& library, LibraryWrite& write, TrackSpec const& spec);
   TrackId addTrackWithUniqueFixtureUri(MusicLibrary& library, TrackSpec const& spec);
   void mutateTrack(MusicLibrary& library, TrackId id, compat::MoveOnlyFunction<void(TrackBuilder&)> mutate);
   void updateTrackSpec(MusicLibrary& library, TrackId id, compat::MoveOnlyFunction<void(TrackSpec&)> updater);

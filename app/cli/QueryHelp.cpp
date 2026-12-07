@@ -20,19 +20,19 @@ namespace ao::cli
 
       if (!descriptor.aliases.empty())
       {
-        text += "(";
+        text += '(';
 
         for (std::size_t index = 0; index < descriptor.aliases.size(); ++index)
         {
           if (index > 0)
           {
-            text += ",";
+            text += ',';
           }
 
           text += query::variableDisplayName(descriptor.type, descriptor.aliases[index]);
         }
 
-        text += ")";
+        text += ')';
       }
 
       return text;
@@ -44,7 +44,7 @@ namespace ao::cli
       {
         if (!text.empty())
         {
-          text += " ";
+          text += ' ';
         }
 
         text += fieldSummaryText(descriptor);
@@ -94,7 +94,9 @@ namespace ao::cli
     return footer;
   }
 
-  std::string trackUpdateHelpFooter()
+  // The footers below feed CLI11's App::footer(std::string), and the track
+  // update footer is extended by concatenation, so they return owning text.
+  std::string trackUpdateHelpFooter() // NOLINT(modernize-use-string-view)
   {
     return "\nExamples:\n"
            "  aobus track update 12 13 --genre Jazz --dry-run\n"
@@ -108,12 +110,12 @@ namespace ao::cli
            "combined.";
   }
 
-  std::string trackHelpFooter()
+  std::string trackHelpFooter() // NOLINT(modernize-use-string-view)
   {
     return "\nFilter fields, aliases, operators, and examples are listed in `aobus track show --help`.";
   }
 
-  std::string listCreateHelpFooter()
+  std::string listCreateHelpFooter() // NOLINT(modernize-use-string-view)
   {
     return "\nSmart-list example:\n"
            "  aobus list create --name 'Missing Genre' --filter 'not $genre?'";

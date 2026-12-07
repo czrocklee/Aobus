@@ -8,7 +8,6 @@
 #include <ftxui/dom/elements.hpp>
 
 #include <algorithm>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -52,7 +51,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      auto emptyPtr = text(std::string{options.emptyText}) | dim;
+      auto emptyPtr = text(options.emptyText) | dim;
       auto listPtr = options.centerEmpty ? vbox({std::move(emptyPtr)}) | center : vbox({std::move(emptyPtr)});
       return applySelectableListChrome(std::move(listPtr), options);
     }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
+#include "AppKitKeys.h"
 #include "AppKitText.h"
 #include "DesktopApplicationInternal.h"
 #include "DesktopWindowGeometry.h"
@@ -535,7 +536,7 @@ namespace
         add([self text:MessageId::AppKitNewListAction], @selector(newList:));
         auto const listId = [_libraryBrowser clickedListId];
         auto const authoringListId = ao::rt::isVirtualListId(listId) ? ao::kInvalidListId : listId;
-        auto* const payload = @{@"list": @(authoringListId.raw())};
+        auto* const payload = @{@"list": ao::appkit::idKey(authoringListId)};
         auto* const child = add([self text:MessageId::AppKitNewChildListAction], @selector(newChildList:));
         child.representedObject = payload;
         auto* const edit = add([self text:MessageId::AppKitEditListAction], @selector(editList:));
@@ -549,7 +550,7 @@ namespace
 
       for (auto id : [_libraryBrowser selectedTrackIds])
       {
-        [tracks addObject:@(id.raw())];
+        [tracks addObject:ao::appkit::idKey(id)];
       }
 
       add([self text:MessageId::PlaybackControlPlay], @selector(playSelection:));
@@ -570,7 +571,7 @@ namespace
                                               action:@selector(changeMembership:)
                                        keyEquivalent:@""];
         item.target = self;
-        item.representedObject = @{@"list": @(target.listId.raw()), @"tracks": tracks};
+        item.representedObject = @{@"list": ao::appkit::idKey(target.listId), @"tracks": tracks};
       }
 
       if (membership.addTargets.empty())
@@ -586,7 +587,7 @@ namespace
         auto const& target = *membership.optRemoveFromCurrent;
         auto* const remove = add(nativeText(target.label), @selector(changeMembership:));
         remove.tag = 1;
-        remove.representedObject = @{@"list": @(target.listId.raw()), @"tracks": tracks};
+        remove.representedObject = @{@"list": ao::appkit::idKey(target.listId), @"tracks": tracks};
       }
     });
 }

@@ -239,12 +239,10 @@ namespace clang::tidy::readability
         return;
       }
 
-      if (auto const* fd = dyn_cast<FunctionDecl>(decl->getDeclContext()); fd != nullptr)
+      if (auto const* fd = dyn_cast<FunctionDecl>(decl->getDeclContext());
+          fd != nullptr && fd->getTemplatedKind() != FunctionDecl::TK_NonTemplate)
       {
-        if (fd->getTemplatedKind() != FunctionDecl::TK_NonTemplate)
-        {
-          return;
-        }
+        return;
       }
 
       if (isFunction && isConversionFunctionName(decl->getName()))

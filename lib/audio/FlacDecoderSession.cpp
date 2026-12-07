@@ -218,7 +218,7 @@ namespace ao::audio
     bool hasStreamInfo = false;
     bool eof = false;
 
-    Impl(std::optional<SampleEncoding> optOutputEncoding)
+    explicit Impl(std::optional<SampleEncoding> optOutputEncoding)
       : outputAdapter{optOutputEncoding}, decoder{::FLAC__stream_decoder_new()}
     {
     }

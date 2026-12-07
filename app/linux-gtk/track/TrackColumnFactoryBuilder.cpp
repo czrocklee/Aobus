@@ -311,7 +311,7 @@ namespace ao::gtk
       bindingState.boundRowPtr.reset();
     }
 
-    void handleEditSessionInvalidated(Gtk::ListItem& item, CellBindingState& bindingState)
+    void handleEditSessionInvalidated(Gtk::ListItem const& item, CellBindingState& bindingState)
     {
       // Defer teardown until the invalidation callback has unwound: the subscription
       // being reset owns this callback. Tracking the ListItem prevents deferred

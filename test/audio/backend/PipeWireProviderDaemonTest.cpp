@@ -376,11 +376,11 @@ namespace ao::audio::backend::test
           }
 
           description += device.id.raw();
-          description += "/";
+          description += '/';
           description += device.displayName;
         }
 
-        description += "]";
+        description += ']';
         return description;
       }
 

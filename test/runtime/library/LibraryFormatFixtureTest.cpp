@@ -131,7 +131,7 @@ namespace ao::rt::test
       return ao::test::readFile(path);
     }
 
-    std::size_t trackCount(MusicLibrary& library)
+    std::size_t trackCount(MusicLibrary const& library)
     {
       std::size_t count = 0;
       auto transaction = library.readTransaction();

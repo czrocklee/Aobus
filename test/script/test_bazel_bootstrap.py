@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(shutil.which("bash"), "POSIX bootstrap requires Bash")
 class MacosBazelEnvironmentTests(unittest.TestCase):
-    def _run(self, *, version: str = "22.1.8", architecture: str = "x86_64") -> subprocess.CompletedProcess[str]:
+    def _run(self, *, version: str = "23.1.7", architecture: str = "x86_64") -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="aobus-bazel-bootstrap-") as temporary:
             root = Path(temporary)
             llvm = root / "llvm"
@@ -35,8 +35,8 @@ class MacosBazelEnvironmentTests(unittest.TestCase):
 set -eu
 source {shlex.quote(str(ROOT / "script/ao/macos-vcpkg-bootstrap.sh"))}
 aobus_macos_load_toolchain_lock() {{
-    export AOBUS_MACOS_LLVM_FORMULA=llvm@22
-    export AOBUS_MACOS_LLVM_MAJOR=22
+    export AOBUS_MACOS_LLVM_FORMULA=llvm
+    export AOBUS_MACOS_LLVM_MAJOR=23
     export AOBUS_MACOS_DEPLOYMENT_TARGET=15.0
     export AOBUS_HOMEBREW=/unused/brew
 }}
@@ -46,7 +46,7 @@ aobus_macos_check_triplet_deployment() {{
 aobus_macos_formula_prefix() {{
     printf '%s\\n' "$2" >> {shlex.quote(str(calls))}
     case "$2" in
-        llvm@22) printf '%s\\n' {shlex.quote(str(llvm))} ;;
+        llvm) printf '%s\\n' {shlex.quote(str(llvm))} ;;
         pkgconf) printf '%s\\n' {shlex.quote(str(root / "pkgconf"))} ;;
         *) return 91 ;;
     esac
@@ -61,7 +61,7 @@ printf 'triplet=%s\\ncompiler=%s\\ndeployment=%s\\n' "$AOBUS_VCPKG_TRIPLET" "$CX
             environment = dict(os.environ, AOBUS_STATE_ROOT=str(root / "state"))
             result = subprocess.run([bash, "-c", script], env=environment, capture_output=True, text=True, check=False)
             queried = calls.read_text(encoding="utf-8").splitlines()
-            self.assertEqual(queried, ["llvm@22", "pkgconf"])
+            self.assertEqual(queried, ["llvm", "pkgconf"])
             return result
 
     def test_existing_provider_path_needs_no_cmake_ninja_or_vcpkg_bootstrap(self) -> None:
@@ -69,7 +69,7 @@ printf 'triplet=%s\\ncompiler=%s\\ndeployment=%s\\n' "$AOBUS_VCPKG_TRIPLET" "$CX
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("triplet=x64-aobus-osx", result.stdout)
         self.assertIn("deployment=15.0", result.stdout)
-        self.assertIn("|22.1.8|", result.stdout)
+        self.assertIn("|23.1.7|", result.stdout)
 
     def test_arm64_uses_the_native_project_triplet(self) -> None:
         result = self._run(architecture="arm64")
@@ -123,7 +123,7 @@ class MacosNativeEnvironmentAdmissionTests(unittest.TestCase):
         llvm = temporary / "llvm"
         (llvm / "bin").mkdir(parents=True)
         compiler = llvm / "bin/clang++"
-        version = lock["homebrew"]["llvmMajorVersion"] + ".1.8"
+        version = lock["homebrew"]["llvmMajorVersion"] + ".1.7"
         compiler.write_text(f"#!/bin/sh\nprintf '%s\\n' {shlex.quote(version)}\n", encoding="utf-8", newline="\n")
         compiler.chmod(0o755)
         return temporary, llvm
@@ -257,7 +257,7 @@ printf 'path=%s\\n' "$PATH"
             with self.subTest(route=route):
                 for key, value in shared.items():
                     self.assertEqual(values[key], value)
-                self.assertIn(f"shim:{llvm}|{lock['homebrew']['llvmMajorVersion']}.1.8|{state}", results[route].stdout)
+                self.assertIn(f"shim:{llvm}|{lock['homebrew']['llvmMajorVersion']}.1.7|{state}", results[route].stdout)
         self.assertEqual(queried_by_route["bazel"], [lock["homebrew"]["llvmFormula"], "pkgconf"])
         self.assertEqual(
             sorted(queried_by_route["build"]),

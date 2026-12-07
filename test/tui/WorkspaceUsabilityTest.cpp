@@ -75,7 +75,7 @@ namespace ao::tui::test
                                                   defaultKeymapPlan()),
                                         48,
                                         1);
-    CHECK(rendered.text.contains("!"));
+    CHECK(rendered.text.contains('!'));
     CHECK(rendered.text.contains("…"));
     CHECK(rendered.text.contains("C clear"));
     CHECK(rendered.text.contains("Settings"));

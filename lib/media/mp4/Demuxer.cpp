@@ -5,7 +5,6 @@
 
 #include "../detail/MediaError.h"
 #include <ao/Error.h>
-#include <ao/compat/Enumerate.h>
 #include <ao/media/mp4/Atom.h>
 #include <ao/media/mp4/AtomLayout.h>
 #include <ao/media/mp4/TrackSelection.h>
@@ -22,6 +21,7 @@
 #include <limits>
 #include <numeric>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -633,7 +633,7 @@ namespace ao::media::mp4
 
     _samples.resize(sizes.count);
 
-    for (auto const& [index, sample] : compat::views::enumerate(_samples))
+    for (auto const& [index, sample] : std::views::enumerate(_samples))
     {
       sample.size =
         sizes.fixedSize != 0 ? sizes.fixedSize : sizes.entries[static_cast<std::size_t>(index)].size.value();
@@ -723,7 +723,7 @@ namespace ao::media::mp4
 
     out.resize(count);
 
-    for (auto const& [index, entry] : compat::views::enumerate(*optEntries))
+    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
     {
       auto const unsignedIndex = static_cast<std::size_t>(index);
       out[unsignedIndex].sampleCount = entry.sampleCount.value();
@@ -780,7 +780,7 @@ namespace ao::media::mp4
 
     out.resize(count);
 
-    for (auto const& [index, entry] : compat::views::enumerate(*optEntries))
+    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
     {
       auto const unsignedIndex = static_cast<std::size_t>(index);
       out[unsignedIndex].firstChunk = entry.firstChunk.value();
@@ -807,7 +807,7 @@ namespace ao::media::mp4
 
     out.resize(count);
 
-    for (auto const& [index, entry] : compat::views::enumerate(*optEntries))
+    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
     {
       out[static_cast<std::size_t>(index)] = entry.chunkOffset.value();
     }
@@ -831,7 +831,7 @@ namespace ao::media::mp4
 
     out.resize(count);
 
-    for (auto const& [index, entry] : compat::views::enumerate(*optEntries))
+    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
     {
       out[static_cast<std::size_t>(index)] = entry.chunkOffset.value();
     }

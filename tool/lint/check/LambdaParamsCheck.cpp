@@ -68,13 +68,10 @@ namespace clang::tidy::readability
           foundLParen = true;
           lParenLoc = tok.getLocation();
         }
-        else if (tok.is(tok::r_paren))
+        else if (tok.is(tok::r_paren) && foundLParen)
         {
-          if (foundLParen)
-          {
-            rParenLoc = tok.getLocation();
-            break;
-          }
+          rParenLoc = tok.getLocation();
+          break;
         }
 
         searchLoc = tok.getEndLoc();

@@ -38,7 +38,7 @@ namespace ao::rt::test
 {
   namespace
   {
-    std::vector<TrackId> storedTrackIds(library::MusicLibrary& library)
+    std::vector<TrackId> storedTrackIds(library::MusicLibrary const& library)
     {
       auto transaction = library.readTransaction();
       auto reader = library.tracks().reader(transaction);
@@ -54,7 +54,7 @@ namespace ao::rt::test
       return result;
     }
 
-    std::vector<TrackId> storedOrderTrackIds(library::MusicLibrary& library, ListId listId)
+    std::vector<TrackId> storedOrderTrackIds(library::MusicLibrary const& library, ListId listId)
     {
       auto transaction = library.readTransaction();
       auto optView = library.lists().reader(transaction).get(listId);
@@ -86,7 +86,7 @@ namespace ao::rt::test
       return result;
     }
 
-    std::vector<TrackId> matchingYears(library::MusicLibrary& library,
+    std::vector<TrackId> matchingYears(library::MusicLibrary const& library,
                                        std::span<TrackId const> trackIds,
                                        std::uint16_t minimumYear)
     {
@@ -108,7 +108,7 @@ namespace ao::rt::test
       return result;
     }
 
-    std::vector<TrackId> sortedByTitle(library::MusicLibrary& library, std::span<TrackId const> trackIds)
+    std::vector<TrackId> sortedByTitle(library::MusicLibrary const& library, std::span<TrackId const> trackIds)
     {
       auto titles = std::vector<std::pair<TrackId, std::string>>{};
       titles.reserve(trackIds.size());

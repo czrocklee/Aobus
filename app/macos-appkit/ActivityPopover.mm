@@ -3,6 +3,7 @@
 
 #include "ActivityPopover.h"
 
+#include "AppKitKeys.h"
 #include "AppKitText.h"
 #include "DesktopControls.h"
 #include <ao/Contract.h>
@@ -276,7 +277,7 @@ namespace
       auto* const dismissIdentifier = [identifier stringByAppendingString:@"-dismiss"];
       AO_INVARIANT(dismissIdentifier != nil);
       dismiss.identifier = dismissIdentifier;
-      _notificationIds[dismissIdentifier] = @(detail.id.raw());
+      _notificationIds[dismissIdentifier] = ao::appkit::idKey(detail.id);
       [dismiss.widthAnchor constraintEqualToConstant:kSmallButtonWidth].active = YES;
       [row addView:dismiss inGravity:NSStackViewGravityTrailing];
     }

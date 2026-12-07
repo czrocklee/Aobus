@@ -208,7 +208,7 @@ namespace ao::audio::test
   void FakeCapturingBackend::setOpenResult(Result<> res, BackendOpenFailure::Cause cause)
   {
     auto const lock = std::scoped_lock{_mutex};
-    _openRes = res;
+    _openRes = std::move(res);
     _openCause = cause;
   }
 

@@ -63,7 +63,7 @@ namespace ao::rt::test
       return *res;
     }
 
-    std::size_t trackCount(MusicLibrary& ml)
+    std::size_t trackCount(MusicLibrary const& ml)
     {
       std::size_t count = 0;
       auto transaction = ml.readTransaction();
@@ -76,7 +76,7 @@ namespace ao::rt::test
       return count;
     }
 
-    std::size_t listCount(MusicLibrary& ml)
+    std::size_t listCount(MusicLibrary const& ml)
     {
       std::size_t count = 0;
       auto transaction = ml.readTransaction();
@@ -89,7 +89,7 @@ namespace ao::rt::test
       return count;
     }
 
-    std::string trackTitleForUri(MusicLibrary& ml, std::string_view uri)
+    std::string trackTitleForUri(MusicLibrary const& ml, std::string_view uri)
     {
       auto transaction = ml.readTransaction();
 
@@ -104,7 +104,7 @@ namespace ao::rt::test
       return {};
     }
 
-    TrackId trackIdForUri(MusicLibrary& ml, std::string_view const uri)
+    TrackId trackIdForUri(MusicLibrary const& ml, std::string_view const uri)
     {
       auto transaction = ml.readTransaction();
 
@@ -974,7 +974,7 @@ library:
     for (auto const& stamped : kStampedTracks)
     {
       CAPTURE(stamped.uri);
-      auto const optManifest = manifestReader.get(std::string{stamped.uri});
+      auto const optManifest = manifestReader.get(stamped.uri);
       REQUIRE(optManifest);
       REQUIRE(optManifest->mtime());
       CHECK(*optManifest->mtime() == stamped.mtime);

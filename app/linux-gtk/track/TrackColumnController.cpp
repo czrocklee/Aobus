@@ -5,7 +5,6 @@
 
 #include "common/UStringConvert.h"
 #include <ao/CoreIds.h>
-#include <ao/compat/Enumerate.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -255,7 +254,7 @@ namespace ao::gtk
 
     if (auto const columnsPtr = _columnView.get_columns(); columnsPtr)
     {
-      for (auto const& [index, field] : compat::views::enumerate(visibleFields))
+      for (auto const& [index, field] : std::views::enumerate(visibleFields))
       {
         auto* const binding = findColumnBinding(field);
 

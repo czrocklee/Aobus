@@ -2,7 +2,8 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "sdk.bzl",
-    "llvm_22_diagnostic_consumer.patch",
+    "llvm_diagnostic_consumer.patch",
+    "llvm_module_narrowing.patch",
     "imports.bzl",
     "policy.bzl",
     "lint.bzl",

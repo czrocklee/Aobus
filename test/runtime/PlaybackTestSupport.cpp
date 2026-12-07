@@ -21,14 +21,14 @@
 namespace ao::rt::test
 {
   PlaybackTransport makePlaybackTransport(async::Executor& executor,
-                                          library::MusicLibrary& library,
+                                          library::MusicLibrary const& library,
                                           NotificationService& notifications)
   {
     return PlaybackTransport{executor, library, notifications, std::make_unique<audio::Player>(executor)};
   }
 
   PlaybackTransport makePlaybackTransport(async::Runtime& runtime,
-                                          library::MusicLibrary& library,
+                                          library::MusicLibrary const& library,
                                           NotificationService& notifications)
   {
     return PlaybackTransport{
@@ -36,7 +36,7 @@ namespace ao::rt::test
   }
 
   bool tryDriveRenderUntilTaskQueued(audio::RenderTarget& renderTarget,
-                                     QueuedExecutor& executor,
+                                     QueuedExecutor const& executor,
                                      std::span<std::byte> output,
                                      std::chrono::milliseconds const timeout)
   {

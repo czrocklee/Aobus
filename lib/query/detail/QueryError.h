@@ -54,7 +54,10 @@ namespace ao::query::detail
     std::format_string<Args...> fmt;
     std::source_location loc;
 
+    // Call sites convert format literals implicitly so the default argument
+    // can capture the caller's source location.
     template<typename T>
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     consteval FormatWithLocation(T const& fmtStr, std::source_location location = std::source_location::current())
       : fmt{fmtStr}, loc{location}
     {

@@ -56,19 +56,17 @@ namespace clang::tidy::modernize
       diag(loc, "remove [[nodiscard]] from '%0'; Aobus forbids nodiscard on functions") << func;
     }
 
-    if (auto const* raii = result.Nodes.getNodeAs<CXXRecordDecl>("raii_class"); raii != nullptr)
+    if (auto const* raii = result.Nodes.getNodeAs<CXXRecordDecl>("raii_class");
+        raii != nullptr && !raii->hasAttr<WarnUnusedResultAttr>())
     {
-      if (!raii->hasAttr<WarnUnusedResultAttr>())
+      SourceLocation const loc = raii->getLocation();
+
+      if (loc.isInvalid() || loc.isMacroID() || sm.isInSystemHeader(loc))
       {
-        SourceLocation const loc = raii->getLocation();
-
-        if (loc.isInvalid() || loc.isMacroID() || sm.isInSystemHeader(loc))
-        {
-          return;
-        }
-
-        diag(loc, "add [[nodiscard]] to RAII class '%0'") << raii;
+        return;
       }
+
+      diag(loc, "add [[nodiscard]] to RAII class '%0'") << raii;
     }
 
     if (auto const* nonRaii = result.Nodes.getNodeAs<CXXRecordDecl>("non_raii_nodiscard"); nonRaii != nullptr)

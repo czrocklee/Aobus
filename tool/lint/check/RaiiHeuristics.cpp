@@ -122,12 +122,9 @@ namespace clang::tidy::aobus
 
         for (std::uint32_t i = 0; i < args.size(); ++i)
         {
-          if (args[i].getKind() == TemplateArgument::Type)
+          if (args[i].getKind() == TemplateArgument::Type && isScopedOrRaiiType(args[i].getAsType(), context))
           {
-            if (isScopedOrRaiiType(args[i].getAsType(), context))
-            {
-              return true;
-            }
+            return true;
           }
         }
       }

@@ -383,7 +383,7 @@ namespace ao::gtk::layout::editor
 
       _treeStorePtr->clear();
 
-      auto row = *(_treeStorePtr->append());
+      auto row = *_treeStorePtr->append();
       auto const optComponentSchema = _registry.schema().component(_document.root.type);
 
       auto displayName = _document.root.id;
@@ -471,7 +471,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::appendNodeToTree(Gtk::TreeModel::Row parentRow, LayoutNode* node)
   {
-    auto row = *(_treeStorePtr->append(parentRow.children()));
+    auto row = *_treeStorePtr->append(parentRow.children());
     auto const optComponentSchema = _registry.schema().component(node->type);
     auto displayName = node->id;
 
@@ -1157,7 +1157,7 @@ namespace ao::gtk::layout::editor
           }
         }
 
-        label += "]";
+        label += ']';
       }
 
       combo->append(actionSchema.id, label);

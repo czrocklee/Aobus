@@ -78,7 +78,7 @@ namespace ao::cli
     return ids;
   }
 
-  std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot& snapshot, std::vector<std::uint32_t> const& rawIds)
+  std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot const& snapshot, std::vector<std::uint32_t> const& rawIds)
   {
     auto ids = std::vector<TrackId>{};
     ids.reserve(rawIds.size());

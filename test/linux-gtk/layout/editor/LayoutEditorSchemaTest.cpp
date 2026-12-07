@@ -293,7 +293,7 @@ namespace ao::gtk::layout::editor::test
 
       for (auto const& [type, property] : cases)
       {
-        auto const optComponentSchema = registry.schema().component(std::string{type});
+        auto const optComponentSchema = registry.schema().component(type);
         REQUIRE(optComponentSchema);
         auto const found = std::ranges::find_if(
           optComponentSchema->properties, [property](auto const& candidate) { return candidate.name == property; });

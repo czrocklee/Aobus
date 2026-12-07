@@ -10,7 +10,6 @@
 namespace std
 {
   template<typename T, typename Tag>
-  // NOLINTNEXTLINE(bugprone-std-namespace-modification) -- permitted user-type formatter specialization
   struct formatter<ao::utility::StrongType<T, Tag>> : formatter<T>
   {
     auto format(ao::utility::StrongType<T, Tag> const& id, format_context& ctx) const

@@ -3,6 +3,7 @@
 
 #include "AppKitDesktopScenarioHelpers.h"
 #include "AppKitScenarioSupport.h"
+#include "app/macos-appkit/AppKitKeys.h"
 #include "app/macos-appkit/DesktopApplicationInternal.h"
 #include "app/macos-appkit/DesktopWindowGeometry.h"
 #include "app/macos-appkit/LibraryBrowser.h"
@@ -52,7 +53,7 @@ namespace ao::appkit::test
 
       for (auto const id : [browser selectedTrackIds])
       {
-        [ids addObject:@(id.raw())];
+        [ids addObject:ao::appkit::idKey(id)];
       }
 
       AO_INVARIANT([table.selectedRowIndexes isEqual:indexes] != NO && ids.count == titles.count,
@@ -73,7 +74,7 @@ namespace ao::appkit::test
       [save performClick:nil];
       requireWaitUntil([&] { return window.attachedSheet == nil && [browser.activeListTitle isEqual:name] != NO; },
                        "Saving the fixture list must navigate the desktop to it");
-      return @(browser.activeListId.raw());
+      return ao::appkit::idKey(browser.activeListId);
     }
 
     void navigate(AobusLibraryBrowser* browser, NSNumber* listId, NSString* name)

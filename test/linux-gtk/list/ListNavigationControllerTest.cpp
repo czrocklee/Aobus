@@ -89,12 +89,12 @@ namespace ao::gtk::test
       return std::dynamic_pointer_cast<Gio::SimpleAction>(actionMap.lookup_action(name));
     }
 
-    std::optional<rt::ListNode> findList(rt::AppRuntime& runtime, ListId listId)
+    std::optional<rt::ListNode> findList(rt::AppRuntime const& runtime, ListId listId)
     {
       return runtime.library().snapshot().listNode(listId);
     }
 
-    std::size_t countListsNamed(rt::AppRuntime& runtime, std::string_view const name)
+    std::size_t countListsNamed(rt::AppRuntime const& runtime, std::string_view const name)
     {
       return std::ranges::count_if(
         runtime.library().snapshot().lists(), [name](rt::ListNode const& node) { return node.name == name; });
@@ -134,7 +134,7 @@ namespace ao::gtk::test
       return dynamic_cast<SmartListDialog*>(findAppDialogByTitle("New List"));
     }
 
-    bool hasTrackTag(rt::AppRuntime& runtime, TrackId const trackId, std::string_view const tag)
+    bool hasTrackTag(rt::AppRuntime const& runtime, TrackId const trackId, std::string_view const tag)
     {
       auto const tags = runtime.library().snapshot().selectionTags(std::span{&trackId, std::size_t{1}});
       return std::ranges::contains(tags, tag);

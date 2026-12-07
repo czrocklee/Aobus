@@ -103,13 +103,11 @@ namespace clang::tidy::readability
         return false;
       }
 
-      if (auto const* ctor = dyn_cast<CXXConstructExpr>(init->IgnoreImplicit()); ctor != nullptr)
+      if (auto const* ctor = dyn_cast<CXXConstructExpr>(init->IgnoreImplicit());
+          ctor != nullptr && ctor->getNumArgs() > 0)
       {
-        if (ctor->getNumArgs() > 0)
-        {
-          auto const* argument = ctor->getArg(0)->IgnoreImplicit();
-          return isa<StringLiteral>(argument);
-        }
+        auto const* argument = ctor->getArg(0)->IgnoreImplicit();
+        return isa<StringLiteral>(argument);
       }
 
       return false;
@@ -258,12 +256,10 @@ namespace clang::tidy::readability
         return false;
       }
 
-      if (auto const* unary = dyn_cast<UnaryOperator>(clean); unary != nullptr)
+      if (auto const* unary = dyn_cast<UnaryOperator>(clean);
+          unary != nullptr && (unary->getOpcode() == UO_Plus || unary->getOpcode() == UO_Minus))
       {
-        if (unary->getOpcode() == UO_Plus || unary->getOpcode() == UO_Minus)
-        {
-          return isPrimitiveLiteralInitializer(unary->getSubExpr());
-        }
+        return isPrimitiveLiteralInitializer(unary->getSubExpr());
       }
 
       return isa<IntegerLiteral, FloatingLiteral, CXXBoolLiteralExpr, CharacterLiteral>(clean);

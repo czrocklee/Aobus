@@ -75,7 +75,7 @@ namespace ao::gtk::test
     _child->size_allocate(Gtk::Allocation{0, 0, width, height}, -1);
   }
 
-  WidgetMeasure measureWidget(Gtk::Widget& widget, Gtk::Orientation const orientation, std::int32_t const forSize)
+  WidgetMeasure measureWidget(Gtk::Widget const& widget, Gtk::Orientation const orientation, std::int32_t const forSize)
   {
     auto result = WidgetMeasure{};
     widget.measure(

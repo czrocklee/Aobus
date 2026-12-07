@@ -160,7 +160,7 @@ namespace ao::tui::test
                 },
               },
           },
-      };
+    };
 
     auto const text = renderText(englishQualityPanel(state).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
@@ -273,7 +273,7 @@ namespace ao::tui::test
                 .optToFormat = audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
               }},
             }}},
-      };
+    };
 
     auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0).elementPtr, 96);
 

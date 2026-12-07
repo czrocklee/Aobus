@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -13,7 +14,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).absolute().parents[2]))
 
 from ao.graph import lint_test
-from ao.graph.bazel_lint_action import load_verified_tools
+from ao.graph.bazel_lint_action import _runtime_path_env, load_verified_tools
 from ao.policy.lint_toolchain import TidyToolchain
 
 
@@ -26,7 +27,8 @@ def _fixture_tools(args: argparse.Namespace, sdk: dict[str, Any], host: str) -> 
             expected_llvm_version=sdk["version"],
             sdk_root=Path(sdk["sdk_root"]),
         )
-        return lint_test._windows_fixture_tools(args.work, toolchain)
+        tools = lint_test._windows_fixture_tools(args.work, toolchain)
+        return dataclasses.replace(tools, environment=_runtime_path_env(args.sdk, True))
     # These are driver flags, not product TU/PCH options or clang-tidy extras.
     # macOS's prepared fixture profile owns SDK and deployment selection.
     fixture_arguments = sdk.get("fixture_arguments", sdk["system_arguments"])

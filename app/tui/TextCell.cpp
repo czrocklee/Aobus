@@ -188,7 +188,7 @@ namespace ao::tui
 
       auto appendSegment = [&](std::string_view const segment)
       {
-        for (auto const& glyph : ftxui::Utf8ToGlyphs(std::string{segment}))
+        for (auto const& glyph : ftxui::Utf8ToGlyphs(segment))
         {
           auto const codePoint = leadCodePoint(glyph);
           auto const glyphColumns = static_cast<std::int32_t>(ftxui::string_width(glyph));

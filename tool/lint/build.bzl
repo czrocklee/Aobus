@@ -69,7 +69,7 @@ def lint_checker(srcs, hdrs):
             deps = ["@aobus_lint_sdk//:sdk"],
             # The compiling Unix toolchain owns the language standard; the SDK
             # host keeps its own unsanitized LLVM ABI for compile and link.
-            # The forced include scopes GCC 16 / LLVM 22's nonnull workaround
+            # The forced include scopes the GCC 16 / LLVM 23 nonnull suppression
             # to the SDK definitions, never the checker implementation.
             copts = LINT_SDK_COPTS + ["-iquote", native.package_name()] + UNIX_LLVM_HOST_COPTS + compatibility_copts,
             linkopts = UNIX_LLVM_HOST_COPTS,

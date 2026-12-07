@@ -9,7 +9,7 @@ Implement checks in `tool/lint/check/`, register each alias in [`tool/lint/Aobus
 Keep AST helpers local to a check until at least two checks share the same stable contract (`AstHelpers.h`, `CalleeQualificationHelpers.h`, and `RaiiHeuristics.h` own current shared matchers).
 
 Identify symbols by resolved declarations and canonical types rather than source-text substrings, compare canonical declarations for object identity, and test macro expansions, foreign same-named declarations, and Objective-C++ constructs explicitly.
-When a matcher shape is uncertain, inspect Clang's raw AST dump using the target's Bazel compile flags and the host's governed LLVM toolchain (Nix on Linux, portal LLVM 22 on macOS, or the governed LLVM SDK on Windows).
+When a matcher shape is uncertain, inspect Clang's raw AST dump using the target's Bazel compile flags and the host's governed LLVM toolchain (Nix on Linux, portal LLVM on macOS, or the governed LLVM SDK on Windows).
 
 Guard against recurring Clang AST traps:
 

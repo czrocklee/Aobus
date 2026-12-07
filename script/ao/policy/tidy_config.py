@@ -58,6 +58,8 @@ CONFIG_BASE = """
   {key: 'readability-simplify-boolean-expr.IgnoreMacros', value: true},
   {key: 'cppcoreguidelines-macro-usage.AllowedRegexp', value: '^DEBUG_*|^[A-Z_]+_LOG_[A-Z_]+$|^AO_(EXPECTS|ENSURES|INVARIANT|FATAL|RT_INVARIANT)$'},
   {key: 'misc-use-internal-linkage.AnalyzeTypes', value: false},
+  {key: 'misc-const-correctness.AnalyzeAutoVariables', value: false},
+  {key: 'misc-const-correctness.AnalyzeLambdas', value: false},
   {key: 'bugprone-suspicious-include.IgnoredRegex', value: '.*\\.g\\.cpp$'},
   {key: 'misc-include-cleaner.IgnoreHeaders', value: '.*yaml-cpp.*;.*ryml.*;.*c4[/\\\\].*;.*boost[/\\\\]asio[/\\\\].*;.*boost[/\\\\]interprocess[/\\\\].*;.*boost[/\\\\]process[/\\\\]v2[/\\\\]process\\.hpp$;.*boost[/\\\\]system[/\\\\].*;.*boost[/\\\\]unordered[/\\\\].*;.*boost[/\\\\]pfr.*;.*[/\\\\]flat_(set|map);.*[/\\\\]errno.h;.*glib.*;.*Windows Kits.*;.*windows\\.h;.*[/\\\\]pch\\.h;.*[/\\\\]winrt[/\\\\].*;.*ao[/\\\\]async[/\\\\]detail[/\\\\]BoostAsioTsanPrelude\\.h$;.*ao[/\\\\]utility[/\\\\]StrongTypeFormatter\\.h$;.*sys[/\\\\]_types[/\\\\]_pid_t\\.h$;.*sys[/\\\\]_types[/\\\\]_sigset_t\\.h$;.*sys[/\\\\]fcntl\\.h$;.*sys[/\\\\]signal\\.h$;.*\\.g\\.h'}
  ]}"""
@@ -107,6 +109,8 @@ STRICT_CHECKS = ",".join(
         "-readability-redundant-member-init",  # explicit init is intentional
         "-readability-convert-member-functions-to-static",  # prefers explicit design intent
         "-portability-avoid-pragma-once",  # project standard is #pragma once
+        "-readability-trailing-comma",  # trailing commas are not a mandated style
+        "-bugprone-signed-bitwise",  # C++20 defines signed shifts; most findings are integer promotions
         "-clang-diagnostic-*",  # compiler diagnostics not our domain
     ]
 )
@@ -115,6 +119,7 @@ RELAXED_CHECKS = ",".join(
     [
         STRICT_CHECKS,
         # === additionally disabled for test code ===
+        "-performance-inefficient-string-concatenation",  # tests build expected text by concatenation
         "-bugprone-unchecked-optional-access",  # test code uses .value() liberally
         "-bugprone-unused-return-value",  # tests often discard return values
         "-cppcoreguidelines-avoid-c-arrays",  # Catch2 API and test data arrays

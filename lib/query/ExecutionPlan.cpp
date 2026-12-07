@@ -1430,12 +1430,9 @@ namespace ao::query
 
     if (auto const* constant = std::get_if<ConstantExpression>(&expr); constant != nullptr)
     {
-      if (bool const* val = std::get_if<bool>(constant); val != nullptr)
+      if (bool const* val = std::get_if<bool>(constant); val != nullptr && *val)
       {
-        if (*val)
-        {
-          _plan.matchesAll = true;
-        }
+        _plan.matchesAll = true;
       }
     }
 

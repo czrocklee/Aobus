@@ -63,7 +63,7 @@ namespace ao::rt::test
       return *res;
     }
 
-    std::optional<std::vector<std::string>> listOrderUris(library::MusicLibrary& ml, std::string_view listName)
+    std::optional<std::vector<std::string>> listOrderUris(library::MusicLibrary const& ml, std::string_view listName)
     {
       auto transaction = ml.readTransaction();
       auto const listReader = ml.lists().reader(transaction);

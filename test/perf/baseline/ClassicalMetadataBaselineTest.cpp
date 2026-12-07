@@ -258,7 +258,7 @@ namespace ao::rt::test
       {"year-equality-hot-control", "$year = 1950", 70},
     });
 
-    void measureQueryRebuilds(ClassicalMetadataFixture& fixture,
+    void measureQueryRebuilds(ClassicalMetadataFixture const& fixture,
                               std::span<TrackId const> candidates,
                               std::vector<Measurement>& measurements,
                               std::size_t warmups,

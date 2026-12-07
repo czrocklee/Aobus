@@ -217,8 +217,10 @@ bazel test //test:backend_test --test_filter="WasapiProvider - enumerates and re
 required files for `clang-format.exe` and `tool/lint/AobusClangTidy.exe` (a
 statically linked host combining upstream and `aobus-*` checks because official
 Windows `clang-tidy.exe` cannot load out-of-tree plugins; Bazel's SDK projection
-also moves `Diagnostic.h`'s inline `takeClient()` below `DiagnosticConsumer` for
-MSVC 14.52 until upstream fixes it).
+also carries two pinned MSVC repairs on private header copies — moving
+`Diagnostic.h`'s inline `takeClient()` below `DiagnosticConsumer`, and casting
+`Module.h`'s `SubModules.size()` narrowing into its `StringMap<unsigned>` index —
+until upstream fixes both).
 
 `ao.bat setup deps` and `ao.bat setup llvm-sdk` verify and extract the archive
 under `%LOCALAPPDATA%\Aobus\cache\llvm` using `llvm-<version>.lock` (wait for an
@@ -229,6 +231,14 @@ invokes `clang-format.exe` directly without CMake or a Visual Studio shell.
 machine**, pre-extract the exact pinned archive (or copy a verified cache entry
 retaining `.aobus-llvm-sdk-complete`) and set `AOBUS_LLVM_SDK_ROOT` to that
 read-only directory.
+
+LLVM 23's `LLVMSupport` references zlib and zstd for its compression layer, but
+the distributed SDK links both statically and ships neither their bytes nor
+resolvable linker tokens. The standalone host therefore links the import
+libraries (`z.lib`, `zstd.lib`) from the governed vcpkg prefix — `zlib` and
+`zstd` are declared for the `windows` platform in `config/vcpkg/vcpkg.json` —
+and the lint actions resolve the runtime DLLs (`z.dll`, `zstd.dll`) through the
+SDK runtime set on `PATH`.
 
 ## Troubleshooting
 

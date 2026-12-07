@@ -156,7 +156,7 @@ namespace ao::tui::test
 
     /// Lands the deletion preview and draws the filled question once, which
     /// is what arms its keys, exactly as the shell's next frame would.
-    void showDeleteQuestion(AuthoringFixture& fixture, ListAuthoringController& controller)
+    void showDeleteQuestion(AuthoringFixture const& fixture, ListAuthoringController& controller)
     {
       REQUIRE(fixture.executor->tryDrainUntil(
         [&]

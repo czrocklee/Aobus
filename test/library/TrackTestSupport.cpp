@@ -41,7 +41,7 @@ namespace ao::library::test
       return *createRes;
     }
 
-    TrackSpec withUniqueFixtureUri(MusicLibrary& library, LibraryWrite& write, TrackSpec const& spec)
+    TrackSpec withUniqueFixtureUri(MusicLibrary const& library, LibraryWrite& write, TrackSpec const& spec)
     {
       auto effectiveSpec = spec;
       auto writer = write.tracks();
@@ -207,7 +207,7 @@ namespace ao::library::test
     return spec;
   }
 
-  TrackId addTrack([[maybe_unused]] MusicLibrary& library, LibraryWrite& write, TrackSpec const& spec)
+  TrackId addTrack([[maybe_unused]] MusicLibrary const& library, LibraryWrite& write, TrackSpec const& spec)
   {
     return addTrackImpl(write, spec);
   }
@@ -222,7 +222,7 @@ namespace ao::library::test
     return *idRes;
   }
 
-  TrackId addTrackWithUniqueFixtureUri(MusicLibrary& library, LibraryWrite& write, TrackSpec const& spec)
+  TrackId addTrackWithUniqueFixtureUri(MusicLibrary const& library, LibraryWrite& write, TrackSpec const& spec)
   {
     auto const effectiveSpec = withUniqueFixtureUri(library, write, spec);
     return addTrackImpl(write, effectiveSpec);

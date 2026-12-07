@@ -84,7 +84,7 @@ class ToolchainObservationTest(unittest.TestCase):
             "clang": {
                 "suffixSalt": "fixture_target",
                 "hardeningEnable": ["fortify", "stackprotector", "relro"],
-                "version": "22.1.8",
+                "version": "23.1.3",
                 "tools": {
                     role: self.tools[role][name]
                     for role, name in (
@@ -199,7 +199,7 @@ class ToolchainObservationTest(unittest.TestCase):
         self.assertEqual(
             data["sdk"]["compilers"]["clang"],
             {
-                "version": "22.1.8",
+                "version": "23.1.3",
                 "tools": self.wrappers["clang"]["tools"],
                 "builtin_include_directories": [str(self.include)],
                 "compiler_resource_directory": str(self.resource),

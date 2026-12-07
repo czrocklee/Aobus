@@ -1797,7 +1797,7 @@ namespace ao::library::test
       if (scenario.contains("-wrapper-construction-"))
       {
         [[maybe_unused]] auto moved = typename Database::Writer{std::move(writer)};
-        // NOLINTNEXTLINE(bugprone-use-after-move): deliberately exercise the moved-from wrapper contract.
+        // Deliberately exercise the moved-from wrapper contract.
         exerciseStaleWriter(writer, key, scenario);
         return 3;
       }
@@ -1806,7 +1806,7 @@ namespace ao::library::test
       {
         auto destination = databaseRes->writer(owner);
         destination = std::move(writer);
-        // NOLINTNEXTLINE(bugprone-use-after-move): deliberately exercise the moved-from wrapper contract.
+        // Deliberately exercise the moved-from wrapper contract.
         exerciseStaleWriter(writer, key, scenario);
         return 3;
       }
@@ -2151,7 +2151,7 @@ namespace ao::library::test
       if (auto unboundRes = FileManifestBuilder::makeEmpty().validate("probe.flac"); unboundRes)
       {
         std::ignore = std::move(*unboundRes).bind(TrackId{1});
-        // NOLINTNEXTLINE(bugprone-use-after-move): the probe deliberately rebinds a consumed manifest.
+        // The probe deliberately rebinds a consumed manifest.
         std::ignore = std::move(*unboundRes).bind(TrackId{2});
       }
     }

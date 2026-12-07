@@ -111,7 +111,7 @@ namespace ao::appkit::test
       requireWaitUntil([&] { return *reachedPtr; }, "Previously admitted media deliveries must drain");
     }
 
-    void executeRemote(LibrarySession& session, MediaRemoteCommandEvent const& event)
+    void executeRemote(LibrarySession const& session, MediaRemoteCommandEvent const& event)
     {
       auto& media = session.mediaPlayer();
       auto const before = media.diagnostics();
@@ -186,7 +186,7 @@ namespace ao::appkit::test
                    "Remote Play without a target must not enqueue work");
     }
 
-    void exerciseIdle(MediaPlayerAdapter& media)
+    void exerciseIdle(MediaPlayerAdapter const& media)
     {
       requireNativeCommandAvailability(media);
       auto const before = media.diagnostics();
@@ -363,7 +363,7 @@ namespace ao::appkit::test
       requireNoPlayTarget(media);
     }
 
-    void exerciseMetadata(LibrarySession& session)
+    void exerciseMetadata(LibrarySession const& session)
     {
       auto const& transport = session.runtime().playback().snapshot().transport;
       auto* const center = MPNowPlayingInfoCenter.defaultCenter;
@@ -627,7 +627,7 @@ namespace ao::appkit::test
       return paused;
     }
 
-    void seekAndRequireHeldPosition(LibrarySession& session,
+    void seekAndRequireHeldPosition(LibrarySession const& session,
                                     rt::PlaybackOccurrenceId occurrenceId,
                                     double positionSeconds,
                                     std::chrono::milliseconds expectedElapsed)
@@ -828,7 +828,7 @@ namespace ao::appkit::test
       return handler;
     }
 
-    void exerciseUnusedOutputBackend(LibrarySession& session)
+    void exerciseUnusedOutputBackend(LibrarySession const& session)
     {
       auto& playback = session.runtime().playback();
       auto const status = rt::test::makeReadyAudioStatus();

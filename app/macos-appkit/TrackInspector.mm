@@ -46,7 +46,7 @@ namespace
 } // namespace
 
 @interface AobusInspectorPanel : NSPanel
-@property (nonatomic, copy) void (^dismissHandler)(void);
+@property (nonatomic, copy) void (^dismissHandler)();
 @end
 
 @implementation AobusInspectorPanel

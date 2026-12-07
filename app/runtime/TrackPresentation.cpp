@@ -300,7 +300,7 @@ namespace ao::rt
                   .visibleFields = {F::Title, F::Artist, F::Album, F::TechnicalSummary, F::FileSize, F::FilePath},
                 },
             },
-          };
+      };
 
       return kPresets;
     }

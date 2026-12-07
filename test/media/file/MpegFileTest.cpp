@@ -30,7 +30,7 @@
 
 namespace ao::media::file::mpeg::test
 {
-  using TestFile = ao::media::file::test::TestFile;
+  using ao::media::file::test::TestFile;
   using Credit = ao::media::file::test::RecordedContent::Credit;
   using namespace ao::test;
 

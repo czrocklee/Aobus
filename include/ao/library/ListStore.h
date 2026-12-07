@@ -69,7 +69,7 @@ namespace ao::library
     std::optional<ListView> get(ListId id) const;
 
   private:
-    Reader(lmdb::IntegerKeyDatabase::Reader reader);
+    explicit Reader(lmdb::IntegerKeyDatabase::Reader reader);
 
     lmdb::IntegerKeyDatabase::Reader _reader;
     friend class ListStore;
@@ -97,7 +97,7 @@ namespace ao::library
     value_type operator*() const;
 
   private:
-    Iterator(lmdb::IntegerKeyDatabase::Reader::Iterator&& iter);
+    explicit Iterator(lmdb::IntegerKeyDatabase::Reader::Iterator&& iter);
 
     lmdb::IntegerKeyDatabase::Reader::Iterator _iter;
     friend class Reader;

@@ -87,7 +87,7 @@ namespace ao::audio::test
     }
 
     // A full ring means the growing block's write was truncated and parked.
-    void waitUntilRingFull(StreamingSource& source)
+    void waitUntilRingFull(StreamingSource const& source)
     {
       auto const bytesPerSecondValue = bytesPerSecond(alignedStreamInfo().outputFormat);
       auto const ringFullDuration = std::chrono::milliseconds{(kRingByteCapacity * 1000) / bytesPerSecondValue};

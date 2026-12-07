@@ -28,6 +28,9 @@ namespace ao::winui::test
                                    [&called]
                                    {
                                      called = true;
+                                     // The boundary under test contains WinRT errors, which
+                                     // model HRESULT values outside std::exception.
+                                     // NOLINTNEXTLINE(bugprone-std-exception-baseclass)
                                      throw winrt::hresult_error{winrt::hresult{kFailure}};
                                    }));
 

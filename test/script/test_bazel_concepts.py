@@ -389,7 +389,7 @@ class ConceptConsumerTest(unittest.TestCase):
                 "context": {
                     "platform": "linux",
                     "compiler": "clang",
-                    "version": "22.1.8",
+                    "version": "23.1.3",
                     "builtin_roots": json.dumps([str(self.compiler.parent)]),
                 },
                 "files": [{"path": str(self.compiler), "sha256": _sha(self.compiler)}],
@@ -424,7 +424,7 @@ class ConceptConsumerTest(unittest.TestCase):
             dict(
                 schema=1,
                 platform="linux",
-                version="22.1.8",
+                version="23.1.3",
                 clang=str(self.compiler),
                 resource_dir=str(self.resource),
                 system_arguments=system_arguments,

@@ -109,7 +109,7 @@ namespace ao::gtk::layout::test
       {
         auto className = std::string{"ao-track-field-grid-field-"};
         className += std::string{rt::trackFieldId(field)};
-        className += "-";
+        className += '-';
         className += std::string{slotName};
         className += "-slot";
         return className;

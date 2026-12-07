@@ -89,7 +89,7 @@ namespace ao::rt
 
       auto text = std::string{" "};
       text += op;
-      text += " ";
+      text += ' ';
       return text;
     }
 

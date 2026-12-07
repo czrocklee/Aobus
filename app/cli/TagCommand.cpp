@@ -97,7 +97,7 @@ namespace ao::cli
 
       if (!rawIds.empty())
       {
-        auto reader = cli.library().snapshot();
+        auto const reader = cli.library().snapshot();
         return requireTrackIds(reader, rawIds);
       }
 

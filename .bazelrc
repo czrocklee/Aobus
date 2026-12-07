@@ -110,7 +110,7 @@ build:linux --host_features=-treat_warnings_as_errors
 build:linux --action_env==LIBRARY_PATH
 build:linux --host_action_env==LIBRARY_PATH
 build:macos --action_env=LIBRARY_PATH=
-build:macos --extra_toolchains=@aobus_toolchain//:registered_llvm22
+build:macos --extra_toolchains=@aobus_toolchain//:registered_llvm23
 build:macos --features=-treat_warnings_as_errors
 build:macos --host_features=-treat_warnings_as_errors
 # The normally selected target platform is the environment repository's

@@ -53,7 +53,7 @@ class LintActionTest(unittest.TestCase):
         }
         self.sdk = {
             "schema": 1,
-            "version": "22.1.8",
+            "version": "23.1.3",
             "platform": "linux",
             "host_kind": "plugin",
             "system_arguments": [],
@@ -96,7 +96,7 @@ class LintActionTest(unittest.TestCase):
             Path(f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
 
     def driver_trace(self, before=(), after=(), original=None, compiler=None):
-        compiler = compiler or "/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-22.1.8/bin/clang++"
+        compiler = compiler or "/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-23.1.3/bin/clang++"
         original = [*self.context["argv"][1:], "-###"] if original is None else original
         text = 'HARDENING: Is active (not completely disabled with "all" flag)\n'
         for name, arguments in (
@@ -106,7 +106,7 @@ class LintActionTest(unittest.TestCase):
         ):
             text += f"{name} to {compiler}:\n"
             text += "".join(f"  {shlex.quote(argument)}\n" for argument in arguments) if arguments else "  ''\n"
-        return text + "clang version 22.1.8\n"
+        return text + "clang version 23.1.3\n"
 
     def fake_tool(self, command, **kwargs):
         if command[-1:] == ["-###"]:
@@ -121,7 +121,7 @@ class LintActionTest(unittest.TestCase):
         self.calls.append(command)
         self.assertIs(kwargs["stderr"], subprocess.STDOUT)
         if command[1:] == ["--version"]:
-            return subprocess.CompletedProcess(command, 0, "LLVM version 22.1.8\n")
+            return subprocess.CompletedProcess(command, 0, "LLVM version 23.1.3\n")
         plugin = [] if self.sdk["platform"] == "windows" else [f"-load={self.plugin}"]
         if command[1:] == [*plugin, "-checks=-*,aobus-*", "-list-checks"]:
             return subprocess.CompletedProcess(command, 0, "Enabled checks:\n    aobus-example\n")
@@ -683,18 +683,18 @@ class LintActionTest(unittest.TestCase):
         # output, not a second mapping from configuration mode to hardening.
         self.driver_output = (
             "HARDENING: enabling fortify\n"
-            "extra flags before to /nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-22.1.8/bin/clang++:\n"
+            "extra flags before to /nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-23.1.3/bin/clang++:\n"
             "  -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE\n"
             "  -fstack-protector-strong\n"
             "  --param\n"
             "  ssp-buffer-size=4\n"
             "  -O2\n"
             "  -U_FORTIFY_SOURCE\n"
-            "original flags to /nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-22.1.8/bin/clang++:\n"
+            "original flags to /nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-23.1.3/bin/clang++:\n"
             "  -O2\n  -D_FORTIFY_SOURCE=0\n  -U_LIBCPP_HARDENING_MODE\n  -c\n  lib/sample/Sample.cpp\n  -###\n"
-            "extra flags after to /nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-22.1.8/bin/clang++:\n"
+            "extra flags after to /nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-23.1.3/bin/clang++:\n"
             "  -U_FORTIFY_SOURCE\n  -D_FORTIFY_SOURCE=2\n  -nostdlibinc\n"
-            "clang version 22.1.8\n"
+            "clang version 23.1.3\n"
         )
         hardening = "fortify libcxxhardeningextensive stackprotector"
         with patch.dict(os.environ, {"NIX_HARDENING_ENABLE_x86_64_unknown_linux_gnu": hardening, "NIX_DEBUG": "7"}):
@@ -751,7 +751,7 @@ class LintActionTest(unittest.TestCase):
     def test_invalid_or_failed_wrapper_trace_never_completes_an_analysis_report(self):
         self.verified()
         trace = self.driver_trace()
-        compiler = "/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-22.1.8/bin/clang++"
+        compiler = "/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-23.1.3/bin/clang++"
         after_header = f"extra flags after to {compiler}:"
         gcc_trace = self.driver_trace(compiler="/nix/store/rp1zq1p0rjfdg99rb2cfs14871y6cqaj-gcc-16.2.0/bin/g++")
         invalid = (
@@ -1612,19 +1612,23 @@ class LintActionTest(unittest.TestCase):
         self.assertIn("c++-header", arguments)
 
     def test_wrong_version_or_incomplete_registry_never_produces_verification(self):
-        for output in ("LLVM version 22.1.9\n", "LLVM version 22.1.8\n"):
+        # Each case fails only its own check, so neither check can be dropped unnoticed.
+        for output, registry, cause in (
+            ("LLVM version 23.1.4\n", "Enabled checks:\n    aobus-example\n", "version does not match"),
+            ("LLVM version 23.1.3\n", "Enabled checks:\n", "registry differs"),
+        ):
             with self.subTest(output=output):
 
-                def fake(command, output=output, **_kwargs):
+                def fake(command, output=output, registry=registry, **_kwargs):
                     self.assertEqual(command[0], str(self.host))
                     if command[1:] == ["--version"]:
                         return subprocess.CompletedProcess(command, 0, output)
                     self.assertEqual(command[1:], [f"-load={self.plugin}", "-checks=-*,aobus-*", "-list-checks"])
-                    return subprocess.CompletedProcess(command, 0, "Enabled checks:\n")
+                    return subprocess.CompletedProcess(command, 0, registry)
 
                 with (
                     patch.object(action.subprocess, "run", side_effect=fake),
-                    contextlib.redirect_stderr(io.StringIO()),
+                    contextlib.redirect_stderr(io.StringIO()) as stderr,
                 ):
                     self.assertEqual(
                         action.main(
@@ -1646,6 +1650,7 @@ class LintActionTest(unittest.TestCase):
                         ),
                         2,
                     )
+                self.assertIn(cause, stderr.getvalue())
                 self.assertFalse(Path("verified.json").exists())
 
     @unittest.skipIf(os.name == "nt", "POSIX executable fixture; Windows argv is covered above")
@@ -1656,18 +1661,18 @@ class LintActionTest(unittest.TestCase):
             f"#!{sys.executable}\n"
             "import json, os, pathlib, shlex, sys\n"
             "args = sys.argv[1:]\n"
-            "if args == ['--version']: print('LLVM version 22.1.8')\n"
+            "if args == ['--version']: print('LLVM version 23.1.3')\n"
             "elif args[-1:] == ['-###']:\n"
             f"    assert args == {[*self.context['argv'][1:], '-###']!r}\n"
             "    assert os.environ['NIX_DEBUG'] == '1'\n"
-            "    compiler = '/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-22.1.8/bin/clang++'\n"
+            "    compiler = '/nix/store/w3ifgwjmsvy8dwlfir4i4jz17kzxr1xb-clang-23.1.3/bin/clang++'\n"
             "    sections = [('extra flags before', []), ('original flags', args), ('extra flags after', [])]\n"
             "    for name, flags in sections:\n"
             "        print(name + ' to ' + compiler + ':')\n"
             "        if flags:\n"
             "            print(''.join('  ' + shlex.quote(flag) + '\\n' for flag in flags), end='')\n"
             "        else: print(\"  ''\")\n"
-            "    print('clang version 22.1.8')\n"
+            "    print('clang version 23.1.3')\n"
             "elif args == ['-load=' + str(pathlib.Path('plugin.so').absolute()),\n"
             "              '-checks=-*,aobus-*', '-list-checks']:\n"
             "    print('Enabled checks:\\n    aobus-example')\n"
@@ -1715,6 +1720,45 @@ class LintActionTest(unittest.TestCase):
         )
         self.assertEqual(analyzed.returncode, 0, analyzed.stderr)
         self.assertEqual(self.report()["outcome"], "warning")
+
+
+class RuntimePathEnvironmentTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="ao-lint-runtime-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        previous = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, previous)
+        (self.root / "sdk").mkdir()
+        (self.root / "sdk/metadata.json").write_text("{}", encoding="utf-8")
+
+    def runtime(self, relative):
+        path = self.root / "sdk/runtime" / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("dll", encoding="utf-8")
+
+    def test_posix_hosts_inherit_the_action_environment(self):
+        self.runtime("zlib/z.dll")
+        self.assertIsNone(action._runtime_path_env("sdk/metadata.json", False))
+
+    def test_windows_prepends_each_absolute_dll_directory_once_and_keeps_the_environment(self):
+        self.runtime("zstd/zstd.dll")
+        self.runtime("zstd/zstd-extra.dll")
+        self.runtime("zlib/z.dll")
+        self.runtime("notes/readme.txt")
+        with patch.dict(os.environ, {"PATH": "inherited", "AO_RUNTIME_PROBE": "kept"}):
+            environment = action._runtime_path_env("sdk/metadata.json", True)
+        self.assertIsNotNone(environment)
+        self.assertEqual(
+            environment["PATH"].split(os.pathsep),
+            [str(self.root / "sdk/runtime/zlib"), str(self.root / "sdk/runtime/zstd"), "inherited"],
+        )
+        self.assertEqual(environment["AO_RUNTIME_PROBE"], "kept")
+
+    def test_windows_without_runtime_dlls_inherits_the_action_environment(self):
+        self.runtime("notes/readme.txt")
+        self.assertIsNone(action._runtime_path_env("sdk/metadata.json", True))
 
 
 if __name__ == "__main__":

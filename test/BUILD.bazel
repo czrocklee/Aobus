@@ -334,7 +334,6 @@ cc_test(
         "core/*Test.cpp",
     ]) + [
         "CoreTestMain.cpp",
-        "//include:media_compat_headers",
     ],
     copts = TEST_WARNING_COPTS,
     data = [":ao_fatal_probe"],
@@ -2054,7 +2053,7 @@ cc_binary(
     srcs = glob([
         "perf/baseline/*.cpp",
         "perf/baseline/*.h",
-    ]) + ["//include:media_compat_headers"],
+    ]),
     copts = AUDIO_TEST_COPTS,
     tags = ["manual"],
     deps = [

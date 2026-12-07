@@ -4,7 +4,7 @@ The native macOS profile builds Core, CLI, the FTXUI terminal frontend, the
 AppKit desktop development slice (`//app/macos-appkit:aobus-appkit`), the Core
 Audio backend, and native tests; `shell.nix` and GTK are Linux-only.
 `script/ao/macos-toolchain.json` pins the `15.0` deployment target, Homebrew
-`llvm@22` and `python@3.14` formulas, and the SHA-256-verified vcpkg archive.
+`llvm` and `python@3.14` formulas, and the SHA-256-verified vcpkg archive.
 Runtime behavior belongs to the [AppKit frontend](../system/frontend/appkit.md),
 [session lifecycle](../system/session-lifecycle.md), and
 [playback](../system/playback/README.md) contracts; active compiler and `libc++`
@@ -17,7 +17,7 @@ provision the pinned Bazel binary and vcpkg SDK from the repository root:
 
 ```bash
 xcode-select --install
-brew install llvm@22 cmake ninja pkgconf python@3.14 \
+brew install llvm cmake ninja pkgconf python@3.14 \
   autoconf autoconf-archive automake libtool
 
 ./ao setup bazel

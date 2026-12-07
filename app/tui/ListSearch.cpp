@@ -150,7 +150,7 @@ namespace ao::tui
 
     if (!_active)
     {
-      return text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)}) | dim |
+      return text(i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)) | dim |
              (interactive ? reflect(_hintBox) : nothing);
     }
 

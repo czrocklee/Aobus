@@ -35,11 +35,11 @@ namespace ao::rt
 namespace ao::rt::test
 {
   PlaybackTransport makePlaybackTransport(async::Executor& executor,
-                                          library::MusicLibrary& library,
+                                          library::MusicLibrary const& library,
                                           NotificationService& notifications);
 
   PlaybackTransport makePlaybackTransport(async::Runtime& runtime,
-                                          library::MusicLibrary& library,
+                                          library::MusicLibrary const& library,
                                           NotificationService& notifications);
 
   template<typename ExecutorT, typename PositionRevisionFn>
@@ -73,7 +73,7 @@ namespace ao::rt::test
   }
 
   bool tryDriveRenderUntilTaskQueued(audio::RenderTarget& renderTarget,
-                                     QueuedExecutor& executor,
+                                     QueuedExecutor const& executor,
                                      std::span<std::byte> output,
                                      std::chrono::milliseconds timeout = std::chrono::seconds{10});
 

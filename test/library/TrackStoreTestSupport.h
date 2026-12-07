@@ -86,7 +86,7 @@ namespace ao::library::test
   /** Requires the intended rejection, not an earlier fail-closed admission guard. */
   void requireCorruptOpen(std::filesystem::path const& path, std::string_view expectedMessage);
 
-  TrackId requireCreate(MusicLibrary& library, WriteTransaction& transaction, TrackBuilder const& builder);
+  TrackId requireCreate(MusicLibrary const& library, WriteTransaction& transaction, TrackBuilder const& builder);
 
   TrackId createCommittedTrack(MusicLibrary& library, TrackBuilder const& builder);
 } // namespace ao::library::test

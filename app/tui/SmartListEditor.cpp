@@ -540,7 +540,7 @@ namespace ao::tui
     {
       valuePtr = hbox({
         std::move(valuePtr),
-        text(std::string{i18n::requiredText(_textCatalog, field.placeholderId)}) | style::muted(),
+        text(i18n::requiredText(_textCatalog, field.placeholderId)) | style::muted(),
       });
     }
 
@@ -722,7 +722,7 @@ namespace ao::tui
 
     if (_status == ListEditorStatus::Submitting)
     {
-      return text(std::string{i18n::requiredText(_textCatalog, MessageId::CommonSaving)}) | bold;
+      return text(i18n::requiredText(_textCatalog, MessageId::CommonSaving)) | bold;
     }
 
     auto chips = Elements{};
@@ -745,8 +745,7 @@ namespace ao::tui
     }
 
     auto savePtr = _mouseBindings.bind(
-      style::shortcutChip("Ctrl-S", std::string{i18n::requiredText(_textCatalog, MessageId::CommonSave)}),
-      Event::CtrlS);
+      style::shortcutChip("Ctrl-S", i18n::requiredText(_textCatalog, MessageId::CommonSave)), Event::CtrlS);
     chips.push_back(canSubmit() ? std::move(savePtr) : std::move(savePtr) | dim);
 
     auto withSeparators = Elements{};

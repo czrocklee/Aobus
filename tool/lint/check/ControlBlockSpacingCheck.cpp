@@ -60,7 +60,7 @@ namespace clang::tidy::readability
     bool tryReportCommentGapAndLineStart(size_t tokenIndex,
                                          std::vector<Token> const& tokens,
                                          StringRef buffer,
-                                         SourceManager& sm,
+                                         SourceManager const& sm,
                                          StringRef stmtName,
                                          ClangTidyCheck& check,
                                          size_t& commentStartIndex)
@@ -347,7 +347,7 @@ namespace clang::tidy::readability
   void ControlBlockSpacingCheck::checkSpacingBefore(size_t tokenIndex,
                                                     std::vector<Token> const& tokens,
                                                     StringRef buffer,
-                                                    SourceManager& sm,
+                                                    SourceManager const& sm,
                                                     StringRef stmtName)
   {
     size_t commentStartIndex = 0;

@@ -578,7 +578,7 @@ namespace ao::query::test
       CHECK(compileFormat(*admittedRes));
     }
 
-    adjacent += "1";
+    adjacent += '1';
 
     for (auto const& excessive :
          {adjacent, std::string(65, '(') + "true" + std::string(65, ')'), std::string(65537, ' ')})

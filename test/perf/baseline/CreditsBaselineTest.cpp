@@ -529,7 +529,7 @@ namespace ao::rt::test
 
     void measureScopedEdits(CreditsFixture& fixture,
                             LibraryCommandsFixture& commands,
-                            LibraryChanges& changes,
+                            LibraryChanges const& changes,
                             std::span<library::Credit const> const entries,
                             std::string const& dataset,
                             std::vector<Measurement>& measurements,

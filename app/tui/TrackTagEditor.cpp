@@ -306,8 +306,7 @@ namespace ao::tui
     {
       // The caret occupies the placeholder's first cell, so the hint resumes
       // after it rather than sitting underneath it.
-      queryCells.push_back(text(std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorTagsFilterHint)}) |
-                           style::muted());
+      queryCells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiEditorTagsFilterHint)) | style::muted());
     }
 
     auto bodyElements = Elements{
@@ -485,7 +484,7 @@ namespace ao::tui
 
     auto const verbId =
       tag.intent == TagIntent::AddToAll ? MessageId::TuiEditorTagsStateAdd : MessageId::TuiEditorTagsStateRemove;
-    auto verbPtr = text(std::string{i18n::requiredText(_textCatalog, verbId)});
+    auto verbPtr = text(i18n::requiredText(_textCatalog, verbId));
 
     return hbox({
       text(fitCellText(countText, std::max(kTagStatusColumns, cellWidth(countText) + 1))),

@@ -218,7 +218,7 @@ namespace ao::audio::detail::test
                                            {
                                              preparingAtReady = source->isPreparingSeek();
                                              readyBytes = source->read(output);
-                                             readyToken = token;
+                                             readyToken = std::move(token);
                                              ready.release();
                                            });
       REQUIRE(ready.try_acquire_for(std::chrono::seconds{5}));

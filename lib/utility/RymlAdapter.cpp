@@ -43,6 +43,9 @@ namespace ao::yaml
       std::string _message;
     };
 
+    // ryml fixes the error callbacks' void* user data; taking void const* here
+    // would only move this finding onto the three callbacks below.
+    // NOLINTNEXTLINE(misc-const-correctness)
     std::string callbackFilename(void* const userData)
     {
       auto const* const state = static_cast<ErrorCallbackState const*>(userData);

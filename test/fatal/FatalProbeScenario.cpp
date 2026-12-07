@@ -29,6 +29,9 @@ namespace ao::test
     template<typename T>
     [[noreturn]] void throwProbeValue(T&& value)
     {
+      // The probe deliberately throws caller-supplied values, including types
+      // outside the std::exception hierarchy, to exercise the fatal path.
+      // NOLINTNEXTLINE(bugprone-std-exception-baseclass)
       throw std::forward<T>(value);
     }
 

@@ -16,7 +16,7 @@ namespace ao::compat::detail
   /**
    * @brief Portable stand-in for std::move_only_function.
    *
-   * libc++ still does not implement std::move_only_function -- through LLVM 22
+   * libc++ still does not implement std::move_only_function -- through LLVM 23
    * its <version> header keeps __cpp_lib_move_only_function commented out -- so
    * a macOS build cannot name the standard type. This supplies the subset the
    * project uses: the unqualified R(Args...) form, with no const, ref or
@@ -40,11 +40,15 @@ namespace ao::compat::detail
   {
   public:
     PortableMoveOnlyFunction() noexcept = default;
+
+    // Implicit like std::move_only_function's null and callable conversions,
+    // so call sites compile against either standard library.
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     PortableMoveOnlyFunction(std::nullptr_t) noexcept {}
 
     template<typename F, typename Callable = std::decay_t<F>>
       requires(!std::is_same_v<Callable, PortableMoveOnlyFunction> && std::is_invocable_r_v<R, Callable&, Args...>)
-    PortableMoveOnlyFunction(F&& callable)
+    PortableMoveOnlyFunction(F&& callable) // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     {
       if constexpr (std::is_pointer_v<std::remove_cvref_t<F>> || std::is_member_pointer_v<Callable>)
       {
@@ -85,11 +89,7 @@ namespace ao::compat::detail
 
     explicit operator bool() const noexcept { return _operations != nullptr; }
 
-    // A generic parameter pack cannot adopt type-specific naming after instantiation.
-    R operator()(Args... args) // NOLINT(aobus-readability-result-naming-convention)
-    {
-      return _operations->invoke(_storage.data(), std::forward<Args>(args)...);
-    }
+    R operator()(Args... args) { return _operations->invoke(_storage.data(), std::forward<Args>(args)...); }
 
     void swap(PortableMoveOnlyFunction& other) noexcept
     {

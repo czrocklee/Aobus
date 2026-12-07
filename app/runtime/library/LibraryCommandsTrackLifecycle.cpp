@@ -208,7 +208,7 @@ namespace ao::rt
       ListOrderChange orderChange{};
     };
 
-    Result<ListOrderRemovalResult> removeTrackFromListOrders(library::MusicLibrary& library,
+    Result<ListOrderRemovalResult> removeTrackFromListOrders(library::MusicLibrary const& library,
                                                              library::LibraryWrite& transaction,
                                                              TrackId trackId)
     {
@@ -261,7 +261,7 @@ namespace ao::rt
       return result;
     }
 
-    Result<detail::ChangedWork<DeleteTrackReply>> applyDeleteTrackInTransaction(library::MusicLibrary& library,
+    Result<detail::ChangedWork<DeleteTrackReply>> applyDeleteTrackInTransaction(library::MusicLibrary const& library,
                                                                                 library::LibraryWrite& transaction,
                                                                                 TrackId const trackId)
     {

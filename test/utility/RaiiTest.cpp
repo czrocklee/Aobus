@@ -19,7 +19,7 @@ namespace ao::utility::test
       std::int32_t id;
     };
 
-    void mockClose(DummyHandle* ptr)
+    void mockClose(DummyHandle const* ptr)
     {
       if (ptr != nullptr)
       {

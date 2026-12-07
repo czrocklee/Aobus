@@ -407,8 +407,11 @@ jobs:
       - name: Install host toolchain
         shell: bash
         run: |
+          # Homebrew versions a formula as llvm@23 only after llvm moves past 23, so
+          # this installs the unversioned formula; the major-version gate below
+          # rejects any other LLVM major.
           brew install \
-            llvm@22 \
+            llvm \
             cmake \
             ninja \
             pkgconf \
@@ -436,7 +439,7 @@ jobs:
             exit 1
           fi
 
-          llvm_root="$(brew --prefix llvm@22)"
+          llvm_root="$(brew --prefix llvm)"
           python_root="$(brew --prefix python@3.14)"
           llvm_version="$("$llvm_root/bin/clang++" -dumpversion)"
           python_version="$("$python_root/bin/python3.14" -c \

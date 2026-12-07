@@ -328,7 +328,7 @@ namespace ao::audio
     bool eof = false;
     int initErr = MPG123_OK;
 
-    Impl(std::optional<SampleEncoding> optOutputEncoding)
+    explicit Impl(std::optional<SampleEncoding> optOutputEncoding)
       : outputAdapter{optOutputEncoding}
     {
       mh = ::mpg123_new(nullptr, &initErr);
@@ -519,7 +519,7 @@ namespace ao::audio
           Error::Code::DecodeFailed, "Failed to get MP3 format: " + mpg123ErrorMessage(mh, err));
       }
 
-      if (encoding != MPG123_ENC_SIGNED_16) // NOLINT(misc-include-cleaner)
+      if (encoding != MPG123_ENC_SIGNED_16)
       {
         detail::throwDecoderError(Error::Code::NotSupported, "MP3 decoder changed its native PCM encoding");
       }

@@ -9,7 +9,9 @@
 
 namespace ao::uimodel
 {
-  std::string describeTimeTemplate(PlaybackTimeMode mode)
+  // GTK measures and displays the template through Glib::ustring, which has
+  // no std::string_view constructor; the copy of a static literal is trivial.
+  std::string describeTimeTemplate(PlaybackTimeMode mode) // NOLINT(modernize-use-string-view)
   {
     switch (mode)
     {

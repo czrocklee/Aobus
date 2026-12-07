@@ -183,7 +183,7 @@ namespace
   if (self.window.firstResponder == self)
   {
     [NSColor.keyboardFocusIndicatorColor setStroke];
-    auto* const focus = [NSBezierPath bezierPathWithOvalInRect:(::NSInsetRect(bounds, 1, 1))];
+    auto* const focus = [NSBezierPath bezierPathWithOvalInRect: ::NSInsetRect(bounds, 1, 1)];
     focus.lineWidth = 2;
     [focus stroke];
   }

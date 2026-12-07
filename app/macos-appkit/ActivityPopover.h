@@ -9,7 +9,7 @@
 
 #import <AppKit/AppKit.h>
 
-using AobusActivityDismissHandler = void (^)(void);
+using AobusActivityDismissHandler = void (^)();
 using AobusActivityHideNotificationHandler = void (^)(ao::rt::NotificationId identifier);
 
 @interface AobusActivityPopover : NSPopover

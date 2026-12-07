@@ -154,7 +154,6 @@ namespace ao
 // NOLINTNEXTLINE(cppcoreguidelines-macro-usage): the AST policy requires the exact marker macro expansion.
 #define AO_RAW_FATAL_BACKEND() ::ao::detail::acknowledgeRawFatalBackend()
 
-// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): contract macros preserve expression text and lazy evaluation.
 #define AO_DETAIL_FATAL_CONTRACT_AT(category, location, condition, ...)                                                \
   do /* NOLINT(cppcoreguidelines-avoid-do-while) */                                                                    \
   {                                                                                                                    \
