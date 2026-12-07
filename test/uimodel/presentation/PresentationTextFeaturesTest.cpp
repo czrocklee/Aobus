@@ -279,19 +279,16 @@ namespace ao::uimodel::test
                                 .detail = "decode failed",
                               }) == "Playback stopped for Song: decode failed");
 
-    // Fallbacks: an empty detail resolves to a generic failure reason.
     CHECK(notificationMessage(catalog,
                               rt::NotificationReport{
                                 .templateId = rt::NotificationReportTemplate::PlaybackTrackOpenFailed,
                                 .trackId = TrackId{7},
                               }) == "Could not play track 7: unknown error");
-    // Fallbacks: an empty subject with no track id resolves to a generic subject.
     CHECK(notificationMessage(catalog,
                               rt::NotificationReport{
                                 .templateId = rt::NotificationReportTemplate::PlaybackDecodeFailed,
                                 .detail = "bad frame",
                               }) == "Playback failed for playback: bad frame");
-    // Fallbacks: PlaybackStoppedForTrack without a subject, with and without a detail.
     CHECK(notificationMessage(catalog,
                               rt::NotificationReport{
                                 .templateId = rt::NotificationReportTemplate::PlaybackStoppedForTrack,

@@ -36,7 +36,6 @@ namespace ao::library::test
 #endif
   } // namespace
 
-  // === Metadata Tests ===
   TEST_CASE("TrackView - returns title from hot data")
   {
     auto const data = makeHotTrackViewData("Test Title");
@@ -164,7 +163,6 @@ namespace ao::library::test
     CHECK(view.isColdValid());
   }
 
-  // === Property Tests ===
   TEST_CASE("TrackView - returns codec and bit depth from hot data")
   {
     auto h = TrackHotHeader{};

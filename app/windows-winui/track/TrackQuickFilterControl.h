@@ -66,7 +66,6 @@ namespace ao::winui
     TrackQuickFilterControl& operator=(TrackQuickFilterControl&&) = delete;
 
   private:
-    /// Establish a blank state before the first model snapshot.
     void resetPresentation();
     void stop() noexcept;
 

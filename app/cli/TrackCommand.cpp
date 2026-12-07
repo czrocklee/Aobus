@@ -169,7 +169,6 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput, "track show requires a non-empty --filter expression");
       }
 
-      // Without ids or a filter, show walks every track.
       return queryMatchingTrackIds(ml, optFilter.value_or(std::string{}));
     }
   } // namespace

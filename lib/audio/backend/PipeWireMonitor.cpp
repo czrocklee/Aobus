@@ -63,8 +63,6 @@ namespace ao::audio::backend
 {
   using namespace detail;
 
-  // --- Internal monitor operations ---
-
   namespace
   {
     template<typename Callback>
@@ -104,8 +102,6 @@ namespace ao::audio::backend
       }
     }
   } // namespace
-
-  // --- Provider-independent monitor state ---
 
   struct PipeWireMonitor::State final : std::enable_shared_from_this<State>
   {
@@ -715,8 +711,6 @@ namespace ao::audio::backend
     std::jthread _refreshThread;
   };
 
-  // --- PipeWireMonitor Implementation ---
-
   PipeWireMonitor::PipeWireMonitor()
     : PipeWireMonitor{nullptr}
   {
@@ -777,8 +771,6 @@ namespace ao::audio::backend
     auto const statePtr = _statePtr;
     statePtr->refresh();
   }
-
-  // --- State implementation ---
 
   void PipeWireMonitor::State::start()
   {

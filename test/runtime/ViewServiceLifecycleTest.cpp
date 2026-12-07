@@ -90,7 +90,6 @@ namespace ao::rt::test
 
     CHECK_THROWS_AS(std::ignore = service.trackListState(viewId), std::out_of_range);
 
-    // The checked lookup reports the same NotFound the other fallible methods use.
     auto const stateRes = service.findTrackListState(viewId);
     REQUIRE_FALSE(stateRes);
     CHECK(stateRes.error().code == Error::Code::NotFound);

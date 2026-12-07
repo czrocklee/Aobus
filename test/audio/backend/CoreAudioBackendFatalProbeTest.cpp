@@ -13,10 +13,8 @@ namespace ao::audio::backend::test
 {
   TEST_CASE("CoreAudioRenderAdmission - open preconditions abort the fatal probe child")
   {
-    // These two children call production CoreAudioRenderAdmission::open() in
-    // the fatal probe process. They do not open a Core Audio device, resolve
-    // a device UID, or look up a native component. Each child uses the same
-    // intrinsic 15s probe oracle as the RenderTarget cases.
+    // Both children call production CoreAudioRenderAdmission::open() in the fatal probe process; no device, UID, or
+    // native component is touched.
     constexpr auto kProbeTimeout = std::chrono::seconds{15};
     auto const executablePath = ao::test::siblingProbeExecutablePath("ao_audio_fatal_probe");
     REQUIRE_FALSE(executablePath.empty());

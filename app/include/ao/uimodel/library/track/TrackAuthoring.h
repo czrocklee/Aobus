@@ -20,7 +20,6 @@ namespace ao::rt
 
 namespace ao::uimodel
 {
-  /** Values and pure rules shared by track-authoring frontends. */
   using TrackFieldEditValue = std::variant<std::monostate, std::string, std::uint16_t, library::RecordingDate>;
 
   TrackFieldEditValue makeTextEditValue(std::string_view value);

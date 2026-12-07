@@ -73,7 +73,6 @@ namespace ao::media::file::mpeg::id3v2
 
     V23CommonFrameLayout common;
     Encoding encoding;
-    // text
   };
 
   static_assert(sizeof(V23TextFrameLayout) == V23TextFrameLayout::kSize);

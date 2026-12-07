@@ -31,10 +31,8 @@ namespace ao::tui
     FrameSegmentStats present{};
   };
 
-  // Pure, side-effect-free frame-timing accumulator. Records one (build, present)
-  // pair per frame and returns a FrameTimingReport every reportInterval frames,
-  // resetting the window. Split out from FrameTimer so the windowing and
-  // statistics are unit-testable without a clock, environment, or logging.
+  // Pure frame-timing accumulator, split from FrameTimer so windowing and statistics are testable
+  // without a clock, environment, or logging.
   class FrameTimingWindow final
   {
   public:

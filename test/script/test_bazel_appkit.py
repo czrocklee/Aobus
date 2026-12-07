@@ -24,16 +24,10 @@ _SPEC.loader.exec_module(build_bundle)
 
 class BazelAppkitGraphTest(unittest.TestCase):
     def test_standard_objc_library_owners_remain_lint_compile_owners(self):
-        # The standard rule replaced the package-local consumer; the lint
-        # owner filter must admit the actual BUILD kinds so no AppKit
-        # translation unit loses its owner, and the removed local kind
-        # must not linger as an admitted owner.
         self.assertIn("objc_library", bazel_lint._COMPILE_OWNER_KINDS)
         self.assertNotIn("appkit_objc_library", bazel_lint._COMPILE_OWNER_KINDS)
 
     def test_only_the_smoke_bundle_declares_the_supervisor_bridge(self):
-        # The smoke bundle bridges through the standalone process supervisor;
-        # the shipping bundle must stay a plain native exec without one.
         build = (APPKIT_PACKAGE / "BUILD.bazel").read_text(encoding="utf-8")
         smoke = re.search(r'aobus_appkit_bundle\(\s*name = "ao_appkit_smoke".*?\n\)', build, re.DOTALL)
         self.assertIsNotNone(smoke)
@@ -208,9 +202,6 @@ class BazelAppkitBundleHelperTest(unittest.TestCase):
         if os.name == "posix":
             result = subprocess.run([str(launcher), *forwarded], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            # The bridge admits the interpreter with startup isolation, then
-            # passes the copied supervisor, the bundled binary and the caller's
-            # forwarded arguments; no execroot lookup survives in the tree.
             self.assertEqual(
                 result.stdout.splitlines(),
                 [
@@ -306,8 +297,6 @@ class BazelAppkitBundleHelperTest(unittest.TestCase):
         self.assertEqual(plist["LSMinimumSystemVersion"], deployment["deploymentTarget"])
         tags = plist["CFBundleLocalizations"]
         entries = set((PROJECT_ROOT / "app/i18n/catalog/package.lst").read_text(encoding="utf-8").splitlines())
-        # Membership is derived from the inventory: English first, pseudo
-        # localization absent, every other tag backed by an authored resource.
         self.assertEqual(tags[0], "en")
         self.assertNotIn("qps-ploc", tags)
         self.assertEqual(tags[1:], sorted(tags[1:]))

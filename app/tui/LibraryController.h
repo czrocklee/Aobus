@@ -139,8 +139,7 @@ namespace ao::tui
     std::vector<rt::TrackField> sortableTrackColumns() const;
     Result<> sortByColumn(std::string_view columnId);
     Result<bool> openList(ListId id);
-    std::vector<LibraryNavEntry> const& libraryEntries() const noexcept { return _libraryEntries; }
-    std::vector<std::string> const& libraryLabels() const noexcept { return _libraryLabels; }
+    LibraryChooserRows const& chooserRows() const noexcept { return _chooserRows; }
     std::int32_t selectedList() const noexcept { return _selectedList; }
     void selectListRow(std::int32_t index);
     void revealActiveList();
@@ -156,10 +155,9 @@ namespace ao::tui
     bool trySetSelectedTrackById(TrackId trackId);
     TrackId focusedTrackId() const noexcept;
     void invalidateFocusedCredits() noexcept;
-    // Position of the id in the installed display order.
     std::optional<std::size_t> rowIndexOf(TrackId trackId) const;
-    // As above, through @p projection, the loaded projection already locked by
-    // a caller that looks up many ids, or nullptr when it has expired.
+    // @p projection is the loaded projection already locked by a caller that
+    // looks up many ids, or nullptr when it has expired.
     std::optional<std::size_t> rowIndexOf(TrackId trackId, rt::TrackListProjection const* projection) const;
     bool containsTrackId(TrackId trackId) const;
     void clearMarkState();
@@ -209,8 +207,7 @@ namespace ao::tui
     uimodel::ListPresentations& _listPresentations;
     uimodel::TrackColumnLayouts const& _trackColumnLayouts;
     ListNavigationModel _navigation{};
-    std::vector<LibraryNavEntry> _libraryEntries{};
-    std::vector<std::string> _libraryLabels{};
+    LibraryChooserRows _chooserRows{};
     std::int32_t _selectedList = 0;
     std::string _viewSyncError{};
     std::vector<TrackPresentationNavEntry> _presentationEntries{};

@@ -35,7 +35,6 @@ namespace ao::uimodel::test
     REQUIRE(std::holds_alternative<std::string>(entry.message));
     CHECK(std::get<std::string>(entry.message) == i18n::requiredText(catalog, i18n::MessageId::ConfigNewerShortcuts));
 
-    // A different notice for the same member takes the existing entry's place.
     reportNewerConfig(notifications, catalog, "shortcuts", i18n::MessageId::TuiConfigNewerSettings);
 
     auto const replaced = notifications.feed();

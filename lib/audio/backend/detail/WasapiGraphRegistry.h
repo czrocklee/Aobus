@@ -40,12 +40,6 @@ namespace ao::audio::backend::detail
     bool muted = false;
   };
 
-  /**
-   * @brief Registry for WASAPI graph snapshots.
-   *
-   * Allows WASAPI backends to publish their runtime state (volume, mute,
-   * format) and the provider to serve live graph subscriptions to the Player.
-   */
   class WasapiGraphRegistry final
   {
   public:
@@ -62,21 +56,10 @@ namespace ao::audio::backend::detail
     WasapiGraphRegistry(WasapiGraphRegistry&&) = delete;
     WasapiGraphRegistry& operator=(WasapiGraphRegistry&&) = delete;
 
-    /**
-     * @brief Subscribes to graph updates for a specific route anchor.
-     *
-     * @param routeAnchor The unique identifier for the route (endpoint ID).
-     * @param callback The function to invoke whenever the graph changes.
-     * @return A scoped registration that removes the callback on destruction.
-     *
-     * The returned subscription may safely outlive this registry.
-     */
+    /// The returned subscription may safely outlive this registry.
     utility::ScopedRegistration subscribe(std::string_view routeAnchor, Callback callback);
     utility::ScopedRegistration subscribeWithDelivery(std::string_view routeAnchor, DeliveryCallback callback);
 
-    /**
-     * @brief Publishes new state for a WASAPI route.
-     */
     void publish(WasapiRouteState state);
 
     /**

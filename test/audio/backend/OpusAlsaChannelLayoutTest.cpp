@@ -62,7 +62,6 @@ namespace ao::audio::backend::test
             PcmFormat{.sampleRate = 48000, .channels = 6, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3F});
 
     // Exercise the production parsed-observation boundary, not a device open.
-    // The former zero-mask control below is a format value, not an old decoder.
     SECTION("A complete conflicting side set is refused where zero-mask transport was eligible")
     {
       auto const positions =
@@ -173,7 +172,6 @@ namespace ao::audio::backend::test
     auto const originalPcm = std::vector<std::byte>{blockRes->bytes.begin(), blockRes->bytes.end()};
 
     // Parsed observations only: native channel-count admission precedes this stage.
-    // This does not open a device or make a stereo-only raw PCM accept mono.
     SECTION("FC maps while ambiguous or missing positions remain eligible without invented roles")
     {
       struct Observation final

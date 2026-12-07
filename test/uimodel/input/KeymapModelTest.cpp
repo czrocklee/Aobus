@@ -45,7 +45,6 @@ namespace ao::uimodel::test
 
     CHECK(diagnostics.empty());
     CHECK(model.chordsFor("playback.next") == std::vector<KeyChord>{chord("Ctrl+N")});
-    // Untouched actions keep defaults.
     CHECK(model.chordsFor("playback.playPause") == std::vector<KeyChord>{chord("Ctrl+P"), chord("Media:Play")});
   }
 
@@ -71,7 +70,7 @@ namespace ao::uimodel::test
     auto model = KeymapModel{sampleDefaults()};
     model.applyOverrides(KeymapOverrides{{"playback.next", {"Ctrl+N"}}});
     REQUIRE(model.chordsFor("playback.next") == std::vector<KeyChord>{chord("Ctrl+N")});
-    model.applyOverrides(KeymapOverrides{}); // empty overrides -> back to defaults
+    model.applyOverrides(KeymapOverrides{});
     CHECK(model.bindings() == sampleDefaults());
   }
 
@@ -127,13 +126,13 @@ namespace ao::uimodel::test
     CHECK(model.tryBind("playback.next", chord("Ctrl+N")));
     CHECK(model.bindings() == KeymapBindings{{"playback.next", {chord("Ctrl+Right"), chord("Ctrl+N")}},
                                              {"playback.playPause", {chord("Ctrl+P"), chord("Media:Play")}}});
-    CHECK(model.tryBind("playback.next", chord("Ctrl+N")) == false); // duplicate rejected
+    CHECK(model.tryBind("playback.next", chord("Ctrl+N")) == false);
     CHECK(model.bindings() == KeymapBindings{{"playback.next", {chord("Ctrl+Right"), chord("Ctrl+N")}},
                                              {"playback.playPause", {chord("Ctrl+P"), chord("Media:Play")}}});
 
     CHECK(model.tryUnbind("playback.next", chord("Ctrl+N")));
     CHECK(model.bindings() == sampleDefaults());
-    CHECK(model.tryUnbind("playback.next", chord("Ctrl+N")) == false); // already gone
+    CHECK(model.tryUnbind("playback.next", chord("Ctrl+N")) == false);
     CHECK(model.bindings() == sampleDefaults());
   }
 
@@ -155,7 +154,7 @@ namespace ao::uimodel::test
   TEST_CASE("KeymapModel - toOverrides returns only deltas")
   {
     auto model = KeymapModel{sampleDefaults()};
-    CHECK(model.toOverrides().empty()); // identical to defaults
+    CHECK(model.toOverrides().empty());
 
     model.applyOverrides(KeymapOverrides{{"playback.next", {"Ctrl+N"}}});
     auto const overrides = model.toOverrides();

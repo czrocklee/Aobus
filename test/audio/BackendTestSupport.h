@@ -42,10 +42,7 @@ namespace ao::audio::test
     void handleBackendError(std::string_view message) noexcept override;
   };
 
-  /**
-   * @brief A proxy that allows using a FakeIt mock (which is a reference)
-   * where a unique_ptr is required. It forwards all calls to the provided reference.
-   */
+  /// Lets a FakeIt mock reference stand in where a unique_ptr<Backend> is required.
   class MockBackendProxy final : public Backend
   {
   public:
@@ -69,9 +66,6 @@ namespace ao::audio::test
     Backend& _real;
   };
 
-  /**
-   * @brief A proxy for BackendProvider to wrap a Mock reference into a unique_ptr.
-   */
   class MockProviderProxy final : public BackendProvider
   {
   public:
@@ -92,10 +86,7 @@ namespace ao::audio::test
     BackendProvider& _real;
   };
 
-  /**
-   * @brief A Mock wrapper that uses NullBackend as a fallback (Spy mode).
-   * It automatically fakes all common Backend methods to provide 'NiceMock' behavior.
-   */
+  /// FakeIt mock that falls back to a NullBackend, faking all common Backend methods (NiceMock behavior).
   template<typename T = NullBackend>
   class SpyBackend final
   {
@@ -114,7 +105,6 @@ namespace ao::audio::test
       fakeit::Fake(Method(_mock, stop));
       fakeit::Fake(Method(_mock, close));
 
-      // Properties — delegate to NullBackend for stateful round-trip support
       fakeit::When(Method(_mock, setProperty))
         .AlwaysDo([this](PropertyId id, PropertyValue const& value) -> Result<>
                   { return _base.setProperty(id, value); });

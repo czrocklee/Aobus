@@ -140,7 +140,6 @@ namespace ao::tui::test
       }
     }
 
-    // Without a transform there is no artwork element to place at all.
     CHECK(renderCoverArtPreview(std::nullopt) == nullptr);
   }
 
@@ -358,10 +357,8 @@ namespace ao::tui::test
     CHECK(coverArtColumns(12, 0.62) == 19);
     CHECK(coverArtColumns(12, 0.625) == 19);
     CHECK(coverArtColumns(12, 0.40) == 30);
-    // In-range aspect ratios that hit the clamp bounds
     CHECK(coverArtColumns(12, 0.30) == kMaximumCoverArtColumns);
     CHECK(coverArtColumns(12, 1.50) == kMinimumCoverArtColumns);
-    // Invalid / out-of-bounds ratios fall back to default
     CHECK(coverArtColumns(12, 0.05) == coverArtColumns(12, kDefaultCellAspectRatio));
     CHECK(coverArtColumns(12, 3.00) == coverArtColumns(12, kDefaultCellAspectRatio));
     CHECK(coverArtColumns(12, 0.0) == coverArtColumns(12, kDefaultCellAspectRatio));

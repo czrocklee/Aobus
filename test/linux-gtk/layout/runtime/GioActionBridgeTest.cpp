@@ -98,7 +98,6 @@ namespace ao::gtk::layout::test
       auto gioActionPtr = actionMapPtr->lookup_action("test.action1");
       REQUIRE(gioActionPtr != nullptr);
 
-      // Trigger Gio action
       actionMapPtr->activate_action("test.action1");
       CHECK(action1Fired == 1);
       CHECK(componentId == "test.action1");
@@ -185,7 +184,6 @@ namespace ao::gtk::layout::test
       actionMapPtr->activate_action("test.action_refresh");
       CHECK(activations == 1);
 
-      // Change state and refresh
       isEnabled = false;
       session.refreshStates();
       CHECK(gioActionPtr->property_enabled() == false);

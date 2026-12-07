@@ -13,7 +13,6 @@
 
 namespace ao::uimodel
 {
-  /** Toolkit-neutral state and presentation rules for playback-position controls. */
   class PlaybackPositionInterpolator final
   {
   public:

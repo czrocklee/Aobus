@@ -7,9 +7,6 @@
 
 namespace ao::rt
 {
-  /**
-   * Derives the canonical Aobus-managed paths for one music-library root.
-   */
   class LibraryPaths final
   {
   public:

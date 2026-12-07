@@ -67,15 +67,14 @@ namespace ao::library
 {
   namespace
   {
-    // LMDB configuration constants
     // Capacity a fresh database starts with. LMDB would otherwise start at its
     // own 1 MiB default, which a first scan passes immediately. Generous because
     // it costs no disk: the data file grows with the pages transactions use.
-    constexpr std::uint64_t kLmdbMapFloor = std::uint64_t{2} * 1024 * 1024 * 1024; // 2 GiB
+    constexpr std::uint64_t kLmdbMapFloor = std::uint64_t{2} * 1024 * 1024 * 1024;
     // Where growth stops. Reaching it would take a library far larger than any
     // real collection; the ceiling is here to bound the address space one open
     // library reserves, not because the figure is expected.
-    constexpr std::uint64_t kLmdbMapCeiling = std::uint64_t{64} * 1024 * 1024 * 1024; // 64 GiB
+    constexpr std::uint64_t kLmdbMapCeiling = std::uint64_t{64} * 1024 * 1024 * 1024;
     constexpr std::uint32_t kLmdbMaxDatabases = 8; // Seven named stores plus one spare.
     constexpr std::uint32_t kLmdbFileMode = 0664;
 
@@ -698,8 +697,6 @@ namespace ao::library
     };
 
     /**
-     * @brief Turns ascending occupied keys into maximal runs.
-     *
      * @p placements arrives in key order because the resource database is
      * integer-keyed, so one pass is enough.
      */

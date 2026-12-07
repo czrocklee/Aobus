@@ -736,8 +736,9 @@ namespace ao::tui::test
                                         fixture.listPresentations,
                                         fixture.columnLayouts};
 
-    auto const chooserEntry = std::ranges::find(controller.libraryEntries(), unnamedId, &LibraryNavEntry::id);
-    REQUIRE(chooserEntry != controller.libraryEntries().end());
+    auto const& entries = controller.chooserRows().entries();
+    auto const chooserEntry = std::ranges::find(entries, unnamedId, &LibraryNavEntry::id);
+    REQUIRE(chooserEntry != entries.end());
     CHECK(chooserEntry->label == "[L] <Unbenannte Liste>");
 
     auto const treeRow = std::ranges::find(controller.navigation().rows(), unnamedId, &ListNavigationRow::id);
@@ -754,15 +755,15 @@ namespace ao::tui::test
 
     controller.selectListRow(-10);
     CHECK(controller.selectedList() == 0);
-    CHECK(controller.libraryEntries()[controller.selectedList()].id == rt::kAllTracksListId);
+    CHECK(controller.chooserRows().entries()[controller.selectedList()].id == rt::kAllTracksListId);
     controller.selectListRow(100);
-    CHECK(controller.selectedList() == static_cast<std::int32_t>(controller.libraryEntries().size()) - 1);
-    CHECK(controller.libraryEntries()[controller.selectedList()].id == lastId);
+    CHECK(controller.selectedList() == static_cast<std::int32_t>(controller.chooserRows().entries().size()) - 1);
+    CHECK(controller.chooserRows().entries()[controller.selectedList()].id == lastId);
 
     REQUIRE(controller.openList(firstId));
     controller.selectListRow(100);
     controller.revealActiveList();
-    CHECK(controller.libraryEntries()[controller.selectedList()].id == firstId);
+    CHECK(controller.chooserRows().entries()[controller.selectedList()].id == firstId);
   }
 
   TEST_CASE("LibraryController - chooser refresh retains the selected List identity when rows shift")
@@ -771,16 +772,17 @@ namespace ao::tui::test
     auto const removedId = fixture.addList("Removed before selection");
     auto const selectedId = fixture.addList("Retained selection");
     auto controller = fixture.makeController();
-    auto const selected = std::ranges::find(controller.libraryEntries(), selectedId, &LibraryNavEntry::id);
-    REQUIRE(selected != controller.libraryEntries().end());
-    controller.selectListRow(static_cast<std::int32_t>(selected - controller.libraryEntries().begin()));
-    REQUIRE(controller.libraryEntries()[controller.selectedList()].id == selectedId);
+    auto const& entriesBefore = controller.chooserRows().entries();
+    auto const selected = std::ranges::find(entriesBefore, selectedId, &LibraryNavEntry::id);
+    REQUIRE(selected != entriesBefore.end());
+    controller.selectListRow(static_cast<std::int32_t>(selected - entriesBefore.begin()));
+    REQUIRE(entriesBefore[controller.selectedList()].id == selectedId);
 
     REQUIRE(rt::test::runRuntimeTask(
       fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(removedId)));
     rt::test::settleRuntimeCallbacks(fixture.runtime());
 
-    CHECK(controller.libraryEntries()[controller.selectedList()].id == selectedId);
+    CHECK(controller.chooserRows().entries()[controller.selectedList()].id == selectedId);
     CHECK(controller.selectedList() == 1);
   }
 
@@ -2127,7 +2129,6 @@ namespace ao::tui::test
     CHECK(rows.cachedRowCount() == 2);
     CHECK(rowOf(edited)->title == "Second edited");
     CHECK(rows.cachedRowCount() == 3);
-    // The untouched tracks keep the very rows read before the edit.
     CHECK(rowOf(first) == firstRow);
     CHECK(rowOf(last) == lastRow);
   }

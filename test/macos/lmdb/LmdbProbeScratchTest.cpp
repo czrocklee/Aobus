@@ -83,7 +83,6 @@ namespace ao::lmdb::test
       executablePath, "lmdb-writer-after-commit:" + scratchPath.filename().string(), std::chrono::seconds{15});
     REQUIRE(result.hasPlatformAbort());
 
-    // The aborted owner left both names allocated after its process exited.
     auto const names = lockFileSemaphoreNames(scratchPath / "lock.mdb");
     REQUIRE(std::ranges::all_of(names, isSemaphoreLinked));
 

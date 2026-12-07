@@ -22,7 +22,6 @@ namespace ao::winui::layout
 {
   namespace
   {
-    /// Directory the running executable was loaded from.
     Result<std::filesystem::path> executableFolder()
     {
       // MAX_PATH is not the limit on a long-path-aware process, so the buffer

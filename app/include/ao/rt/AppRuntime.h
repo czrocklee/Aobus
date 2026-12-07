@@ -45,10 +45,8 @@ namespace ao::rt
     std::unique_ptr<async::Executor> executorPtr{};
     std::filesystem::path musicRoot{};
     std::filesystem::path databasePath{};
-    /// Where derived caches live, resolved by the composition root because the
-    /// runtime does not discover platform application directories. Empty is
-    /// supported: the cover-read walk then has one tier instead of two, because a
-    /// cache is an optimization and losing it is not a startup failure.
+    /// Resolved by the composition root; the runtime does not discover platform directories. Empty is supported:
+    /// the cover-read walk then has one tier instead of two.
     std::filesystem::path cacheDirectory{};
     std::uint64_t musicLibraryPinnedMapBytes = 0;
     LibraryDurability musicLibraryDurability = LibraryDurability::Durable;

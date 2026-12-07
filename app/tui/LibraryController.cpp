@@ -103,7 +103,6 @@ namespace ao::tui
           keptBefore.begin(), keptBefore.begin() + static_cast<std::ptrdiff_t>(firstAbsentIndex) + 1, std::size_t{0});
       }
 
-      // Kept rows are compacted in place.
       auto keptCount = firstAbsentIndex;
 
       for (auto index = firstAbsentIndex + 1; index < rowCount; ++index)
@@ -139,6 +138,13 @@ namespace ao::tui
 
       std::erase_if(sections, [](TrackSection const& section) { return section.rowCount == 0; });
       return droppedCount;
+    }
+
+    std::int32_t chooserRowIndex(LibraryChooserRows const& rows, ListId const id)
+    {
+      auto const& entries = rows.entries();
+      auto const it = std::ranges::find(entries, id, &LibraryNavEntry::id);
+      return it == entries.end() ? 0 : static_cast<std::int32_t>(it - entries.begin());
     }
   } // namespace
 
@@ -1188,27 +1194,22 @@ namespace ao::tui
 
   void LibraryController::selectListRow(std::int32_t const index)
   {
-    _selectedList = std::clamp(index, 0, std::max(0, static_cast<std::int32_t>(_libraryEntries.size()) - 1));
+    _selectedList = std::clamp(index, 0, std::max(0, static_cast<std::int32_t>(_chooserRows.entries().size()) - 1));
   }
 
   void LibraryController::revealActiveList()
   {
-    auto const selected = std::ranges::find(_libraryEntries, _currentListId, &LibraryNavEntry::id);
-    _selectedList =
-      selected == _libraryEntries.end() ? 0 : static_cast<std::int32_t>(selected - _libraryEntries.begin());
+    _selectedList = chooserRowIndex(_chooserRows, _currentListId);
   }
 
   void LibraryController::refreshNavigationTree()
   {
     auto const snapshot = _library.snapshot();
-    auto const selectedId = _libraryEntries.empty() ? _currentListId : _libraryEntries[_selectedList].id;
+    auto const selectedId = _chooserRows.entries().empty() ? _currentListId : _chooserRows.entries()[_selectedList].id;
     auto tree = uimodel::buildListTreeProjection(_textCatalog, snapshot.lists());
     normalizeListTreeNames(_textCatalog, tree);
-    _libraryEntries = makeLibraryNavigation(_textCatalog, tree);
-    _libraryLabels = libraryNavigationLabels(_libraryEntries);
-    auto const selected = std::ranges::find(_libraryEntries, selectedId, &LibraryNavEntry::id);
-    _selectedList =
-      selected == _libraryEntries.end() ? 0 : static_cast<std::int32_t>(selected - _libraryEntries.begin());
+    _chooserRows = LibraryChooserRows{makeLibraryNavigation(_textCatalog, tree)};
+    _selectedList = chooserRowIndex(_chooserRows, selectedId);
     _navigation.setTree(std::move(tree), _currentListId);
   }
 

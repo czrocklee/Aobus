@@ -138,7 +138,7 @@ namespace clang::tidy::readability
               if (hasDeclReference(argument))
               {
                 found = true;
-                return false; // Stop traversing
+                return false;
               }
             }
           }

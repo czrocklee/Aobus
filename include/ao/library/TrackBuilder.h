@@ -70,7 +70,6 @@ namespace ao::library
   class TrackBuilder final
   {
   public:
-    // Factory methods
     static TrackBuilder makeEmpty();
 
     /**
@@ -93,7 +92,6 @@ namespace ao::library
       MetadataBuilder& title(std::string_view text);
       MetadataBuilder& clearTitleExplicitly();
 
-      // Other string setters
       MetadataBuilder& artist(std::string_view text);
       MetadataBuilder& album(std::string_view text);
       MetadataBuilder& albumArtist(std::string_view text);
@@ -106,7 +104,6 @@ namespace ao::library
       MetadataBuilder& credits(std::span<CreditView const> entries);
       MetadataBuilder& credits(std::span<Credit const> entries);
 
-      // Numeric setters
       MetadataBuilder& year(std::uint16_t year);
       MetadataBuilder& trackNumber(std::uint16_t number);
       MetadataBuilder& trackTotal(std::uint16_t count);
@@ -115,7 +112,6 @@ namespace ao::library
       MetadataBuilder& movementNumber(std::uint16_t number);
       MetadataBuilder& movementTotal(std::uint16_t count);
 
-      // Accessors
       std::string_view title() const { return _title; }
       bool isTitleExplicitlyCleared() const { return _titleExplicitlyCleared; }
       std::string_view artist() const { return _artist; }
@@ -138,7 +134,6 @@ namespace ao::library
     private:
       friend class TrackBuilder;
 
-      // Metadata strings - string_view pointing to external data
       std::string_view _title;
       std::string_view _artist;
       std::string_view _album;
@@ -150,7 +145,6 @@ namespace ao::library
       RecordingDate _recordingDate{};
       std::vector<CreditView> _credits{};
 
-      // Metadata numerics
       std::uint16_t _year = 0;
       std::uint16_t _trackNumber = 0;
       std::uint16_t _trackTotal = 0;
@@ -174,7 +168,6 @@ namespace ao::library
       PropertyBuilder& bitDepth(BitDepth bitDepth);
       PropertyBuilder& uri(std::string_view uri);
 
-      // Accessors
       std::string_view uri() const { return _uri; }
       std::chrono::milliseconds duration() const;
       Bitrate bitrate() const { return _bitrate; }
@@ -186,7 +179,6 @@ namespace ao::library
     private:
       friend class TrackBuilder;
 
-      // Property numerics
       std::optional<TrackSegment> _optSegment;
       std::chrono::milliseconds _duration{0};
       Bitrate _bitrate{};
@@ -195,7 +187,6 @@ namespace ao::library
       Channels _channels{};
       BitDepth _bitDepth{};
 
-      // Property strings
       std::string_view _uri;
     };
 
@@ -211,7 +202,6 @@ namespace ao::library
     private:
       friend class TrackBuilder;
 
-      // Tag names - string_view pointing to external data
       std::vector<std::string_view> _tagNames;
     };
 
@@ -261,11 +251,9 @@ namespace ao::library
     private:
       friend class TrackBuilder;
 
-      // Custom pairs - string_view pointing to external data
       std::vector<std::pair<std::string_view, std::string_view>> _customPairs;
     };
 
-    // Sub-builder accessors - return references to stored members
     MetadataBuilder& metadata();
     MetadataBuilder const& metadata() const;
 
@@ -281,12 +269,7 @@ namespace ao::library
     CustomMetadataBuilder& customMetadata();
     CustomMetadataBuilder const& customMetadata() const;
 
-    //=============================================================================
-    // Prepared structures for zero-copy serialization
-    //=============================================================================
-
     /**
-     * PreparedHot - prepared hot data for zero-copy write.
      * Resolves tag names and metadata strings to DictionaryIds before writing.
      *
      * A prepared value is an immutable snapshot: it owns every byte writeTo
@@ -329,9 +312,6 @@ namespace ao::library
     };
 
     /**
-     * PreparedCold - prepared cold data for zero-copy write.
-     * Includes resolved cover art and custom keys.
-     *
      * Like PreparedHot, a prepared value is an immutable snapshot that owns
      * every byte writeTo emits - including the URI - with all header fields
      * overflow-checked and frozen at prepare time.
@@ -398,7 +378,6 @@ namespace ao::library
                                     BaselineKind baseline,
                                     std::function<std::string_view(DictionaryId)> const& resolve);
 
-    // Private helper methods for serialization
     static std::uint32_t computeBloomFilter(std::span<DictionaryId const> tagIds);
     Result<> validateHotSerializable() const;
     Result<> validateColdSerializable() const;
@@ -413,7 +392,6 @@ namespace ao::library
     Result<PreparedHot> prepareHot(WriteTransaction& transaction) const;
     Result<PreparedCold> prepareCold(WriteTransaction& transaction, ResourceStore const& resources) const;
 
-    // Sub-builders stored as members
     MetadataBuilder _metadataBuilder{};
     PropertyBuilder _propertyBuilder{};
     TagsBuilder _tagsBuilder{};

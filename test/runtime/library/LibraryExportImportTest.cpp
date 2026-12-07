@@ -132,7 +132,6 @@ namespace ao::rt::test
     auto const coverData = lmdb::test::createTestData(100);
     auto unusedResourceId = kInvalidResourceId;
 
-    // 1. Setup initial library
     {
       auto transaction = library::test::writeTransaction(ml1);
 
@@ -175,7 +174,6 @@ namespace ao::rt::test
       REQUIRE(listTransaction.commit());
     }
 
-    // 2. Export to YAML
     auto const yamlPath = std::filesystem::path{temp1.path()} / "backup.yaml";
     auto exporter = LibraryYamlExporter{ml1};
     REQUIRE(exporter.exportToYaml(yamlPath, rt::ExportMode::Full));
@@ -188,7 +186,6 @@ namespace ao::rt::test
       REQUIRE_THAT(exported, Catch::Matchers::ContainsSubstring("codec: FLAC"));
     }
 
-    // 3. Import into a new library
     auto const temp2 = ao::test::TempDir{};
     auto ml2 = library::test::makeTestMusicLibrary(temp2.path(), temp2.path());
 
@@ -200,14 +197,12 @@ namespace ao::rt::test
     auto importer = LibraryYamlImporter{ml2};
     REQUIRE(importer.importFromYamlOffline(yamlPath));
 
-    // 4. Verify
     {
       auto transaction = ml2.readTransaction();
       auto reader = ml2.tracks().reader(transaction);
       auto const listReader = ml2.lists().reader(transaction);
       auto const& dictionary = ml2.dictionary();
 
-      // Check tracks
       auto tracks = std::vector<std::pair<TrackId, TrackView>>{};
 
       for (auto const& item : reader)
@@ -233,7 +228,6 @@ namespace ao::rt::test
       CHECK(optResource->byteLength == coverData.size());
       CHECK_FALSE(resourceReader.get(unusedResourceId));
 
-      // Check tags
       auto const tags = view.tags();
       auto tagNames = std::vector<std::string>{};
 
@@ -245,7 +239,6 @@ namespace ao::rt::test
       CHECK(std::ranges::contains(tagNames, std::string_view{"rock"}));
       CHECK(std::ranges::contains(tagNames, std::string_view{"favorite"}));
 
-      // Check custom
       auto const custom = view.customMetadata();
       bool foundMood = false;
 
@@ -259,7 +252,6 @@ namespace ao::rt::test
 
       CHECK(foundMood);
 
-      // Check lists
       bool foundFiltered = false;
       bool foundOrdered = false;
 
@@ -347,7 +339,6 @@ namespace ao::rt::test
     auto const temp1 = ao::test::TempDir{};
     auto ml1 = library::test::makeTestMusicLibrary(temp1.path(), temp1.path());
 
-    // 1. Setup initial library with new fields
     {
       auto const trackId = library::test::addTrackWithUniqueFixtureUri(
         ml1,
@@ -381,20 +372,17 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    // 2. Export to YAML (Full mode)
     auto const yamlPath = std::filesystem::path{temp1.path()} / "phase1.yaml";
     auto exporter = LibraryYamlExporter{ml1};
     REQUIRE(exporter.exportToYaml(yamlPath, rt::ExportMode::Full));
 
-    // 3. Import into a new library (Restore mode)
     auto const temp2 = ao::test::TempDir{};
     auto ml2 = library::test::makeTestMusicLibrary(temp2.path(), temp2.path());
     auto importer = LibraryYamlImporter{ml2};
 
-    // Use Restore mode (default) - should not try to read physical file "full-fields.flac"
+    // Restore must not read the nonexistent file full-fields.flac.
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Restore));
 
-    // 4. Verify in ml2
     {
       auto transaction = ml2.readTransaction();
 
@@ -445,7 +433,6 @@ namespace ao::rt::test
     auto const* const uri1 = "track1.flac";
     auto const* const uri2 = "track2.flac";
 
-    // 1. Setup initial library with track 1
     {
       std::ignore =
         library::test::addTrackWithUniqueFixtureUri(ml,
@@ -463,7 +450,6 @@ namespace ao::rt::test
                                                                              .bitDepth = BitDepth{}});
     }
 
-    // 2. Prepare YAML with update for track 1 and addition of track 2
     auto const yamlPath = std::filesystem::path{temp.path()} / "merge.yaml";
     {
       auto yaml = std::ofstream{yamlPath};
@@ -479,11 +465,9 @@ library:
 )";
     }
 
-    // 3. Perform Merge Import
     auto importer = LibraryYamlImporter{ml};
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Merge));
 
-    // 4. Verify results
     {
       auto transaction = ml.readTransaction();
       auto reader = ml.tracks().reader(transaction);
@@ -497,11 +481,9 @@ library:
 
       REQUIRE(tracks.size() == 2);
 
-      // Track 1 should be updated
       auto const& v1 = tracks.at(uri1);
       CHECK(v1.metadata().title() == "Updated Title");
 
-      // Track 2 should be added
       auto const& v2 = tracks.at(uri2);
       CHECK(std::string{v2.metadata().title()} == "New Track");
     }
@@ -748,7 +730,6 @@ library:
     auto importer = LibraryYamlImporter{ml};
     auto const yamlPath = std::filesystem::path{temp.path()} / "coverage.yaml";
 
-    // Copy a real tagged FLAC input.
     auto const songPath = std::filesystem::path{temp.path()} / "A.flac";
     std::filesystem::copy_file(audio::test::audioFixtureDirectory() / "basic_metadata.flac", songPath);
 
@@ -816,7 +797,6 @@ library:
       CHECK(iterator == listReader.end());
     }
 
-    // Merge into the same metadata-imported library, preserving its existing records.
     auto const yamlPathDelta = std::filesystem::path{temp.path()} / "coverage_delta.yaml";
     {
       auto yaml = std::ofstream{yamlPathDelta};
@@ -944,9 +924,8 @@ library:
 
     // Real instants across the representable range: before the Unix epoch,
     // the epoch instant itself, a full nanosecond fraction, a date beyond the
-    // horizon the old nanosecond count could not carry, and the signed width
-    // edge. The epoch instant stays a present value: absence is a different,
-    // documented fact.
+    // nanosecond-count horizon, and the signed width edge. The epoch instant
+    // stays a present value: absence is a different, documented fact.
     constexpr auto kStampedTracks = std::to_array<StampedTrack>({
       {.uri = "pre-epoch.flac", .mtime = {.seconds = -994161601, .nanoseconds = 500000000}},
       {.uri = "epoch-zero.flac", .mtime = {.seconds = 0, .nanoseconds = 0}},

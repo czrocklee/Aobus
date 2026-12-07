@@ -45,8 +45,6 @@ namespace ao::media::opus
   inline constexpr std::uint8_t kMaxSurroundChannels = 8;
 
   /**
-   * @brief The parsed OpusHead identification packet.
-   *
    * Family 0 has no mapping table on the wire; parseHead() fills the equivalent
    * explicit values so every consumer can drive one multistream decoder.
    */
@@ -72,7 +70,6 @@ namespace ao::media::opus
   };
 
   /**
-   * @brief Parses an OpusHead identification packet.
    * @return The header, Error::Code::CorruptData when the magic signature or
    *         structure is unusable, or Error::Code::NotSupported for a bitstream
    *         version or channel mapping family this reader cannot describe.

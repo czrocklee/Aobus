@@ -30,19 +30,16 @@ namespace clang::tidy::readability
         return false;
       }
 
-      // Skip if already final (should not happen due to matcher, but safe)
       if (record->hasAttr<FinalAttr>())
       {
         return false;
       }
 
-      // Skip if has virtual member functions
       if (record->isPolymorphic())
       {
         return false;
       }
 
-      // Skip if inherits from another class
       if (record->getNumBases() > 0)
       {
         return false;
@@ -82,7 +79,6 @@ namespace clang::tidy::readability
         }
       }
 
-      // Skip template specializations
       if (record->getTemplateSpecializationKind() != TSK_Undeclared)
       {
         return false;
@@ -115,9 +111,6 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Only check:
-    // - types in anonymous namespace
-    // - private nested types
     bool inAnonymousNamespace = false;
     bool isPrivateNested = false;
 

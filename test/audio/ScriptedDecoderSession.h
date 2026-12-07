@@ -61,13 +61,11 @@ namespace ao::audio::test
     Result<PcmBlock> readNextBlock() noexcept override;
     DecodedStreamInfo streamInfo() const noexcept override;
 
-    // Inspection
     bool isFlushed() const;
     std::chrono::milliseconds lastSeekOffset() const;
     std::size_t seekCount() const;
     std::size_t readCount() const;
 
-    // Configuration
     void setSeekResult(Result<> res);
 
   private:

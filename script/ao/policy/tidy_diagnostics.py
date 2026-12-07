@@ -44,8 +44,6 @@ _MSVC_LOCATION_SEVERITY_RE = re.compile(
 
 @dataclass(frozen=True)
 class DiagnosticHeader:
-    """The first diagnostic header starting one line of captured tool output."""
-
     severity: str
     text: str
     # Only the selected first header supplies a location. Bare/driver messages

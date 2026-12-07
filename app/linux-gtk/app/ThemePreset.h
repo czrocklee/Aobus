@@ -9,6 +9,5 @@
 
 namespace ao::gtk
 {
-  // Returns the GTK CSS class name (e.g., "ao-theme-modern") for the given preset.
   std::string_view themeCssClass(uimodel::ThemePreset preset);
 } // namespace ao::gtk

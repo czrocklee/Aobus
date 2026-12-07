@@ -13,9 +13,6 @@
 namespace ao::query
 {
   /**
-   * Compile an expression AST into an execution plan (non-throwing entry point).
-   *
-   * @param expr The expression AST to compile.
    * @return The compiled ExecutionPlan, or an Error{Code::FormatRejected, ...} if @p expr is not
    *         a valid query predicate. Never throws on invalid input.
    */

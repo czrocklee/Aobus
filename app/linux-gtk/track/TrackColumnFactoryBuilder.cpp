@@ -515,9 +515,7 @@ namespace ao::gtk
   {
     auto factoryPtr = Gtk::SignalListItemFactory::create();
 
-    // The field is fixed for this column, so its editability is a constant for the
-    // factory's lifetime. Resolve it once here instead of re-scanning the field-UI
-    // definition table on every setup and bind.
+    // The field is fixed per column, so resolve editability once per factory, not on every setup and bind.
     auto const* const uiDef = trackFieldUiDefinition(field);
     bool const editable = uiDef != nullptr && canInlineEdit(*uiDef);
     auto* const modelRaw = &model;

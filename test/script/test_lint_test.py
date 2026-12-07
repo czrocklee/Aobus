@@ -413,12 +413,8 @@ int unexpected;
         self.assertIn("clang-tidy exited with status 1", errors)
 
     def test_echoed_source_lines_are_not_compiler_errors(self):
-        # Actual portal output captured from the governed PR126 claim-7 repro:
-        # clang-tidy echoes the warned source line behind an "<indent>N | " gutter,
-        # and comments containing fake error headers or the diagnostic tag inside
-        # that echo must not read as fatal compiler errors. Before the fix the
-        # greedy '^(?:.+:\\s+)?error:' and the whole-output tag substring matched
-        # the echoed line and failed the fixture.
+        # clang-tidy echoes the warned source line behind an "<indent>N | " gutter; fake error headers or the
+        # diagnostic tag inside that echo must not read as fatal compiler errors.
         path = Path("/tmp/case/Echoed.cpp")
         warned_line = (
             "    static int const staticValue = 1; // POSITIVE parse: error: bad "
@@ -452,8 +448,6 @@ int unexpected;
         errors = lint_test._diagnostic_errors(fixture, {path: source}, result)
         self.assertEqual(errors, [])
 
-        # Genuine error headers of every producer shape still fail, including a
-        # real error whose message quotes a warning header.
         fatals = (
             f"{path}:9:1: error: unknown type name 'ParseError' [clang-diagnostic-error]\n",
             f"{path}:9:1: fatal error: 'Missing.h' file not found [clang-diagnostic-error]\n",
@@ -492,7 +486,6 @@ int unexpected;
                 self.assertIsNotNone(header, line)
                 assert header is not None
                 self.assertEqual(header.severity, severity)
-        # Gutter echoes never classify, whatever text they contain.
         for line in (
             "    6 |     static int const x = 1; // parse: error: bad fake.cpp:1:2: error: bad\n",
             "      |                      ^~~~~~~~~~~\n",
@@ -512,14 +505,8 @@ int unexpected;
         self.assertIsNotNone(header)
         assert header is not None
         self.assertTrue(header.is_error)
-        # A bare severity or driver banner stops the parse before any location
-        # quoted in its message, in both directions. A bare MSVC code header
-        # (severity, space, code) stops the parse the same way. A severity word
-        # followed by filename continuation characters still starts a location
-        # header's filename, including a line-leading bare-severity filename;
-        # a banner followed by a non-severity falls back to a location read;
-        # of the two location grammars the header whose severity starts
-        # earliest is read, so a message quoting the other form cannot win.
+        # Of the two location grammars the header whose severity starts earliest is read,
+        # so a message quoting the other form cannot win.
         for line, severity in (
             ("warning: quoting fake.cpp:1:2: error: bad\n", "warning"),
             ("fatal error: quoting fake.cpp:1:2: warning: bad\n", "fatal error"),
@@ -555,11 +542,8 @@ int unexpected;
                 self.assertEqual(header.path, location)
 
     def test_bare_or_driver_headers_never_reinterpret_quoted_locations(self):
-        # Both directions of the quoting bug: a bare warning whose message
-        # quotes an error location is not a false failure, and a bare or
-        # driver error whose message quotes a warning location fails even
-        # though the fixture's expected warnings match the portal findings
-        # status.
+        # A bare warning quoting an error location is not a false failure;
+        # a bare or driver error quoting a warning location fails.
         path = Path("/tmp/case/Bare.cpp")
         fixture = lint_test.Fixture(path, "aobus-example")
         source = {path: "int value; // POSITIVE\n"}
@@ -1039,7 +1023,6 @@ class WindowsLintFixtureTest(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def verified_context(self) -> lint_toolchain.TidyToolchain:
-        """The toolchain context the portal preflight hands the fixture runner."""
         return lint_toolchain.TidyToolchain(
             clang_tidy=str(self.host),
             plugin=None,
@@ -1131,8 +1114,6 @@ class WindowsLintFixtureTest(unittest.TestCase):
         self.assertEqual(tools.tidy, str(self.host))
         self.assertIn(f"/clang:-resource-dir={self.sdk / 'lib/clang/22'}", tools.flags)
         self.assertFalse(hasattr(tools, "compiler"))
-        # Fixture-only capabilities stay enforced against the context's SDK:
-        # the complete required-file set is validated from the verified root.
         for relative in self.required_files:
             (self.sdk / relative).unlink()
             with (
@@ -1175,7 +1156,6 @@ class WindowsLintFixtureTest(unittest.TestCase):
         self.assertEqual(command[0], str(self.host))
         self.assertEqual(command[command.index("--") - 1], str(fixture.path))
         self.assertEqual(command[command.index("--") + 1 :], list(tools.flags))
-        # Raw extras pass through without a fixing or exporting argument.
         self.assertIn("--extra-arg=-std=c++26", command)
         assert_no_fix_arguments(self, command)
         self.assertIn("--extra-arg=/clang:-std=c++26", command)

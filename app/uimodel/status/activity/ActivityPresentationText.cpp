@@ -336,7 +336,6 @@ namespace ao::uimodel
 
           if (messageId == MessageId::LibraryScanUpToDate && !logNotice.empty())
           {
-            // Lead with the notice rather than appending it to an up-to-date verdict.
             return std::string{std::exchange(logNotice, {})};
           }
 

@@ -52,8 +52,6 @@ namespace ao::query
   {
   public:
     /**
-     * Evaluate into caller-owned storage.
-     *
      * Clears @p output before evaluation. Retained string capacity may be reused
      * by later calls.
      *
@@ -63,9 +61,6 @@ namespace ao::query
   };
 
   /**
-   * Compile a format expression AST into a FormatPlan (non-throwing entry point).
-   *
-   * @param expr The expression AST to compile.
    * @return The compiled FormatPlan, or an Error{Code::FormatRejected, ...} if @p expr is not a
    *         valid format expression. Never throws on invalid input.
    */

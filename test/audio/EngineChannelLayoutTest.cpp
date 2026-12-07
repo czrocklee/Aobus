@@ -186,7 +186,6 @@ namespace ao::audio::test
       PcmFormat{.sampleRate = 1000, .channels = 4, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x33};
     auto const secondFormat =
       PcmFormat{.sampleRate = 1000, .channels = 4, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x107};
-    // Two complete frames per track; one 4-channel 16-bit frame is 8 bytes.
     CHECK(frameBytes(firstFormat) == 8);
     CHECK(frameBytes(secondFormat) == 8);
     auto const firstData = std::vector{std::byte{0x21},
@@ -299,7 +298,6 @@ namespace ao::audio::test
       PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
     auto const zeroMaskFormat =
       PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x0};
-    // Two complete frames per track; one 2-channel 16-bit frame is 4 bytes.
     CHECK(frameBytes(knownStereoFormat) == 4);
     CHECK(frameBytes(zeroMaskFormat) == 4);
     auto const knownStereoData = std::vector{std::byte{0x61},
@@ -474,7 +472,6 @@ namespace ao::audio::test
 
     engine.play(makePlaybackItem(PlaybackInput{.filePath = "first-declared.flac"}));
     REQUIRE(engine.status().transport == Transport::Playing);
-    // Baseline: the explicit start publishes the first track's declaration.
     CHECK(engine.status().routeState.sourceChannelLayout == firstEvidence);
 
     auto const preparedRes = engine.setNext(makePlaybackItem(PlaybackInput{.filePath = "second-inferred.flac"}));

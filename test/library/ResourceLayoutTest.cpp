@@ -74,10 +74,8 @@ namespace ao::library::test
     CHECK(row[0] == std::byte{0xAB});
     CHECK(row[3] == std::byte{0x01});
 
-    // The length follows the digest rather than sharing its space or trailing
-    // padding. Its bytes are the machine's own representation, so this reads
-    // them back the way the parse does instead of naming an order the code no
-    // longer chooses.
+    // The length follows the digest rather than sharing its space or trailing padding. Its bytes are the machine's own
+    // representation, so read them back the way the parse does.
     std::uint32_t lengthField = 0;
     std::memcpy(&lengthField, row.data() + utility::Sha256Digest::kByteCount, sizeof(lengthField));
     CHECK(lengthField == descriptor.byteLength);

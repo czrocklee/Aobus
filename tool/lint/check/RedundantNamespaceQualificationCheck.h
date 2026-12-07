@@ -10,8 +10,6 @@
 
 namespace clang::tidy::readability
 {
-  /// Enforces the namespace-qualification style: avoid redundant qualification when the
-  /// reference is already within that namespace (or a sub-namespace).
   class RedundantNamespaceQualificationCheck : public ClangTidyCheck
   {
   public:

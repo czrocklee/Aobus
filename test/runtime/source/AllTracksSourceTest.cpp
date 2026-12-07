@@ -67,14 +67,12 @@ namespace ao::rt::test
       CHECK(secondInsert.trackIds == std::vector{TrackId{20}});
       CHECK(source.size() == 2);
 
-      // Insert smaller id, should be at index 0
       source.applyChanges(std::array{TrackId{5}}, {}, {});
       REQUIRE(listener.batches.size() == 3);
       auto const& frontInsert = std::get<delta::InsertRange>(sourceEditScript(listener.batches[2]).edits.front());
       CHECK(frontInsert.start == 0);
       CHECK(frontInsert.trackIds == std::vector{TrackId{5}});
 
-      // Duplicate insert shouldn't trigger
       source.applyChanges(std::array{TrackId{10}}, {}, {});
       CHECK(listener.batches.size() == 3);
     }
@@ -93,7 +91,6 @@ namespace ao::rt::test
       CHECK(removal.trackIds == std::vector{TrackId{10}});
       CHECK(source.size() == 1);
 
-      // Non-existent remove shouldn't trigger
       source.applyChanges({}, std::array{TrackId{99}}, {});
       CHECK(listener.batches.size() == 1);
 

@@ -152,10 +152,6 @@ namespace ao::gtk
     return manager;
   }
 
-  // --------------------------------------------------------------------------
-  // Private
-  // --------------------------------------------------------------------------
-
   void GtkStyleRuntime::loadAppCss()
   {
     auto const displayPtr = Gdk::Display::get_default();

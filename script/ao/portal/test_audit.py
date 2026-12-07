@@ -122,9 +122,7 @@ RAW_STRING_PREFIXES = frozenset({"R", "u8R", "uR", "UR", "LR"})
 ENCODING_STRING_PREFIXES = frozenset({"u8", "u", "U", "L"})
 
 TAG_RE = re.compile(r"\[([^\[\]]+)\]")
-# The complete tags argument must be bracketed tags with nonempty bodies.
 TAG_ARGUMENT_RE = re.compile(r"(?:\[[^\[\]]+\])+")
-# Exactly one ordinary string literal, quotes included.
 ORDINARY_LITERAL_RE = re.compile(r'"((?:\\.|[^"\\])*)"')
 FUNCTION_LEVEL_NAME_RE = re.compile(r"(?:[a-z][A-Za-z0-9_]*|operator\S+)\s+[a-z].+")
 
@@ -169,7 +167,6 @@ class Issue:
 
 
 def discover_test_files(root: Path = PROJECT_ROOT) -> list[Path]:
-    """Every candidate content-discovery file under test/, fixtures excluded."""
     test_root = absolute_path(root) / "test"
     return sorted(
         absolute_path(path)
@@ -179,7 +176,6 @@ def discover_test_files(root: Path = PROJECT_ROOT) -> list[Path]:
 
 
 def is_audit_candidate(path: str | Path, root: Path = PROJECT_ROOT) -> bool:
-    """Whether a selected file belongs to the audit's content-discovery universe."""
     root = absolute_path(root)
     candidate = Path(path)
     if not candidate.is_absolute():
@@ -188,7 +184,6 @@ def is_audit_candidate(path: str | Path, root: Path = PROJECT_ROOT) -> bool:
 
 
 def resolve_files(paths: Iterable[str], root: Path = PROJECT_ROOT) -> list[Path]:
-    """Resolve default, directory, and explicit-file selections to candidates."""
     root = absolute_path(root)
     selected = list(paths)
     if not selected:
@@ -225,7 +220,6 @@ def resolve_files(paths: Iterable[str], root: Path = PROJECT_ROOT) -> list[Path]
 
 
 def scan_test_file(path: Path) -> tuple[list[TestCase], list[Issue]]:
-    """One lexical pass: detected registrations plus unsupported-syntax findings."""
     return _scan_source(path.read_text(encoding="utf-8"), path)
 
 
@@ -286,7 +280,6 @@ def _audit_case(case: TestCase, *, workload: bool = False) -> list[Issue]:
             issues.append(
                 Issue(case.path, case.line, "tag", "TEMPLATE_TEST_CASE must keep the mandatory empty tags argument")
             )
-        # The canonical ordinary no-tag form omits the argument entirely.
         return issues
 
     if workload and case.tags:
@@ -302,7 +295,6 @@ def _audit_case(case: TestCase, *, workload: bool = False) -> list[Issue]:
 
     if case.tags_literal == "":
         if case.template:
-            # The mandatory empty template argument is valid.
             return issues
         issues.append(Issue(case.path, case.line, "tag", "untagged test cases must omit the tags argument"))
         return issues
@@ -665,7 +657,6 @@ def _build_case(
 
 
 def _literal_match(source: str, start: int, end: int) -> tuple[str, tuple[int, int]] | None:
-    """Match one whole ordinary string literal argument; return contents and span."""
     while start < end and source[start].isspace():
         start += 1
     while end > start and source[end - 1].isspace():
@@ -681,26 +672,22 @@ def _line_of(source: str, index: int) -> int:
 
 
 def _original_index(positions: list[int] | None, index: int) -> int:
-    """The original-source offset of one logical index."""
     if positions is None:
         return index
     return positions[index]
 
 
 def _original_line(original: str, positions: list[int] | None, index: int) -> int:
-    """The original-source line that carries one logical index."""
     return _line_of(original, _original_index(positions, index))
 
 
 def _original_span(positions: list[int] | None, start: int, end: int) -> tuple[int, int]:
-    """Map a logical [start, end) span onto original-source offsets."""
     if positions is None:
         return start, end
     return positions[start], positions[end - 1] + 1
 
 
 def _spliced_invocation(original: str, positions: list[int] | None, macro_index: int, close_index: int) -> bool:
-    """Whether the original invocation span contains a line splice."""
     if positions is None:
         return False
     start = positions[macro_index]
@@ -718,12 +705,10 @@ def _skip_block_comment(source: str, start: int) -> int:
 
 
 def _skip_string(source: str, start: int) -> int:
-    """Skip one ordinary string literal, quotes included."""
     return _skip_quoted(source, start, '"')
 
 
 def _skip_char(source: str, start: int) -> int:
-    """Skip one character literal, quotes included."""
     return _skip_quoted(source, start, "'")
 
 
@@ -815,7 +800,6 @@ def _skip_raw_string(source: str, start: int) -> int:
         return len(source)
     delimiter = source[start + 1 : open_paren]
     if delimiter and not all(_is_raw_delimiter_character(character) for character in delimiter):
-        # Not a well-formed raw string; keep the ordinary string handling.
         return _skip_string(source, start)
     closing = ")" + delimiter + '"'
     end = source.find(closing, open_paren + 1)

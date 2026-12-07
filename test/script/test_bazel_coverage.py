@@ -409,7 +409,6 @@ class CoverageCommandTests(unittest.TestCase):
 
     def setUp(self):
         temporary = self.enterContext(tempfile.TemporaryDirectory(prefix="aobus-coverage-cli-"))
-        # Keep the build tree and its sibling lock file inside the temporary directory.
         self.tree = Path(temporary).resolve() / "tree"
         self.output_archive = self.tree / "testlogs/outputs.zip"
         execution = self.tree / "execution"
@@ -581,7 +580,6 @@ class CoverageCommandTests(unittest.TestCase):
         self.assertEqual(bazel_coverage.parse_lcov(saved_report.decode()), {"app/runtime/Value.cpp": {1: 0, 2: 3}})
         self.assertEqual(self._path_markers(stdout, "report"), [report])
 
-        # The complete BEP reports success; its verdict cannot override the process exit.
         for truncated, bep_exit in ((False, 0), (True, 23)):
             with self.subTest(truncated_bep=truncated):
                 status, stdout, stderr, receipt_path = self._measure(

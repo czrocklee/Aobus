@@ -208,7 +208,6 @@ def ownership_errors(
 
 
 def registration_owners(declared_graph: QueryGraph, registration_sources: Iterable[str]) -> list[str]:
-    """Return the executables that declare at least one registered test source."""
     sources = frozenset(_path(path) for path in registration_sources)
     declared = _declared_sources(declared_graph)
     return sorted(

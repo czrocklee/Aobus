@@ -88,13 +88,11 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Only flag casts to void
     if (!cast->getType()->isVoidType())
     {
       return;
     }
 
-    // Get the sub-expression being cast to void
     auto const* subExpr = cast->getSubExpr();
 
     if (subExpr == nullptr)

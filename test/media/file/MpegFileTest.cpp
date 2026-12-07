@@ -80,7 +80,6 @@ namespace ao::media::file::mpeg::test
       data.insert(data.end(), body.begin(), body.end());
     }
 
-    // Encode a 28-bit value into a 4-byte syncsafe integer (ID3v2.4 frame sizes).
     void putSyncSafeSize(id3v2::EncodedSize& out, std::uint32_t value)
     {
       out.data[0] = (value >> 21) & 0x7F;
@@ -96,7 +95,7 @@ namespace ao::media::file::mpeg::test
     {
       auto common = id3v2::V24CommonFrameLayout{};
       std::memcpy(common.id.data(), id, 4);
-      putSyncSafeSize(common.size, static_cast<std::uint32_t>(1 + text.size())); // encoding byte + text
+      putSyncSafeSize(common.size, static_cast<std::uint32_t>(1 + text.size()));
       auto const* ptr = reinterpret_cast<std::uint8_t const*>(&common);
       data.insert(data.end(), ptr, ptr + sizeof(common));
       data.push_back(static_cast<std::uint8_t>(encoding));
@@ -167,10 +166,9 @@ namespace ao::media::file::mpeg::test
       addTxxxFrame(body, "soloist", "Soloist");
       addTxxxFrame(body, "CustomKey", "CustomValue");
 
-      addPictureFrame(body, 3, {0xAA, 0xBB}); // Front cover
-      addPictureFrame(body, 4, {0xCC, 0xDD}); // Back cover
+      addPictureFrame(body, 3, {0xAA, 0xBB});
+      addPictureFrame(body, 4, {0xCC, 0xDD});
 
-      // Padding
       body.insert(body.end(), 10, 0);
 
       auto data = std::vector<std::uint8_t>{};
@@ -189,7 +187,6 @@ namespace ao::media::file::mpeg::test
                   reinterpret_cast<std::uint8_t const*>(&header) + 10);
       data.insert(data.end(), body.begin(), body.end());
 
-      // MPEG frame with Xing header
       auto frame = std::vector<std::uint8_t>(417, 0);
       frame[0] = 0xFF;
       frame[1] = 0xFB;
@@ -206,7 +203,6 @@ namespace ao::media::file::mpeg::test
 
       data.insert(data.end(), frame.begin(), frame.end());
 
-      // ID3v1 tag
       auto id3v1 = std::vector<std::uint8_t>(128, 0);
       std::memcpy(id3v1.data(), "TAG", 3);
       data.insert(data.end(), id3v1.begin(), id3v1.end());
@@ -642,7 +638,7 @@ namespace ao::media::file::mpeg::test
   {
     SECTION("UTF-8")
     {
-      auto const utf8 = std::to_array<std::uint8_t>({0xC3, 0xA9, 'x'}); // "éx"
+      auto const utf8 = std::to_array<std::uint8_t>({0xC3, 0xA9, 'x'});
       auto body = std::vector<std::uint8_t>{};
       addV24TextFrame(body, "TIT2", id3v2::Encoding::Utf8, utf8);
 

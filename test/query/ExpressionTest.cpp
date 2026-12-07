@@ -128,7 +128,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize collapses binary nodes without operations")
   {
-    // Input: (a) where (a) is a BinaryExpression with no optOperation
     auto binaryPtr = std::make_unique<BinaryExpression>();
     binaryPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};
     binaryPtr->optOperation = std::nullopt;
@@ -156,7 +155,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize reassociates right-nested add chains")
   {
-    // Input: a + (b + c)
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
@@ -174,7 +172,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize reassociates four-term add chains")
   {
-    // Input: a + (b + (c + d))
     auto innermostPtr = std::make_unique<BinaryExpression>();
     innermostPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "c"};
     innermostPtr->optOperation = BinaryExpression::Operation{
@@ -196,7 +193,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize does not touch non-add binary expressions")
   {
-    // Input: a and (b and c)
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
@@ -214,7 +210,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize stops when the right operand is not binary")
   {
-    // Input: a + 1
     auto rootPtr = std::make_unique<BinaryExpression>();
     rootPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};
     rootPtr->optOperation =
@@ -228,7 +223,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize stops when the right binary expression is not add")
   {
-    // Input: a + (b and c)
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
@@ -246,7 +240,6 @@ namespace ao::query::test
 
   TEST_CASE("Expression - normalize recurses into unary operands")
   {
-    // Input: not (a + (b + c))
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{

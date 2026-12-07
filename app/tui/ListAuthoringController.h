@@ -47,14 +47,10 @@ namespace ao::rt
 
 namespace ao::tui
 {
-  /**
-   * @brief The delete flow's confirmation surface: preview facts plus the user's pending answer.
-   */
   struct ListDeleteConfirmation final
   {
     ListId listId = kInvalidListId;
     bool includeDescendants = false;
-    /// Localized confirmation heading, built from the settled preview.
     std::string title{};
     /// The single-List question, localized; a subtree question is rendered
     /// from @ref deletedListNames instead.
@@ -94,11 +90,9 @@ namespace ao::tui
   public:
     struct Outputs final
     {
-      /// Asks the shell to redraw after asynchronous state changed.
       std::function<void()> requestRefresh;
       /// Reports one submitted write settling, for the graceful-exit gate.
       std::function<void()> notifySubmittedWriteSettled{};
-      /// Shows a List the user just created, so the result of the save is on screen.
       std::function<void(ListId)> openCreatedList{};
     };
 
@@ -126,7 +120,6 @@ namespace ao::tui
      */
     bool tryOpenNew(ListId targetListId);
 
-    /// Opens an editor over the saved definition of @p targetListId, reporting whether one was installed.
     bool tryOpenEdit(ListId targetListId);
 
     /**

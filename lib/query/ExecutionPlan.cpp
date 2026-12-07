@@ -1106,7 +1106,6 @@ namespace ao::query
       auto const dictionarySymbol = addDictionarySymbol(var.name);
       _plan.requiresDictionary = true;
 
-      // Generate implicit tag comparison: track.tags().has(bound tag id).
       auto const fieldReg = pushReg();
       _plan.instructions.push_back(Instruction{
         .op = OpCode::LoadField,
@@ -1288,8 +1287,6 @@ namespace ao::query
       return *optCompiled;
     }
 
-    // Not eligible for set compilation: expand into a chain of OR-ed equalities,
-    // accumulating the running result in the register of the first comparison.
     auto optAccumReg = std::optional<std::uint32_t>{};
 
     for (auto const& value : list.values)
@@ -1302,7 +1299,6 @@ namespace ao::query
         continue;
       }
 
-      // OR the new comparison (the top register) into the accumulator just below it.
       AO_INVARIANT(leftReg == *optAccumReg + 1);
       _plan.instructions.push_back(Instruction{
         .op = OpCode::Or,
@@ -1321,7 +1317,6 @@ namespace ao::query
     auto const geReg = compileComparison(lhs, OpCode::Ge, range.lower);
     auto const leReg = compileComparison(lhs, OpCode::Le, range.upper);
 
-    // AND the two bounds together; the result lands in the Ge register.
     AO_INVARIANT(leReg == geReg + 1);
     _plan.instructions.push_back(Instruction{
       .op = OpCode::And,
@@ -1433,7 +1428,6 @@ namespace ao::query
       _plan.requiredTagSymbols.push_back(addDictionarySymbol(tagName));
     }
 
-    // Check if the expression is a constant "true"
     if (auto const* constant = std::get_if<ConstantExpression>(&expr); constant != nullptr)
     {
       if (bool const* val = std::get_if<bool>(constant); val != nullptr)

@@ -24,9 +24,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief menuButton
-     */
     class MenuButtonComponent final : public LayoutComponent
     {
     public:

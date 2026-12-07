@@ -15,23 +15,14 @@ namespace ao::rt
 
 namespace ao::uimodel
 {
-  /// Config group under which keyboard overrides are persisted.
   inline constexpr auto kKeymapConfigGroup = std::string_view{"shortcuts"};
 
   /**
-   * @brief Loads the effective keymap by merging persisted overrides onto @p defaults.
-   *
-   * Reads the "shortcuts" group from @p store. A missing group yields the plain
-   * defaults. Unparseable chord strings are skipped (logged by the caller via
-   * the returned model's diagnostics path is not surfaced here).
+   * Merges persisted overrides from the "shortcuts" group onto @p defaults. A missing group yields the plain
+   * defaults. Unparseable chord strings are skipped and not reported.
    */
   KeymapModel loadKeymap(rt::ConfigStore& store, KeymapBindings defaults);
 
-  /**
-   * @brief Persists the keymap's delta-from-defaults into the "shortcuts" group.
-   *
-   * Failure is returned to the caller. Presentation owners report it once; this
-   * helper does not log the same error.
-   */
+  /** Failure is returned to the caller; presentation owners report it once, so this helper does not log it. */
   Result<> saveKeymap(rt::ConfigStore& store, KeymapModel const& keymap);
 } // namespace ao::uimodel

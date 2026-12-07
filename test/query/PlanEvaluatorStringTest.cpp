@@ -233,22 +233,18 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches quoted title LIKE substrings")
   {
-    // Simple title LIKE test with quoted string
     auto expr = parseOk(R"($title ~ "Bach")");
     auto plan = compileOk(expr);
     auto evaluator = PlanEvaluator{};
 
-    // Track with title containing "Bach"
     auto track1 = TestTrack{"Bach Greatest Hits"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    // Track with title not containing "Bach"
     auto track2 = TestTrack{"Mozart Symphony"};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    // Track with exact match
     auto track3 = TestTrack{"Bach"};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == true);

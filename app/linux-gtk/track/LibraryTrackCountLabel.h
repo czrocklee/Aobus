@@ -13,17 +13,12 @@
 
 namespace ao::gtk
 {
-  /**
-   * LibraryTrackCountLabel displays the total number of tracks in the library.
-   * It observes the AllTracksSource for changes.
-   */
   class LibraryTrackCountLabel final
   {
   public:
     LibraryTrackCountLabel(rt::TrackSourceLease sourceLease, i18n::MessageCatalog textCatalog);
     ~LibraryTrackCountLabel();
 
-    // Not copyable or movable
     LibraryTrackCountLabel(LibraryTrackCountLabel const&) = delete;
     LibraryTrackCountLabel& operator=(LibraryTrackCountLabel const&) = delete;
     LibraryTrackCountLabel(LibraryTrackCountLabel&&) = delete;

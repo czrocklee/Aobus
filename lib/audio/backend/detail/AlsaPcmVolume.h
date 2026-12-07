@@ -10,12 +10,6 @@
 
 namespace ao::audio::backend::detail
 {
-  /**
-   * @brief Applies software gain to a buffer of ALSA PCM samples.
-   *
-   * @param pcm The buffer of interleaved PCM samples.
-   * @param encoding The byte layout and integer scale of each sample.
-   * @param gain The gain to apply [0.0, 1.0].
-   */
+  /// `gain` is in [0.0, 1.0]; `pcm` holds interleaved samples of `encoding`.
   void applyAlsaSoftwareGain(std::span<std::byte> pcm, SampleEncoding encoding, float gain) noexcept;
 } // namespace ao::audio::backend::detail

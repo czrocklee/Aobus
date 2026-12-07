@@ -8,9 +8,6 @@
 
 namespace ao::library
 {
-  /**
-   * CoverArt - typed cover art stored as a ResourceStore reference.
-   */
   struct CoverArt
   {
     ResourceId resourceId{};

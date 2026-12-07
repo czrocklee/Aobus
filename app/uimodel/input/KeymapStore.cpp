@@ -99,7 +99,7 @@ namespace ao::uimodel
         APP_LOG_WARN("KeymapStore: failed to load keymap overrides: {}", res.error().message);
       }
 
-      return keymap; // defaults only
+      return keymap;
     }
 
     if (auto const diagnostics = keymap.applyOverrides(overrides); !diagnostics.empty())

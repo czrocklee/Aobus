@@ -41,8 +41,6 @@ namespace ao::winui
   };
 
   /**
-   * @brief Remember captured normal/restore bounds without invalidating desktop settings.
-   *
    * Floors width and height independently to the persisted minimum. Position,
    * maximized state and unrelated preferences are preserved. This changes only
    * the live settings; it neither resizes the native window nor writes a file.

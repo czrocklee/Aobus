@@ -31,9 +31,6 @@ namespace ao::lmdb
   class ReadTransaction;
   class WriteTransaction;
 
-  /**
-   * IntegerKeyDatabase - An LMDB DBI with native uint32 integer keys.
-   */
   class IntegerKeyDatabase final
   {
   public:
@@ -57,9 +54,6 @@ namespace ao::lmdb
     friend class detail::DatabaseAccess;
   };
 
-  /**
-   * ByteKeyDatabase - An LMDB DBI with non-empty byte-string keys.
-   */
   class ByteKeyDatabase final
   {
   public:
@@ -83,8 +77,6 @@ namespace ao::lmdb
   };
 
   /**
-   * IntegerKeyDatabase::Reader - Read-only integer-key access within a transaction.
-   *
    * The referenced owner must outlive operations on its borrowers and remain
    * active. Moving or replacing the owner invalidates existing bindings, even
    * if its native handle returns; self-move preserves them. Reader destruction
@@ -96,9 +88,6 @@ namespace ao::lmdb
   public:
     class Iterator;
 
-    /**
-     * KeyView - Raw integer-key bytes retained for storage-integrity checks.
-     */
     class KeyView final
     {
     public:
@@ -216,8 +205,6 @@ namespace ao::lmdb
   };
 
   /**
-   * ByteKeyDatabase::Reader - Read-only byte-key access within a transaction.
-   *
    * The referenced owner must outlive operations on its borrowers and remain
    * active. Moving or replacing the owner invalidates existing bindings, even
    * if its native handle returns; self-move preserves them. Reader destruction
@@ -320,8 +307,6 @@ namespace ao::lmdb
   };
 
   /**
-   * IntegerKeyDatabase::Writer - Integer-key write access within a transaction.
-   *
    * The referenced owner must outlive operations and remain active. Moving or
    * replacing it invalidates existing bindings, even if its native handle
    * returns; self-move preserves them. Destruction is safe after owner teardown.
@@ -373,8 +358,6 @@ namespace ao::lmdb
   };
 
   /**
-   * ByteKeyDatabase::Writer - Copied-value byte-key write access within a transaction.
-   *
    * The referenced owner must outlive operations and remain active. Moving or
    * replacing it invalidates existing bindings, even if its native handle
    * returns; self-move preserves them. Destruction is safe after owner teardown.

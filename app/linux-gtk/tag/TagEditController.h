@@ -52,9 +52,6 @@ namespace ao::gtk
     std::vector<TrackId> selectedIds;
   };
 
-  /**
-   * TagEditController handles the track context menu and tag editing dialogs.
-   */
   class TagEditController final
   {
   public:
@@ -74,7 +71,6 @@ namespace ao::gtk
                       ThemeCoordinator& themeCoordinator);
     ~TagEditController();
 
-    // Not copyable or movable
     TagEditController(TagEditController const&) = delete;
     TagEditController& operator=(TagEditController const&) = delete;
     TagEditController(TagEditController&&) = delete;
@@ -116,7 +112,6 @@ namespace ao::gtk
     Gtk::Window& _parent;
     ThemeCoordinator& _themeCoordinator;
 
-    // The explicit selection to apply the tags to
     std::optional<TrackSelection> _optActiveSelection;
 
     std::unique_ptr<TagPopover> _tagPopoverPtr;

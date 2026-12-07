@@ -12,10 +12,7 @@
 
 namespace ao::query::detail
 {
-  // Resolves a variable expression to its Field. Returns an Error with a
-  // diagnostic message for unknown field names or unsupported variable types.
-  // Internal to the query compilation layer — callers in the compiler path
-  // typically translate the error via throwQueryError(fieldResult.error()).
+  // Returns an Error with a diagnostic message for unknown field names or unsupported variable types.
   Result<Field> resolveVariableField(VariableType type, std::string_view name);
   Result<Field> resolveVariableField(VariableExpression const& variable);
 

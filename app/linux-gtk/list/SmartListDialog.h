@@ -77,13 +77,11 @@ namespace ao::gtk
     SmartListDialog(SmartListDialog&&) = delete;
     SmartListDialog& operator=(SmartListDialog&&) = delete;
 
-    // Populate dialog fields from an existing list for editing
     void populate(ListId id, rt::ListNode const& node, std::optional<rt::TrackPresetId> const& optPresentationId);
 
     // Returns the ListId for update (0 if creating a new list)
     ListId editListId() const;
 
-    // Returns a ListDraft populated from the dialog fields
     rt::ListDraft draft() const;
 
     // Auto is absence of a preference; a still-selected unavailable option
@@ -146,7 +144,6 @@ namespace ao::gtk
     sigc::scoped_connection _previewSetupConnection;
     sigc::scoped_connection _previewRefreshConnection;
 
-    // Preview infrastructure
     rt::Library const& _library;
     rt::ViewService& _views;
     rt::TrackSourceCache& _sources;
@@ -163,7 +160,6 @@ namespace ao::gtk
     Glib::RefPtr<Gtk::SliceListModel> _previewSampleModelPtr;
     std::string _previewAcquisitionError;
 
-    // Edit mode state
     std::string _submissionError;
     ListId _editListId{kInvalidListId};
     /// Retains a pin missing from the option snapshot so an unrelated edit

@@ -19,9 +19,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief actionButton
-     */
     class ActionButtonComponent final : public LayoutComponent
     {
     public:

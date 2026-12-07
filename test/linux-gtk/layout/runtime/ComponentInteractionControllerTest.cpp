@@ -81,7 +81,7 @@ namespace ao::gtk::layout::test
     SECTION("attaches and triggers default actions when node props are missing")
     {
       auto button = Gtk::Button{};
-      auto node = uimodel::LayoutNode{.type = "btn"}; // No props
+      auto node = uimodel::LayoutNode{.type = "btn"};
 
       auto schema = ComponentSchema{.id = "primary",
                                     .displayName = "Primary",
@@ -162,7 +162,6 @@ namespace ao::gtk::layout::test
       node.props[std::string{uimodel::kSecondaryActionProp}] = uimodel::LayoutValue{std::string{"secondary"}};
 
       auto controller = ComponentInteractionController{};
-      // Only allow secondary
       auto const secondaryActions = ComponentSchema{
         .id = "secondary",
         .displayName = "Secondary",

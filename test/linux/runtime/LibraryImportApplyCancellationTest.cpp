@@ -158,8 +158,7 @@ namespace ao::rt::test
     }
   }
 
-  // These stop schedules characterize current prepared YAML apply behavior. A deliberate change to
-  // the cancellation policy should update the contract and these expectations together.
+  // These stop schedules pin the current prepared YAML apply cancellation policy.
   TEST_CASE("LibraryJobs - caller stop after worker admission still publishes the completed restore", "[concurrency]")
   {
     auto const stopPoint = GENERATE(StopPoint::BindingRead, StopPoint::StagedRestore);

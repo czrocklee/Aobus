@@ -250,7 +250,6 @@ namespace ao::audio::backend::test
     CHECK(openedRes.error().error.code != Error::Code::FormatRejected);
     CHECK(openedRes.error().error.message.contains("Failed to open ALSA device"));
     CHECK(openedRes.error().cause == BackendOpenFailure::Cause::OutputFailure);
-    // The same declaration stays locally withheld from prewarm as well.
     auto const optHint = backend.prewarmFormatHint(
       SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24, .speakerMask = 0x1});
 
@@ -280,9 +279,7 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaExclusiveBackend - a missing device is reported as such, never as a format problem")
   {
     auto target = ::ao::audio::test::NoopRenderTarget{};
-    // A failed native open must surface its own cause. Translating it into a
-    // format decision is exactly how an unavailable device once turned into a
-    // silent 16-bit fallback.
+    // A failed native open must surface its own cause, not a format decision.
     auto const device =
       Device{.id = DeviceId{"alsa-test-endpoint"}, .displayName = "Absent card", .backendId = kBackendAlsa};
     auto backend = makeBackendResolvingTo(device, "hw:127,0");

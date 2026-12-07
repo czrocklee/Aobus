@@ -53,11 +53,13 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryNavigation - combined labels append only nonempty details")
   {
-    auto const labels = libraryNavigationLabels({
+    auto const rows = LibraryChooserRows{{
       LibraryNavEntry{.id = ListId{2}, .label = "[L] Plain"},
       LibraryNavEntry{.id = ListId{3}, .label = "[L] Smart", .detail = "[$year >= 2020]"},
-    });
+    }};
 
-    CHECK(labels == std::vector<std::string>{"[L] Plain", "[L] Smart [$year >= 2020]"});
+    CHECK(rows.labels() == std::vector<std::string>{"[L] Plain", "[L] Smart [$year >= 2020]"});
+    REQUIRE(rows.entries().size() == 2);
+    CHECK(rows.entries()[1].id == ListId{3});
   }
 } // namespace ao::tui::test

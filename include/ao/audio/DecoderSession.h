@@ -14,13 +14,8 @@
 namespace ao::audio
 {
   /**
-   * @brief Interface for an audio decoding session.
-   * Represents an open audio stream that can be sought and decoded.
-   *
-   * All operations report recoverable failures through Result and never throw
-   * to the caller; the methods are noexcept so that an escaping exception
-   * (e.g. std::bad_alloc) fail-fast terminates instead of being silently
-   * reinterpreted as a decode error.
+   * All operations report recoverable failures through Result. The methods are noexcept so that an escaping
+   * exception (e.g. std::bad_alloc) terminates instead of being reinterpreted as a decode error.
    */
   class DecoderSession
   {
@@ -32,9 +27,6 @@ namespace ao::audio
     DecoderSession(DecoderSession&&) = delete;
     DecoderSession& operator=(DecoderSession&&) = delete;
 
-    /**
-     * @brief Seeks to a specific playback position.
-     */
     virtual Result<> seek(std::chrono::milliseconds offset) noexcept = 0;
 
     /// A seek requiring extended decode work must not run on the playback control thread.
@@ -61,20 +53,10 @@ namespace ao::audio
       return makeError(Error::Code::NotSupported, "Decoder does not support exact frame seeking");
     }
 
-    /**
-     * @brief Flushes internal decoder buffers.
-     */
     virtual void flush() noexcept = 0;
 
-    /**
-     * @brief Decodes and returns the next block of PCM data.
-     * @return A PcmBlock if successful, or an error.
-     */
     virtual Result<PcmBlock> readNextBlock() noexcept = 0;
 
-    /**
-     * @brief Returns information about the decoded stream.
-     */
     virtual DecodedStreamInfo streamInfo() const noexcept = 0;
 
   protected:

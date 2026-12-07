@@ -18,9 +18,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief A simple spacer component.
-     */
     class SpacerComponent final : public LayoutComponent
     {
     public:

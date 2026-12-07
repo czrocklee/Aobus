@@ -59,9 +59,6 @@ namespace ao::lmdb
 
   constexpr EnvMode kDefaultEnvironmentMode = 0644;
 
-  /**
-   * @brief How much an environment may hold, and how far it has already grown.
-   */
   struct EnvironmentCapacity final
   {
     /// Bytes the environment may occupy before a mutation runs out of room.
@@ -75,7 +72,6 @@ namespace ao::lmdb
      * needed" rather than "how much is stored".
      */
     std::uint64_t highWaterBytes = 0;
-    /// Bytes in one database page.
     std::uint32_t pageBytes = 0;
   };
 

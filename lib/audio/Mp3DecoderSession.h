@@ -21,7 +21,6 @@ namespace ao::audio
   public:
     ~Mp3DecoderSession() override;
 
-    // Not copyable or movable
     Mp3DecoderSession(Mp3DecoderSession const&) = delete;
     Mp3DecoderSession& operator=(Mp3DecoderSession const&) = delete;
     Mp3DecoderSession(Mp3DecoderSession&&) = delete;

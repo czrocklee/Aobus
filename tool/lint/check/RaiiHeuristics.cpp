@@ -82,7 +82,6 @@ namespace clang::tidy::aobus
         return false;
       }
 
-      // Strip raw pointers and references
       while (type->isPointerType() || type->isReferenceType())
       {
         type = type->getPointeeType();
@@ -116,9 +115,7 @@ namespace clang::tidy::aobus
         return false;
       }
 
-      // 1. Recursively check all template arguments.
-      // This elegantly and automatically protects wrappers like std::optional<T>, std::unique_ptr<T>,
-      // std::shared_ptr<T>.
+      // Recurse into template arguments so wrappers like std::optional<T> and std::unique_ptr<T> are covered.
       if (auto const* specDecl = llvm::dyn_cast<ClassTemplateSpecializationDecl>(recordDecl); specDecl != nullptr)
       {
         auto const& args = specDecl->getTemplateArgs();

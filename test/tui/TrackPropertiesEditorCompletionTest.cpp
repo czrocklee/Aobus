@@ -112,10 +112,8 @@ namespace ao::tui::test
       CHECK(rendered.contains("Kind of Blue"));
       CHECK(rendered.contains("Kind of Red"));
 
-      // Arrow down moves candidate selection
       editor.tryHandleEvent(ftxui::Event::ArrowDown);
 
-      // Enter accepts candidate
       editor.tryHandleEvent(ftxui::Event::Return);
       CHECK(editor.isDirty());
       CHECK(frame(editor).contains("Kind of Red"));
@@ -239,10 +237,10 @@ namespace ao::tui::test
 
     SECTION("a dismissed candidate cannot reach the row the caret moved to")
     {
-      editor.tryHandleEvent(ftxui::Event::ArrowDown); // select Cand01
-      editor.tryHandleEvent(ftxui::Event::Escape);    // closes the popup, not the editor
-      editor.tryHandleEvent(ftxui::Event::ArrowDown); // move to the next row
-      editor.tryHandleEvent(ftxui::Event::Return);    // no candidate is live any more
+      editor.tryHandleEvent(ftxui::Event::ArrowDown);
+      editor.tryHandleEvent(ftxui::Event::Escape); // closes the popup, not the editor
+      editor.tryHandleEvent(ftxui::Event::ArrowDown);
+      editor.tryHandleEvent(ftxui::Event::Return); // no candidate is live any more
 
       CHECK(editor.takeRequest() == TrackEditorRequest::None);
       CHECK_FALSE(editor.isDirty());

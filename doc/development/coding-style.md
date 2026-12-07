@@ -27,6 +27,29 @@ Keep ordinary function and method definitions in `.cpp` files (`aobus-readabilit
 - Empty compound bodies `{}` (including constructors whose work lives entirely in the member initializer list).
 - Ordinary bodies containing exactly one direct return, `co_return`, expression, or declaration statement, with no nested lambda, statement expression, control-flow statement, or compound block. Explicit `inline`, getter names, and out-of-class definitions add no exception.
 
+## Comments
+
+Readers and coding agents treat comments as authoritative and copy them as precedent, yet nothing enforces them. Write a comment only when code, types, contracts, tests, and lint cannot carry the fact. These rules also apply to Objective-C++, Python, and Starlark sources.
+
+Admit a comment only when it states one of these:
+
+- **External constraint:** non-obvious behavior forced by a dependency, platform, toolkit, compiler, sanitizer, protocol, or format the project cannot change. Link the upstream issue or specification when one exists.
+- **Declaration contract:** preconditions, ownership, lifetime ceilings, executor affinity, reentrancy, or failure semantics that a caller cannot read from the declaration. An `AO_*` contract inside a `.cpp` body does not inform callers of the header.
+- **Reasoning the code cannot show:** memory ordering, why a lock, check, or copy is unnecessary, why a teardown or registration order that a plausible refactor would break must hold, or a measured performance choice naming its benchmark.
+- **Tool or structural marker:** license headers, namespace-closing labels (`} // namespace ao::library`), `NOLINT`, `clang-format`, `# noqa`, and `# type: ignore` markers with the explanation the [suppression rules](linting.md#suppressions) require, anonymous parameter names (`Type /*value*/`), `TODO` and `FIXME` markers that link their issue, lint-fixture markers, and Python module docstrings that state the module's responsibility or feed `argparse` help.
+
+Never write comments that:
+
+- Restate what the code, name, or type already says, including arrange/act/assert narration in tests.
+- Narrate history or process (`added`, `now`, `no longer`, `previously`, phases, review replies), or keep commented-out code. Git history and pull requests own that record.
+- Justify a workaround in project-owned code (`temporary`, `for now`, `hack`). Fix the root cause, or report the gap in the pull request or an issue.
+- Carry a `TODO` or `FIXME` without an issue link.
+- Disclaim behavior the code lacks (`does not handle X`, `no validation here`). Why an omitted lock, check, or copy is safe is reasoning, admitted above. A test may keep one line naming a coverage limit that its name cannot convey.
+
+Before writing a rule as prose (`call before`, `do not reorder`, `never null`), encode it as a type, `static_assert`, `AO_*` contract, test, or [`aobus-*` checker](lint/checker-development.md), and comment only on what the encoding cannot cover. When a comment explains a surprise in project-owned code, prefer the rename, extraction, or restructuring that removes the surprise.
+
+Update or delete every comment a change invalidates in the same change. A comment that disagrees with the code is a defect: determine which side is wrong before editing either.
+
 ## Namespaces and external APIs
 
 Use nested namespace definitions (`namespace ao::library { ... }`), anonymous namespaces rather than `static` for internal linkage, and minimal qualification inside enclosing namespaces (write `library::Track` inside `ao`, not `ao::library::Track`).

@@ -423,7 +423,6 @@ namespace ao::rt::test
     CHECK(fixture.playbackTransport.state().nowPlaying.trackId == TrackId{77});
     CHECK(fixture.playbackTransport.state().nowPlaying.sourceListId == ListId{9});
 
-    // Draining any executor-deferred Player state callbacks leaves it intact.
     fixture.executor.drain();
 
     CHECK(fixture.playbackTransport.state().nowPlaying.trackId == TrackId{77});

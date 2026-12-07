@@ -42,8 +42,6 @@ namespace ao::uimodel
   }
 
   /**
-   * Drops every entry keyed by a list the library no longer has.
-   *
    * A virtual id references no user-created list, so it is kept without
    * appearing in @p knownListIds. Both presentation stores share this rule:
    * their restore paths install state that outlived the process, and neither
@@ -58,8 +56,6 @@ namespace ao::uimodel
   }
 
   /**
-   * Drops every entry keyed by a user-created list.
-   *
    * Both presentation schemas apply this to a document saved for another
    * library, whose list ids name unrelated lists here; a virtual id names the
    * same view in every library.

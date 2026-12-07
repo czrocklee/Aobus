@@ -37,7 +37,6 @@ namespace ao::gtk
                         ListId listId);
     ~TrackColumnViewHost();
 
-    // Not copyable or movable
     TrackColumnViewHost(TrackColumnViewHost const&) = delete;
     TrackColumnViewHost& operator=(TrackColumnViewHost const&) = delete;
     TrackColumnViewHost(TrackColumnViewHost&&) = delete;

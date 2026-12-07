@@ -20,7 +20,6 @@ def component_parts(parent: tuple[str, ...]) -> tuple[str, ...] | None:
 
 
 def common_prefix(left: Sequence[str], right: Sequence[str]) -> int:
-    """Return the length of the shared leading directory parts."""
     count = 0
     for first, second in zip(left, right, strict=False):
         if first != second:

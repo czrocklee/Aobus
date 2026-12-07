@@ -6,7 +6,6 @@
 #include <ao/AudioCodec.h>
 #include <ao/AudioScalars.h>
 #include <ao/CoreIds.h>
-#include <ao/PictureType.h>
 #include <ao/library/CoverArt.h>
 #include <ao/library/Credits.h>
 #include <ao/library/RecordingDate.h>
@@ -114,8 +113,6 @@ namespace ao::library
   };
 
   /**
-   * CustomMetadataProxy - Accessors for custom key-value metadata.
-   *
    * Only TrackView and detail::TrackColdReader construct non-empty proxies,
    * from gated slices (4-byte aligned, with a CustomMetadataBlockHeader whose
    * entry table fits the payload); the payload constructor is private to keep
@@ -179,8 +176,6 @@ namespace ao::library
   };
 
   /**
-   * TrackView - Unified view of a track with hot and optional cold data.
-   *
    * Record contract (see doc/reference/library/storage/database.md):
    * records are produced exclusively by TrackBuilder and validated at write
    * time; LMDB returns committed bytes unchanged, so the read path performs
@@ -203,8 +198,8 @@ namespace ao::library
   {
   public:
     /**
-     * MetadataProxy - Accessors for universal track metadata ($ prefix).
-     * Work structure, performance, cover-art, and custom metadata are exposed through domain accessors on TrackView.
+     * Universal track metadata ($ prefix). Work structure, performance, cover-art, and custom metadata are exposed
+     * through domain accessors on TrackView.
      */
     class MetadataProxy final
     {
@@ -214,7 +209,6 @@ namespace ao::library
       {
       }
 
-      // From hot
       std::string_view title() const noexcept;
       bool isTitleExplicitlyCleared() const noexcept;
       DictionaryId artistId() const noexcept { return _track.hotHeader().artistId; }
@@ -224,7 +218,6 @@ namespace ao::library
       DictionaryId composerId() const noexcept { return _track.hotHeader().composerId; }
       std::uint16_t year() const noexcept { return _track.hotHeader().year; }
 
-      // From cold
       std::uint16_t trackNumber() const noexcept { return _track.coldHeader().trackNumber; }
       std::uint16_t trackTotal() const noexcept { return _track.coldHeader().trackTotal; }
       std::uint16_t discNumber() const noexcept { return _track.coldHeader().discNumber; }
@@ -234,11 +227,7 @@ namespace ao::library
       TrackView const& _track;
     };
 
-    /**
-     * PropertyProxy - Accessors for track properties (@ prefix).
-     * Technical audio characteristics: codec, bitDepth, duration, bitrate,
-     * sampleRate, channels, uri.
-     */
+    /** Track properties (@ prefix). */
     class PropertyProxy final
     {
     public:
@@ -247,14 +236,12 @@ namespace ao::library
       {
       }
 
-      // Hot properties
       AudioCodec codec() const noexcept { return _track.hotHeader().codec; }
       BitDepth bitDepth() const noexcept { return _track.hotHeader().bitDepth; }
       SampleRate sampleRate() const noexcept { return _track.hotHeader().sampleRate; }
 
       std::optional<TrackSegment> segment() const noexcept;
 
-      // Technical properties (from cold)
       std::chrono::milliseconds duration() const noexcept { return _track.coldHeader().duration; }
       Bitrate bitrate() const noexcept { return _track.coldHeader().bitrate; }
       Channels channels() const noexcept { return _track.coldHeader().channels; }
@@ -264,9 +251,6 @@ namespace ao::library
       TrackView const& _track;
     };
 
-    /**
-     * TagProxy - Accessors for tag data (bloom filter, tag IDs).
-     */
     class TagProxy final : public std::ranges::view_interface<TagProxy>
     {
     public:
@@ -292,18 +276,12 @@ namespace ao::library
       std::span<DictionaryId const> _tagIds{};
     };
 
-    /**
-     * Construct a TrackView over raw record bytes.
-     *
-     * @param hotData Hot track record, or an empty span when not loaded
-     * @param coldData Cold track record, or an empty span when not loaded
-     */
+    /** hotData and coldData are empty spans when that side is not loaded. */
     TrackView(std::span<std::byte const> hotData, std::span<std::byte const> coldData) noexcept
       : _hotData{hotData}, _coldData{coldData}, _hotHeader{gateHot(hotData)}
     {
     }
 
-    // TrackView is copyable and movable
     TrackView(TrackView&&) = default;
     TrackView& operator=(TrackView&&) = default;
     TrackView(TrackView const&) = default;
@@ -316,7 +294,6 @@ namespace ao::library
     /** True when the cold record passed its structural gate. */
     bool isColdValid() const noexcept { return coldIndex().header != nullptr; }
 
-    // Accessors
     MetadataProxy metadata() const noexcept { return MetadataProxy{*this}; }
     PropertyProxy property() const noexcept { return PropertyProxy{*this}; }
 
@@ -334,7 +311,6 @@ namespace ao::library
 
   private:
     /**
-     * ColdIndex - One-shot structural gate result for the cold record.
      * header is non-null iff the gate passed; all slices are then in-bounds,
      * 4-byte aligned, and sized for their proxy preconditions.
      */
@@ -377,7 +353,6 @@ namespace ao::library
   class CustomMetadataProxy::Iterator final
   {
   public:
-    // Standard iterator traits
     using difference_type = std::ptrdiff_t;
     using value_type = std::pair<DictionaryId const, std::string_view>;
     using reference = value_type;
@@ -427,7 +402,7 @@ namespace ao::library
     {
     }
 
-    value_type operator*() const { return {.resourceId = _entry->id, .type = static_cast<PictureType>(_entry->type)}; }
+    value_type operator*() const { return {.resourceId = _entry->id, .type = _entry->type}; }
 
     Iterator& operator++();
 

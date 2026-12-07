@@ -480,7 +480,6 @@ namespace ao::winui::layout
           _view.IsPaneOpen(false);
         }
 
-        // Only an expanded pane has a boundary the user can move.
         _splitter.setVisible(state.navigation == Navigation::Expanded);
       }
 

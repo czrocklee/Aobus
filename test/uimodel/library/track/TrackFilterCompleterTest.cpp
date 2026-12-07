@@ -353,7 +353,6 @@ namespace ao::uimodel::test
     CHECK(optResult->replaceEnd == std::string_view{R"(déjà "NEL\x85junk")"}.size());
     CHECK(applyFirst(text, *optResult) == R"(déjà "NEL\x85Song" coda)");
 
-    // With the last digit still after the caret, the prefix keeps its literal spelling.
     auto const optTruncated = completer.complete(text, caret - 1);
     REQUIRE(optTruncated);
     CHECK(displayTexts(*optTruncated) == std::vector{literalTitle});

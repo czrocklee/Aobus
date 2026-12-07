@@ -22,14 +22,11 @@ namespace clang::tidy::modernize
 {
   void NodiscardUsageCheck::registerMatchers(MatchFinder* finder)
   {
-    // Match functions with [[nodiscard]]
     finder->addMatcher(functionDecl(hasAttr(attr::WarnUnusedResult)).bind("func_nodiscard"), this);
 
-    // Use shared RAII logic from aobus namespace
     auto isWhitelistedRaii = aobus::isWhitelistedRaiiName();
     auto isRAII = aobus::isRAII();
 
-    // Match RAII classes that match the whitelist
     finder->addMatcher(cxxRecordDecl(isDefinition(), isRAII, isWhitelistedRaii).bind("raii_class"), this);
 
     auto isWhitelistedNodiscard = cxxRecordDecl(hasName("::ao::Result"));
@@ -47,7 +44,6 @@ namespace clang::tidy::modernize
   {
     auto const& sm = *result.SourceManager;
 
-    // 1. Forbid [[nodiscard]] on functions
     if (auto const* func = result.Nodes.getNodeAs<FunctionDecl>("func_nodiscard"); func != nullptr)
     {
       SourceLocation const loc = func->getLocation();
@@ -60,7 +56,6 @@ namespace clang::tidy::modernize
       diag(loc, "remove [[nodiscard]] from '%0'; Aobus forbids nodiscard on functions") << func;
     }
 
-    // 2. Require [[nodiscard]] on RAII classes
     if (auto const* raii = result.Nodes.getNodeAs<CXXRecordDecl>("raii_class"); raii != nullptr)
     {
       if (!raii->hasAttr<WarnUnusedResultAttr>())
@@ -76,7 +71,6 @@ namespace clang::tidy::modernize
       }
     }
 
-    // 3. Forbid [[nodiscard]] on non-RAII classes
     if (auto const* nonRaii = result.Nodes.getNodeAs<CXXRecordDecl>("non_raii_nodiscard"); nonRaii != nullptr)
     {
       SourceLocation const loc = nonRaii->getLocation();

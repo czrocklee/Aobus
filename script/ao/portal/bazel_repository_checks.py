@@ -92,7 +92,6 @@ def _prepare_runtime(environ: MutableMapping[str, str] | None = None) -> Path | 
 
 
 def _declared_outputs_dir(environ: Mapping[str, str] | None = None) -> Path:
-    """Select the directory that receives the guardrails receipt."""
     environment = os.environ if environ is None else environ
     declared = environment.get("TEST_UNDECLARED_OUTPUTS_DIR")
     if declared:
@@ -109,7 +108,6 @@ def _is_tooling_test(target: str) -> bool:
 
 
 def _run_tool(label: str, argv: Sequence[str], root: Path) -> int:
-    """Run one external tool from the checkout root and normalize its status."""
     print(f"Running {label}: {' '.join(argv)}")
     try:
         completed = subprocess.run(argv, cwd=root)
@@ -143,7 +141,6 @@ def run_docs(*, root: Path | None = None) -> int:
 
 
 def run_guardrails(*, root: Path | None = None, output_dir: Path | None = None, platform: str | None = None) -> int:
-    """Run the complete lexical source audit inventory without source edits."""
     from ao.portal import guardrails
 
     base = project_root() if root is None else Path(root)
@@ -160,7 +157,6 @@ def run_guardrails(*, root: Path | None = None, output_dir: Path | None = None, 
 
 
 def run_ruff(targets: Sequence[str] | None = None, *, tool: Path, root: Path | None = None) -> int:
-    """Run Ruff check over the repository tooling scope."""
     from ao.portal import python_check
 
     base = project_root() if root is None else Path(root)
@@ -210,7 +206,6 @@ def run_format(
 
 
 def _physical_root(root: Path | None, label: str) -> Path | None:
-    """Return the physical checkout or report a runfiles/physical mismatch."""
     from ao.core.paths import PROJECT_ROOT
 
     expected = project_root() if root is None else Path(root)
@@ -221,7 +216,6 @@ def _physical_root(root: Path | None, label: str) -> Path | None:
 
 
 def run_test_audit(*, root: Path | None = None) -> int:
-    """Run the Catch2 naming and tag audit over the physical checkout."""
     from ao.portal import source_lint
 
     if _physical_root(root, "test-audit") is None:
@@ -230,7 +224,6 @@ def run_test_audit(*, root: Path | None = None) -> int:
 
 
 def run_name_audit(*, root: Path | None = None) -> int:
-    """Run the class and file naming audit over the physical checkout."""
     from ao.portal import source_lint
 
     if _physical_root(root, "name-audit") is None:
@@ -239,7 +232,6 @@ def run_name_audit(*, root: Path | None = None) -> int:
 
 
 def _workflow_files(root: Path) -> list[str]:
-    """List the canonical direct GitHub workflow YAML files under the checkout."""
     from ao.portal import git_files
 
     directory = root / ".github" / "workflows"
@@ -253,7 +245,6 @@ def _workflow_files(root: Path) -> list[str]:
 
 
 def run_workflow_lint(*, tool: str, root: Path | None = None) -> int:
-    """Lint the repository GitHub workflows with the pinned actionlint."""
     from ao.portal import source_lint
 
     expected = _physical_root(root, "workflow-lint")
@@ -363,12 +354,9 @@ def _live_reexec(arguments: Sequence[str]) -> tuple[int | None, list[str]]:
     if root is None:
         print(f"the live checkout anchor could not be resolved: {anchor}", file=sys.stderr)
         return 1, remaining
-    # The re-execution is unconditional: the child gets the plain command
-    # arguments without the flag, so the loop closes without any loaded-
-    # package patching. A path-equality guard would be wrong on POSIX, where
-    # the runfiles entry file is a physical symlink while the already loaded
-    # ``ao`` packages still point into the runfiles tree; the child's absent
-    # flag is the only guard.
+    # Unconditional: a path-equality guard would be wrong on POSIX, where the runfiles entry file is a
+    # symlink to the physical file while the loaded ``ao`` packages still point into runfiles. The child's
+    # absent flag is the only loop guard.
     environment = dict(os.environ)
     environment[PROJECT_ROOT_ENV] = str(root)
     for index, value in enumerate(remaining[:-1]):
@@ -383,7 +371,6 @@ def _live_reexec(arguments: Sequence[str]) -> tuple[int | None, list[str]]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Dispatch one repository check from the target's declared arguments."""
     raw = sys.argv[1:] if argv is None else list(argv)
     live_status, remaining = _live_reexec(raw)
     if live_status is not None:

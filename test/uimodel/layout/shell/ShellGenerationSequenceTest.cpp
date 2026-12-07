@@ -56,7 +56,6 @@ namespace ao::uimodel::test
     REQUIRE(sequence.publish(firstPtr->id(), succeeds).has_value());
 
     auto const secondPtr = sequence.stage();
-    // The outgoing generation stays live while the candidate is constructed.
     CHECK(firstPtr->isActive());
     CHECK_FALSE(secondPtr->isActive());
 

@@ -706,11 +706,8 @@ namespace ao::rt
     }
 
     /**
-     * @brief Interprets a track record's `mtime` field.
-     *
-     * A present field is an explicit null, returned disengaged, or a map with
-     * both halves of a Unix/POSIX instant at their exact scalar widths and
-     * the fraction inside one second; anything else rejects. The field's
+     * A present field is an explicit null, returned disengaged, or a map with both halves of a Unix/POSIX instant
+     * at their exact scalar widths and the fraction inside one second; anything else rejects. The field's
      * absence is the caller's overlay decision.
      */
     Result<std::optional<FileTimestamp>> parseTrackMtime(ryml::ConstNodeRef const& mtimeNode)
@@ -803,10 +800,8 @@ namespace ao::rt
     }
 
     /**
-     * @brief Seeds manifest facts from an existing file.
-     *
-     * Only facts the track record leaves out are read, so a fact its overlay
-     * replaces is never read and cannot fail the import.
+     * Only facts the track record leaves out are read, so a fact its overlay replaces is never read and cannot
+     * fail the import.
      */
     Result<> seedOmittedFileFacts(std::filesystem::path const& fullPath,
                                   bool const seedFileSize,
@@ -851,12 +846,9 @@ namespace ao::rt
     }
 
     /**
-     * @brief Decodes one portable `recording-date` scalar.
-     *
-     * The portable grammar adds exactly one form the strict core parser
-     * rejects: an explicit empty scalar is the clear form and yields the
-     * absence sentinel, so a document can clear a stored date. Present text
-     * stays strictly canonical, with no trimming.
+     * The portable grammar adds exactly one form the strict core parser rejects: an explicit empty scalar is the
+     * clear form and yields the absence sentinel, so a document can clear a stored date. Present text stays
+     * strictly canonical, with no trimming.
      */
     Result<library::RecordingDate> decodePortableRecordingDate(std::string_view text)
     {
@@ -2160,13 +2152,10 @@ namespace ao::rt
   }
 
   /**
-   * @brief Validates `library.resources`, the normalized descriptor table.
-   *
-   * Presence follows the mode that carries cover references: a `full` document
-   * always has the table, including when it is empty, and every other mode is
-   * forbidden one. A mode that carries no cover reference has nothing to name, so
-   * a table in it is a document asserting content no track uses — rejected rather
-   * than ignored, which is how this format treats every other unexpected field.
+   * Presence follows the mode that carries cover references: a `full` document always has the table, including
+   * when it is empty, and every other mode is forbidden one. A mode that carries no cover reference has nothing
+   * to name, so a table in it is a document asserting content no track uses — rejected rather than ignored,
+   * which is how this format treats every other unexpected field.
    */
   Result<> LibraryYamlImporter::Impl::validateResources(ryml::ConstNodeRef const& library,
                                                         ValidatedImport& validated) const
@@ -2246,19 +2235,14 @@ namespace ao::rt
   }
 
   /**
-   * @brief Checks that cover references belong to this mode and close exactly.
+   * Only a `full` document carries a cover reference, so one in any other mode is a document asserting content
+   * that mode does not carry — rejected rather than ignored, on the same grounds as the resource table itself.
    *
-   * Only a `full` document carries a cover reference, so one in any other mode is
-   * a document asserting content that mode does not carry — rejected rather than
-   * ignored, on the same grounds as the resource table itself.
-   *
-   * Within `full`, the closure is exact in both directions: every reference
-   * resolves to exactly one row, and every row is named by at least one track.
-   * Rejecting the unreferenced row is the half that needs justifying, because
-   * ignoring it looks harmless: importing it would put a descriptor in the
-   * database that nothing references and that no scan will ever produce, which is
-   * the append-only store's one genuinely useless entry — garbage arriving from
-   * outside rather than accumulating from real content the library saw.
+   * Within `full`, the closure is exact in both directions: every reference resolves to exactly one row, and
+   * every row is named by at least one track. Rejecting the unreferenced row is the half that needs
+   * justifying, because ignoring it looks harmless: importing it would put a descriptor in the database that
+   * nothing references and that no scan will ever produce, which is the append-only store's one genuinely
+   * useless entry — garbage arriving from outside rather than accumulating from real content the library saw.
    */
   Result<> LibraryYamlImporter::Impl::validateCoverReferences(ValidatedImport const& validated) const
   {
@@ -2626,15 +2610,12 @@ namespace ao::rt
   }
 
   /**
-   * @brief Applies the cover references a document declares.
+   * A present `covers` collection replaces the baseline's covers, and an absent one preserves them: that
+   * overlay rule is what makes a `metadata` or `delta` restore keep whatever its file baseline read, because
+   * neither mode carries a cover.
    *
-   * A present `covers` collection replaces the baseline's covers, and an absent
-   * one preserves them: that overlay rule is what makes a `metadata` or `delta`
-   * restore keep whatever its file baseline read, now that neither mode carries a
-   * cover.
-   *
-   * `ResourceId` is derived from the digest rather than read from the document,
-   * because a handle is local to the library that minted it.
+   * `ResourceId` is derived from the digest rather than read from the document, because a handle is local to
+   * the library that minted it.
    */
   Result<> LibraryYamlImporter::Impl::importCovers(ryml::ConstNodeRef const& trackNode,
                                                    ValidatedResourceMap const& resources,

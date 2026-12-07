@@ -1046,7 +1046,6 @@ namespace ao::rt::test
       auto t = Timings{};
       auto& lib = bench.musicLibrary;
 
-      // 1. Projection construction + setPresentation
       auto sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
       auto sourceLease = TrackSourceLease{sourcePtr};
 
@@ -1063,21 +1062,17 @@ namespace ao::rt::test
       t.createProjectionDuration = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0);
       t.setTitleSortDuration = std::chrono::duration_cast<std::chrono::milliseconds>(t2 - t1);
 
-      // 2. SmartListEvaluator evaluateMembers (simulates expression filter via SmartListSource)
       auto evaluator = SmartListEvaluator{lib};
       auto filtered = SmartListSource{sourceLease, evaluator};
 
       auto const t3 = std::chrono::steady_clock::now();
 
-      // Set expression via stage/apply pattern (mirrors ViewService::setFilter path)
-      // No filter expression → match everything
       filtered.reload();
       auto const t4 = std::chrono::steady_clock::now();
 
       t.evaluateMembersDuration = std::chrono::duration_cast<std::chrono::milliseconds>(t4 - t3);
 
-      // 2b. Filter evaluation with a comparison-heavy predicate. A dedicated
-      // evaluator keeps this measurement independent of the match-all list above.
+      // A dedicated evaluator keeps this measurement independent of the match-all list above.
       auto filterEvaluator = SmartListEvaluator{lib};
       auto filteredExpr = SmartListSource{sourceLease, filterEvaluator};
       filteredExpr.setExpression(kHeavyFilter);
@@ -1088,7 +1083,6 @@ namespace ao::rt::test
 
       t.filterEvalDuration = std::chrono::duration_cast<std::chrono::milliseconds>(filterEnd - filterStart);
 
-      // 2c. Large IN-list filter.
       auto inEvaluator = SmartListEvaluator{lib};
       auto filteredIn = SmartListSource{sourceLease, inEvaluator};
       filteredIn.setExpression(makeLargeInFilter());
@@ -1099,7 +1093,6 @@ namespace ao::rt::test
 
       t.largeInEvalDuration = std::chrono::duration_cast<std::chrono::milliseconds>(inEnd - inStart);
 
-      // 3. indexOf — 10k iterations at a fixed position
       auto const midId = proj.trackIdAt(static_cast<std::size_t>(trackCount / 2));
       auto const optWarm = proj.indexOf(midId); // warm
 
@@ -1115,7 +1108,6 @@ namespace ao::rt::test
 
       t.indexOfLookupDuration = std::chrono::duration_cast<std::chrono::microseconds>(t6 - t5);
 
-      // Check the measured work's post-state without changing its timed region.
       REQUIRE(bench.ids.size() == static_cast<std::size_t>(trackCount));
       REQUIRE(proj.size() == bench.ids.size());
       CHECK(proj.trackIdAt(0) == bench.ids.front());

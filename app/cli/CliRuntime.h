@@ -50,9 +50,8 @@ namespace ao::cli
   {
   public:
     /**
-     * @param optCacheDirectory Where derived caches live, or nothing to resolve
-     * the platform location. A supplied one is how a test keeps the machine's
-     * real cover cache out of its results, and out of its reach.
+     * @param optCacheDirectory Overrides the platform cache location; tests supply one to keep the real
+     * cover cache out of their results.
      */
     explicit CliRuntime(std::ostream& out,
                         std::ostream& err,

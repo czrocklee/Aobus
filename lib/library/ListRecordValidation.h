@@ -10,6 +10,5 @@
 
 namespace ao::library
 {
-  /** Full canonical validation for one serialized List record. */
   Result<> validateSerializedList(std::span<std::byte const> bytes);
 } // namespace ao::library

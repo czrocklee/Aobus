@@ -23,9 +23,6 @@ namespace ao::rt
 
 namespace ao::gtk
 {
-  /**
-   * @brief A composite widget for controlling playback volume.
-   */
   class VolumeControlWidget final
   {
   public:

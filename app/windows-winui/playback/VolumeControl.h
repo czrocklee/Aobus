@@ -39,7 +39,6 @@ namespace ao::winui
     VolumeControl& operator=(VolumeControl&&) = delete;
 
   private:
-    /// Establish a blank state before the first model snapshot.
     void resetPresentation();
 
     void applyState(uimodel::VolumeViewState const& state);

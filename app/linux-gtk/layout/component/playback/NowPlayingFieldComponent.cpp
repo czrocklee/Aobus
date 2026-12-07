@@ -22,9 +22,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief Generic now-playing field label component.
-     */
     class NowPlayingFieldComponent final : public LayoutComponent
     {
     public:

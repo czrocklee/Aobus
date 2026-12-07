@@ -28,7 +28,6 @@ namespace ao::winui::test
     CHECK_FALSE(isElementKindDerivedFrom(ElementKind::Button, ElementKind::ItemsControl));
     CHECK_FALSE(isElementKindDerivedFrom(ElementKind::Grid, ElementKind::Border));
     CHECK_FALSE(isElementKindDerivedFrom(ElementKind::TextBlock, ElementKind::Control));
-    // A base never satisfies a more specific target.
     CHECK_FALSE(isElementKindDerivedFrom(ElementKind::Control, ElementKind::Button));
   }
 

@@ -133,7 +133,6 @@ namespace ao::gtk
     static constexpr float kInnerGlyphRadius =
       static_cast<float>(uimodel::kAobusSoulGeometry.innerGlyphRadius) / kRefHeight;
 
-    // Sigil (Kinetic Triangle)
     auto* const sigilBuilder = ::gsk_path_builder_new();
     ::gsk_path_builder_move_to(sigilBuilder, kInnerGlyphRadius, 0.0F);
     ::gsk_path_builder_line_to(sigilBuilder, -kInnerGlyphRadius * kCos60, -kInnerGlyphRadius * kSin60);
@@ -141,7 +140,6 @@ namespace ao::gtk
     ::gsk_path_builder_close(sigilBuilder);
     _implPtr->pathSigilPtr.reset(::gsk_path_builder_free_to_path(sigilBuilder));
 
-    // Seal (Balanced Bars)
     auto* const sealBuilder = ::gsk_path_builder_new();
     float const barX = static_cast<float>(uimodel::kAobusSoulGeometry.innerGlyphBarOffset) / kRefHeight;
     float const barY = static_cast<float>(uimodel::kAobusSoulGeometry.innerGlyphBarHalfHeight) / kRefHeight;
@@ -393,7 +391,6 @@ namespace ao::gtk
     float const oCenterX = _implPtr->shouldShowFullLogo ? (centerX + (kLogoXOffset * drawingScale)) : centerX;
     float const aCenterX = centerX - (kLogoXOffset * drawingScale);
 
-    // 1. Draw 'a' if requested
     if (_implPtr->shouldShowFullLogo)
     {
       snapshotPtr->save();
@@ -415,7 +412,6 @@ namespace ao::gtk
       snapshotPtr->restore();
     }
 
-    // 2. Draw 'o' (Soul)
     auto const visual = _implPtr->animation.visualFrame();
     auto const rotationAngle = static_cast<float>(visual.motion.rotationDegrees);
     auto const currentStrokeBase =
@@ -443,7 +439,6 @@ namespace ao::gtk
     auto const shiftedCyan = rgbaFromSoulRgb(visual.gradientColors.core, _implPtr->cyan.get_alpha());
     auto const shiftedAura = rgbaFromSoulRgb(visual.gradientColors.body, aura.get_alpha());
 
-    // Player UI: Cyan as the core (38.2%), Indicator (Quality) as the dominant body (61.8%)
     static constexpr float kCoreOffset = static_cast<float>(uimodel::kAobusSoulCoreGradientStop);
     stops[0].offset = 0.0F;
     stops[0].color = *(shiftedCyan.gobj());
@@ -463,7 +458,6 @@ namespace ao::gtk
       snapshotPtr->gobj(), &gradientBounds, &startPoint, &endPoint, stops.data(), stops.size());
     ::gtk_snapshot_pop(snapshotPtr->gobj());
 
-    // 3. Draw Inner Glyph if present
     if (_implPtr->currentGlyph != InnerGlyph::None)
     {
       auto* const glyphPath =
@@ -471,7 +465,7 @@ namespace ao::gtk
 
       // Glyphs are drawn without the Soul's rotation to remain readable, but they follow the breathing scale/opacity
       snapshotPtr->save();
-      snapshotPtr->rotate(-rotationAngle); // Counter-rotate to stay upright
+      snapshotPtr->rotate(-rotationAngle);
       snapshotPtr->scale(_implPtr->innerGlyphScale, _implPtr->innerGlyphScale);
 
       if (_implPtr->currentGlyph == InnerGlyph::Sigil)
@@ -483,7 +477,6 @@ namespace ao::gtk
       }
       else
       {
-        // Seal (Bars) looks better with a solid indicator color or slightly different gradient
         ::gtk_snapshot_push_stroke(snapshotPtr->gobj(), glyphPath, _implPtr->cachedStrokeGlyphPtr.get());
         ::gtk_snapshot_append_color(snapshotPtr->gobj(), shiftedAura.gobj(), &gradientBounds);
         ::gtk_snapshot_pop(snapshotPtr->gobj());

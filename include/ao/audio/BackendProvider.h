@@ -18,10 +18,6 @@ namespace ao::audio
 {
   struct Device;
 
-  /**
-   * @brief Interface for audio backend providers (e.g., PipeWire, ALSA).
-   * Provides reactive access to audio devices and system routing graphs.
-   */
   class BackendProvider
   {
   public:

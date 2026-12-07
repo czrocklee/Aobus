@@ -61,7 +61,6 @@ namespace ao::rt
     /// Identity of the database this snapshot reads, fixed when that database was created.
     utility::UuidBytes libraryId() const;
 
-    // Tracks
     /// Reads a row with the same path resolution as TrackRowPathMode::Resolve.
     std::optional<TrackRow> trackRow(TrackId id) const;
     /// A missing or unreadable track returns nullopt. The mode controls only optUriPath:
@@ -89,10 +88,8 @@ namespace ao::rt
     /// absent; a present value stays engaged even when its text is empty.
     std::optional<std::string> trackCustomMetadataValue(TrackId id, std::string_view key) const;
 
-    // Dictionary
     std::string resolve(DictionaryId id) const;
 
-    // List tree
     std::vector<ListNode> lists() const;
     std::optional<ListNode> listNode(ListId id) const;
     std::vector<TrackId> listOrderTrackIds(ListId id) const;

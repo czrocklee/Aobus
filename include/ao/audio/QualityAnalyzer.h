@@ -15,9 +15,6 @@
 
 namespace ao::audio
 {
-  /**
-   * @brief Classification of a quality-relevant observation at a single node.
-   */
   enum class QualityFindingKind : std::uint8_t
   {
     Unknown,
@@ -83,9 +80,6 @@ namespace ao::audio
     bool operator==(NodeQualityAssessment const&) const = default;
   };
 
-  /**
-   * @brief The result of an audio path quality analysis.
-   */
   struct QualityResult final
   {
     Quality sourceQuality = Quality::Unknown;
@@ -107,14 +101,9 @@ namespace ao::audio
   Quality worseQuality(Quality lhs, Quality rhs) noexcept;
 
   /**
-   * @brief Analyzes a flow graph to determine the overall audio quality.
-   *
    * Pure evaluation of the selected Source-to-Sink path. Findings describe
    * alterations; channel confidence describes identity and mapping evidence.
    * See doc/system/playback/quality.md for the derivation rules.
-   *
-   * @param graph The complete system audio graph to analyze.
-   * @return A QualityResult containing per-node assessments and the global verdict.
    */
   QualityResult analyzeAudioQuality(flow::Graph const& graph);
 } // namespace ao::audio

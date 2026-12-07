@@ -41,8 +41,6 @@ namespace ao::media::file::test
 
   TEST_CASE("Media File - isSupported accepts mixed-case extensions")
   {
-    // isSupported normalizes the path extension to ASCII lowercase before the
-    // supported-extension lookup, so uppercase and mixed-case spellings match.
     constexpr auto kMixedCaseExtensions = std::to_array<std::string_view>({
       ".FLAC",
       ".FlAc",

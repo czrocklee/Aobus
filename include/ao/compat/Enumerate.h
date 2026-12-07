@@ -167,9 +167,6 @@ namespace ao::compat::detail
   template<typename R>
   PortableEnumerateView(R&&) -> PortableEnumerateView<std::views::all_t<R>>;
 
-  /**
-   * @brief Range adaptor object providing both enumerate(r) and r | enumerate.
-   */
   struct EnumerateAdaptor final
   {
     template<std::ranges::viewable_range R>

@@ -208,7 +208,6 @@ namespace ao::uimodel
           return 0;
         }
 
-        // Reapportion the remaining width by weight among the recipients that still have room.
         removeFullColumns();
       }
 

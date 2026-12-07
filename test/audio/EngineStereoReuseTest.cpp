@@ -145,7 +145,6 @@ namespace ao::audio::test
     auto* const target = backend->target();
     REQUIRE(target != nullptr);
 
-    // A single render crosses the boundary with both complete literal streams.
     auto expected = firstPcm;
     expected.insert(expected.end(), nextPcm.begin(), nextPcm.end());
     auto output = std::vector<std::byte>(expected.size());

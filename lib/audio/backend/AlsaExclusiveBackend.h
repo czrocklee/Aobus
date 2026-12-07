@@ -28,9 +28,6 @@ namespace ao::audio::backend::detail
 
 namespace ao::audio::backend
 {
-  /**
-   * @brief Audio backend using ALSA in exclusive (hardware) mode.
-   */
   class AlsaExclusiveBackend final : public Backend
   {
   public:

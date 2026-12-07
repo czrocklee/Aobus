@@ -16,7 +16,6 @@
 #include <ao/async/Subscription.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/utility/ScopedRegistration.h>
-// The loaded theme override is held here, so its type is part of the frame.
 #include <ao/winui/Theme.h>
 #include <ao/winui/layout/ShellState.h>
 
@@ -61,7 +60,6 @@ namespace winrt::Aobus::implementation
   // NOLINTNEXTLINE(portability-template-virtual-member-function)
   struct MainWindow : MainWindowT<MainWindow>
   {
-    /// What the frame will answer to. Every value here is one some caller asks about.
     enum class SessionPhase : std::uint8_t
     {
       Constructed,
@@ -84,7 +82,6 @@ namespace winrt::Aobus::implementation
     ao::Result<> prepareLibraryRestart();
     void retire() noexcept;
 
-    /// Dispatch a frame command through the mounted shell's action registry.
     bool tryInvokeShellAction(std::string_view actionId) const;
 
     void handleRootSizeChanged(Windows::Foundation::IInspectable const&,
@@ -121,7 +118,6 @@ namespace winrt::Aobus::implementation
                     ao::rt::LibraryJobs& jobs,
                     RestartLibraryCallback requestRestart);
     void shutdown() noexcept;
-    /// Stand up the document-built shell and hand it the frame's own commands.
     void createShellBuilder();
     void unbindPlayback() noexcept;
     void bindPlayback();
@@ -179,10 +175,9 @@ namespace winrt::Aobus::implementation
     std::unique_ptr<ao::winui::ThemeCoordinator> _themePtr;
     /// Borrows the theme and session services; retired before either is released.
     std::unique_ptr<ao::winui::GroupCoverPresenters> _groupCoverPresentersPtr;
-    /// Routes the runtime's reveal requests to this window's track list.
     ao::async::Subscription _revealTrackSub;
     /// @}
-    /// The one shell there is; null only before `initialize` and after `shutdown`.
+    /// Null only before `initialize` and after `shutdown`.
     std::unique_ptr<ao::winui::layout::ShellBuilder> _shellBuilderPtr;
     /// The selector a document's soul or output button raises, which no generation owns.
     std::unique_ptr<ao::winui::OutputDeviceControl> _shellOutputDevicePtr;

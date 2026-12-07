@@ -348,7 +348,7 @@ namespace ao::audio::test
         auto bytes = std::vector<std::uint8_t>{earlyMetadata.begin(), earlyMetadata.begin() + 4};
         bytes.insert(
           bytes.end(), earlyMetadata.begin() + static_cast<std::ptrdiff_t>(streamInfo.size()), earlyMetadata.end());
-        bytes[4] &= 0x7FU; // The early VC is no longer the last block.
+        bytes[4] &= 0x7FU; // The early VC is not the last block.
         auto const padding = std::to_array<std::uint8_t>({0x01, 0, 0, 4, 'f', 'L', 'a', 'C'});
         bytes.insert(bytes.end(), padding.begin(), padding.end());
         bytes.insert(bytes.end(), streamInfo.begin() + 4, streamInfo.end());

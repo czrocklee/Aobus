@@ -53,7 +53,6 @@ namespace ao::gtk
       return {};
     }
 
-    // Move to front (Most Recently Used)
     _entries.splice(_entries.begin(), _entries, it->second);
     return it->second->pixbufPtr;
   }
@@ -67,17 +66,14 @@ namespace ao::gtk
 
     if (auto const it = _entryByKey.find(key); it != _entryByKey.end())
     {
-      // Update existing entry and move to front
       it->second->pixbufPtr = pixbufPtr;
       _entries.splice(_entries.begin(), _entries, it->second);
       return;
     }
 
-    // Add new entry to front
     _entries.push_front({.key = key, .pixbufPtr = pixbufPtr});
     _entryByKey[key] = _entries.begin();
 
-    // Evict least recently used if over capacity
     if (_entries.size() > _maxSize)
     {
       auto const last = CacheEntry{_entries.back()};

@@ -42,7 +42,6 @@ namespace ao::gtk::test
 {
   namespace
   {
-    // One-consumer modifier ownership for the Ctrl-deselect native regression.
     class [[nodiscard]] ScopedControlKey final
     {
     public:

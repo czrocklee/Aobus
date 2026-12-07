@@ -26,9 +26,6 @@
 namespace ao::rt::test
 {
   /**
-   * @brief Composes PlaybackService over the real transport and succession owners for
-   *        consumer and view-model tests.
-   *
    * InlineExecutor suits state-only view-model tests. Tests that play real
    * audio through the succession owner must use QueuedExecutor and drain
    * explicitly to avoid synchronous re-entry into audio::Player.

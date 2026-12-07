@@ -43,9 +43,6 @@ namespace ao::media::file::mpeg
     SingleChannel = 0b11
   };
 
-  /**
-   * @brief Layout of the MPEG audio frame header (4 bytes).
-   */
   struct FrameLayout
   {
     static constexpr std::size_t kHeaderByteCount = 4;
@@ -116,9 +113,6 @@ namespace ao::media::file::mpeg
   static_assert(alignof(FrameLayout) == 1);
   static_assert(utility::layout::kIsBinaryLayoutType<FrameLayout>);
 
-  /**
-   * @brief Layout of the Xing/Info VBR header.
-   */
   struct XingLayout
   {
     static constexpr std::uint32_t kFlagFrames = 0x0001;

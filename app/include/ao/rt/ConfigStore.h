@@ -90,7 +90,6 @@ namespace ao::rt
      */
     explicit ConfigStore(NoLocation /*noLocation*/);
 
-    /// Whether this store has a backing file path.
     bool hasLocation() const noexcept { return _hasLocation; }
 
     /// Whether a protected load or save has found @p group written by a newer version.

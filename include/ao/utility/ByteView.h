@@ -141,8 +141,7 @@ namespace ao::utility
     }
 
     /**
-     * Adapt a const span for legacy C APIs that take non-const pointers but don't mutate.
-     * Uses const_cast internally. Use with caution.
+     * Casts away const for legacy C APIs that take non-const pointers but do not mutate.
      */
     template<typename T>
     inline T* asLegacyPtr(std::span<std::byte const> span) noexcept
@@ -150,9 +149,6 @@ namespace ao::utility
       return const_cast<T*>(view<T>(span));
     }
 
-    /**
-     * Adapt a const pointer for legacy C APIs that take non-const pointers.
-     */
     template<typename T, typename U>
     inline T* asLegacyPtr(U const* ptr) noexcept
     {
@@ -160,9 +156,6 @@ namespace ao::utility
       return const_cast<T*>(reinterpret_cast<T const*>(ptr));
     }
 
-    /**
-     * Shortcut for static_cast<std::uint32_t>(span.size()) commonly used in C APIs.
-     */
     inline std::uint32_t size32(std::span<std::byte const> span) noexcept
     {
       return static_cast<std::uint32_t>(span.size());
@@ -223,8 +216,7 @@ namespace ao::utility
   } // namespace uint64Parts
 
   /**
-   * Explicitly unchecked downcast. Use when the derived type is guaranteed
-   * by the application logic and performance is preferred over RTTI overhead.
+   * The caller guarantees that @p ptr points to a T; this is not checked.
    */
   template<typename T, typename U>
   inline T* unsafeDowncast(U* ptr) noexcept

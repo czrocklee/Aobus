@@ -27,7 +27,7 @@ namespace ao::media::file::mpeg::test
     {
       auto data = std::array<std::uint8_t, 4>{};
       data[0] = 0xFF;
-      data[1] = 0xE0; // Sync
+      data[1] = 0xE0;
       data[1] |= (static_cast<std::uint8_t>(version) << 3);
       data[1] |= (static_cast<std::uint8_t>(layer) << 1);
       data[1] |= protectedByCrc ? 0 : 1;
@@ -142,7 +142,6 @@ namespace ao::media::file::mpeg::test
 
   TEST_CASE("MPEG Frame - parses Xing information")
   {
-    // Construct a buffer with a frame header followed by Xing header
     auto buffer = std::vector<std::uint8_t>(200, 0);
     auto const header = createHeader(VersionId::Ver1, LayerDescription::LayerIII, 9, 0); // Stereo
     std::ranges::copy(header, buffer.begin());
@@ -152,11 +151,9 @@ namespace ao::media::file::mpeg::test
     std::memcpy(xing->magic.data(), "Xing", 4);
     xing->flags = (XingLayout::kFlagFrames | XingLayout::kFlagBytes);
 
-    // Frames field (4 bytes)
     auto* frames = reinterpret_cast<boost::endian::big_uint32_buf_t*>(buffer.data() + 36 + 8);
     *frames = 1234;
 
-    // Bytes field (4 bytes)
     auto* bytes = reinterpret_cast<boost::endian::big_uint32_buf_t*>(buffer.data() + 36 + 12);
     *bytes = 56789;
 

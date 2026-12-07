@@ -277,36 +277,28 @@ namespace ao::audio::test
     auto* const target = backendRaw->target();
     REQUIRE(target != nullptr);
 
-    // First playing, second armed: exactly two live streaming sources.
     CHECK(countersPtr->live() == 2);
 
     auto out = std::array<std::byte, 4>{};
 
-    // First -> second splice.
     REQUIRE(target->renderPcm(out).bytesWritten == out.size());
     CHECK(std::vector<std::byte>{out.begin(), out.end()} == firstData);
     REQUIRE(target->renderPcm(out).bytesWritten == out.size());
     CHECK(std::vector<std::byte>{out.begin(), out.end()} == secondData);
     REQUIRE(advancedLatch.tryWaitForCount(1));
-    // The first (retired) source has been destroyed off the render thread; only
-    // the now-current second source remains live (no accumulation).
     CHECK(countersPtr->live() == 1);
 
-    // Arm the next successor only after the advance is observed, mirroring how
-    // the sequence prepares N+2 in response to N+1 becoming current. This also
-    // proves the event thread refreshed the current-track format so the gate
-    // sees the now-playing track.
+    // Arm the next successor only after the advance is observed, as the sequence does for N+2.
+    // This also proves the event thread refreshed the current-track format the gate reads.
     REQUIRE(engine.setNext(makePlaybackItem(PlaybackInput{.filePath = "third.flac"})));
     CHECK(countersPtr->live() == 2);
 
-    // Second -> third splice.
     REQUIRE(target->renderPcm(out).bytesWritten == out.size());
     CHECK(std::vector<std::byte>{out.begin(), out.end()} == thirdData);
     REQUIRE(advancedLatch.tryWaitForCount(2));
     CHECK(countersPtr->live() == 1);
     CHECK(endedLatch.count() == 0);
 
-    // The backend was opened and started exactly once across the whole chain.
     auto const events = backendRaw->events();
     CHECK(countBackendEvents(events, "open") == 1);
     CHECK(countBackendEvents(events, "start") == 1);

@@ -154,10 +154,8 @@ namespace ao::audio::backend::detail::test
     constexpr std::uint32_t kNativeAttemptThreads = 4U;
     constexpr std::uint32_t kReopenCount = 10000U;
 
-    // A closed tryEnter returns only after that attempt finishes, so the public API cannot park
-    // the historical fetch_add/undo window inside the call. This case exercises the real reopen
-    // race and does not deterministically fail that older window. tryEnter's CAS increments only
-    // while the fence is open, and that is what closes the window.
+    // This case exercises the real reopen race; it does not deterministically fail a fetch_add/undo admission.
+    // tryEnter's CAS increments only while the fence is open, which closes that window.
     auto fence = CallbackFence{};
     std::uint32_t payload = 0U;
     auto admittedCount = std::atomic<std::uint64_t>{0};

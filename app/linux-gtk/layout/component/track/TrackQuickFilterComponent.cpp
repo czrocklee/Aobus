@@ -24,9 +24,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief track.quickFilter component wrapper
-     */
     class TrackQuickFilterComponent final : public LayoutComponent
     {
     public:

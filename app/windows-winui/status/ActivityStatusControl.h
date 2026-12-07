@@ -57,7 +57,6 @@ namespace ao::winui
     ActivityStatusControl& operator=(ActivityStatusControl&&) = delete;
 
   private:
-    /// Establish a blank state before the first model snapshot.
     void resetPresentation();
     void stop() noexcept;
 

@@ -207,19 +207,16 @@ namespace ao::rt::test
     auto t1 = libraryFixture.addTrack(makeSmartListSpec("Old", 2010));
     auto t2 = libraryFixture.addTrack(makeSmartListSpec("New1", 2021));
 
-    // Single Insert
     source.insert(t2, source.size());
     CHECK(sourceTrackIds(list) == std::vector{t2});
 
     source.insert(t1, source.size());
     CHECK(sourceTrackIds(list) == std::vector{t2});
 
-    // Single Update
     libraryFixture.updateTrack(t1, [](library::test::TrackSpec& spec) { spec.year = 2022; });
     source.update(t1);
     CHECK(sourceTrackIds(list) == std::vector{t2, t1});
 
-    // Single Remove
     source.remove(t2);
     CHECK(sourceTrackIds(list) == std::vector{t1});
   }

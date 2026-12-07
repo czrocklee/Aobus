@@ -48,7 +48,6 @@ namespace ao::gtk
     ListNavigationPanel(i18n::MessageCatalog textCatalog, Callbacks callbacks);
     ~ListNavigationPanel();
 
-    // Not copyable or movable
     ListNavigationPanel(ListNavigationPanel const&) = delete;
     ListNavigationPanel& operator=(ListNavigationPanel const&) = delete;
     ListNavigationPanel(ListNavigationPanel&&) = delete;

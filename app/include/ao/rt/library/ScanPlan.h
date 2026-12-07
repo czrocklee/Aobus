@@ -39,7 +39,7 @@ namespace ao::rt
     Error,
     // A report-only entry, such as an unmatched sheet or a historical filename alias.
     Notice,
-    // The same directory entry is now enumerated under a different spelling.
+    // The same directory entry is enumerated under a different spelling.
     SpellingChanged,
   };
 
@@ -215,12 +215,9 @@ namespace ao::rt
   };
 
   /**
-   * ScanFailure - A single failure surfaced while applying a scan plan.
-   *
-   * Only failures are reported; the happy path (inserted/updated/unchanged/
-   * missing) is not, and changed TrackIds are returned in bulk via the
-   * categorized ScanApplyResult vectors. Every field is a view valid only for the
-   * duration of the callback invocation; copy out anything that must outlive it.
+   * Only failures are reported; changed TrackIds are returned in bulk via the categorized ScanApplyResult
+   * vectors. Every field is a view valid only for the duration of the callback invocation; copy out anything
+   * that must outlive it.
    */
   struct ScanFailure final
   {

@@ -25,7 +25,6 @@ namespace ao::async
     LoopExecutor(LoopExecutor&&) = delete;
     LoopExecutor& operator=(LoopExecutor&&) = delete;
 
-    // Wait for and execute one logical executor turn.
     void runOneTurn();
 
     // Execute one ready turn without waiting. Returns false when none is ready.

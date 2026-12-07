@@ -78,25 +78,21 @@ namespace ao::audio::backend::detail
 
       for (std::size_t i = 0; i + 2 < pcm.size(); i += kS243LeBytes)
       {
-        // Unpack 24-bit little-endian signed integer
         std::uint32_t const b0 = static_cast<std::uint8_t>(pcm[i]);
         std::uint32_t const b1 = static_cast<std::uint8_t>(pcm[i + 1]);
         std::uint32_t const b2 = static_cast<std::uint8_t>(pcm[i + 2]);
         std::uint32_t uSample = b0 | (b1 << 8) | (b2 << 16);
 
-        // Sign extend from 24 to 32 bits
         if ((uSample & kSignBit24) != 0)
         {
           uSample |= kSignExtendMask;
         }
 
         auto sample = static_cast<std::int32_t>(uSample);
-        // Round the scaled sample before clamping it to the signed 24-bit range.
         std::int64_t const scaled =
           static_cast<std::int64_t>(std::round(static_cast<double>(sample) * static_cast<double>(gain)));
         std::int32_t const finalSample = static_cast<std::int32_t>(std::clamp<std::int64_t>(scaled, kS24Min, kS24Max));
 
-        // Repack 3 bytes
         pcm[i] = static_cast<std::byte>(finalSample & kByteMask);
         pcm[i + 1] = static_cast<std::byte>((finalSample >> 8) & kByteMask);
         pcm[i + 2] = static_cast<std::byte>((finalSample >> 16) & kByteMask);

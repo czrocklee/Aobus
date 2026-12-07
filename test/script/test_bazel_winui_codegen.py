@@ -220,7 +220,6 @@ class GenerationActionTest(unittest.TestCase):
         self.assertIs(kwargs["capture_output"], True)
         self.assertNotIn("shell", kwargs)
         private = Path(kwargs["cwd"])
-        # The declared toolchain environment replaces the ambient one.
         self.assertEqual(kwargs["env"]["PATH"], self.sdk_data["environment"]["PATH"])
         temp = Path(kwargs["env"]["TEMP"])
         self.assertTrue(temp.is_relative_to(private))
@@ -448,12 +447,10 @@ class GenerationActionTest(unittest.TestCase):
         )
         self.assertLess(globals_index, default_index)
         self.assertEqual(nodes[globals_index].find("m:ApplicationType", _NS).text, "Windows Store")
-        # The installed SDK selection maps into the native project.
         self.assertEqual(document.find("m:PropertyGroup/m:PlatformToolset", _NS).text, "fixture-toolset")
         self.assertEqual(
             document.find("m:PropertyGroup/m:WindowsTargetPlatformVersion", _NS).text, "fixture-sdk-version"
         )
-        # No product compile/link/build target may run from this project.
         guard = document.find("m:Target[@Name='AobusNoProductBuild']", _NS)
         self.assertTrue({"ClCompile", "Link", "Build"} <= set(guard.attrib["BeforeTargets"].split(";")))
         self.assertIsNotNone(guard.find("m:Error", _NS))
@@ -553,7 +550,6 @@ class ResourcesActionTest(unittest.TestCase):
         self.assertEqual(
             copy.attrib, {"SourceFiles": "@(Content)", "DestinationFiles": "@(Content->'$(OutDir)%(TargetPath)')"}
         )
-        # The project stages its original Content verbatim for MakePRI.
         for item in document.findall("m:ItemGroup/m:Content", _NS):
             if "Include" not in item.attrib:
                 continue

@@ -11,7 +11,6 @@
 
 namespace ao::audio::backend::detail
 {
-  // Native control operations default to the corresponding SDK calls.
   struct CoreAudioUnitRunOperations final
   {
     std::function<decltype(::AudioOutputUnitStart)> start{::AudioOutputUnitStart};

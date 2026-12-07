@@ -22,9 +22,6 @@ namespace ao::gtk::layout
   {
     using uimodel::actionSlotBit;
 
-    /**
-     * @brief playback.qualityIndicator
-     */
     class QualityIndicatorComponent final : public LayoutComponent
     {
     public:

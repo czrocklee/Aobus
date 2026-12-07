@@ -503,7 +503,6 @@ namespace ao::tui::test
     auto fixture = SettingsFixture{};
     fixture.editor.open();
     fixture.page(SettingsPage::Keyboard);
-    // The fixture explicitly unbinds Settings, the first row.
     REQUIRE(fixture.editor.tryHandleEvent(ftxui::Event::Insert));
     REQUIRE(fixture.editor.tryHandleEvent(ftxui::Event::Character("F12")));
     REQUIRE(fixture.editor.tryHandleEvent(ftxui::Event::Return));

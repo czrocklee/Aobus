@@ -10,11 +10,8 @@
 
 namespace clang::tidy::readability
 {
-  /// Checks for lambdas with an empty parameter list and enforces omitting the
-  /// empty parentheses.
-  ///
-  /// Omit the empty parameter list '()' in lambdas that take no
-  /// arguments (e.g., '[] { ... }' instead of '[]() { ... }').
+  /// Requires omitting the empty parameter list in lambdas that take no arguments
+  /// ('[] { ... }' instead of '[]() { ... }').
   class LambdaParamsCheck : public ClangTidyCheck
   {
   public:

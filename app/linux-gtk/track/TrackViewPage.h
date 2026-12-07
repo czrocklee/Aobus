@@ -148,12 +148,10 @@ namespace ao::gtk
                               std::string newValue,
                               uimodel::TrackAuthoringSession& session);
 
-    // Child widgets
     Gtk::Label _statusLabel;
     std::optional<std::string> _optOrderCapabilityStatus;
     Gtk::ScrolledWindow _scrolledWindow;
 
-    // Models
     ListId _listId;
     rt::ViewId _viewId;
     rt::TrackPresentationSpec _renderedPresentation;
@@ -170,7 +168,6 @@ namespace ao::gtk
     uimodel::CoverArtPlaceholderStyle _groupCoverPlaceholderStyle{
       uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::GroupHeading)};
 
-    // Controllers (owned)
     std::unique_ptr<TrackColumnViewHost> _viewHostPtr;
     std::unique_ptr<TrackOrderDragController> _orderDragControllerPtr;
 
@@ -182,7 +179,6 @@ namespace ao::gtk
     sigc::scoped_connection _beforeResetConnection;
     bool _keepSortAtTop = false;
 
-    // Signals
     CreateSmartListRequestedSignal _createSmartListRequested;
     async::LifetimeScope _tasks;
   };

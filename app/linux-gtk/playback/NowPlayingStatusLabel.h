@@ -27,7 +27,6 @@ namespace ao::gtk
     NowPlayingStatusLabel(rt::PlaybackService& playback, i18n::MessageCatalog const& textCatalog);
     ~NowPlayingStatusLabel();
 
-    // Not copyable or movable
     NowPlayingStatusLabel(NowPlayingStatusLabel const&) = delete;
     NowPlayingStatusLabel& operator=(NowPlayingStatusLabel const&) = delete;
     NowPlayingStatusLabel(NowPlayingStatusLabel&&) = delete;

@@ -31,7 +31,6 @@ from ao.portal.git_files import git_command
 
 class BazelCompilePolicyTest(unittest.TestCase):
     def test_warning_policy_reads_only_the_shared_list_literal(self):
-        # The checker shares the list the Unix toolchains load instead of restating it.
         policy = '"""Policy."""\n\nOTHER = ["-Wfoo"]\nUNIX_WARNINGS = [\n    "-Wall",\n    "-Wformat=2",\n]\n'
         self.assertEqual(parse_unix_warnings(policy), {"-Wall", "-Wformat=2"})
         self.assertTrue(unix_warnings())
@@ -272,7 +271,6 @@ class BazelAqueryContractTest(unittest.TestCase):
                     self.assertEqual(compile_contract_errors([restored], platform, "fastbuild"), [])
 
     def test_windows_runtime_library_follows_the_effective_mode(self):
-        # dbg links the debug CRT; fastbuild, opt and execution tools use /MD.
         for mode, expected in (("dbg", "/MDd"), ("fastbuild", "/MD"), ("opt", "/MD")):
             with self.subTest(mode=mode):
                 action = self.action("windows", mode)
@@ -286,7 +284,6 @@ class BazelAqueryContractTest(unittest.TestCase):
                         self.assertEqual(compile_contract_errors([overridden], "windows", mode), errors)
                         restored = self.action("windows", mode, [override, expected])
                         self.assertEqual(compile_contract_errors([restored], "windows", mode), [])
-                # Either switch spelling satisfies the effective selection.
                 dashed = replace(
                     action, argv=tuple(("-" + expected[1:]) if flag == expected else flag for flag in action.argv)
                 )
@@ -718,7 +715,6 @@ class BazelExecutionConfigurationTest(unittest.TestCase):
         }
         (action,) = extract_compile_actions(document, require_compile_context=True)
         self.assertEqual(action.argv, tuple(expanded))
-        # Without the aspect's evidence the reference stays unexpanded.
         with self.assertRaisesRegex(ValueError, "unexpanded"):
             extract_compile_actions(document)
 
@@ -750,7 +746,6 @@ class BazelExecutionConfigurationTest(unittest.TestCase):
                 self.assertEqual(compile_contract_errors([target, tool], platform, "dbg"), [])
                 wrong_tool = replace(target, is_tool=True)
                 self.assertTrue(compile_contract_errors([wrong_tool], platform, "dbg"))
-                # An optimized ordinary target cannot borrow the tool's exemption.
                 self.assertTrue(compile_contract_errors([replace(tool, is_tool=False)], platform, "dbg"))
 
     def test_execution_policy_composes_separately_and_never_uses_target_debug_hardening(self):
@@ -1053,7 +1048,6 @@ class BazelProfileCompileContractTest(unittest.TestCase):
                 )
                 self.assertEqual(len(errors), 1)
                 self.assertIn("effective -fno-assume-unique-vtables", errors[0])
-        # A positive switch followed by the negative one restores the policy.
         self.assertEqual(
             compile_contract_errors(
                 [self.unix_action(extra=["-flto=thin", "-fassume-unique-vtables", "-fno-assume-unique-vtables"])],
@@ -1063,9 +1057,6 @@ class BazelProfileCompileContractTest(unittest.TestCase):
             ),
             [],
         )
-        # The requirement is scoped to Linux Release target compilations: other
-        # profiles, platforms and execution configurations neither require nor
-        # reject the switch.
         sampling = ["-g", "-fno-omit-frame-pointer", "-fno-lto"]
         for extra in (sampling, [*sampling, "-fno-assume-unique-vtables"]):
             with self.subTest(sampling_extra=extra):
@@ -1145,12 +1136,9 @@ class BazelProfileCompileContractTest(unittest.TestCase):
             ),
             [],
         )
-        # Without the admitted toolset exception the same authored source
-        # requires /GL like every other Release compilation.
         unadmitted = compile_contract_errors([mainwindow], "windows", "opt", profile="release")
         self.assertEqual(len(unadmitted), 1)
         self.assertIn("effective /GL", unadmitted[0])
-        # The exception must keep its effective /GL-; broader exemptions fail.
         reenabled = self.with_source(self.windows_action(extra=["/GL-", "/GL"]), self.MAINWINDOW)
         errors = compile_contract_errors(
             [reenabled], "windows", "opt", profile="release", windows_per_file_sources={self.MAINWINDOW}

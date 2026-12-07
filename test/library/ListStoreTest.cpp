@@ -54,7 +54,6 @@ namespace ao::library::test
     auto const [id, view] = requireCreate(physicalWriter(store, wtxn2), prepared);
     REQUIRE(wtxn2.commit());
 
-    // Read the list
     auto rtxn = library.readTransaction();
     auto reader = store.reader(rtxn);
     auto it = reader.begin();
@@ -85,7 +84,6 @@ namespace ao::library::test
     auto const [id, view] = requireCreate(physicalWriter(store, wtxn2), prepared);
     REQUIRE(wtxn2.commit());
 
-    // Read by ID
     auto rtxn = library.readTransaction();
     auto const optFound = store.reader(rtxn).get(id);
     REQUIRE(optFound);
@@ -134,12 +132,10 @@ namespace ao::library::test
     auto const [survivorId, survivorView] = requireCreate(physicalWriter(store, wtxn2), survivor);
     REQUIRE(wtxn2.commit());
 
-    // Delete it
     auto wtxn3 = writeTransaction(library);
     REQUIRE(physicalWriter(store, wtxn3).tryRemove(id));
     REQUIRE(wtxn3.commit());
 
-    // Verify it's gone
     auto rtxn = library.readTransaction();
     auto reader = store.reader(rtxn);
     CHECK_FALSE(reader.get(id));

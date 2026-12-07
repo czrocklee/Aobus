@@ -51,7 +51,6 @@ namespace ao::winui
     AudioPipelineToolTip& operator=(AudioPipelineToolTip&&) = delete;
 
   private:
-    /// Establish a blank state before the first model snapshot.
     void resetPresentation();
 
     void apply(uimodel::AudioPipelineViewState const& state);

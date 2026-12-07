@@ -99,7 +99,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles logical and")
   {
-    // Use && for logical and to ensure it's parsed correctly
     auto expr = parseOk("$artist = Bach && $genre = Classical");
     auto plan = compileOk(expr);
 
@@ -116,7 +115,6 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles logical or")
   {
-    // Use || for logical or to ensure it's parsed correctly
     auto expr = parseOk("$artist = Bach || $artist = Mozart");
     auto plan = compileOk(expr);
 

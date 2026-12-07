@@ -525,11 +525,8 @@ namespace ao::rt
     }
 
     /**
-     * @brief Writes exactly the halves @p patchResult says changed.
-     *
-     * Reports whether anything was written: a track whose patch changed nothing
-     * is not written at all, and a patch touching one half does not rewrite the
-     * other. @p action names the operation in a storage error.
+     * Reports whether anything was written: a track whose patch changed nothing is not written at all, and a patch
+     * touching one half does not rewrite the other. @p action names the operation in a storage error.
      */
     Result<bool> writeChangedTrackHalves(library::TrackWriter& writer,
                                          TrackId const trackId,

@@ -68,7 +68,6 @@ namespace ao::winui
     TrackDetailControl& operator=(TrackDetailControl&&) = delete;
 
   private:
-    /// Establish a blank state before the first projection snapshot.
     void resetPresentation();
     void stop() noexcept;
 

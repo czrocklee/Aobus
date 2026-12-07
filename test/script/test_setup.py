@@ -18,7 +18,6 @@ class SetupCommandTest(unittest.TestCase):
         return parse_arguments(make_parser(), arguments)
 
     def test_bazel_component_only_initializes_the_pinned_executable(self):
-        # The explicit setup route never prepares a workspace or runs Bazel.
         args = self.parse(["setup", "bazel"])
         with (
             mock.patch.object(bazel_workspace, "bazel_executable", return_value=Path("bazel")) as executable,
@@ -98,8 +97,6 @@ class SetupCommandTest(unittest.TestCase):
         self.assertIn("Pinned LLVM SDK 31.2.3 ready at C:/state/llvm.", stdout.getvalue())
 
     def test_llvm_sdk_reports_expected_manifest_and_operational_failures_through_die(self):
-        # One representative per admitted error family: the provisioner's
-        # operational failures, the pinned manifest contract, and transport/I-O.
         errors = (
             bazel_native.BazelWorkspaceError("verified LLVM SDK extraction is incomplete"),
             windows_llvm_sdk.WindowsLlvmSdkError("LLVM SDK completion marker does not match"),

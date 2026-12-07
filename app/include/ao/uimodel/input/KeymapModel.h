@@ -29,7 +29,6 @@ namespace ao::uimodel
    */
   using KeymapOverrides = std::map<std::string, std::vector<std::string>, std::less<>>;
 
-  /// A chord bound to more than one action within the effective keymap.
   struct KeymapConflict final
   {
     KeyChord chord;
@@ -37,11 +36,8 @@ namespace ao::uimodel
   };
 
   /**
-   * @brief Platform-neutral keyboard map: action ids to key chords.
-   *
-   * The model holds a default keymap plus the effective keymap after user
-   * overrides are merged in. All logic here is toolkit-free and unit-testable;
-   * frontends translate the resulting chords to native accelerators separately.
+   * Holds a default keymap plus the effective keymap after user overrides are merged in. Frontends translate
+   * the resulting chords to native accelerators separately.
    */
   class KeymapModel final
   {
@@ -86,6 +82,5 @@ namespace ao::uimodel
     KeymapBindings _effective;
   };
 
-  /// Canonical application default keymap (neutral tokens).
   KeymapBindings defaultKeymap();
 } // namespace ao::uimodel

@@ -26,9 +26,6 @@ namespace ao::rt
     Invalidated,
   };
 
-  /**
-   * TrackSource - Abstract base class for TrackId membership lists.
-   */
   class TrackSource
   {
   public:

@@ -63,10 +63,8 @@ namespace clang::tidy::readability
 
     if (record->isClass())
     {
-      // Class members must be _camelCase
       if (name.starts_with("_"))
       {
-        // Check the part after underscore is camelBack
         if (StringRef const rest = name.substr(1); !rest.empty() && !isCamelBack(rest))
         {
           diag(field->getLocation(), "class data member '%0' should be _camelCase after the underscore") << name;

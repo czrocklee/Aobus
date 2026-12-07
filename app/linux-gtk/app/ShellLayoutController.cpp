@@ -1236,8 +1236,7 @@ namespace ao::gtk
 
   bool ShellLayoutController::canProvideSafeAnchor(uimodel::ActionSchema const& actionSchema) const
   {
-    // The parent window is a safe fallback anchor ONLY for specific shell actions.
-    // E.g., shell.showSystemMenu can be safely opened relative to the main window.
+    // Only shell.showSystemMenu may fall back to anchoring on the parent window.
     return actionSchema.id == "shell.showSystemMenu";
   }
 } // namespace ao::gtk

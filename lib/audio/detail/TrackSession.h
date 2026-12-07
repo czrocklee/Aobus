@@ -24,9 +24,6 @@ namespace ao::audio
 
 namespace ao::audio::detail
 {
-  /**
-   * @brief Manages inspection, exact decoder output preparation, and activation for one track.
-   */
   class TrackSession final
   {
   public:

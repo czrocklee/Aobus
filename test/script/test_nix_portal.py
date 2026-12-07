@@ -404,9 +404,6 @@ class NativeNixPortalTest(unittest.TestCase):
         self.assertEqual(fingerprints["0"], fingerprints["other"])
 
     def test_toolchain_contract_mismatch_fails_shell_evaluation(self):
-        # A fixture checkout proves the exact tool version assertions stay
-        # load-bearing: the same inputs evaluate, then fail once the pinned
-        # Python contract no longer matches the pinned package set.
         fixture = self.root / "toolchain-contract"
         fixture.mkdir()
         for name in SHELL_INPUTS:

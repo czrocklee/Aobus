@@ -117,8 +117,6 @@ namespace ao::rt
       AO_EXPECTS_AT(location, executor.isCurrent(), "PlaybackService invoked off the executor thread");
     }
 
-    // Playback snapshot and events -------------------------------------------
-
     PlaybackSnapshot const& snapshot() const noexcept
     {
       ensureOnExecutor();
@@ -170,8 +168,6 @@ namespace ao::rt
       ensureOnExecutor();
       return revealTrackSignal.connect(std::move(handler));
     }
-
-    // PlaybackCommands --------------------------------------------------------
 
     Result<> startFromView(ViewId const viewId, TrackId const startTrackId) override
     {
@@ -645,8 +641,6 @@ namespace ao::rt
     }
 
     bool hasQueuedCommandBacklog() const noexcept { return commandDrainScheduled || !queuedCommands.empty(); }
-
-    // Adapter wiring ----------------------------------------------------------
 
     void connectSources(LibraryChanges const& changes)
     {

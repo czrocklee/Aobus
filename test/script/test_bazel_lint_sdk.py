@@ -331,7 +331,6 @@ class PosixSdkProjectionTest(unittest.TestCase):
     def test_the_cli_payload_carries_flat_admitted_facts_only(self):
         projection = self.discover()
         facts = sdk._projection_facts(projection)
-        # No materialized links/files plan protocol rides along with the facts.
         self.assertNotIn("links", facts)
         self.assertNotIn("files", facts)
         self.assertEqual(facts["host"], "linux")
@@ -371,7 +370,6 @@ class PosixSdkProjectionTest(unittest.TestCase):
             self.discover()
         self.assertEqual(caught.exception.path, slot)
         self.assertIn(str(slot), str(caught.exception))
-        # A relative selector stays a hard configuration failure, not absence.
         self.environment["AOBUS_LINT_LLVM_CONFIG"] = "relative/llvm-config"
         with self.assertRaisesRegex(sdk.LintSdkError, "must select an absolute"):
             self.discover()
@@ -392,8 +390,7 @@ class PosixSdkProjectionTest(unittest.TestCase):
 
 class CompileFlagsAliasTest(unittest.TestCase):
     def test_sdk_msvc_standard_does_not_override_the_compiling_toolchain(self):
-        # The real Windows SDK emitted -std:c++17, which escaped the old
-        # -std= / /std: filter and silently overrode the toolchain's standard.
+        # The real Windows SDK emits -std:c++17, which must not override the compiling toolchain's standard.
         flags = sdk._compile_flags("-std:c++17 -EHsc -GR /MD -DNOMINMAX", "NO", "OFF", "windows")
         self.assertFalse([flag for flag in flags if flag.startswith(("-std", "/std"))])
         self.assertNotIn("-EHsc", flags)

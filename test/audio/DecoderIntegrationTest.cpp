@@ -36,9 +36,6 @@ namespace ao::audio::test
 {
   namespace
   {
-    /**
-     * @brief Extracts a specific number of samples from a decoder runtime for verification.
-     */
     template<typename T>
     std::vector<T> extractSamples(DecoderSession& decoder, std::size_t count)
     {
@@ -66,10 +63,6 @@ namespace ao::audio::test
       return samples;
     }
 
-    /**
-     * @brief Root mean square of a 16-bit block, used as a stable measure of the
-     * decoded signal level at one position.
-     */
     double rootMeanSquare(PcmBlock const& block)
     {
       REQUIRE(block.bytes.size() % sizeof(std::int16_t) == 0);
@@ -86,10 +79,6 @@ namespace ao::audio::test
       return std::sqrt(total / static_cast<double>(samples));
     }
 
-    /**
-     * @brief Verifies that high bit-depth samples are correctly shifted (bit-perfect)
-     * relative to their source bit-depth.
-     */
     template<typename TSource, typename TTarget>
     void checkBitPerfectShift(std::span<TSource const> source, std::span<TTarget const> target, std::uint8_t shift)
     {
@@ -109,9 +98,6 @@ namespace ao::audio::test
       }
     }
 
-    /**
-     * @brief Helper for ALAC 24-bit unpacking from 3-byte packed PCM.
-     */
     std::vector<std::int32_t> unpackS24(std::span<std::byte const> bytes)
     {
       REQUIRE(bytes.size() % 3U == 0);
@@ -152,7 +138,6 @@ namespace ao::audio::test
     {
       auto const testFile = requireAudioFixture("basic_metadata.flac");
 
-      // 1. Acquire reference 16-bit samples
       auto samples16 = std::vector<std::int16_t>{};
       {
         auto decoderRes = FlacDecoderSession::open(testFile, SampleEncoding::Signed16Le);
@@ -162,7 +147,6 @@ namespace ao::audio::test
         samples16 = extractSamples<std::int16_t>(decoder, 200);
       }
 
-      // 2. Acquire target 32-bit padded samples
       auto samples32 = std::vector<std::int32_t>{};
       {
         auto decoderRes = FlacDecoderSession::open(testFile, SampleEncoding::Signed32Le);
@@ -171,7 +155,6 @@ namespace ao::audio::test
         samples32 = extractSamples<std::int32_t>(decoder, 200);
       }
 
-      // 3. Verify shift (16 -> 32 should be 16-bit shift)
       checkBitPerfectShift<std::int16_t, std::int32_t>(samples16, samples32, 16);
     }
 
@@ -179,7 +162,6 @@ namespace ao::audio::test
     {
       auto const testFile = requireAudioFixture("hires.m4a");
 
-      // 1. Acquire reference 24-bit (packed) samples
       auto samples24 = std::vector<std::int32_t>{};
       {
         auto decoderRes = AlacDecoderSession::open(testFile, SampleEncoding::Signed24PackedLe);
@@ -192,7 +174,6 @@ namespace ao::audio::test
         samples24 = unpackS24(blockRes->bytes);
       }
 
-      // 2. Acquire target 32-bit padded samples
       auto samples32 = std::vector<std::int32_t>{};
       {
         auto decoderRes = AlacDecoderSession::open(testFile, SampleEncoding::Signed32Le);
@@ -201,7 +182,6 @@ namespace ao::audio::test
         samples32 = extractSamples<std::int32_t>(decoder, samples24.size());
       }
 
-      // 3. Verify shift (24 -> 32 should be 8-bit shift)
       checkBitPerfectShift<std::int32_t, std::int32_t>(samples24, samples32, 8);
     }
   }

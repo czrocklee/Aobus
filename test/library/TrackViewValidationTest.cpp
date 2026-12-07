@@ -118,8 +118,7 @@ namespace ao::library::test
     std::vector<std::byte> makeCoverPayload()
     {
       auto payload = std::vector<std::byte>(sizeof(CoverArtEntry), std::byte{0});
-      writePod(
-        payload, 0, CoverArtEntry{.id = ResourceId{42}, .type = static_cast<std::uint8_t>(PictureType::FrontCover)});
+      writePod(payload, 0, CoverArtEntry{.id = ResourceId{42}, .type = PictureType::FrontCover});
       return payload;
     }
 
@@ -156,7 +155,6 @@ namespace ao::library::test
       return payload;
     }
 
-    /** The deep verifier must reject the record. */
     void checkVerifierRejects(std::vector<std::byte> const& data)
     {
       auto const reader = detail::TrackColdReader{data};
@@ -553,7 +551,7 @@ namespace ao::library::test
       REQUIRE(entry != nullptr);
       auto const invalidPictureType =
         static_cast<PictureType>(static_cast<std::uint8_t>(PictureType::PublisherLogo) + 1U);
-      entry->type = static_cast<std::uint8_t>(invalidPictureType);
+      entry->type = invalidPictureType;
       entry->reserved[0] = 1;
 
       auto const view = checkColdGateTolerates(data);
@@ -677,7 +675,7 @@ namespace ao::library::test
       auto* entry = utility::layout::viewMutable<CoverArtEntry>(
         std::span{data}.subspan(header->blockOffsets[trackColdBlockSlotIndex(TrackColdBlockSlot::CoverArt)]));
       REQUIRE(entry != nullptr);
-      entry->type = static_cast<std::uint8_t>(PictureType::PublisherLogo) + 1;
+      entry->type = static_cast<PictureType>(static_cast<std::uint8_t>(PictureType::PublisherLogo) + 1U);
       checkVerifierRejects(data);
     }
 

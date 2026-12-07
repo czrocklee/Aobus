@@ -819,14 +819,11 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(tree.rootref()["trackIds"][1]) == std::to_string(secondId.raw()));
     CHECK(yaml::scalarView(tree.rootref()["trackIds"][2]) == std::to_string(thirdId.raw()));
 
-    // changes stays metadata-only and lists only the tracks whose genre
-    // actually changed.
     REQUIRE(tree.rootref()["changes"].is_seq());
     REQUIRE(tree.rootref()["changes"].num_children() == 2);
     CHECK(yaml::scalarView(tree.rootref()["changes"][0]["trackId"]) == std::to_string(firstId.raw()));
     CHECK(yaml::scalarView(tree.rootref()["changes"][1]["trackId"]) == std::to_string(secondId.raw()));
 
-    // tagChanges lists only the track that gained the tag.
     REQUIRE(tree.rootref()["tagChanges"].is_seq());
     REQUIRE(tree.rootref()["tagChanges"].num_children() == 1);
     CHECK(yaml::scalarView(tree.rootref()["tagChanges"][0]["trackId"]) == std::to_string(thirdId.raw()));

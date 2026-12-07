@@ -45,7 +45,6 @@ namespace ao::winui::layout
 
     constexpr auto kPlaceholderStyleProp = std::string_view{"placeholderStyle"};
 
-    /// The placeholder style @p node authors, or the one this slot defaults to.
     uimodel::CoverArtPlaceholderStyle placeholderStyleOf(uimodel::LayoutNode const& node)
     {
       auto const fallback = uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::Inspector);
@@ -105,7 +104,6 @@ namespace ao::winui::layout
           _projectionPtr->subscribe([this](rt::TrackDetailSnapshot const& snapshot) { applySnapshot(snapshot); });
       }
 
-      /// Answer the width the frame gave with a height that matches it.
       void keepSquare()
       {
         // The assignment raises SizeChanged again, so it has to stop being

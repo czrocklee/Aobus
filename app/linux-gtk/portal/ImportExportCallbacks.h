@@ -14,9 +14,6 @@ namespace ao::rt
 
 namespace ao::gtk::portal
 {
-  /**
-   * ImportExportCallbacks defines the notifications from the import/export layer to its host.
-   */
   struct ImportExportCallbacks final
   {
     using RequestRestoreConfirmation = std::function<void(rt::ImportReport const&, std::function<void(bool)>)>;

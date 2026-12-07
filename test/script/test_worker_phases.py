@@ -55,7 +55,6 @@ class PhaseLogFixture(unittest.TestCase):
         return rows
 
     def strict_consumer(self, directory: Path) -> subprocess.CompletedProcess:
-        """Run the real strict record consumer in a fresh process."""
         env = dict(os.environ)
         env.pop(phases.LOG_DIR_ENV, None)
         env["PYTHONPATH"] = str(ROOT / "script")

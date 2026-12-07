@@ -80,11 +80,10 @@ namespace ao::rt::test
 
       co_await runtime->resumeOnWorkerAsync(stopToken);
       reachedBarrierWait.set(true);
-      barrier->wait(); // deterministic wait point (blocks worker thread)
+      barrier->wait();
 
       reachedCallbackHop.set(true);
       co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
-      // If cancelled, this line should never be reached.
       completed.set(true);
     }
 
@@ -202,7 +201,6 @@ namespace ao::rt::test
         });
 
       REQUIRE(reachedBarrierWait.tryWaitUntil(true));
-      // Destroy scope while task is blocked at the barrier.
     }
 
     barrier.release();
@@ -433,7 +431,6 @@ namespace ao::rt::test
       auto scope = LifetimeScope{};
       ownerPtr = std::make_unique<MemberTaskOwner>(runtime, scope, completed);
 
-      // Coroutine finishes while owner and scope are alive
       REQUIRE(completed.tryWaitUntil(1));
     }
 

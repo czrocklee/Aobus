@@ -45,7 +45,6 @@ namespace ao::winui::layout
 
     uimodel::LayoutSchema const& schema() const noexcept { return _schema; }
 
-    /// Build @p node and its subtree.
     Result<PlacedChild> build(LayoutBuildContext& ctx, uimodel::LayoutNode const& node) const;
 
   private:

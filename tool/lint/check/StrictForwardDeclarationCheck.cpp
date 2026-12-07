@@ -224,7 +224,6 @@ namespace clang::tidy::aobus
         return isHeaderName(sm->getFilename(spellLoc));
       }
 
-      // Record the file of a non-forward-declarable declaration as a strong dependency.
       void recordStrongFileID(SourceLocation loc)
       {
         if (loc.isInvalid())
@@ -240,8 +239,6 @@ namespace clang::tidy::aobus
         strongFileIDs.insert(sm->getFileID(sm->getExpansionLoc(loc)));
       }
 
-      // Record a by-value type as a strong dependency. Handles both class/struct
-      // types (via strongRefs) and enum types (via strongFileIDs).
       void recordStrongType(QualType qt)
       {
         auto const* crd = getRecordDeclFromType(qt);
@@ -452,7 +449,6 @@ namespace clang::tidy::aobus
           }
         }
 
-        // Track enum constant references (e.g., Transport::Idle).
         // The enum definition file is a non-forward-declarable dependency.
         if (auto const* ecd = dyn_cast<EnumConstantDecl>(expr->getDecl()); ecd != nullptr)
         {

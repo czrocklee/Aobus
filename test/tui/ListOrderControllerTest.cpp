@@ -157,7 +157,6 @@ namespace ao::tui::test
     CHECK(fixture.lastSeverity() == rt::NotificationSeverity::Info);
     CHECK(fixture.runtime.notifications().feed().entries.back().lifetime.kind() ==
           rt::NotificationLifetimeKind::Transient);
-    // A no-op persists nothing, so the raw order stays unset.
     CHECK(fixture.storedOrder().empty());
   }
 
@@ -193,7 +192,6 @@ namespace ao::tui::test
     CHECK(fixture.lastSeverity() == rt::NotificationSeverity::Info);
     CHECK(fixture.runtime.notifications().feed().entries.back().lifetime.kind() ==
           rt::NotificationLifetimeKind::Transient);
-    // The blocked command never reached a binding, so no rank was persisted.
     CHECK(fixture.storedOrder().empty());
   }
 
@@ -208,7 +206,6 @@ namespace ao::tui::test
     CHECK(fixture.lastMessage() == "Moved 1 track in Manual Order.");
     CHECK(fixture.storedOrder() == std::vector{fixture.third, fixture.first, fixture.second});
 
-    // Two marks keep their relative order as they move to the bottom.
     controller.apply(ListOrderCommand::MoveToBottom, viewId, {fixture.third, fixture.first});
     REQUIRE(fixture.executor->tryDrainUntil([&fixture] { return fixture.notificationCount() == 2; }));
     CHECK(fixture.lastMessage() == "Moved 2 tracks in Manual Order.");
@@ -245,7 +242,6 @@ namespace ao::tui::test
     CHECK(fixture.lastSeverity() == rt::NotificationSeverity::Info);
     CHECK(fixture.runtime.notifications().feed().entries.back().lifetime.kind() ==
           rt::NotificationLifetimeKind::Transient);
-    // Reset clears the saved rank sequence; the List falls back to its natural order.
     CHECK(fixture.storedOrder().empty());
   }
 
@@ -287,7 +283,6 @@ namespace ao::tui::test
           rt::NotificationLifetimeKind::History);
     CHECK(fixture.storedOrder().empty());
 
-    // The failed command released the in-flight gate, so the next one runs.
     controller.apply(ListOrderCommand::MoveDown, viewId, {fixture.first});
     REQUIRE(fixture.executor->tryDrainUntil([&fixture] { return fixture.notificationCount() == 2; }));
     CHECK(fixture.lastMessage() == "Moved 1 track in Manual Order.");
@@ -305,8 +300,6 @@ namespace ao::tui::test
     REQUIRE(fixture.executor->tryDrainUntil([&fixture] { return fixture.hasNotifications(); }));
     fixture.executor->drain();
 
-    // Exactly one move committed: the second command never reached a binding,
-    // so it left no notification of its own and no extra order step.
     CHECK(fixture.notificationCount() == 1);
     CHECK(fixture.lastMessage() == "Moved 1 track in Manual Order.");
     CHECK(fixture.storedOrder() == std::vector{fixture.second, fixture.first, fixture.third});

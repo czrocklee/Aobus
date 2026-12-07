@@ -148,9 +148,8 @@ TEST_CASE("AlsaGraphRegistry - stream shows the client bytes and sink shows the 
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  // A 32-bit container in front of a converter that only resolves 24 bits.
-  // Copying one format into both nodes, as the registry used to, would report
-  // this endpoint as 32-bit and hide the truncation it performs.
+  // A 32-bit container in front of a converter that only resolves 24 bits. Copying one format into both nodes
+  // would report this endpoint as 32-bit and hide the truncation it performs.
   auto const clientFormat =
     ao::audio::PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = ao::audio::SampleEncoding::Signed32Le};
   auto const endpointSignal = ao::audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 24};
@@ -288,7 +287,6 @@ TEST_CASE("AlsaGraphRegistry - subscriber only receives updates for its anchor")
   auto subA = registry.subscribe("hw:0,0", [&](Graph const&) { callCountA++; });
   auto subB = registry.subscribe("hw:1,0", [&](Graph const&) { callCountB++; });
 
-  // Initial snapshots
   CHECK(callCountA == 1);
   CHECK(callCountB == 1);
 

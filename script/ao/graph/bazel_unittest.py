@@ -63,7 +63,6 @@ def _short_windows_test_root() -> None:
 
 
 def _prepare_test_root() -> None:
-    """Apply the bounded test-root adjustments for the current platform."""
     _short_windows_test_root()
     temporary = os.environ.get("TEST_TMPDIR")
     if temporary:
@@ -127,7 +126,6 @@ def _import_wheels(arguments: list[str]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one test module and return a process status."""
     arguments = sys.argv[1:] if argv is None else list(argv)
     live_status = _live_reexec(arguments)
     if live_status is not None:

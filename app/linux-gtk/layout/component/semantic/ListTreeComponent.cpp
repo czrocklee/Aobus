@@ -23,9 +23,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief library.listTree
-     */
     class ListTreeComponent final : public LayoutComponent
     {
     public:

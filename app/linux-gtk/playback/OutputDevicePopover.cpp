@@ -162,7 +162,7 @@ namespace ao::gtk
     if (deviceRow.kind == Kind::DeviceProfile)
     {
       auto* const rowBox = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL);
-      rowBox->set_spacing(layout::kSpacingLarge); // 8
+      rowBox->set_spacing(layout::kSpacingLarge);
       rowBox->set_valign(Gtk::Align::CENTER);
       rowBox->add_css_class("ao-output-device-row");
 

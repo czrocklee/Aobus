@@ -8,9 +8,6 @@
 
 namespace ao::utility
 {
-  /**
-   * @brief std::from_chars for integral types.
-   */
   template<std::integral T>
   std::from_chars_result fromChars(char const* first, char const* last, T& value)
   {

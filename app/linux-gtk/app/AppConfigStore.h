@@ -22,11 +22,7 @@ namespace ao::gtk
 {
   struct WindowState;
 
-  /**
-   * @brief Manages persistence of global application configuration.
-   *
-   * This class exclusively owns the global `config.yaml` file.
-   */
+  /** Exclusively owns the global `config.yaml` file. */
   class AppConfigStore final
   {
   public:

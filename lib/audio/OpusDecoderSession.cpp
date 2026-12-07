@@ -222,7 +222,6 @@ namespace ao::audio
       }
     }
 
-    // Decodes one packet into pcmBuffer and reports the frames it produced.
     std::int32_t decodeCurrentPacket()
     {
       auto const packet = packetSource.packet();

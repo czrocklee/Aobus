@@ -120,11 +120,10 @@ namespace ao::rt::test
 
     source.batchInsert(std::array{t1, t2, t3});
 
-    // Test SmartListSource::indexOf
-    CHECK(list.indexOf(t1) == 0);                      // Present
-    CHECK(list.indexOf(t3) == 1);                      // Present in upstream-relative order
-    CHECK(list.indexOf(t2) == std::nullopt);           // Filtered out
-    CHECK(list.indexOf(TrackId{999}) == std::nullopt); // Non-existent
+    CHECK(list.indexOf(t1) == 0);
+    CHECK(list.indexOf(t3) == 1);            // Present in upstream-relative order
+    CHECK(list.indexOf(t2) == std::nullopt); // Filtered out
+    CHECK(list.indexOf(TrackId{999}) == std::nullopt);
 
     auto spy = TrackSourceBatchSpy{list};
 

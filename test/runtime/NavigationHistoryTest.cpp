@@ -256,9 +256,9 @@ namespace ao::rt::test
     h.tryCommit(makePoint(ListId{30})); // C
     h.tryCommit(makePoint(ListId{40})); // D
 
-    h.back();                        // to C
-    h.back();                        // to B
-    auto const optFwd = h.forward(); // to C
+    h.back();
+    h.back();
+    auto const optFwd = h.forward();
     REQUIRE(optFwd);
     CHECK(optFwd->listId == ListId{30});
   }
@@ -270,10 +270,10 @@ namespace ao::rt::test
     h.tryCommit(makePoint(ListId{20})); // B
     h.tryCommit(makePoint(ListId{30})); // C
 
-    h.back();                        // to B
-    h.back();                        // to A
-    h.forward();                     // to B
-    auto const optFwd = h.forward(); // to C
+    h.back();
+    h.back();
+    h.forward();
+    auto const optFwd = h.forward();
     REQUIRE(optFwd);
     CHECK(optFwd->listId == ListId{30});
   }
@@ -285,12 +285,11 @@ namespace ao::rt::test
     h.tryCommit(makePoint(ListId{20})); // B
     h.tryCommit(makePoint(ListId{30})); // C
 
-    h.back();                           // to B
+    h.back();
     h.tryCommit(makePoint(ListId{40})); // D
 
     CHECK(h.size() == 3);
     CHECK(h.current()->listId == ListId{40});
-    // C is gone
     CHECK_FALSE(h.canGoForward());
   }
 
@@ -301,11 +300,11 @@ namespace ao::rt::test
     h.tryCommit(makePoint(ListId{20})); // B
     h.tryCommit(makePoint(ListId{30})); // C
 
-    h.back();                           // to B
-    h.back();                           // to A
+    h.back();
+    h.back();
     h.tryCommit(makePoint(ListId{40})); // D
 
-    CHECK(h.size() == 2); // A, D (B and C truncated)
+    CHECK(h.size() == 2);
     CHECK(h.current()->listId == ListId{40});
   }
 
@@ -391,12 +390,12 @@ namespace ao::rt::test
     h.tryCommit(makePoint(ListId{10})); // A
     h.tryCommit(makePoint(ListId{20})); // B
 
-    h.back(); // to A
+    h.back();
     CHECK_FALSE(h.canGoBack());
     CHECK(h.canGoForward());
 
-    h.tryCommit(makePoint(ListId{30})); // new tryCommit truncates B
-    CHECK(h.size() == 2);               // A, C
+    h.tryCommit(makePoint(ListId{30}));
+    CHECK(h.size() == 2);
     CHECK_FALSE(h.canGoForward());
   }
 } // namespace ao::rt::test

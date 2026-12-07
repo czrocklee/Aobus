@@ -14,19 +14,14 @@
 namespace ao::gtk
 {
   /**
-   * @brief Translates a neutral KeyChord into a GTK accelerator string.
+   * @brief Translates a neutral KeyChord into a GTK accelerator string for
+   * Gtk::Application::set_accels_for_action().
    *
-   * The result is suitable for Gtk::Application::set_accels_for_action(). Returns
-   * std::nullopt if the chord's key token cannot be mapped to a GDK keysym. This
+   * Returns std::nullopt if the chord's key token cannot be mapped to a GDK keysym. This
    * is the sole place that knows GDK keysyms and the `<Primary>p` accel syntax.
    */
   std::optional<std::string> toGtkAccel(uimodel::KeyChord const& chord);
 
-  /**
-   * @brief Parses a GTK accelerator string back into a neutral KeyChord.
-   *
-   * Returns std::nullopt if the string does not parse to a usable key.
-   */
   std::optional<uimodel::KeyChord> fromGtkAccel(std::string const& accel);
 
   /**

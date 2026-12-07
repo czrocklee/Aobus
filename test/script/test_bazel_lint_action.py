@@ -459,8 +459,6 @@ class LintActionTest(unittest.TestCase):
         config = next(arg for arg in self.calls[-1] if arg.startswith("-config="))
         self.assertIn(self.root.as_posix(), config)
         self.assertIn(PROJECT_ROOT.as_posix(), config)
-        # Each root beyond the working directory is a checkout the declared
-        # helper really occupies: the invocation alias and its physical target.
         roots = action._runtime_roots()
         self.assertEqual(roots[0], Path.cwd())
         self.assertIn(PROJECT_ROOT, roots)
@@ -669,7 +667,6 @@ class LintActionTest(unittest.TestCase):
         self.assertIn("AobusSourceRoots", config)
         self.assertEqual(self.report()["tool_exit"], 0)
         self.assertEqual(len(self.driver_calls), 1)
-        # The temporary database directory never becomes an output.
         self.assertEqual(sorted(path.name for path in self.root.glob(".db-*")), [])
 
     def test_linux_wrapper_additions_preserve_fortify_macro_and_nonmacro_order(self):
@@ -782,7 +779,6 @@ class LintActionTest(unittest.TestCase):
                 self.assertEqual(self.run_phase("analyze"), 2)
                 self.assertFalse(Path("result.report.json").exists())
                 if output == unresolved:
-                    # A complete trace hands its additions to the compile-context guard.
                     self.assertIn("unsupported response/module/PCH", self.stderr.getvalue())
                 else:
                     tail = f"native wrapper driver trace tail:\n{action._log_tail(output)}"
@@ -834,7 +830,6 @@ class LintActionTest(unittest.TestCase):
                 "/nix/store/2f69qaci676cq5kr8svry3gbf6i6iqzi-glibc-2.44-57-dev/include",
             ],
         )
-        # The raw native argv stays the replayed context identity.
         self.assertEqual(json.loads(Path("context.json").read_text(encoding="utf-8"))["argv"], self.context["argv"])
 
     def test_policy_check_mode_header_filter_and_sdk_arguments_reach_the_actual_analysis(self):
@@ -881,10 +876,7 @@ class LintActionTest(unittest.TestCase):
         self.assertEqual(self.run_analyzer_mode(), 0)
         expected = "{Checks: '" + ",".join(["-*", *action._ANALYZER_CHECK_GROUPS]) + "'}"
         self.assertEqual(self.analyzer_config(), expected)
-        # Alpha stays opt-in: the default profile never admits the experimental
-        # group, whatever the producer constant lists.
         self.assertNotIn("clang-analyzer-alpha.*", self.analyzer_config())
-        # The lint naming/style options never reach the analyzer profile.
         self.assertNotIn("CheckOptions", self.analyzer_config())
         self.assertNotIn("NOLINT", Path("result.log").read_text(encoding="utf-8"))
         self.assertEqual(self.report()["identity"]["mode"], "ANALYZER")
@@ -893,7 +885,6 @@ class LintActionTest(unittest.TestCase):
         for policy, expected in (
             ({**self.policy, "alpha": True}, "clang-analyzer-alpha.*"),
             ({**self.policy, "check": "clang-analyzer-core.NullDereference"}, ""),
-            # An explicit check wins over a requested alpha group.
             ({**self.policy, "alpha": True, "check": "clang-analyzer-core.NullDereference"}, ""),
         ):
             with self.subTest(policy=policy):
@@ -922,8 +913,6 @@ class LintActionTest(unittest.TestCase):
         self.verified()
         self.assertEqual(self.run_phase("analyze"), 0)
         self.assertEqual(self.analyzer_config(), "{Checks: '-*,clang-analyzer-core.NullDereference'}")
-        # Production mains never receive the test exception, not even in the
-        # default group scope.
         self.policy["check"] = None
         self.context["main"] = self.context["source"] = "lib/sample/Sample.cpp"
         self.context["argv"][-1] = self.context["source"]
@@ -1183,7 +1172,6 @@ class LintActionTest(unittest.TestCase):
             "external/dependency/Dependency.h",
             "/usr/include/stdio.h",
             "./include/ao/sample/Sample.h",
-            # The listing escapes literal POSIX filename backslashes too.
             "lib\\\\sample/Escaped.h",
             self.root.as_posix() + "/lib\\\\sample\\\\Rooted.h",
         ]

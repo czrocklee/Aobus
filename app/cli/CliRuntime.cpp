@@ -189,9 +189,7 @@ namespace ao::cli
       auto executorPtr = std::make_unique<async::LoopExecutor>();
       auto* const loopExecutor = executorPtr.get();
 
-      // This is the only platform location the CLI resolves; it resolves its
-      // music root and nothing else. An absent one costs nothing: cover reads
-      // then re-extract from the media files on every request.
+      // An absent cache directory is tolerated: cover reads re-extract from the media files on every request.
       auto const cacheDirectory = [this]
       {
         if (_optCacheDirectory)

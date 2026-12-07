@@ -153,7 +153,6 @@ namespace ao::tui
     std::size_t _maxCachedRows = kDefaultMaxCachedRows;
   };
 
-  /// Couples a row cache with the row-content revision that invalidates it.
   class TrackTableRowCacheBinding final
   {
   public:

@@ -522,7 +522,6 @@ namespace ao::audio::test
                           .duration = std::chrono::milliseconds{0},
                           .isLossy = false});
 
-      // provide some data for preroll
       auto data = std::vector(100, std::byte{0});
 
       decPtr->setReadScript({{.data = data, .endOfStream = false}, {.endOfStream = true}});

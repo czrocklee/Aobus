@@ -65,13 +65,11 @@ namespace ao::utility::test
     CHECK(id2 != "other");
     CHECK((id2 <=> "other") == std::strong_ordering::greater);
 
-    // hash
     auto set = std::unordered_set<StringId>{};
     set.insert(id2);
     CHECK(set.contains(id2));
     CHECK(set.contains(id1));
 
-    // formatter
     auto const formatted = std::format("{}", id2);
     CHECK(formatted == "test");
   }
@@ -92,13 +90,11 @@ namespace ao::utility::test
     CHECK(id1 != 10);
     CHECK((id1 <=> 10) == std::strong_ordering::greater);
 
-    // hash
     auto set = std::unordered_set<IntId>{};
     set.insert(id1);
     CHECK(set.contains(id1));
     CHECK(set.contains(id2));
 
-    // formatter
     auto const formatted = std::format("{}", id1);
     CHECK(formatted == "42");
   }

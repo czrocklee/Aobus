@@ -24,7 +24,6 @@ namespace ao::uimodel
                                               PlaybackCommand::ToggleShuffle,
                                               PlaybackCommand::CycleRepeat});
 
-    /// The action-id prefix every transport command shares.
     constexpr auto kPlaybackActionCategoryId = std::string_view{"playback"};
   } // namespace
 

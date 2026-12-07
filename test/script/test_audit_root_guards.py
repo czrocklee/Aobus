@@ -91,7 +91,7 @@ class FrontendContentTest(unittest.TestCase):
             "platform/Leaf.h": "/**\n * doc\n */ void bind(ao::winui::LibrarySession& session);\n",
             "platform/NativeWindow.cpp": "void restore(ao::winui::LibrarySession& session);\n",
             "platform/NativeWindow.h": "void bind(ao::rt::AppRuntime& runtime);\n",
-            # The old frame split is no longer a composition root.
+            # MainWindowShell is not a composition root.
             "shell/MainWindowShell.cpp": "void compose(ao::winui::LibrarySession& session);\n",
         }
         for relative in rejected:

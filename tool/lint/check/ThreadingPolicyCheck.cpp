@@ -251,14 +251,12 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    // Match std::thread usages that should use std::jthread.
     finder->addMatcher(
       varDecl(hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(hasName("::std::thread")))))),
               unless(hasAncestor(functionDecl(isDefinition(), isMain()))))
         .bind("threadVar"),
       this);
 
-    // Match std::unique_lock that could be std::scoped_lock.
     finder->addMatcher(varDecl(hasType(hasUnqualifiedDesugaredType(recordType(
                                  hasDeclaration(anyOf(classTemplateSpecializationDecl(hasName("::std::unique_lock")),
                                                       cxxRecordDecl(hasName("::std::unique_lock"))))))))

@@ -3,17 +3,15 @@
 
 #include <ao/audio/ChannelLayoutEvidence.h>
 
+#include "lib/audio/detail/PlaybackFlow.h"
 #include "lib/audio/detail/RouteTracker.h"
-#include "test/runtime/ExecutorTestSupport.h"
 #include <ao/AudioCodec.h>
 #include <ao/audio/AudioRouteFormatState.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>
-#include <ao/audio/Engine.h>
 #include <ao/audio/NodeFormat.h>
 #include <ao/audio/PcmFormat.h>
-#include <ao/audio/Player.h>
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/SampleEncoding.h>
@@ -33,8 +31,6 @@ namespace ao::audio::test
 {
   namespace
   {
-    using rt::test::ManualExecutor;
-
     // WAVE-style four-speaker identity set: front pair plus back pair.
     constexpr std::uint32_t kQuadMask = 0x33;
 
@@ -82,20 +78,15 @@ namespace ao::audio::test
       };
     }
 
-    // Synthetic owner-thread route status: Player::handleRouteChanged owns the
-    // playback generation separately, so the status generation field stays unset.
-    Engine::RouteStatus quadRouteStatus(ChannelLayoutEvidence evidence)
+    AudioRouteFormatState quadRouteState(ChannelLayoutEvidence evidence)
     {
-      return Engine::RouteStatus{
-        .state =
-          AudioRouteFormatState{
-            .sourceFormat = kQuadSourceFormat,
-            .decoderOutputFormat = kQuadDecoderFormat,
-            .engineOutputFormat = kQuadEngineFormat,
-            .isLossySource = false,
-            .codec = AudioCodec::Flac,
-            .sourceChannelLayout = evidence,
-          },
+      return AudioRouteFormatState{
+        .sourceFormat = kQuadSourceFormat,
+        .decoderOutputFormat = kQuadDecoderFormat,
+        .engineOutputFormat = kQuadEngineFormat,
+        .isLossySource = false,
+        .codec = AudioCodec::Flac,
+        .sourceChannelLayout = evidence,
       };
     }
   } // namespace
@@ -188,20 +179,13 @@ namespace ao::audio::test
     CHECK_FALSE(tracker.anchor().has_value());
   }
 
-  TEST_CASE("Player - a route snapshot carries source evidence and keeps format masks on every node")
+  TEST_CASE("PlaybackFlow - a route carries source evidence and keeps format masks on every node")
   {
-    auto executor = ManualExecutor{};
-    auto player = Player{executor};
-    executor.runUntilIdle();
+    auto const graph = detail::mergePlaybackFlow(quadRouteState(identifiedQuadEvidence()), flow::Graph{});
+    REQUIRE(graph.nodes.size() == 3);
 
-    player.handleRouteChanged(quadRouteStatus(identifiedQuadEvidence()), player.playbackGeneration());
-    executor.runUntilIdle();
-
-    auto const status = player.status();
-    REQUIRE(status.flow.nodes.size() == 3);
-
-    auto const sourceIt = std::ranges::find(status.flow.nodes, std::string_view{"ao-source"}, &flow::Node::id);
-    REQUIRE(sourceIt != status.flow.nodes.end());
+    auto const sourceIt = std::ranges::find(graph.nodes, std::string_view{"ao-source"}, &flow::Node::id);
+    REQUIRE(sourceIt != graph.nodes.end());
     CHECK(sourceIt->type == flow::NodeType::Source);
     // Only the source node carries the decoder's layout evidence.
     CHECK(sourceIt->sourceChannelLayout == identifiedQuadEvidence());
@@ -209,56 +193,83 @@ namespace ao::audio::test
     CHECK(*sourceIt->optFormat == NodeFormat{kQuadSourceFormat});
     CHECK(std::get<SignalFormat>(*sourceIt->optFormat).speakerMask == kQuadMask);
 
-    auto const decoderIt = std::ranges::find(status.flow.nodes, std::string_view{"ao-decoder"}, &flow::Node::id);
-    REQUIRE(decoderIt != status.flow.nodes.end());
+    auto const decoderIt = std::ranges::find(graph.nodes, std::string_view{"ao-decoder"}, &flow::Node::id);
+    REQUIRE(decoderIt != graph.nodes.end());
     REQUIRE(decoderIt->optFormat);
     CHECK(*decoderIt->optFormat == NodeFormat{kQuadDecoderFormat});
     CHECK(std::get<PcmFormat>(*decoderIt->optFormat).speakerMask == kQuadMask);
     CHECK(decoderIt->sourceChannelLayout == ChannelLayoutEvidence{});
 
-    auto const engineIt = std::ranges::find(status.flow.nodes, std::string_view{"ao-engine"}, &flow::Node::id);
-    REQUIRE(engineIt != status.flow.nodes.end());
+    auto const engineIt = std::ranges::find(graph.nodes, std::string_view{"ao-engine"}, &flow::Node::id);
+    REQUIRE(engineIt != graph.nodes.end());
     REQUIRE(engineIt->optFormat);
     CHECK(*engineIt->optFormat == NodeFormat{kQuadEngineFormat});
     CHECK(std::get<PcmFormat>(*engineIt->optFormat).speakerMask == kQuadMask);
     CHECK(engineIt->sourceChannelLayout == ChannelLayoutEvidence{});
   }
 
-  TEST_CASE("Player - an evidence-only route refresh changes the merged graph without changing formats")
+  TEST_CASE("PlaybackFlow - changing only source layout evidence changes the merged graph without changing formats")
   {
-    auto executor = ManualExecutor{};
-    auto player = Player{executor};
-    executor.runUntilIdle();
+    auto const before = detail::mergePlaybackFlow(quadRouteState(identifiedQuadEvidence()), flow::Graph{});
+    auto const after = detail::mergePlaybackFlow(quadRouteState(inferredQuadEvidence()), flow::Graph{});
 
-    player.handleRouteChanged(quadRouteStatus(identifiedQuadEvidence()), player.playbackGeneration());
-    executor.runUntilIdle();
-    auto const before = player.status();
+    CHECK(before != after);
+    CHECK(before.connections == after.connections);
+    REQUIRE(before.nodes.size() == after.nodes.size());
 
-    player.handleRouteChanged(quadRouteStatus(inferredQuadEvidence()), player.playbackGeneration());
-    executor.runUntilIdle();
-    auto const after = player.status();
-
-    // Graph equality sees evidence-only changes...
-    CHECK(before.flow != after.flow);
-    CHECK(before.flow.connections == after.flow.connections);
-
-    // ...while the effective format chain on every node is preserved.
-    REQUIRE(before.flow.nodes.size() == after.flow.nodes.size());
-
-    for (std::size_t index = 0; index < before.flow.nodes.size(); ++index)
+    for (std::size_t index = 0; index < before.nodes.size(); ++index)
     {
-      CHECK(before.flow.nodes[index].id == after.flow.nodes[index].id);
-      CHECK(before.flow.nodes[index].type == after.flow.nodes[index].type);
-      CHECK(before.flow.nodes[index].name == after.flow.nodes[index].name);
-      CHECK(before.flow.nodes[index].optFormat == after.flow.nodes[index].optFormat);
+      CHECK(before.nodes[index].id == after.nodes[index].id);
+      CHECK(before.nodes[index].type == after.nodes[index].type);
+      CHECK(before.nodes[index].name == after.nodes[index].name);
+      CHECK(before.nodes[index].optFormat == after.nodes[index].optFormat);
     }
 
-    auto const sourceBefore = std::ranges::find(before.flow.nodes, std::string_view{"ao-source"}, &flow::Node::id);
-    auto const sourceAfter = std::ranges::find(after.flow.nodes, std::string_view{"ao-source"}, &flow::Node::id);
-    REQUIRE(sourceBefore != before.flow.nodes.end());
-    REQUIRE(sourceAfter != after.flow.nodes.end());
+    auto const sourceBefore = std::ranges::find(before.nodes, std::string_view{"ao-source"}, &flow::Node::id);
+    auto const sourceAfter = std::ranges::find(after.nodes, std::string_view{"ao-source"}, &flow::Node::id);
+    REQUIRE(sourceBefore != before.nodes.end());
+    REQUIRE(sourceAfter != after.nodes.end());
     CHECK(sourceBefore->sourceChannelLayout == identifiedQuadEvidence());
     CHECK(sourceAfter->sourceChannelLayout == inferredQuadEvidence());
+  }
+
+  TEST_CASE("PlaybackFlow - changing source layout evidence preserves mapped system channel delivery")
+  {
+    auto const canonical =
+      PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
+    auto native = canonical;
+    native.speakerMask = 0;
+    auto const delivery = ChannelDeliveryEvidence{.isMapped = true, .nativeSpeakerMask = 0x3};
+    auto const systemGraph = flow::Graph{
+      .nodes = {flow::Node{.id = "native-stream",
+                           .type = flow::NodeType::Stream,
+                           .optFormat = native,
+                           .channelDelivery = delivery},
+                flow::Node{
+                  .id = "native-sink", .type = flow::NodeType::Sink, .optFormat = native, .channelDelivery = delivery}},
+      .connections = {{.sourceId = "native-stream", .destinationId = "native-sink"}},
+    };
+    auto const routeWith = [&](ChannelLayoutEvidence evidence)
+    {
+      return AudioRouteFormatState{.sourceFormat = signalFormat(canonical),
+                                   .decoderOutputFormat = canonical,
+                                   .engineOutputFormat = canonical,
+                                   .sourceChannelLayout = evidence};
+    };
+    auto const identifiedEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Identified};
+    auto const inferredEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Inferred};
+
+    auto const identified = detail::mergePlaybackFlow(routeWith(identifiedEvidence), systemGraph);
+    REQUIRE(identified.nodes.size() == 5);
+    REQUIRE(analyzeAudioQuality(identified).channelConfidence == ChannelConfidence::Verified);
+
+    auto const inferred = detail::mergePlaybackFlow(routeWith(inferredEvidence), systemGraph);
+    REQUIRE(inferred.nodes.size() == 5);
+    auto const quality = analyzeAudioQuality(inferred);
+    CHECK(quality.channelConfidence == ChannelConfidence::Inferred);
+    CHECK(quality.pipelineQuality == Quality::BitwisePerfect);
+    CHECK(inferred.nodes[0].sourceChannelLayout == inferredEvidence);
+    CHECK(inferred.nodes[3].channelDelivery == identified.nodes[3].channelDelivery);
   }
 
   TEST_CASE("QualityAnalyzer - identified and inferred source histories retain equal numerical quality")

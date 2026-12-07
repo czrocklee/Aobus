@@ -111,7 +111,6 @@ namespace ao::rt::test
     auto trackId = kInvalidTrackId;
     auto const* const uri = "special-list-song.flac";
 
-    // 1. Setup initial library
     {
       trackId = library::test::addTrackWithUniqueFixtureUri(ml1, library::test::makeEmptyTrackSpec(uri));
       auto transaction = library::test::writeTransaction(ml1);
@@ -123,12 +122,10 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    // 2. Export in ListOnly mode
     auto const yamlPath = std::filesystem::path{temp1.path()} / "list-only.yaml";
     auto exporter = LibraryYamlExporter{ml1};
     REQUIRE(exporter.exportToYaml(yamlPath, ExportMode::ListOnly));
 
-    // 3. Verify YAML content
     {
       auto buffer = std::vector<char>{};
       auto tree = loadTree(yamlPath, buffer);
@@ -137,7 +134,7 @@ namespace ao::rt::test
       CHECK(root["library"]["lists"].readable());
     }
 
-    // 4. Import into a library that has the SAME track but DIFFERENT TrackId
+    // The target library holds the same track under a different TrackId.
     auto const temp2 = ao::test::TempDir{};
     auto ml2 = library::test::makeTestMusicLibrary(temp2.path(), temp2.path());
     auto const targetLibraryId = [&]
@@ -161,7 +158,6 @@ namespace ao::rt::test
     auto importer = LibraryYamlImporter{ml2};
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Restore));
 
-    // 5. Verify list was restored and track remapped
     {
       auto transaction = ml2.readTransaction();
       auto const listReader = ml2.lists().reader(transaction);
@@ -173,7 +169,7 @@ namespace ao::rt::test
         listCount++;
         CHECK(lview.name() == "My URI List");
         REQUIRE(lview.orderTrackIds().size() == 1);
-        CHECK(lview.orderTrackIds()[0] == targetTrackId); // Remapped!
+        CHECK(lview.orderTrackIds()[0] == targetTrackId);
       }
 
       CHECK(listCount == 1);

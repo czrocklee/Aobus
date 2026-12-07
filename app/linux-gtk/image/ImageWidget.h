@@ -68,20 +68,17 @@ namespace ao::gtk
                               bool interim);
     RenderTarget requestedRenderTarget() const;
 
-    // Source state
     Glib::RefPtr<Gdk::Pixbuf> _sourcePixbufPtr;
     std::int32_t _targetSize = 0;
     std::int32_t _maxRenderWidth = 0;
     std::int32_t _maxRenderHeight = 0;
 
-    // Last rendered state (to avoid redundant resampling)
     Glib::RefPtr<Gdk::Pixbuf> _renderedSourcePixbufPtr;
     std::int32_t _renderedTargetPixelWidth = 0;
     std::int32_t _renderedTargetPixelHeight = 0;
     std::int32_t _renderedPixelWidth = 0;
     std::int32_t _renderedPixelHeight = 0;
 
-    // Current allocation state
     std::int32_t _allocatedWidth = 0;
     std::int32_t _allocatedHeight = 0;
     sigc::connection _refreshConnection;

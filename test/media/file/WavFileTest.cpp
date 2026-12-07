@@ -46,7 +46,6 @@ namespace ao::media::file::wav::test
       output.push_back(static_cast<std::uint8_t>(value));
     }
 
-    // Appends a v2.3 ID3 tag header: version 2.3, no flags, syncsafe body size.
     void appendId3v23Header(std::vector<std::uint8_t>& output, std::size_t bodySize)
     {
       output.insert(output.end(), {'I', 'D', '3', 3, 0, 0});
@@ -57,7 +56,6 @@ namespace ao::media::file::wav::test
       output.push_back(static_cast<std::uint8_t>(size & 0x7FU));
     }
 
-    // Appends a v2.3 Latin-1 text frame: 10-byte header, encoding byte, text.
     void appendLatin1TextFrame(std::vector<std::uint8_t>& output, std::string_view id, std::string_view text)
     {
       for (auto const character : id)
@@ -66,8 +64,8 @@ namespace ao::media::file::wav::test
       }
 
       appendId3Be32(output, static_cast<std::uint32_t>(text.size() + 1));
-      output.push_back(0); // status flags
-      output.push_back(0); // format flags
+      output.push_back(0);
+      output.push_back(0);
       output.push_back(0); // Latin-1
 
       for (auto const character : text)
@@ -263,7 +261,6 @@ namespace ao::media::file::wav::test
     auto const file = File{temp.path};
     auto const content = readContent(file);
 
-    // Latin-1 0xFF converts to UTF-8 C3 BF.
     CHECK(content.text(TextField::Title) == "Ti\xC3\xBF"
                                             "tle");
 

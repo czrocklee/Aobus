@@ -65,7 +65,6 @@ def _included_requirements(requirements_file: Path) -> list[Path]:
 
 
 def _lock_input_bytes(requirements_file: Path) -> Iterator[bytes]:
-    """Yield the bytes of a lock and every included lock, depth first."""
     yield requirements_file.read_bytes()
     for included in _included_requirements(requirements_file):
         yield from _lock_input_bytes(included)

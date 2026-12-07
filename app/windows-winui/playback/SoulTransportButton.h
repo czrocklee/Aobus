@@ -63,7 +63,6 @@ namespace ao::winui
     void activate();
 
   private:
-    /// Establish a blank state before the first model snapshot.
     void resetPresentation();
     void stop() noexcept;
 

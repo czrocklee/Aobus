@@ -317,9 +317,8 @@ namespace ao::audio::test
     auto const item = makePlaybackItem(desc);
     engine.play(item);
 
-    // The StreamingSource decode loop runs in a background thread.
-    // It should hit the error and call handleSourceError, which now
-    // fires onTrackEnded so we can synchronize without polling.
+    // The StreamingSource decode loop runs on a background thread; handleSourceError fires
+    // onTrackEnded, so the test synchronizes without polling.
     CHECK(errorFuture.wait_for(std::chrono::seconds{15}) == std::future_status::ready);
 
     auto const failure = requireFailure(failureFuture);

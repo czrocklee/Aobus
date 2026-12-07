@@ -98,7 +98,6 @@ namespace ao::tui::test
       async::Runtime& runtimeAsync() noexcept { return _runtime; }
       rt::ResourceByteMemoryCache& byteCache() const noexcept { return *_byteCachePtr; }
       rt::test::ControlledSleeper& sleeper() noexcept { return _sleeper; }
-      /// How many resource reads the walk actually started.
       std::size_t readCount() const
       {
         auto const lock = std::scoped_lock{_readLog.mutex};
@@ -112,8 +111,6 @@ namespace ao::tui::test
       }
 
       /**
-       * @brief Lets the current selection's settle window elapse.
-       *
        * A replaced request has its window cancelled, so the only window still
        * open belongs to whatever is selected now.
        */
@@ -232,8 +229,6 @@ namespace ao::tui::test
     loader.request(resourceId);
     fixture.executor().drain();
 
-    // The selection is still tracked, so re-enabling delivery has an id to use,
-    // but nothing was scheduled and nothing was read.
     CHECK(loader.resourceId() == resourceId);
     CHECK(refreshCount == 1);
     CHECK(fixture.sleeper().callCount() == 0);
@@ -263,7 +258,6 @@ namespace ao::tui::test
     CHECK(loader.resourceId() == missingResourceId);
     CHECK_FALSE(loader.preview());
     CHECK_FALSE(loader.kittyPng());
-    // The replaced selection never became a read at all.
     CHECK(fixture.readResourceIds() == std::vector{missingResourceId});
   }
 

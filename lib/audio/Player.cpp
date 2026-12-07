@@ -4,8 +4,8 @@
 #include <ao/audio/Player.h>
 
 #include "NullBackend.h"
+#include "detail/PlaybackFlow.h"
 #include "detail/TrackPreparation.h"
-#include <ao/AudioCodecText.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/async/Executor.h>
@@ -196,9 +196,6 @@ namespace ao::audio
         recordPtr->providerPtr->shutdown();
       }
 
-      // Defensive: prevent dangling use if Engine teardown somehow triggers handleRouteChanged.
-      activeBackendProvider = nullptr;
-
       if (enginePtr)
       {
         enginePtr->shutdown();
@@ -209,7 +206,6 @@ namespace ao::audio
     async::Runtime* asyncRuntime = nullptr;
     async::TaskHandle startPreparationTask;
     async::TaskHandle lookaheadPreparationTask;
-    std::atomic<std::uint64_t> playbackGeneration{1};
     std::atomic<std::uint64_t> audioCallbackGenerationFloor{1};
     std::shared_ptr<OutwardPublicationState> outwardPublicationStatePtr;
     std::vector<std::unique_ptr<ProviderRecord>> providers;
@@ -246,9 +242,9 @@ namespace ao::audio
     void connectStateChangedCallback() const;
     void connectRouteChangedCallback() const;
     void handleOutputDevicesChanged(BackendProvider* provider, std::vector<Device> const& devices);
-    void handleSystemGraphChanged(std::shared_ptr<GraphObservation> observationPtr, std::uint64_t generation);
-    void finishGraphObservation(std::shared_ptr<GraphObservation> observationPtr, std::uint64_t generation);
-    void handleRouteChanged(Engine::RouteStatus const& status, std::uint64_t generation);
+    void handleSystemGraphChanged(std::shared_ptr<GraphObservation> observationPtr);
+    void finishGraphObservation(std::shared_ptr<GraphObservation> observationPtr);
+    void handleRouteChanged(Engine::RouteStatus const& status);
     void holdOutputRequest(OutputDeviceSelection const& selection);
     Result<> setOutputDevice(OutputDeviceSelection selection);
     Player::Status snapshot() const;
@@ -426,17 +422,15 @@ namespace ao::audio
       graphSubscription.reset();
     }
 
-    std::uint64_t resetPlaybackGraph()
+    void resetPlaybackGraph()
     {
       ensureOnExecutor();
-      auto const generation = playbackGeneration.fetch_add(1, std::memory_order_acq_rel) + 1;
       retireGraphSubscription();
 
       cachedRouteStatus = {};
       cachedSystemGraph = {};
       mergedGraph = {};
       qualityRes = {};
-      return generation;
     }
 
     // Provider callbacks can be synchronous backend-control callbacks. Hand
@@ -479,7 +473,6 @@ namespace ao::audio
   void Player::Impl::initializeNullEngine(DecoderFactoryFn decoderFactory)
   {
     ensureOnExecutor();
-    // Start with a NullBackend until a provider provides something real
     enginePtr = std::make_unique<Engine>(std::make_unique<NullBackend>(),
                                          Device{.id = DeviceId{"null"},
                                                 .displayName = "None",
@@ -522,7 +515,7 @@ namespace ao::audio
               return;
             }
 
-            std::ignore = self.resetPlaybackGraph();
+            self.resetPlaybackGraph();
 
             self.invokeOutward(&Impl::onTrackAdvanced, event);
           });
@@ -569,8 +562,7 @@ namespace ao::audio
               return;
             }
 
-            auto const graphGeneration = self.playbackGeneration.load(std::memory_order_acquire);
-            self.handleRouteChanged(status, graphGeneration);
+            self.handleRouteChanged(status);
           });
       });
   }
@@ -578,7 +570,6 @@ namespace ao::audio
   void Player::Impl::handleOutputDevicesChanged(BackendProvider* provider, std::vector<Device> const& devices)
   {
     ensureOnExecutor();
-    // Update individual provider cache
     auto const it =
       std::ranges::find_if(providers, [&](auto const& recordPtr) { return recordPtr->providerPtr.get() == provider; });
 
@@ -587,7 +578,6 @@ namespace ao::audio
       (*it)->devices = devices;
     }
 
-    // Rebuild global cache from all providers
     auto allProviderDevices = std::vector<Device>{};
     auto snapshots = std::vector<BackendProvider::Status>{};
 
@@ -604,7 +594,6 @@ namespace ao::audio
     cachedBackends = std::move(snapshots);
     allDevices = std::move(allProviderDevices);
 
-    // Keep the engine's current device identity and metadata up-to-date.
     auto const currentSnap = enginePtr->status();
     auto const activeIt =
       std::ranges::find_if(allDevices,
@@ -618,7 +607,6 @@ namespace ao::audio
 
     if (optPendingOutputDeviceSelection)
     {
-      // Try to apply pending output
       std::ignore = setOutputDevice(*optPendingOutputDeviceSelection);
     }
 
@@ -627,12 +615,13 @@ namespace ao::audio
     dispatchOutward(&Impl::onOutputDevicesChanged, std::move(snapshot));
   }
 
-  void Player::Impl::handleSystemGraphChanged(std::shared_ptr<GraphObservation> observationPtr,
-                                              std::uint64_t generation)
+  void Player::Impl::handleSystemGraphChanged(std::shared_ptr<GraphObservation> observationPtr)
   {
     ensureOnExecutor();
 
-    if (observationPtr != graphObservationPtr || generation != playbackGeneration.load(std::memory_order_acquire))
+    // Queued graph work keeps its observation alive, so no successor can reuse its address: identity alone rejects
+    // stale work.
+    if (observationPtr != graphObservationPtr)
     {
       return;
     }
@@ -647,20 +636,18 @@ namespace ao::audio
     updateMergedGraph();
 
     gatePtr->dispatch(
-      [observationPtr = std::move(observationPtr), generation, quality = qualityRes, ready = isReady()](
-        Impl& self) mutable
+      [observationPtr = std::move(observationPtr), quality = qualityRes, ready = isReady()](Impl& self) mutable
       {
-        if (observationPtr == self.graphObservationPtr &&
-            generation == self.playbackGeneration.load(std::memory_order_acquire))
+        if (observationPtr == self.graphObservationPtr)
         {
           self.invokeOutward(&Impl::onQualityChanged, quality, ready);
         }
 
-        self.finishGraphObservation(std::move(observationPtr), generation);
+        self.finishGraphObservation(std::move(observationPtr));
       });
   }
 
-  void Player::Impl::finishGraphObservation(std::shared_ptr<GraphObservation> observationPtr, std::uint64_t generation)
+  void Player::Impl::finishGraphObservation(std::shared_ptr<GraphObservation> observationPtr)
   {
     ensureOnExecutor();
     {
@@ -680,8 +667,8 @@ namespace ao::audio
 
     // Keep the admission bit through outward publication. A fresh graph gets a
     // later turn instead of a producer-driven loop monopolizing this executor.
-    deferInternal([observationPtr = std::move(observationPtr), generation](Impl& self) mutable
-                  { self.handleSystemGraphChanged(std::move(observationPtr), generation); });
+    deferInternal([observationPtr = std::move(observationPtr)](Impl& self) mutable
+                  { self.handleSystemGraphChanged(std::move(observationPtr)); });
   }
 
   void Player::Impl::holdOutputRequest(OutputDeviceSelection const& selection)
@@ -696,7 +683,7 @@ namespace ao::audio
     // Retire the old item as well as the stream: discovery may configure the requested
     // backend later, but Engine::setBackend must not restart playback on it.
     acceptAudioBarrier(enginePtr->stopWithBarrier());
-    std::ignore = resetPlaybackGraph();
+    resetPlaybackGraph();
 
     dispatchOutward(&Impl::onStateChanged);
   }
@@ -762,7 +749,7 @@ namespace ao::audio
     }
 
     optPendingOutputDeviceSelection.reset();
-    std::ignore = resetPlaybackGraph();
+    resetPlaybackGraph();
     activeBackendProvider = &provider;
     routingPolicy = policy;
     enginePtr->setBackend(std::move(newBackendPtr), device);
@@ -797,14 +784,9 @@ namespace ao::audio
     return enginePtr && enginePtr->backendId() != kBackendNone && !optPendingOutputDeviceSelection;
   }
 
-  void Player::Impl::handleRouteChanged(Engine::RouteStatus const& status, std::uint64_t generation)
+  void Player::Impl::handleRouteChanged(Engine::RouteStatus const& status)
   {
     ensureOnExecutor();
-
-    if (generation != playbackGeneration.load(std::memory_order_acquire))
-    {
-      return;
-    }
 
     cachedRouteStatus = status;
 
@@ -820,7 +802,7 @@ namespace ao::audio
         graphObservationPtr = observationPtr;
         auto subscription = activeBackendProvider->subscribeGraph(
           status.optAnchor->id,
-          [callbackGatePtr, observationPtr, generation](flow::Graph const& graph)
+          [callbackGatePtr, observationPtr](flow::Graph const& graph)
           {
             if (!callbackGatePtr->canAcceptCallbacks())
             {
@@ -846,10 +828,9 @@ namespace ao::audio
             }
 
             callbackGatePtr->dispatch(
-              [observationPtr, generation](Impl& self)
+              [observationPtr](Impl& self)
               {
-                self.deferInternal([observationPtr, generation](Impl& owner)
-                                   { owner.handleSystemGraphChanged(observationPtr, generation); });
+                self.deferInternal([observationPtr](Impl& owner) { owner.handleSystemGraphChanged(observationPtr); });
               });
           });
 
@@ -879,68 +860,7 @@ namespace ao::audio
   void Player::Impl::updateMergedGraph()
   {
     ensureOnExecutor();
-    auto const& rs = cachedRouteStatus.state;
-
-    // Label the source node with the detected codec (e.g. "FLAC"); fall back to a
-    // generic name before a track is decoded or when the codec is unknown.
-    auto const codecName = audioCodecName(rs.codec);
-    auto sourceName = codecName.empty() ? std::string{"Source"} : std::string{codecName};
-
-    mergedGraph = flow::Graph{
-      .nodes =
-        {
-          // The source node carries the track's native format and lossy-ness; the
-          // decoder node carries the PCM it emits. Keeping them separate makes any
-          // container padding (source -> decoder bit-depth change) a first-class
-          // transition rather than a hidden property of a single conflated node.
-          flow::Node{.id = "ao-source",
-                     .type = flow::NodeType::Source,
-                     .name = std::move(sourceName),
-                     .optFormat = rs.sourceFormat,
-                     .isLossySource = rs.isLossySource,
-                     .sourceChannelLayout = rs.sourceChannelLayout},
-          flow::Node{.id = "ao-decoder",
-                     .type = flow::NodeType::Decoder,
-                     .name = "Decoded PCM",
-                     .optFormat = rs.decoderOutputFormat},
-          flow::Node{.id = "ao-engine",
-                     .type = flow::NodeType::Engine,
-                     .name = "Aobus Engine",
-                     .optFormat = rs.engineOutputFormat},
-        },
-      .connections =
-        {
-          flow::Connection{.sourceId = "ao-source", .destinationId = "ao-decoder", .isActive = true},
-          flow::Connection{.sourceId = "ao-decoder", .destinationId = "ao-engine", .isActive = true},
-        },
-    };
-
-    for (auto const& node : cachedSystemGraph.nodes)
-    {
-      mergedGraph.nodes.push_back(node);
-    }
-
-    for (auto const& link : cachedSystemGraph.connections)
-    {
-      mergedGraph.connections.push_back(link);
-    }
-
-    auto streamNodeId = std::string{};
-
-    for (auto const& node : cachedSystemGraph.nodes)
-    {
-      if (node.type == flow::NodeType::Stream)
-      {
-        streamNodeId = node.id;
-        break;
-      }
-    }
-
-    if (!streamNodeId.empty())
-    {
-      mergedGraph.connections.push_back({.sourceId = "ao-engine", .destinationId = streamNodeId, .isActive = true});
-    }
-
+    mergedGraph = detail::mergePlaybackFlow(cachedRouteStatus.state, cachedSystemGraph);
     qualityRes = analyzeAudioQuality(mergedGraph);
   }
 
@@ -1154,12 +1074,12 @@ namespace ao::audio
     }
 
     _implPtr->acceptAudioBarrier(receiptRes->cancellationBarrier);
-    auto const routeGeneration = _implPtr->resetPlaybackGraph();
+    _implPtr->resetPlaybackGraph();
 
     // A backend may synchronously publish route state during Engine commit.
     // Refresh after Player accepts the receipt so an inline executor cannot
     // strand that already-applied route snapshot behind the old graph epoch.
-    _implPtr->handleRouteChanged(_implPtr->enginePtr->routeStatus(), routeGeneration);
+    _implPtr->handleRouteChanged(_implPtr->enginePtr->routeStatus());
     return receiptRes;
   }
 
@@ -1304,7 +1224,7 @@ namespace ao::audio
     _implPtr->cancelLookaheadPreparation();
     auto const barrier = _implPtr->enginePtr->stopWithBarrier();
     _implPtr->acceptAudioBarrier(barrier);
-    std::ignore = _implPtr->resetPlaybackGraph();
+    _implPtr->resetPlaybackGraph();
     return barrier;
   }
 
@@ -1322,7 +1242,7 @@ namespace ao::audio
     _implPtr->cancelStartPreparation();
     _implPtr->cancelLookaheadPreparation();
     _implPtr->acceptAudioBarrier(*optBarrier);
-    std::ignore = _implPtr->resetPlaybackGraph();
+    _implPtr->resetPlaybackGraph();
     return optBarrier;
   }
 
@@ -1402,18 +1322,6 @@ namespace ao::audio
   {
     _implPtr->ensureOnExecutor();
     return _implPtr->isReady();
-  }
-
-  void Player::handleRouteChanged(Engine::RouteStatus const& status, std::uint64_t generation)
-  {
-    _implPtr->ensureOnExecutor();
-    _implPtr->handleRouteChanged(status, generation);
-  }
-
-  std::uint64_t Player::playbackGeneration() const noexcept
-  {
-    _implPtr->ensureOnExecutor();
-    return _implPtr->playbackGeneration.load(std::memory_order_acquire);
   }
 
   std::uint64_t Player::audioPlaybackGeneration() const noexcept

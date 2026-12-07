@@ -21,9 +21,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief status.message
-     */
     class StatusMessageLabelComponent final : public LayoutComponent
     {
     public:

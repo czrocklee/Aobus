@@ -10,7 +10,6 @@
 
 namespace clang::tidy::readability
 {
-  /// Enforces the brace-initialization requirements of the local-initialization style.
   class BracedInitializationCheck : public ClangTidyCheck
   {
   public:

@@ -573,8 +573,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiFormat - parses independent engine masks and keeps conversion separate from mapping")
   {
-    // This is an independently authored engine descriptor, not a copy of the
-    // source request. These model tests do not execute Initialize/GetMixFormat.
+    // An independently authored engine descriptor, not a copy of the source request.
     auto mix = WAVEFORMATEXTENSIBLE{};
     mix.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
     mix.Format.nChannels = 2;
@@ -677,9 +676,8 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiFormat - exact client mapping requires equal accepted counts and role masks")
   {
-    // The delivery check is a pure comparison against an accepted descriptor;
-    // these sections vary that accepted descriptor away from the application
-    // format without executing Initialize or GetMixFormat.
+    // The delivery check is a pure comparison against an accepted descriptor; these sections vary that descriptor
+    // away from the application format.
     auto const application =
       PcmFormat{.sampleRate = 48000, .channels = 6, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x60f};
     auto const optSideWave = detail::waveFormatFromPcmFormat(application);
@@ -698,10 +696,8 @@ namespace ao::audio::backend::test
 
     SECTION("an accepted count mismatch alone stays unmapped")
     {
-      // A pure accepted descriptor: the same 5.1 side role set with the count
-      // raised to a literal valid 8ch geometry (S16, 48000 Hz). Its partial
-      // role facts stay legal at 8 channels, no invalid source is built and
-      // no native call runs; only the count guard can keep this unmapped.
+      // The same 5.1 side role set with the count raised to a valid 8ch geometry (S16, 48000 Hz); only the count guard
+      // can keep this unmapped.
       auto accepted = *optSideWave;
       accepted.Format.nChannels = 8;
       accepted.Format.nBlockAlign = 16;

@@ -23,8 +23,7 @@ namespace ao::audio::backend::test
 {
   TEST_CASE("AUHAL - local output maps report identity and swapped native readback", "[.manual]")
   {
-    // Explicit opt-in selects an existing exact device UID. No default route,
-    // enumeration fallback, driver provisioning, or shared device setting changes.
+    // Explicit opt-in selects an existing exact device UID; no default route or enumeration fallback.
     auto const* selectedUid = std::getenv("AOBUS_TEST_COREAUDIO_DEVICE_UID");
     REQUIRE(selectedUid != nullptr);
     REQUIRE(selectedUid[0] != '\0');
@@ -98,7 +97,6 @@ namespace ao::audio::backend::test
     WARN("Own AUHAL request 48000Hz interleaved 2ch Signed16 client OSStatus=" << status);
     REQUIRE(status == ::noErr);
 
-    // No callback is installed and the unit is never started or rendered.
     // Initialization and map changes belong only to this disposable output unit.
     status = ::AudioUnitInitialize(unit);
     initialized = status == ::noErr;

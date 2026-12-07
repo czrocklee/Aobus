@@ -521,7 +521,7 @@ namespace ao::media::cue
     }
 
     // Every diagnostic that quotes sheet text must use this helper. A token that
-    // already fits keeps the historical quoted form, with no ellipsis or count.
+    // already fits is quoted whole, with no ellipsis or count.
     std::string quoteDiagnosticExcerpt(std::string_view const text)
     {
       if (text.size() <= kDiagnosticExcerptBytes)

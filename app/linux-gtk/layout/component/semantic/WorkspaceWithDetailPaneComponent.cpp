@@ -30,11 +30,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief workspace.withDetailPane
-     *
-     * Transitional composite that replicates the current stack + detail handle + revealer.
-     */
     class WorkspaceWithDetailPaneComponent final : public LayoutComponent
     {
     public:
@@ -69,7 +64,6 @@ namespace ao::gtk::layout
           _container.append(*_stack);
         }
 
-        // Handle
         updateHandlePresentation(false);
         _handle.add_css_class("ao-detail-handle");
         _handle.set_valign(Gtk::Align::CENTER);

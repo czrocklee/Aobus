@@ -55,7 +55,6 @@ namespace ao::library
     return _database.reader(transaction.native(*_identity)).maxKey();
   }
 
-  // Reader implementation
   ListStore::Reader::Reader(lmdb::IntegerKeyDatabase::Reader reader)
     : _reader{std::move(reader)}
   {
@@ -87,7 +86,6 @@ namespace ao::library
     return view;
   }
 
-  // Iterator implementation
   ListStore::Reader::Iterator::Iterator(lmdb::IntegerKeyDatabase::Reader::Iterator&& iter)
     : _iter{std::move(iter)}
   {
@@ -115,7 +113,6 @@ namespace ao::library
     return {listId, view};
   }
 
-  // Writer implementation
   ListStore::Writer::Writer(lmdb::IntegerKeyDatabase::Writer&& writer)
     : _writer{std::move(writer)}
   {

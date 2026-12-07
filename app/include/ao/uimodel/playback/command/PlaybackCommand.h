@@ -24,13 +24,7 @@ namespace ao::uimodel
     CycleRepeat,
   };
 
-  /**
-   * @brief The id a document or a keymap names @p command by.
-   *
-   * The same spelling every shell accepts, and the same one the `playback.*`
-   * action ids carry after their category, so a reader who knows one knows the
-   * other.
-   */
+  /** The spelling every shell accepts; the `playback.*` action ids carry the same one after their category. */
   constexpr std::string_view playbackCommandId(PlaybackCommand const command) noexcept
   {
     switch (command)
@@ -48,7 +42,6 @@ namespace ao::uimodel
     return {};
   }
 
-  /// The command @p id names, or nullopt when nothing does.
   std::optional<PlaybackCommand> playbackCommandFor(std::string_view id) noexcept;
 
   /// Every command id, for a descriptor that offers the whole transport.
@@ -57,12 +50,6 @@ namespace ao::uimodel
   /// Every command, for a shell registering the whole transport.
   std::span<PlaybackCommand const> playbackCommands() noexcept;
 
-  /**
-   * @brief The action id a shell registers @p command under.
-   *
-   * A transport command is a shell action in every frontend, and naming it is
-   * the same act everywhere, so the id is derived here rather than spelled out
-   * once per shell.
-   */
+  /** The `playback.<playbackCommandId>` action id every shell registers @p command under. */
   std::string playbackCommandActionId(PlaybackCommand command);
 } // namespace ao::uimodel

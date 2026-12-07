@@ -328,8 +328,6 @@ namespace
       return _appProviderPtr;
     }
 
-    // --- Step plumbing -----------------------------------------------------
-
     void enqueueStep(Step step)
     {
       auto const queued = _window.DispatcherQueue().TryEnqueue([this, step] { runStep(step); });
@@ -388,8 +386,6 @@ namespace
       _report.record(detail);
       finish();
     }
-
-    // --- Observation helpers ----------------------------------------------
 
     std::vector<ProjectedTrackRow> selectedNativeRows() const
     {
@@ -586,8 +582,6 @@ namespace
       _report.check(isEverySelectedNativeTrackSeeded(), "the native selection contains no phantom track ids");
       verifyAutomationSelection(expectedIds);
     }
-
-    // --- Steps -------------------------------------------------------------
 
     ao::Result<> seedCoreLibrary(std::filesystem::path const& musicRoot)
     {
@@ -2558,8 +2552,6 @@ namespace
       enqueueStep(&WinUiTrackTableProbeApplication::a15PresentationStep);
     }
 
-    // --- Presentation and transport probe steps -----------------------------
-
     ao::winui::layout::LayoutBuildContext makeBuildContext()
     {
       return ao::winui::layout::LayoutBuildContext{
@@ -3102,7 +3094,6 @@ namespace
         repeatOff.hasSymbolIcon && repeatAll.hasSymbolIcon && repeatOff.symbolValue == repeatAll.symbolValue,
         "an idle repeat button and an engaged repeat-all button share the repeat glyph");
 
-      // Shuffle engagement follows the same public command surface.
       commands.setShuffleMode(ao::rt::ShuffleMode::On);
       auto const shuffleOn = captureTransportVisuals("toggleShuffle");
       auto const shuffleExpectedEnabled = _playbackActionsPtr->isEnabled(ao::uimodel::PlaybackCommand::ToggleShuffle);
@@ -3385,8 +3376,6 @@ namespace
       _root.RequestedTheme(ElementTheme::Default);
       enqueueStep(&WinUiTrackTableProbeApplication::navigationComposeStep);
     }
-
-    // --- Native navigation chrome clearance --------------------------------
 
     void navigationComposeStep()
     {
@@ -3685,8 +3674,6 @@ namespace
       }
     }
 
-    // --- Track-table List authoring feedback ------------------------------
-
     void listFeedbackSetupStep()
     {
       _report.beginScenario("an order command on All Tracks explains the refusal in the idle Modern activity strip");
@@ -3975,8 +3962,6 @@ namespace
       finish();
     }
 
-    // --- Native surface discovery -------------------------------------------
-
     static ListView findListView(winrt::Microsoft::UI::Xaml::DependencyObject const& node)
     {
       if (auto const list = node.try_as<ListView>(); list)
@@ -4263,8 +4248,6 @@ namespace
       verifyHeaderResizeName(L"title", L"Resize Title column");
       verifyHeaderResizeName(L"artist", L"Resize Artist column");
     }
-
-    // --- Teardown ------------------------------------------------------------
 
     void finish()
     {

@@ -32,7 +32,6 @@ namespace ao::desktop
     friend bool operator==(LibrarySwitchPlan const&, LibrarySwitchPlan const&) = default;
   };
 
-  /** Validate and normalize a desktop Open Library request. */
   Result<LibrarySwitchPlan> planLibrarySwitch(std::filesystem::path const& activeRoot,
                                               std::filesystem::path requestedRoot,
                                               bool scanAfterOpen);

@@ -499,7 +499,7 @@ namespace ao::gtk
     _errorLabel.set_visible(false);
     _errorLabel.set_wrap(true);
     _errorLabel.set_halign(Gtk::Align::START);
-    _errorLabel.add_css_class("ao-layout-error"); // Reuse existing error style if appropriate
+    _errorLabel.add_css_class("ao-layout-error");
     _leftPanel.append(_errorLabel);
 
     _rightPanel.set_orientation(Gtk::Orientation::VERTICAL);
@@ -527,7 +527,7 @@ namespace ao::gtk
     _previewScrolledWindow.set_min_content_height(kPreviewMinContentHeight);
     _previewScrolledWindow.set_max_content_width(kPreviewMaxContentWidth);
     _previewScrolledWindow.set_max_content_height(kPreviewMaxContentHeight);
-    _previewScrolledWindow.add_css_class("ao-content-shell-modern"); // Reuse shell styling
+    _previewScrolledWindow.add_css_class("ao-content-shell-modern");
     _previewColumnView.set_show_row_separators(true);
     _previewScrolledWindow.set_child(_previewColumnView);
     _rightPanel.append(_previewScrolledWindow);

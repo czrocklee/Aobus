@@ -277,7 +277,6 @@ namespace ao::cli::test
     result = fixture.run({"tag", "add", "chill", "--filter", "$title ~ \"HiRes\""});
     REQUIRE(result.status == 0);
 
-    // --filter resolves the same targets tag add and tag remove accept.
     result = fixture.run({"tag", "show", "--filter", "$title ~ \"Test\""});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "fav"));
@@ -292,7 +291,6 @@ namespace ao::cli::test
     REQUIRE(tree.rootref()["tags"].num_children() == 1);
     CHECK(yaml::scalarView(tree.rootref()["tags"][0]) == "fav");
 
-    // The intersection rule is unchanged: tracks that share no tag report none.
     result = fixture.run({"-O", "json", "tag", "show", "--filter", "$title ~ \"Title\""});
     REQUIRE(result.status == 0);
     tree = parseYaml(result.out);
@@ -301,7 +299,6 @@ namespace ao::cli::test
     REQUIRE(tree.rootref()["tags"].is_seq());
     CHECK(tree.rootref()["tags"].num_children() == 0);
 
-    // The mutual-exclusion and requirement rules match tag add and tag remove.
     checkDomainFailure(fixture.run({"tag", "show", "1", "--filter", "$title ~ \"Test\""}),
                        "tag command accepts either explicit ids or --filter, not both");
     checkDomainFailure(fixture.run({"tag", "show"}), "tag command requires track ids or --filter");

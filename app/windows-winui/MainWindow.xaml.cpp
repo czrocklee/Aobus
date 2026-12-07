@@ -164,7 +164,6 @@ namespace winrt::Aobus::implementation
       }
     };
 
-    // The window reports into whichever shell generation is live.
     session.setCallbacks({
       .onStatus = reportStatus,
       .onFailure =

@@ -744,8 +744,6 @@ namespace ao::audio
     return _implPtr->info;
   }
 
-  // Implementation of callbacks
-
   ::FLAC__StreamDecoderReadStatus FlacDecoderSession::Impl::readCallback(::FLAC__StreamDecoder const* /*decoder*/,
                                                                          ::FLAC__byte* buffer,
                                                                          std::size_t* bytes,

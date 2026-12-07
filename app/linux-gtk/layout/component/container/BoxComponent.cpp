@@ -23,9 +23,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief A box container component.
-     */
     class BoxComponent final : public LayoutComponent
     {
     public:

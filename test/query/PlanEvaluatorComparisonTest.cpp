@@ -106,7 +106,6 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches year greater-than only above threshold")
   {
-    // Simple year > test to verify year comparison works
     auto expr = parseOk("$year > 2000");
     auto plan = compileOk(expr);
     auto evaluator = PlanEvaluator{};

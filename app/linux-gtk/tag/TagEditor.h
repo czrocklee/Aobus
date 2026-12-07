@@ -53,7 +53,6 @@ namespace ao::gtk
 
     void setup(rt::Library const& reads, std::vector<TrackId> const& selectedTrackIds);
 
-    // Signals
     TagsChangedSignal& signalTagsChanged() { return _tagsChanged; }
 
   protected:

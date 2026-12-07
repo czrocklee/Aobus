@@ -165,8 +165,7 @@ namespace ao::tui::test
       return sections;
     }
 
-    // Reference implementation of the header interleaving used by trackTableView
-    // before virtualization, against which enumerateTrackTableRows is checked.
+    // Reference implementation of the header interleaving, against which enumerateTrackTableRows is checked.
     std::vector<TrackTableRowRef> bruteForceTrackTableRows(std::span<TrackSection const> const sections,
                                                            std::size_t const trackCount)
     {
@@ -796,7 +795,6 @@ namespace ao::tui::test
     row.title.clear();
     CHECK(trackDisplayTitle(english, row) == "untitled.flac");
 
-    // A present path with no filename is not an absent path.
     row.optUriPath = std::filesystem::path{"music/"};
     CHECK(trackDisplayTitle(english, row).empty());
 
@@ -1166,7 +1164,6 @@ namespace ao::tui::test
 
     CHECK(full.text == windowed.text);
     CHECK(full.screen.ToString() == windowed.screen.ToString());
-    // The enclosing section header for the selected row stays visible.
     auto const sectionLine = lineIndexContaining(windowed.text, "Album 005");
     REQUIRE(sectionLine >= 0);
     CHECK(windowed.text.contains(std::format("Track {:05}", selected)));
@@ -1361,7 +1358,6 @@ namespace ao::tui::test
     CHECK(warmWithoutPlaying == reference);
     CHECK(cache.cachedRowCount() == tracks.size());
 
-    // Clearing drops every cached row; the next frame repopulates identically.
     cache.clear();
     CHECK(cache.cachedRowCount() == 0);
     auto const afterClear = renderText(trackTableView(tracks, 0, kInvalidTrackId, presentation, options), 120);
@@ -1391,7 +1387,6 @@ namespace ao::tui::test
     CHECK(frame == reference);
     CHECK(cache.cachedRowCount() <= cache.maxCachedRows());
 
-    // A zero-capacity cache skips insertion instead of exceeding its bound.
     auto zeroCache = TrackTableRowTextCache{0};
     auto zeroOptions = baseOptions;
     zeroOptions.optRowTextCache = TrackTableRowCacheBinding{zeroCache, 1};

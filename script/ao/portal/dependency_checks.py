@@ -158,7 +158,6 @@ def write_report(report: dict[str, Any], destination: Path | None) -> None:
 
 
 def check(request: Request, *, json_output: Path | None = None) -> int:
-    """One operation admits the SDK, verifies digests, and reports the actual facts."""
     report = verified_report(request)
     for manifest in report["manifests"]:
         facts = manifest["facts"]

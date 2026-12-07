@@ -58,8 +58,6 @@ namespace ao::rt
   };
 
   /**
-   * @brief Reads the bytes a resource names, or reports that none can be reproduced.
-   *
    * Walks by cost: the derived disk cache first, then every referencing carrier.
    * A source answers only when its bytes hash to the descriptor digest; missing,
    * unreadable, changed, or unsupported carriers advance to the next candidate

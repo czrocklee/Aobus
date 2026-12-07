@@ -781,7 +781,6 @@ class _Adapter:
         return self._nix_header_files[anchor]
 
     def _resolve_headers(self, name: str, header_dirs: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Return sparse header trees and ordered include paths."""
         headers: list[dict[str, Any]] = []
         includes: list[dict[str, Any]] = []
         header_trees: dict[Path, int] = {}

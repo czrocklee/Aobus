@@ -333,14 +333,12 @@ namespace ao::rt::test
 
     SECTION("Remove custom key")
     {
-      // First add it
       {
         auto patch = MetadataPatch{};
         patch.customUpdates["ToDelete"] = "Value";
         REQUIRE(commandsFixture.updateMetadata(targetIds, patch));
       }
 
-      // Then remove it
       {
         auto patch = MetadataPatch{};
         patch.customUpdates["ToDelete"] = std::nullopt;

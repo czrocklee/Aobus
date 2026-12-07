@@ -29,8 +29,6 @@ namespace ao::library
   using AudioIdentityProgressCallback = compat::MoveOnlyFunction<void(double fraction)>;
 
   /**
-   * Compute the identity of the file's encoded audio payload.
-   *
    * audioPayload must be non-empty. Cancellation returns an empty optional. A
    * completed calculation returns an identity. File opening and encoded-payload
    * parsing belong to the caller and retain their own Result channels.

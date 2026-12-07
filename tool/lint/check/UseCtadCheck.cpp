@@ -558,7 +558,6 @@ namespace clang::tidy::readability
       return tmpl != nullptr && !isa<TypeAliasTemplateDecl>(tmpl);
     }
 
-    // Recursively check whether a QualType references a given TemplateTypeParmDecl.
     bool hasTemplateParameterReference(QualType type, TemplateTypeParmDecl const* parameter, std::int32_t depth)
     {
       if (type.isNull() || parameter == nullptr || depth > kMaxTypeReferencesDepth)
@@ -568,7 +567,6 @@ namespace clang::tidy::readability
 
       type = type.getNonReferenceType().getUnqualifiedType();
 
-      // Direct match: the type *is* the template parameter.
       if (auto const* parmType = type->getAs<TemplateTypeParmType>(); parmType != nullptr)
       {
         return parmType->getDepth() == parameter->getDepth() && parmType->getIndex() == parameter->getIndex();
@@ -587,23 +585,20 @@ namespace clang::tidy::readability
                hasTemplateParameterReference(substParmType->getReplacementType(), parameter, depth + 1);
       }
 
-      // Pointer / array element type.
       if (type->isPointerType() || type->isArrayType())
       {
         return hasTemplateParameterReference(
           type->getPointeeOrArrayElementType()->getCanonicalTypeInternal(), parameter, depth + 1);
       }
 
-      // Template specialization: check each template argument recursively.
-      // Alias templates are not generally deducible in CTAD, so be conservative and do not
-      // consider a parameter deducible merely because it appears in an alias template argument list.
+      // Alias templates are not generally deducible in CTAD, so a parameter in an alias template argument list is
+      // not deducible.
       if (auto const* tst = type->getAs<TemplateSpecializationType>();
           isNonAliasTemplateSpecialization(tst) && hasTemplateParameterReference(tst, parameter, depth))
       {
         return true;
       }
 
-      // Also try the desugared RecordType path (for type aliases / elaborated types).
       if (auto const* spec = getTemplateSpecialization(type); hasTemplateParameterReference(spec, parameter, depth))
       {
         return true;
@@ -634,10 +629,8 @@ namespace clang::tidy::readability
       return false;
     }
 
-    // Conservative check: if any explicitly-written template argument is a non-type argument,
-    // suppress the CTAD suggestion. Determining whether non-type arguments are deducible from
-    // constructor parameters is complex and error-prone, so we err on the side of avoiding
-    // unsafe suggestions.
+    // Deducibility of non-type arguments from constructor parameters cannot be checked reliably, so any explicit one
+    // suppresses the suggestion.
     bool hasExplicitNonTypeArgument(ClassTemplateSpecializationDecl const* spec, std::uint32_t explicitTemplateArgCount)
     {
       if (spec == nullptr || explicitTemplateArgCount == 0)
@@ -649,9 +642,6 @@ namespace clang::tidy::readability
 
       for (std::uint32_t i = 0; i < explicitTemplateArgCount && i < args.size(); ++i)
       {
-        // Any argument that is not a type argument (and not a pack, which is handled separately)
-        // is considered non-deducible: non-type and template-template arguments cannot reliably
-        // be checked for deducibility from constructor parameters.
         if (auto const kind = args[i].getKind(); kind != TemplateArgument::Type && kind != TemplateArgument::Pack)
         {
           return true;
@@ -830,9 +820,8 @@ namespace clang::tidy::readability
       return canOmit;
     }
 
-    // Check whether an explicitly-written class template argument is not deducible from the
-    // constructor's parameter types. When such an argument is unreachable, CTAD may select a
-    // default or a deduction guide that differs from the explicit specialization.
+    // An unreachable explicit argument lets CTAD pick a default or deduction guide that differs from the explicit
+    // specialization.
     bool hasExplicitNonDeducibleTemplateParameter(CXXConstructExpr const* construct,
                                                   std::uint32_t explicitTemplateArgCount)
     {
@@ -869,8 +858,6 @@ namespace clang::tidy::readability
         return false;
       }
 
-      // Conservative: non-type arguments are difficult to verify for deducibility, so
-      // suppress the warning whenever they are explicitly provided.
       if (hasExplicitNonTypeArgument(spec, explicitTemplateArgCount))
       {
         return true;

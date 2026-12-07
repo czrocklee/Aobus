@@ -10,7 +10,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from unittest.mock import Mock, patch
 
@@ -174,15 +174,15 @@ class BazelWorkspaceTests(unittest.TestCase):
             },
         }
 
-        def download(url, timeout=None):
-            return closing(io.BytesIO(b"wrong"))
+        def download(_url, destination):
+            destination.write_bytes(b"wrong")
 
         with (
             patch.object(native, "read_json", return_value=lock),
             patch.object(native, "native_platform", return_value="macos"),
             patch.object(workspace, "_artifact_key", return_value="darwin-arm64"),
             patch.object(workspace, "_managed_tool", return_value=executable),
-            patch.object(workspace.urllib.request, "urlopen", side_effect=download),
+            patch.object(workspace.downloads, "download", side_effect=download),
             patch.dict(os.environ, {}, clear=True),
         ):
             with self.assertRaisesRegex(native.BazelWorkspaceError, "SHA-256"):
@@ -205,7 +205,7 @@ class BazelWorkspaceTests(unittest.TestCase):
             patch.object(workspace, "_artifact_key", return_value="darwin-arm64"),
             patch.object(workspace, "_managed_tool", return_value=executable),
             patch.object(
-                workspace.urllib.request, "urlopen", side_effect=lambda url, timeout=None: closing(io.BytesIO(payload))
+                workspace.downloads.urllib.request, "urlopen", side_effect=lambda url, *, timeout: io.BytesIO(payload)
             ) as fetch,
             patch.object(workspace, "_tool_version") as version,
             patch.object(workspace.os, "replace", wraps=os.replace) as replace,
@@ -215,8 +215,6 @@ class BazelWorkspaceTests(unittest.TestCase):
             self.assertEqual(workspace.bazel_executable(), executable)
         self.assertEqual(executable.read_bytes(), payload)
         self.assertEqual(version.call_count, 2)
-        # The download is bounded by an explicit socket timeout, and only the
-        # installing call fetches; the ready call reuses the verified bytes.
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(fetch.call_args.args[0], lock["artifacts"]["darwin-arm64"]["url"])
         self.assertTrue(0 < fetch.call_args.kwargs["timeout"] < float("inf"))
@@ -245,12 +243,11 @@ class BazelWorkspaceTests(unittest.TestCase):
             patch.object(workspace, "_artifact_key", return_value="darwin-arm64"),
             patch.object(workspace, "_managed_tool", return_value=executable),
             patch.object(
-                workspace.urllib.request, "urlopen", side_effect=lambda url, timeout=None: closing(io.BytesIO(payload))
+                workspace.downloads.urllib.request, "urlopen", side_effect=lambda url, *, timeout: io.BytesIO(payload)
             ) as fetch,
             patch.object(workspace, "_tool_version"),
             patch.dict(os.environ, {}, clear=True),
         ):
-            # A ready command keeps failing closed on corrupt bytes without downloading.
             with self.assertRaisesRegex(native.BazelWorkspaceError, "SHA-256 mismatch"):
                 workspace.bazel_executable()
             fetch.assert_not_called()
@@ -301,7 +298,6 @@ class BazelWorkspaceTests(unittest.TestCase):
             workspace._publish_tool(download, executable, hashlib.sha256(payload).hexdigest())
         replace.assert_called_once()
         self.assertEqual(executable.read_bytes(), payload)
-        # A blocked replace reuses only verified bytes: corrupt bytes stay an error.
         executable.write_bytes(b"corrupt managed bytes")
         with patch.object(workspace.os, "replace", side_effect=PermissionError("started executable")):
             with self.assertRaises(PermissionError):
@@ -894,8 +890,7 @@ class BazelWorkspaceTests(unittest.TestCase):
         symbolizer.touch()
         symbolizer.chmod(0o755)
         # Keep the resolver's audit hook isolated from the unittest process.
-        # Each new consumer has an authored subplan/SDK selection, independent
-        # of gperf. Production provider guards are not changed for this fixture.
+        # Each new consumer has an authored subplan/SDK selection, independent of gperf.
         controller = textwrap.dedent(
             """\
             import json

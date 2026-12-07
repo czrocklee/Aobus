@@ -317,15 +317,8 @@ namespace ao::cli
     }
 
     /**
-     * @brief What the covers tracks currently reference would occupy.
-     *
-     * The store holds no bytes any more, so this is the summed length of the
-     * descriptors the live tracks reach, counting each reachable descriptor once
-     * however many tracks name it. Summing every row instead would inflate the
-     * figure with covers the library no longer has: descriptors are append-only,
-     * so a rescanned library keeps rows for content no track names. The row count
-     * is the separate figure, and the two disagreeing is the normal state of a
-     * library that has been rescanned.
+     * Sums the descriptor lengths reachable from live tracks, counting each descriptor once.
+     * Descriptors are append-only, so the row count can exceed this after a rescan.
      */
     std::uint64_t reachableResourceBytes(library::MusicLibrary const& ml, library::ReadTransaction const& transaction)
     {
@@ -1518,7 +1511,6 @@ namespace ao::cli
 
         std::println(os, "    Status: {}", formatFileStatus(view.status()));
 
-        // Membership stays beside the stored binding. Track zero is not replaced by a member.
         if (view.segmentCount() != 0)
         {
           std::println(os, "    Track IDs: {}", formatTrackIdList(view.segmentTrackIds()));
@@ -1528,8 +1520,7 @@ namespace ao::cli
       }
     }
 
-    /// A row is a descriptor now, so there is nothing to preview: the dump shows
-    /// the identity and the length, and `--raw` shows the stored 36 bytes.
+    /// The dump shows the identity and the length; `--raw` shows the stored 36 bytes.
     void dumpResources(library::MusicLibrary const& ml, bool raw, std::ostream& os)
     {
       auto const transaction = ml.readTransaction();

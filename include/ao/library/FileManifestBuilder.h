@@ -22,9 +22,6 @@ namespace ao::library
 {
   class FileManifestView;
 
-  /**
-   * FileManifestBuilder - Fluent builder for constructing file manifest binary data.
-   */
   class FileManifestBuilder final
   {
   public:

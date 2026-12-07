@@ -51,12 +51,11 @@ namespace ao::media::file::mp4::test
       return atom;
     }
 
-    // The body of a data child: its type word, its locale word, then the value.
     std::vector<std::uint8_t> makeDataChildBody(std::string_view value, std::uint32_t dataType = 1)
     {
       auto dataBody = std::vector<std::uint8_t>{};
       ao::test::mp4::appendBe32(dataBody, dataType);
-      ao::test::mp4::appendBe32(dataBody, 0); // Locale.
+      ao::test::mp4::appendBe32(dataBody, 0);
       dataBody.insert(dataBody.end(), value.begin(), value.end());
       return dataBody;
     }
@@ -140,7 +139,6 @@ namespace ao::media::file::mp4::test
     {
       auto data = std::vector<std::uint8_t>{};
 
-      // 1. Build ilst
       auto ilstBody = std::vector<std::uint8_t>{};
 
       auto addTextAtom = [&](char const* type, std::string_view text)
@@ -221,7 +219,6 @@ namespace ao::media::file::mp4::test
       addCoverAtom(0xCC);
       addCoverAtom(0xEE);
 
-      // trkn atom (Track)
       {
         auto trkn = TrknAtomLayout{};
         trkn.common.common.length = sizeof(TrknAtomLayout);
@@ -236,7 +233,6 @@ namespace ao::media::file::mp4::test
         ilstBody.insert(ilstBody.end(), atom.begin(), atom.end());
       }
 
-      // disk atom (Disc)
       {
         auto disk = DiskAtomLayout{};
         disk.common.common.length = sizeof(DiskAtomLayout);
@@ -251,12 +247,11 @@ namespace ao::media::file::mp4::test
         ilstBody.insert(ilstBody.end(), atom.begin(), atom.end());
       }
 
-      // Unknown atom
       addTextAtom("XUNK", "UnknownValue");
 
       auto const ilstAtom = ao::test::mp4::makeAtom("ilst", ilstBody);
 
-      auto metaBody = std::vector<std::uint8_t>{0, 0, 0, 0}; // Meta header
+      auto metaBody = std::vector<std::uint8_t>{0, 0, 0, 0};
       metaBody.insert(metaBody.end(), ilstAtom.begin(), ilstAtom.end());
 
       auto const metaAtom = ao::test::mp4::makeAtom("meta", metaBody);
@@ -267,7 +262,6 @@ namespace ao::media::file::mp4::test
       auto const udtaAtom = ao::test::mp4::makeAtom("udta", udtaBody);
       auto const trakAtom = ao::test::mp4::makeAudioTrackAtom(sampleEntryType, sampleEntryExtensions);
 
-      // 4. Assemble moov
       auto moovBody = std::vector<std::uint8_t>{};
       moovBody.insert(moovBody.end(), udtaAtom.begin(), udtaAtom.end());
       moovBody.insert(moovBody.end(), trakAtom.begin(), trakAtom.end());
@@ -278,10 +272,9 @@ namespace ao::media::file::mp4::test
       return data;
     }
 
-    // A meta/keys atom whose mdta key entries carry @p keys, in order.
     std::vector<std::uint8_t> makeMdtaKeysAtom(std::span<std::string_view const> keys)
     {
-      auto body = std::vector<std::uint8_t>{0, 0, 0, 0}; // version/flags
+      auto body = std::vector<std::uint8_t>{0, 0, 0, 0};
       ao::test::mp4::appendBe32(body, static_cast<std::uint32_t>(keys.size()));
 
       for (auto const key : keys)
@@ -924,7 +917,6 @@ namespace ao::media::file::mp4::test
       return std::string{readContent(file).text(TextField::Work)};
     };
 
-    // All six ASCII whitespace characters.
     auto const blank = std::string{" \t\n\r\f\v"};
 
     SECTION("©wrk wins over every alias in both orders")
@@ -959,15 +951,12 @@ namespace ao::media::file::mp4::test
 
     SECTION("a blank higher source does not suppress the lower one in either order")
     {
-      // ©wrk blank around ©grp.
       CHECK(readWork(join({wrk(blank), grp("AtomGrouping")})) == "AtomGrouping");
       CHECK(readWork(join({grp("AtomGrouping"), wrk(blank)})) == "AtomGrouping");
 
-      // mdta work blank around ©grp.
       CHECK(readWork(join({mdtaWork(blank), grp("AtomGrouping")})) == "AtomGrouping");
       CHECK(readWork(join({grp("AtomGrouping"), mdtaWork(blank)})) == "AtomGrouping");
 
-      // ©grp blank around mdta grouping.
       CHECK(readWork(join({grp(blank), mdtaGrouping("MdtaGrouping")})) == "MdtaGrouping");
       CHECK(readWork(join({mdtaGrouping("MdtaGrouping"), grp(blank)})) == "MdtaGrouping");
     }
@@ -1125,7 +1114,7 @@ namespace ao::media::file::mp4::test
       child.push_back('t');
       child.push_back('a');
       ao::test::mp4::appendBe32(child, 13); // JPEG
-      ao::test::mp4::appendBe32(child, 0);  // locale
+      ao::test::mp4::appendBe32(child, 0);
       child.insert(child.end(), payload.begin(), payload.end());
       return child;
     };
@@ -1133,7 +1122,6 @@ namespace ao::media::file::mp4::test
     auto const child1 = makeDataChild({0xAA, 0xBB});
     auto const child2 = makeDataChild({0xDD, 0xEE, 0xFF});
 
-    // Combine into a single covr atom body
     auto covrBody = std::vector<std::uint8_t>{};
     covrBody.insert(covrBody.end(), child1.begin(), child1.end());
     covrBody.insert(covrBody.end(), child2.begin(), child2.end());

@@ -94,7 +94,6 @@ namespace ao::audio::test
     REQUIRE((channels >= 1U && channels <= 8U));
     REQUIRE((bitsPerSample == 16U || bitsPerSample == 24U));
 
-    // Stream marker, last-metadata-block flag with STREAMINFO type, length.
     auto bytes = std::vector<std::uint8_t>{'f', 'L', 'a', 'C', 0x80, 0x00, 0x00, 0x22};
 
     appendBigEndianUnsigned(bytes, kFrameSamples, 2);
@@ -104,7 +103,6 @@ namespace ao::audio::test
                         (static_cast<std::uint64_t>(channels - 1U) << 41) |
                         (static_cast<std::uint64_t>(bitsPerSample - 1U) << 36) | totalSamples;
     appendBigEndianUnsigned(bytes, packed, 8);
-    // MD5 signature absent: sixteen zero bytes.
     bytes.insert(bytes.end(), std::size_t{16}, std::uint8_t{0});
 
     return bytes;

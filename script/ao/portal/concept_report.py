@@ -130,7 +130,7 @@ def assemble_report(
     root: Path = PROJECT_ROOT,
     chains: Sequence[concept_scope.ConstructionChain] | None = None,
 ) -> dict[str, object]:
-    """Assemble unchanged concept arithmetic only from complete admitted observations."""
+    """Assemble concept metrics only from complete admitted observations."""
     catalog = concept_scope.CONSTRUCTION_CHAINS if chains is None else tuple(chains)
     if chains is None:
         missing_chains = concept_scope.validate_construction_chains(root)
@@ -410,9 +410,6 @@ class _Collector:
         line = _line(node)
         header = self._relative_file(current.file)
         if kind in {"CXXRecordDecl", "ClassTemplateDecl"}:
-            if kind == "CXXRecordDecl" and not node.get("completeDefinition") and not node.get("bases"):
-                # Keep incomplete standalone forward declarations; they still name a public type.
-                pass
             self._add(PublicDeclaration("class", qualified, header, self.area, line))
             return True
         if kind == "EnumDecl":

@@ -141,7 +141,6 @@ namespace ao::uimodel::test
     CHECK_FALSE(year.mixed);
     CHECK(year.text.empty());
 
-    // Single-target empty input is a replacement, compared with the captured value.
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{firstId}, spec, form));
     form.setFieldInput(rt::TrackField::Title, textEdit(""));
     form.setFieldInput(rt::TrackField::Year, numberEdit(0));

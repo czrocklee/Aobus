@@ -124,9 +124,6 @@ namespace ao::audio::backend
     }
   } // namespace
 
-  /**
-   * @brief Implementation of PipeWireBackend.
-   */
   struct PipeWireBackend::Impl final
   {
     Impl() = default;
@@ -162,7 +159,6 @@ namespace ao::audio::backend
     Impl(Impl&&) = delete;
     Impl& operator=(Impl&&) = delete;
 
-    // Event Handlers
     void handleStreamProcess();
     void handleStreamParamChanged(std::uint32_t id, ::spa_pod const* param);
     void handleStreamStateChanged(::pw_stream_state oldState, ::pw_stream_state newState, char const* errorMessage);
@@ -176,7 +172,6 @@ namespace ao::audio::backend
 
     static ::pw_stream_events const kStreamEvents;
 
-    // Members
     PipeWireEnvironmentGuard envGuard;
     RenderTarget* renderTarget = nullptr;
     SignalFormat sourceFormat;
@@ -426,7 +421,6 @@ namespace ao::audio::backend
 
   void PipeWireBackend::Impl::handlePropsParam(::spa_pod const* param)
   {
-    // Parse SPA_PROP_volume and SPA_PROP_mute from the Props pod
     if (auto const* prop = ::spa_pod_find_prop(param, nullptr, SPA_PROP_volume); prop != nullptr)
     {
       if (float volFloat = 0.0F; ::spa_pod_get_float(&prop->value, &volFloat) == 0)

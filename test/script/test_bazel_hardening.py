@@ -96,7 +96,6 @@ class LinuxHardeningTest(unittest.TestCase):
             compiler_probe.nix_cc_wrapper()
 
     def test_unknown_verifier_configuration_is_not_treated_as_an_optimized_profile(self):
-        # "fast" is not an alias: only the exact fastbuild name is admitted.
         with self.assertRaisesRegex(ValueError, "configuration"):
             bazel_verify._expected_hardening_environment("fast")
 

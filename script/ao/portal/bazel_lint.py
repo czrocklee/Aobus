@@ -71,8 +71,6 @@ AttributeValue = tuple[str, ...] | str | bool | int
 
 @dataclass(frozen=True)
 class Rule:
-    """One rule node from Bazel's query XML."""
-
     label: str
     kind: str
     attributes: Mapping[str, AttributeValue]
@@ -146,11 +144,9 @@ class QueryGraph:
         )
 
     def native_sources(self, label: str) -> tuple[str, ...]:
-        """Return the native translation units declared by one owner."""
         return tuple(source for source in self._rule_srcs(label) if _is_source(source))
 
     def declared_paths(self, label: str) -> tuple[str, ...]:
-        """Return every srcs/hdrs/textual/additional input one owner declares."""
         if label not in self.rules:
             return ()
         paths = list(self._rule_srcs(label))
@@ -158,7 +154,6 @@ class QueryGraph:
         return tuple(dict.fromkeys(paths))
 
     def _closure(self, label: str, active: frozenset[str]) -> frozenset[str]:
-        """Return the project rules ``label`` reaches through its dependencies."""
         if label in self._closures:
             return self._closures[label]
         if label in active or len(active) > 256:
@@ -299,7 +294,6 @@ def _query_word(label: str) -> str:
 
 
 def _target_path(label: str) -> str:
-    """Return the checkout path of one canonical main-repository target label."""
     package, _, name = label[2:].partition(":")
     return f"{package}/{name}" if package else name
 
@@ -363,12 +357,10 @@ def _attributes(element: ET.Element) -> dict[str, AttributeValue]:
             if value is None:
                 raise ValueError(f"missing Bazel query integer value: {name}")
             result[name] = int(value)
-        # licenses, visibility and other non-ownership attributes are irrelevant.
     return result
 
 
 def parse_query_xml(path: Path) -> QueryGraph:
-    """Parse the current ``bazel query --output=xml`` graph."""
     try:
         root = ET.parse(path).getroot()
     except (OSError, ET.ParseError) as error:
@@ -378,13 +370,11 @@ def parse_query_xml(path: Path) -> QueryGraph:
         if element.tag == "rule":
             label = _normalize_target(element.get("name"))
             if label is not None:
-                # Lint ownership follows only rule ``srcs`` through filegroups and aliases.
                 rules[label] = Rule(label, element.get("class", ""), _attributes(element))
     return QueryGraph(rules)
 
 
 def parse_cquery_rows(text: str) -> dict[str, bool]:
-    """Parse one Starlark cquery compatibility row per requested root."""
     rows: dict[str, bool] = {}
     for line in text.splitlines():
         if line.strip():
@@ -700,7 +690,6 @@ def _map_selected(graph: QueryGraph, selected: Sequence[str]) -> tuple[list[str]
 
 
 def _unreported(selected: Iterable[str], inventories: Sequence[bazel_lint_reports.OwnerInventory]) -> list[str]:
-    """Return the selected headers and fragments that no report analyzes as a main."""
     reported = {report.identity.main for inventory in inventories for report in inventory.reports}
     return sorted(path for path in selected if not _is_source(path) and path not in reported)
 
@@ -1040,8 +1029,6 @@ def _report_pass(
 
 @dataclass(frozen=True)
 class _LintRequest:
-    """The validated diagnostic and workspace options the lint portal uses."""
-
     check: str | None
     header_filter: str | None
     clang_tidy_args: tuple[str, ...]
@@ -1055,7 +1042,6 @@ class _LintRequest:
 
 
 def _common_lint_request(args: bazel_workflows.NativeRequest) -> _LintRequest:
-    """Validate the options the lint portal and its analyzer profile share."""
     # Diagnostic-only validation precedes workspace selection and tool lookup.
     clang_tidy_args = _diagnostic_arguments(getattr(args, "clang_tidy_arg", []))
     check = _optional_text(getattr(args, "check", None), "check")
@@ -1420,7 +1406,6 @@ def _finish_unowned_analyzer(selected: Sequence[str], *, explicit_files: Collect
 
 
 def _run_analyzer(args: AnalyzerRequest, files: Sequence[str], *, explicit_files: Sequence[str]) -> int:
-    """Run the explicit clang-analyzer profile over real Bazel compile contexts."""
     # Diagnostic-only validation precedes workspace selection and tool lookup.
     tidy_args = _diagnostic_arguments(getattr(args, "tidy_arg", []))
     check = _optional_text(getattr(args, "check", None), "check")

@@ -50,15 +50,10 @@ namespace clang::tidy::readability
       }
     }
 
-    // Skip deduction guides (CTAD)
     if (isa<CXXDeductionGuideDecl>(func))
     {
       return;
     }
-
-    // Skip if already has `auto` return type with no trailing return
-    // (hasTrailingReturnType already filtered this, so if we get here
-    // it's a non-lambda function with trailing return)
 
     diag(loc,
          "non-lambda function '%0' uses trailing return type; "

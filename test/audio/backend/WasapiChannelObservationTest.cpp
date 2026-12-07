@@ -74,11 +74,8 @@ namespace ao::audio::backend::test
       bool isMapped;
       bool requiresSuccess;
     };
-    // A declared multichannel set is offered with its exact roles; only a
-    // zero-mask source above two channels stays a direct-out (mask zero)
-    // open. The hidden campaign is an opt-in observation probe, not a
-    // completion gate; its stereo control rows still require success when
-    // the campaign is explicitly run.
+    // A declared multichannel set is offered with its exact roles; only a zero-mask source above two channels stays
+    // a direct-out (mask zero) open. The stereo control rows still require success.
     auto const requests = std::array{RequestCase{2, 0x3, 0x3, true, true},
                                      RequestCase{2, 0, 0x3, false, true},
                                      RequestCase{2, 0x30, 0x30, true, false},

@@ -16,7 +16,6 @@
 
 namespace ao::tui
 {
-  /// Candidate rows one anchored completion popup shows at a time.
   inline constexpr std::size_t kCompletionPopupPageSize = 6;
   /// Cells before the popup: the focus marker, the changed marker, and the label gutter.
   inline constexpr std::size_t kCompletionPopupIndentColumns = 5;
@@ -32,7 +31,6 @@ namespace ao::tui
   {
   public:
     void reset() noexcept;
-    /// Moves the selection to one clicked candidate row.
     void select(std::size_t candidateIndex) noexcept;
     /// Applies arrow and page navigation; reports false when @p event is neither.
     bool tryNavigate(ftxui::Event const& event, std::size_t itemCount);

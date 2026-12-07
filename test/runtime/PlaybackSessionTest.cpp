@@ -2120,8 +2120,6 @@ namespace ao::rt::test
       CHECK(afterFailure.elapsed == std::chrono::milliseconds{250});
       CHECK(afterFailure.occurrenceId == restored.occurrenceId);
 
-      // The rejected start is reported through the ordinary playback failure
-      // feed, exactly like any other rejected start.
       auto const feed = runtime.notifications().feed();
       REQUIRE(feed.entries.size() == 1);
       CHECK(feed.entries.front().severity == NotificationSeverity::Error);
@@ -2131,7 +2129,6 @@ namespace ao::rt::test
       CHECK(std::get<NotificationReport>(feed.entries.front().message).templateId ==
             NotificationReportTemplate::PlaybackRouteActivationFailed);
 
-      // The session snapshot still contains the restored position.
       REQUIRE(runtime.savePlaybackSession());
       CHECK(storedSession(runtime.workspaceConfigStore()).positionMs == 250);
     }
@@ -2211,7 +2208,6 @@ namespace ao::rt::test
     auto const current = addPlayableTrack(*ownerPtr, "Current");
     runtime.sources().reloadAllTracks();
 
-    // Establish a baseline live volume/mute while the backend still accepts writes.
     runtime.playback().commands().setVolume(0.25F);
     runtime.playback().commands().setMuted(false);
     auto const baseline = runtime.playback().snapshot().transport.volume;

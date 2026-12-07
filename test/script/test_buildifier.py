@@ -385,7 +385,7 @@ class BuildifierProvisionTest(unittest.TestCase):
         self.windows_state = stack.enter_context(
             mock.patch.object(buildifier.build_dir, "windows_state_root", return_value=self.state)
         )
-        self.download = stack.enter_context(mock.patch.object(buildifier, "_download", side_effect=self._download))
+        self.download = stack.enter_context(mock.patch.object(buildifier, "download", side_effect=self._download))
         self.process = stack.enter_context(mock.patch.object(buildifier.subprocess, "run", side_effect=self._process))
         real_lock = buildifier.shared_file_lock
 
@@ -494,9 +494,6 @@ class BuildifierProvisionTest(unittest.TestCase):
         self.assertEqual(self._tool().read_bytes(), self.payload)
 
     def test_malformed_version_output_or_exit_one_cannot_publish_a_download(self):
-        # One representative per distinct probe failure: nonzero exit, the
-        # required version line missing, the pinned version token mismatched,
-        # and a disallowed suffix after the version.
         for output, code in (
             ("buildifier version: 10.1.0\n", 1),
             ("10.1.0\n", 0),
@@ -582,23 +579,6 @@ class BuildifierProvisionTest(unittest.TestCase):
         self.process.assert_not_called()
 
 
-class BuildifierDownloadTest(unittest.TestCase):
-    def test_the_pinned_download_is_bounded_by_a_socket_timeout(self):
-        payload = b"pinned Buildifier executable fixture"
-        url = "https://github.com/bazel-contrib/buildtools/releases/download/v10.1.0/buildifier-darwin-arm64"
-
-        def served(url, timeout):
-            self.assertEqual(timeout, buildifier._DOWNLOAD_TIMEOUT_SECONDS)
-            return io.BytesIO(payload)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            destination = Path(temporary) / "staged"
-            with mock.patch.object(buildifier.urllib.request, "urlopen", side_effect=served) as urlopen:
-                buildifier._download(url, destination)
-            self.assertEqual(destination.read_bytes(), payload)
-        urlopen.assert_called_once_with(url, timeout=buildifier._DOWNLOAD_TIMEOUT_SECONDS)
-
-
 @unittest.skipIf(os.name == "nt", "Nix provider admission uses POSIX store paths")
 class BuildifierNixTest(unittest.TestCase):
     def setUp(self):
@@ -630,7 +610,7 @@ class BuildifierNixTest(unittest.TestCase):
         )
         self.access = stack.enter_context(mock.patch.object(buildifier.os, "access", return_value=True))
         self.process = stack.enter_context(mock.patch.object(buildifier.subprocess, "run", side_effect=self._process))
-        self.download = stack.enter_context(mock.patch.object(buildifier.urllib.request, "urlretrieve"))
+        self.download = stack.enter_context(mock.patch.object(buildifier, "download"))
 
     def _process(self, argv, **kwargs):
         self.assertEqual(argv, [str(self.tool), "-version", "-config=off"])
@@ -638,8 +618,7 @@ class BuildifierNixTest(unittest.TestCase):
         return subprocess.CompletedProcess(argv, self.status, self.version_output, "")
 
     def test_recorded_nix_version_report_with_trailing_spaces_is_accepted(self):
-        # Exact stdout from version-probe-v1.json; this remains an I/O fake,
-        # not a new native process claim or a dependency on external evidence.
+        # Exact stdout from version-probe-v1.json; an I/O fake, not native process evidence.
         self.version_output = "buildifier version: 10.1.0 \nbuildifier scm revision: v10.1.0 \n"
         self.assertEqual(buildifier.executable(), self.tool)
         self.download.assert_not_called()

@@ -96,7 +96,6 @@ namespace ao::test
       std::array<int, 2>& _startPipe;
     };
 
-    // The parent environment plus the start descriptor, replacing an inherited one.
     std::vector<std::string> probeChildEnvironment(std::int32_t startDescriptor)
     {
       auto const prefix = std::string{kProbeStartDescriptorVariable} + "=";
@@ -392,7 +391,6 @@ namespace ao::test
         std::jthread{[descriptor = standardErrorPipe[0], &result] { captureOutput(descriptor, result.standardError); }};
       auto const started = tryWaitForChildStart(startPipe[0], std::chrono::steady_clock::now() + kProbeStartupTimeout);
       closeFileDescriptor(startPipe[0]);
-      // A child that never started is past its deadline at once.
       auto const deadline = std::chrono::steady_clock::now() + (started ? timeout : std::chrono::milliseconds{0});
 
       for (;;)

@@ -23,9 +23,6 @@ namespace ao::audio::backend::detail
 
 namespace ao::audio::backend
 {
-  /**
-   * @brief Provider for WASAPI audio backends (Windows).
-   */
   class WasapiProvider final : public BackendProvider
   {
   public:

@@ -90,7 +90,6 @@ namespace ao::gtk::layout::editor::test
       CHECK(bar.children[2].children[0].type == "playback.timeLabel");
       CHECK(bar.children[2].children[1].type == "playback.volumeControl");
 
-      // Grouping regions carry ao-grouping-region CSS class.
       CHECK(bar.children[0].layoutOr<std::string>("cssClasses", "") == "ao-grouping-region");
       CHECK(bar.children[2].layoutOr<std::string>("cssClasses", "") == "ao-grouping-region");
     }

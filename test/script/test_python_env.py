@@ -135,9 +135,6 @@ class NativePythonEnvironmentTest(unittest.TestCase):
         self.assertNotEqual(changed_docs_lock, without_docs_lock)
 
     def test_supported_lock_graph_hash_preserves_the_include_closure(self):
-        # The bounded parser must keep honoring every supported form: comments,
-        # empty lines, package and hash lines, and read-only nested includes
-        # whose selective mutation moves the fingerprint of the whole graph.
         versions = dict(LOCKED_TOOL_VERSIONS)
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -176,9 +173,8 @@ class NativePythonEnvironmentTest(unittest.TestCase):
         self.assertNotEqual(changed_deep, changed_docs)
 
     def test_supported_lock_graph_fingerprint_is_preserved(self):
-        # Tightening the include policy must not move the fingerprint of locks
-        # that use only the bounded supported forms; the pinned digest covers
-        # the schema, tool versions, base-runtime path and full lock bytes.
+        # Locks using only the bounded supported forms keep a stable fingerprint; the pinned digest covers the schema,
+        # tool versions, base-runtime path and full lock bytes.
         versions = dict(LOCKED_TOOL_VERSIONS)
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

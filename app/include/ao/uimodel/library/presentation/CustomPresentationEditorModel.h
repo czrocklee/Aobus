@@ -23,7 +23,6 @@ namespace ao::i18n
 
 namespace ao::uimodel
 {
-  // A choice offered by a dropdown: the value it selects plus its authored label.
   template<typename T>
   struct LabeledOption final
   {
@@ -75,9 +74,6 @@ namespace ao::uimodel
     rt::CustomTrackPresentationPreset collectState(rt::CustomPresetId id) const;
 
   private:
-    // The sort-term and visible-field lists offer the same reordering gestures,
-    // and every dropdown resolves a current value back to its option index.
-
     template<typename T>
     static bool tryMoveElementUp(std::vector<T>& elements, std::size_t index)
     {

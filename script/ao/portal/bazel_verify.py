@@ -219,26 +219,19 @@ def verify(
     under the caller's frozen prepared configuration analyzes the completion
     roots (``//:check_cpp_tests`` plus ``//:check_products`` on every host)
     without compiling any C++; its single JSON write is the only executed
-    action. That universe replaces the retired query-expanded default-tests
-    root explicitly, without silent weakening: the folded portable suites are a
-    superset of the old tests root (they additionally own the backend, CLI,
-    lint and TUI members plus the conditional GTK suite), product roots are
-    analyzed on every host instead of macOS native actions only, and the
-    retired native-process harness members own no compile actions of their own
-    while their executables stay covered by the product roots. The shared facts
-    validation owns every verdict through the existing compile/link/archive
-    oracles and the independent SDK probes; Linux additionally expands one
-    representative driver through the declared SDK compiler, resolved from the
-    real execution root instead of a query. The facts must describe exactly the
-    requested analysis configuration — a drifted frozen configuration fails
-    closed before any verdict or driver stage (a sanitizer request passes its
-    Debug analysis name, and the instrumented dbg facts satisfy it). The single
-    configured DefaultInfo output file is located by one exact cquery of the
-    facts target, never by guessing an output-tree layout; the declared output
-    filename stays the Starlark macro's contract. config names the requested analysis
-    (debug/fastbuild/release/profile). Retain each invocation's stdout/stderr
-    and actual exits in a unique directory. No stage runs after the first
-    failure. This is analysis evidence, not a product build/test.
+    action. The shared facts validation owns every verdict through the existing
+    compile/link/archive oracles and the independent SDK probes; Linux
+    additionally expands one representative driver through the declared SDK
+    compiler, resolved from the real execution root instead of a query. The
+    facts must describe exactly the requested analysis configuration; a drifted
+    frozen configuration fails closed before any verdict or driver stage (a
+    sanitizer request passes its Debug analysis name, and the instrumented dbg
+    facts satisfy it). The single configured DefaultInfo output file is located
+    by one exact cquery of the facts target, never by guessing an output-tree
+    layout. config names the requested analysis (debug/fastbuild/release/profile).
+    Retain each invocation's stdout/stderr and actual exits in a unique
+    directory. No stage runs after the first failure. This is analysis evidence,
+    not a product build/test.
     """
     from ao.core import bazel_native as native
     from ao.portal import bazel_validation

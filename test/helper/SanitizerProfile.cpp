@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-// Compare the requested Bazel profile with the compiler's instrumentation.
 #ifdef __has_feature
 static_assert(__has_feature(address_sanitizer) == AOBUS_EXPECT_ADDRESS_SANITIZER);
 static_assert(__has_feature(undefined_behavior_sanitizer) == AOBUS_EXPECT_UNDEFINED_BEHAVIOR_SANITIZER);

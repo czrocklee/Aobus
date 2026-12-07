@@ -41,7 +41,6 @@ namespace ao::uimodel::test
       return std::move(*sessionRes);
     }();
 
-    // The form and session survive the caller's released snapshot without borrowing it.
     CHECK(session.boundRevision() == baselineRevision);
     CHECK(std::ranges::equal(session.targetIds(), targetIds));
     CHECK(session.isCurrent());

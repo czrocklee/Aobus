@@ -53,7 +53,6 @@ namespace ao::gtk
     /// path so the adopted selection is not echoed back to the runtime.
     void restoreSelection(std::vector<TrackId> const& trackIds);
 
-    // Exposed signals for TrackViewPage to wire to external handlers
     SelectionChangedSignal& signalSelectionChanged() noexcept { return _selectionChanged; }
     TrackActivatedSignal& signalTrackActivated() noexcept { return _trackActivated; }
     ContextMenuRequestedSignal& signalContextMenuRequested() noexcept { return _contextMenuRequested; }
@@ -73,7 +72,6 @@ namespace ao::gtk
 
     sigc::scoped_connection _selectionChangedConnection;
 
-    // Signals
     SelectionChangedSignal _selectionChanged;
     TrackActivatedSignal _trackActivated;
     ContextMenuRequestedSignal _contextMenuRequested;

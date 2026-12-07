@@ -18,7 +18,6 @@ namespace ao::uimodel
 
 namespace ao::winui
 {
-  /// One accelerator the shell should install, and the action it runs.
   struct KeymapAcceleratorPlan final
   {
     std::string actionId;

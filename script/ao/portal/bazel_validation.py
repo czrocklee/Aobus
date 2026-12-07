@@ -214,7 +214,7 @@ def _facts_document(path: Path) -> dict[str, Any]:
 
 
 def _analysis_configuration(mode: str, profile: str | None) -> str:
-    """Name the admitted analysis configuration; plain opt was never admitted."""
+    """Name the admitted analysis configuration; plain opt is not admitted."""
     if profile is None:
         if mode == "dbg":
             return "debug"
@@ -329,7 +329,7 @@ def validate_native_policy(
     requested profile adds (the Linux TSan interface root); the standard
     in-graph analysis passes none. ``windows_tools_version`` is the frozen
     selected VCToolsVersion fact for the Windows Release per-file exception;
-    ``None`` follows the test's inherited environment as before.
+    ``None`` follows the test's inherited environment.
     """
     platform = document["platform"]
     mode = document["mode"]
@@ -339,8 +339,7 @@ def validate_native_policy(
     first_party = [action for action in actions if bazel_contract._first_party(action)]
     if not first_party:
         return ["no first-party CppCompile actions matched"]
-    # An empty mapping still checks the common cleared action channels, like
-    # the retired query-based verify did on every non-Linux host; None would
+    # An empty mapping still checks the common cleared action channels; None would
     # silently drop those ambient-channel assertions.
     expected_environment: dict[str, str] | None = {}
     expected_tool_environment: dict[str, str] | None = None
@@ -497,7 +496,6 @@ def _authored_cpp_inventory(manifest: bytes, root: Path) -> list[str]:
 
 
 def _authored_cpp_manifest(root: Path) -> list[str]:
-    """Every authored C++ file outside the shared lint policy's ignored paths."""
     completed = subprocess.run(
         git_command("ls-files", "--cached", "--others", "--exclude-standard", "-z", source_discovery=True),
         cwd=root,
@@ -518,7 +516,6 @@ def _declared_sources(documents: Sequence[dict[str, Any]]) -> set[str]:
 def authored_cpp_audit(
     documents: Sequence[dict[str, Any]], manifest: Sequence[str]
 ) -> tuple[list[str], dict[str, str]]:
-    """Require a declaring native owner for every authored C++ file."""
     declared = _declared_sources(documents)
     platform = _observed_platform(documents)
     errors: list[str] = []
@@ -564,7 +561,6 @@ def _print_deferred(paths: Mapping[str, str], title: str) -> None:
 
 
 def run(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
-    """Validate every named fact file plus the checkout-owned source audits."""
     if not arguments:
         print("Usage: bazel_validation <native-policy-facts.json>...", file=sys.stderr)
         return 2
@@ -621,7 +617,6 @@ def run(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
 
 
 def _checkout_source(action: bazel_contract.CompileAction, root: Path) -> str | None:
-    """The action's first declared C++ source that exists in the checkout."""
     for argument in action.argv[1:]:
         if not argument.endswith(_DRIVER_SOURCE_SUFFIXES):
             continue
@@ -636,7 +631,6 @@ def _checkout_source(action: bazel_contract.CompileAction, root: Path) -> str | 
 def _representative_action(
     actions: Sequence[bazel_contract.CompileAction], root: Path
 ) -> bazel_contract.CompileAction | None:
-    """The first target-configuration action with a checkout C++ source."""
     for action in actions:
         if action.is_tool or not bazel_contract._first_party(action):
             continue
@@ -766,7 +760,6 @@ def run_driver(arguments: Sequence[str], environ: Mapping[str, str]) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point for the standard in-graph validation py_test."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     try:
         if arguments[:1] == [_DRIVER_FLAG]:

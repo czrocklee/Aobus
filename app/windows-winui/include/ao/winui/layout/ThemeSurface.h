@@ -18,7 +18,6 @@ namespace ao::winui
 {
   struct Theme;
 
-  /// Layout field naming which themed surface a node paints itself as.
   inline constexpr std::string_view kSurfaceLayoutProp = "surface";
 
   /**
@@ -47,7 +46,6 @@ namespace ao::winui
   /// Prop spelling a preset authors for @p surface.
   std::string_view toString(ThemeSurface surface) noexcept;
 
-  /// Surface @p name spells, or nullopt when it names none.
   std::optional<ThemeSurface> themeSurfaceFromString(std::string_view name) noexcept;
 
   /**

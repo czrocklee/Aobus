@@ -96,7 +96,7 @@ namespace ao::audio::test
   } // namespace
 
   // Private priming decodes the first packet during open, so malformed first
-  // sample payloads now fail open() with DecodeFailed instead of the first read.
+  // sample payloads fail open() with DecodeFailed instead of the first read.
   TEST_CASE("AacDecoderSession - rejects malformed MP4 sample data")
   {
     SECTION("Sample offset outside the file fails open")

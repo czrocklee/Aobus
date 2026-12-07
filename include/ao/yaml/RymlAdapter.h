@@ -65,14 +65,8 @@ namespace ao::yaml
   Result<std::vector<char>> readFileResult(std::filesystem::path const& path,
                                            std::optional<std::size_t> optMaxBytes = std::nullopt);
 
-  /**
-   * @brief Returns a std::string_view for a ryml node's scalar value.
-   */
   std::string_view scalarView(ryml::ConstNodeRef const& node);
 
-  /**
-   * @brief Returns a std::string_view for a ryml node's key.
-   */
   std::string_view keyView(ryml::ConstNodeRef const& node);
 
   template<std::integral T>
@@ -142,14 +136,8 @@ namespace ao::yaml
     return parsedRes;
   }
 
-  /**
-   * @brief Parses a boolean from a ryml node.
-   */
   bool readBoolOr(ryml::ConstNodeRef const& node, bool defaultValue = false);
 
-  /**
-   * @brief Parses an integer from a ryml node.
-   */
   template<typename T>
   inline T asInt(ryml::ConstNodeRef const& node, T defaultValue = 0)
   {

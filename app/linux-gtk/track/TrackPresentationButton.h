@@ -33,9 +33,7 @@ namespace ao::gtk
 {
   class ThemeCoordinator;
 
-  /**
-   * @brief TrackPresentationButton is a global menu button that manages view presentations for the focused track view.
-   */
+  // Global control acting on the focused track view.
   class TrackPresentationButton final : public Gtk::Box
   {
   public:

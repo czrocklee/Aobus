@@ -86,7 +86,6 @@ namespace ao::gtk
       return {.width = 0, .height = 0};
     }
 
-    // Never upscale beyond the source image if the source is smaller than the requested target.
     if (source.width <= target.width && source.height <= target.height)
     {
       return source;
@@ -322,8 +321,6 @@ namespace ao::gtk
       {
         _resizeActive = false;
 
-        // Re-render the now-stable frame at full quality if the last paint used
-        // the cheap interim filter.
         if (_renderedWithInterim)
         {
           queueRefresh();
@@ -393,8 +390,6 @@ namespace ao::gtk
     bool const sizeChanged =
       shouldRefresh({.width = _renderedTargetPixelWidth, .height = _renderedTargetPixelHeight}, target);
     bool const renderedTooSmall = _renderedPixelWidth < fitTarget.width || _renderedPixelHeight < fitTarget.height;
-    // After a resize settles, the last frame may still be the cheap interim
-    // render even though nothing else changed; re-render it at full quality.
     bool const qualityUpgrade = _renderedWithInterim && !_resizeActive;
 
     if (!sourceChanged && !sizeChanged && !renderedTooSmall && !qualityUpgrade)
@@ -458,19 +453,16 @@ namespace ao::gtk
     auto const widgetWidth = _allocatedWidth > 0 ? _allocatedWidth : get_width();
     auto const widgetHeight = _allocatedHeight > 0 ? _allocatedHeight : get_height();
 
-    // 1. Prefer actual widget size if available.
     if (widgetWidth > 0 && widgetHeight > 0)
     {
       logicalWidth = widgetWidth;
       logicalHeight = widgetHeight;
     }
-    // 2. Fall back to targetSize hint (useful before first allocation).
     else if (_targetSize > 0)
     {
       logicalWidth = _targetSize;
       logicalHeight = _targetSize;
     }
-    // 3. Last resort: use source dimensions (not recommended for large images, but better than 0).
     else if (_sourcePixbufPtr)
     {
       logicalWidth = _sourcePixbufPtr->get_width();
@@ -484,7 +476,6 @@ namespace ao::gtk
       logicalHeight = side;
     }
 
-    // Clamp to max render size when set.
     if (_maxRenderWidth > 0 && logicalWidth > _maxRenderWidth)
     {
       logicalWidth = _maxRenderWidth;

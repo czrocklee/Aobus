@@ -58,7 +58,6 @@ namespace ao::gtk
                              ThemeCoordinator& themeCoordinator);
     ~ListNavigationController();
 
-    // Not copyable or movable
     ListNavigationController(ListNavigationController const&) = delete;
     ListNavigationController& operator=(ListNavigationController const&) = delete;
     ListNavigationController(ListNavigationController&&) = delete;

@@ -30,20 +30,15 @@ namespace ao::uimodel
 namespace ao::gtk
 {
   /**
-   * @brief Reusable editor widget for customizing keyboard shortcuts.
+   * @brief Editor for the key chords of the shortcut-eligible actions in the @c LayoutSchema.
    *
-   * Lists the shortcut-eligible actions from the @c LayoutSchema and lets the user add,
-   * remove, or reset the key chords bound to each. The widget retains the last applied
-   * model and any failed candidate separately. Every mutation first asks the changed
-   * callback to persist the candidate; live accelerators are published by that callback
-   * only after a successful save.
+   * The widget retains the last applied model and any failed candidate separately. Every mutation first
+   * asks the changed callback to persist the candidate; live accelerators are published by that callback
+   * only after a successful save. Capturing a chord already used by another action prompts for
+   * confirmation before it is taken, so no binding is removed silently.
    *
-   * Conflicts are surfaced explicitly: capturing a chord already used by another action prompts
-   * the user to confirm the reassignment before it is taken, so the effective keymap stays
-   * unambiguous and no binding is removed silently.
-   *
-   * This is the GTK *view*; all reusable keymap logic lives in @c uimodel::KeymapModel,
-   * and GDK keysym translation is confined to @c GtkAccelTranslator.
+   * Reusable keymap logic lives in @c uimodel::KeymapModel; GDK keysym translation is confined to
+   * @c GtkAccelTranslator.
    */
   class ShortcutEditorWidget final : public Gtk::Box
   {
@@ -69,7 +64,6 @@ namespace ao::gtk
     ShortcutEditorWidget(ShortcutEditorWidget&&) = delete;
     ShortcutEditorWidget& operator=(ShortcutEditorWidget&&) = delete;
 
-    /// Replaces the prompt shown when a captured chord collides with another action's binding.
     void setConflictConfirmer(ConflictConfirmer confirmer) { _conflictConfirmer = std::move(confirmer); }
 
     std::vector<std::string> const& editableActionIds() const { return _editableActionIds; }

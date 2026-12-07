@@ -350,7 +350,7 @@ def run_smoke(executable: Path, *, scenario: str, library: Path, state_root: Pat
 
     The caller supplies the bundle executable and its runtime environment.
     Disposable fixtures, bounded child lifetimes and per-invocation desktop
-    markers remain owned here, not by the retired portal test command.
+    markers are owned here.
     """
     library, state_root = _resolve_fixtures(library, state_root)
     command = [

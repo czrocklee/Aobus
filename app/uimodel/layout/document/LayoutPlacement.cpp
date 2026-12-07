@@ -48,7 +48,6 @@ namespace ao::uimodel
       return optSize && *optSize < 0.0 ? std::nullopt : optSize;
     }
 
-    /// A boolean field, absent when the document never wrote it down.
     std::optional<bool> flag(LayoutValueMap const& layout, std::string_view const name)
     {
       auto const it = layout.find(name);

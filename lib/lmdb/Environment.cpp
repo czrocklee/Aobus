@@ -23,8 +23,7 @@
 
 namespace ao::lmdb
 {
-  // The public header mirrors these native LMDB types without including <lmdb.h>;
-  // assert the mirrors stay in sync with the real ABI.
+  // The public header mirrors these LMDB types without including <lmdb.h>.
   static_assert(std::is_same_v<DbiHandle, ::MDB_dbi>);
   static_assert(std::is_same_v<EnvMode, ::mdb_mode_t>);
   static_assert(kEnvNoTls == MDB_NOTLS);

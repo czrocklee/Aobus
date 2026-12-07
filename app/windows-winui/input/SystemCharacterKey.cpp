@@ -15,7 +15,6 @@ namespace ao::winui
 {
   namespace
   {
-    /// Takes one byte out of the word `VkKeyScanExW` packs its answer into.
     constexpr std::uint32_t kScanByteMask = 0xFF;
     /// The shift-state bits `VkKeyScanExW` reports in its high byte.
     constexpr std::uint32_t kScanShift = 1;

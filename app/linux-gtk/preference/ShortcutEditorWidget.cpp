@@ -538,10 +538,6 @@ namespace ao::gtk
     // the window (and that controller) must outlive the current event dispatch. The connection is
     // retained so the destructor can cancel a teardown that is still pending.
     _captureCloseConn.disconnect();
-    _captureCloseConn = Glib::signal_idle().connect(
-      [capturePtr = std::move(capturePtr)]
-      {
-        return false; // one-shot
-      });
+    _captureCloseConn = Glib::signal_idle().connect([capturePtr = std::move(capturePtr)] { return false; });
   }
 } // namespace ao::gtk

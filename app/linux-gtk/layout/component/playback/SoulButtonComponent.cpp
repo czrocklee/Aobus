@@ -36,9 +36,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    /**
-     * @brief playback.soulButton
-     */
     class SoulButtonComponent final : public LayoutComponent
     {
     public:

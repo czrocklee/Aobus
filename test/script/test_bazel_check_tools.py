@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT
 from ao.graph.bazel_live_checkout import declared_file
-from ao.portal import prettier
+from ao.portal import downloads, prettier
 
 # Bazel's implicit module metadata is resolved even for a repository-only query.
 # When upgrading the Bazel pin, rerun this offline test and reconcile the stubs
@@ -111,7 +111,7 @@ class CheckToolRepositoryTest(unittest.TestCase):
         node.chmod(0o755)
         archive_hash = "a" * 64
         package_hash = "b" * 64
-        node_hash = prettier._sha256(node)
+        node_hash = downloads.file_sha256(node)
         tree_hash = prettier._tree_digest(package)
         receipt = prettier._receipt(
             version="1.0.0",

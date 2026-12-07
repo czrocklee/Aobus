@@ -165,8 +165,7 @@ namespace ao::tui::test
     REQUIRE(events.tryHandleEvent(ftxui::Event::Character('l')));
     updateGeometry(fixture);
     auto const popup = renderElement(mousePanel(libraryChooserPane(ao::test::englishMessageCatalog(),
-                                                                   library.libraryLabels(),
-                                                                   library.libraryEntries(),
+                                                                   library.chooserRows(),
                                                                    library.selectedList(),
                                                                    defaultKeymapPlan(),
                                                                    48,
@@ -212,13 +211,13 @@ namespace ao::tui::test
     auto const activeView = library.activeViewId();
     auto render = [&](i18n::MessageCatalog const& catalog, std::int32_t const terminalColumns)
     {
+      auto const& chooserRows = library.chooserRows();
       auto const columns =
-        libraryChooserPaneColumns(catalog, library.libraryLabels(), defaultKeymapPlan(), terminalColumns);
+        libraryChooserPaneColumns(catalog, chooserRows.labels(), defaultKeymapPlan(), terminalColumns);
       REQUIRE(columns > 0);
       REQUIRE(columns <= terminalColumns);
       return renderElement(mousePanel(libraryChooserPane(catalog,
-                                                         library.libraryLabels(),
-                                                         library.libraryEntries(),
+                                                         chooserRows,
                                                          library.selectedList(),
                                                          defaultKeymapPlan(),
                                                          columns,

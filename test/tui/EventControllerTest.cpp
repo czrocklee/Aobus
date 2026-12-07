@@ -369,7 +369,6 @@ namespace ao::tui::test
     CHECK(lastNotification(fixture) == "Moved 1 track in Manual Order.");
     CHECK(fixture.runtime.library().snapshot().listOrderTrackIds(listId) == std::vector{secondId, firstId});
 
-    // The focus stayed on the moved track while the view adopted the new order.
     REQUIRE(library.tracks().size() == 2);
     CHECK(library.tracks()[library.selectedTrack()].id == firstId);
 
@@ -506,9 +505,7 @@ namespace ao::tui::test
 
     REQUIRE(fixture.trackEditPtr->isActive());
     CHECK(fixture.trackEditPtr->activeEditor()->targetCount() == library.tracks().size());
-    // Opening retires the command line it was launched from.
     CHECK_FALSE(fixture.shell.isInputActive());
-    // The marks the editor captured are the workspace's own, and it keeps them.
     CHECK(library.markedIds().size() == library.tracks().size());
   }
 
@@ -633,9 +630,7 @@ namespace ao::tui::test
     auto const* const editor = fixture.listAuthoringPtr->activeEditor();
     REQUIRE(editor != nullptr);
     CHECK(editor->mode() == ListEditorMode::New);
-    // The active List is All Tracks, so the new List parents at the root.
     CHECK(editor->parentListId() == kInvalidListId);
-    // Opening retires the command line it was launched from.
     CHECK_FALSE(fixture.shell.isInputActive());
 
     // The open editor owns every event, so the workspace behind it cannot act.
@@ -820,7 +815,6 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
     REQUIRE_FALSE(fixture.listAuthoringPtr->isActive());
 
-    // Delete asks about the List under the cursor.
     fixture.shell.focusNavigation();
     CHECK(controller.tryHandleEvent(ftxui::Event::Delete));
     REQUIRE(fixture.listAuthoringPtr->activeDeleteConfirmation() != nullptr);
@@ -858,7 +852,6 @@ namespace ao::tui::test
     CHECK(library.currentListId() != kInvalidListId);
     CHECK(library.emptyStateText().empty());
 
-    // The shell answers the workspace again.
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("m")));
     CHECK(library.markedIds().size() == 1);
   }
@@ -1320,7 +1313,6 @@ namespace ao::tui::test
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("d")));
     REQUIRE(fixture.shell.isDetailVisible());
 
-    // Enter starts the selection the inspector is describing.
     CHECK(controller.tryHandleEvent(ftxui::Event::Return));
     REQUIRE(fixture.tryWaitForPlayback(trackId));
     CHECK(playback.snapshot().transport.transport == audio::Transport::Playing);

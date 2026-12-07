@@ -23,9 +23,6 @@ namespace ao::audio
 
 namespace ao::audio::backend
 {
-  /**
-   * @brief Audio backend using PipeWire.
-   */
   class PipeWireBackend final : public Backend
   {
   public:

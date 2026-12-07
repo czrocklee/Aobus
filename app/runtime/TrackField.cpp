@@ -27,7 +27,6 @@ namespace ao::rt
     using Vk = TrackFieldValueKind;
 
     constexpr auto kDefinitions = std::to_array<TrackFieldDefinition>({
-      // --- Metadata: text ---
       {
         .field = F::Title,
         .id = "title",
@@ -177,7 +176,6 @@ namespace ao::rt
         .optSortField = TrackSortField::Soloist,
         .optQueryField = Q::Soloist,
       },
-      // --- Metadata: number ---
       {
         .field = F::Year,
         .id = "year",
@@ -251,7 +249,6 @@ namespace ao::rt
         .editable = true,
         .optQueryField = Q::MovementTotal,
       },
-      // --- Duration ---
       {
         .field = F::Duration,
         .id = "duration",
@@ -262,7 +259,6 @@ namespace ao::rt
         .optSortField = TrackSortField::Duration,
         .optQueryField = Q::Duration,
       },
-      // --- Tags ---
       {
         .field = F::Tags,
         .id = "tags",
@@ -270,7 +266,6 @@ namespace ao::rt
         .valueKind = Vk::TagList,
         .presentable = true,
       },
-      // --- Technical ---
       {
         .field = F::FilePath,
         .id = "file-path",
@@ -332,7 +327,6 @@ namespace ao::rt
         .valueKind = Vk::TechnicalText,
         .presentable = true,
       },
-      // --- Synthetic ---
       {
         .field = F::DisplayTrackNumber,
         .id = "display-track-number",

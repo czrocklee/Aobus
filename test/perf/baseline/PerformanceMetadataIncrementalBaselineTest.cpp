@@ -59,10 +59,9 @@ namespace ao::rt::test
       std::vector<TrackId> ids;
     };
 
-    // The identical credit template every track of one homogeneous control
-    // library carries. Former list entries are Performer credits; keep the legacy
-    // text/report labels and the original operation oracles. Roles repeat, and no
-    // template text contains the inequality literal.
+    // The identical credit template every track of one homogeneous control library carries. Entries are
+    // Performer credits with the legacy text/report labels. Roles repeat, and no template text contains the
+    // inequality literal.
     std::vector<library::Credit> templateMusicians(std::size_t const listLength)
     {
       auto musicians = std::vector<library::Credit>{};

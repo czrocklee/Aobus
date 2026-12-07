@@ -17,38 +17,26 @@ namespace ao::audio::test
 
   std::span<AudioFatalProbeExpectation const> audioFatalProbeExpectations() noexcept;
 
-  // Common CallbackFence open-precondition expectations. These children call
-  // only the single-threaded public fence API in the fatal probe process and
-  // are available on every host; they never open an audio device.
+  // CallbackFence open-precondition children: single-threaded public fence API, available on every host.
   std::span<AudioFatalProbeExpectation const> callbackFenceFatalProbeExpectations() noexcept;
 
 #ifdef __APPLE__
-  // Apple-only native Core Audio reentry expectations. The all-host probe
-  // runner keeps iterating audioFatalProbeExpectations() only; the Core
-  // executable's CoreAudioBackendFatalProbeTest drives this span through the
-  // same ao_audio_fatal_probe child entry.
+  // Apple-only. The all-host runner iterates audioFatalProbeExpectations() only; CoreAudioBackendFatalProbeTest
+  // drives this span through the same ao_audio_fatal_probe child entry.
   std::span<AudioFatalProbeExpectation const> coreAudioFatalProbeExpectations() noexcept;
 
-  // Separate from the thirty native reentry expectations. These children call
-  // CoreAudioRenderAdmission::open() only and do not open a device.
+  // Separate from the native reentry expectations: these children call CoreAudioRenderAdmission::open() only.
   std::span<AudioFatalProbeExpectation const> coreAudioRenderAdmissionFatalProbeExpectations() noexcept;
 
-  // Device-free CoreAudioUnitRun start-precondition expectation. The child
-  // constructs the production record with both constructor-injected
-  // operations overridden, so it never calls the AudioToolbox SDK, opens a
-  // device, or looks up a native component.
+  // Device-free: the child overrides both constructor-injected operations, so no SDK call or device lookup happens.
   std::span<AudioFatalProbeExpectation const> coreAudioUnitRunFatalProbeExpectations() noexcept;
 
-  // Device-free CoreAudioUnitRun constructor-binding expectations. Each child
-  // constructs the production record directly with exactly one of the two
-  // constructor-injected operations empty; the other binding keeps its SDK
-  // default and is never invoked.
+  // Device-free: each child leaves exactly one constructor-injected operation empty; the other keeps its SDK default
+  // and is never invoked.
   std::span<AudioFatalProbeExpectation const> coreAudioUnitRunConstructorFatalProbeExpectations() noexcept;
 
-  // Device-free CoreAudioBackend constructor-binding expectations. Each child
-  // constructs the backend through its four-argument constructor with a
-  // value-only device identity and one empty unit operation; the runtime-state
-  // constructor must abort before Impl creates its control thread.
+  // Device-free: each child passes one empty unit operation to the four-argument constructor, which must abort
+  // before Impl creates its control thread.
   std::span<AudioFatalProbeExpectation const> coreAudioBackendConstructorFatalProbeExpectations() noexcept;
 #endif
 } // namespace ao::audio::test

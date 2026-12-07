@@ -71,7 +71,6 @@ class WriteConsumerParametersTest(unittest.TestCase):
                 consumer_line(parameters),
             ],
         )
-        # The canonical consumer encoding is unchanged in both native identities.
         prefix = "//bazel/lint:lint.bzl%lint_aspect[aobus_lint_consumers=" + json.dumps(parameters)
         self.assertEqual(bazel_lint_reports.lint_aspect_id(parameters), prefix + ',aobus_lint_inputs="off"]')
         self.assertEqual(
@@ -108,14 +107,13 @@ class WriteConsumerParametersTest(unittest.TestCase):
         }
         parameters = self.write(consumers)
         self.assertEqual(parameters, canonical(bazel_lint._consumer_selection(consumers)))
-        self.assertIn("\\u00fc", parameters)  # non-ASCII escapes to \uXXXX
-        self.assertIn('\\"', parameters)  # quotes escape
-        self.assertIn("\\\\", parameters)  # backslashes escape
-        self.assertIn("\\n", parameters)  # control newline escapes
-        self.assertIn("=x#y%z", parameters)  # equals, hash and percent stay literal
+        self.assertIn("\\u00fc", parameters)
+        self.assertIn('\\"', parameters)
+        self.assertIn("\\\\", parameters)
+        self.assertIn("\\n", parameters)
+        self.assertIn("=x#y%z", parameters)
         self.assertEqual(self.consumer_lines(), [consumer_line(parameters)])
         self.assertEqual(self.decode(self.consumer_lines()[0]), bazel_lint._consumer_selection(consumers))
-        # The escaped line stays one physical rc line even with a newline in a path.
         self.assertEqual(len(self.rc.read_text(encoding="utf-8").splitlines()), 2)
 
     def test_repeating_an_identical_mapping_does_not_rewrite_the_file(self):

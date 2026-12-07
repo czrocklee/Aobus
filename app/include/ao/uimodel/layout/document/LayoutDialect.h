@@ -15,7 +15,6 @@ namespace ao::uimodel
   struct LayoutNode;
   struct LayoutValue;
 
-  /// Why a layout document was rejected as a whole.
   enum class LayoutRejectionReason : std::uint8_t
   {
     UnknownComponentType,

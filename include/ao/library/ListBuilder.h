@@ -16,7 +16,6 @@
 
 namespace ao::library
 {
-  /** Fluent builder for one saved List record. */
   class ListBuilder
   {
   public:
@@ -44,7 +43,6 @@ namespace ao::library
 
     OrderTrackIdsBuilder& orderTrackIds();
 
-    // Direct setters
     ListBuilder& name(std::string_view name);
     ListBuilder& description(std::string_view description);
     ListBuilder& filter(std::string_view filter);

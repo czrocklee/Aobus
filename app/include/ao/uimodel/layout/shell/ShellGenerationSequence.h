@@ -12,9 +12,8 @@
 
 namespace ao::uimodel
 {
-  /// Monotonic identity of one shell view generation.
-  // Generation ids use the same 64-bit domain as the monotonic counter; narrowing
-  // the enum would make the identity wrap while the sequence remains live.
+  /// Generation ids use the same 64-bit domain as the monotonic counter; narrowing
+  /// the enum would make the identity wrap while the sequence remains live.
   enum class ShellGenerationId : std::uint64_t // NOLINT(performance-enum-size)
   {
     None = 0,

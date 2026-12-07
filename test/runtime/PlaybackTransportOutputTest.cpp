@@ -88,10 +88,7 @@ namespace ao::rt::test
     fixture.playbackTransport.setOutputDevice(
       audio::BackendId{"mock_backend"}, audio::DeviceId{"mock_device"}, audio::ProfileId{audio::kProfileShared});
     CHECK(outputChangedFired);
-    // setOutputDevice publishes the engine-confirmed selection taken from the
-    // refreshed state, not the raw request, so the emitted event mirrors
-    // state().output.selectedDevice exactly (and stays consistent with the
-    // auto-select path that also emits state.output.selectedDevice).
+    // The emitted event mirrors state().output.selectedDevice (the engine-confirmed selection, not the raw request).
     CHECK(lastOutputDevice.backendId == audio::BackendId{"mock_backend"});
     CHECK(lastOutputDevice.deviceId == audio::DeviceId{"mock_device"});
     CHECK(lastOutputDevice.profileId == audio::ProfileId{audio::kProfileShared});
@@ -237,8 +234,6 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackTransport output device - device notification auto-configures output device before first play")
   {
-    // A fixture receives its first device notification just before the play
-    // request; the notification auto-selects the first available output device.
     auto fixture = PlaybackTransportFixture<InlineExecutor>{};
     fixture.onDevicesChangedCb(fixture.status.devices);
 

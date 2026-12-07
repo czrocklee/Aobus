@@ -20,7 +20,6 @@ _LINUX_COMPILER_TOOL_ROLES = {"cc", "cxx", "ar", "strip", "objcopy", "gcov"}
 
 
 def probe_compiler(host: str) -> dict[str, Any]:
-    """Return admitted SDK selection and its platform-specific action metadata."""
     if host == "linux":
         machine = native.host_machine()
         if machine.lower() not in {"x86_64", "aarch64"}:
@@ -42,7 +41,6 @@ def probe_compiler(host: str) -> dict[str, Any]:
 
 
 def _linux_sdk(compiler: str) -> dict[str, Any]:
-    """Observe one pinned Nix compiler SDK's bounded built-ins and selected tools."""
     if compiler not in _LINUX_COMPILERS:
         raise native.BazelWorkspaceError(f"unsupported Linux Nix compiler: {compiler}")
     wrapper = nix_cc_wrapper(compiler)
@@ -186,7 +184,6 @@ def _macos_tool(name: str, xcrun: Path) -> Path:
 
 
 def _compiler_identity(host: str, compiler: str = "gcc") -> dict[str, Any]:
-    """Retain one Linux Nix compiler's inventory used by coverage and concepts."""
     if host != "linux":
         raise native.BazelWorkspaceError(f"compiler byte inventory is Linux-only: {host}")
     if compiler not in _LINUX_COMPILERS:

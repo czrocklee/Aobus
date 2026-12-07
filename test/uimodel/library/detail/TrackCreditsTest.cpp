@@ -723,7 +723,6 @@ namespace ao::uimodel::test
     auto storage = rt::test::MusicLibraryFixture{};
     auto const id = storage.addTrack({.title = "Present", .uri = "present.flac"});
 
-    // Inject post-open corruption before runtime adoption claims the Core write owner.
     {
       auto transaction = library::test::writeTransaction(storage.library());
       REQUIRE(library::detail::PhysicalStoreAccess::tryRemoveColdTrackRecordForTest(

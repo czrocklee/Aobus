@@ -27,8 +27,6 @@ namespace ao::audio::backend::detail
 namespace ao::audio::backend
 {
   /**
-   * @brief Audio backend using WASAPI in shared mode.
-   *
    * The stream is opened with AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, so the
    * Windows audio engine converts sample rate/format/channels to the endpoint
    * mix format; the decoder-side format is passed through unchanged.

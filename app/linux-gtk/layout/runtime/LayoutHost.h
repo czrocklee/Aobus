@@ -21,9 +21,6 @@ namespace ao::uimodel
 
 namespace ao::gtk::layout
 {
-  /**
-   * @brief A GTK widget that hosts a dynamic layout.
-   */
   class LayoutHost final : public Gtk::Box
   {
   public:
@@ -69,11 +66,7 @@ namespace ao::gtk::layout
 
     LayoutHost();
 
-    /**
-     * @brief Build a detached replacement without moving shared widgets.
-     *
-     * No other candidate from this host may be outstanding.
-     */
+    /** No other candidate from this host may be outstanding. */
     Result<PreparedTree> prepare(LayoutBuildContext const& ctx, uimodel::PreparedLayout const& layout);
 
     /**

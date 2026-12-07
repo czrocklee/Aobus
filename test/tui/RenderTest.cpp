@@ -469,7 +469,6 @@ namespace ao::tui::test
     auto paneBox = ftxui::Box{};
     auto const rendered = renderBesideWorkspace(englishDetailPane(&populated, {}, columns), paneBox);
 
-    // English labels fit the cap, so they are spelled out in full.
     CHECK(rendered.text.contains(uimodel::trackFieldLabel(textCatalog, rt::TrackField::AlbumArtist)));
     auto const optLabel = findTextCells(rendered.screen, "Album Artist");
     auto const optValue = findTextCells(rendered.screen, "Various performers");
@@ -642,7 +641,6 @@ namespace ao::tui::test
 
     CHECK(rendered.text.contains("No cover art"));
     CHECK_FALSE(rendered.text.contains(kBlockArtworkGlyph));
-    // Nothing reserved the cells, so out-of-band paint state sees an empty box.
     CHECK(artworkBox.x_max <= artworkBox.x_min);
     auto noCoverBox = ftxui::Box{};
     auto const noCover = renderBesideWorkspace(englishDetailPane(&populated, {}, columns), noCoverBox);
@@ -658,7 +656,6 @@ namespace ao::tui::test
   {
     CHECK_FALSE(isDetailPaneShowingCoverArt(24));
     CHECK(isDetailPaneShowingCoverArt(25));
-    // An 80x24 terminal spends its rows on metadata.
     CHECK_FALSE(isDetailPaneShowingCoverArt(24 - 2));
   }
 
@@ -687,7 +684,6 @@ namespace ao::tui::test
     CHECK(isSameBox(box1, box1));
     CHECK_FALSE(isSameBox(box1, box2));
 
-    // Initially unpainted
     CHECK_FALSE(state.visible);
     CHECK(state.paintedCoverArtId == kInvalidResourceId);
 
@@ -701,7 +697,6 @@ namespace ao::tui::test
     CHECK(emitted.front().starts_with("\033[s"));
     CHECK_FALSE(emitted.front().contains(kSynchronizedUpdateBegin));
 
-    // Redundant update with identical resource ID and box is a no-op (preserves state, emits nothing)
     emitted.clear();
     updateKittyCoverArt(state, resourceId1, box1, optPngBytes, sink);
     CHECK(state.visible);
@@ -719,7 +714,6 @@ namespace ao::tui::test
     REQUIRE(emitted.size() == 1);
     checkBracketedReplacement(emitted.front());
 
-    // Changing the resource id replaces the image the same way
     emitted.clear();
     updateKittyCoverArt(state, resourceId2, box2, optPngBytes, sink);
     CHECK(state.visible);
@@ -738,7 +732,6 @@ namespace ao::tui::test
     CHECK(emitted.front().starts_with("\033_Ga=d"));
     CHECK_FALSE(emitted.front().contains(kSynchronizedUpdateBegin));
 
-    // Invalid box when PNG is present also clears state and emits delete
     emitted.clear();
     updateKittyCoverArt(state, resourceId1, box1, optPngBytes, sink);
     CHECK(state.visible);

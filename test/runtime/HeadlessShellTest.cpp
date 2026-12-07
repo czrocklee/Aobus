@@ -147,7 +147,6 @@ namespace ao::rt::test
       CHECK(encoded.contains("display-track-number"));
     }
 
-    // Create new runtime with same persistence
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& restoredRuntime = ownerPtr->runtime();
 

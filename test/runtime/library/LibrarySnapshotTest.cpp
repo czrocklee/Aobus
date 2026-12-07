@@ -495,7 +495,6 @@ namespace ao::rt::test
     auto scope = reads.snapshot();
     auto const selectedIds = std::array{seeded.trackId, seeded.otherTrackId};
 
-    // Only "Favorite" is shared by both selected tracks.
     CHECK(scope.selectionTags(selectedIds) == std::vector<std::string>{"Favorite"});
 
     auto const tagCounts = scope.selectionTagCounts(selectedIds);

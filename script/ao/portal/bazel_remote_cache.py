@@ -21,7 +21,6 @@ Windows CA bundle supplies it. Only the three backend variables named in
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -32,7 +31,6 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -42,10 +40,12 @@ from typing import Any
 from urllib.parse import urlsplit
 
 if __package__:
+    from ao.portal.downloads import download, file_sha256
     from ao.portal.r2_credentials import R2_BUCKET, R2Credentials, r2_credentials
 else:
     # CI invokes this file with the governed Python before the portal tool environment exists.
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from ao.portal.downloads import download, file_sha256
     from ao.portal.r2_credentials import R2_BUCKET, R2Credentials, r2_credentials
 
 MANIFEST_PATH = Path(__file__).resolve().parents[1] / "bazel-remote.json"
@@ -68,8 +68,6 @@ _WSL_LOG = "/var/log/bazel-remote.log"
 _WSL_PID = "/run/bazel-remote.pid"
 _WSL_SECRETS = ("BAZEL_REMOTE_S3_ENDPOINT", "BAZEL_REMOTE_S3_ACCESS_KEY_ID", "BAZEL_REMOTE_S3_SECRET_ACCESS_KEY")
 _WSL_SECONDS = 120
-# A bounded per-socket-operation timeout; urlretrieve has none.
-_DOWNLOAD_TIMEOUT_SECONDS = 60
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
@@ -118,7 +116,6 @@ def validated_key_prefix(value: str) -> str:
 
 
 def artifact(runner_os: str, runner_arch: str, manifest: Path = MANIFEST_PATH) -> Artifact:
-    """Select the pinned release binary for a GitHub runner OS and architecture."""
     key = _ARTIFACT_KEYS.get((runner_os, runner_arch))
     if key is None:
         raise RemoteCacheError(f"no pinned bazel-remote for {runner_os} {runner_arch}")
@@ -157,34 +154,15 @@ def s3_endpoint(endpoint: str) -> str:
     return parsed.netloc
 
 
-def _file_sha256(path: Path) -> str:
-    # Stream the digest so a large artifact does not need to be read into memory.
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _download(url: str, destination: Path) -> None:
-    """Stream a pinned artifact to a staged file with a bounded socket timeout."""
-    with (
-        urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as source,
-        destination.open("wb") as target,
-    ):
-        shutil.copyfileobj(source, target)
-
-
 def install(
     selected: Artifact,
     directory: Path,
     *,
     name: str = "bazel-remote",
-    fetch: Callable[[str, Path], object] = _download,
+    fetch: Callable[[str, Path], object] = download,
 ) -> Path:
-    """Reuse or download the verified artifact into the state directory."""
     binary = directory / f"{name}-{selected.sha256[:16]}"
-    if binary.is_file() and _file_sha256(binary) == selected.sha256:
+    if binary.is_file() and file_sha256(binary) == selected.sha256:
         return binary
     directory.mkdir(parents=True, exist_ok=True)
     partial = binary.with_name(binary.name + ".partial")
@@ -193,7 +171,7 @@ def install(
     except BaseException:
         partial.unlink(missing_ok=True)
         raise
-    if _file_sha256(partial) != selected.sha256:
+    if file_sha256(partial) != selected.sha256:
         partial.unlink()
         raise RemoteCacheError(f"downloaded {name} does not match {MANIFEST_PATH.name}")
     partial.chmod(0o755)

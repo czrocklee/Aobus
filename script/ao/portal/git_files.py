@@ -26,12 +26,10 @@ MISSING_REPOSITORY_DIAGNOSTIC = "not a git repository"
 
 
 def is_bazel_file(name: str) -> bool:
-    """Return whether a path names a Buildifier-supported source file."""
     return name.endswith(BAZEL_SUFFIXES) or Path(name).name in ("BUILD", "WORKSPACE")
 
 
 def is_prettier_file(name: str) -> bool:
-    """Return whether the repository formats this authored text family with Prettier."""
     return name.endswith(PRETTIER_SUFFIXES)
 
 
@@ -67,7 +65,6 @@ def matches_source(name: str, suffixes: tuple[str, ...]) -> bool:
 
 
 def _path_is_on_smb_mount(path: Path, mount_output: str) -> bool:
-    """Return whether a Darwin mount table places path on an smbfs mount."""
     resolved_path = path.resolve()
     for line in mount_output.splitlines():
         _source, separator, mount_description = line.rpartition(" on ")
@@ -272,7 +269,6 @@ def changed_paths(commit: str | None = None) -> list[str]:
 
 
 def changed_files(commit: str | None = None, *, suffixes: tuple[str, ...] = CPP_SUFFIXES) -> list[str]:
-    """Repo-relative sources changed since the diff base, plus working tree, staged, untracked."""
     return [name for name in changed_paths(commit) if matches_source(name, suffixes)]
 
 

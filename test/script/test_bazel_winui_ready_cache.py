@@ -24,8 +24,7 @@ class ReadyWinUiCacheTest(unittest.TestCase):
                 mock.patch.object(bazel_provision, "restored_nuget_packages", return_value=packages) as ready,
                 mock.patch.object(bazel_winui, "_locked_packages", side_effect=SelectedPackages) as selected,
             ):
-                # Observe admission into the existing SDK verifier, not a fake
-                # complete Windows provider or native MSBuild acceptance.
+                # Covers admission into the SDK verifier only, not native MSBuild acceptance.
                 with self.assertRaises(SelectedPackages):
                     bazel_winui.resolve_sdk(root / "output", {"host": "windows"}, environment)
                 ready.assert_called_once_with(environment)

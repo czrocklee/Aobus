@@ -91,7 +91,6 @@ namespace ao::winui::test
 #endif
     }
 
-    /// The literal that follows every occurrence of @p call in @p source.
     void collectCallLiterals(std::string_view const source, std::string_view const call, std::set<std::string>& into)
     {
       std::size_t position = 0;
@@ -101,7 +100,6 @@ namespace ao::winui::test
         position += call.size();
         auto rest = source.substr(position);
 
-        // Both spellings the frontend uses: a narrow and a wide literal.
         if (rest.starts_with("L\""))
         {
           rest.remove_prefix(1);
@@ -173,7 +171,6 @@ namespace ao::winui::test
       }
     }
 
-    /// Everything the shipped frontend sources, presets, and markup reach for.
     ResourceReferences frontendReferences()
     {
       constexpr auto kLookups =
@@ -206,11 +203,8 @@ namespace ao::winui::test
 
         if (extension == ".yaml")
         {
-          // A preset names a string through the shared `text` property, which
-          // Windows resolves against the resource map before showing it.
-          // Only `textResourceKey` names a resource. The shared `text` property
-          // is the words themselves, so scanning it would report every literal
-          // string in a preset as a missing resource id.
+          // Only `textResourceKey` names a resource. The shared `text` property is the words themselves,
+          // so scanning it would report every literal string in a preset as a missing resource id.
           collectYamlScalars(source, "textResourceKey", references.ids);
           collectYamlScalars(source, "textResourceKey", references.mentions);
           continue;
@@ -251,7 +245,6 @@ namespace ao::winui::test
       return names;
     }
 
-    /// Whether anything in the frontend can produce @p name as a lookup.
     bool isReachable(ResourceReferences const& references, std::string const& name)
     {
       if (references.mentions.contains(name))
@@ -271,11 +264,9 @@ namespace ao::winui::test
   TEST_CASE("StringResource - the WinUI frontend resolves only resource ids the resource loader can find")
   {
     /*
-     * A `.resw` name that carries a dot is the `x:Uid` convention: XAML splits
-     * it into a target and a property, and the resource loader an ordinary C++
-     * lookup goes through does not. Every string the shell used to reach that
-     * way through `x:Uid` is now composed in C++, where the same name silently
-     * resolves to nothing and the shell shows the id itself.
+     * A `.resw` name that carries a dot is the `x:Uid` convention: XAML splits it into a target and a
+     * property, and the resource loader an ordinary C++ lookup goes through does not. Such a name
+     * silently resolves to nothing from C++ and the shell shows the id itself.
      */
     auto const references = frontendReferences();
     CHECK(references.ids.size() > 30);
@@ -292,10 +283,8 @@ namespace ao::winui::test
   TEST_CASE("StringResource - the WinUI frontend declares no string resource it cannot reach")
   {
     /*
-     * A resource whose only reader was deleted keeps shipping in every language
-     * the app is translated into, and reads as authority the next contributor
-     * has to work out the fate of. Deleting the shell that used one is only
-     * finished once its strings are gone with it, which is what this holds to.
+     * A resource whose only reader was deleted keeps shipping in every language the app is translated
+     * into, so removing a reader is only finished once its strings are gone with it.
      */
     auto const references = frontendReferences();
 

@@ -23,9 +23,8 @@ namespace ao::media::file
   std::optional<std::uint16_t> decodeYear(std::string_view text);
 
   /**
-   * @brief Average bitrate (bits/sec) implied by spreading @p byteCount over
-   * @p duration. Returns 0 for a non-positive duration. Shared by the FLAC, MP4,
-   * and MPEG property loaders, which otherwise re-derive the same formula.
+   * @brief Average bitrate (bits/sec) of spreading @p byteCount over @p duration.
+   * Returns 0 for a non-positive duration.
    */
   std::uint32_t bitrateFromBytes(std::uint64_t byteCount, std::chrono::milliseconds duration) noexcept;
 
@@ -41,8 +40,7 @@ namespace ao::media::file
 
   /**
    * @brief Splits a slash-delimited numeric field into its two components. With
-   * no '/', the whole string is the primary and the secondary is nullopt. Shared
-   * by the Vorbis, ID3v2, and MP4 text-tag number handlers.
+   * no '/', the whole string is the primary and the secondary is nullopt.
    */
   NumberPair parseSlashPair(std::string_view text);
 } // namespace ao::media::file

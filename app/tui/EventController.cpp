@@ -137,7 +137,6 @@ namespace ao::tui
       return trackIndexForVisualRow(static_cast<std::int32_t>(visualRow), trackCount, sections);
     }
 
-    /// Whether a temporary popover occupies the screen.
     bool isOverlayActive(Overlay const overlay) noexcept
     {
       return overlay != Overlay::None;
@@ -1699,7 +1698,8 @@ namespace ao::tui
       return false;
     }
 
-    auto const& entries = _library.libraryEntries();
+    auto const& chooserRows = _library.chooserRows();
+    auto const& entries = chooserRows.entries();
     auto const entry = std::ranges::find(entries, hit->id, &LibraryNavEntry::id);
 
     if (entry == entries.end())
@@ -1709,7 +1709,7 @@ namespace ao::tui
 
     auto const index = static_cast<std::int32_t>(entry - entries.begin());
 
-    if (_shell.listSearch().matches(_library.libraryLabels()[index]))
+    if (_shell.listSearch().matches(chooserRows.labels()[index]))
     {
       _library.selectListRow(index);
       selectLibraryList();
@@ -1720,7 +1720,7 @@ namespace ao::tui
 
   void EventController::selectLibraryList()
   {
-    auto const& entries = _library.libraryEntries();
+    auto const& entries = _library.chooserRows().entries();
 
     if (entries.empty())
     {
@@ -2025,7 +2025,8 @@ namespace ao::tui
   {
     if (_shell.overlay() == Overlay::ListChooser)
     {
-      auto const optTarget = _shell.listSearch().selection(_library.libraryLabels(), _library.selectedList(), delta);
+      auto const optTarget =
+        _shell.listSearch().selection(_library.chooserRows().labels(), _library.selectedList(), delta);
 
       if (!optTarget)
       {

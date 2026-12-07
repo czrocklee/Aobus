@@ -469,7 +469,6 @@ namespace ao::rt::test
       orderedMovements.push_back(optView->work().movementNumber());
     }
 
-    // Karajan (alphabetically first) movements 1,2,3, then Kleiber movements 1,2,3.
     CHECK(orderedAlbums ==
           std::vector<std::string>{
             "Karajan 1963", "Karajan 1963", "Karajan 1963", "Kleiber 1974", "Kleiber 1974", "Kleiber 1974"});

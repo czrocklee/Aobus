@@ -137,7 +137,6 @@ namespace ao::tui::test
     CHECK_FALSE(dirty.takeRequest() == ListEditorRequest::Close);
     REQUIRE(dirty.isConfirmingDiscard());
 
-    // A confirmation owns the keyboard, so unrelated keys change nothing.
     CHECK(dirty.tryHandleEvent(ftxui::Event::Character("x")));
     CHECK(dirty.isConfirmingDiscard());
     CHECK(dirty.isDirty());
@@ -210,7 +209,6 @@ namespace ao::tui::test
     typeText(editor, "D");
     CHECK(editor.takeRequest() == ListEditorRequest::PreviewChanged);
 
-    // A refused key reports nothing: no intent, no preview to recompute.
     focusField(editor, 2);
     editor.tryHandleEvent(ftxui::Event::Backspace);
     CHECK(editor.takeRequest() == ListEditorRequest::None);
@@ -225,7 +223,6 @@ namespace ao::tui::test
     auto editor = makeEditor();
     editor.applyPreview(validPreviewState(), {});
 
-    // The expression field is third; typing after two ArrowDown events edits it.
     editor.tryHandleEvent(ftxui::Event::ArrowDown);
     editor.tryHandleEvent(ftxui::Event::ArrowDown);
     typeText(editor, "#live");
@@ -247,7 +244,6 @@ namespace ao::tui::test
     auto editor = makeEditor();
     editor.applyPreview(validPreviewState(), {});
 
-    // The name field never completes: Ctrl-N leaves the editor without a popup.
     focusField(editor, 0);
     typeText(editor, "Road");
     CHECK(editor.tryHandleEvent(ftxui::Event::CtrlN));
@@ -264,7 +260,6 @@ namespace ao::tui::test
     CHECK(editor.draft().expression == "#jazz");
     CHECK(editor.takeRequest() == ListEditorRequest::PreviewChanged);
 
-    // Escape inside a popup dismisses only the candidates.
     typeText(editor, " more");
     CHECK(editor.tryHandleEvent(ftxui::Event::CtrlN));
     REQUIRE(editor.hasCompletion());
@@ -289,7 +284,6 @@ namespace ao::tui::test
     CHECK(editor.takeRequest() == ListEditorRequest::None);
     CHECK(editor.isDirty());
 
-    // The terminal result restores editing with its own diagnostic.
     editor.setStatus(ListEditorStatus::Ready, "Library is busy");
     CHECK(editor.status() == ListEditorStatus::Ready);
     CHECK(editor.diagnostic() == "Library is busy");
@@ -313,9 +307,7 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, "First - Artist (Album)"));
     CHECK(findTextCells(rendered.screen, "Second - Other"));
     CHECK(findTextCells(rendered.screen, "Direct membership editing via #live"));
-    // Every footer chip, Save included, is separated from its neighbour.
     CHECK(findTextCells(rendered.screen, "close · Ctrl-S Save"));
-    // A library-root parent inherits nothing, so neither row appears.
     CHECK_FALSE(findTextCells(rendered.screen, "Inherited"));
     CHECK_FALSE(findTextCells(rendered.screen, "Effective"));
   }
@@ -350,7 +342,6 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, "Effective"));
     CHECK(findTextCells(rendered.screen, "(#tour) and (#live)"));
 
-    // Both rows share the field rows' label and value columns.
     auto const optNameLabel = findTextCells(rendered.screen, "Name");
     auto const optInheritedLabel = findTextCells(rendered.screen, "Inherited");
     auto const optNameValue = findTextCells(rendered.screen, "Roadsongs");
@@ -362,7 +353,6 @@ namespace ao::tui::test
     CHECK(optInheritedLabel->x_min == optNameLabel->x_min);
     CHECK(optInheritedValue->x_min == optNameValue->x_min);
 
-    // The effective row follows the local expression as it is edited.
     focusField(editor, 2);
     typeText(editor, " and #bootleg");
     auto const edited = renderElement(editor.renderModal(80, 24), 80, 24);
@@ -383,7 +373,6 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, state.previewStatusText));
     CHECK(findTextCells(rendered.screen, "Only"));
 
-    // An error the source reported replaces the preview with its diagnostic.
     auto invalid = uimodel::SmartListEditorViewState{};
     invalid.expressionValid = false;
     invalid.errorVisible = true;
@@ -463,7 +452,6 @@ namespace ao::tui::test
 
   TEST_CASE("SmartListEditor - a sole candidate that spells its token closes the popup")
   {
-    // The completed token is the one after the last space, not the whole text.
     auto const lastTokenProvider = [](std::string_view const text,
                                       std::size_t const) -> std::optional<rt::CompletionResult>
     {
@@ -530,7 +518,6 @@ namespace ao::tui::test
     CHECK(findTextCells(rendered.screen, "Computed membership"));
     CHECK(findTextCells(rendered.screen, "Ctrl-S Save"));
 
-    // A roomy terminal shows the whole bounded sample.
     auto const roomy = renderElement(editor.renderModal(100, 40), 100, 40);
     CHECK(findTextCells(roomy.screen, "Track 09"));
     CHECK_FALSE(findTextCells(roomy.screen, "\u2026"));

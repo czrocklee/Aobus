@@ -22,7 +22,6 @@ _SUPPRESSED_MARKERS = ("Fontconfig warning:", "Fontconfig error:")
 
 
 def is_suppressed_output(line: bytes) -> bool:
-    """Return whether a child output line is noise the portal hides."""
     text = line.decode("utf-8", errors="ignore")
     return any(marker in text for marker in _SUPPRESSED_MARKERS)
 
@@ -239,6 +238,5 @@ def run(
 
 
 def capture(argv: list[str], *, cwd: Path = PROJECT_ROOT, check: bool = True) -> str:
-    """Run a command and return its stdout as text."""
     result = subprocess.run(argv, cwd=cwd, stdout=subprocess.PIPE, text=True, check=check)
     return result.stdout

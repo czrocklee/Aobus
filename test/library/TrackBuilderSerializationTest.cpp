@@ -184,7 +184,7 @@ namespace ao::library::test
 
     auto const* header = reinterpret_cast<TrackHotHeader const*>(hotData.data());
 
-    CHECK(header->titleLength == 11); // "Hello World"
+    CHECK(header->titleLength == 11);
     CHECK(header->year == 2021);
 
     auto const* payloadStart = reinterpret_cast<char const*>(hotData.data()) + sizeof(TrackHotHeader);

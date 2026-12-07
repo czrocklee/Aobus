@@ -84,8 +84,7 @@ namespace
 
   // Bound work before constructing recursively owned nodes. List elements are
   // flat scalar storage; quoted text and lists remain bounded by the byte cap.
-  // Keep tokenizer and grammar changes aligned with admission boundary tests;
-  // this structural guard does not replace lexy syntax validation.
+  // This structural guard does not replace lexy syntax validation.
   TokenAdmission admitTokens(std::span<ao::query::detail::CompletionToken const> tokens)
   {
     constexpr std::size_t kMaximumStructuralTokens = 512;

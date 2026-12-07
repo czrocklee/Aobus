@@ -35,8 +35,7 @@ namespace ao::tui::test
   namespace
   {
     // Composes Playback over the mock-provider transport fixture so the
-    // controller observes real device-change state through a coherent snapshot
-    // instead of the legacy service directly.
+    // controller observes real device-change state through a coherent snapshot.
     struct ControllerPlayback final
     {
       explicit ControllerPlayback(rt::test::PlaybackTransportFixture<rt::test::InlineExecutor>& fixture)
@@ -309,8 +308,6 @@ namespace ao::tui::test
 
   TEST_CASE("OutputDeviceController - selecting a row records the requested route")
   {
-    // TUI kept no output preference before it carried an intent, so a chosen
-    // route survived only until the process exited.
     auto fixture = rt::test::PlaybackTransportFixture<rt::test::InlineExecutor>{};
     fixture.status.descriptor.supportedProfiles.push_back(
       audio::BackendProvider::ProfileDescriptor{.id = audio::kProfileExclusive});

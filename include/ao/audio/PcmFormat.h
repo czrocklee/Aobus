@@ -11,7 +11,6 @@
 
 namespace ao::audio
 {
-  /** @brief Concrete byte-level PCM stream format exchanged with a backend. */
   struct PcmFormat final
   {
     std::uint32_t sampleRate = 0;

@@ -136,8 +136,6 @@ class LexicalDetectionTest(unittest.TestCase):
         self.assertEqual(body[start:end], '"[concurrency]"')
 
     def test_malformed_literal_argument_reports_and_keeps_scanning(self):
-        # An unclosed ordinary literal inside an invocation is reported for
-        # that invocation only; later legitimate cases stay detectable.
         body = "\n".join(
             [
                 'TEST_CASE("Traits - rejects malformed tags", "unclosed tags',
@@ -294,8 +292,6 @@ class LineSpliceTest(unittest.TestCase):
             return test_audit.scan_test_file(path)
 
     def test_spliced_supported_invocations_fail_closed(self):
-        # A splice in the macro name, between the macro and its parenthesis,
-        # or inside an argument must be reported, never silently missed.
         for invocation in (
             'TEST_\\\nCASE("Thing - works") {}\n',
             'TEST_CASE\\\n("Thing - works") {}\n',
@@ -494,8 +490,6 @@ class DiscoveryRoutingTest(unittest.TestCase):
             discovered = test_audit.discover_test_files(root)
             self.assertEqual(discovered, [support, ordinary, header, benchmark])
 
-            # The same detector feeds every route: directory and explicit-file
-            # selections reach the benchmark source too.
             self.assertEqual(
                 test_audit.resolve_files([str(root / "test" / "tui")], root),
                 [benchmark],

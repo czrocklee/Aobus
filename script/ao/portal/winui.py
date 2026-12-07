@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import ctypes
-import hashlib
 import json
 import os
 import re
 import subprocess
 import tempfile
-import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,11 +16,10 @@ from typing import Any
 from ao.core.paths import PROJECT_ROOT
 from ao.policy.dependency_policy import CONTRACT_FILE, DependencyPolicyError, load_contract
 from ao.portal import build_dir
+from ao.portal.downloads import download, file_sha256
 
 WINDOWS_BUILD_TOOLS_CONFIG = PROJECT_ROOT / "config" / "windows-build-tools.vsconfig"
 WINDOWS_SDK_VERSION = "10.0.26100.0"
-# A bounded per-socket-operation timeout for the pinned installer download.
-_DOWNLOAD_TIMEOUT_SECONDS = 60
 
 # Visual Studio uses product-specific package IDs for the same installed
 # capabilities.  The governed .vsconfig intentionally targets the standalone
@@ -146,7 +143,6 @@ def installed_component(
     *,
     environ: Mapping[str, str] | None = None,
 ) -> str | None:
-    """Return the canonical or product-equivalent installed component ID."""
     candidates = (component, *VISUAL_STUDIO_COMPONENT_ALTERNATIVES.get(component, ()))
     for candidate in candidates:
         if visual_studio_installation(component=candidate, environ=environ) is not None:
@@ -350,14 +346,6 @@ def require_runtime() -> RuntimePackage:
     return installed
 
 
-def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def _download_verified_installer(runtime: RuntimeContract, state_root: Path) -> Path:
     cache = state_root / "cache" / "windows-app-sdk" / runtime.version
     cache.mkdir(parents=True, exist_ok=True)
@@ -367,13 +355,11 @@ def _download_verified_installer(runtime: RuntimeContract, state_root: Path) -> 
 
     with tempfile.NamedTemporaryFile(prefix="aobus-winapp-runtime-", suffix=".exe", dir=cache, delete=False) as stream:
         staging = Path(stream.name)
-        try:
-            with urllib.request.urlopen(runtime.installer_url, timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response:
-                while block := response.read(1024 * 1024):
-                    stream.write(block)
-        except BaseException:
-            staging.unlink(missing_ok=True)
-            raise
+    try:
+        download(runtime.installer_url, staging)
+    except BaseException:
+        staging.unlink(missing_ok=True)
+        raise
 
     actual = file_sha256(staging)
     if actual != runtime.sha256:

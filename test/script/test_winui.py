@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from ao.portal import winui
+from ao.portal import downloads, winui
 
 
 class WinUiTest(unittest.TestCase):
@@ -311,19 +311,44 @@ class WinUiTest(unittest.TestCase):
             sha256=hashlib.sha256(payload).hexdigest(),
         )
 
-        def served(url, timeout):
+        def served(url, *, timeout):
             self.assertEqual(url, runtime.installer_url)
-            self.assertEqual(timeout, winui._DOWNLOAD_TIMEOUT_SECONDS)
+            self.assertEqual(timeout, downloads.DOWNLOAD_TIMEOUT_SECONDS)
             return io.BytesIO(payload)
 
         with tempfile.TemporaryDirectory() as temporary:
             state_root = Path(temporary)
-            with mock.patch.object(winui.urllib.request, "urlopen", side_effect=served) as urlopen:
+            with mock.patch.object(downloads.urllib.request, "urlopen", side_effect=served) as urlopen:
                 installer = winui._download_verified_installer(runtime, state_root)
                 self.assertEqual(installer.read_bytes(), payload)
-                # A verified download is reused without contacting the network again.
                 self.assertEqual(winui._download_verified_installer(runtime, state_root), installer)
-            urlopen.assert_called_once_with(runtime.installer_url, timeout=winui._DOWNLOAD_TIMEOUT_SECONDS)
+            urlopen.assert_called_once_with(runtime.installer_url, timeout=downloads.DOWNLOAD_TIMEOUT_SECONDS)
+
+    def test_verified_installer_download_discards_staging_file_on_transport_or_hash_failure(self):
+        runtime = winui.RuntimeContract(
+            package_name="Microsoft.WindowsAppRuntime.2",
+            version="2.4.0.0",
+            architecture="x64",
+            installer_url="https://example.invalid/runtime.exe",
+            sha256="0" * 64,
+        )
+
+        def fail_mid_download(_url, destination):
+            destination.write_bytes(b"partial")
+            raise OSError("download interrupted")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            state_root = Path(temporary)
+            cache = state_root / "cache" / "windows-app-sdk" / runtime.version
+            with mock.patch.object(winui, "download", side_effect=fail_mid_download):
+                with self.assertRaisesRegex(OSError, "download interrupted"):
+                    winui._download_verified_installer(runtime, state_root)
+            self.assertEqual(list(cache.iterdir()), [])
+
+            with mock.patch.object(winui, "download", side_effect=lambda _url, dest: dest.write_bytes(b"wrong")):
+                with self.assertRaisesRegex(RuntimeError, "hash mismatch"):
+                    winui._download_verified_installer(runtime, state_root)
+            self.assertEqual(list(cache.iterdir()), [])
 
     def test_runtime_setup_does_not_install_or_downgrade_an_acceptable_runtime(self):
         for version in ("2.4.0.0", "2.5.1.0"):

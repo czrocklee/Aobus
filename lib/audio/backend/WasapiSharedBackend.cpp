@@ -128,8 +128,6 @@ namespace ao::audio::backend
     }
 
     /**
-     * @brief Keeps the process-wide COM multithreaded apartment alive.
-     *
      * Threads that never call CoInitializeEx become implicit members of the
      * MTA while this usage is held, so the render and control threads can use
      * the WASAPI interfaces without per-thread apartment management.

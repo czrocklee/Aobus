@@ -68,7 +68,6 @@ namespace ao::uimodel
   /// Whether @p name is one of the version 1 common layout fields every frontend interprets.
   bool isCommonLayoutProp(std::string_view name) noexcept;
 
-  /// Alignment @p name spells, or nullopt when it spells none.
   std::optional<LayoutAlignment> layoutAlignmentFromString(std::string_view name) noexcept;
 
   /**

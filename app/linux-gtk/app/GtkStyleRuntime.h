@@ -25,7 +25,6 @@ namespace ao::gtk
     // Stops callbacks and releases process-level GTK resources. Idempotent.
     void shutdown();
 
-    // Full reload: syncGtkSettings + reloadGtkUserCss + reloadUserCss + signalRefreshed.
     void reload();
 
     sigc::signal<void()>& signalRefreshed();

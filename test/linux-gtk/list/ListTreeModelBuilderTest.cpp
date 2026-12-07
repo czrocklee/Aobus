@@ -30,7 +30,6 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
 
-    // 1. Add some lists to the library
     auto& commands = fixture.owner().libraryCommands();
     auto const idA = ao::test::requireValue(
       runGtkTask(fixture.runtime(), commands.createListAsync(rt::ListDraft{.name = "Parent List A"})));
@@ -46,7 +45,6 @@ namespace ao::gtk::test
       runGtkTask(fixture.runtime(), commands.createListAsync(rt::ListDraft{.name = "Root List C"})));
     drainGtkEvents();
 
-    // 2. Build the model
     auto const result = ListTreeModelBuilder::build(fixture.runtime().library(), ao::test::englishMessageCatalog());
 
     SECTION("Basic structure")

@@ -23,12 +23,10 @@ namespace ao::utility
     struct Xxh3State;
   } // namespace detail
 
-  /// One-shot XXH3 64-bit hash, suitable for content-addressable keys.
   std::uint64_t xxh3Hash64(std::span<std::byte const> data) noexcept;
 
   std::uint64_t xxh3Hash64(std::string_view text) noexcept;
 
-  /// Fixed-width 16-hex-digit form, suitable for stable keys and fingerprints.
   inline std::string xxh3Hash64Hex(std::string_view text)
   {
     return std::format("{:016x}", xxh3Hash64(text));

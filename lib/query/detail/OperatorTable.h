@@ -26,29 +26,43 @@ namespace ao::query::detail
 
   struct OperatorDescriptor
   {
+    Operator op;
     std::string_view spelling; // canonical source token, no surrounding spaces
     OperatorClass cls;
   };
 
-  // Indexed by the integer value of Operator; the order MUST match the enum.
   inline constexpr auto kOperatorTable = std::to_array<OperatorDescriptor>({
-    {.spelling = "and", .cls = OperatorClass::Logical},
-    {.spelling = "or", .cls = OperatorClass::Logical},
-    {.spelling = "not", .cls = OperatorClass::Unary},
-    {.spelling = "=", .cls = OperatorClass::Boolean},
-    {.spelling = "!=", .cls = OperatorClass::Boolean},
-    {.spelling = "~", .cls = OperatorClass::Boolean},
-    {.spelling = "<", .cls = OperatorClass::Boolean},
-    {.spelling = "<=", .cls = OperatorClass::Boolean},
-    {.spelling = ">", .cls = OperatorClass::Boolean},
-    {.spelling = ">=", .cls = OperatorClass::Boolean},
-    {.spelling = "in", .cls = OperatorClass::Boolean},
-    {.spelling = "+", .cls = OperatorClass::Arithmetic},
-    {.spelling = "?", .cls = OperatorClass::Unary},
+    {.op = Operator::And, .spelling = "and", .cls = OperatorClass::Logical},
+    {.op = Operator::Or, .spelling = "or", .cls = OperatorClass::Logical},
+    {.op = Operator::Not, .spelling = "not", .cls = OperatorClass::Unary},
+    {.op = Operator::Equal, .spelling = "=", .cls = OperatorClass::Boolean},
+    {.op = Operator::NotEqual, .spelling = "!=", .cls = OperatorClass::Boolean},
+    {.op = Operator::Like, .spelling = "~", .cls = OperatorClass::Boolean},
+    {.op = Operator::Less, .spelling = "<", .cls = OperatorClass::Boolean},
+    {.op = Operator::LessEqual, .spelling = "<=", .cls = OperatorClass::Boolean},
+    {.op = Operator::Greater, .spelling = ">", .cls = OperatorClass::Boolean},
+    {.op = Operator::GreaterEqual, .spelling = ">=", .cls = OperatorClass::Boolean},
+    {.op = Operator::In, .spelling = "in", .cls = OperatorClass::Boolean},
+    {.op = Operator::Add, .spelling = "+", .cls = OperatorClass::Arithmetic},
+    {.op = Operator::Exists, .spelling = "?", .cls = OperatorClass::Unary},
   });
 
   static_assert(kOperatorTable.size() == static_cast<std::size_t>(Operator::Exists) + 1,
                 "kOperatorTable must have exactly one entry per Operator enumerator");
+  static_assert(
+    []
+    {
+      for (std::size_t index = 0; index < kOperatorTable.size(); ++index)
+      {
+        if (kOperatorTable[index].op != static_cast<Operator>(index))
+        {
+          return false;
+        }
+      }
+
+      return true;
+    }(),
+    "kOperatorTable must list Operator enumerators in declaration order");
 
   constexpr OperatorDescriptor const& operatorDescriptor(Operator op)
   {

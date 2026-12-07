@@ -201,7 +201,6 @@ def _provider_path(
 
 
 def _evaluated_imports(project: Path, msbuild: Path, query: dict[str, Any]) -> tuple[list[Path], dict[str, Any]]:
-    """Admit the inline evaluator's facts from the selected MSBuild.exe host."""
     native.probe(project)
     try:
         imports: list[Path] = []

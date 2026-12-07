@@ -53,7 +53,6 @@ namespace ao::uimodel
     friend bool operator==(LibraryScanPlanSummary const&, LibraryScanPlanSummary const&) = default;
   };
 
-  /// What a finished scan amounts to for the person who asked for it.
   enum class LibraryScanVerdict : std::uint8_t
   {
     /// The library already matched what is on disk.
@@ -69,18 +68,12 @@ namespace ao::uimodel
     CompletedWithErrors,
     /// Nothing readable was found to apply.
     Unreadable,
-    /// The scan did not finish.
     Failed,
   };
 
   /**
-   * @brief A finished scan reduced to what every shell has to decide about it.
-   *
-   * A scan ends in one of a handful of situations, and which one it is decides
-   * three things at once: how loudly to say so, whether the reader should still
-   * be able to find the message later, and what the sentence says. Those are
-   * one judgement, not three, and not a judgement any single shell owns: a scan
-   * that lost twelve files is the same event whichever window reports it.
+   * A finished scan reduced to one judgement that decides severity, lifetime, and message text, so every shell
+   * reports the same event the same way.
    */
   struct LibraryScanOutcome final
   {
@@ -97,14 +90,11 @@ namespace ao::uimodel
     std::vector<LibraryScanIssue> issues{};
   };
 
-  /// How loudly @p verdict should be said.
   rt::NotificationSeverity libraryScanSeverity(LibraryScanVerdict verdict) noexcept;
 
   /**
-   * @brief How long a report of @p verdict should stay reachable.
-   *
-   * Anything a person may have to act on is kept; an outcome that only confirms
-   * the library is as they left it passes.
+   * Anything a person may have to act on stays reachable; an outcome that only confirms the library is as they
+   * left it passes.
    */
   rt::NotificationLifetime libraryScanLifetime(LibraryScanVerdict verdict) noexcept;
 

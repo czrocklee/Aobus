@@ -14,9 +14,6 @@
 
 namespace ao::audio
 {
-  /**
-   * @brief Detailed information about the decoded stream.
-   */
   struct DecodedStreamInfo final
   {
     SignalFormat sourceFormat;

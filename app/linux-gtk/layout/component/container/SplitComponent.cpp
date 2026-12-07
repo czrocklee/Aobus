@@ -31,9 +31,6 @@ namespace ao::gtk::layout
   {
     constexpr auto kSplitPositionSaveDelay = std::chrono::milliseconds{150};
 
-    /**
-     * @brief A split container component (Gtk::Paned).
-     */
     class SplitComponent final : public LayoutComponent
     {
     public:

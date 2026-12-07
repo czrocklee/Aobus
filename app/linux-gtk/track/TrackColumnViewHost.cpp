@@ -77,15 +77,12 @@ namespace ao::gtk
     auto newSelectionPtr = std::make_unique<TrackSelectionController>(*newViewPtr, modelPtr, selectionModelPtr);
     auto newColumnPtr = std::make_unique<TrackColumnController>(*newViewPtr, columnLayouts, _textCatalog, listId);
 
-    // Retire old generation
     _columnControllerPtr = std::move(newColumnPtr);
     _selectionControllerPtr = std::move(newSelectionPtr);
     _columnViewPtr = std::move(newViewPtr);
 
-    // Wire factories for the new columns
     _columnControllerPtr->configureColumns(factoryProvider);
 
-    // Reconnect forwarding signals to the new selection controller
     connectSelectionSignals();
 
     return *_columnViewPtr;

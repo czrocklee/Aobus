@@ -1,10 +1,8 @@
-"""clang-tidy configuration and diagnostic-only portal argument validation.
+"""clang-tidy configuration and diagnostic-only argument validation.
 
-The CheckOptions values mirror CONTRIBUTING.md conventions, and the
-check groups/disables below are the single policy for both the tidy portal and the lint
-fixture runner. Kept separate from the tidy command so its unavoidably long option lines
-need only a local E501 ignore (see pyproject.toml) instead of relaxing the whole command
-implementation.
+The check groups and disables below are the single policy for the lint fixture runner and
+Bazel lint actions. Kept separate so its unavoidably long option lines need only a local
+E501 ignore (see pyproject.toml) instead of relaxing the whole tooling.
 """
 
 import argparse
@@ -64,20 +62,17 @@ CONFIG_BASE = """
   {key: 'misc-include-cleaner.IgnoreHeaders', value: '.*yaml-cpp.*;.*ryml.*;.*c4[/\\\\].*;.*boost[/\\\\]asio[/\\\\].*;.*boost[/\\\\]interprocess[/\\\\].*;.*boost[/\\\\]process[/\\\\]v2[/\\\\]process\\.hpp$;.*boost[/\\\\]system[/\\\\].*;.*boost[/\\\\]unordered[/\\\\].*;.*boost[/\\\\]pfr.*;.*[/\\\\]flat_(set|map);.*[/\\\\]errno.h;.*glib.*;.*Windows Kits.*;.*windows\\.h;.*[/\\\\]pch\\.h;.*[/\\\\]winrt[/\\\\].*;.*ao[/\\\\]async[/\\\\]detail[/\\\\]BoostAsioTsanPrelude\\.h$;.*ao[/\\\\]utility[/\\\\]StrongTypeFormatter\\.h$;.*sys[/\\\\]_types[/\\\\]_pid_t\\.h$;.*sys[/\\\\]_types[/\\\\]_sigset_t\\.h$;.*sys[/\\\\]fcntl\\.h$;.*sys[/\\\\]signal\\.h$;.*\\.g\\.h'}
  ]}"""
 
-# Check groups: start from nothing, enable curated groups, then disable known false
-# positives or project-preference conflicts.
 STRICT_CHECKS = ",".join(
     [
         "-*",
-        # === enabled check groups ===
-        "aobus-*",  # Aobus custom checks (naming, spacing, etc.)
-        "bugprone-*",  # bug-prone pattern detection
-        "performance-*",  # performance issues
-        "cppcoreguidelines-*",  # C++ Core Guidelines
-        "misc-*",  # miscellaneous useful checks
-        "modernize-*",  # modern C++ usage
-        "readability-*",  # readability improvements
-        "portability-*",  # portability concerns
+        "aobus-*",
+        "bugprone-*",
+        "performance-*",
+        "cppcoreguidelines-*",
+        "misc-*",
+        "modernize-*",
+        "readability-*",
+        "portability-*",
         "objc-avoid-nserror-init",
         "objc-dealloc-in-category",
         "objc-forbidden-subclassing",
@@ -169,7 +164,6 @@ def config_for(checks: str, *, source_roots: tuple[Path, ...] | None = None) -> 
 
 # Clang-tidy option names without leading dashes. Dashes are stripped only for
 # option-shaped tokens, so a bare word such as "fix" is not treated as a flag.
-# This is the readable four-name spelling, not a claim about allocation.
 _UNSUPPORTED_DIAGNOSTIC_OPTION_NAMES: frozenset[str] = frozenset({"export-fixes", "fix", "fix-errors", "fix-notes"})
 
 

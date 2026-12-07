@@ -58,7 +58,6 @@ namespace ao::tui
   {
     using i18n::MessageId;
 
-    /// Why one preparation attempt installed nothing, in the terms it is reported.
     struct PreparationError final
     {
       MessageId messageId = MessageId::TuiEditorOpenUnavailable;
@@ -506,7 +505,7 @@ namespace ao::tui
     state.expectCallbackExecutor();
 
     // A write from the previous editor is still in flight, and its settle path
-    // reports on whichever editor is tryOpen when it lands; a second editor opened
+    // reports on whichever editor is open when it lands; a second editor opened
     // now would be handed the first one's result.
     if (state.retired || state.optEditor || state.submissionPending)
     {

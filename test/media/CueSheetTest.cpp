@@ -28,7 +28,6 @@ namespace ao::media::cue::test
 
     constexpr auto kFile = cueLiteral("FILE \"ignored.wav\" WAVE\n");
 
-    // Matches quoteDiagnosticExcerpt in the parser: short tokens stay intact.
     constexpr std::size_t kDiagnosticExcerptBytes = 128;
 
     Sheet makeTwoTrackSheet(std::uint64_t const first, std::uint64_t const second)

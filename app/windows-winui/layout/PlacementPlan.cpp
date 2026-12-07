@@ -12,7 +12,6 @@ namespace ao::winui
 {
   namespace
   {
-    /// A slot takes the remaining space only when the document asked it to.
     SlotSizing slotSizing(std::optional<bool> const& optExpand)
     {
       return optExpand.value_or(false) ? SlotSizing::Star : SlotSizing::Auto;

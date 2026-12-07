@@ -75,10 +75,7 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - scales duration and bitrate units before comparison")
   {
-    auto const spec = TrackSpec{
-      .duration = std::chrono::minutes{3} + std::chrono::seconds{5}, // 3m 5s
-      .bitrate = 320000                                              // 320k
-    };
+    auto const spec = TrackSpec{.duration = std::chrono::minutes{3} + std::chrono::seconds{5}, .bitrate = 320000};
 
     auto track = TrackFixture{spec};
     auto evaluator = PlanEvaluator{};

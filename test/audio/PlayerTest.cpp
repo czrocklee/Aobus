@@ -27,7 +27,6 @@
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>
 #include <ao/audio/RenderTarget.h>
-#include <ao/audio/RouteAnchor.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
 #include <ao/audio/Transport.h>
@@ -64,19 +63,37 @@ namespace ao::audio::test
 
   namespace
   {
-    Engine::RouteStatus createBaseEngineRoute()
+    DecoderFactoryFn makeRoutedTrackDecoderFactory()
     {
-      return Engine::RouteStatus{
-        .state =
-          {
-            .sourceFormat = {.sampleRate = 44100, .channels = 2, .precisionBits = 16},
-            .decoderOutputFormat = {.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed16Le},
-            .engineOutputFormat = {.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed16Le},
-            .codec = AudioCodec::Flac,
-          },
-        .optAnchor = RouteAnchor{.backend = kBackendNone, .id = "mock-stream-id"},
-        .generation = 0,
-      };
+      return makePathScriptedDecoderFactory({{.path = "routed.flac",
+                                              .info = makeScriptedStreamInfo(makeEngineTestFormat()),
+                                              .data = std::vector(400, std::byte{0})}});
+    }
+
+    bool hasFlowNode(Player const& player, std::string_view const nodeId)
+    {
+      auto const status = player.status();
+      return std::ranges::find(status.flow.nodes, nodeId, &flow::Node::id) != status.flow.nodes.end();
+    }
+
+    flow::Graph barrierSinkGraph()
+    {
+      return flow::Graph{.nodes = {flow::Node{.id = "barrier-sink", .type = flow::NodeType::Sink}}};
+    }
+
+    void playRoutedTrack(Player& player,
+                         std::atomic<RenderTarget*> const& target,
+                         rt::test::QueuedExecutor& executor,
+                         BackendProvider::OnGraphChangedCallback const& onGraphChanged)
+    {
+      REQUIRE(player.play(
+        Engine::PlaybackItem{.id = Engine::PlaybackItemId{1}, .input = PlaybackInput{.filePath = "routed.flac"}}));
+      executor.drain();
+      auto* const activeTarget = target.load();
+      REQUIRE(activeTarget != nullptr);
+      activeTarget->handleRouteReady("mock-stream-id");
+      REQUIRE(executor.tryDrainUntil([&] { return static_cast<bool>(onGraphChanged); }));
+      executor.drain();
     }
 
     class FakeBackend final : public NullBackend
@@ -123,10 +140,23 @@ namespace ao::audio::test
         return optOpenError;
       }
 
-      void recordRoute(std::string_view const route)
+      void recordRoute(std::string_view const route, BackendProvider::OnGraphChangedCallback callback)
       {
         auto const lock = std::scoped_lock{mutex};
         subscribedRoutes.emplace_back(route);
+        graphCallback = std::move(callback);
+      }
+
+      void publishGraph(flow::Graph const& graph) const
+      {
+        auto callback = BackendProvider::OnGraphChangedCallback{};
+        {
+          auto const lock = std::scoped_lock{mutex};
+          callback = graphCallback;
+        }
+
+        REQUIRE(callback);
+        callback(graph);
       }
 
       std::size_t routeCount() const
@@ -159,8 +189,22 @@ namespace ao::audio::test
       RenderTarget* renderTarget = nullptr;
       std::vector<std::string> subscribedRoutes;
       BackendProvider::OnDevicesChangedCallback devicesCallback;
+      BackendProvider::OnGraphChangedCallback graphCallback;
       std::optional<Error> optOpenError;
     };
+
+    void announceBarrierRoute(BarrierBackendProbe const& probe,
+                              rt::test::QueuedExecutor& executor,
+                              std::string_view const route = "barrier-route")
+    {
+      auto const routesBefore = probe.routeCount();
+      executor.drain();
+      auto* const target = probe.target();
+      REQUIRE(target != nullptr);
+      target->handleRouteReady(route);
+      REQUIRE(executor.tryDrainUntil([&] { return probe.routeCount() > routesBefore; }));
+      executor.drain();
+    }
 
     class BarrierBackend final : public NullBackend
     {
@@ -219,11 +263,10 @@ namespace ao::audio::test
         return std::make_unique<BarrierBackend>(_probePtr);
       }
 
-      utility::ScopedRegistration subscribeGraph(std::string_view routeAnchor,
-                                                 OnGraphChangedCallback /*callback*/) override
+      utility::ScopedRegistration subscribeGraph(std::string_view routeAnchor, OnGraphChangedCallback callback) override
       {
-        _probePtr->recordRoute(routeAnchor);
-        return {};
+        _probePtr->recordRoute(routeAnchor, std::move(callback));
+        return utility::ScopedRegistration{[] {}};
       }
 
     private:
@@ -421,7 +464,7 @@ namespace ao::audio::test
     };
   } // namespace
 
-  TEST_CASE("Player - lifecycle ignores stale route and graph updates", "[concurrency]")
+  TEST_CASE("Player - lifecycle merges route graphs and ignores stale graph updates", "[concurrency]")
   {
     auto mockProvider = Mock<BackendProvider>{};
     Fake(Method(mockProvider, shutdown));
@@ -436,14 +479,16 @@ namespace ao::audio::test
                                   .displayName = "Mock Sink",
                                   .description = "Mock",
                                   .isDefault = true,
-                                  .backendId = kBackendNone}});
+                                  .backendId = kBackendPipeWire}});
           }
 
           return utility::ScopedRegistration{};
         });
 
+    auto targetPtr = std::make_shared<std::atomic<RenderTarget*>>(nullptr);
     When(Method(mockProvider, createBackend))
-      .AlwaysDo([&](Device const& b, ProfileId const& p) { return std::make_unique<FakeBackend>(b.backendId, p); });
+      .AlwaysDo([&](Device const& b, ProfileId const& p)
+                { return std::make_unique<TargetPublishingBackend>(b.backendId, p, targetPtr); });
     auto onGraphChanged = BackendProvider::OnGraphChangedCallback{};
 
     When(Method(mockProvider, subscribeGraph))
@@ -453,44 +498,23 @@ namespace ao::audio::test
           onGraphChanged = cb;
           return utility::ScopedRegistration{[] {}};
         });
-    When(Method(mockProvider, status)).AlwaysReturn(BackendProvider::Status{.descriptor = {.id = kBackendNone}});
+    When(Method(mockProvider, status)).AlwaysReturn(BackendProvider::Status{.descriptor = {.id = kBackendPipeWire}});
 
     auto executor = QueuedExecutor{};
-    auto player = Player{executor};
+    auto player = Player{executor, makeRoutedTrackDecoderFactory()};
     player.addProvider(std::make_unique<MockProviderProxy>(mockProvider.get()));
     executor.drain();
-    CHECK(player.setOutputDevice(kBackendNone, DeviceId{"mock-sink"}, kProfileShared));
+    CHECK(player.setOutputDevice(kBackendPipeWire, DeviceId{"mock-sink"}, kProfileShared));
 
     SECTION("setOutputDevice same values exits early")
     {
-      CHECK(player.setOutputDevice(kBackendNone, DeviceId{"mock-sink"}, kProfileShared));
-      // Success is implicit if no extra provider calls are made (Verify can be used)
+      CHECK(player.setOutputDevice(kBackendPipeWire, DeviceId{"mock-sink"}, kProfileShared));
       Verify(Method(mockProvider, createBackend)).Once();
     }
 
-    SECTION("Stale callbacks are ignored via generation counter")
+    SECTION("A playing route updates player status and graph")
     {
-      auto engineSnap = createBaseEngineRoute();
-      auto const initialGeneration = player.playbackGeneration();
-
-      player.stop(); // Increment to simulate new playback runtime
-
-      player.handleRouteChanged(engineSnap, initialGeneration);
-
-      // If it was ignored, status should be empty or default (because _cachedEngineRoute wasn't updated)
-      auto const snap = player.status();
-      CHECK(snap.flow.nodes.empty());
-    }
-
-    SECTION("Valid callbacks update player status and graph")
-    {
-      auto engineSnap = createBaseEngineRoute();
-      auto const gen = player.playbackGeneration();
-
-      player.handleRouteChanged(engineSnap, gen);
-      executor.drain();
-
-      REQUIRE(onGraphChanged);
+      playRoutedTrack(player, *targetPtr, executor, onGraphChanged);
 
       auto qualityEvents = std::vector<std::pair<QualityResult, bool>>{};
       player.setOnQualityChanged([&](QualityResult const& quality, bool ready)
@@ -502,20 +526,17 @@ namespace ao::audio::test
       auto const snap = player.status();
       CHECK(snap.quality.overall == Quality::BitwisePerfect);
       CHECK(snap.quality.fullyVerified == false);
-      CHECK(snap.isReady == false);
+      CHECK(snap.isReady);
       REQUIRE(qualityEvents.size() == 1);
       CHECK(qualityEvents[0].first.overall == Quality::BitwisePerfect);
       CHECK(qualityEvents[0].first.fullyVerified == false);
-      CHECK(qualityEvents[0].second == false);
+      CHECK(qualityEvents[0].second);
     }
 
     SECTION("Merged graph with no system stream node")
     {
-      auto engineSnap = createBaseEngineRoute();
-      player.handleRouteChanged(engineSnap, player.playbackGeneration());
-      executor.drain();
+      playRoutedTrack(player, *targetPtr, executor, onGraphChanged);
 
-      // Fire a system graph that has NO Stream node
       onGraphChanged(flow::Graph{.nodes = {flow::Node{.id = "sys-sink", .type = flow::NodeType::Sink}}});
       REQUIRE(executor.tryDrainUntil(
         [&]
@@ -526,11 +547,9 @@ namespace ao::audio::test
         }));
 
       auto const snap = player.status();
-      // Should still work, but no connection from engine to system
       CHECK(snap.flow.nodes.size() == 4); // Source, Decoder, Engine, Sink
       CHECK(snap.quality.fullyVerified == false);
 
-      // The source node is labelled with the detected codec.
       auto const sourceIt = std::ranges::find(snap.flow.nodes, std::string_view{"ao-source"}, &flow::Node::id);
       REQUIRE(sourceIt != snap.flow.nodes.end());
       CHECK(sourceIt->name == "FLAC");
@@ -538,9 +557,7 @@ namespace ao::audio::test
 
     SECTION("System nodes without reported formats are not backfilled")
     {
-      auto engineSnap = createBaseEngineRoute();
-      player.handleRouteChanged(engineSnap, player.playbackGeneration());
-      executor.drain();
+      playRoutedTrack(player, *targetPtr, executor, onGraphChanged);
 
       onGraphChanged(
         flow::Graph{.nodes =
@@ -572,32 +589,16 @@ namespace ao::audio::test
       CHECK_FALSE(assessmentIt->optFormat);
     }
 
-    SECTION("handleRouteChanged with stale generation is ignored")
+    SECTION("A system graph change after stop is ignored")
     {
-      auto engineSnap = createBaseEngineRoute();
-      player.handleRouteChanged(engineSnap, player.playbackGeneration() - 1);
-      CHECK(player.status().flow.nodes.empty());
-    }
+      playRoutedTrack(player, *targetPtr, executor, onGraphChanged);
 
-    SECTION("System graph change with stale generation is ignored")
-    {
-      auto engineSnap = createBaseEngineRoute();
-      auto const gen = player.playbackGeneration();
-
-      player.handleRouteChanged(engineSnap, gen);
-      executor.drain();
-
-      REQUIRE(onGraphChanged);
-
-      // Increment generation
       player.stop();
-
-      // Fire graph change, which captures the old gen
-      onGraphChanged(flow::Graph{});
       executor.drain();
 
-      auto const snap = player.status();
-      CHECK(snap.flow.nodes.empty());
+      onGraphChanged(flow::Graph{});
+      CHECK(executor.queuedCount() == 0);
+      CHECK(player.status().flow.nodes.empty());
     }
   }
 
@@ -630,22 +631,19 @@ namespace ao::audio::test
     auto const dacId = DeviceId{"node:studio-dac"};
     CHECK(player.setOutputDevice(kBackendPipeWire, dacId, kProfileShared));
 
-    // Verify that it's NOT yet active (engine still has null backend/default device)
     auto const snapBefore = player.status();
     CHECK(snapBefore.engine.currentDeviceId == "null");
 
-    // 1b. Call play while pending - should be ignored
+    // play() while the output is pending is ignored.
     CHECK_FALSE(player.play(Engine::PlaybackItem{
       .id = Engine::PlaybackItemId{1},
       .input = PlaybackInput{.filePath = "song.flac"},
     }));
     CHECK(player.status().engine.transport == Transport::Idle);
 
-    // 2. Simulate devices being discovered
     REQUIRE(onOutputDevicesChanged);
     onOutputDevicesChanged({Device{.id = dacId, .displayName = "Studio DAC", .backendId = kBackendPipeWire}});
 
-    // 3. Verify that the output was automatically restored
     auto const snapAfter = player.status();
     CHECK(snapAfter.engine.currentDeviceId == dacId);
     CHECK(snapAfter.engine.backendId == kBackendPipeWire);
@@ -1306,8 +1304,10 @@ namespace ao::audio::test
           return utility::ScopedRegistration{};
         });
 
+    auto targetPtr = std::make_shared<std::atomic<RenderTarget*>>(nullptr);
     When(Method(mockProvider, createBackend))
-      .AlwaysDo([&](Device const& dev, ProfileId const& p) { return std::make_unique<FakeBackend>(dev.backendId, p); });
+      .AlwaysDo([&](Device const& dev, ProfileId const& p)
+                { return std::make_unique<TargetPublishingBackend>(dev.backendId, p, targetPtr); });
     When(Method(mockProvider, status)).AlwaysReturn(pipeWireStatus());
 
     auto onGraphChanged = BackendProvider::OnGraphChangedCallback{};
@@ -1320,7 +1320,7 @@ namespace ao::audio::test
         });
 
     auto executor = QueuedExecutor{};
-    auto player = Player{executor};
+    auto player = Player{executor, makeRoutedTrackDecoderFactory()};
     player.addProvider(std::make_unique<MockProviderProxy>(mockProvider.get()));
 
     REQUIRE(onOutputDevicesChanged);
@@ -1328,12 +1328,7 @@ namespace ao::audio::test
     executor.drain();
 
     CHECK(player.setOutputDevice(kBackendPipeWire, DeviceId{}, kProfileShared));
-    auto route = createBaseEngineRoute();
-    route.optAnchor = RouteAnchor{.backend = kBackendPipeWire, .id = "mock-stream-id"};
-    player.handleRouteChanged(route, player.playbackGeneration());
-
-    REQUIRE(onGraphChanged);
-    executor.drain();
+    playRoutedTrack(player, *targetPtr, executor, onGraphChanged);
 
     auto qualityEvents = std::vector<std::pair<QualityResult, bool>>{};
     player.setOnQualityChanged([&](QualityResult const& quality, bool ready)
@@ -1373,22 +1368,22 @@ namespace ao::audio::test
     auto const currentItem =
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{1}, .input = PlaybackInput{.filePath = fixturePath}};
     REQUIRE(player.play(currentItem));
-    executor.drain();
+    announceBarrierRoute(*probePtr, executor);
 
     auto const nextItem =
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{2}, .input = PlaybackInput{.filePath = fixturePath}};
     auto const preparedNextRes = player.prepareNext(nextItem);
     REQUIRE(preparedNextRes);
     auto const audioGeneration = player.audioPlaybackGeneration();
-    auto const graphGeneration = player.playbackGeneration();
     REQUIRE(preparedNextRes->generation == audioGeneration);
 
     auto candidateRes = player.stagePlayback(Engine::PlaybackItem{
       .id = Engine::PlaybackItemId{3}, .input = PlaybackInput{.filePath = "/missing/staged.flac"}});
     REQUIRE_FALSE(candidateRes);
     CHECK(player.audioPlaybackGeneration() == audioGeneration);
-    CHECK(player.playbackGeneration() == graphGeneration);
     CHECK(player.clearPreparedNext() == nextItem.id);
+    probePtr->publishGraph(barrierSinkGraph());
+    CHECK(executor.tryDrainUntil([&] { return hasFlowNode(player, "barrier-sink"); }));
   }
 
   TEST_CASE("Player - blocked asynchronous preparation leaves executor and stop responsive", "[concurrency]")
@@ -2005,10 +2000,9 @@ namespace ao::audio::test
     auto const nextItem =
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{5}, .input = PlaybackInput{.filePath = "next.flac"}};
     REQUIRE(player.play(currentItem));
-    executor.drain();
+    announceBarrierRoute(*probePtr, executor);
     REQUIRE(player.prepareNext(nextItem));
     auto const audioGeneration = player.audioPlaybackGeneration();
-    auto const graphGeneration = player.playbackGeneration();
     auto* const activeTarget = probePtr->target();
     REQUIRE(activeTarget != nullptr);
 
@@ -2025,14 +2019,16 @@ namespace ao::audio::test
     player.setOnStateChanged([&] { ++stateChangedCount; });
     player.setOnPlaybackFailure([&](Engine::PlaybackFailure const&) { ++failureCount; });
     player.setOnTrackEnded([&](Engine::TrackEnded const&) { ++endedCount; });
+    executor.drain();
     CHECK(player.audioPlaybackGeneration() == audioGeneration);
-    CHECK(player.playbackGeneration() == graphGeneration);
     CHECK(player.transport() == Transport::Playing);
     CHECK(probePtr->target() == activeTarget);
     CHECK(player.clearPreparedNext() == nextItem.id);
     CHECK(failureCount == 0);
     CHECK(endedCount == 0);
     CHECK(stateChangedCount == 0);
+    probePtr->publishGraph(barrierSinkGraph());
+    CHECK(executor.tryDrainUntil([&] { return hasFlowNode(player, "barrier-sink"); }));
   }
 
   TEST_CASE("Player - accepted play and stop filter an old failure already queued on its executor", "[concurrency]")
@@ -2091,13 +2087,14 @@ namespace ao::audio::test
 
     REQUIRE(player.play(
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{201}, .input = PlaybackInput{.filePath = "current.flac"}}));
-    executor.drain();
+    announceBarrierRoute(*probePtr, executor);
+    probePtr->publishGraph(barrierSinkGraph());
+    REQUIRE(executor.tryDrainUntil([&] { return hasFlowNode(player, "barrier-sink"); }));
     auto candidateRes = player.stagePlayback(
       Engine::PlaybackItem{.id = Engine::PlaybackItemId{202}, .input = PlaybackInput{.filePath = "replacement.flac"}});
     REQUIRE(candidateRes);
 
     auto const oldAudioGeneration = player.audioPlaybackGeneration();
-    auto const oldGraphGeneration = player.playbackGeneration();
     std::size_t failureCount = 0;
     player.setOnPlaybackFailure([&](Engine::PlaybackFailure const&) { ++failureCount; });
     probePtr->setOpenError(Error{.code = Error::Code::ResourceBusy, .message = "device busy"});
@@ -2107,12 +2104,16 @@ namespace ao::audio::test
     CHECK_FALSE(committedRes->playbackStarted);
     CHECK(committedRes->generation == committedRes->cancellationBarrier.generation);
     CHECK(player.audioPlaybackGeneration() > oldAudioGeneration);
-    CHECK(player.playbackGeneration() > oldGraphGeneration);
     CHECK(player.transport() == Transport::Error);
     CHECK(probePtr->target() == nullptr);
     CHECK_FALSE(player.clearPreparedNext());
 
     REQUIRE(executor.tryDrainUntil([&] { return failureCount == 1; }, std::chrono::seconds{5}));
+    executor.drain();
+    CHECK_FALSE(hasFlowNode(player, "barrier-sink"));
+    probePtr->publishGraph(barrierSinkGraph());
+    CHECK(executor.queuedCount() == 0);
+    CHECK_FALSE(hasFlowNode(player, "barrier-sink"));
   }
 
   TEST_CASE("Player - accepted play and stop filter an old route already queued on its executor", "[concurrency]")
@@ -2135,6 +2136,7 @@ namespace ao::audio::test
     REQUIRE(executor.tryWaitUntilQueuedCount(2, std::chrono::seconds{5}));
 
     auto barrier = Engine::PreparedCancellationBarrier{};
+    bool stopped = false;
 
     SECTION("successful explicit play")
     {
@@ -2149,11 +2151,17 @@ namespace ao::audio::test
     SECTION("completed stop")
     {
       barrier = player.stopWithBarrier();
+      stopped = true;
     }
 
     REQUIRE(barrier.covers(oldGeneration));
     executor.drain();
     CHECK(probePtr->routeCount() == 0);
+
+    if (stopped)
+    {
+      CHECK(player.status().flow.nodes.empty());
+    }
   }
 
   TEST_CASE("Player - accepted commits and stop filter an old track end already queued on its executor",
@@ -2232,7 +2240,8 @@ namespace ao::audio::test
     CHECK(endedCount == 0);
   }
 
-  TEST_CASE("Player - queued gapless route follows the graph generation advanced on the executor", "[concurrency]")
+  TEST_CASE("Player - queued gapless route resubscribes the graph after the executor applies the advance",
+            "[concurrency]")
   {
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x21}, std::byte{0x22}, std::byte{0x23}, std::byte{0x24}};
@@ -2470,10 +2479,8 @@ namespace ao::audio::test
       CHECK(player.setOutputDevice(kBackendAlsa, DeviceId{"alsa-device"}, kProfileExclusive));
     }
 
-    // Old (broken) order was: providers.clear() → enginePtr.reset(), which destroyed the provider
-    // before the engine had a chance to close the backend — backends that touch provider-owned state
-    // (e.g. AlsaGraphRegistry) during close() would access a destroyed object.
-    // Correct order: provider shutdown → engine destroy (backend close) → provider destroy.
+    // Order: provider shutdown, engine destroy (backend close), provider destroy. Backends that touch
+    // provider-owned state during close() (e.g. AlsaGraphRegistry) need the provider still alive.
     CHECK_FALSE(events.hasOverflow);
     CHECK(events.count == events.values.size());
     CHECK(events.values == std::array{std::string_view{"provider shutdown"},

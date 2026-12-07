@@ -712,7 +712,7 @@ def _run_audit(root: Path, audit: Audit) -> AuditResult:
     public, source, test = (root / relative for relative in ("app/include/ao/uimodel", "app/uimodel", "test/uimodel"))
     for kind in ("uimodel-organization", "uimodel-neutrality"):
         results.append(audit_uimodel(kind, public, source, test))
-    # These source contracts have never been conditional on enabled binaries.
+    # These source contracts are not conditional on enabled binaries.
     for kind, relative in (
         ("winui-events", "app/windows-winui"),
         ("winui-state", "app/windows-winui"),

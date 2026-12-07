@@ -32,7 +32,6 @@ namespace ao::gtk::layout
   using namespace uimodel;
   namespace
   {
-    // Helper to walk widget tree and reset scrolled windows
     void resetScrollAdjustments(Gtk::Widget* widget)
     {
       if (widget == nullptr)
@@ -66,13 +65,11 @@ namespace ao::gtk::layout
       {
         _currentSnap = _projectionPtr->snapshot();
 
-        // Intercept context
         auto* previousScope = ctx.detailScope;
         auto* previousUndo = ctx.detailUndo;
         ctx.detailScope = this;
         ctx.detailUndo = &_undoController;
 
-        // Build children
         for (auto const& childNode : node.children)
         {
           auto childPtr = ctx.registry.create(ctx, childNode);
@@ -80,11 +77,9 @@ namespace ao::gtk::layout
           _children.push_back(std::move(childPtr));
         }
 
-        // Restore context
         ctx.detailScope = previousScope;
         ctx.detailUndo = previousUndo;
 
-        // Apply styles
         if (auto const it = node.layout.find("cssClasses"); it != node.layout.end())
         {
           if (auto const* const classes = it->second.getIf<std::vector<std::string>>(); classes != nullptr)
@@ -100,7 +95,6 @@ namespace ao::gtk::layout
           }
         }
 
-        // Subscribe to projection
         _sub = _projectionPtr->subscribe([this](auto const& snap) { handleSnapshot(snap); });
       }
 

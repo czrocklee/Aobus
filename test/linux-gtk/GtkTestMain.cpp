@@ -104,10 +104,8 @@ namespace
 
   void installGtkTestLogWriter()
   {
-    // Temporary upstream exception, not an Aobus lifecycle fix: X11 surfaces
-    // sharing a frame clock can resubmit before after-paint fills throttling
-    // metadata (GTK !10035). Retire after an SDK fix passes popup/no-popup and
-    // GTK/ASan controls. No production process installs this writer.
+    // GTK 4.24.0 X11 surfaces sharing a frame clock can resubmit before after-paint fills throttling metadata
+    // (GTK !10035). No production process installs this writer.
     if (auto const* const display = ::g_getenv("DISPLAY");
         ::gtk_get_major_version() == 4 && ::gtk_get_minor_version() == 24 && ::gtk_get_micro_version() == 0 &&
         matchesEnv("AOBUS_OWNED_GTK_DISPLAY", "1") && display != nullptr &&

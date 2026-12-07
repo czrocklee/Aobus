@@ -83,7 +83,7 @@ namespace ao::test::id3v2
       appendUint32Be(body, size);
     }
 
-    appendByte(body, 0); // status flags
+    appendByte(body, 0);
     appendByte(body, formatFlags);
     body.insert(body.end(), content.begin(), content.end());
   }

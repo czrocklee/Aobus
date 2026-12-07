@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from ao.core.bazel_native import BazelWorkspaceError
 from ao.portal import bazel_dependencies as dependencies
 from ao.portal import bazel_deps as g
 
@@ -635,6 +636,16 @@ class BazelDependencyTest(unittest.TestCase):
         self.libs = "-lm"
         with self.assertRaisesRegex(g.BazelDependencyError, "stale patch windows-opus-system-links: expected present"):
             self.generate()
+
+    def test_windows_link_repair_rejects_an_interleaved_library_sequence(self):
+        self.spec.update(platform="windows")
+        self.spec["provider"]["name"] = "vcpkg"
+        self.spec["packages"][0]["name"] = "opus"
+        self.libs = f'-L"{self.lib.parent}" -lm -lfoo'
+        with self.assertRaisesRegex(
+            BazelWorkspaceError, "unreviewed Windows static library sequence/interleaving: opus"
+        ):
+            dependencies._windows_static_link_patch(self.spec, "opus", ["foo"], ["m"])
 
     def test_generated_runtime_removal_guards_the_removed_library(self):
         self.spec["platform"] = "macos"
@@ -1433,7 +1444,6 @@ class BazelDependencyTest(unittest.TestCase):
         self.assertNotIn("UNINSTALLED_ONLY=1", defines)
         self.assertEqual(manifest["modules"]["foo"]["version"], "1.2.3")
         self.assertEqual(manifest["modules"]["foo"]["metadata"], str(self.pcfile))
-        # Installed-only selection does not weaken the bounded metadata inventory.
         self.assertIn(str(uninstalled), [entry["path"] for entry in manifest["inputs"]])
 
     def test_real_shared_metadata_respects_native_missing_private_dependency_behavior(self):

@@ -57,8 +57,7 @@ def main() -> int:
         return _external_input(path, output.parent)
 
     def audit(event: str, values: tuple[Any, ...]) -> None:
-        # Supplemental read inventory. Explicit metadata inventories below cover
-        # native tools; this is not an OS sandbox or a complete syscall trace.
+        # Supplemental read inventory; explicit metadata inventories below cover native tools.
         if event == "open" and values:
             if path := outside(values[0]):
                 files.add(path)

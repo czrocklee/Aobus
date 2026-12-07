@@ -52,7 +52,7 @@ namespace ao::gtk
   using i18n::MessageId;
   namespace
   {
-    constexpr int kChipSpacing = layout::kSpacingSmall; // 4
+    constexpr int kChipSpacing = layout::kSpacingSmall;
     constexpr std::size_t kMaxAvailableTags = 50;
 
     struct FlowSize final
@@ -143,12 +143,10 @@ namespace ao::gtk
     // single-row natural width/height when the caller imposes no width constraint.
     constexpr std::int32_t kUnconstrainedWidth = 1 << 24;
 
-    // Inter-chip gap used by the wrapping flow (both the horizontal gap between chips and the
-    // vertical gap between wrapped rows). This is theme-aware: the airy "modern" theme spaces chips
-    // out generously, while "classic" stays dense. The theme class lives on the toplevel window, so
-    // we read it from the widget's root; before the widget is rooted (e.g. headless tests) we fall
-    // back to the dense gap. Distinct from kChipSpacing, which is the intra-chip composition gap
-    // (label-to-remove-button etc.) and must not grow with the theme.
+    // Inter-chip gap of the wrapping flow, both horizontal and between wrapped rows. Theme-aware: "modern"
+    // spaces chips out, "classic" stays dense. The theme class lives on the toplevel, so it is read from the
+    // widget's root; an unrooted widget (e.g. in headless tests) gets the dense gap. Distinct from kChipSpacing,
+    // the intra-chip gap, which must not grow with the theme.
     std::int32_t chipFlowGap(Gtk::Widget const& widget)
     {
       if (auto const* const root = widget.get_root(); root != nullptr)
@@ -157,11 +155,11 @@ namespace ao::gtk
         if (auto const* rootWidget = dynamic_cast<Gtk::Widget const*>(root);
             rootWidget != nullptr && rootWidget->has_css_class("ao-theme-modern"))
         {
-          return layout::kSpacingLarge; // 8 — generous breathing for the floating-card theme
+          return layout::kSpacingLarge; // generous breathing for the floating-card theme
         }
       }
 
-      return kChipSpacing; // 4 — classic density (and the default before the widget is rooted)
+      return kChipSpacing; // classic density; also the default before the widget is rooted
     }
 
     // Type A: an existing tag on the selected tracks. Solid fill, with an explicit remove button.
@@ -272,9 +270,8 @@ namespace ao::gtk
 
       _entry.set_placeholder_text(gtkText(textCatalog, MessageId::GtkTagAddPlaceholder));
       _entry.add_css_class("ao-tags-entry");
-      // A comfortable typing width; longer input scrolls within the entry. The flow layout sizes
-      // each child independently, so a wider entry no longer stretches neighbouring chips (the
-      // reason this was previously kept artificially narrow under GtkFlowBox's grid columns).
+      // A comfortable typing width; longer input scrolls within the entry. The flow layout sizes each child
+      // independently, so a wider entry does not stretch neighbouring chips.
       _entry.set_width_chars(kEntryWidthChars);
       _entry.set_max_width_chars(kEntryMaxWidthChars);
       _entry.set_visible(false);

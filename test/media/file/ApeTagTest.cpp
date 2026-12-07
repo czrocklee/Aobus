@@ -30,8 +30,6 @@ namespace ao::media::file::mpeg::test
       out.insert(out.end(), count, value);
     }
 
-    // Appends one 32-byte APE header/footer block with the given descriptor
-    // fields and zeroed reserved bytes.
     void appendBlock(std::vector<std::byte>& out,
                      std::uint32_t version,
                      std::uint32_t tagSize,

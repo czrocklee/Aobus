@@ -38,9 +38,6 @@ namespace ao::utility
      */
     Result<> map(std::filesystem::path const& filePath);
 
-    /**
-     * @brief Closes the mapping.
-     */
     void unmap();
 
     /**
@@ -49,9 +46,6 @@ namespace ao::utility
      */
     std::span<std::byte const> bytes() const;
 
-    /**
-     * @brief Returns true if a file is currently mapped.
-     */
     bool isMapped() const;
 
   private:

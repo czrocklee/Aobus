@@ -22,8 +22,6 @@ namespace ao::library
   } // namespace detail
 
   /**
-   * FileManifestView - Unified view of a file manifest entry.
-   *
    * The O(1) structural gate requires an aligned header and the exact
    * record size for its segment count. On failure, isValid() is false and
    * field accessors return empty or zero values (Available for status).

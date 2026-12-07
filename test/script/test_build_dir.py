@@ -70,7 +70,6 @@ class StateRootTest(unittest.TestCase):
             self.assertEqual(build_dir.windows_state_root(environ={}), Path("C:/Users/Alice/AppData/Local/Aobus"))
 
     def test_state_root_keeps_a_present_but_empty_selection(self):
-        # Present-but-empty stays a selection, not a fallback to the host.
         with mock.patch("pathlib.Path.home", side_effect=RuntimeError("host home must stay unused")):
             self.assertEqual(build_dir.state_root(environ={"HOME": ""}, system="Linux"), Path(".cache/Aobus"))
             self.assertEqual(build_dir.state_root(environ={"LOCALAPPDATA": ""}, system="Windows"), Path("Aobus"))
@@ -235,7 +234,6 @@ class PlatformProfileTest(unittest.TestCase):
         ):
             profile = build_dir.platform_profile()
             self.assertEqual(profile.name, "macos")
-            # An explicit os_name still selects the Linux profile.
             self.assertEqual(build_dir.platform_profile("posix").name, "linux")
             with mock.patch.dict(os.environ, {"AOBUS_BUILD_ROOT": "/tmp/mac-builds"}, clear=True):
                 self.assertEqual(profile.build_root, Path("/tmp/mac-builds") / build_dir.PROJECT_ROOT.name)

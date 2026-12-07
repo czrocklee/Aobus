@@ -111,6 +111,7 @@ class ConceptAstTest(unittest.TestCase):
             _namespace(
                 "ao",
                 _record("Foo"),
+                _record("Forward", complete=False),
                 {
                     "kind": "EnumDecl",
                     "name": "Kind",
@@ -138,6 +139,7 @@ class ConceptAstTest(unittest.TestCase):
             names,
             {
                 ("class", "ao::Foo"),
+                ("class", "ao::Forward"),
                 ("enum", "ao::Kind"),
                 ("alias", "ao::Alias"),
                 ("function", "ao::run"),

@@ -329,7 +329,6 @@ namespace ao::uimodel
       }
     };
 
-    // Notify each command whose availability or presented state may have changed.
     if (after.transport != before.transport)
     {
       mark({PlaybackCommand::Play, PlaybackCommand::Pause, PlaybackCommand::PlayPause, PlaybackCommand::Stop});

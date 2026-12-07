@@ -39,15 +39,14 @@ namespace ao::media::file::mpeg::id3v2::test
       out.push_back(std::byte{value});
     }
 
-    // Latin-1 APIC body: image/jpeg mime, front cover, empty description.
     Bytes pictureContent(Bytes const& storedData)
     {
       auto content = Bytes{};
       appendByte(content, static_cast<std::uint8_t>(Encoding::Latin1));
       appendText(content, "image/jpeg");
-      appendByte(content, 0); // mime terminator
-      appendByte(content, 3); // front cover
-      appendByte(content, 0); // description terminator
+      appendByte(content, 0);
+      appendByte(content, 3);
+      appendByte(content, 0);
       content.insert(content.end(), storedData.begin(), storedData.end());
       return content;
     }
@@ -57,9 +56,9 @@ namespace ao::media::file::mpeg::id3v2::test
   {
     SECTION("Latin1 to UTF-8")
     {
-      auto input = std::string{"H\xE9llo"}; // Latin1 'é' is 0xE9
+      auto input = std::string{"H\xE9llo"};
       auto output = convertToUtf8(utility::bytes::view(input), Encoding::Latin1);
-      CHECK(output == "H\xC3\xA9llo"); // UTF-8 'é' is 0xC3 0xA9
+      CHECK(output == "H\xC3\xA9llo");
     }
 
     SECTION("Latin1 ASCII remains unchanged")
@@ -70,7 +69,6 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UCS-2 BE to UTF-8")
     {
-      // BOM (FE FF) + "Test" in UTF-16BE
       auto input = std::vector{std::byte{0xFE},
                                std::byte{0xFF},
                                std::byte{0x00},
@@ -87,7 +85,6 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UCS-2 LE to UTF-8")
     {
-      // BOM (FF FE) + "Test" in UTF-16LE
       auto input = std::vector{std::byte{0xFF},
                                std::byte{0xFE},
                                std::byte{'T'},
@@ -111,7 +108,7 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UTF-8 passes through unchanged (ID3v2.4)")
     {
-      auto input = std::string{"H\xC3\xA9llo"}; // already UTF-8 'é'
+      auto input = std::string{"H\xC3\xA9llo"};
       auto output = convertToUtf8(utility::bytes::view(input), Encoding::Utf8);
       CHECK(output == "H\xC3\xA9llo");
     }
@@ -173,12 +170,12 @@ namespace ao::media::file::mpeg::id3v2::test
     auto const storedPicture = pictureContent(
       Bytes{std::byte{0xDE}, std::byte{0xAD}, std::byte{0xFF}, std::byte{0x00}, std::byte{0xBE}, std::byte{0xEF}});
     appendFrame(body, "APIC", false, 0x00, storedPicture, deunsynchronisedSize(storedPicture));
-    body.insert(body.end(), 8, std::byte{}); // padding
+    body.insert(body.end(), 8, std::byte{});
 
     auto const optFrames = readFrames(makeHeader(3, 0x80, body.size()), byteSpan(body));
 
     REQUIRE(optFrames);
-    CHECK(optFrames->metadata().title() == "Tit\xC3\xBFle"); // U+00FF encodes as C3 BF
+    CHECK(optFrames->metadata().title() == "Tit\xC3\xBFle");
 
     auto const& pictures = optFrames->coverArt().entries();
     REQUIRE(pictures.size() == 1);
@@ -537,11 +534,9 @@ namespace ao::media::file::mpeg::id3v2::test
   {
     SECTION("extended header before a frame")
     {
-      // A v2.3 extended header carrying a CRC: size field(4) + flags(2) +
-      // padding size(4) + CRC(4) = 14 bytes, with the declared size 10. The
-      // leading bytes (00 00 00 0A ...) do not form a zero-size frame, so the
-      // old code that lacked extended-header skipping could not have consumed
-      // this as one frame and still reach TIT2.
+      // A v2.3 extended header carrying a CRC: size field(4) + flags(2) + padding size(4) + CRC(4) = 14 bytes,
+      // with the declared size 10. The leading bytes (00 00 00 0A ...) do not parse as a zero-size frame, so
+      // only extended-header skipping reaches TIT2.
       auto body = Bytes{};
       appendUint32Be(body, 10);
       appendByte(body, 0x80); // CRC present flag
@@ -880,7 +875,7 @@ namespace ao::media::file::mpeg::id3v2::test
       appendFrame(body, "TYER", false, 0x00, textContent(Encoding::Latin1, "2024"));
       appendFrame(body, "TRCK", false, 0x00, textContent(Encoding::Latin1, "1/10"));
       appendFrame(body, "APIC", false, 0x00, pictureContent(Bytes{std::byte{0xAB}, std::byte{0xCD}}));
-      body.insert(body.end(), 8, std::byte{}); // padding
+      body.insert(body.end(), 8, std::byte{});
 
       auto const optFrames = readFrames(makeHeader(3, 0x00, body.size()), byteSpan(body));
 
@@ -928,7 +923,6 @@ namespace ao::media::file::mpeg::id3v2::test
       return std::string{optFrames->metadata().work()};
     };
 
-    // All six ASCII whitespace characters.
     auto const blank = std::string{" \t\n\r\f\v"};
 
     auto const appendTxxxWork = [&](bool v24, Bytes& body, std::string_view value)
@@ -992,7 +986,6 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("a blank higher source does not suppress the lower one in either order")
     {
-      // TXXX:WORK blank around TIT1.
       auto workBlankBeforeTit1 = Bytes{};
       appendTxxxWork(true, workBlankBeforeTit1, blank);
       appendTit1(true, workBlankBeforeTit1, "Tit1Work");
@@ -1003,7 +996,6 @@ namespace ao::media::file::mpeg::id3v2::test
       appendTxxxWork(true, tit1BeforeBlankWork, blank);
       CHECK(readWork(true, tit1BeforeBlankWork) == "Tit1Work");
 
-      // TIT1 blank around TXXX:GROUPING.
       auto tit1BlankBeforeGrouping = Bytes{};
       appendTit1(true, tit1BlankBeforeGrouping, blank);
       appendTxxxGrouping(true, tit1BlankBeforeGrouping, "TxxxGrouping");

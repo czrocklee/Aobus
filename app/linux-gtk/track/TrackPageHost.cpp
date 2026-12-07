@@ -263,7 +263,6 @@ namespace ao::gtk
 
     auto const state = _workspace.snapshot();
 
-    // Remove closed views
     for (auto it = _trackPages.begin(); it != _trackPages.end();)
     {
       if (!std::ranges::contains(state.openViews, it->first))
@@ -281,13 +280,11 @@ namespace ao::gtk
       }
     }
 
-    // Add new views
     for (auto const viewId : state.openViews)
     {
       ensureViewPage(viewId, *_activeDataProvider);
     }
 
-    // Set active
     if (state.activeViewId != rt::kInvalidViewId)
     {
       _stack.set_visible_child(std::format("view-{}", state.activeViewId.raw()));
@@ -426,7 +423,7 @@ namespace ao::gtk
   {
     if (_trackPages.contains(viewId))
     {
-      return; // Already exists
+      return;
     }
 
     // Reached from the workspace observer, so the snapshot may name a view that
@@ -526,7 +523,6 @@ namespace ao::gtk
         _listNavigation.createSmartListFromExpression(parentId, expression);
       });
 
-    // Set initial playing track state
     if (_playingTrackId != kInvalidTrackId)
     {
       page->setPlayingTrackId(_playingTrackId);

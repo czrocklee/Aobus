@@ -42,7 +42,6 @@ class ToolchainObservationTest(unittest.TestCase):
             path.write_bytes(b"selected compiler input")
             path.chmod(0o755)
             self.tools.setdefault(role, {})[name] = path.as_posix()
-        # The selected lexical spelling must survive observation and symlinking.
         (self.sdk / "bin/dispatch").mkdir()
         for _compiler, driver in (("gcc", "g++"), ("clang", "clang++")):
             self.tools["cxx"][driver] = (self.sdk / "bin" / f"dispatch/../{driver}").as_posix()

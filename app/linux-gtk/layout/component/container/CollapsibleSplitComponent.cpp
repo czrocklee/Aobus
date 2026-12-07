@@ -164,9 +164,6 @@ namespace ao::gtk::layout
       std::int32_t _paneSize = 0;
     };
 
-    /**
-     * @brief A resizable and collapsible split container.
-     */
     class CollapsibleSplitComponent final : public LayoutComponent
     {
     public:
@@ -196,7 +193,6 @@ namespace ao::gtk::layout
         _paneSizer.setSplitOrientation(_orientation);
         _allocationRoot.setChild(_container);
 
-        // Build children
         _startChildPtr = ctx.registry.create(ctx, node.children[0]);
         _endChildPtr = ctx.registry.create(ctx, node.children[1]);
 
@@ -225,7 +221,6 @@ namespace ao::gtk::layout
 
         _revealer.set_reveal_child(initiallyRevealed);
 
-        // Setup expansion
         if (_collapseSide == Side::End)
         {
           _startChildPtr->widget().set_hexpand(_orientation == Gtk::Orientation::HORIZONTAL);
@@ -253,10 +248,8 @@ namespace ao::gtk::layout
 
         applyInitialProps(node, initiallyRevealed, optRestoredSize);
 
-        // Layout assembly
         assembleLayout();
 
-        // Drag logic
         installDragGesture();
 
         _toggleButton.signal_clicked().connect([this] { toggleRevealed(); });

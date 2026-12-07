@@ -80,7 +80,7 @@ namespace ao::utility::test
 
     SECTION("Ignore whitespace in decode")
     {
-      auto const* const input = "SGVsbG8g\nQW9idXMh"; // Hello Aobus!
+      auto const* const input = "SGVsbG8g\nQW9idXMh";
       auto const optDecoded = base64Decode(input);
       REQUIRE(optDecoded);
       CHECK(bytes::stringView(*optDecoded) == "Hello Aobus!");
@@ -88,12 +88,10 @@ namespace ao::utility::test
 
     SECTION("Padding handling")
     {
-      // 1 byte -> 2 chars + 2 padding
       auto const d1 = std::vector{std::byte{'A'}};
       CHECK(base64Encode(d1) == "QQ==");
       CHECK(base64Decode("QQ==") == d1);
 
-      // 2 bytes -> 3 chars + 1 padding
       auto const d2 = std::vector{std::byte{'A'}, std::byte{'B'}};
       CHECK(base64Encode(d2) == "QUI=");
       CHECK(base64Decode("QUI=") == d2);
@@ -105,13 +103,10 @@ namespace ao::utility::test
       // Invalid length (1 mod 4)
       CHECK_FALSE(base64Decode("Q").has_value());
 
-      // Valid length but non-zero padding bits
-      // 'A' encodes to "QQ==", where the second 'Q' uses 2 bits and 4 bits are zero padding.
-      // If we change the second char to 'R' (which has non-zero in the bottom 4 bits):
+      // "QQ==" is 'A'; "QR==" sets a non-zero bit in the four padding bits of the second symbol.
       CHECK_FALSE(base64Decode("QR==").has_value());
       CHECK_FALSE(base64Decode("QUJ=")); // The final symbol has two unused bits, which must both be zero.
 
-      // Unpadded base64 should still work if valid
       auto const d1 = std::vector{std::byte{'A'}};
       CHECK(base64Decode("QQ") == d1);
     }

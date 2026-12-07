@@ -51,8 +51,6 @@ namespace ao::media::opus
   };
 
   /**
-   * @brief Derives the timeline of the Opus stream carried by an Ogg demuxer.
-   *
    * @return Error::Code::CorruptData when the stream carries no audio, holds a
    *         packet whose table of contents is unusable, gives a non-final first
    *         audio page fewer granules than its completed packets decode, or

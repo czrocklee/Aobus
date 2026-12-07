@@ -164,7 +164,6 @@ namespace ao::uimodel
 
     if (zone == nullptr)
     {
-      // The instant is usable even when the local zone is unavailable.
       return std::format("{:%Y-%m-%d %H:%M}", sysTime);
     }
 

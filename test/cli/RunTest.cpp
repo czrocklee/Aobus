@@ -344,7 +344,6 @@ namespace ao::cli::test
 
     auto const result = runArgs({"aobus", "-C", utility::pathToUtf8(rejectedRoot), "init"}, fixture.cacheDirectory());
     checkDomainFailure(result, kNamespaceRootError);
-    // Even the storage directory and lock files must not be created on rejection.
     CHECK(fs::is_empty(root));
 
     fixture.copyAudio("basic_metadata.flac", "track.flac");

@@ -36,12 +36,6 @@ namespace ao::library
 
 namespace ao::rt
 {
-  /**
-   * ScanApplyOperation - runs one ScanPlan application against the MusicLibrary database.
-   *
-   * This class focuses exclusively on reconciling the filesystem scan results
-   * with the database state.
-   */
   class ScanApplyOperation final
   {
   public:

@@ -364,7 +364,6 @@ class ProcessRunnerTest(unittest.TestCase):
                     installer.settimeout(15)
                     self.assertEqual(installer.recv(1), b"R")
                     if scenario in ("stdout", "log"):
-                        # More than a pipe buffer reaches EOF despite the failed sink.
                         self.assertEqual(installer.recv(1), b"D")
                     if scenario.startswith("reader-"):
                         self.assertEqual(control.recv(1), b"C")
@@ -488,10 +487,7 @@ class ProcessRunnerTest(unittest.TestCase):
                         self.assertNotEqual(chunk, b"", "console progress was not flushed before child exit")
                         console_progress += chunk
                     self.assertIn(b"Fontconfig warning: live stderr progress", console_progress)
-                    # The caller-owned raw log already holds the exact bytes:
-                    # unfiltered marker, invalid UTF-8 and no trailing newline.
                     self.assertEqual(raw_log.read_bytes(), expected)
-                    # Structured stdout stays a separate channel the child has not written yet.
                     self.assertEqual(structured.read_bytes(), b"")
                     control.sendall(b"x")
                     stdout, stderr = process.communicate(timeout=15)

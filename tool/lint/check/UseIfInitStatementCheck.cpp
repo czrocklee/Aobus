@@ -43,7 +43,7 @@ namespace clang::tidy::readability
         if (declRefExpr->getDecl() == _varDecl)
         {
           _found = true;
-          return false; // Stop traversal
+          return false;
         }
 
         return true;
@@ -96,19 +96,16 @@ namespace clang::tidy::readability
         return false;
       }
 
-      // Rule: Ignore constexpr or static variables (typically config constants)
       if (varDecl->isConstexpr() || varDecl->getStorageClass() == SC_Static)
       {
         return false;
       }
 
-      // Rule: Ignore RAII or scoped types (locks, transactions, etc.)
       if (aobus::isScopedOrRaiiType(varDecl->getType(), varDecl->getASTContext()))
       {
         return false;
       }
 
-      // Rule: Ignore multiline declarations or very long ones to keep it "reasonable"
       auto const declRange = decl->getSourceRange();
 
       return sm.getSpellingLineNumber(declRange.getBegin()) == sm.getSpellingLineNumber(declRange.getEnd());
@@ -118,7 +115,6 @@ namespace clang::tidy::readability
     {
       if (auto const* ifStmt = dyn_cast<IfStmt>(target); ifStmt != nullptr)
       {
-        // If it already has an init statement OR a condition variable, don't crowd it.
         return !ifStmt->hasInitStorage() && (ifStmt->getConditionVariable() == nullptr);
       }
 
@@ -135,10 +131,8 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    // Matcher 1: Variable declared before control statement
     finder->addMatcher(declStmt(hasParent(compoundStmt().bind("block"))).bind("decl"), this);
 
-    // Matcher 2: Implicit condition variable inside if
     finder->addMatcher(
       ifStmt(hasConditionVariableStatement(declStmt(hasSingleDecl(varDecl().bind("condVar"))).bind("condDecl")),
              unless(hasInitStatement(anything())))
@@ -205,7 +199,6 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Ensure DeclStmt has exactly one variable declaration
     if (!decl->isSingleDecl())
     {
       return;
@@ -218,7 +211,6 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Find the next statement in the block
     auto const body = block->body();
     auto const it = std::ranges::find(body, decl);
     auto const* target = (it != body.end() && std::next(it) != body.end()) ? *std::next(it) : nullptr;
@@ -235,28 +227,24 @@ namespace clang::tidy::readability
       return;
     }
 
-    // Check if variable is used after the target statement
     if (isUsedAfter(varDecl, block, target))
     {
       return;
     }
 
-    // Get declaration text
     auto const declText = Lexer::getSourceText(
       CharSourceRange::getTokenRange(varDecl->getBeginLoc(), varDecl->getEndLoc()), sm, result.Context->getLangOpts());
 
-    // Rule: If the declaration itself is too long, don't merge it.
     if (declText.size() > 60)
     {
       return;
     }
 
-    // Everything looks good, issue a warning
     auto varName = std::string{};
 
     if (isa<DecompositionDecl>(varDecl))
     {
-      varName = "[...]"; // Structured bindings
+      varName = "[...]";
     }
     else
     {

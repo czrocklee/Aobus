@@ -1,8 +1,8 @@
 """De-duplication of clang-tidy diagnostic blocks across per-file logs.
 
 Header diagnostics surface once per translation unit that includes the header; this
-collapses them to one block keyed by location and message. Used by both the tidy and
-analyze commands (formerly two divergent copies embedded in the shell scripts).
+collapses them to one block keyed by location and message. Used by the lint and analyzer
+report gates in bazel_lint_reports.
 """
 
 import os

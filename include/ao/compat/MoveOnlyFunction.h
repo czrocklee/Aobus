@@ -220,10 +220,8 @@ namespace ao::compat
    * @brief Owning, move-only type-erased callable.
    *
    * Resolves to std::move_only_function wherever the standard library provides
-   * it (libstdc++, Microsoft STL) and to the portable implementation above on
-   * libc++. Naming this alias instead of the standard type is what keeps the
-   * macOS build possible; the day libc++ implements the paper, call sites
-   * switch over with no edit.
+   * it and to the portable implementation above on libc++. Naming this alias
+   * instead of the standard type keeps the macOS build possible.
    */
 #ifdef __cpp_lib_move_only_function
   template<typename Signature>

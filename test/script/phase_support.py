@@ -1,9 +1,4 @@
-"""Shared test seam for spying on ``phases.measure`` calls.
-
-Test modules import :class:`PhaseRecorder` as ``_PhaseRecorder`` so existing
-call sites keep their name. Comprehensive validation of the real recorder
-stays in ``test_phases.py``; this module owns only the call spy contract.
-"""
+"""Shared spy for ``phases.measure`` calls; validation of the real recorder lives in ``test_phases.py``."""
 
 from __future__ import annotations
 
@@ -32,22 +27,11 @@ class _RecordedPhase:
 
 
 class PhaseRecorder:
-    """``phases.measure`` spy: records the phase name, metadata, and status assignments.
+    """``phases.measure`` spy recording phase name, metadata, and status assignments.
 
-    ``measure`` first delegates argument validation to the real
-    ``phases.validate_metadata``, so the spy rejects exactly what production
-    rejects: invalid phase, command, tree, mode, or suite values, invalid jobs
-    or counts, and misplaced source IDs raise ``ValueError``, and unknown
-    keywords raise the same call-time ``TypeError`` as production's fixed
-    signature. No allowlist is copied here, and the log environment is never
-    read or mutated; this spy writes no records to disk.
-
-    The records are call and status-assignment spies, not phase outcomes:
-    ``status`` records only what the measured body explicitly assigned. A
-    body that raises without assigning keeps the untouched default status 0
-    (the configure-failure tests rely on that default), and no END record,
-    exception-wrapper status mapping, parent/command correlation, or log I/O
-    is simulated here.
+    Arguments are validated by the real ``phases.validate_metadata``. ``status`` holds only what the measured body
+    assigned (default 0, which the configure-failure tests rely on); no END record, status mapping, or log I/O is
+    simulated.
     """
 
     def __init__(self) -> None:

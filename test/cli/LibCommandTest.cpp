@@ -935,7 +935,7 @@ library:
     REQUIRE(source.run({"list", "create", "--name", "Saved"}).status == 0);
 
     auto const exportPath = source.root() / "lists.yaml";
-    // The retired camel-case token is not an alias for the YAML token.
+    // The camel-case token is not an alias for the YAML token.
     checkDomainFailure(source.run({"lib", "export", exportPath.string(), "--mode", "listOnly"}),
                        "invalid export mode 'listOnly'. Valid modes are: delta, metadata, full, list-only.");
     CHECK_FALSE(fs::exists(exportPath));
@@ -1106,7 +1106,6 @@ library:
     auto result = fixture.run({"init"});
     REQUIRE(result.status == 0);
 
-    // Exercise transfer failures with both track and List content present.
     result = fixture.run({"list", "create", "--name", "Parent"});
     REQUIRE(result.status == 0);
 

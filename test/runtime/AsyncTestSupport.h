@@ -126,9 +126,6 @@ namespace ao::rt::test
     std::unique_ptr<Impl> _implPtr;
   };
 
-  /**
-   * @brief Lifecycle-safe test state tracker.
-   */
   template<typename T>
   class AsyncTestState final
   {

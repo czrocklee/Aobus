@@ -35,7 +35,6 @@ namespace ao::i18n
 
 namespace ao::uimodel
 {
-  /** Result and session types for revision-bound track authoring. */
   using TrackMetadataSubmitResult = rt::AuthoringResult<rt::UpdateTrackMetadataReply>;
   using TrackTagSubmitResult = rt::AuthoringResult<rt::EditTrackTagsReply>;
   using TrackPropertiesSubmitResult = rt::AuthoringResult<rt::UpdateTrackPropertiesReply>;

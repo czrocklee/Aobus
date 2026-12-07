@@ -16,13 +16,9 @@
 
 namespace ao::test::id3v2
 {
-  // Byte and frame-header fixture helpers shared by the ID3v2 reader tests.
   using Bytes = std::vector<std::byte>;
 
-  // Counts the bytes a stored body shrinks to once FF 00 unsynchronisation
-  // escape pairs collapse, which is the size an unsynchronised v2.3 frame
-  // header declares. Accepts any contiguous byte buffer whose elements are
-  // std::byte or std::uint8_t.
+  // The size an unsynchronised v2.3 frame header declares: the stored length once FF 00 pairs collapse.
   template<std::ranges::contiguous_range R>
   std::size_t deunsynchronisedSize(R const& bytes)
   {

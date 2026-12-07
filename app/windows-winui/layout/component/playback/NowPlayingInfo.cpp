@@ -57,7 +57,6 @@ namespace ao::winui::layout
     constexpr double kArtistFontSize = 12.0;
     constexpr double kArtistOpacity = 0.65;
 
-    /// The cover art, title, and artist of whatever is playing.
     class NowPlayingInfoComponent final : public LayoutComponent
     {
     public:

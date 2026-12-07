@@ -58,7 +58,6 @@ namespace ao::rt::test
       CHECK(audioLoggerPtr != nullptr);
       CHECK_FALSE(tryRegisterFatalSink(&tryAcceptTestFatal));
 
-      // Write a test log
       APP_LOG_DEBUG("Test app debug log");
       AUDIO_LOG_INFO("Test audio info log");
 
@@ -68,19 +67,15 @@ namespace ao::rt::test
       REQUIRE(registeredAfterShutdown);
       CHECK(tryUnregisterFatalSink(&tryAcceptTestFatal));
 
-      // Verify log file was created
       auto const logFile = tempDir / "app.log";
       CHECK(std::filesystem::exists(logFile));
 
-      // Verify content (flush should have happened during shutdown)
       auto ifs = std::ifstream{logFile};
       auto content = std::string{(std::istreambuf_iterator<char>{ifs}), std::istreambuf_iterator<char>{}};
 
-      // We expect the initialized message and the test log to be present
       CHECK(content.contains("Logging initialized"));
       CHECK(content.contains("Test app debug log"));
 
-      // Audio log writes to the same file sink, let's verify
       CHECK(content.contains("Test audio info log"));
       CHECK(content.contains("Shutting down logging"));
     }

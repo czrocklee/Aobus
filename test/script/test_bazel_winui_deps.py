@@ -349,10 +349,8 @@ class WinuiBoostProcessRefreshTest(unittest.TestCase):
                     ],
                 )
                 self.assert_shared_process_abi(package["interface"]["defines"])
-                # Port-owned anchors are projected into the workspace, and the
-                # deliberately unowned boost/version.hpp proves no ambient
-                # include leaks in; the complete refresh adds the coherent
-                # family ports that own it.
+                # Port-owned anchors are projected into the workspace; the deliberately unowned
+                # boost/version.hpp proves no ambient include leaks in.
                 sources = {
                     file["source"] for p in repository["packages"] for tree in p["headers"] for file in tree["files"]
                 } | {

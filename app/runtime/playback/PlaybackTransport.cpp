@@ -159,12 +159,8 @@ namespace ao::rt
     }
 
     /**
-     * @brief Whether an output failure describes a condition that can clear itself.
-     *
-     * A device held by another application is the case in point: nothing Aobus
-     * does resolves it, so playback stops and succession must not skip ahead,
-     * but the holder can exit at any time and the report stops being true
-     * without any further event to retract it.
+     * A device held by another application is the case in point: nothing Aobus does resolves it, so playback stops
+     * and succession must not skip ahead, but the holder can exit at any time and no event retracts the report.
      */
     bool isTransientOutputFailure(PlaybackFailure const& failure) noexcept
     {
@@ -672,17 +668,12 @@ namespace ao::rt
       disconnectSignals();
     }
 
-    // Facade affinity contract: every public mutator and state() must run on the
-    // executor's owning thread. `state` is written only here (control commands)
-    // and on the executor-marshalled Player callbacks, so confining all callers
-    // to one thread upholds the single-writer invariant with no locking.
+    // Every public mutator and state() runs on the executor's owning thread; `state` is written only there and on
+    // executor-marshalled Player callbacks, so this single-writer confinement needs no locking.
     //
-    // This guard is always on, not a debug-only assert: a cross-thread call is a
-    // data race that would silently corrupt `state` (and risk a use-after-free on
-    // the subscription lists) in a release build, so we fail fast with a logged
-    // abort rather than press on. isCurrent() is a cheap thread-id comparison.
-    // Test doubles that report every caller current deliberately disable this
-    // guard and are valid only when affinity is outside the test's scope.
+    // Always on, not debug-only: a cross-thread call would silently corrupt `state` and the subscription lists in
+    // release builds. Test doubles that report every caller current deliberately disable this guard and are valid
+    // only when affinity is outside the test's scope.
     void ensureOnExecutor(std::source_location loc = std::source_location::current()) const
     {
       AO_EXPECTS_AT(loc, executor.isCurrent(), "PlaybackTransport invoked off the executor thread");
@@ -1062,12 +1053,9 @@ namespace ao::rt
         };
       }
 
-      // `recoverable` decides whether succession may skip to the next track;
-      // it is not a statement about how long the condition lasts. A device held
-      // by another application is exactly the case where those two differ:
-      // Aobus must not silently skip the track, but the device can be released
-      // at any moment, so pinning the notification forever would leave a stale
-      // error on screen long after it stopped being true.
+      // `recoverable` decides whether succession may skip to the next track, not how long the condition lasts. A device
+      // held by another application must not be skipped, but can be released at any moment, so pinning the
+      // notification would leave a stale error on screen.
       auto const persists = !failure.recoverable && !isTransientOutputFailure(failure);
 
       AO_INVARIANT(optLastPlaybackFailureReport);

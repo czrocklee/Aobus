@@ -4,10 +4,12 @@
 #include "EngineTestSupport.h"
 
 #include "ScriptedDecoderSession.h"
+#include "lib/audio/NullBackend.h"
 #include "lib/audio/detail/DecoderOutput.h"
 #include <ao/AudioCodec.h>
 #include <ao/Contract.h>
 #include <ao/Error.h>
+#include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/Device.h>
@@ -15,6 +17,7 @@
 #include <ao/audio/PcmBlock.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/PlaybackInput.h>
+#include <ao/audio/RenderTarget.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
 
@@ -29,6 +32,7 @@
 #include <mutex>
 #include <optional>
 #include <stop_token>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -395,6 +399,43 @@ namespace ao::audio::test
       return std::make_unique<StagedFailureDecoderSession>(
         path == failingPath ? &failureGate : nullptr, optOutputEncoding);
     };
+  }
+
+  TargetPublishingBackend::TargetPublishingBackend(BackendId backendId,
+                                                   ProfileId profileId,
+                                                   std::shared_ptr<std::atomic<RenderTarget*>> targetPtr)
+    : _backendId{std::move(backendId)}, _profileId{std::move(profileId)}, _targetPtr{std::move(targetPtr)}
+  {
+  }
+
+  BackendOpenResult TargetPublishingBackend::open(SignalFormat const& sourceFormat, RenderTarget& target)
+  {
+    if (_targetPtr)
+    {
+      _targetPtr->store(&target);
+    }
+
+    return NullBackend::open(sourceFormat, target);
+  }
+
+  void TargetPublishingBackend::close()
+  {
+    if (_targetPtr)
+    {
+      _targetPtr->store(nullptr);
+    }
+
+    NullBackend::close();
+  }
+
+  BackendId TargetPublishingBackend::backendId() const
+  {
+    return _backendId;
+  }
+
+  ProfileId TargetPublishingBackend::profileId() const
+  {
+    return _profileId;
   }
 
   void CallbackLatch::notify()

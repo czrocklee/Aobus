@@ -46,8 +46,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - zero and FL FR stereo reuse is bidirectional for every encoding")
   {
-    // This immutable transport policy needs no installed native client. The
-    // synthetic endpoint is never opened; this does not test device liveness.
+    // This immutable transport policy needs no installed native client; the synthetic endpoint is never opened.
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
     auto const encodings = std::array{SampleEncoding::Signed16Le,
@@ -191,8 +190,7 @@ namespace ao::audio::backend::test
     auto second =
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 3};
 
-    // Only the differing-mask alias is being tested. Exact identity follows
-    // the base policy; this query is not a general format admission validator.
+    // Only the differing-mask alias is tested; exact identity follows the base policy.
     SECTION("neither alias has a sample rate")
     {
       first.sampleRate = 0;

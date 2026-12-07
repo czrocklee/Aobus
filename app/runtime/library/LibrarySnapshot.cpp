@@ -200,11 +200,8 @@ namespace ao::rt
     }
 
     /**
-     * @brief Counts how many of @p trackIds carry each tag they collectively hold.
-     *
-     * A track that no longer exists is skipped rather than reported, so it
-     * increments no counter: every count then falls below the selection size,
-     * which is what collapses a shared-tag intersection to empty.
+     * A track that no longer exists is skipped rather than reported, so it increments no counter: every count
+     * then falls below the selection size, which is what collapses a shared-tag intersection to empty.
      */
     std::vector<std::pair<std::string, std::size_t>> aggregateSelectionTags(
       std::span<TrackId const> const trackIds) const

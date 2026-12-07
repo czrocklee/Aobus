@@ -473,10 +473,8 @@ namespace ao::media::file::mp4
 
     void handleCoverArt(detail::ContentBuilder& builder, AtomView const& view)
     {
-      // A covr atom may contain multiple child data boxes (the standard iTunes
-      // encoding for multiple artwork). Iterate each data box and add a separate
-      // cover entry. MP4 covr does not carry a picture-type role, so all entries
-      // are treated as FrontCover.
+      // A covr atom may hold several data children (iTunes multi-artwork). MP4 covr carries no
+      // picture-type role, so every entry is FrontCover.
       constexpr std::size_t kDataFieldsSize = 8; // type + reserved
       auto images = std::vector<std::span<std::byte const>>{};
       bool malformed = false;
@@ -785,7 +783,6 @@ namespace ao::media::file::mp4
       };
     }
 
-    // Helper to extract audio properties from mdhd and stsd
     void extractAudioProperties(detail::ContentBuilder& builder, AtomView const& root, std::size_t fileSize)
     {
       auto const selectionRes = findAudioTrack(root);
@@ -798,7 +795,6 @@ namespace ao::media::file::mp4
       auto const& selection = *selectionRes;
       auto const& track = selection.track;
 
-      // Get mdhd for sample rate and duration
       if (auto const mdhdRes = findAtom(track, kTrackMdhdPath); mdhdRes && *mdhdRes)
       {
         auto const& view = **mdhdRes;
@@ -826,7 +822,6 @@ namespace ao::media::file::mp4
         }
       }
 
-      // Get stsd for channels and bit depth
       auto const optAudio = firstAudioSampleEntry(selection.stsd);
 
       if (!optAudio)

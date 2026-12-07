@@ -247,10 +247,6 @@ class PerformanceIdentityTest(unittest.TestCase):
         )
 
     def test_pinned_status_contract_overrides_polluted_configuration(self):
-        # Both env-injected configuration channels can hide content from plain
-        # status; each dirty class is applied on its own so the explicit
-        # switches must carry every one, and the non-ignored-untracked contract
-        # must not over-report an ignored file or a clean tree.
         dirty_states = ("parent-untracked", "submodule-tracked", "submodule-untracked")
         clean_states = ("clean", "parent-ignored")
         for channel, injection in self._pinned_status_pollutions.items():

@@ -396,9 +396,8 @@ namespace ao::winui
       return;
     }
 
-    // ActivityStatusFeedProjection::projectNotificationCompact uses kActivityStatusDefaultAutoDismissTimeout
-    // for every locally timed Info. A replacement cannot expire sooner, so keep the tick and recheck on delivery.
-    // If the projection introduces shorter lifetimes, reschedule for earlier deadlines.
+    // Every presentation-local timeout has the default duration (pinned by ActivityStatusFeedProjection tests), so a
+    // replacement cannot expire before the armed tick, which rechecks on delivery.
     if (_autoDismissTimerArmed)
     {
       return;

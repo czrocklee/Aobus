@@ -36,12 +36,7 @@ namespace ao::gtk
     AppDialogActionRole role;
   };
 
-  /**
-   * AppDialog provides a consistent UI/UX for dialogs in Aobus.
-   *
-   * It uses a Gtk::HeaderBar for actions and provides a Gtk::Dialog-compatible
-   * response API to ensure smooth migration.
-   */
+  /** Gtk::Window dialog with header-bar actions and a Gtk::Dialog-compatible response API. */
   class AppDialog : public Gtk::Window
   {
   public:
@@ -53,14 +48,8 @@ namespace ao::gtk
     AppDialog(AppDialog&&) = delete;
     AppDialog& operator=(AppDialog&&) = delete;
 
-    /**
-     * Emits signal_response with the given ID.
-     */
     void response(std::int32_t id);
 
-    /**
-     * Compatibility signal that matches Gtk::Dialog's response signal.
-     */
     sigc::signal<void(std::int32_t)> signal_response();
 
     /**
@@ -68,9 +57,6 @@ namespace ao::gtk
      */
     void configureForParent(Gtk::Window& parent);
 
-    /**
-     * Selects the response button activated by the window default action.
-     */
     void setDefaultResponse(std::int32_t responseId);
 
     /**
@@ -113,9 +99,6 @@ namespace ao::gtk
                                      std::int32_t defaultResponseId,
                                      std::function<void(std::int32_t)> onResponse = {});
 
-    /**
-     * Provides access to the underlying header bar to add custom widgets.
-     */
     Gtk::HeaderBar& headerBar() { return _headerBar; }
 
   private:

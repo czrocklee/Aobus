@@ -24,11 +24,8 @@ namespace ao::compat::test
     using Portable = detail::PortableMoveOnlyFunction<Signature>;
 
     /**
-     * @brief Callable that reports how many instances are alive.
-     *
-     * Instance counting rather than destruction counting keeps the assertions
-     * valid for both storage paths: an inline target is move-constructed into
-     * its new home and the old one destroyed, while a heap target only has its
+     * Instance counting rather than destruction counting keeps the assertions valid for both storage paths: an inline
+     * target is move-constructed into its new home and the old one destroyed, while a heap target only has its
      * pointer relocated.
      */
     template<std::size_t Padding>

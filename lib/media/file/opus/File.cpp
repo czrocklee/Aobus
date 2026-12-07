@@ -50,8 +50,7 @@ namespace ao::media::file::opus
         return;
       }
 
-      // Only a validated image needs cache-owned backing. The Base64 envelope
-      // and picture-block fields are no longer needed after parsing.
+      // Only a validated image needs cache-owned backing.
       auto const stored = builder.own(std::string{utility::bytes::stringView(optBlock->bytes)});
       builder.coverArt().add(optBlock->type, utility::bytes::view(stored));
     }

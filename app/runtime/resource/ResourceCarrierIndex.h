@@ -92,11 +92,8 @@ namespace ao::rt
   };
 
   /**
-   * @brief Builds the index from the tracks visible in @p transaction.
-   *
    * Reads the revision from the same transaction, so the stamp describes exactly
-   * the rows that produced the snapshot. One cold-side pass over track records,
-   * on a worker.
+   * the rows that produced the snapshot.
    */
   ResourceCarrierIndex buildResourceCarrierIndex(library::MusicLibrary const& library,
                                                  library::ReadTransaction const& transaction);

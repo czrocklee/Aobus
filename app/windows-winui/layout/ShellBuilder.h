@@ -129,7 +129,6 @@ namespace ao::winui::layout
     /// Rebuild the live preset against the current theme and runtime.
     Result<> rebuild();
 
-    /// Publish the native window's current visibility and minimized state.
     void applyWindowActivity(bool visible, bool minimized);
 
     /// Retain @p message as the shell's transient status and publish a change.
@@ -163,7 +162,6 @@ namespace ao::winui::layout
     winrt::Microsoft::UI::Xaml::Controls::MenuFlyout modernOverflowFlyout(LayoutBuildContext const& ctx) const;
     winrt::Microsoft::UI::Xaml::Controls::MenuFlyout nowPlayingOverflowFlyout() const;
     void composeMenuBar(LayoutBuildContext const& ctx, winrt::Microsoft::UI::Xaml::Controls::MenuBar const& bar) const;
-    /// Replace the host content with the frame's minimal fatal layout-error surface.
     void showFatalLayoutError(Error const& error);
 
     LibrarySession& _session;
@@ -182,7 +180,6 @@ namespace ao::winui::layout
     async::Signal<std::string> _statusMessageChanged;
 
     LayoutHost _host;
-    /// The preset the live generation was built from, if any.
     std::optional<ShellPreset> _optLivePreset;
     /**
      * @brief A preset whose build already failed and was already reported.

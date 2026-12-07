@@ -993,7 +993,6 @@ namespace ao::gtk::test
     CHECK(dropDown->get_selected() == unavailablePosition);
     CHECK(stringListPtr->get_string(unavailablePosition) == "Unavailable: 000000000000dead (Auto)");
 
-    // A known custom id leaves no unavailable row behind.
     auto const presetId = rt::TrackPresetId{preset.presetId()};
     dialog.populate(listId, *optNode, presetId);
     drainGtkEvents();
@@ -1001,7 +1000,6 @@ namespace ao::gtk::test
     CHECK(dropDown->get_selected() == unavailablePosition - 1U);
     CHECK(dialog.presentationId() == presetId);
 
-    // A different unknown id recreates exactly one unavailable row.
     auto const unavailableId = rt::TrackPresetId{rt::CustomPresetId{0xcafe}};
     dialog.populate(listId, *optNode, unavailableId);
     drainGtkEvents();
@@ -1010,7 +1008,6 @@ namespace ao::gtk::test
     CHECK(stringListPtr->get_string(unavailablePosition) == "Unavailable: 000000000000cafe (Auto)");
     CHECK(dialog.presentationId() == unavailableId);
 
-    // An absent preference resets the selection to Auto.
     dialog.populate(listId, *optNode, std::nullopt);
     drainGtkEvents();
     CHECK(stringListPtr->get_n_items() == baseRowCount);
@@ -1152,7 +1149,6 @@ namespace ao::gtk::test
     host.present();
     REQUIRE(listView.get_mapped());
 
-    // Returns the trailing check image of the row whose label is @p rowText.
     auto const rowCheck = [&](char const* const rowText) -> Gtk::Image*
     {
       for (auto* const label : collectAll<Gtk::Label>(listView))
@@ -1174,7 +1170,6 @@ namespace ao::gtk::test
     CHECK(rowCheck(unavailableText)->get_visible());
     CHECK_FALSE(rowCheck("Auto")->get_visible());
 
-    // Switching the selection moves the check to the Auto row.
     selectionPtr->set_selected(1U);
     drainGtkEvents();
     CHECK_FALSE(rowCheck(unavailableText)->get_visible());

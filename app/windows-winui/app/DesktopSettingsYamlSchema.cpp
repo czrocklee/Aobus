@@ -105,18 +105,11 @@ namespace ao::winui
     static_assert(kOldestReadableDesktopSettingsVersion <= kDesktopSettingsVersion);
 
     /**
-     * @brief Accepts any document this build can read without truncating it.
-     *
-     * Every field is optional over the caller's seed, so a document from a
-     * version this schema actually wrote is read in full and upgraded on the
-     * next checkpoint.
-     *
      * Both ends are closed. A newer document is refused because this build
      * cannot preserve fields it does not know, and reading one would silently
      * drop them at the next save. A version below the oldest one that ever
-     * existed is refused because no document was ever written that way: the
-     * value is a missing, zeroed, or otherwise malformed marker, and reading it
-     * under current field semantics would dress up a corrupt document as an
+     * existed is a missing, zeroed, or otherwise malformed marker, and reading
+     * it under current field semantics would dress up a corrupt document as an
      * old one.
      */
     Result<> requireReadableVersion(std::uint32_t const version)

@@ -24,7 +24,6 @@ namespace ao::winui::layout
     /// The flyout a `menuButton` presents, keyed by its authored `menuId`.
     std::function<winrt::Microsoft::UI::Xaml::Controls::MenuFlyout(LayoutBuildContext const&, std::string_view)> flyout;
 
-    /// Fills the application menu bar the Classic shell shows.
     std::function<void(LayoutBuildContext const&, winrt::Microsoft::UI::Xaml::Controls::MenuBar const&)> composeMenuBar;
   };
 } // namespace ao::winui::layout
