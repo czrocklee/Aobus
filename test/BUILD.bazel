@@ -2005,6 +2005,7 @@ cc_binary(
     copts = AUDIO_TEST_COPTS,
     tags = ["manual"],
     deps = [
+        ":audio_engine_test_support",
         ":performance_report_support",
         ":runtime_test_support",
         ":uimodel_test_support",

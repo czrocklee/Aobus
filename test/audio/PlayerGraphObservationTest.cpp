@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "lib/audio/NullBackend.h"
+#include "EngineTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include <ao/async/Executor.h>
 #include <ao/audio/Backend.h>
@@ -9,13 +9,15 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/ChannelDeliveryEvidence.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
+#include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
 #include <ao/audio/NodeFormat.h>
 #include <ao/audio/PcmFormat.h>
+#include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Player.h>
 #include <ao/audio/Quality.h>
-#include <ao/audio/RouteAnchor.h>
+#include <ao/audio/RenderTarget.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/compat/MoveOnlyFunction.h>
@@ -24,15 +26,19 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <semaphore>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace ao::audio::test
 {
@@ -51,6 +57,17 @@ namespace ao::audio::test
           _release.acquire();
         }
 
+        if (_parkNext.exchange(false))
+        {
+          {
+            auto const lock = std::scoped_lock{_parkedMutex};
+            _optParked = std::move(task);
+          }
+
+          _parked.release();
+          return;
+        }
+
         _queue.dispatch(std::move(task));
       }
 
@@ -60,11 +77,30 @@ namespace ao::audio::test
       bool tryWaitForBlockedDispatch() { return _entered.try_acquire_for(std::chrono::seconds{5}); }
       void releaseBlockedDispatch() { _release.release(); }
 
+      void parkNextDispatch() { _parkNext.store(true); }
+      bool tryWaitForParkedDispatch() { return _parked.try_acquire_for(std::chrono::seconds{5}); }
+
+      void releaseParkedDispatch()
+      {
+        auto optTask = std::optional<compat::MoveOnlyFunction<void()>>{};
+        {
+          auto const lock = std::scoped_lock{_parkedMutex};
+          optTask = std::exchange(_optParked, std::nullopt);
+        }
+
+        REQUIRE(optTask);
+        _queue.dispatch(std::move(*optTask));
+      }
+
     private:
       rt::test::ManualExecutor _queue;
       std::atomic<bool> _blockNextForeign{false};
       std::binary_semaphore _entered{0};
       std::binary_semaphore _release{0};
+      std::atomic<bool> _parkNext{false};
+      std::binary_semaphore _parked{0};
+      std::mutex _parkedMutex;
+      std::optional<compat::MoveOnlyFunction<void()>> _optParked;
     };
 
     class GraphObservationProvider final : public BackendProvider
@@ -76,7 +112,7 @@ namespace ao::audio::test
       }
 
       void shutdown() noexcept override { _callback = {}; }
-      Status status() const override { return {.descriptor = {.id = kBackendNone}}; }
+      Status status() const override { return {.descriptor = {.id = kBackendPipeWire}}; }
       utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
       {
         callback({device()});
@@ -86,6 +122,7 @@ namespace ao::audio::test
                                                  OnGraphChangedCallback callback) override
       {
         _callback = std::move(callback);
+        ++_subscriptionCount;
 
         if (!_returnsRegistration)
         {
@@ -94,16 +131,44 @@ namespace ao::audio::test
 
         return utility::ScopedRegistration{[this] { _callback = {}; }};
       }
-      std::unique_ptr<Backend> createBackend(Device const& /*device*/, ProfileId const& /*profile*/) override
+      std::unique_ptr<Backend> createBackend(Device const& device, ProfileId const& profile) override
       {
-        return std::make_unique<NullBackend>();
+        return std::make_unique<TargetPublishingBackend>(device.backendId, profile, _targetPtr);
       }
-      static Device device() { return {.id = DeviceId{"graph-observation"}, .backendId = kBackendNone}; }
+      static Device device() { return {.id = DeviceId{"graph-observation"}, .backendId = kBackendPipeWire}; }
       OnGraphChangedCallback callback() const { return _callback; }
+      std::size_t subscriptionCount() const { return _subscriptionCount; }
+
+      void announceRoute() const
+      {
+        auto* const target = _targetPtr->load();
+        REQUIRE(target != nullptr);
+        target->handleRouteReady(kRoute);
+      }
+
+      void finishTrack() const
+      {
+        auto* const target = _targetPtr->load();
+        REQUIRE(target != nullptr);
+        auto output = std::array<std::byte, 64>{};
+        auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+
+        while (!target->renderPcm(output).drained)
+        {
+          REQUIRE(std::chrono::steady_clock::now() < deadline);
+          std::this_thread::yield();
+        }
+
+        target->handleDrainComplete();
+      }
 
     private:
+      static constexpr std::string_view kRoute = "observed-route";
+
       OnGraphChangedCallback _callback;
+      std::size_t _subscriptionCount = 0;
       bool _returnsRegistration;
+      std::shared_ptr<std::atomic<RenderTarget*>> _targetPtr = std::make_shared<std::atomic<RenderTarget*>>(nullptr);
     };
 
     flow::Graph observationGraph(std::string name)
@@ -113,22 +178,31 @@ namespace ao::audio::test
 
     struct GraphObservationFixture final
     {
-      explicit GraphObservationFixture(bool returnsRegistration = true)
+      explicit GraphObservationFixture(bool returnsRegistration = true,
+                                       DecodedStreamInfo info = makeScriptedStreamInfo(makeEngineTestFormat()))
+        : playerPtr{std::make_unique<Player>(
+            executor,
+            makePathScriptedDecoderFactory(
+              {{.path = "observed.flac", .info = std::move(info), .data = std::vector(400, std::byte{0})}}))}
       {
         auto providerPtr = std::make_unique<GraphObservationProvider>(returnsRegistration);
         provider = providerPtr.get();
         playerPtr->addProvider(std::move(providerPtr));
         executor.queue().runUntilIdle();
-        REQUIRE(playerPtr->setOutputDevice(kBackendNone, GraphObservationProvider::device().id, kProfileShared));
-        subscribe();
-        executor.queue().runUntilIdle();
+        REQUIRE(playerPtr->setOutputDevice(kBackendPipeWire, GraphObservationProvider::device().id, kProfileShared));
+        play();
       }
 
-      void subscribe() const
+      void play()
       {
-        playerPtr->handleRouteChanged(
-          Engine::RouteStatus{.optAnchor = RouteAnchor{.backend = kBackendNone, .id = "observed-route"}},
-          playerPtr->playbackGeneration());
+        auto& queue = executor.queue();
+        auto const subscriptions = provider->subscriptionCount();
+        REQUIRE(playerPtr->play(
+          Engine::PlaybackItem{.id = Engine::PlaybackItemId{1}, .input = PlaybackInput{.filePath = "observed.flac"}}));
+        queue.runUntilIdle();
+        provider->announceRoute();
+        REQUIRE(queue.tryDrainUntil([&] { return provider->subscriptionCount() > subscriptions; }));
+        queue.runUntilIdle();
       }
 
       std::string graphName() const
@@ -139,26 +213,20 @@ namespace ao::audio::test
       }
 
       GraphObservationExecutor executor;
-      std::unique_ptr<Player> playerPtr = std::make_unique<Player>(executor);
+      std::unique_ptr<Player> playerPtr;
       GraphObservationProvider* provider = nullptr;
     };
   } // namespace
 
   TEST_CASE("Player - source identity cannot replace current native channel observations", "[concurrency]")
   {
-    auto fixture = GraphObservationFixture{};
-    auto& queue = fixture.executor.queue();
     auto const canonical =
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
-    auto route = Engine::RouteStatus{
-      .state = {.sourceFormat = signalFormat(canonical),
-                .decoderOutputFormat = canonical,
-                .engineOutputFormat = canonical,
-                .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified}},
-      .optAnchor = RouteAnchor{.backend = kBackendNone, .id = "observed-route"},
-    };
-    fixture.playerPtr->handleRouteChanged(route, fixture.playerPtr->playbackGeneration());
-    queue.runUntilIdle();
+    auto const sourceLayout = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Identified};
+    auto info = makeScriptedStreamInfo(canonical);
+    info.sourceChannelLayout = sourceLayout;
+    auto fixture = GraphObservationFixture{true, info};
+    auto& queue = fixture.executor.queue();
     auto native = canonical;
     native.speakerMask = 0;
     auto graph = flow::Graph{
@@ -189,34 +257,22 @@ namespace ao::audio::test
     CHECK(mapped.flow.nodes[3].optFormat == NodeFormat{native});
     CHECK(mapped.flow.nodes[3].channelDelivery.nativeSpeakerMask == 0x3);
 
-    SECTION("a source snapshot refresh cannot overwrite contradictory native evidence")
-    {
-      graph.nodes[1].channelDelivery.nativeSpeakerMask = 0x30;
-      graph.nodes[1].channelDelivery.hasSharedConversion = true;
-      fixture.provider->callback()(graph);
-      REQUIRE(queue.tryDrainUntil(
-        [&] { return fixture.playerPtr->status().quality.pipelineQuality == Quality::LinearIntervention; }));
-      fixture.playerPtr->handleRouteChanged(route, fixture.playerPtr->playbackGeneration());
-      queue.runUntilIdle();
-      // Positions stay proved; the ChannelMapping finding owns the conversion.
-      CHECK(fixture.playerPtr->status().quality.channelConfidence == ChannelConfidence::Verified);
-      CHECK(fixture.playerPtr->status().flow.nodes[4].channelDelivery.nativeSpeakerMask == 0x30);
-      CHECK(fixture.playerPtr->status().quality.pipelineQuality == Quality::LinearIntervention);
-      CHECK(fixture.playerPtr->status().flow.nodes[4].sourceChannelLayout == ChannelLayoutEvidence{});
-      CHECK(fixture.playerPtr->status().flow.nodes[0].sourceChannelLayout == route.state.sourceChannelLayout);
-    }
-
-    SECTION("equal effective source modes refresh only source history")
-    {
-      route.state.sourceChannelLayout = {.origin = ChannelLayoutOrigin::Inferred};
-      fixture.playerPtr->handleRouteChanged(route, fixture.playerPtr->playbackGeneration());
-      queue.runUntilIdle();
-      auto const inferred = fixture.playerPtr->status();
-      CHECK(inferred.quality.channelConfidence == ChannelConfidence::Inferred);
-      CHECK(inferred.quality.pipelineQuality == Quality::BitwisePerfect);
-      CHECK(inferred.flow.nodes[0].sourceChannelLayout == route.state.sourceChannelLayout);
-      CHECK(inferred.flow.nodes[3].channelDelivery == mapped.flow.nodes[3].channelDelivery);
-    }
+    graph.nodes[1].channelDelivery.nativeSpeakerMask = 0x30;
+    graph.nodes[1].channelDelivery.hasSharedConversion = true;
+    fixture.provider->callback()(graph);
+    REQUIRE(queue.tryDrainUntil(
+      [&] { return fixture.playerPtr->status().quality.pipelineQuality == Quality::LinearIntervention; }));
+    queue.runUntilIdle();
+    std::size_t refreshes = 0;
+    fixture.playerPtr->setOnQualityChanged([&](auto const&, bool) { ++refreshes; });
+    fixture.provider->announceRoute();
+    REQUIRE(queue.tryDrainUntil([&] { return refreshes == 1; }));
+    // Positions stay proved; the ChannelMapping finding owns the conversion.
+    CHECK(fixture.playerPtr->status().quality.channelConfidence == ChannelConfidence::Verified);
+    CHECK(fixture.playerPtr->status().flow.nodes[4].channelDelivery.nativeSpeakerMask == 0x30);
+    CHECK(fixture.playerPtr->status().quality.pipelineQuality == Quality::LinearIntervention);
+    CHECK(fixture.playerPtr->status().flow.nodes[4].sourceChannelLayout == ChannelLayoutEvidence{});
+    CHECK(fixture.playerPtr->status().flow.nodes[0].sourceChannelLayout == sourceLayout);
   }
 
   TEST_CASE("Player - graph bursts remain coalesced through outward publication and yield to owner work",
@@ -308,50 +364,72 @@ namespace ao::audio::test
     CHECK(queue.queuedCount() == 0);
   }
 
-  TEST_CASE("Player - retiring a graph subscription cancels its queued publication in the same generation",
+  TEST_CASE("Player - route withdrawal at natural completion cancels queued graph work and its publication",
             "[concurrency]")
   {
     auto fixture = GraphObservationFixture{};
     auto& queue = fixture.executor.queue();
     auto staleCallback = fixture.provider->callback();
+    std::size_t delivered = 0;
+    fixture.playerPtr->setOnQualityChanged([&](auto const&, bool) { ++delivered; });
+    bool trackEnded = false;
+    fixture.playerPtr->setOnTrackEnded([&](auto const&) { trackEnded = true; });
+    auto const retireWhileParked = [&]
+    {
+      REQUIRE(fixture.executor.tryWaitForParkedDispatch());
+      fixture.provider->finishTrack();
+      REQUIRE(queue.tryDrainUntil([&] { return !fixture.provider->callback(); }));
+      fixture.executor.releaseParkedDispatch();
+    };
     staleCallback(observationGraph("retired"));
-    REQUIRE(queue.tryRunOne());
-    REQUIRE(queue.tryWaitUntilQueued());
 
     SECTION("Retire before applying the graph")
     {
+      fixture.executor.parkNextDispatch();
+      REQUIRE(queue.tryRunOne());
+      retireWhileParked();
     }
 
     SECTION("Retire after applying the graph but before outward publication")
     {
       REQUIRE(queue.tryRunOne());
+      REQUIRE(queue.tryWaitUntilQueued());
+      fixture.executor.parkNextDispatch();
+      REQUIRE(queue.tryRunOne());
       CHECK(fixture.graphName() == "retired");
+      CHECK(delivered == 0);
+      retireWhileParked();
     }
 
-    auto const generation = fixture.playerPtr->playbackGeneration();
-    fixture.playerPtr->handleRouteChanged(Engine::RouteStatus{}, generation);
-    fixture.subscribe();
-    CHECK(fixture.playerPtr->playbackGeneration() == generation);
-    std::size_t delivered = 0;
-    fixture.playerPtr->setOnQualityChanged([&](auto const&, bool) { ++delivered; });
-    // Only the two explicit route notifications remain eligible for publication.
+    REQUIRE(queue.tryDrainUntil([&] { return trackEnded; }));
     queue.runUntilIdle();
-    CHECK(delivered == 2);
-    delivered = 0;
+    CHECK(delivered == 1);
+    CHECK(fixture.graphName().empty());
+    CHECK_FALSE(fixture.provider->callback());
     staleCallback(observationGraph("obsolete"));
     CHECK(queue.queuedCount() == 0);
+    fixture.play();
+    delivered = 0;
     fixture.provider->callback()(observationGraph("current"));
     REQUIRE(queue.tryDrainUntil([&] { return delivered == 1; }));
     CHECK(fixture.graphName() == "current");
   }
 
-  TEST_CASE("Player - replacing an unregistered graph callback retires its admission", "[concurrency]")
+  TEST_CASE("Player - replacing an unregistered graph callback retires queued and new updates", "[concurrency]")
   {
     auto fixture = GraphObservationFixture{false};
     auto& queue = fixture.executor.queue();
     auto staleCallback = fixture.provider->callback();
-    fixture.subscribe();
+    auto const subscriptions = fixture.provider->subscriptionCount();
+    staleCallback(observationGraph("stale"));
+    fixture.provider->announceRoute();
+    REQUIRE(queue.tryWaitUntilQueuedCount(3));
+    REQUIRE(queue.tryRunOne());
+    // The stale graph work returns through the Engine worker behind the replacement subscription.
+    REQUIRE(queue.tryWaitUntilQueuedCount(3));
     queue.runUntilIdle();
+    CHECK(fixture.provider->subscriptionCount() == subscriptions + 1);
+    CHECK(fixture.graphName().empty());
     std::size_t delivered = 0;
     fixture.playerPtr->setOnQualityChanged([&](auto const&, bool) { ++delivered; });
     staleCallback(observationGraph("obsolete"));

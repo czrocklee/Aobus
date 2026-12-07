@@ -111,6 +111,7 @@ cc_library(
         "detail/Mp4PacketSource.cpp",
         "detail/Mpg123Runtime.cpp",
         "detail/OggPacketSource.cpp",
+        "detail/PlaybackFlow.cpp",
         "detail/RenderPath.cpp",
         "detail/RenderTimeline.cpp",
         "detail/RouteTracker.cpp",

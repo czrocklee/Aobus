@@ -4,14 +4,18 @@
 #pragma once
 
 #include "ScriptedDecoderSession.h"
+#include "lib/audio/NullBackend.h"
 #include <ao/AudioCodec.h>
 #include <ao/Error.h>
+#include <ao/audio/Backend.h>
+#include <ao/audio/BackendIds.h>
 #include <ao/audio/DecodedStreamInfo.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
 #include <ao/audio/PcmBlock.h>
 #include <ao/audio/PcmFormat.h>
 #include <ao/audio/PlaybackInput.h>
+#include <ao/audio/RenderTarget.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
 
@@ -183,6 +187,25 @@ namespace ao::audio::test
   };
 
   DecoderFactoryFn makeStagedFailureDecoderFactory(std::filesystem::path failingPath, StagedFailureGate& failureGate);
+
+  /// NullBackend whose open() publishes the active render target through @p targetPtr until close().
+  class TargetPublishingBackend final : public NullBackend
+  {
+  public:
+    TargetPublishingBackend(BackendId backendId,
+                            ProfileId profileId,
+                            std::shared_ptr<std::atomic<RenderTarget*>> targetPtr);
+
+    BackendOpenResult open(SignalFormat const& sourceFormat, RenderTarget& target) override;
+    void close() override;
+    BackendId backendId() const override;
+    ProfileId profileId() const override;
+
+  private:
+    BackendId _backendId;
+    ProfileId _profileId;
+    std::shared_ptr<std::atomic<RenderTarget*>> _targetPtr;
+  };
 
   class CallbackLatch final
   {

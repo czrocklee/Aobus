@@ -30,8 +30,6 @@ namespace ao::async
 
 namespace ao::audio
 {
-  struct PlaybackInput;
-
   /**
    * State-change callbacks are delivered after asynchronous Engine
    * backend/source events, provider device/graph events, or Player
@@ -156,9 +154,6 @@ namespace ao::audio
 
     void setOnQualityChanged(std::function<void(QualityResult const& quality, bool ready)> callback);
 
-    // Internal visibility for tests
-    void handleRouteChanged(Engine::RouteStatus const& status, std::uint64_t generation);
-    std::uint64_t playbackGeneration() const noexcept;
     std::uint64_t audioPlaybackGeneration() const noexcept;
 
   private:

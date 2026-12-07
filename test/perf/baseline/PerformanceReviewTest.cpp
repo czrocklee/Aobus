@@ -3,10 +3,10 @@
 //
 // Review evidence only: no machine-dependent pass/fail thresholds.
 
-#include "lib/audio/NullBackend.h"
 #include "lib/query/detail/Normalize.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "runtime/projection/StringArena.h"
+#include "test/audio/EngineTestSupport.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
@@ -21,8 +21,9 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/Engine.h>
+#include <ao/audio/PlaybackInput.h>
 #include <ao/audio/Player.h>
-#include <ao/audio/RouteAnchor.h>
+#include <ao/audio/RenderTarget.h>
 #include <ao/audio/flow/Graph.h>
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/IcuTextOrdering.h>
@@ -57,6 +58,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -92,7 +94,7 @@ namespace ao::rt::test
         _onDevices = {};
         _onGraph = {};
       }
-      Status status() const override { return {.descriptor = {.id = audio::kBackendNone}}; }
+      Status status() const override { return {.descriptor = {.id = audio::kBackendPipeWire}}; }
       utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
       {
         _onDevices = std::move(callback);
@@ -103,22 +105,31 @@ namespace ao::rt::test
                                                  OnGraphChangedCallback callback) override
       {
         _onGraph = std::move(callback);
-        return {};
+        return utility::ScopedRegistration{[this] { _onGraph = {}; }};
       }
-      std::unique_ptr<audio::Backend> createBackend(audio::Device const& /*device*/,
-                                                    audio::ProfileId const& /*profile*/) override
+      std::unique_ptr<audio::Backend> createBackend(audio::Device const& device,
+                                                    audio::ProfileId const& profile) override
       {
-        return std::make_unique<audio::NullBackend>();
+        return std::make_unique<audio::test::TargetPublishingBackend>(device.backendId, profile, _targetPtr);
+      }
+      bool isSubscribed() const { return static_cast<bool>(_onGraph); }
+      void announceRoute() const
+      {
+        auto* const target = _targetPtr->load();
+        REQUIRE(target != nullptr);
+        target->handleRouteReady("audit-route");
       }
       static audio::Device device()
       {
-        return {.id = audio::DeviceId{"audit"}, .displayName = "Audit", .backendId = audio::kBackendNone};
+        return {.id = audio::DeviceId{"audit"}, .displayName = "Audit", .backendId = audio::kBackendPipeWire};
       }
       void emitGraph(audio::flow::Graph const& graph) const { _onGraph(graph); }
 
     private:
       OnDevicesChangedCallback _onDevices;
       OnGraphChangedCallback _onGraph;
+      std::shared_ptr<std::atomic<audio::RenderTarget*>> _targetPtr =
+        std::make_shared<std::atomic<audio::RenderTarget*>>(nullptr);
     };
 
     constexpr std::size_t kDefaultSamples = 20;
@@ -1392,15 +1403,21 @@ namespace ao::rt::test
     auto const samples = configuredCount("AOBUS_PERF_SAMPLES", kDefaultSamples, 1);
     auto const warmups = configuredCount("AOBUS_PERF_WARMUPS", kDefaultWarmups, 0);
     auto executor = QueuedExecutor{};
-    auto player = audio::Player{executor};
+    auto player = audio::Player{executor,
+                                audio::test::makePathScriptedDecoderFactory(
+                                  {{.path = "audit.flac",
+                                    .info = audio::test::makeScriptedStreamInfo(audio::test::makeEngineTestFormat()),
+                                    .data = std::vector(400, std::byte{0})}})};
     auto providerPtr = std::make_unique<ObservationProvider>();
     auto* source = providerPtr.get();
     player.addProvider(std::move(providerPtr));
     executor.drain();
-    REQUIRE(player.setOutputDevice(audio::kBackendNone, ObservationProvider::device().id, audio::kProfileShared));
-    player.handleRouteChanged(
-      audio::Engine::RouteStatus{.optAnchor = audio::RouteAnchor{.backend = audio::kBackendNone, .id = "audit-route"}},
-      player.playbackGeneration());
+    REQUIRE(player.setOutputDevice(audio::kBackendPipeWire, ObservationProvider::device().id, audio::kProfileShared));
+    REQUIRE(player.play(audio::Engine::PlaybackItem{
+      .id = audio::Engine::PlaybackItemId{1}, .input = audio::PlaybackInput{.filePath = "audit.flac"}}));
+    executor.drain();
+    source->announceRoute();
+    REQUIRE(executor.tryDrainUntil([source] { return source->isSubscribed(); }));
     executor.drain();
     std::size_t delivered = 0;
     player.setOnQualityChanged([&delivered](auto const&, bool) { ++delivered; });
