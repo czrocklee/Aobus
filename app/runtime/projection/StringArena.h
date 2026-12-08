@@ -3,12 +3,15 @@
 
 #pragma once
 
+#include <ao/utility/Xxh3.h>
+
 #include <boost/unordered/unordered_flat_set.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
 #include <string_view>
+#include <type_traits>
 
 namespace ao::rt::detail
 {
@@ -30,12 +33,12 @@ namespace ao::rt::detail
     /// Equal strings from one arena share a handle, so pointer equality avoids reading their bytes.
     std::int32_t compare(ArenaString const other) const noexcept
     {
-      return _bytes == other._bytes ? 0 : view().compare(other.view());
+      return _bytes == other._bytes ? 0 : compareStored(_bytes, other._bytes);
     }
 
     friend bool operator==(ArenaString const lhs, ArenaString const rhs) noexcept
     {
-      return lhs._bytes == rhs._bytes || lhs.view() == rhs.view();
+      return lhs._bytes == rhs._bytes || isEqualStored(lhs._bytes, rhs._bytes);
     }
 
   private:
@@ -47,7 +50,25 @@ namespace ao::rt::detail
     {
     }
 
+    // One out-of-line call per distinct-pointer comparison; inlining it would
+    // need two view() calls instead.
+    static std::int32_t compareStored(char const* lhs, char const* rhs) noexcept;
+    static bool isEqualStored(char const* lhs, char const* rhs) noexcept;
+
     char const* _bytes = nullptr;
+  };
+
+  /// XXH3 instead of boost::hash's range hash: interning hashes every candidate
+  /// string, and XXH3-64 output is already avalanching, so is_avalanching lets
+  /// boost::unordered_flat_set skip its post-mix.
+  struct ArenaStringHash final
+  {
+    using is_avalanching = std::true_type; // NOLINT(readability-identifier-naming) -- boost hash trait name
+
+    std::size_t operator()(std::string_view const str) const noexcept
+    {
+      return static_cast<std::size_t>(utility::xxh3Hash64(str));
+    }
   };
 
   /**
@@ -100,6 +121,6 @@ namespace ao::rt::detail
     // decisions without approximating from string lengths.
     CountingMemoryResource _upstream;
     std::pmr::monotonic_buffer_resource _resource{&_upstream};
-    boost::unordered_flat_set<std::string_view> _index;
+    boost::unordered_flat_set<std::string_view, ArenaStringHash> _index;
   };
 } // namespace ao::rt::detail

@@ -12,16 +12,35 @@
 
 namespace ao::rt::detail
 {
-  std::string_view ArenaString::view() const noexcept
+  namespace
   {
-    if (_bytes == nullptr)
+    // A null handle is the empty string; its length word does not exist.
+    std::string_view storedView(char const* const bytes) noexcept
     {
+      if (bytes != nullptr)
+      {
+        std::uint32_t size = 0;
+        std::memcpy(&size, bytes - sizeof(size), sizeof(size));
+        return {bytes, size};
+      }
+
       return {};
     }
+  } // namespace
 
-    std::uint32_t size = 0;
-    std::memcpy(&size, _bytes - sizeof(size), sizeof(size));
-    return {_bytes, size};
+  std::string_view ArenaString::view() const noexcept
+  {
+    return storedView(_bytes);
+  }
+
+  bool ArenaString::isEqualStored(char const* const lhs, char const* const rhs) noexcept
+  {
+    return storedView(lhs) == storedView(rhs);
+  }
+
+  std::int32_t ArenaString::compareStored(char const* const lhs, char const* const rhs) noexcept
+  {
+    return storedView(lhs).compare(storedView(rhs));
   }
 
   ArenaString StringArena::intern(std::string_view str)

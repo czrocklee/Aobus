@@ -201,12 +201,13 @@ namespace ao::rt
 
     void foldAsciiInto(std::string& out, std::string_view text)
     {
-      out.clear();
-      out.reserve(text.size());
+      // resize + direct stores let the loop vectorize; push_back's capacity
+      // check per byte does not.
+      out.resize(text.size());
 
-      for (auto const ch : text)
+      for (std::size_t i = 0; i < text.size(); ++i)
       {
-        out.push_back(utility::toAsciiLower(ch));
+        out[i] = utility::toAsciiLower(text[i]);
       }
     }
 

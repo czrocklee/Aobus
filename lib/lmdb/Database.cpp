@@ -555,11 +555,6 @@ namespace ao::lmdb
     return *this;
   }
 
-  bool IntegerKeyDatabase::Reader::Iterator::operator==(Iterator const& other) const
-  {
-    return _cursorPtr == other._cursorPtr;
-  }
-
   void IntegerKeyDatabase::Reader::Iterator::ensureActive() const
   {
     AO_EXPECTS(_owner != nullptr && _owner->isActive() &&
@@ -739,11 +734,6 @@ namespace ao::lmdb
     AO_EXPECTS(_cursorPtr != nullptr);
     next();
     return *this;
-  }
-
-  bool ByteKeyDatabase::Reader::Iterator::operator==(Iterator const& other) const
-  {
-    return _cursorPtr == other._cursorPtr;
   }
 
   void ByteKeyDatabase::Reader::Iterator::ensureActive() const
