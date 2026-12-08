@@ -6,8 +6,8 @@
 #include <ao/rt/TrackRow.h>
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
+#include <list>
 #include <optional>
 #include <unordered_map>
 
@@ -21,6 +21,14 @@ namespace ao::uimodel
     static constexpr std::size_t kDefaultMaximumEntries = 2048;
 
     explicit IndexedTrackRowCache(std::size_t maximumEntries = kDefaultMaximumEntries);
+    ~IndexedTrackRowCache() = default;
+
+    // Copying would leave _entries' iterators pointing into the source's _lru;
+    // moves are safe because list nodes (and therefore their iterators) transfer.
+    IndexedTrackRowCache(IndexedTrackRowCache const&) = delete;
+    IndexedTrackRowCache& operator=(IndexedTrackRowCache const&) = delete;
+    IndexedTrackRowCache(IndexedTrackRowCache&&) = default;
+    IndexedTrackRowCache& operator=(IndexedTrackRowCache&&) = default;
 
     void reset(std::size_t sourceSize, Loader loader);
     rt::TrackRow const* rowAt(std::size_t index);
@@ -32,16 +40,16 @@ namespace ao::uimodel
   private:
     struct Entry final
     {
+      std::size_t index = 0;
       rt::TrackRow row{};
-      std::uint64_t lastUse = 0;
     };
-
-    void evictLeastRecentlyUsed();
 
     std::size_t _maximumEntries = kDefaultMaximumEntries;
     std::size_t _sourceSize = 0;
-    std::uint64_t _useSequence = 0;
     Loader _loader{};
-    std::unordered_map<std::size_t, Entry> _entries{};
+    // LRU order: front is the least recently used entry. List nodes keep the
+    // rowAt() pointer stable; the map only finds the node to splice or erase.
+    std::list<Entry> _lru{};
+    std::unordered_map<std::size_t, std::list<Entry>::iterator> _entries{};
   };
 } // namespace ao::uimodel

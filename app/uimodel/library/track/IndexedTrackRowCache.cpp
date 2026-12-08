@@ -3,12 +3,12 @@
 
 #include <ao/uimodel/library/track/IndexedTrackRowCache.h>
 
+#include <ao/Contract.h>
 #include <ao/rt/TrackRow.h>
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
-#include <limits>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -23,8 +23,8 @@ namespace ao::uimodel
   void IndexedTrackRowCache::reset(std::size_t const sourceSize, Loader loader)
   {
     _sourceSize = sourceSize;
-    _useSequence = 0;
     _loader = std::move(loader);
+    _lru.clear();
     _entries.clear();
   }
 
@@ -37,11 +37,20 @@ namespace ao::uimodel
 
     if (auto it = _entries.find(index); it != _entries.end())
     {
-      it->second.lastUse = ++_useSequence;
-      return &it->second.row;
+      _lru.splice(_lru.end(), _lru, it->second);
+      return &it->second->row;
     }
 
     auto optRow = _loader(index);
+
+    // A loader that reads this index through the cache has already stored it,
+    // whatever this load returned; keep that entry so the row pointer it handed
+    // out stays valid.
+    if (auto it = _entries.find(index); it != _entries.end())
+    {
+      _lru.splice(_lru.end(), _lru, it->second);
+      return &it->second->row;
+    }
 
     if (!optRow)
     {
@@ -50,30 +59,15 @@ namespace ao::uimodel
 
     if (_entries.size() == _maximumEntries)
     {
-      evictLeastRecentlyUsed();
+      auto const oldest = _lru.begin();
+      _entries.erase(oldest->index);
+      _lru.pop_front();
     }
 
-    auto [it, inserted] = _entries.emplace(index, Entry{.row = std::move(*optRow), .lastUse = ++_useSequence});
-    return inserted ? &it->second.row : nullptr;
-  }
-
-  void IndexedTrackRowCache::evictLeastRecentlyUsed()
-  {
-    auto oldest = _entries.end();
-    auto oldestUse = std::numeric_limits<std::uint64_t>::max();
-
-    for (auto it = _entries.begin(); it != _entries.end(); ++it)
-    {
-      if (it->second.lastUse < oldestUse)
-      {
-        oldest = it;
-        oldestUse = it->second.lastUse;
-      }
-    }
-
-    if (oldest != _entries.end())
-    {
-      _entries.erase(oldest);
-    }
+    _lru.push_back(Entry{.index = index, .row = std::move(*optRow)});
+    auto const node = std::prev(_lru.end());
+    auto const inserted = _entries.emplace(index, node).second;
+    AO_INVARIANT(inserted, "IndexedTrackRowCache stored index {} twice", index);
+    return &node->row;
   }
 } // namespace ao::uimodel
