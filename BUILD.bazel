@@ -44,6 +44,7 @@ exports_files([
     "script/ao/graph/appkit_process.py",
     "script/ao/windows-llvm-sdk.json",
     "shell.nix",
+    "script/ao/macos-llvm-toolchain.json",
     "script/ao/macos-toolchain.json",
 ])
 

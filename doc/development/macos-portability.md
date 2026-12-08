@@ -1,7 +1,7 @@
 # macOS portability compromises
 
-Native macOS compiles with Clang 23 from the Homebrew `llvm` formula targeting
-`-mmacosx-version-min=15.0`, pairing Homebrew `libc++` headers with Apple's
+Native macOS compiles with Clang 23 from the pinned LLVM toolchain archive
+targeting `-mmacosx-version-min=15.0`, pairing its `libc++` headers with Apple's
 system `/usr/lib/libc++.1.dylib` ([macOS development](macos.md)). Never define
 `_LIBCPP_DISABLE_AVAILABILITY`: Apple availability annotations guard symbols
 absent from the system dylib, and suppressing them turns compile errors into

@@ -383,7 +383,7 @@ class PosixSdkProjectionTest(unittest.TestCase):
         self.environment.update(AOBUS_LLVM_ROOT=str(self.llvm_dev), AOBUS_LIBCXX_EXPECTED_SHIM=str(self.shim))
         _write(
             self.root / "unused-macos.json",
-            json.dumps({"homebrew": {"llvmMajorVersion": "31"}, "deploymentTarget": "15.0"}),
+            json.dumps({"llvm": {"version": "31.2.3"}, "deploymentTarget": "15.0"}),
         )
         projection = self.discover("macos")
         self.assertFalse(
@@ -396,11 +396,20 @@ class PosixSdkProjectionTest(unittest.TestCase):
         self.environment.update(AOBUS_LLVM_ROOT=str(self.llvm_dev), AOBUS_LIBCXX_EXPECTED_SHIM=str(self.shim))
         _write(
             self.root / "unused-macos.json",
-            json.dumps({"homebrew": {"llvmMajorVersion": "31"}, "deploymentTarget": "15.0"}),
+            json.dumps({"llvm": {"version": "31.2.3"}, "deploymentTarget": "15.0"}),
         )
         projection = self.discover("macos")
         self.assertEqual(projection.libraries, [self.clang_cpp, self.llvm_library])
         self.assertIn("-Wl,-undefined,dynamic_lookup", projection.linkopts)
+
+    def test_macos_rejects_an_sdk_other_than_the_pinned_toolchain_version(self):
+        self.environment.update(AOBUS_LLVM_ROOT=str(self.llvm_dev), AOBUS_LIBCXX_EXPECTED_SHIM=str(self.shim))
+        _write(
+            self.root / "unused-macos.json",
+            json.dumps({"llvm": {"version": "31.2.4"}, "deploymentTarget": "15.0"}),
+        )
+        with self.assertRaisesRegex(sdk.LintSdkError, "31.2.3 does not match the governed toolchain"):
+            self.discover("macos")
 
     def test_the_cli_payload_carries_flat_admitted_facts_only(self):
         projection = self.discover()

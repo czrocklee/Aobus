@@ -61,9 +61,10 @@ jobs:
             echo 'Release checks need a logged-in console user for Core Audio tests.' >&2
             exit 1
           fi
-          brew install llvm cmake ninja pkgconf python@3.14 autoconf autoconf-archive automake libtool
+          brew install cmake ninja pkgconf python@3.14 autoconf autoconf-archive automake libtool
       - name: Prepare Release dependencies and check tools
         run: |
+          ./ao setup llvm-sdk
           ./ao setup bazel
           ./ao setup deps --config release --path "$RUNNER_TEMP/aobus-bazel-release"
           ./ao setup buildifier

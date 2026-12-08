@@ -56,7 +56,6 @@ def clang_format_selection() -> ReadyTool:
             if not in_store:
                 raise ValueError("format requires clang-format from the selected Nix store")
         else:
-            # Homebrew's selected prefix can be a symlink to a versioned keg.
             watches = (selected, PROJECT_ROOT / "script/ao/macos-toolchain.json")
             if not os.path.lexists(tool):
                 raise ClangFormatMissing(f"selected clang-format is unavailable: {tool}", tool, *watches)

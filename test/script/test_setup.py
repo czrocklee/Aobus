@@ -9,7 +9,7 @@ from unittest import mock
 from ao.__main__ import make_parser, parse_arguments
 from ao.command import setup
 from ao.core import bazel_native
-from ao.policy import windows_llvm_sdk
+from ao.policy import macos_llvm_toolchain, windows_llvm_sdk
 from ao.portal import bazel_provision, bazel_workspace, build_dir, build_env, setup_actions
 
 
@@ -69,18 +69,31 @@ class SetupCommandTest(unittest.TestCase):
         self.assertFalse(build_env.requires_build_env("setup", ["--help"]))
         self.assertFalse(build_env.requires_build_env("setup", ["llvm-sdk", "--help"]))
 
-    def test_llvm_sdk_fails_clearly_on_other_hosts_without_provisioning(self):
-        for profile in (build_dir.LINUX_PROFILE, build_dir.MACOS_PROFILE):
-            with (
-                self.subTest(profile=profile.name),
-                mock.patch.object(build_dir, "platform_profile", return_value=profile),
-                mock.patch.object(bazel_provision, "install_llvm_sdk") as install,
-            ):
-                with contextlib.redirect_stderr(io.StringIO()) as stderr:
-                    with self.assertRaises(SystemExit):
-                        setup.run_command(self.parse(["setup", "llvm-sdk"]))
-            install.assert_not_called()
-            self.assertIn("only on native Windows hosts", stderr.getvalue())
+    def test_llvm_sdk_fails_clearly_on_linux_without_provisioning(self):
+        with (
+            mock.patch.object(build_dir, "platform_profile", return_value=build_dir.LINUX_PROFILE),
+            mock.patch.object(bazel_provision, "install_llvm_sdk") as install,
+        ):
+            with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                with self.assertRaises(SystemExit):
+                    setup.run_command(self.parse(["setup", "llvm-sdk"]))
+        install.assert_not_called()
+        self.assertIn("Linux uses Nix", stderr.getvalue())
+
+    def test_llvm_sdk_provisions_the_macos_toolchain_for_the_host_architecture(self):
+        manifest = mock.Mock()
+        manifest.version = "31.2.4"
+        with (
+            mock.patch.object(build_dir, "platform_profile", return_value=build_dir.MACOS_PROFILE),
+            mock.patch.object(bazel_provision, "install_llvm_sdk", return_value="/state/llvm") as install,
+            mock.patch.object(setup_actions.platform, "machine", return_value="arm64"),
+            mock.patch.object(macos_llvm_toolchain, "read_manifest", return_value=manifest) as read_manifest,
+        ):
+            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(setup.run_command(self.parse(["setup", "llvm-sdk"])), 0)
+        install.assert_called_once_with()
+        read_manifest.assert_called_once_with(macos_llvm_toolchain.LOCK, "arm64")
+        self.assertIn("Pinned LLVM SDK 31.2.4 ready at /state/llvm.", stdout.getvalue())
 
     def test_llvm_sdk_provisions_through_the_native_installer(self):
         manifest = mock.Mock()

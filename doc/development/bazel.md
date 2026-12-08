@@ -145,7 +145,7 @@ and lint fixtures exempt.
   level 2) and excludes only optimization-dependent `fortify`/`fortify3` in
   `dbg` and `fastbuild`.
 - **macOS (`@aobus_toolchain`):** Registers `registered_llvm23` over
-  `apple_support` using the Homebrew `llvm` formula, `-mmacosx-version-min=15.0`
+  `apple_support` using the pinned LLVM toolchain and `-mmacosx-version-min=15.0`
   (`script/ao/macos-toolchain.json`), the generated single-header `libc++`
   `expected.h` shim, and the `xcrun`-selected SDK and linker. `.bazelrc` sets
   `BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1` and `BAZEL_NO_APPLE_CPP_TOOLCHAIN=1` so
@@ -196,7 +196,7 @@ from `bazel/compiler_policy.bzl`.
   `//tool/catalog:ao_catalog_compiler` in exec configuration and runs
   `genrb`/`pkgdata` over `package.lst` without pre-generated catalog artifacts.
 - **Local `MODULE.bazel` overrides:** `apple_support_llvm.patch` (selected
-  Homebrew LLVM + admitted SDK inputs + `<functional>` include) and four
+  LLVM toolchain + admitted SDK inputs + `<functional>` include) and four
   `rules_cc_*.patch` files (private-header coverage mappings,
   `external_includes` `/external:I` exposure for WinUI codegen, `File` execpath
   equality in GCC policy, and selectable `/EHsc` for the Windows `/MT` `/EHs-c-`

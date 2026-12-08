@@ -29,6 +29,22 @@ aobus_macos_default_state_root() {
     printf '%s\n' "$home_directory/Library/Caches/Aobus"
 }
 
+# Bazel's environment repository relocates AOBUS_STATE_ROOT to keep its
+# generated shim private; this keeps the pinned LLVM toolchain in the caller's
+# cache across that relocation.
+aobus_macos_export_llvm_cache_root() {
+    local state_root
+    if [[ -n "${AOBUS_LLVM_SDK_CACHE_ROOT:-}" ]]; then
+        return 0
+    fi
+    if [[ -n "${AOBUS_STATE_ROOT:-}" ]]; then
+        state_root="$AOBUS_STATE_ROOT"
+    elif ! state_root="$(aobus_macos_default_state_root)"; then
+        return 1
+    fi
+    export AOBUS_LLVM_SDK_CACHE_ROOT="$state_root/cache/llvm"
+}
+
 aobus_macos_triplet() {
     case "${1:-}" in
         x86_64)
@@ -160,12 +176,9 @@ config = json.load(open(sys.argv[1], encoding="utf-8"))
 schema = config.get("schemaVersion")
 if schema != 1:
     raise SystemExit("unsupported macOS toolchain schema: " + repr(schema))
-homebrew = config["homebrew"]
 vcpkg = config["vcpkg"]
 print("\t".join((
     config["deploymentTarget"],
-    homebrew["llvmFormula"],
-    homebrew["llvmMajorVersion"],
     vcpkg["revision"],
     vcpkg["archiveUrl"],
     vcpkg["archiveSha256"],
@@ -176,8 +189,6 @@ print("\t".join((
     fi
     IFS=$'\t' read -r \
         AOBUS_MACOS_DEPLOYMENT_TARGET \
-        AOBUS_MACOS_LLVM_FORMULA \
-        AOBUS_MACOS_LLVM_MAJOR \
         AOBUS_MACOS_VCPKG_REVISION \
         AOBUS_MACOS_VCPKG_ARCHIVE_URL \
         AOBUS_MACOS_VCPKG_ARCHIVE_SHA256 <<< "$values"
@@ -185,7 +196,7 @@ print("\t".join((
         aobus_macos_error "toolchain lock contains an empty required value: $config_file"
         return 1
     fi
-    export AOBUS_MACOS_DEPLOYMENT_TARGET AOBUS_MACOS_LLVM_FORMULA AOBUS_MACOS_LLVM_MAJOR
+    export AOBUS_MACOS_DEPLOYMENT_TARGET
     export AOBUS_MACOS_VCPKG_REVISION AOBUS_MACOS_VCPKG_ARCHIVE_URL AOBUS_MACOS_VCPKG_ARCHIVE_SHA256
 }
 
@@ -365,12 +376,12 @@ aobus_macos_prepare_expected_shim() {
 # Common native initialization for the ready-only Bazel route and the full
 # provisioning route. Both admit the same lock facts, require both consumed
 # vcpkg triplets to carry the lock's deployment target before any Homebrew or
-# provisioning side effect, select the same state root and ready LLVM toolchain
-# with pkg-config, and publish the same exports. Only the PATH assembly and the
-# provisioned build tools differ between the routes.
+# provisioning side effect, select the same state root, the ready pinned LLVM
+# toolchain and pkg-config, and publish the same exports. Only the PATH
+# assembly and the provisioned build tools differ between the routes.
 aobus_macos_prepare_native_environment() {
     local project_root="$1"
-    local state_root llvm_root
+    local state_root architecture llvm_selection llvm_root llvm_version
 
     if ! aobus_macos_load_toolchain_lock "$project_root"; then
         return 1
@@ -383,19 +394,23 @@ aobus_macos_prepare_native_environment() {
     elif ! state_root="$(aobus_macos_default_state_root)"; then
         return 1
     fi
-    if ! llvm_root="$(aobus_macos_formula_prefix "$AOBUS_HOMEBREW" "$AOBUS_MACOS_LLVM_FORMULA")"; then
+    architecture="$(uname -m)"
+    if ! AOBUS_VCPKG_TRIPLET="$(aobus_macos_triplet "$architecture")"; then
+        return 1
+    fi
+    if ! llvm_selection="$(AOBUS_STATE_ROOT="$state_root" "$AOBUS_PYTHON" -I \
+        "$(dirname "${BASH_SOURCE[0]}")/policy/macos_llvm_toolchain.py" \
+        "$project_root/script/ao/macos-toolchain.json" "$architecture")"; then
+        aobus_macos_error 'the pinned LLVM toolchain is not ready; run: ./ao setup llvm-sdk'
+        return 1
+    fi
+    IFS=$'\t' read -r llvm_root llvm_version <<< "$llvm_selection"
+    AOBUS_MACOS_LLVM_VERSION="$("$llvm_root/bin/clang++" -dumpversion)"
+    if [[ "$AOBUS_MACOS_LLVM_VERSION" != "$llvm_version" ]]; then
+        aobus_macos_error "$llvm_root provides Clang $AOBUS_MACOS_LLVM_VERSION; the toolchain lock pins $llvm_version."
         return 1
     fi
     if ! AOBUS_PKGCONF_ROOT="$(aobus_macos_formula_prefix "$AOBUS_HOMEBREW" pkgconf)"; then
-        return 1
-    fi
-    AOBUS_MACOS_LLVM_VERSION="$("$llvm_root/bin/clang++" -dumpversion)"
-    if [[ "${AOBUS_MACOS_LLVM_VERSION%%.*}" != "$AOBUS_MACOS_LLVM_MAJOR" ]]; then
-        aobus_macos_error \
-            "'$AOBUS_MACOS_LLVM_FORMULA' provides Clang $AOBUS_MACOS_LLVM_VERSION; expected major $AOBUS_MACOS_LLVM_MAJOR."
-        return 1
-    fi
-    if ! AOBUS_VCPKG_TRIPLET="$(aobus_macos_triplet "$(uname -m)")"; then
         return 1
     fi
     export AOBUS_STATE_ROOT="$state_root"

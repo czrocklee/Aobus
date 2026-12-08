@@ -440,8 +440,8 @@ def discover_sdk(
         raise LintSdkError(f"Windows LLVM SDK {version} does not match the shared manifest {manifest.version}")
     if host == "macos":
         contract = json.loads(macos_contract.read_text(encoding="utf-8"))
-        if version.split(".")[0] != contract["homebrew"]["llvmMajorVersion"]:
-            raise LintSdkError("LLVM SDK does not match the governed macOS compiler major")
+        if version != contract["llvm"]["version"]:
+            raise LintSdkError(f"macOS LLVM SDK {version} does not match the governed toolchain")
     prefix = _absolute(_run(llvm_config, "--prefix").stdout.strip(), "llvm-config --prefix")
     llvm_include = _absolute(_run(llvm_config, "--includedir").stdout.strip(), "llvm-config --includedir")
     llvm_lib = _absolute(_run(llvm_config, "--libdir").stdout.strip(), "llvm-config --libdir")
@@ -526,9 +526,9 @@ def discover_sdk(
             roots, ["libclang-cpp.so", "libclang-cpp.so.*", "libclang-cpp.dylib", "libclang-cpp.*.dylib"], "clang-cpp"
         )
         if host == "macos":
-            # The Homebrew clang-tidy executable statically links and exports
-            # the full clang-tidy surface; plugins bind those symbols at load.
-            # Bundling the static archives instead privatizes the LLVM 23
+            # The pinned toolchain's clang-tidy executable statically links and
+            # exports the full clang-tidy surface; plugins bind those symbols at
+            # load. Bundling the static archives instead privatizes the LLVM 23
             # Registry storage under Mach-O two-level namespaces: the archive
             # member ClangTidy.cpp.o defines the storage accessor, the plugin
             # links its own copy, and the host sees no checks. macOS therefore

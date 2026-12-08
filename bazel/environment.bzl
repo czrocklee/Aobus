@@ -170,9 +170,11 @@ def _environment_impl(ctx):
             ctx.watch(root.get_child("config/vcpkg/triplets/" + triplet + ".cmake"))
 
         # SDK installation stays explicit. Only the existing compatibility shim
-        # is materialized here, within this repository rather than shared state.
+        # is materialized here, within this repository rather than shared state;
+        # the pinned LLVM toolchain is still selected from the caller's cache.
         command = "set -e; source " + _quote(bootstrap) + "; "
         command += "aobus_macos_prepare_python " + _quote(root) + "; "
+        command += "aobus_macos_export_llvm_cache_root; "
         command += "original_state=$AOBUS_STATE_ROOT; export AOBUS_STATE_ROOT=" + _quote(ctx.path("_state")) + "; "
         command += "aobus_macos_prepare_bazel_environment " + _quote(root) + "; "
         command += "export AOBUS_STATE_ROOT=$original_state; "

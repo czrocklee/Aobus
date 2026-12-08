@@ -29,6 +29,7 @@ _MODULE_COMPATIBILITY = {
     "test_bazel_appkit_deps": [],
     "test_bazel_environment": [],
     "test_bazel_remote_cache": [],
+    "test_macos_llvm_toolchain": [],
     "test_python_wheel_lock": [],
     # AppKit launch supervision uses a POSIX bridge.
     "test_appkit_process": select({
@@ -141,6 +142,7 @@ _DATA_MODULES = [
     "test_bazel_winui_deps",
     "test_ci_cache_gates",
     "test_dependency_policy",
+    "test_macos_llvm_toolchain",
     "test_nix_output_metadata",
     "test_python_wheel_lock",
 ]
@@ -332,6 +334,7 @@ _DEPS = {
     "test_jobs": [_FOUNDATIONS],
     "test_lint_scope": [_PORTAL],
     "test_lint_test": [_PORTAL],
+    "test_macos_llvm_toolchain": [_POLICY],
     "test_name_audit": [_PORTAL],
     "test_naming_doc": [_PORTAL],
     "test_native_default_commands": [_COMMANDS],
@@ -428,6 +431,10 @@ _REPO_DATA = {
     "test_dependency_policy": [
         "//:config/dependency-contract.json",
         "//:config/vcpkg/vcpkg.json",
+    ],
+    "test_macos_llvm_toolchain": [
+        "//:script/ao/macos-llvm-toolchain.json",
+        "//:script/ao/macos-toolchain.json",
     ],
     "test_nix_output_metadata": ["//:shell.nix"],
     "test_python_wheel_lock": [

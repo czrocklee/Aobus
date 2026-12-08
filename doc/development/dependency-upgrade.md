@@ -121,6 +121,10 @@ MLIR, Polly, OpenMP, Z3, zstd, libffi, or targets other than AArch64 and X86.
 3. After merge, run the workflow on `main` with **publish** set. It attests each
    archive's build provenance and creates the `macos-llvm-<version>-<revision>`
    release; it fails rather than replace an existing release.
+4. Verify each published archive with `gh attestation verify`, then pin the
+   `llvm` `version`, `releaseUrl`, and per-architecture `archiveSha256` in
+   `script/ao/macos-toolchain.json` from the release's SHA-256 list.
+   `./ao setup llvm-sdk` installs only the archive that matches its pin.
 
 ## Updating Python, Ruff, mypy, or the documentation parser
 
