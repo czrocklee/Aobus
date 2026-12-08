@@ -55,6 +55,7 @@ namespace ao::gtk
     AO_EXPECTS(projectionPtr != nullptr, "TrackListModel projection must not be null; use clearProjection()");
     _projectionSub.reset();
     _projectionPtr = std::move(projectionPtr);
+    _lastItemPtr.reset();
     _projectionSub = _projectionPtr->subscribe(std::bind_front(&TrackListModel::applyDeltaBatch, this));
   }
 
@@ -64,6 +65,7 @@ namespace ao::gtk
     _projectionSub.reset();
     _projectionPtr = nullptr;
     _modelSize = 0;
+    _lastItemPtr.reset();
 
     if (oldSize != 0)
     {
@@ -98,7 +100,18 @@ namespace ao::gtk
       return nullptr;
     }
 
+    // A ColumnView relayout asks every column for the same row positions, so the
+    // last position is usually an exact hit.
+    if (position == _lastItemPosition && _lastItemPtr != nullptr)
+    {
+      auto* const gobj = _lastItemPtr->gobj();
+      (::g_object_ref)(gobj); // NOLINT(readability-redundant-parentheses): bypass the GLib function-like macro.
+      return gobj;
+    }
+
     auto const itemPtr = _items.get(_projectionPtr->trackIdAt(position));
+    _lastItemPosition = position;
+    _lastItemPtr = itemPtr;
     auto* const gobj = itemPtr->gobj();
     (::g_object_ref)(gobj); // NOLINT(readability-redundant-parentheses): bypass the GLib function-like macro.
     return gobj;
@@ -147,6 +160,20 @@ namespace ao::gtk
     AO_INVARIANT(_projectionPtr != nullptr);
     AO_INVARIANT(rt::isValidTrackListProjectionDeltaBatch(batch, _modelSize));
 
+    auto const containsOnlyUpdates =
+      std::ranges::all_of(batch.deltas,
+                          [](rt::TrackListProjectionDelta const& delta)
+                          { return std::holds_alternative<rt::ProjectionUpdateRange>(delta); });
+
+    // A batch with anything but updates moves positions, and the projection
+    // already holds its final order: row refreshes in prepareNotification(),
+    // beforeReset subscribers, and items_changed handlers all read positions
+    // back through this model.
+    if (!containsOnlyUpdates)
+    {
+      _lastItemPtr.reset();
+    }
+
     if (std::holds_alternative<rt::ProjectionSourceInvalidated>(batch.deltas.front()))
     {
       applySourceInvalidatedDelta();
@@ -154,10 +181,6 @@ namespace ao::gtk
     }
 
     _provider->prepareNotification(*_projectionPtr, batch);
-    auto const containsOnlyUpdates =
-      std::ranges::all_of(batch.deltas,
-                          [](rt::TrackListProjectionDelta const& delta)
-                          { return std::holds_alternative<rt::ProjectionUpdateRange>(delta); });
 
     if (batch.deltas.size() == 1 || containsOnlyUpdates)
     {

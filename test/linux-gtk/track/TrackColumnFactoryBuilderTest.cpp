@@ -375,6 +375,15 @@ namespace ao::gtk::test
         CHECK(replacementEntry->get_text() == "Refreshed Second Title");
         CHECK(findWidgetByClass<Gtk::Widget>(columnView, "ao-missing-row") == nullptr);
 
+        // Glib::ustring equality collates NFC and NFD as equal; compare raw bytes.
+        auto const composedTitle = std::string{"Caf\xC3\xA9"};
+        auto const decomposedTitle = std::string{"Cafe\xCC\x81"};
+        repopulate(*secondRowPtr, composedTitle, std::chrono::minutes{6});
+        REQUIRE(replacementLabel->get_text().raw() == composedTitle);
+        repopulate(*secondRowPtr, decomposedTitle, std::chrono::minutes{6});
+        CHECK(replacementLabel->get_text().raw() == decomposedTitle);
+        CHECK(replacementEntry->get_text().raw() == decomposedTitle);
+
         columnView.set_model(Glib::RefPtr<Gtk::SelectionModel>{});
         drainGtkEvents();
       }
