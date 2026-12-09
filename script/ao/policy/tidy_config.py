@@ -28,6 +28,10 @@ from ao.core.paths import PROJECT_ROOT
 # read-only std::unique_ptr&. A declaration typed through an alias is not
 # guaranteed an exemption: a using alias or an alias template, such as the type
 # libstdc++'s std::make_unique returns, is still checked.
+#
+# readability-trailing-comma reads the argument comma after an empty braced
+# initializer, such as f(Options{}, value), as that list's trailing comma, so it
+# enforces trailing commas only on multi-line lists.
 CONFIG_BASE = """
 {Checks: 'PLACEHOLDER',
  CheckOptions: [
@@ -70,6 +74,7 @@ CONFIG_BASE = """
   {key: 'cppcoreguidelines-macro-usage.AllowedRegexp', value: '^DEBUG_*|^[A-Z_]+_LOG_[A-Z_]+$|^AO_(EXPECTS|ENSURES|INVARIANT|FATAL|RT_INVARIANT)$'},
   {key: 'misc-use-internal-linkage.AnalyzeTypes', value: false},
   {key: 'misc-const-correctness.AllowedTypes', value: 'std::stop_source;std::unique_ptr'},
+  {key: 'readability-trailing-comma.SingleLineCommaPolicy', value: Ignore},
   {key: 'bugprone-suspicious-include.IgnoredRegex', value: '.*\\.g\\.cpp$'},
   {key: 'misc-include-cleaner.IgnoreHeaders', value: '.*yaml-cpp.*;.*ryml.*;.*c4[/\\\\].*;.*boost[/\\\\]asio[/\\\\].*;.*boost[/\\\\]interprocess[/\\\\].*;.*boost[/\\\\]process[/\\\\]v2[/\\\\]process\\.hpp$;.*boost[/\\\\]system[/\\\\].*;.*boost[/\\\\]unordered[/\\\\].*;.*boost[/\\\\]pfr.*;.*[/\\\\]flat_(set|map);.*[/\\\\]errno.h;.*glib.*;.*Windows Kits.*;.*windows\\.h;.*[/\\\\]pch\\.h;.*[/\\\\]winrt[/\\\\].*;.*ao[/\\\\]async[/\\\\]detail[/\\\\]BoostAsioTsanPrelude\\.h$;.*ao[/\\\\]utility[/\\\\]StrongTypeFormatter\\.h$;.*sys[/\\\\]_types[/\\\\]_pid_t\\.h$;.*sys[/\\\\]_types[/\\\\]_sigset_t\\.h$;.*sys[/\\\\]fcntl\\.h$;.*sys[/\\\\]signal\\.h$;.*\\.g\\.h'}
  ]}"""
@@ -119,7 +124,6 @@ STRICT_CHECKS = ",".join(
         "-readability-redundant-member-init",  # explicit init is intentional
         "-readability-convert-member-functions-to-static",  # prefers explicit design intent
         "-portability-avoid-pragma-once",  # project standard is #pragma once
-        "-readability-trailing-comma",  # trailing commas are not a mandated style
         "-bugprone-signed-bitwise",  # C++20 defines signed shifts; most findings are integer promotions
         "-clang-diagnostic-*",  # compiler diagnostics not our domain
     ]
