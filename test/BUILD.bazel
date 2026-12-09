@@ -136,7 +136,6 @@ windows_utf8_manifest_checks(
 # Invalid arguments and fixture validation must complete without a GUI session.
 py_test(
     name = "appkit_cli_test",
-    size = "small",
     srcs = ["macos-appkit/appkit_cli_test.py"],
     args = [
         "$(rlocationpath //app/macos-appkit:aobus-appkit-bin)",
