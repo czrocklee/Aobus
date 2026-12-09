@@ -702,7 +702,16 @@ namespace ao::query
       return true;
     }
 
-    _registers.assign(plan.instructions.size() + kReservedRegisters, 0);
+    // Each row runs the whole plan straight through, with no instruction
+    // skipped, and every register an instruction reads was written earlier in
+    // that run. A same-sized plan therefore needs no clearing between rows; only
+    // a resize zero-initializes.
+    auto const neededRegisters = plan.instructions.size() + kReservedRegisters;
+
+    if (_registers.size() != neededRegisters)
+    {
+      _registers.assign(neededRegisters, 0);
+    }
 
     for (auto const& instr : plan.instructions)
     {

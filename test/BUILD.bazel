@@ -1,9 +1,9 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_test")
 load("//bazel:compiler_policy.bzl", "GTK_HEADER_SSE_COPTS", "PIPEWIRE_SPA_COPTS", "UNIX_TEST_COPTS")
-load("//bazel:testing.bzl", "native_test")
+load("//bazel:testing.bzl", "native_context_test", "native_test")
 load("//bazel:windows_utf8_manifest.bzl", "windows_utf8_manifest_checks")
-load(":executables.bzl", "cc_binary", "cc_test", "sanitizer_suppressions")
+load(":executables.bzl", "cc_binary", "cc_test", "linux_context_fixture_env", "sanitizer_suppressions")
 load(":input_files.bzl", "test_input_manifest")
 load(":linux_fixture_env_test.bzl", "LINUX", "linux_fixture_env_test")
 load(":windows_native_context_runfiles.bzl", "WINDOWS", "windows_native_context_runfiles_test")
@@ -1866,6 +1866,59 @@ cc_test(
         "@aobus_test_deps//:fakeit",
         "@aobus_test_deps//:xtest",
     ],
+)
+
+# Standalone GTK hot-path benchmark, mirroring ao_tui_bench: opt-in (manual),
+# built with GtkTestMain as its entry point. Like gtk_test it needs the owned
+# Xvfb display and private session bus, which only the gtk_bench_test wrapper
+# below provides, so launch it through `bazel test //test:gtk_bench_test`, not
+# a plain bazel run.
+cc_binary(
+    name = "ao_gtk_bench",
+    testonly = True,
+    srcs = [
+        "linux-gtk/GtkTestMain.cpp",
+        "linux-gtk/bench/GtkHotPathBenchmark.cpp",
+    ],
+    copts = AUDIO_TEST_COPTS + GTK_HEADER_COPTS,
+    tags = ["manual"],
+    target_compatible_with = select({
+        "//bazel:linux_gtk_enabled": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = [
+        ":fatal_probe_support",
+        ":gtk_test_support",
+        "//app/i18n:completion",
+        "//app/linux-gtk:test_headers",
+        "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gtkmm",
+        "@aobus_test_deps//:catch2",
+    ],
+)
+
+# The fixture runner starts the owned Xvfb display, private session bus, and
+# PipeWire before it launches the benchmark binary.
+_GTK_BENCH_FIXTURE_ENV, _GTK_BENCH_FIXTURE_DATA = linux_context_fixture_env(["gtk"])
+
+native_context_test(
+    name = "gtk_bench_test",
+    size = "large",
+    timeout = "long",
+    data = select({
+        "@platforms//os:linux": _GTK_BENCH_FIXTURE_DATA,
+        "//conditions:default": [],
+    }),
+    env = _GTK_BENCH_FIXTURE_ENV,
+    inner = ":ao_gtk_bench",
+    tags = [
+        "external",
+        "manual",
+    ],
+    target_compatible_with = select({
+        "//bazel:linux_gtk_enabled": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
 )
 
 # Native services, real endpoints and executable-local link interposition have

@@ -87,6 +87,12 @@ namespace ao::gtk
     async::Subscription _projectionSub;
     TrackRowCache const* _provider = nullptr;
     TrackListItemPool _items;
+    // GTK asks for the same position once per column per row; memoize the last
+    // identity lookup. A projection swap and every batch that moves positions
+    // clear it before anything reads the model back; update-only batches keep
+    // each position's identity.
+    ::guint _lastItemPosition = G_MAXUINT;
+    Glib::RefPtr<TrackListItem> _lastItemPtr;
     TrackId _playingTrackId{kInvalidTrackId};
     sigc::signal<void()> _playingChanged;
     sigc::signal<void()> _beforeReset;

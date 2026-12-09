@@ -82,7 +82,10 @@ namespace ao::lmdb
     void advanceBindingGeneration() noexcept;
     void requireNoOpenCursors() const noexcept;
     // Writers stay on their creating thread; MDB_NOTLS leaves readonly owners without affinity.
-    bool isOwnerThread() const noexcept;
+    bool isOwnerThread() const noexcept
+    {
+      return _failureMode == ReadFailureMode::Fatal || std::this_thread::get_id() == _ownerThreadId;
+    }
 
     TxnPtr _txnPtr;
     // Values never transfer or repeat, including across owner lifetimes at one address.

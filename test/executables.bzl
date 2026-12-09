@@ -109,17 +109,14 @@ _fixture_runfiles = rule(
     },
 )
 
-def _add_linux_fixture_inputs(name, context_markers, attrs):
-    if "@platforms//os:linux" not in HOST_CONSTRAINTS:
-        return
+def _linux_fixture_inputs(context_markers):
+    """Return (tool env, data inputs) for the Linux fixtures the comma-separated markers select."""
     context = [marker.strip() for marker in context_markers.split(",")]
     display = "gtk" in context
     audio = display or "audio" in context
     if not (audio or "dbus" in context):
-        return
+        return {}, []
 
-    # The public wrapper inherits both the inner test's runfiles and its env.
-    # MPRIS cases also launch the declared D-Bus daemon inside the native test.
     inputs = ["@aobus_native_tools//:dbus_daemon"]
     tools = ["dbus_daemon"]
     if audio:
@@ -129,7 +126,38 @@ def _add_linux_fixture_inputs(name, context_markers, attrs):
         inputs.append("@aobus_native_tools//:xvfb")
         tools.append("xvfb")
 
-    fixture_env = {"AOBUS_TEST_" + tool.upper(): TEST_TOOLS[tool] for tool in tools}
+    return {"AOBUS_TEST_" + tool.upper(): TEST_TOOLS[tool] for tool in tools}, inputs
+
+def linux_context_fixture_env(context):
+    """Fixture env and data inputs for wrapping a plain executable in a native_context_test.
+
+    Unlike a cc_test, a native_context_test can wrap a non-test executable such
+    as a manual benchmark binary; the wrapper then carries the Linux fixture
+    tool paths itself instead of inheriting them from an inner cc_test.
+
+    Args:
+        context: Owned private-fixture markers, as for cc_test.
+    Returns:
+        (env, data). On a Linux host env also names the absolute fixture tool
+        paths, which are valid only there.
+    """
+    environment = context_environment(None, context) or {}
+    if "@platforms//os:linux" not in HOST_CONSTRAINTS:
+        return environment, []
+
+    fixture_env, inputs = _linux_fixture_inputs(environment.get(CONTEXT_ENV, ""))
+    return environment | fixture_env, inputs
+
+def _add_linux_fixture_inputs(name, context_markers, attrs):
+    if "@platforms//os:linux" not in HOST_CONSTRAINTS:
+        return
+
+    fixture_env, inputs = _linux_fixture_inputs(context_markers)
+    if not inputs:
+        return
+
+    # The public wrapper inherits both the inner test's runfiles and its env.
+    # MPRIS cases also launch the declared D-Bus daemon inside the native test.
     group = name + ".linux_fixture_inputs"
     env = attrs["env"] or {}
     _fixture_runfiles(

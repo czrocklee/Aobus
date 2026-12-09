@@ -201,11 +201,6 @@ namespace ao::lmdb
     abort();
   }
 
-  bool ReadTransaction::isOwnerThread() const noexcept
-  {
-    return _failureMode == ReadFailureMode::Fatal || std::this_thread::get_id() == _ownerThreadId;
-  }
-
   void WriteTransaction::acquireDatabaseOpenAdmission()
   {
     AO_EXPECTS(isActive(), "Cannot open a database with a finished transaction");

@@ -20,6 +20,7 @@
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
 #include <ao/rt/WorkspaceService.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/source/TrackSourceDelta.h>
 #include <ao/rt/source/TrackSourceLease.h>
@@ -34,6 +35,7 @@
 #include <sigc++/functors/mem_fun.h>
 #include <sigc++/scoped_connection.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -241,6 +243,8 @@ namespace ao::gtk::test
     {
       auto const id3 =
         addRuntimeTrack(fixture.runtimeFixture.owner(), makeTrackSpec("Song C", "Artist C", "Album C", 2022));
+      // Leave position 0 memoized while the insert shifts its item down.
+      REQUIRE(trackRowAt(*fixture.modelPtr, 0)->trackId() == fixture.id1);
       fixture.sourcePtr->insert(id3, 0);
 
       REQUIRE(fixture.spy.events.size() == 1);
@@ -252,12 +256,15 @@ namespace ao::gtk::test
       CHECK(fixture.modelPtr->indexOf(id3) == 0);
       CHECK(fixture.modelPtr->indexOf(fixture.id1) == 1);
       CHECK(fixture.modelPtr->indexOf(fixture.id2) == 2);
+      CHECK(trackRowAt(*fixture.modelPtr, 0)->trackId() == id3);
     }
 
     SECTION("Removing a selected track drops it but keeps the surviving selection")
     {
       auto const selectionPtr = Gtk::MultiSelection::create(fixture.modelPtr);
       REQUIRE(selectionPtr->select_all());
+      // Leave position 0 memoized while its item is removed.
+      REQUIRE(trackRowAt(*fixture.modelPtr, 0)->trackId() == fixture.id1);
       fixture.sourcePtr->remove(fixture.id1);
 
       REQUIRE(fixture.spy.events.size() == 1);
@@ -268,6 +275,7 @@ namespace ao::gtk::test
       CHECK(fixture.modelPtr->get_n_items() == 1);
       CHECK(selectionPtr->get_selection()->get_size() == 1);
       CHECK(fixture.modelPtr->indexOf(fixture.id2) == 0);
+      CHECK(trackRowAt(*fixture.modelPtr, 0)->trackId() == fixture.id2);
       CHECK(selectionPtr->is_selected(0));
 
       fixture.sourcePtr->insert(fixture.id1, 0);
@@ -676,5 +684,94 @@ namespace ao::gtk::test
       CHECK(refreshedTrackCPtr == cachedTrackCPtr);
       CHECK(cachedTrackCPtr->fieldText(rt::TrackField::Title) == "Updated Track C");
     }
+  }
+
+  TEST_CASE("TrackListModel - beforeReset subscribers never observe the stale last-item memo")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = TrackListModelFixture{};
+
+    // Populate the last-item memo through the public list-model API.
+    auto const memoItemPtr = std::dynamic_pointer_cast<TrackListItem>(fixture.modelPtr->get_object(0));
+    REQUIRE(memoItemPtr);
+    CHECK(memoItemPtr->trackId() == fixture.id1);
+
+    auto optTrackIdDuringBeforeReset = std::optional<TrackId>{};
+    auto const connection = sigc::scoped_connection{fixture.modelPtr->signalBeforeReset().connect(
+      [&]
+      {
+        auto const itemPtr = std::dynamic_pointer_cast<TrackListItem>(fixture.modelPtr->get_object(0));
+        optTrackIdDuringBeforeReset = itemPtr ? std::optional{itemPtr->trackId()} : std::nullopt;
+      })};
+
+    SECTION("Rebinding a projection in the opposite order")
+    {
+      // Subscribing emits the reset synchronously, while the new projection is already bound.
+      auto reversedSourcePtr = rt::test::makeMutableTrackSource({fixture.id2, fixture.id1});
+      fixture.modelPtr->bindProjection(
+        fixture.runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{reversedSourcePtr}));
+    }
+
+    SECTION("Re-sorting the bound projection")
+    {
+      fixture.projectionPtr->setPresentation(rt::TrackPresentationSpec{
+        .sortBy = {{.field = rt::TrackSortField::Title, .ascending = false}},
+      });
+    }
+
+    REQUIRE(optTrackIdDuringBeforeReset);
+    CHECK(*optTrackIdDuringBeforeReset == fixture.id2);
+
+    auto const afterPtr = std::dynamic_pointer_cast<TrackListItem>(fixture.modelPtr->get_object(0));
+    REQUIRE(afterPtr);
+    CHECK(afterPtr->trackId() == fixture.id2);
+  }
+
+  TEST_CASE("TrackListModel - row refresh callbacks read the final order of a moved row")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto& runtime = fixture.runtime();
+
+    auto const trackA = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track A", "Artist", "Album"));
+    auto const trackB = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track B", "Artist", "Album"));
+    auto sourcePtr = rt::test::makeMutableTrackSource({trackA, trackB});
+    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+      runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
+    projectionPtr->setPresentation(rt::TrackPresentationSpec{.sortBy = {{.field = rt::TrackSortField::Title}}});
+    // Subscribed before the row cache, the source re-sorts the projection while the
+    // cache has not observed the new revision, so prepareNotification() refreshes B.
+    auto const sourceSubscription = runtime.library().changes().onChanged(
+      [&sourcePtr, trackB](rt::LibraryChangeSet const& changeSet)
+      {
+        if (std::ranges::contains(changeSet.tracksMutated, trackB))
+        {
+          sourcePtr->update(trackB);
+        }
+      });
+    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto modelPtr = TrackListModel::create(rowCache);
+    modelPtr->bindProjection(projectionPtr);
+
+    auto const rowBPtr = trackRowAt(*modelPtr, 1);
+    REQUIRE(rowBPtr->trackId() == trackB);
+    // Leave position 0 memoized while its track moves away.
+    auto const memoItemPtr = std::dynamic_pointer_cast<TrackListItem>(modelPtr->get_object(0));
+    REQUIRE(memoItemPtr);
+    REQUIRE(memoItemPtr->trackId() == trackA);
+
+    auto optTrackIdDuringRefresh = std::optional<TrackId>{};
+    auto const connection = sigc::scoped_connection{rowBPtr->signalFieldsChanged().connect(
+      [&]
+      {
+        auto const itemPtr = std::dynamic_pointer_cast<TrackListItem>(modelPtr->get_object(0));
+        optTrackIdDuringRefresh = itemPtr ? std::optional{itemPtr->trackId()} : std::nullopt;
+      })};
+
+    updateRuntimeTrack(fixture.owner(), trackB, [](library::test::TrackSpec& spec) { spec.title = "Track 0"; });
+
+    REQUIRE(projectionPtr->trackIdAt(0) == trackB);
+    REQUIRE(optTrackIdDuringRefresh);
+    CHECK(*optTrackIdDuringRefresh == trackB);
   }
 } // namespace ao::gtk::test

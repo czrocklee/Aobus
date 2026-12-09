@@ -51,6 +51,15 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame micro-benchmarks linked with `mimalloc`, build and run the manual
 `//test:ao_tui_bench` binary (`test/tui/TrackTableBenchmark.cpp` and `test/tui/LibraryControllerBenchmark.cpp`) directly.
 
+For GTK per-keystroke completion, list-model item lookups, and filter commits through real gtkmm
+widgets, run
+`bazel test --config=release --nocache_test_results //test:gtk_bench_test --test_output=all` on
+Linux with GTK enabled and read the `BENCH` lines from the log. Without `--config=release` the
+timings come from the default fastbuild, and without `--nocache_test_results` a repeated run
+prints the cached log of an earlier one. The manual `//test:ao_gtk_bench` binary needs the owned
+Xvfb display and private session bus that only this wrapper starts, so do not launch it with
+`bazel run`.
+
 ## Report contract and evidence discipline
 
 The `aobus-performance-review/v2` JSON report records source revision/dirty status, compiler,

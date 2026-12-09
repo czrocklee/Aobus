@@ -321,7 +321,10 @@ filegroup(
     srcs = [
         "//test:ao_perf_baseline",
         "//test:ao_tui_bench",
-    ],
+    ] + select({
+        "//bazel:linux_gtk_enabled": ["//test:ao_gtk_bench"],
+        "//conditions:default": [],
+    }),
 )
 
 filegroup(

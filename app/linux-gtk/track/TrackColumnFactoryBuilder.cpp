@@ -22,6 +22,7 @@
 #include <glibmm/quark.h>
 #include <glibmm/refptr.h>
 #include <glibmm/ustring.h>
+#include <gtk/gtk.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
 #include <gtkmm/eventcontrollerfocus.h>
@@ -217,14 +218,21 @@ namespace ao::gtk
     {
       static Glib::ustring const kEmpty;
       auto const* const text = row != nullptr ? row->displayText(field) : nullptr;
-      auto const& displayText = text != nullptr ? *text : kEmpty;
-      bindingState.displayLabel->set_text(displayText);
 
-      // The label tracks publications even while the visible entry holds a draft.
-      if (auto* const stack = bindingState.editorStack;
-          stack != nullptr && stack->get_visible_child() != bindingState.editorEntry)
+      // GtkText rewrites its buffer even for identical text, so unchanged text
+      // skips both widgets. Compare bytes: ustring equality collates, which treats
+      // NFC and NFD spellings as the same text.
+      if (auto const& displayText = text != nullptr ? *text : kEmpty;
+          displayText.raw() != ::gtk_label_get_text(bindingState.displayLabel->gobj()))
       {
-        bindingState.editorEntry->set_text(displayText);
+        bindingState.displayLabel->set_text(displayText);
+
+        // The label tracks publications even while the visible entry holds a draft.
+        if (auto* const stack = bindingState.editorStack;
+            stack != nullptr && stack->get_visible_child() != bindingState.editorEntry)
+        {
+          bindingState.editorEntry->set_text(displayText);
+        }
       }
 
       updateStatusStyles(item, row != nullptr && row->status() == library::FileStatus::Missing);

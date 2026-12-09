@@ -182,7 +182,7 @@ namespace ao::lmdb
 
     Iterator& operator++();
     void operator++(std::int32_t) { ++*this; }
-    bool operator==(Iterator const& other) const;
+    bool operator==(Iterator const& other) const { return _cursorPtr == other._cursorPtr; }
     bool operator==(EndSentinel /*unused*/) const { return *this == Iterator{}; }
 
   private:
@@ -284,7 +284,7 @@ namespace ao::lmdb
 
     Iterator& operator++();
     void operator++(std::int32_t) { ++*this; }
-    bool operator==(Iterator const& other) const;
+    bool operator==(Iterator const& other) const { return _cursorPtr == other._cursorPtr; }
     bool operator==(EndSentinel /*unused*/) const { return *this == Iterator{}; }
 
   private:

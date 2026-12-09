@@ -12,9 +12,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <type_traits>
 
 namespace ao::uimodel::test
 {
+  static_assert(!std::is_copy_constructible_v<IndexedTrackRowCache>);
+  static_assert(!std::is_copy_assignable_v<IndexedTrackRowCache>);
+  static_assert(std::is_move_constructible_v<IndexedTrackRowCache>);
+  static_assert(std::is_move_assignable_v<IndexedTrackRowCache>);
+
   TEST_CASE("IndexedTrackRowCache - lazily loads rows and retains the bounded working set")
   {
     std::size_t loadCount = 0;
@@ -105,5 +111,61 @@ namespace ao::uimodel::test
     CHECK(cache.contains(1));
     REQUIRE(cache.rowAt(1) != nullptr);
     CHECK(loads == std::array<std::size_t, 3>{1, 2, 2});
+  }
+
+  TEST_CASE("IndexedTrackRowCache - a loader reading its own index through the cache keeps one entry")
+  {
+    auto cache = IndexedTrackRowCache{2};
+    bool reentered = false;
+    rt::TrackRow const* innerRow = nullptr;
+    cache.reset(3,
+                [&](std::size_t const index) -> std::optional<rt::TrackRow>
+                {
+                  if (!reentered)
+                  {
+                    reentered = true;
+                    innerRow = cache.rowAt(index);
+                  }
+
+                  return rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)}, .title = "row"};
+                });
+
+    auto const* const outerRow = cache.rowAt(0);
+    REQUIRE(innerRow != nullptr);
+    CHECK(outerRow == innerRow);
+
+    REQUIRE(cache.rowAt(1) != nullptr);
+    REQUIRE(cache.rowAt(2) != nullptr);
+    REQUIRE(cache.rowAt(0) != nullptr);
+
+    CHECK(cache.contains(0));
+    CHECK_FALSE(cache.contains(1));
+    CHECK(cache.contains(2));
+  }
+
+  TEST_CASE("IndexedTrackRowCache - a row stored by a reentrant load wins over an empty outer load")
+  {
+    auto cache = IndexedTrackRowCache{2};
+    std::size_t loadCount = 0;
+    rt::TrackRow const* innerRow = nullptr;
+    cache.reset(1,
+                [&](std::size_t const index) -> std::optional<rt::TrackRow>
+                {
+                  ++loadCount;
+
+                  if (loadCount > 1)
+                  {
+                    return rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)}, .title = "inner"};
+                  }
+
+                  innerRow = cache.rowAt(index);
+                  return std::nullopt;
+                });
+
+    auto const* const outerRow = cache.rowAt(0);
+    REQUIRE(innerRow != nullptr);
+    CHECK(outerRow == innerRow);
+    CHECK(cache.rowAt(0) == innerRow);
+    CHECK(loadCount == 2);
   }
 } // namespace ao::uimodel::test
