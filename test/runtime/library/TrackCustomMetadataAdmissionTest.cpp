@@ -63,7 +63,7 @@ namespace ao::rt::test
     auto const dictionarySize = storage.library().dictionary().size();
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     std::size_t publications = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publications](LibraryChangeSet const&) noexcept { ++publications; });
     auto reservedKeys = std::vector{std::string{kCreditsMetadataKey}};
 
@@ -72,7 +72,7 @@ namespace ao::rt::test
       reservedKeys.emplace_back(field.id);
     }
 
-    auto exercise = [&](auto apply)
+    auto const exercise = [&](auto apply)
     {
       for (auto const& key : reservedKeys)
       {
@@ -100,7 +100,7 @@ namespace ao::rt::test
         CHECK_FALSE(storage.library().dictionary().findId("Unseen tag"));
         CHECK(publications == 0);
         CHECK(targets.matches(fixture.library().authoringAvailability()));
-        auto snapshot = fixture.library().snapshot();
+        auto const snapshot = fixture.library().snapshot();
         CHECK(snapshot.revision() == revision);
         CHECK(snapshot.trackField(first, TrackField::Title) == TrackFieldRawValue{std::string{"Before"}});
         CHECK(snapshot.trackField(second, TrackField::Title) == TrackFieldRawValue{std::string{"Second"}});
@@ -163,7 +163,7 @@ namespace ao::rt::test
     auto const dictionarySize = storage.library().dictionary().size();
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     std::size_t publications = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publications](LibraryChangeSet const&) noexcept { ++publications; });
     auto const patch = MetadataPatch{
       .customUpdates = {
@@ -202,7 +202,7 @@ namespace ao::rt::test
     CHECK(storage.library().dictionary().size() == dictionarySize);
     CHECK(storage.library().dictionary().generation() == dictionaryGeneration);
     CHECK(publications == (preview ? 0U : 1U));
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     CHECK(snapshot.revision() == revision + (preview ? 0U : 1U));
     CHECK(snapshot.trackField(id, TrackField::Title) == TrackFieldRawValue{std::string{"Before"}});
     CHECK(snapshot.trackCredits(id) == std::optional{originalCredits});
@@ -272,7 +272,7 @@ namespace ao::rt::test
     auto target = library::test::makeTestMusicLibrary(targetTemp.path(), targetTemp.path());
     REQUIRE(LibraryYamlImporter{target}.importFromYamlOffline(yamlPath, ImportMode::Restore));
 
-    auto transaction = target.readTransaction();
+    auto const transaction = target.readTransaction();
     auto const reader = target.tracks().reader(transaction);
     auto restored = std::vector<std::map<std::string, std::string>>{};
     auto titles = std::vector<std::string>{};
@@ -308,7 +308,7 @@ namespace ao::rt::test
     REQUIRE(res);
     REQUIRE(res->changes.size() == 1);
     CHECK(res->changes.front().fields.size() == 6);
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     CHECK(snapshot.trackCustomMetadataValue(id, "musicians") == "Legacy word");
     CHECK(snapshot.trackCustomMetadataValue(id, "Credits") == "Capitalized");
     CHECK(snapshot.trackCustomMetadataValue(id, "credit") == "Query alias");

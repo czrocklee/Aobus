@@ -80,10 +80,10 @@ namespace ao::rt::test
     auto const first = libraryFixture.addTrack(library::test::makeTrackSpec("First", 2020));
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("Second", 2020));
     auto const third = libraryFixture.addTrack(library::test::makeTrackSpec("Third", 2020));
-    auto sourcePtr = makeMutableTrackSource({third, first});
-    auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
+    auto const sourcePtr = makeMutableTrackSource({third, first});
+    auto const projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -105,11 +105,11 @@ namespace ao::rt::test
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("Second", 2020));
     auto const third = libraryFixture.addTrack(library::test::makeTrackSpec("Third", 2020));
     auto const fourth = libraryFixture.addTrack(library::test::makeTrackSpec("Fourth", 2020));
-    auto sourcePtr = makeMutableTrackSource({third, first, fourth, second});
-    auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
+    auto const sourcePtr = makeMutableTrackSource({third, first, fourth, second});
+    auto const projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     CHECK(projectionTrackIds(projection) == std::vector{third, first, fourth, second});
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -149,7 +149,7 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const first = libraryFixture.addTrack(library::test::TrackSpec{.title = "First", .album = "Album"});
     auto const second = libraryFixture.addTrack(library::test::TrackSpec{.title = "Second", .album = "Album"});
-    auto sourcePtr = makeMutableTrackSource({second, first});
+    auto const sourcePtr = makeMutableTrackSource({second, first});
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     auto const initial = TrackPresentationSpec{
       .presetId = CustomPresetId{1},
@@ -207,7 +207,7 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto const id = libraryFixture.addTrack(library::test::TrackSpec{.title = "Track", .album = "Album"});
-    auto sourcePtr = makeMutableTrackSource({id});
+    auto const sourcePtr = makeMutableTrackSource({id});
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
     auto initial = albums;
@@ -250,11 +250,11 @@ namespace ao::rt::test
     auto const first = libraryFixture.addTrack(library::test::makeTrackSpec("First", 2020));
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("Second", 2020));
     auto sourcePtr = makeMutableTrackSource({first});
-    auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
+    auto const projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     bool insertedDuringReset = false;
 
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&](TrackListProjectionDeltaBatch const& batch) noexcept
       {
         batches.push_back(batch);
@@ -284,10 +284,10 @@ namespace ao::rt::test
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("Second", 2020));
     auto const third = libraryFixture.addTrack(library::test::makeTrackSpec("Third", 2020));
     auto const fourth = libraryFixture.addTrack(library::test::makeTrackSpec("Fourth", 2020));
-    auto sourcePtr = makeMutableTrackSource({first, second, third, fourth});
-    auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
+    auto const sourcePtr = makeMutableTrackSource({first, second, third, fourth});
+    auto const projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -316,14 +316,14 @@ namespace ao::rt::test
     auto const first = libraryFixture.addTrack(library::test::makeTrackSpec("A", 2020));
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("B", 2020));
     auto const third = libraryFixture.addTrack(library::test::makeTrackSpec("C", 2020));
-    auto sourcePtr = makeMutableTrackSource({third, first, second});
+    auto const sourcePtr = makeMutableTrackSource({third, first, second});
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     projection.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None,
       .sortBy = {TrackSortTerm{.field = TrackSortField::Title}},
     });
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -343,14 +343,14 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const first = libraryFixture.addTrack(library::test::makeTrackSpec("A", 2020));
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("C", 2020));
-    auto sourcePtr = makeMutableTrackSource({first, second});
+    auto const sourcePtr = makeMutableTrackSource({first, second});
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     projection.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None,
       .sortBy = {TrackSortTerm{.field = TrackSortField::Title}},
     });
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -376,9 +376,9 @@ namespace ao::rt::test
     auto const first = libraryFixture.addTrack(library::test::makeTrackSpec("A", 2020));
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("B", 2020));
     auto const third = libraryFixture.addTrack(library::test::makeTrackSpec("C", 2020));
-    auto sourcePtr = makeMutableTrackSource({third, first, second});
+    auto const sourcePtr = makeMutableTrackSource({third, first, second});
 
-    auto projection = TrackListProjection{
+    auto const projection = TrackListProjection{
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),

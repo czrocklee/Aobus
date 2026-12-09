@@ -38,17 +38,17 @@ namespace ao::audio::backend::test
     REQUIRE(status.descriptor.supportedProfiles.size() == 1U);
     CHECK(status.descriptor.supportedProfiles.front().id == kProfileShared);
 
-    auto deviceSub = provider.subscribeDevices([&](std::vector<Device> const&)
-                                               { deviceSnapshotCount.fetch_add(1, std::memory_order_relaxed); });
+    auto const deviceSub = provider.subscribeDevices([&](std::vector<Device> const&)
+                                                     { deviceSnapshotCount.fetch_add(1, std::memory_order_relaxed); });
 
     auto graph = flow::Graph{};
     std::size_t graphUpdateCount = 0;
-    auto graphSub = provider.subscribeGraph("synthetic-endpoint",
-                                            [&](flow::Graph const& nextGraph)
-                                            {
-                                              graph = nextGraph;
-                                              ++graphUpdateCount;
-                                            });
+    auto const graphSub = provider.subscribeGraph("synthetic-endpoint",
+                                                  [&](flow::Graph const& nextGraph)
+                                                  {
+                                                    graph = nextGraph;
+                                                    ++graphUpdateCount;
+                                                  });
     auto backendPtr =
       provider.createBackend(Device{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}, kProfileShared);
 
@@ -107,7 +107,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiProvider - nested provider callback may destroy the outer provider", "[concurrency]")
   {
-    auto makeHooks = []
+    auto const makeHooks = []
     {
       auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
       hooksPtr->enumerateDevices = []
@@ -116,7 +116,7 @@ namespace ao::audio::backend::test
     };
     auto outerMonitorExited = std::binary_semaphore{0};
     auto outerStateDestroyed = std::binary_semaphore{0};
-    auto outerHooksPtr = makeHooks();
+    auto const outerHooksPtr = makeHooks();
     outerHooksPtr->onMonitorExit = [&] { outerMonitorExited.release(); };
     outerHooksPtr->onMonitorStateDestroyed = [&] { outerStateDestroyed.release(); };
     auto outerProviderPtr = std::make_unique<WasapiProvider>(outerHooksPtr);
@@ -151,7 +151,7 @@ namespace ao::audio::backend::test
   {
     auto monitorExited = std::binary_semaphore{0};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
@@ -188,7 +188,7 @@ namespace ao::audio::backend::test
   TEST_CASE("WasapiProvider - initial callback destruction cannot deadlock a waiting monitor", "[concurrency]")
   {
     auto callbacksReadyPtr = std::make_shared<std::binary_semaphore>(0);
-    auto monitorExitedPtr = std::make_shared<std::binary_semaphore>(0);
+    auto const monitorExitedPtr = std::make_shared<std::binary_semaphore>(0);
     auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
@@ -225,7 +225,7 @@ namespace ao::audio::backend::test
   TEST_CASE("WasapiProvider - cancellation removes a device callback already copied by monitor", "[concurrency]")
   {
     auto refreshCompleted = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
     hooksPtr->onRefreshComplete = [&] { refreshCompleted.release(); };
@@ -272,7 +272,7 @@ namespace ao::audio::backend::test
     auto shutdownWait = std::binary_semaphore{0};
     auto firstReturned = std::binary_semaphore{0};
     auto secondReturned = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
     hooksPtr->onShutdownStarted = [&] { shutdownStarted.release(); };
@@ -337,7 +337,7 @@ namespace ao::audio::backend::test
     auto shutdownWait = std::binary_semaphore{0};
     auto externalReturned = std::binary_semaphore{0};
     auto monitorExited = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
     hooksPtr->onShutdownWait = [&] { shutdownWait.release(); };
@@ -393,7 +393,7 @@ namespace ao::audio::backend::test
   {
     auto monitorExited = std::binary_semaphore{0};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
@@ -435,8 +435,8 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiProvider - retiring a graph capture may reenter external shutdown")
   {
-    auto deadline = rt::test::ScopedTestDeadline{};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const deadline = rt::test::ScopedTestDeadline{};
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{}; };
     auto provider = WasapiProvider{hooksPtr};
     bool retired = false;
@@ -470,10 +470,10 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiProvider - self-reset graph capture may reenter another thread's shutdown", "[concurrency]")
   {
-    auto deadline = rt::test::ScopedTestDeadline{};
+    auto const deadline = rt::test::ScopedTestDeadline{};
     auto selfReset = std::binary_semaphore{0};
     auto shutdownStarted = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{}; };
     hooksPtr->onShutdownStarted = [&] { shutdownStarted.release(); };
     auto provider = WasapiProvider{hooksPtr};
@@ -519,7 +519,7 @@ namespace ao::audio::backend::test
     auto startSubscription = std::binary_semaphore{0};
     auto subscriptionAttempted = std::binary_semaphore{0};
     auto racedCalls = std::atomic<std::size_t>{0};
-    auto hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::WasapiProviderMonitorHooks>();
     hooksPtr->enumerateDevices = []
     { return std::vector<Device>{{.id = DeviceId{"synthetic-endpoint"}, .backendId = kBackendWasapi}}; };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
@@ -535,7 +535,7 @@ namespace ao::audio::backend::test
                    }};
     bool coordinateShutdown = false;
     bool shutdownCoordinated = false;
-    auto coordinatorSub = provider.subscribeDevices(
+    auto const coordinatorSub = provider.subscribeDevices(
       [&](std::vector<Device> const&)
       {
         if (!coordinateShutdown || shutdownCoordinated)

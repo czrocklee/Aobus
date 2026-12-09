@@ -248,7 +248,7 @@ namespace ao::uimodel::test
 
     SECTION("Metadata with empty artist shows Unknown Artist")
     {
-      auto desc = playbackRequest(TrackId{1}, "Instrumental");
+      auto const desc = playbackRequest(TrackId{1}, "Instrumental");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
       CHECK(log.last().title == "Instrumental");
       CHECK(log.last().artist == "Unknown Artist");
@@ -274,7 +274,7 @@ namespace ao::uimodel::test
 
     SECTION("title and artist use the current metadata")
     {
-      auto desc = playbackRequest(TrackId{1}, "Song", "Artist");
+      auto const desc = playbackRequest(TrackId{1}, "Song", "Artist");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
       CHECK(NowPlayingViewModel::fieldText(log.last(), rt::TrackField::Title) == "Song");
       CHECK(NowPlayingViewModel::fieldText(log.last(), rt::TrackField::Artist) == "Artist");
@@ -282,7 +282,7 @@ namespace ao::uimodel::test
 
     SECTION("fieldText returns empty for unrelated field")
     {
-      auto desc = playbackRequest(TrackId{1}, "Song");
+      auto const desc = playbackRequest(TrackId{1}, "Song");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
       CHECK(NowPlayingViewModel::fieldText(log.last(), rt::TrackField::Year).empty());
     }
@@ -313,7 +313,7 @@ namespace ao::uimodel::test
 
     SECTION("FilterByField with Title")
     {
-      auto desc = playbackRequest(TrackId{1}, "Song");
+      auto const desc = playbackRequest(TrackId{1}, "Song");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
 
       auto const cmd = viewModel.resolveAction(NowPlayingFieldAction::FilterByField, rt::TrackField::Title);
@@ -329,32 +329,32 @@ namespace ao::uimodel::test
 
     SECTION("FilterByField preserves titles containing both quote types")
     {
-      auto desc = playbackRequest(TrackId{1}, "A \"Song\" 'Name'");
+      auto const desc = playbackRequest(TrackId{1}, "A \"Song\" 'Name'");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
 
       auto const cmd = viewModel.resolveAction(NowPlayingFieldAction::FilterByField, rt::TrackField::Title);
       CHECK(cmd.type == NowPlayingActionCommand::Type::Navigate);
       CHECK(cmd.navigateQuery == R"($title = "A \"Song\" 'Name'")");
 
-      auto parsed = ao::test::requireValue(query::parse(cmd.navigateQuery));
+      auto const parsed = ao::test::requireValue(query::parse(cmd.navigateQuery));
       CHECK(query::serialize(parsed) == R"($title = "A \"Song\" 'Name'")");
     }
 
     SECTION("FilterByField treats artist metadata as one literal")
     {
-      auto desc = playbackRequest(TrackId{1}, "Song", R"(A "quoted" artist\with slash; B)");
+      auto const desc = playbackRequest(TrackId{1}, "Song", R"(A "quoted" artist\with slash; B)");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
 
       auto const cmd = viewModel.resolveAction(NowPlayingFieldAction::FilterByField, rt::TrackField::Artist);
       CHECK(cmd.type == NowPlayingActionCommand::Type::Navigate);
       CHECK(cmd.navigateQuery == R"($artist = "A \"quoted\" artist\\with slash; B")");
-      auto parsed = ao::test::requireValue(query::parse(cmd.navigateQuery));
+      auto const parsed = ao::test::requireValue(query::parse(cmd.navigateQuery));
       CHECK(query::serialize(parsed) == cmd.navigateQuery);
     }
 
     SECTION("FilterByField escapes a double-quote title")
     {
-      auto desc = playbackRequest(TrackId{1}, "A \"Song\"");
+      auto const desc = playbackRequest(TrackId{1}, "A \"Song\"");
       REQUIRE(playbackTransport.play(desc, ListId{1}));
 
       auto const cmd = viewModel.resolveAction(NowPlayingFieldAction::FilterByField, rt::TrackField::Title);

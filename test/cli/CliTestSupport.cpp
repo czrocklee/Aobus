@@ -143,7 +143,7 @@ namespace ao::cli::test
     auto argv = std::vector<std::string>{"aobus", "-C", root().string()};
     argv.reserve(argv.size() + args.size());
 
-    for (auto argument : args)
+    for (auto const argument : args)
     {
       argv.emplace_back(argument);
     }

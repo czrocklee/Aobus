@@ -42,7 +42,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto terminal = std::vector<bool>{};
-    auto sub = registry.subscribeWithDelivery(
+    auto const sub = registry.subscribeWithDelivery(
       "route-a", [&](flow::Graph const&, bool const isTerminal) { terminal.push_back(isTerminal); });
     registry.clear("route-a");
 
@@ -81,7 +81,7 @@ namespace ao::audio::backend::detail::test
     CHECK(ownerCount == 1);
     sub.reset();
     auto received = flow::Graph{};
-    auto lateSub = registry.subscribe("route-b", [&](flow::Graph const& graph) { received = graph; });
+    auto const lateSub = registry.subscribe("route-b", [&](flow::Graph const& graph) { received = graph; });
     CHECK(received == released);
   }
 
@@ -89,14 +89,14 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     auto const current = graphWithNode("prepared");
     auto pending = registry.preparePublish("route-a", current);
     REQUIRE(received.size() == 1U);
     CHECK(received[0] == flow::Graph{});
 
     auto late = std::vector<flow::Graph>{};
-    auto lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { late.push_back(graph); });
+    auto const lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { late.push_back(graph); });
     CHECK(late == std::vector<flow::Graph>{current});
     std::move(pending).deliver();
     CHECK((received == std::vector<flow::Graph>{{}, current}));
@@ -104,14 +104,14 @@ namespace ao::audio::backend::detail::test
 
     // Dropping a ticket cancels only its delivery, not its committed facts.
     auto droppedReceived = std::vector<flow::Graph>{};
-    auto droppedSub =
+    auto const droppedSub =
       registry.subscribe("route-b", [&](flow::Graph const& graph) { droppedReceived.push_back(graph); });
     {
       auto const dropped = registry.preparePublish("route-b", current);
     }
     CHECK(droppedReceived == std::vector<flow::Graph>{{}});
     auto stored = flow::Graph{};
-    auto storedSub = registry.subscribe("route-b", [&](flow::Graph const& graph) { stored = graph; });
+    auto const storedSub = registry.subscribe("route-b", [&](flow::Graph const& graph) { stored = graph; });
     CHECK(stored == current);
   }
 
@@ -119,13 +119,13 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     auto pending = registry.preparePublish("route-a", graphWithNode("retired"));
     registry.clear("route-a");
     std::move(pending).deliver();
     CHECK((received == std::vector<flow::Graph>{{}, {}}));
     auto stored = graphWithNode("sentinel");
-    auto lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { stored = graph; });
+    auto const lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { stored = graph; });
     CHECK(stored == flow::Graph{});
   }
 
@@ -133,7 +133,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     auto pending = registry.prepareClear("route-a");
     auto const current = graphWithNode("newer");
     registry.publish("route-a", current);
@@ -149,12 +149,12 @@ namespace ao::audio::backend::detail::test
     auto registry = BackendGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
     auto pending = BackendGraphRegistry::PendingDelivery{};
-    auto sub = registry.subscribe("route-a",
-                                  [&](flow::Graph const& graph)
-                                  {
-                                    received.push_back(graph);
-                                    std::move(pending).deliver();
-                                  });
+    auto const sub = registry.subscribe("route-a",
+                                        [&](flow::Graph const& graph)
+                                        {
+                                          received.push_back(graph);
+                                          std::move(pending).deliver();
+                                        });
     auto const current = graphWithNode("once");
     auto original = registry.preparePublish("route-a", current);
     pending = std::move(original);
@@ -186,8 +186,8 @@ namespace ao::audio::backend::detail::test
     auto registry = BackendGraphRegistry{};
     auto receivedA = std::vector<flow::Graph>{};
     auto receivedB = std::vector<flow::Graph>{};
-    auto subA = registry.subscribe("route-a", [&](flow::Graph const& graph) { receivedA.push_back(graph); });
-    auto subB = registry.subscribe("route-b", [&](flow::Graph const& graph) { receivedB.push_back(graph); });
+    auto const subA = registry.subscribe("route-a", [&](flow::Graph const& graph) { receivedA.push_back(graph); });
+    auto const subB = registry.subscribe("route-b", [&](flow::Graph const& graph) { receivedB.push_back(graph); });
     REQUIRE((receivedA == std::vector<flow::Graph>{{}}));
     REQUIRE((receivedB == std::vector<flow::Graph>{{}}));
 
@@ -204,7 +204,7 @@ namespace ao::audio::backend::detail::test
 
     // The dropped ticket's committed snapshot survives for late route-a observers.
     auto lateA = flow::Graph{};
-    auto lateSubA = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateA = graph; });
+    auto const lateSubA = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateA = graph; });
     CHECK(lateA == currentA);
 
     std::move(armed).deliver();
@@ -234,7 +234,7 @@ namespace ao::audio::backend::detail::test
       sub.reset();
       std::move(cancelled).deliver();
       CHECK(received == std::vector<flow::Graph>{{}});
-      auto liveSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+      auto const liveSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
       pending = registry.preparePublish("route-a", graphWithNode("retired"));
       registry.shutdown();
       CHECK((received == std::vector<flow::Graph>{{}, graphWithNode("cancelled"), {}}));
@@ -311,7 +311,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto firstSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const firstSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
 
     REQUIRE(received.size() == 1);
     CHECK(received.front().nodes.empty());
@@ -323,7 +323,7 @@ namespace ao::audio::backend::detail::test
     CHECK(received.back().nodes.front().id == "stream-a");
 
     auto lateGraph = flow::Graph{};
-    auto lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateGraph = graph; });
+    auto const lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateGraph = graph; });
     REQUIRE(lateGraph.nodes.size() == 1);
     CHECK(lateGraph.nodes.front().id == "stream-a");
   }
@@ -332,14 +332,14 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto received = flow::Graph{};
-    auto firstSub =
+    auto const firstSub =
       registry.subscribe("route-a", [&](flow::Graph const& graph) { received = graph; }, graphWithNode("fallback"));
 
     REQUIRE(received.nodes.size() == 1U);
     CHECK(received.nodes.front().id == "fallback");
 
     registry.publish("route-a", graphWithNode("published"));
-    auto lateSub =
+    auto const lateSub =
       registry.subscribe("route-a", [&](flow::Graph const& graph) { received = graph; }, graphWithNode("ignored"));
 
     REQUIRE(received.nodes.size() == 1U);
@@ -350,7 +350,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     auto const current = graphWithNode("current");
 
     registry.publish("route-a", current);
@@ -358,7 +358,7 @@ namespace ao::audio::backend::detail::test
 
     CHECK((received == std::vector<flow::Graph>{{}, current}));
     auto lateGraphs = std::vector<flow::Graph>{};
-    auto lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateGraphs.push_back(graph); });
+    auto const lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateGraphs.push_back(graph); });
     CHECK(lateGraphs == std::vector<flow::Graph>{current});
 
     registry.publish("route-b", current);
@@ -418,39 +418,40 @@ namespace ao::audio::backend::detail::test
     std::size_t maxDepth = 0U;
     bool returnedFromSubscribe = false;
     bool initialAfterSubscribe = false;
-    auto outerSub = registry.subscribe("outer",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         if (graph.nodes.empty())
-                                         {
-                                           return;
-                                         }
+    auto const outerSub = registry.subscribe("outer",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               if (graph.nodes.empty())
+                                               {
+                                                 return;
+                                               }
 
-                                         ++depth;
-                                         innerSub = registry.subscribe("inner",
-                                                                       [&](flow::Graph const& innerGraph)
-                                                                       {
-                                                                         ++depth;
-                                                                         maxDepth = std::max(maxDepth, depth);
-                                                                         initialAfterSubscribe = returnedFromSubscribe;
-                                                                         innerGraphs.push_back(innerGraph);
+                                               ++depth;
+                                               innerSub = registry.subscribe("inner",
+                                                                             [&](flow::Graph const& innerGraph)
+                                                                             {
+                                                                               ++depth;
+                                                                               maxDepth = std::max(maxDepth, depth);
+                                                                               initialAfterSubscribe =
+                                                                                 returnedFromSubscribe;
+                                                                               innerGraphs.push_back(innerGraph);
 
-                                                                         if (depth < 8U)
-                                                                         {
-                                                                           registry.publish("inner", current);
-                                                                         }
+                                                                               if (depth < 8U)
+                                                                               {
+                                                                                 registry.publish("inner", current);
+                                                                               }
 
-                                                                         --depth;
-                                                                       });
-                                         returnedFromSubscribe = true;
+                                                                               --depth;
+                                                                             });
+                                               returnedFromSubscribe = true;
 
-                                         if (cancelInitial)
-                                         {
-                                           innerSub.reset();
-                                         }
+                                               if (cancelInitial)
+                                               {
+                                                 innerSub.reset();
+                                               }
 
-                                         --depth;
-                                       });
+                                               --depth;
+                                             });
 
     registry.publish("outer", graphWithNode("trigger"));
 
@@ -477,22 +478,23 @@ namespace ao::audio::backend::detail::test
     auto const current = graphWithNode("current");
     std::size_t depth = 0U;
     std::size_t maxDepth = 0U;
-    auto firstSub = registry.subscribe("route-a",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         ++depth;
-                                         maxDepth = std::max(maxDepth, depth);
-                                         firstGraphs.push_back(graph);
+    auto const firstSub = registry.subscribe("route-a",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               ++depth;
+                                               maxDepth = std::max(maxDepth, depth);
+                                               firstGraphs.push_back(graph);
 
-                                         if (graph == obsolete)
-                                         {
-                                           registry.publish("route-a", graphWithNode("intermediate"));
-                                           registry.publish("route-a", current);
-                                         }
+                                               if (graph == obsolete)
+                                               {
+                                                 registry.publish("route-a", graphWithNode("intermediate"));
+                                                 registry.publish("route-a", current);
+                                               }
 
-                                         --depth;
-                                       });
-    auto secondSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { secondGraphs.push_back(graph); });
+                                               --depth;
+                                             });
+    auto const secondSub =
+      registry.subscribe("route-a", [&](flow::Graph const& graph) { secondGraphs.push_back(graph); });
 
     registry.publish("route-a", obsolete);
 
@@ -525,7 +527,7 @@ namespace ao::audio::backend::detail::test
     CHECK_FALSE(sub);
     CHECK((received == std::vector<flow::Graph>{{}, obsolete}));
     auto lateGraph = flow::Graph{};
-    auto lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateGraph = graph; });
+    auto const lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { lateGraph = graph; });
     CHECK(lateGraph == graphWithNode("current"));
   }
 
@@ -537,16 +539,16 @@ namespace ao::audio::backend::detail::test
     std::int32_t firstCalls = 0;
     std::int32_t secondCalls = 0;
     auto secondSub = utility::ScopedRegistration{};
-    auto firstSub = registry.subscribe("route-a",
-                                       [&](flow::Graph const&)
-                                       {
-                                         ++firstCalls;
+    auto const firstSub = registry.subscribe("route-a",
+                                             [&](flow::Graph const&)
+                                             {
+                                               ++firstCalls;
 
-                                         if (cancelSecond)
-                                         {
-                                           secondSub.reset();
-                                         }
-                                       });
+                                               if (cancelSecond)
+                                               {
+                                                 secondSub.reset();
+                                               }
+                                             });
     secondSub = registry.subscribe("route-a", [&](flow::Graph const&) { ++secondCalls; });
     cancelSecond = true;
 
@@ -561,8 +563,8 @@ namespace ao::audio::backend::detail::test
     auto registry = BackendGraphRegistry{};
     auto routeAGraph = flow::Graph{};
     std::int32_t routeBCalls = 0;
-    auto routeASub = registry.subscribe("route-a", [&](flow::Graph const& graph) { routeAGraph = graph; });
-    auto routeBSub = registry.subscribe("route-b", [&](flow::Graph const&) { ++routeBCalls; });
+    auto const routeASub = registry.subscribe("route-a", [&](flow::Graph const& graph) { routeAGraph = graph; });
+    auto const routeBSub = registry.subscribe("route-b", [&](flow::Graph const&) { ++routeBCalls; });
     registry.publish("route-a", graphWithNode("stream-a"));
     registry.publish("route-b", graphWithNode("stream-b"));
 
@@ -579,20 +581,20 @@ namespace ao::audio::backend::detail::test
     auto secondSubscriberGraphs = std::vector<flow::Graph>{};
     std::size_t depth = 0U;
     std::size_t maxDepth = 0U;
-    auto firstSub = registry.subscribe("route-a",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         ++depth;
-                                         maxDepth = std::max(maxDepth, depth);
+    auto const firstSub = registry.subscribe("route-a",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               ++depth;
+                                               maxDepth = std::max(maxDepth, depth);
 
-                                         if (!graph.nodes.empty())
-                                         {
-                                           registry.clear("route-a");
-                                         }
+                                               if (!graph.nodes.empty())
+                                               {
+                                                 registry.clear("route-a");
+                                               }
 
-                                         --depth;
-                                       });
-    auto secondSub =
+                                               --depth;
+                                             });
+    auto const secondSub =
       registry.subscribe("route-a", [&](flow::Graph const& graph) { secondSubscriberGraphs.push_back(graph); });
 
     registry.publish("route-a", graphWithNode("obsolete"));
@@ -616,32 +618,32 @@ namespace ao::audio::backend::detail::test
     auto firstGraphs = std::vector<flow::Graph>{};
     auto secondGraphs = std::vector<flow::Graph>{};
     auto latestCallbackThreads = std::vector<std::thread::id>{};
-    auto firstSub = registry.subscribe("route-a",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         firstGraphs.push_back(graph);
+    auto const firstSub = registry.subscribe("route-a",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               firstGraphs.push_back(graph);
 
-                                         if (graph == obsolete)
-                                         {
-                                           callbackEntered.release();
-                                           releaseCallback.acquire();
-                                         }
+                                               if (graph == obsolete)
+                                               {
+                                                 callbackEntered.release();
+                                                 releaseCallback.acquire();
+                                               }
 
-                                         if (graph == latest)
-                                         {
-                                           latestCallbackThreads.push_back(std::this_thread::get_id());
-                                         }
-                                       });
-    auto secondSub = registry.subscribe("route-a",
-                                        [&](flow::Graph const& graph)
-                                        {
-                                          secondGraphs.push_back(graph);
+                                               if (graph == latest)
+                                               {
+                                                 latestCallbackThreads.push_back(std::this_thread::get_id());
+                                               }
+                                             });
+    auto const secondSub = registry.subscribe("route-a",
+                                              [&](flow::Graph const& graph)
+                                              {
+                                                secondGraphs.push_back(graph);
 
-                                          if (graph == latest)
-                                          {
-                                            latestCallbackThreads.push_back(std::this_thread::get_id());
-                                          }
-                                        });
+                                                if (graph == latest)
+                                                {
+                                                  latestCallbackThreads.push_back(std::this_thread::get_id());
+                                                }
+                                              });
     auto obsoletePublisher = std::jthread{[&] { registry.publish("route-a", obsolete); }};
     auto const entered = callbackEntered.try_acquire_for(kWaitTimeout);
     auto start = std::barrier{3};
@@ -691,7 +693,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = BackendGraphRegistry{};
     auto graphs = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { graphs.push_back(graph); });
+    auto const sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { graphs.push_back(graph); });
     auto ticket = registry.preparePublish("route-a", graphWithNode("committed"));
     auto stop = std::stop_source{};
     stop.request_stop();
@@ -701,23 +703,23 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("BackendGraphRegistry - stopping a waiting delivery leaves its committed graph intact", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
-    auto dispatcherPtr = std::make_shared<BackendObserverDispatcher>();
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
+    auto const dispatcherPtr = std::make_shared<BackendObserverDispatcher>();
     auto registry = BackendGraphRegistry{dispatcherPtr};
     auto const current = graphWithNode("committed");
     auto graphs = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { graphs.push_back(graph); });
+    auto const sub = registry.subscribe("route-a", [&](flow::Graph const& graph) { graphs.push_back(graph); });
     auto callbackEntered = std::latch{1};
     auto releaseCallback = std::latch{1};
-    auto blockSub = registry.subscribe("route-b",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         if (!graph.nodes.empty())
-                                         {
-                                           callbackEntered.count_down();
-                                           releaseCallback.wait();
-                                         }
-                                       });
+    auto const blockSub = registry.subscribe("route-b",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               if (!graph.nodes.empty())
+                                               {
+                                                 callbackEntered.count_down();
+                                                 releaseCallback.wait();
+                                               }
+                                             });
     auto publisher = std::jthread{[&] { registry.publish("route-b", graphWithNode("busy")); }};
     callbackEntered.wait();
     auto probeArmed = std::latch{1};
@@ -739,28 +741,28 @@ namespace ao::audio::backend::detail::test
     CHECK(stoppedWhileBusy);
     CHECK(graphs == std::vector<flow::Graph>{{}});
     auto latest = flow::Graph{};
-    auto lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == current);
   }
 
   TEST_CASE("BackendGraphRegistry - external reset cancels a pending terminal callback during another's delivery",
             "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto registry = BackendGraphRegistry{};
     auto entered = std::latch{1};
     auto cancelled = std::binary_semaphore{0};
     bool cancelledDuringFinal = false;
-    auto first = registry.subscribeWithDelivery("route-a",
-                                                [&](flow::Graph const&, bool const isTerminal)
-                                                {
-                                                  if (isTerminal)
-                                                  {
-                                                    entered.count_down();
-                                                    cancelledDuringFinal =
-                                                      cancelled.try_acquire_for(std::chrono::seconds{5});
-                                                  }
-                                                });
+    auto const first = registry.subscribeWithDelivery("route-a",
+                                                      [&](flow::Graph const&, bool const isTerminal)
+                                                      {
+                                                        if (isTerminal)
+                                                        {
+                                                          entered.count_down();
+                                                          cancelledDuringFinal =
+                                                            cancelled.try_acquire_for(std::chrono::seconds{5});
+                                                        }
+                                                      });
     auto secondCalls = std::vector<bool>{};
     auto second = registry.subscribeWithDelivery(
       "route-a", [&](flow::Graph const&, bool const isTerminal) { secondCalls.push_back(isTerminal); });
@@ -783,23 +785,23 @@ namespace ao::audio::backend::detail::test
     auto nonEmptyCalls = std::atomic<std::int32_t>{0};
     auto emptyCalls = std::atomic<std::int32_t>{0};
     auto blockPublication = std::atomic_bool{false};
-    auto sub = registry.subscribe("route-a",
-                                  [&](flow::Graph const& graph)
-                                  {
-                                    if (graph.nodes.empty())
-                                    {
-                                      ++emptyCalls;
-                                      return;
-                                    }
+    auto const sub = registry.subscribe("route-a",
+                                        [&](flow::Graph const& graph)
+                                        {
+                                          if (graph.nodes.empty())
+                                          {
+                                            ++emptyCalls;
+                                            return;
+                                          }
 
-                                    ++nonEmptyCalls;
+                                          ++nonEmptyCalls;
 
-                                    if (blockPublication.load())
-                                    {
-                                      callbackEntered.release();
-                                      releaseCallback.acquire();
-                                    }
-                                  });
+                                          if (blockPublication.load())
+                                          {
+                                            callbackEntered.release();
+                                            releaseCallback.acquire();
+                                          }
+                                        });
     blockPublication = true;
     auto publisher = std::jthread{[&] { registry.publish("route-a", graphWithNode("stream-a")); }};
     callbackEntered.acquire();
@@ -833,21 +835,21 @@ namespace ao::audio::backend::detail::test
     bool shutdownReturned = false;
     bool callbackAfterShutdown = false;
     std::size_t callsAtShutdownReturn = 0U;
-    auto sub = registry.subscribe("route-a",
-                                  [&](flow::Graph const& graph)
-                                  {
-                                    callbackAfterShutdown = callbackAfterShutdown || shutdownReturned;
-                                    received.push_back(graph);
+    auto const sub = registry.subscribe("route-a",
+                                        [&](flow::Graph const& graph)
+                                        {
+                                          callbackAfterShutdown = callbackAfterShutdown || shutdownReturned;
+                                          received.push_back(graph);
 
-                                    if (!graph.nodes.empty() && graph.nodes.front().id == "current")
-                                    {
-                                      registry.publish("route-a", graphWithNode("pending"));
-                                      cancelledSub.reset();
-                                      registry.shutdown();
-                                      callsAtShutdownReturn = received.size();
-                                      shutdownReturned = true;
-                                    }
-                                  });
+                                          if (!graph.nodes.empty() && graph.nodes.front().id == "current")
+                                          {
+                                            registry.publish("route-a", graphWithNode("pending"));
+                                            cancelledSub.reset();
+                                            registry.shutdown();
+                                            callsAtShutdownReturn = received.size();
+                                            shutdownReturned = true;
+                                          }
+                                        });
     cancelledSub = registry.subscribe("route-a", [&](flow::Graph const& graph) { cancelledGraphs.push_back(graph); });
     auto const current = graphWithNode("current");
 
@@ -880,28 +882,28 @@ namespace ao::audio::backend::detail::test
 
     auto registry = BackendGraphRegistry{};
     auto events = std::vector<std::string>{};
-    auto first = registry.subscribeWithDelivery("route-a",
-                                                [&](flow::Graph const&, bool const isTerminal)
-                                                {
-                                                  if (isTerminal)
-                                                  {
-                                                    events.emplace_back("first");
+    auto const first = registry.subscribeWithDelivery("route-a",
+                                                      [&](flow::Graph const&, bool const isTerminal)
+                                                      {
+                                                        if (isTerminal)
+                                                        {
+                                                          events.emplace_back("first");
 
-                                                    if (events.size() == 1U)
-                                                    {
-                                                      registry.shutdown(deliverRemaining);
-                                                      events.emplace_back("nested shutdown returned");
-                                                    }
-                                                  }
-                                                });
-    auto second = registry.subscribeWithDelivery("route-b",
-                                                 [&](flow::Graph const&, bool const isTerminal)
-                                                 {
-                                                   if (isTerminal)
-                                                   {
-                                                     events.emplace_back("second");
-                                                   }
-                                                 });
+                                                          if (events.size() == 1U)
+                                                          {
+                                                            registry.shutdown(deliverRemaining);
+                                                            events.emplace_back("nested shutdown returned");
+                                                          }
+                                                        }
+                                                      });
+    auto const second = registry.subscribeWithDelivery("route-b",
+                                                       [&](flow::Graph const&, bool const isTerminal)
+                                                       {
+                                                         if (isTerminal)
+                                                         {
+                                                           events.emplace_back("second");
+                                                         }
+                                                       });
     registry.shutdown();
 
     if (deliverRemaining)

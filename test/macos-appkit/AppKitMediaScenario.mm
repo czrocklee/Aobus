@@ -151,7 +151,7 @@ namespace ao::appkit::test
     void requireNativeCommandAvailability(MediaPlayerAdapter const& media)
     {
       auto* const center = MPRemoteCommandCenter.sharedCommandCenter;
-      auto requireCommand = [&](MPRemoteCommand* nativeCommand, MediaRemoteCommand command)
+      auto const requireCommand = [&](MPRemoteCommand* nativeCommand, MediaRemoteCommand command)
       {
         AO_INVARIANT((nativeCommand.enabled != NO) == media.isCommandAvailable(command),
                      "Native command availability must follow its identity, not registration order");
@@ -248,7 +248,7 @@ namespace ao::appkit::test
       AO_INVARIANT(playback.snapshot().transport.nowPlaying.trackId == kInvalidTrackId,
                    "Primary Play must not start an unselected row");
 
-      auto& media = session.mediaPlayer();
+      auto const& media = session.mediaPlayer();
       requireNoPlayTarget(media);
       auto* const observer =
         [[AobusMediaPublicationObserver alloc] initWithCenter:MPNowPlayingInfoCenter.defaultCenter];
@@ -308,7 +308,7 @@ namespace ao::appkit::test
           // would supersede it, even if the runtime rejects an attempted start of the hidden row.
           auto const startRes = playback.commands().startFromView(viewId, stagedId);
           AO_INVARIANT(startRes, "The control start must be admitted before the remote command");
-          auto& media = session.mediaPlayer();
+          auto const& media = session.mediaPlayer();
           auto const before = media.diagnostics();
           requireStatus(
             media.remoteCommandHandler(), {.command = MediaRemoteCommand::Play}, MediaRemoteCommandStatus::Success);
@@ -329,7 +329,7 @@ namespace ao::appkit::test
       executeRemote(session, {.command = MediaRemoteCommand::Stop});
       waitForTransport(session, audio::Transport::Idle);
 
-      auto& media = session.mediaPlayer();
+      auto const& media = session.mediaPlayer();
       AO_INVARIANT(session.selection() == std::vector{hiddenId}, "Filtering must preserve the remembered selection");
       requireNoPlayTarget(media);
 
@@ -384,7 +384,7 @@ namespace ao::appkit::test
     void exerciseForeignPause(LibrarySession& session)
     {
       bool closeGuardObserved = false;
-      auto sub = session.runtime().playback().events().onSnapshot(
+      auto const sub = session.runtime().playback().events().onSnapshot(
         [&](rt::PlaybackSnapshot const& snapshot)
         {
           if (snapshot.transport.transport == audio::Transport::Paused)
@@ -455,7 +455,7 @@ namespace ao::appkit::test
 
     void exerciseConsecutiveNext(LibrarySession& session)
     {
-      auto& media = session.mediaPlayer();
+      auto const& media = session.mediaPlayer();
       auto const handler = media.remoteCommandHandler();
       auto const before = media.diagnostics();
       auto const optIndex =
@@ -662,8 +662,8 @@ namespace ao::appkit::test
                                  endSeconds - kHalfMillisecondSeconds,
                                  paused.duration - std::chrono::milliseconds{1});
 
-      auto& playback = session.runtime().playback();
-      auto& media = session.mediaPlayer();
+      auto const& playback = session.runtime().playback();
+      auto const& media = session.mediaPlayer();
       auto const handler = media.remoteCommandHandler();
       // Even the first representable value beyond the published end must be rejected.
       for (auto const positionSeconds :
@@ -713,7 +713,7 @@ namespace ao::appkit::test
 
     void exerciseSeek(LibrarySession& session)
     {
-      auto& media = session.mediaPlayer();
+      auto const& media = session.mediaPlayer();
       auto const handler = media.remoteCommandHandler();
       auto const duration = std::chrono::duration<double>{session.state().position.duration}.count();
       requireStatus(handler,
@@ -788,7 +788,7 @@ namespace ao::appkit::test
       AO_INVARIANT(lastRow != nullptr, "The last display row must identify the sequence's final track");
       session.play(lastRow->id);
       waitForTransport(session, audio::Transport::Playing);
-      auto& media = session.mediaPlayer();
+      auto const& media = session.mediaPlayer();
       AO_INVARIANT(
         !media.isCommandAvailable(MediaRemoteCommand::Next) && media.isCommandAvailable(MediaRemoteCommand::Stop),
         "The final-track fixture must distinguish navigation from transport availability");
@@ -803,7 +803,7 @@ namespace ao::appkit::test
 
     MediaRemoteCommandHandler exerciseRetirement(LibrarySession& session)
     {
-      auto& media = session.mediaPlayer();
+      auto const& media = session.mediaPlayer();
       auto const trackId = session.rowAt(0)->id;
       session.select({trackId});
       auto const handler = media.remoteCommandHandler();
@@ -897,13 +897,13 @@ namespace ao::appkit::test
       waitForTransport(session, audio::Transport::Playing);
       auto const started = playback.snapshot().transport;
       auto* const center = MPNowPlayingInfoCenter.defaultCenter;
-      auto requireElapsed = [&](std::chrono::milliseconds expectedElapsed)
+      auto const requireElapsed = [&](std::chrono::milliseconds expectedElapsed)
       {
         AO_INVARIANT(std::abs([center.nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] doubleValue] -
                               std::chrono::duration<double>{expectedElapsed}.count()) < 0.001,
                      "Now Playing must retain the playback clock across metadata-only publications");
       };
-      auto rename = [&](std::string const& title)
+      auto const rename = [&](std::string const& title)
       {
         auto& editor = session.editor();
         auto const beginRes = editor.beginProperties(std::array{trackId});
@@ -957,7 +957,7 @@ namespace ao::appkit::test
       waitForTransport(session, audio::Transport::Paused);
       auto const paused = playback.snapshot().transport;
       auto const readyPtr = std::make_shared<bool>(false);
-      auto cachedRequest = session.runtime().resourceBytes().request(
+      auto const cachedRequest = session.runtime().resourceBytes().request(
         paused.nowPlaying.coverArtId, [readyPtr](rt::ResourceBytes bytes) { *readyPtr = !bytes.empty(); });
       AO_INVARIANT(*readyPtr && !cachedRequest, "The artwork publication regression must start with cached bytes");
       media.retire();

@@ -113,7 +113,7 @@ namespace ao::tui::bench
       auto presentationCatalog =
         uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
       auto listPresentations = uimodel::ListPresentations{presentationCatalog, runtime.library().changes()};
-      auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+      auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
       auto controller = LibraryController{runtime.library(),
                                           runtime.views(),
                                           runtime.workspace(),
@@ -228,7 +228,7 @@ namespace ao::tui::bench
     auto presentationCatalog =
       uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
     auto listPresentations = uimodel::ListPresentations{presentationCatalog, runtime.library().changes()};
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto controller = LibraryController{runtime.library(),
                                         runtime.views(),
                                         runtime.workspace(),

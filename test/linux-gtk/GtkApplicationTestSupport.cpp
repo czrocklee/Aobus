@@ -30,7 +30,7 @@ namespace ao::gtk::test
 
   Glib::RefPtr<Gtk::Application> ensureGtkApplication()
   {
-    if (auto gioAppPtr = Gio::Application::get_default(); gioAppPtr)
+    if (auto const gioAppPtr = Gio::Application::get_default(); gioAppPtr)
     {
       if (auto gtkAppPtr = std::dynamic_pointer_cast<Gtk::Application>(gioAppPtr); gtkAppPtr)
       {
@@ -55,7 +55,7 @@ namespace ao::gtk::test
 
   void drainGtkEvents()
   {
-    auto contextPtr = Glib::MainContext::get_default();
+    auto const contextPtr = Glib::MainContext::get_default();
 
     while (contextPtr->pending())
     {
@@ -66,7 +66,7 @@ namespace ao::gtk::test
   void drainGtkEventsFor(std::chrono::milliseconds const duration)
   {
     auto const deadline = std::chrono::steady_clock::now() + duration;
-    auto contextPtr = Glib::MainContext::get_default();
+    auto const contextPtr = Glib::MainContext::get_default();
 
     while (std::chrono::steady_clock::now() < deadline)
     {
@@ -84,7 +84,7 @@ namespace ao::gtk::test
   bool tryPumpGtkEventsUntil(std::function<bool()> const& predicate, std::chrono::milliseconds const timeout)
   {
     auto const deadline = std::chrono::steady_clock::now() + timeout;
-    auto contextPtr = Glib::MainContext::get_default();
+    auto const contextPtr = Glib::MainContext::get_default();
 
     while (std::chrono::steady_clock::now() < deadline)
     {

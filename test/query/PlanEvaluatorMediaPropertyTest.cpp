@@ -14,61 +14,61 @@ namespace ao::query::test
 {
   TEST_CASE("PlanEvaluator - matches bitrate comparisons")
   {
-    auto expr = parseOk("@bitrate >= 320000");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("@bitrate >= 320000");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 256000};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 256000};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 384000};
+    auto const track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 384000};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == true);
   }
 
   TEST_CASE("PlanEvaluator - matches sample-rate comparisons")
   {
-    auto expr = parseOk("@sampleRate >= 48000");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("@sampleRate >= 48000");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 48000};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 48000};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 44100};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 44100};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 96000};
+    auto const track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 96000};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == true);
   }
 
   TEST_CASE("PlanEvaluator - evaluates duration bitrate and sample-rate unit constants")
   {
-    auto expr = parseOk("@duration >= 3m && @bitrate >= 256k && @sampleRate >= 44.1k");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("@duration >= 3m && @bitrate >= 256k && @sampleRate >= 44.1k");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 44100};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 44100};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 192000, 44100};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 192000, 44100};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 32000};
+    auto const track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000, 320000, 32000};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
 
-    auto track4 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 179999, 320000, 44100};
+    auto const track4 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 179999, 320000, 44100};
     result = evaluator.matchesFullPlan(plan, track4.view());
     CHECK(result == false);
   }
@@ -77,19 +77,19 @@ namespace ao::query::test
   {
     auto const spec = TrackSpec{.duration = std::chrono::minutes{3} + std::chrono::seconds{5}, .bitrate = 320000};
 
-    auto track = TrackFixture{spec};
-    auto evaluator = PlanEvaluator{};
+    auto const track = TrackFixture{spec};
+    auto const evaluator = PlanEvaluator{};
 
     CHECK(evaluator.matchesFullPlan(compileOk(parseOk("@duration > 3m")), track.view()) == true);
     CHECK(evaluator.matchesFullPlan(compileOk(parseOk("@duration > 4m")), track.view()) == false);
     CHECK(evaluator.matchesFullPlan(compileOk(parseOk("@duration > 3m5s")), track.view()) == false);
 
-    auto bitratePlan = compileOk(parseOk("@bitrate = 320k"));
+    auto const bitratePlan = compileOk(parseOk("@bitrate = 320k"));
     CHECK(evaluator.matchesFullPlan(bitratePlan, track.view()) == true);
 
     auto mismatchingBitrateSpec = spec;
     mismatchingBitrateSpec.bitrate = 256000;
-    auto mismatchingBitrateTrack = TrackFixture{mismatchingBitrateSpec};
+    auto const mismatchingBitrateTrack = TrackFixture{mismatchingBitrateSpec};
     CHECK(evaluator.matchesFullPlan(bitratePlan, mismatchingBitrateTrack.view()) == false);
   }
 
@@ -97,16 +97,16 @@ namespace ao::query::test
   {
     auto spec = TrackSpec{};
     spec.codec = AudioCodec::Aac;
-    auto track = TestTrack{spec};
+    auto const track = TestTrack{spec};
 
-    auto evaluator = PlanEvaluator{};
-    auto plan = compileOk(parseOk("@codec = AAC"));
+    auto const evaluator = PlanEvaluator{};
+    auto const plan = compileOk(parseOk("@codec = AAC"));
 
     CHECK(evaluator.matchesFullPlan(plan, track.view()) == true);
 
     auto nonAacSpec = TrackSpec{};
     nonAacSpec.codec = AudioCodec::Flac;
-    auto nonAacTrack = TestTrack{nonAacSpec};
+    auto const nonAacTrack = TestTrack{nonAacSpec};
     CHECK(evaluator.matchesFullPlan(plan, nonAacTrack.view()) == false);
   }
 } // namespace ao::query::test

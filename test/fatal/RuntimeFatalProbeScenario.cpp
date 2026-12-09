@@ -381,7 +381,7 @@ namespace ao::rt::test
     async::Task<void> cancelAfterReleaseAsync(std::shared_ptr<BlockingTaskState> statePtr,
                                               std::stop_token const stopToken)
     {
-      auto stopCallback = std::stop_callback{stopToken, [statePtr] { statePtr->release(); }};
+      auto const stopCallback = std::stop_callback{stopToken, [statePtr] { statePtr->release(); }};
       statePtr->markStartedAndWait();
       async::throwIfStopRequested(stopToken);
       co_return;
@@ -471,7 +471,7 @@ namespace ao::rt::test
       auto track = library::TrackBuilder::makeEmpty();
       track.property().uri("probe.flac");
       track.coverArt().add(PictureType::FrontCover, *resourceIdRes);
-      auto createRes =
+      auto const createRes =
         transaction.apply([&track](library::LibraryWrite& write)
                           { return write.tracks().create(track, library::FileManifestBuilder::makeEmpty()); });
 
@@ -524,8 +524,8 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto sourcePtr = makeMutableTrackSource({*trackRes});
-      auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, *libraryRes};
+      auto const sourcePtr = makeMutableTrackSource({*trackRes});
+      auto const projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, *libraryRes};
       // The update is valid against the old one-row view but cannot explain the
       // now-empty source. A consumer must not silently replace it with a reset.
       sourcePtr->replaceWithBatch(
@@ -570,12 +570,12 @@ namespace ao::rt::test
       auto rejectingExecutor = RejectingDispatchExecutor{"probe publication admission rejection"};
       auto& executor = phase == PublicationFailurePhase::Admission ? static_cast<async::Executor&>(rejectingExecutor)
                                                                    : static_cast<async::Executor&>(callbackExecutor);
-      auto transaction = musicLibrary.readTransaction();
+      auto const transaction = musicLibrary.readTransaction();
       auto changes =
         LibraryChanges{executor, musicLibrary.libraryRevision(transaction), utility::pathToUtf8(databasePath)};
       auto asyncRuntime = async::Runtime{executor, 1};
-      auto writeLane = LibraryWriteLane{asyncRuntime.callbackExecutor(), std::move(*writableRes), changes};
-      auto replicaBinding =
+      auto const writeLane = LibraryWriteLane{asyncRuntime.callbackExecutor(), std::move(*writableRes), changes};
+      auto const replicaBinding =
         LibraryChangesAccess::bindReplica(changes,
                                           "ProbeReplica",
                                           [phase](LibraryChangeSet const&)
@@ -585,7 +585,7 @@ namespace ao::rt::test
                                               throw std::runtime_error{"probe publication replica exception"};
                                             }
                                           });
-      auto observerSubscription = changes.onChanged(
+      auto const observerSubscription = changes.onChanged(
         [phase](LibraryChangeSet const&)
         {
           if (phase == PublicationFailurePhase::Observer)
@@ -593,7 +593,7 @@ namespace ao::rt::test
             throw std::runtime_error{"probe publication observer exception"};
           }
         });
-      auto availabilitySubscription = writeLane.onAvailabilityChanged(
+      auto const availabilitySubscription = writeLane.onAvailabilityChanged(
         [phase](LibraryAuthoringAvailability const&)
         {
           if (phase == PublicationFailurePhase::Completion)
@@ -631,9 +631,9 @@ namespace ao::rt::test
       auto executor = ImmediateProbeExecutor{};
       auto outerChangesPtr = std::make_unique<LibraryChanges>(executor, 0, "outer-library");
       auto innerChanges = LibraryChanges{executor, 0, "inner-library"};
-      auto innerBinding = LibraryChangesAccess::bindReplica(
+      auto const innerBinding = LibraryChangesAccess::bindReplica(
         innerChanges, "InnerReplica", [&outerChangesPtr](LibraryChangeSet const&) { outerChangesPtr.reset(); });
-      auto outerBinding = LibraryChangesAccess::bindReplica(
+      auto const outerBinding = LibraryChangesAccess::bindReplica(
         *outerChangesPtr,
         "OuterReplica",
         [&innerChanges](LibraryChangeSet const&)
@@ -669,10 +669,10 @@ namespace ao::rt::test
       }
 
       auto executor = ImmediateProbeExecutor{};
-      auto transaction = libraryRes->readTransaction();
+      auto const transaction = libraryRes->readTransaction();
       auto changes = LibraryChanges{executor, libraryRes->libraryRevision(transaction), "mutation-execute-probe"};
       auto asyncRuntime = async::Runtime{executor, 1};
-      auto writeLane = LibraryWriteLane{asyncRuntime.callbackExecutor(), std::move(*writableRes), changes};
+      auto const writeLane = LibraryWriteLane{asyncRuntime.callbackExecutor(), std::move(*writableRes), changes};
       auto submission = writeLane.captureSubmission();
       auto task = [](LibraryWriteLane::Submission submission, bool const applyFirst) -> async::Task<void>
       {
@@ -685,7 +685,7 @@ namespace ao::rt::test
 
         if (applyFirst)
         {
-          auto applyRes = mutationRes->apply([](library::LibraryWrite&) -> Result<> { return {}; });
+          auto const applyRes = mutationRes->apply([](library::LibraryWrite&) -> Result<> { return {}; });
 
           if (!applyRes)
           {
@@ -738,7 +738,7 @@ namespace ao::rt::test
       }
 
       auto executor = ClosingRaceRejectingExecutor{};
-      auto transaction = libraryRes->readTransaction();
+      auto const transaction = libraryRes->readTransaction();
       auto changes = LibraryChanges{executor, libraryRes->libraryRevision(transaction), "control-delivery-close-probe"};
       auto asyncRuntime = async::Runtime{executor, 1};
       auto probeRuntime = async::Runtime{executor, 1};
@@ -775,7 +775,7 @@ namespace ao::rt::test
       }
 
       {
-        auto coordinator = std::jthread{
+        auto const coordinator = std::jthread{
           [&]
           {
             for (std::size_t attempt = 0; attempt < kProbeAttemptCount; ++attempt)
@@ -850,7 +850,7 @@ namespace ao::rt::test
     {
       auto executor = async::LoopExecutor{};
       auto runtime = async::Runtime{executor, 1};
-      [[maybe_unused]] auto task = runtime.spawnCancellable(
+      [[maybe_unused]] auto const task = runtime.spawnCancellable(
         [&runtime](std::stop_token const stopToken) { return failingCancellableTaskAsync(&runtime, stopToken); },
         "runtime cancellable probe");
       runtime.join();
@@ -926,7 +926,7 @@ namespace ao::rt::test
       auto executor = async::LoopExecutor{};
       auto runtime = async::Runtime{executor, 1};
       auto scope = async::LifetimeScope{};
-      auto statePtr = std::make_shared<BlockingTaskState>();
+      auto const statePtr = std::make_shared<BlockingTaskState>();
       auto shutdown = std::atomic_bool{false};
       fatalProbeState().scope = &scope;
       fatalProbeState().shutdownStarted = &shutdown;
@@ -958,7 +958,7 @@ namespace ao::rt::test
       auto executor = async::LoopExecutor{};
       auto runtime = async::Runtime{executor, 1};
       auto scope = async::LifetimeScope{};
-      auto statePtr = std::make_shared<BlockingTaskState>();
+      auto const statePtr = std::make_shared<BlockingTaskState>();
       runtime.spawnWithLifetime(
         scope,
         [statePtr](std::stop_token const stopToken) { return cancelAfterReleaseAsync(statePtr, stopToken); },
@@ -1016,7 +1016,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto arm = ThrowingVolumeArm{};
       executor->rejectNext();
       runtimePtr->runtime().addAudioProvider(std::make_unique<ThrowingVolumeProvider>(arm));
@@ -1034,7 +1034,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto& playback = runtimePtr->runtime().playback();
       bool queuedObserverCommand = false;
       auto const subscription = playback.events().onSnapshot(
@@ -1064,7 +1064,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       runtimePtr->runtime().addAudioProvider(std::make_unique<ThrowingVolumeProvider>(arm));
       executor->drain();
       auto& playback = runtimePtr->runtime().playback();
@@ -1104,7 +1104,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto library = std::move(*libraryRes);
+      auto const library = std::move(*libraryRes);
       auto executor = ProbeQueuedExecutor{};
       auto runtime = async::Runtime{executor};
       auto notifications = NotificationService{runtime};
@@ -1150,8 +1150,8 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
-      auto* const playback = &runtimePtr->runtime().playback();
+      auto const runtimePtr = std::move(*runtimeRes);
+      auto const* const playback = &runtimePtr->runtime().playback();
       auto worker = std::jthread{[playback] { [[maybe_unused]] auto const& snapshot = playback->snapshot(); }};
       worker.join();
       return 3;
@@ -1167,7 +1167,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto* const commands = &runtimePtr->runtime().playback().commands();
       auto worker = std::jthread{[commands] { commands->setMuted(true); }};
       worker.join();
@@ -1184,10 +1184,11 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto* const events = &runtimePtr->runtime().playback().events();
       auto worker = std::jthread{
-        [events] { [[maybe_unused]] auto subscription = events->onSnapshot([](PlaybackSnapshot const&) noexcept {}); }};
+        [events]
+        { [[maybe_unused]] auto const subscription = events->onSnapshot([](PlaybackSnapshot const&) noexcept {}); }};
       worker.join();
       return 3;
     }
@@ -1201,8 +1202,8 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
-      auto* const views = &runtimePtr->runtime().views();
+      auto const runtimePtr = std::move(*runtimeRes);
+      auto const* const views = &runtimePtr->runtime().views();
       auto worker = std::jthread{[views] { std::ignore = views->findTrackListState(kInvalidViewId); }};
       worker.join();
       return 3;
@@ -1272,7 +1273,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto preset = CustomTrackPresentationPreset{};
       preset.label = "probe";
       preset.spec.presetId = CustomPresetId{1};
@@ -1304,7 +1305,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto& runtime = runtimePtr->runtime();
       auto const optViewId = createProbeView(runtime);
 
@@ -1329,7 +1330,7 @@ namespace ao::rt::test
         return 3;
       }
 
-      auto runtimePtr = std::move(*runtimeRes);
+      auto const runtimePtr = std::move(*runtimeRes);
       auto& runtime = runtimePtr->runtime();
       auto const optViewId = createProbeView(runtime);
 
@@ -1347,7 +1348,7 @@ namespace ao::rt::test
     std::int32_t runSignalObserverException()
     {
       auto signal = async::Signal<>{};
-      [[maybe_unused]] auto subscription = signal.connect([] { throw std::runtime_error{"probe exception"}; });
+      [[maybe_unused]] auto const subscription = signal.connect([] { throw std::runtime_error{"probe exception"}; });
       signal.emit();
       return 3;
     }
@@ -1365,7 +1366,7 @@ namespace ao::rt::test
       };
 
       auto signal = async::Signal<Payload>{};
-      auto subscription = signal.connect([](Payload const&) {});
+      auto const subscription = signal.connect([](Payload const&) {});
       // A prvalue enters either public call without copying. Only delivery can throw.
       if (terminal)
       {
@@ -1382,7 +1383,8 @@ namespace ao::rt::test
     std::int32_t runSignalConnectOffOwner()
     {
       auto signal = async::Signal<>{};
-      auto worker = std::jthread{[&signal] { [[maybe_unused]] auto subscription = signal.connect([] noexcept {}); }};
+      auto worker =
+        std::jthread{[&signal] { [[maybe_unused]] auto const subscription = signal.connect([] noexcept {}); }};
       worker.join();
       return 3;
     }

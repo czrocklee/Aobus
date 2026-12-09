@@ -77,7 +77,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
     auto columnView = Gtk::ColumnView{};
     auto titleColumnPtr = Glib::RefPtr<Gtk::ColumnViewColumn>{};
@@ -109,7 +109,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
 
     auto columnView = Gtk::ColumnView{};
@@ -163,7 +163,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
 
     auto columnView = Gtk::ColumnView{};
@@ -311,7 +311,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
 
     auto columnView = Gtk::ColumnView{};
@@ -319,7 +319,8 @@ namespace ao::gtk::test
       TrackColumnController{columnView, columnLayouts, ao::test::englishMessageCatalog(), rt::kAllTracksListId};
 
     auto events = std::vector<ListId>{};
-    auto sub = columnLayouts.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
+    auto const sub =
+      columnLayouts.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
 
     controller.configureColumns([](rt::TrackField) { return Gtk::SignalListItemFactory::create(); });
 
@@ -359,7 +360,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
 
     auto columnView = Gtk::ColumnView{};
@@ -392,7 +393,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
 
     auto columnView = Gtk::ColumnView{};
@@ -416,7 +417,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto columnLayouts = uimodel::TrackColumnLayouts{changes};
     auto columnView = Gtk::ColumnView{};
     auto controller =

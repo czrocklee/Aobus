@@ -46,8 +46,8 @@ namespace ao::library::test
   TEST_CASE("MusicLibrary metadata - snapshot exposes the admitted header")
   {
     auto const temp = ao::test::TempDir{};
-    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto transaction = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const transaction = library.readTransaction();
     auto const admitted = library.metadataHeader();
     auto const header = library.metadataHeader(transaction);
 
@@ -62,7 +62,7 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
 
-    auto oldRead = library.readTransaction();
+    auto const oldRead = library.readTransaction();
     CHECK(library.libraryRevision(oldRead) == 0);
 
     auto firstWrite = writeTransaction(library);
@@ -71,7 +71,7 @@ namespace ao::library::test
 
     CHECK(library.libraryRevision(oldRead) == 0);
     {
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       CHECK(library.libraryRevision(read) == 1);
     }
 
@@ -79,7 +79,7 @@ namespace ao::library::test
     CHECK(library.libraryRevision(abortedWrite) == 2);
     abortedWrite.abort();
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.libraryRevision(read) == 1);
   }
 
@@ -100,12 +100,12 @@ namespace ao::library::test
       REQUIRE_FALSE(commitRes);
       CHECK(commitRes.error().code == Error::Code::IoError);
 
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       CHECK(library.libraryRevision(read) == 0);
     }
 
-    auto reopened = makeTestMusicLibrary(temp.path(), databasePath);
-    auto reopenedRead = reopened.readTransaction();
+    auto const reopened = makeTestMusicLibrary(temp.path(), databasePath);
+    auto const reopenedRead = reopened.readTransaction();
     CHECK(reopened.libraryRevision(reopenedRead) == 0);
   }
 
@@ -125,7 +125,7 @@ namespace ao::library::test
     CHECK(result.standardError.empty());
 
     {
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       CHECK(library.libraryRevision(read) == 1);
     }
 
@@ -135,7 +135,7 @@ namespace ao::library::test
       REQUIRE(write.commit());
     }
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.libraryRevision(read) == 2);
   }
 
@@ -219,7 +219,7 @@ namespace ao::library::test
 
     auto const original = library.dictionary().get(originalId);
     auto const* originalAddress = original.data();
-    auto oldRead = library.readTransaction();
+    auto const oldRead = library.readTransaction();
     auto const previousGeneration = library.dictionary().generation();
     auto const result = ao::test::runProbeProcess(ao::test::siblingProbeExecutablePath("ao_library_probe"),
                                                   std::string{"commit-dictionary:"} + temp.path().filename().string(),
@@ -231,7 +231,7 @@ namespace ao::library::test
 
     SECTION("a fresh read resolves every newly referenced dictionary value")
     {
-      auto fresh = library.readTransaction();
+      auto const fresh = library.readTransaction();
       auto const optTrack = library.tracks().reader(fresh).get(TrackId{1});
       REQUIRE(optTrack);
       CHECK(optTrack->metadata().title() == "Child title");
@@ -239,7 +239,7 @@ namespace ao::library::test
       CHECK(library.dictionary().generation() == previousGeneration + 1);
       CHECK_FALSE(library.tracks().reader(oldRead).get(TrackId{1}));
 
-      auto repeated = library.readTransaction();
+      auto const repeated = library.readTransaction();
       CHECK(library.libraryRevision(repeated) == library.libraryRevision(fresh));
       CHECK(library.dictionary().generation() == previousGeneration + 1);
     }

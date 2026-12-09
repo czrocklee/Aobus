@@ -277,7 +277,7 @@ namespace ao::audio::test
     auto const firstFile = ao::test::TempFile{makeSixChannelFlacBytes(identities.first, kFirstMarkers), ".flac"};
     auto const nextFile = ao::test::TempFile{makeSixChannelFlacBytes(identities.next, kNextMarkers), ".flac"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto advanced = CallbackLatch{};
     auto ended = CallbackLatch{};
     auto failures = CallbackLatch{};

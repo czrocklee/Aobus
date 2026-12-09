@@ -34,7 +34,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles text substring operators as Unicode caseless")
   {
-    auto expr = parseOk("$title ~ Love");
+    auto const expr = parseOk("$title ~ Love");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"love"});
@@ -65,7 +65,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles string constants")
   {
-    auto expr = parseOk("$title = 'Hello World'");
+    auto const expr = parseOk("$title = 'Hello World'");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"Hello World"});
@@ -73,7 +73,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles LIKE for album ids")
   {
-    auto expr = parseOk(R"($album ~ "Greatest Hits")");
+    auto const expr = parseOk(R"($album ~ "Greatest Hits")");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"greatest hits"});
@@ -84,7 +84,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles LIKE for genre ids")
   {
-    auto expr = parseOk(R"($genre ~ "Rock")");
+    auto const expr = parseOk(R"($genre ~ "Rock")");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"rock"});
@@ -95,7 +95,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles LIKE for album artist ids")
   {
-    auto expr = parseOk(R"($albumArtist ~ "Bach")");
+    auto const expr = parseOk(R"($albumArtist ~ "Bach")");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"bach"});
@@ -106,19 +106,19 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects LIKE for cover art ids")
   {
-    auto expr = parseOk(R"($coverArt ~ "front")");
+    auto const expr = parseOk(R"($coverArt ~ "front")");
     std::ignore = compileError(expr);
   }
 
   TEST_CASE("ExecutionPlan - rejects LIKE for tags")
   {
-    auto expr = parseOk(R"(#rock ~ "progressive")");
+    auto const expr = parseOk(R"(#rock ~ "progressive")");
     std::ignore = compileError(expr);
   }
 
   TEST_CASE("ExecutionPlan - compiles LIKE for titles")
   {
-    auto expr = parseOk(R"($title ~ "Bach")");
+    auto const expr = parseOk(R"($title ~ "Bach")");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"bach"});
@@ -132,7 +132,7 @@ namespace ao::query::test
   {
     // This tests that leftField is correctly saved before compiling right operand
     // $title ~ "Bach" should NOT check if ArtistId is used with LIKE
-    auto expr = parseOk(R"($title ~ "Bach" or $artist = "Bach")");
+    auto const expr = parseOk(R"($title ~ "Bach" or $artist = "Bach")");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"bach"});
@@ -146,7 +146,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles parenthesized LIKE and EQUAL in OR expressions")
   {
-    auto expr = parseOk(R"(($title ~ "Bach") or ($artist = "Bach"))");
+    auto const expr = parseOk(R"(($title ~ "Bach") or ($artist = "Bach"))");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"bach"});
@@ -161,7 +161,7 @@ namespace ao::query::test
   TEST_CASE("ExecutionPlan - compiles multiple OR branches with ID field equality")
   {
     // Each equality must retain its own field and bindable symbol.
-    auto expr = parseOk(R"($artist = "Bach" or $artist = "Mozart" or $album = "交响乐")");
+    auto const expr = parseOk(R"($artist = "Bach" or $artist = "Mozart" or $album = "交响乐")");
     auto plan = compileOk(expr);
 
     CHECK(plan.dictionarySymbols == std::vector<std::string>{"Bach", "Mozart", "交响乐"});
@@ -177,7 +177,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles title LIKE chained with AND")
   {
-    auto expr = parseOk(R"($title ~ "Bach" and $year > 2000)");
+    auto const expr = parseOk(R"($title ~ "Bach" and $year > 2000)");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"bach"});
@@ -192,14 +192,14 @@ namespace ao::query::test
   {
     SECTION("Reuses Identical String Constants")
     {
-      auto expr = parseOk(R"($title = "Bach" or $title != "Bach")");
+      auto const expr = parseOk(R"($title = "Bach" or $title != "Bach")");
       auto plan = compileOk(expr);
       CHECK(plan.stringConstants == std::vector<std::string>{"Bach"});
     }
 
     SECTION("Stores Different String Constants Separately")
     {
-      auto expr = parseOk(R"($title = "Bach" or $title = "Mozart")");
+      auto const expr = parseOk(R"($title = "Bach" or $title = "Mozart")");
       auto plan = compileOk(expr);
       CHECK(plan.stringConstants == std::vector<std::string>{"Bach", "Mozart"});
     }

@@ -733,10 +733,10 @@ namespace ao::rt::test
   TEST_CASE("AsyncRuntime - teardown discards queued callback and destroys its suspended frame", "[concurrency]")
   {
     auto executor = QueuedExecutor{};
-    auto resumed = AsyncTestState<bool>::create(false);
+    auto const resumed = AsyncTestState<bool>::create(false);
     auto lifetimePtr = std::make_shared<std::uint8_t>(0);
     auto const weakLifetimePtr = std::weak_ptr<void>{lifetimePtr};
-    auto completedPtr = std::make_shared<std::atomic_bool>(false);
+    auto const completedPtr = std::make_shared<std::atomic_bool>(false);
 
     {
       auto runtimePtr = std::make_unique<Runtime>(executor, 1);
@@ -759,7 +759,7 @@ namespace ao::rt::test
   TEST_CASE("AsyncRuntime - terminal stop closes queued callback admission before destruction", "[concurrency]")
   {
     auto executor = QueuedExecutor{};
-    auto resumed = AsyncTestState<bool>::create(false);
+    auto const resumed = AsyncTestState<bool>::create(false);
     auto lifetimePtr = std::make_shared<std::uint8_t>(0);
     auto const weakLifetimePtr = std::weak_ptr<void>{lifetimePtr};
     auto runtimePtr = std::make_unique<Runtime>(executor, 1);
@@ -780,9 +780,9 @@ namespace ao::rt::test
   TEST_CASE("AsyncRuntime - pool destruction unwinds a timer-suspended frame after stop and join", "[concurrency]")
   {
     auto executor = QueuedExecutor{};
-    auto resumed = AsyncTestState<bool>::create(false);
-    auto exitCount = AsyncTestState<std::uint32_t>::create(0);
-    auto reached = AsyncTestState<bool>::create(false);
+    auto const resumed = AsyncTestState<bool>::create(false);
+    auto const exitCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const reached = AsyncTestState<bool>::create(false);
 
     {
       auto runtime = Runtime{executor, 1};
@@ -812,15 +812,15 @@ namespace ao::rt::test
     auto runningResult = std::future<std::exception_ptr>{};
     auto queuedResult = std::future<std::exception_ptr>{};
     auto executor = QueuedExecutor{};
-    auto resumed = AsyncTestState<bool>::create(false);
-    auto queuedStarted = AsyncTestState<bool>::create(false);
-    auto workerStarted = AsyncTestState<bool>::create(false);
+    auto const resumed = AsyncTestState<bool>::create(false);
+    auto const queuedStarted = AsyncTestState<bool>::create(false);
+    auto const workerStarted = AsyncTestState<bool>::create(false);
     auto releaseWorker = AsyncTestState<bool>::create(false);
-    auto workerExited = AsyncTestState<bool>::create(false);
+    auto const workerExited = AsyncTestState<bool>::create(false);
     auto lifetimePtr = std::make_shared<std::uint8_t>(0);
     auto const weakLifetimePtr = std::weak_ptr<void>{lifetimePtr};
     auto runtime = Runtime{executor, 1};
-    auto cleanup = gsl_lite::finally([&releaseWorker] { releaseWorker.set(true); });
+    auto const cleanup = gsl_lite::finally([&releaseWorker] { releaseWorker.set(true); });
 
     auto suspended = runtime.spawn(suspendedResultAsync(&runtime, resumed, std::move(lifetimePtr)));
     executor.checkQueued();
@@ -857,12 +857,12 @@ namespace ao::rt::test
     // Release the worker and destroy the producer before joining a blocked reader.
     auto result = std::future<std::int32_t>{};
     auto executor = QueuedExecutor{};
-    auto ranOnOwner = AsyncTestState<bool>::create(false);
-    auto workerStarted = AsyncTestState<bool>::create(false);
+    auto const ranOnOwner = AsyncTestState<bool>::create(false);
+    auto const workerStarted = AsyncTestState<bool>::create(false);
     auto releaseWorker = AsyncTestState<bool>::create(false);
-    auto workerExited = AsyncTestState<bool>::create(false);
+    auto const workerExited = AsyncTestState<bool>::create(false);
     auto runtime = Runtime{executor, 1};
-    auto cleanup = gsl_lite::finally([&releaseWorker] { releaseWorker.set(true); });
+    auto const cleanup = gsl_lite::finally([&releaseWorker] { releaseWorker.set(true); });
 
     auto value = runtime.spawn(callbackResultAsync(&runtime, ranOnOwner));
     REQUIRE(executor.tryWaitUntilQueued());
@@ -886,7 +886,7 @@ namespace ao::rt::test
     auto valueResult = std::future<NonDefaultTaskResult>{};
     auto errorResult = std::future<std::exception_ptr>{};
     auto executor = QueuedExecutor{};
-    auto reached = AsyncTestState<bool>::create(false);
+    auto const reached = AsyncTestState<bool>::create(false);
     auto runtime = Runtime{executor, 1};
 
     auto value = runtime.spawn(makeReadyTaskAsync(NonDefaultTaskResult{42}));
@@ -913,8 +913,8 @@ namespace ao::rt::test
     auto voidResult = std::future<std::exception_ptr>{};
     auto valueResult = std::future<std::exception_ptr>{};
     auto executor = QueuedExecutor{};
-    auto voidStarted = AsyncTestState<bool>::create(false);
-    auto valueStarted = AsyncTestState<bool>::create(false);
+    auto const voidStarted = AsyncTestState<bool>::create(false);
+    auto const valueStarted = AsyncTestState<bool>::create(false);
     auto runtime = Runtime{executor, 1};
 
     SECTION("After an explicit stop")
@@ -924,7 +924,7 @@ namespace ao::rt::test
 
     SECTION("After a successful natural join")
     {
-      auto started = AsyncTestState<bool>::create(false);
+      auto const started = AsyncTestState<bool>::create(false);
       runtime.spawnLogged(markSpawnStartedAsync<void>(started));
       runtime.join();
       REQUIRE(started.load());
@@ -987,10 +987,10 @@ namespace ao::rt::test
   {
     auto executor = QueuedExecutor{};
     auto runtime = Runtime{executor, 1};
-    auto callbackCount = AsyncTestState<std::uint32_t>::create(0);
-    auto ranOnWorker = AsyncTestState<bool>::create(false);
+    auto const callbackCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const ranOnWorker = AsyncTestState<bool>::create(false);
 
-    auto task = runtime.spawnCancellable(
+    auto const task = runtime.spawnCancellable(
       [&runtime, callbackCount, ranOnWorker](std::stop_token const stopToken)
       { return sleepAndRecordAsync(&runtime, std::chrono::milliseconds{1}, callbackCount, ranOnWorker, stopToken); });
 
@@ -1005,8 +1005,8 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto sleeper = ControlledSleeper{};
     auto runtime = Runtime{executor, 1, &sleeper};
-    auto callbackCount = AsyncTestState<std::uint32_t>::create(0);
-    auto ranOnWorker = AsyncTestState<bool>::create(false);
+    auto const callbackCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const ranOnWorker = AsyncTestState<bool>::create(false);
     auto stopSource = std::stop_source{};
 
     auto task = runtime.spawn(
@@ -1034,10 +1034,10 @@ namespace ao::rt::test
 
     SECTION("The sleeper fires but stop precedes the Runtime continuation")
     {
-      auto held = AsyncTestState<bool>::create(false);
+      auto const held = AsyncTestState<bool>::create(false);
       auto release = AsyncTestState<bool>::create(false);
-      auto exited = AsyncTestState<bool>::create(false);
-      auto cleanup = gsl_lite::finally([&release] { release.set(true); });
+      auto const exited = AsyncTestState<bool>::create(false);
+      auto const cleanup = gsl_lite::finally([&release] { release.set(true); });
       runtime.spawnLogged(holdWorkerAsync(held, release, exited));
       REQUIRE(held.tryWaitUntil(true));
       REQUIRE(sleeper.tryFire(0));
@@ -1069,8 +1069,8 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto sleeper = ControlledSleeper{};
     auto runtime = Runtime{executor, 1, &sleeper};
-    auto resumed = AsyncTestState<bool>::create(false);
-    auto exitCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const resumed = AsyncTestState<bool>::create(false);
+    auto const exitCount = AsyncTestState<std::uint32_t>::create(0);
     auto handle = runtime.spawnCancellable([&runtime, resumed, exitCount](std::stop_token token)
                                            { return recordSleepExitAsync(&runtime, resumed, exitCount, token); });
     REQUIRE(sleeper.tryWaitForCallCount(1));
@@ -1084,9 +1084,9 @@ namespace ao::rt::test
   {
     auto result = std::future<std::exception_ptr>{};
     auto executor = ManualExecutor{};
-    auto callbackCount = AsyncTestState<std::uint32_t>::create(0);
-    auto ranOnWorker = AsyncTestState<bool>::create(false);
-    auto reached = AsyncTestState<bool>::create(false);
+    auto const callbackCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const ranOnWorker = AsyncTestState<bool>::create(false);
+    auto const reached = AsyncTestState<bool>::create(false);
     auto stopSource = std::stop_source{};
     auto runtime = Runtime{executor, 1};
 
@@ -1110,8 +1110,8 @@ namespace ao::rt::test
     constexpr std::uint32_t kIterationCount = 64;
     auto executor = ManualExecutor{};
     auto runtime = Runtime{executor, 4};
-    auto startedCount = AsyncTestState<std::uint32_t>::create(0);
-    auto exitCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const startedCount = AsyncTestState<std::uint32_t>::create(0);
+    auto const exitCount = AsyncTestState<std::uint32_t>::create(0);
 
     for (std::uint32_t iteration = 0; iteration < kIterationCount; ++iteration)
     {

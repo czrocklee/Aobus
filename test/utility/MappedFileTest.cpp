@@ -69,7 +69,7 @@ namespace ao::utility::test
       auto const borrow = source.bytes();
       auto const replace = GENERATE(false, true);
       CAPTURE(replace);
-      auto target = [&]
+      auto const target = [&]
       {
         if (!replace)
         {

@@ -234,7 +234,7 @@ namespace ao::rt::test
       }
       else
       {
-        auto result = future.get();
+        T result = future.get();
         drain();
         return result;
       }
@@ -246,7 +246,7 @@ namespace ao::rt::test
   template<typename T>
   async::Task<T> flagCompletionAsync(std::shared_ptr<std::atomic_bool> completedPtr, async::Task<T> task)
   {
-    [[maybe_unused]] auto completionFlag = detail::TaskCompletionFlag{std::move(completedPtr)};
+    [[maybe_unused]] auto const completionFlag = detail::TaskCompletionFlag{std::move(completedPtr)};
 
     if constexpr (std::is_void_v<T>)
     {
@@ -255,8 +255,7 @@ namespace ao::rt::test
     }
     else
     {
-      auto result = co_await std::move(task);
-      co_return std::move(result);
+      co_return co_await std::move(task);
     }
   }
 
@@ -276,7 +275,7 @@ namespace ao::rt::test
   template<typename RuntimeType, typename T>
   T runLoopTask(RuntimeType& runtime, async::LoopExecutor& executor, async::Task<T> task)
   {
-    auto completedPtr = std::make_shared<std::atomic_bool>(false);
+    auto const completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future = runtime.spawn(flagCompletionAsync(completedPtr, std::move(task)));
     REQUIRE(tryRunLoopUntil(executor, [completedPtr] { return completedPtr->load(); }));
     return detail::finishDrivenTask(future,

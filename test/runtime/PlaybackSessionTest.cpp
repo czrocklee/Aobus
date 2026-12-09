@@ -349,7 +349,7 @@ namespace ao::rt::test
     {
       auto& runtime = owner.runtime();
       auto const effectiveTrackIds = ao::test::requireValue(runtime.views().listSourceTrackIds(view.viewId));
-      auto binding = ao::test::requireValue(runtime.library().bindListOrder(view.listId, effectiveTrackIds));
+      auto const binding = ao::test::requireValue(runtime.library().bindListOrder(view.listId, effectiveTrackIds));
       return ao::test::requireValue(
         runRuntimeTask(runtime,
                        owner.libraryCommands().moveListOrderAsync(
@@ -663,10 +663,10 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto sources = TrackSourceCache{libraryFixture.library(), changes};
     sources.reloadAllTracks();
-    auto views = ViewService{stateOnlyLibraryExecutor(), libraryFixture.library(), sources, changes};
+    auto const views = ViewService{stateOnlyLibraryExecutor(), libraryFixture.library(), sources, changes};
 
     SECTION("fresh launch")
     {
@@ -696,10 +696,10 @@ namespace ao::rt::test
     auto const second = libraryFixture.addTrack("B");
     auto const third = libraryFixture.addTrack("C");
     auto const& library = libraryFixture.library();
-    auto changes = makeStateOnlyLibraryChanges(library);
+    auto const changes = makeStateOnlyLibraryChanges(library);
     auto sources = TrackSourceCache{library, changes};
     sources.reloadAllTracks();
-    auto views = ViewService{stateOnlyLibraryExecutor(), library, sources, changes};
+    auto const views = ViewService{stateOnlyLibraryExecutor(), library, sources, changes};
     auto const launchSpec = PlaybackLaunchSpec{
       .sourceListId = kAllTracksListId,
       .order = {.sortBy = {{.field = TrackSortField::Title, .ascending = true}}},
@@ -736,10 +736,10 @@ namespace ao::rt::test
     auto const b = libraryFixture.addTrack("B");
     auto const c = libraryFixture.addTrack("C");
     auto const& library = libraryFixture.library();
-    auto changes = makeStateOnlyLibraryChanges(library);
+    auto const changes = makeStateOnlyLibraryChanges(library);
     auto sources = TrackSourceCache{library, changes};
     sources.reloadAllTracks();
-    auto views = ViewService{stateOnlyLibraryExecutor(), library, sources, changes};
+    auto const views = ViewService{stateOnlyLibraryExecutor(), library, sources, changes};
     std::size_t draws = 0;
     auto sessionPtr = ao::test::requireValue(
       PlaybackCursorSession::create(PlaybackLaunchSpec{.sourceListId = kAllTracksListId},
@@ -771,10 +771,10 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const firstTrackId = libraryFixture.addTrack("First");
     auto const secondTrackId = libraryFixture.addTrack("Second");
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto sources = TrackSourceCache{libraryFixture.library(), changes};
     sources.reloadAllTracks();
-    auto views = ViewService{stateOnlyLibraryExecutor(), libraryFixture.library(), sources, changes};
+    auto const views = ViewService{stateOnlyLibraryExecutor(), libraryFixture.library(), sources, changes};
     auto sessionPtr = ao::test::requireValue(
       PlaybackCursorSession::create(PlaybackLaunchSpec{.sourceListId = kAllTracksListId},
                                     firstTrackId,
@@ -926,7 +926,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - cursor payload round-trips without autoplay")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor, &playbackSessionStore);
@@ -1004,12 +1004,12 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - cold restore keeps output unopened until explicit playback")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor, &playbackSessionStore);
     auto& runtime = ownerPtr->runtime();
-    auto captureStatePtr = std::make_shared<RenderCaptureState>();
+    auto const captureStatePtr = std::make_shared<RenderCaptureState>();
     runtime.addAudioProvider(std::make_unique<RenderCaptureProvider>(captureStatePtr));
     executor->drain();
     auto const trackId = addPlayableTrack(*ownerPtr, *executor, "Deferred output");
@@ -1042,7 +1042,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - explicit checkpoint starts event-driven debounce", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto sleeper = ControlledSleeper{};
     auto executorPtr = std::make_unique<ManualExecutor>();
@@ -1074,7 +1074,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - replacing a debounce suppresses its queued callback", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto sleeper = ControlledSleeper{};
     auto executorPtr = std::make_unique<ManualExecutor>();
@@ -1106,7 +1106,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - shuffle debounce samples the latest elapsed position", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto sleeper = ControlledSleeper{};
     auto executorPtr = std::make_unique<ManualExecutor>();
@@ -1115,7 +1115,7 @@ namespace ao::rt::test
     auto& runtime = ownerPtr->runtime();
     REQUIRE(runtime.restorePlaybackSession());
 
-    auto captureStatePtr = std::make_shared<RenderCaptureState>();
+    auto const captureStatePtr = std::make_shared<RenderCaptureState>();
     runtime.addAudioProvider(std::make_unique<RenderCaptureProvider>(captureStatePtr));
     executor->runUntilIdle();
     auto const trackId = addPlayableTrack(*ownerPtr, *executor, "Latent elapsed", 2020);
@@ -1151,7 +1151,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - next restorable state change saves after a failed debounce", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const configPath = tempDir.path() / "application.yaml";
     auto playbackSessionStore = ConfigStore{configPath};
     auto sleeper = ControlledSleeper{};
@@ -1188,7 +1188,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - launch publishes one coherent final live state")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -1233,7 +1233,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - restore defers nested playback commands issued by a snapshot observer")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -1316,7 +1316,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - restore does not overtake a pending observer command")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -1353,11 +1353,11 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - a natural finish report rejects synchronous restore", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
-    auto captureStatePtr = std::make_shared<RenderCaptureState>();
+    auto const captureStatePtr = std::make_shared<RenderCaptureState>();
     runtime.addAudioProvider(std::make_unique<RenderCaptureProvider>(captureStatePtr));
     auto const trackId = addPlayableTrack(*ownerPtr, *executor, "Last track");
     REQUIRE(startFromViewAndWait(runtime, *executor, createView(runtime), trackId));
@@ -1402,7 +1402,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - same-subject restore publishes a changed offset")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     addReadyAudioProvider(runtime);
@@ -1432,7 +1432,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - validates the complete serialized payload before lookup")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const trackId = addPlayableTrack(*ownerPtr, "Current");
@@ -1520,7 +1520,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - exact schema rejects missing and malformed raw YAML fields")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const trackId = addPlayableTrack(*ownerPtr, "Current");
@@ -1570,7 +1570,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - rejects a missing or non-canonical current track URI")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const trackId = addPlayableTrack(*ownerPtr, "Current");
@@ -1645,7 +1645,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - restore resolves bound, gap, and replacement rows")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     addReadyAudioProvider(runtime);
@@ -1724,7 +1724,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - an identity failure drops the session instead of replacing its track")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     addReadyAudioProvider(runtime);
@@ -1778,7 +1778,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - an absent track whose file left the library keeps anchor replacement")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     addReadyAudioProvider(runtime);
@@ -1804,8 +1804,8 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - a session saved after a live library restore is not resumed")
   {
-    auto tempDir = ao::test::TempDir{};
-    auto backupDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
+    auto const backupDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -1838,7 +1838,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - a session saved after a live relink restores the relinked track at its position")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -1867,7 +1867,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - a relink of the current track requests a debounced save")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto sleeper = ControlledSleeper{};
     auto executorPtr = std::make_unique<ManualExecutor>();
@@ -1894,8 +1894,8 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - a session saved after a live relink and a live library restore is not resumed")
   {
-    auto tempDir = ao::test::TempDir{};
-    auto backupDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
+    auto const backupDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -1933,7 +1933,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - missing-source fallback preserves order and clears filter")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     addReadyAudioProvider(runtime);
@@ -1974,7 +1974,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - duration clamping restores zero")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     addReadyAudioProvider(runtime);
@@ -1998,7 +1998,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - restored endpoint seek is held until resume and saved as zero")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -2076,7 +2076,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - a failed deferred resume keeps the restored position retryable")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -2156,7 +2156,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - stop while deferred freezes the restored position")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -2201,7 +2201,7 @@ namespace ao::rt::test
     // The arm is declared before the runtime so the backends that borrow it stay
     // valid for the runtime's whole lifetime.
     auto arm = PropertyFailArm{};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     runtime.addAudioProvider(std::make_unique<PropertyFailProvider>(arm));
@@ -2262,7 +2262,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - source invalidation and stop retain the frozen cursor")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2299,7 +2299,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - terminal exhaustion preserves the final current")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2327,7 +2327,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - paused seek and live anchor mutation each become saveable")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2355,7 +2355,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - List Order breaks column sort ties in browse and playback")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2368,7 +2368,7 @@ namespace ao::rt::test
     REQUIRE(moved.status == AuthoringStatus::Applied);
     executor->drain();
 
-    auto viewProjectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(orderedList.viewId));
+    auto const viewProjectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(orderedList.viewId));
     auto const manualOrder = std::vector{secondAlpha, charlie, firstAlpha};
     CHECK(projectionTrackIds(*viewProjectionPtr) == manualOrder);
     CHECK(playbackProjectionTrackIds(runtime, orderedList.viewId) == manualOrder);
@@ -2384,7 +2384,7 @@ namespace ao::rt::test
   {
     auto policyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     REQUIRE(policyRes);
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor, nullptr, nullptr, policyRes->get());
     auto& runtime = ownerPtr->runtime();
@@ -2405,7 +2405,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - sorted List Gap ignores stored order changes with identical projected order")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2457,7 +2457,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - prepared replacement remains outside public playback and session state")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2489,7 +2489,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - shuffle source mutation remains transient when public state is unchanged")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2523,7 +2523,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - stale shuffle-history pop remains transient")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2565,7 +2565,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - discard suppresses recreation until active state changes")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2597,7 +2597,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - observation starts natural saves without restoring a payload")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2620,7 +2620,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - shutdown checkpoints only an observing lifecycle")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2656,7 +2656,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - stop and shutdown rewrite the frozen restorable snapshot")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2700,7 +2700,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - library-switch retirement permanently seals persistence", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto sleeper = ControlledSleeper{};
     auto executorPtr = std::make_unique<ManualExecutor>();
@@ -2750,7 +2750,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - library-switch retirement wins an expired debounce callback collision", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto sleeper = ControlledSleeper{};
     auto executorPtr = std::make_unique<ManualExecutor>();
@@ -2787,7 +2787,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - output capability changes do not revive a discarded session")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2814,7 +2814,7 @@ namespace ao::rt::test
   TEST_CASE("PlaybackSession - only a committed restore retires an admitted start", "[concurrency]")
   {
     auto arm = PropertyFailArm{};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2868,7 +2868,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - restore preparation failure preserves live state")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2900,7 +2900,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - public commands keep cursor and transport matched for save")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
     auto& runtime = ownerPtr->runtime();
@@ -2920,7 +2920,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - flush failure returns an I/O diagnostic")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     REQUIRE(std::filesystem::create_directory(tempDir.path() / "workspace.yaml"));
     auto* executor = static_cast<QueuedExecutor*>(nullptr);
     auto ownerPtr = makePlaybackSessionRuntime(tempDir, executor);
@@ -2936,7 +2936,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - malformed config load retains diagnostics")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     std::ofstream{tempDir.path() / "workspace.yaml"} << "playback-session: [not, a, map]\n";
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto const restoredRes = ownerPtr->runtime().restorePlaybackSession();

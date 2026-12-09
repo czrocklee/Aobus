@@ -82,7 +82,7 @@ namespace ao::gtk::test
           continue;
         }
 
-        auto* const label = findWidgetByClass<Gtk::Label>(*child, "ao-tag-chip-label");
+        auto const* const label = findWidgetByClass<Gtk::Label>(*child, "ao-tag-chip-label");
 
         if (label != nullptr && label->get_text().raw() == text)
         {
@@ -108,7 +108,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto& runtime = fixture.runtime();
+    auto const& runtime = fixture.runtime();
     auto const selectedTrackId = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{});
     auto policy = TestTextOrderingPolicy{};
 
@@ -190,7 +190,7 @@ namespace ao::gtk::test
     constexpr auto kLongTag = "AnExtremelyLongTagNameForNarrowLayouts";
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto& runtime = fixture.runtime();
+    auto const& runtime = fixture.runtime();
 
     auto const trackId =
       addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Rock", "90s", std::string{kLongTag}}});
@@ -226,7 +226,7 @@ namespace ao::gtk::test
 
     SECTION("Overall minimum height remains a lower bound after tags load")
     {
-      auto measureMinimumHeight = [&](std::int32_t const width)
+      auto const measureMinimumHeight = [&](std::int32_t const width)
       {
         std::int32_t minimum = 0;
         std::int32_t natural = 0;
@@ -327,7 +327,7 @@ namespace ao::gtk::test
       // lives on the toplevel window and is read via the editor's root, so toggling it on the window
       // must widen the single-row natural width by the current gap delta on every seam.
       // This fixture changes root classes without loading per-theme CSS, so chip widths stay fixed.
-      auto countVisibleChildren = [&]
+      auto const countVisibleChildren = [&]
       {
         std::int32_t n = 0;
 
@@ -385,7 +385,7 @@ namespace ao::gtk::test
     REQUIRE(currentChipWithLabel(editor, kLiteralLabel) != nullptr);
     auto added = std::vector<std::string>{};
     auto removed = std::vector<std::string>{};
-    auto connection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+    auto const connection = sigc::scoped_connection{editor.signalTagsChanged().connect(
       [&](std::span<std::string const> additions, std::span<std::string const> removals)
       {
         added.assign(additions.begin(), additions.end());
@@ -399,7 +399,7 @@ namespace ao::gtk::test
       auto* const remove = findWidgetByClass<Gtk::Button>(*chip, "ao-tag-chip-remove");
       REQUIRE(remove != nullptr);
       bool removeSawChip = false;
-      auto removeConnection = sigc::scoped_connection{
+      auto const removeConnection = sigc::scoped_connection{
         remove->signal_clicked().connect([&] { removeSawChip = currentChipWithLabel(editor, label) != nullptr; })};
       emitClicked(*remove);
       CHECK(removeSawChip);
@@ -414,7 +414,7 @@ namespace ao::gtk::test
       auto* const restore = findWidgetByClass<Gtk::Button>(editor, "ao-tag-chip-suggested");
       REQUIRE(restore != nullptr);
       bool restoreSawChip = false;
-      auto restoreConnection = sigc::scoped_connection{
+      auto const restoreConnection = sigc::scoped_connection{
         restore->signal_clicked().connect([&] { restoreSawChip = firstSuggestedChip(editor) != nullptr; })};
       emitClicked(*restore);
       CHECK(restoreSawChip);
@@ -471,7 +471,7 @@ namespace ao::gtk::test
 
     bool refreshOnNextEdit = false;
     bool staleClickAttempted = false;
-    auto refreshConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+    auto const refreshConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
       [&](std::span<std::string const>, std::span<std::string const>)
       {
         if (!refreshOnNextEdit)
@@ -480,7 +480,7 @@ namespace ao::gtk::test
         }
 
         refreshOnNextEdit = false;
-        auto* const dispatchingChip = currentChipWithLabel(editor, kRemovedTag);
+        auto const* const dispatchingChip = currentChipWithLabel(editor, kRemovedTag);
         editor.setup(reads, {replacement});
         drainGtkEvents();
         bool const stillAttached =
@@ -494,7 +494,7 @@ namespace ao::gtk::test
         }
       })};
     auto removals = std::vector<std::vector<std::string>>{};
-    auto observerConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+    auto const observerConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
       [&](std::span<std::string const> adds, std::span<std::string const> removes)
       {
         CHECK(adds.empty());
@@ -596,7 +596,7 @@ namespace ao::gtk::test
     auto* const remove = findWidgetByClass<Gtk::Button>(*chip, "ao-tag-chip-remove");
     REQUIRE(remove != nullptr);
     auto removals = std::vector<std::vector<std::string>>{};
-    auto connection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+    auto const connection = sigc::scoped_connection{editor.signalTagsChanged().connect(
       [&](std::span<std::string const> adds, std::span<std::string const> removes)
       {
         CHECK(adds.empty());
@@ -623,7 +623,7 @@ namespace ao::gtk::test
     auto const retainedChipPtr = utility::makeUniquePtr<::g_object_unref>(g_object_ref(chip->gobj()));
     auto* const retainedWidget = GTK_WIDGET(retainedChipPtr.get());
     std::size_t emissions = 0;
-    auto connection = sigc::scoped_connection{editorPtr->signalTagsChanged().connect(
+    auto const connection = sigc::scoped_connection{editorPtr->signalTagsChanged().connect(
       [&](std::span<std::string const>, std::span<std::string const>) { ++emissions; })};
 
     emitClicked(*chip);
@@ -642,7 +642,7 @@ namespace ao::gtk::test
     constexpr auto kLongTag = "AnExtremelyLongTagNameForNarrowLayouts";
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto& runtime = fixture.runtime();
+    auto const& runtime = fixture.runtime();
 
     auto const trackId =
       addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.tags = {"Rock", "90s", std::string{kLongTag}}});
@@ -657,7 +657,7 @@ namespace ao::gtk::test
 
     using TagChange = std::pair<std::vector<std::string>, std::vector<std::string>>;
     auto tagChanges = std::vector<TagChange>{};
-    auto tagChangesConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
+    auto const tagChangesConnection = sigc::scoped_connection{editor.signalTagsChanged().connect(
       [&tagChanges](std::span<std::string const> adds, std::span<std::string const> removes)
       {
         tagChanges.emplace_back(

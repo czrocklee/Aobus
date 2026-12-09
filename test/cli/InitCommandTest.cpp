@@ -9,7 +9,7 @@ namespace ao::cli::test
 {
   TEST_CASE("CLI - init dry-run reports scan plan without importing tracks")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init", "--dry-run"});

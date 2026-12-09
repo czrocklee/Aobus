@@ -240,7 +240,7 @@ namespace ao::gtk::test
     CHECK(window.hasPage("layout"));
     CHECK(window.hasPage("keyboard"));
 
-    auto schema = makeSchema();
+    auto const schema = makeSchema();
     window.refreshKeyboardPage(schema, uimodel::KeymapModel{uimodel::defaultKeymap()});
 
     CHECK(findLabelByText(window, "Play/Pause") != nullptr);
@@ -849,7 +849,7 @@ namespace ao::gtk::test
 
     auto target = Gtk::Window{};
     auto window = PreferencesWindow{ao::test::englishMessageCatalog(), failingShortcutCommitCallbacks()};
-    auto prefs = rt::AppPrefsState{};
+    auto const prefs = rt::AppPrefsState{};
     window.refreshPreferences(prefs, &fixture.runtime().playback(), &target);
     window.refreshKeyboardPage(makeSchema(), uimodel::KeymapModel{uimodel::defaultKeymap()});
     drainGtkEvents();
@@ -1005,7 +1005,7 @@ namespace ao::gtk::test
       PreferencesWindow{ao::test::englishMessageCatalog(),
                         PreferencesWindow::Callbacks{.onCommitShortcuts = [&commit](uimodel::KeymapModel const& keymap)
                                                      { return commit(keymap); }}};
-    auto prefs = rt::AppPrefsState{};
+    auto const prefs = rt::AppPrefsState{};
     window.refreshPreferences(prefs, &fixture.runtime().playback(), &target);
     window.refreshKeyboardPage(makeSchema(), uimodel::KeymapModel{uimodel::defaultKeymap()});
     drainGtkEvents();

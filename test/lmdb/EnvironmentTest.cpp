@@ -64,7 +64,7 @@ namespace ao::lmdb::test
         ++batches;
 
         auto txn = beginWriteTransaction(env);
-        auto database = openIntegerKeyDatabase(txn, "records");
+        auto const database = openIntegerKeyDatabase(txn, "records");
         auto writer = database.writer(txn);
 
         for (std::uint32_t index = 0; index < kFillBatchSize; ++index)
@@ -79,7 +79,7 @@ namespace ao::lmdb::test
 
   TEST_CASE("Environment - open returns IoError for missing directory")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const res = Environment::open(temp.path() / "missing", {.flags = kTestEnvFlags, .maxDatabases = 20});
 
     REQUIRE_FALSE(res);
@@ -93,7 +93,7 @@ namespace ao::lmdb::test
     {
       auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls | kEnvNoSync, .maxDatabases = 4});
       auto txn = beginWriteTransaction(env);
-      auto database = openIntegerKeyDatabase(txn, "records");
+      auto const database = openIntegerKeyDatabase(txn, "records");
       REQUIRE(database.writer(txn).create(1, createStringData("kept")));
       REQUIRE(txn.commit());
     }
@@ -108,8 +108,8 @@ namespace ao::lmdb::test
   {
     auto const temp = ao::test::TempDir{};
     auto env1 = openEnvironment(temp.path(), {.flags = kTestEnvFlags, .maxDatabases = 20});
-    auto env2 = Environment{std::move(env1)};
-    auto transaction = beginReadTransaction(env2);
+    auto const env2 = Environment{std::move(env1)};
+    auto const transaction = beginReadTransaction(env2);
     CHECK(transaction.isActive());
   }
 
@@ -121,7 +121,7 @@ namespace ao::lmdb::test
     auto env2 = openEnvironment(secondTemp.path(), {.flags = kTestEnvFlags, .maxDatabases = 20});
 
     env2 = std::move(env1);
-    auto transaction = beginReadTransaction(env2);
+    auto const transaction = beginReadTransaction(env2);
     CHECK(transaction.isActive());
   }
 
@@ -146,7 +146,7 @@ namespace ao::lmdb::test
   TEST_CASE("Environment - capacity reports the configured map and a growing high water")
   {
     constexpr std::size_t kMapSize = std::size_t{64} * 1024 * 1024;
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kTestEnvFlags, .maxDatabases = 4, .pinnedMapBytes = kMapSize});
 
     auto const empty = env.capacity();
@@ -158,7 +158,7 @@ namespace ao::lmdb::test
     {
       auto const data = createTestData(4096);
       auto txn = beginWriteTransaction(env);
-      auto database = openIntegerKeyDatabase(txn, "records");
+      auto const database = openIntegerKeyDatabase(txn, "records");
       auto writer = database.writer(txn);
 
       for (std::uint32_t index = 0; index < 256; ++index)
@@ -178,11 +178,11 @@ namespace ao::lmdb::test
   TEST_CASE("Environment - capacity high water is a peak rather than live data")
   {
     constexpr std::size_t kMapSize = std::size_t{64} * 1024 * 1024;
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kTestEnvFlags, .maxDatabases = 4, .pinnedMapBytes = kMapSize});
 
     auto transaction = beginWriteTransaction(env);
-    auto database = openIntegerKeyDatabase(transaction, "records");
+    auto const database = openIntegerKeyDatabase(transaction, "records");
     auto writer = database.writer(transaction);
     auto const data = createTestData(4096);
 
@@ -205,8 +205,8 @@ namespace ao::lmdb::test
 
   TEST_CASE("Environment - a managed map opens at the policy floor")
   {
-    auto temp = ao::test::TempDir{};
-    auto env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
+    auto const temp = ao::test::TempDir{};
+    auto const env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
 
     // Without a floor LMDB would start this database at its own 1 MiB default,
     // which the first real body of work passes.
@@ -215,7 +215,7 @@ namespace ao::lmdb::test
 
   TEST_CASE("Environment - a map larger than the floor survives reopening")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
 
     {
       auto env = openEnvironment(temp.path(), {.flags = kTestEnvFlags, .maxDatabases = 4, .pinnedMapBytes = kWideMap});
@@ -225,13 +225,13 @@ namespace ao::lmdb::test
     // Reopening under a policy whose floor is lower must not take back capacity
     // the database already recorded, or a session would find itself with less
     // room than the one before it had.
-    auto env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
+    auto const env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
     CHECK(env.capacity().mapBytes == kWideMap);
   }
 
   TEST_CASE("Environment - a peak past half the map raises it at the next open")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
 
     {
       auto env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
@@ -239,20 +239,20 @@ namespace ao::lmdb::test
       fillPastHighWater(env, kPastHalfOfFloor);
     }
 
-    auto env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
+    auto const env = openEnvironment(temp.path(), managedOptions(kFloor, kCeiling));
     CHECK(env.capacity().mapBytes == kFloor * 2);
   }
 
   TEST_CASE("Environment - growth stops at the policy ceiling")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
 
     {
       auto env = openEnvironment(temp.path(), managedOptions(kFloor, kFloor));
       fillPastHighWater(env, kPastHalfOfFloor);
     }
 
-    auto env = openEnvironment(temp.path(), managedOptions(kFloor, kFloor));
+    auto const env = openEnvironment(temp.path(), managedOptions(kFloor, kFloor));
     CHECK(env.capacity().mapBytes == kFloor);
   }
 
@@ -276,7 +276,7 @@ namespace ao::lmdb::test
       pinnedOptions.capacity = {.maximumMapBytes = kCeiling};
     }
 
-    auto env = openEnvironment(temp.path(), pinnedOptions);
+    auto const env = openEnvironment(temp.path(), pinnedOptions);
     CHECK(env.capacity().mapBytes == kFloor);
   }
 
@@ -290,7 +290,7 @@ namespace ao::lmdb::test
     {
       auto env = openEnvironment(temp.path(), {.flags = kTestEnvFlags, .maxDatabases = 4, .pinnedMapBytes = kWideMap});
       auto txn = beginWriteTransaction(env);
-      auto database = openIntegerKeyDatabase(txn, "records");
+      auto const database = openIntegerKeyDatabase(txn, "records");
       REQUIRE(database.writer(txn).create(1, data));
       REQUIRE(txn.commit());
       return env.capacity();

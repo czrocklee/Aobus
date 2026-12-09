@@ -56,7 +56,7 @@ namespace ao::rt::test
 
   TEST_CASE("NavigationHistory - default construction starts without entries")
   {
-    auto h = NavigationHistory{};
+    auto const h = NavigationHistory{};
     CHECK(h.size() == 0);
   }
 

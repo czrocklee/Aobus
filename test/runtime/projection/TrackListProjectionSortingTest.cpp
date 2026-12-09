@@ -46,10 +46,10 @@ namespace ao::rt::test
       .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}},
     };
     auto german = env.createProjection(ViewId{1}, germanRes->get());
-    auto germanSub = german.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const germanSub = german.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
     german.setPresentation(presentation);
     auto swedish = env.createProjection(ViewId{2}, swedishRes->get());
-    auto swedishSub = swedish.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const swedishSub = swedish.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
     swedish.setPresentation(presentation);
 
     CHECK(german.trackIdAt(0) == umlaut);
@@ -75,7 +75,7 @@ namespace ao::rt::test
       .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}},
     };
     auto projection = env.createProjection(ViewId{1});
-    auto subscription = projection.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const subscription = projection.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
     projection.setPresentation(presentation);
     auto germanPtr = std::shared_ptr<TextOrderingPolicy const>{std::move(*germanRes)};
     auto swedishPtr = std::shared_ptr<TextOrderingPolicy const>{std::move(*swedishRes)};
@@ -186,8 +186,8 @@ namespace ao::rt::test
     {
       for (std::size_t index = start; index < end; ++index)
       {
-        auto transaction = env.libraryFixture.library().readTransaction();
-        auto reader = env.libraryFixture.library().tracks().reader(transaction);
+        auto const transaction = env.libraryFixture.library().readTransaction();
+        auto const reader = env.libraryFixture.library().tracks().reader(transaction);
         auto const optV = reader.get(proj.trackIdAt(index), TrackStore::Reader::LoadMode::Hot);
 
         REQUIRE(optV);
@@ -205,8 +205,8 @@ namespace ao::rt::test
 
       for (std::size_t index = start; index < start + 9; ++index)
       {
-        auto transaction = env.libraryFixture.library().readTransaction();
-        auto reader = env.libraryFixture.library().tracks().reader(transaction);
+        auto const transaction = env.libraryFixture.library().readTransaction();
+        auto const reader = env.libraryFixture.library().tracks().reader(transaction);
         auto const optA = reader.get(proj.trackIdAt(index), TrackStore::Reader::LoadMode::Hot);
         auto const optB = reader.get(proj.trackIdAt(index + 1), TrackStore::Reader::LoadMode::Hot);
 
@@ -278,8 +278,8 @@ namespace ao::rt::test
     std::uint16_t previousTrack = 0;
 
     auto const& dictionary = env.libraryFixture.library().dictionary();
-    auto transaction = env.libraryFixture.library().readTransaction();
-    auto reader = env.libraryFixture.library().tracks().reader(transaction);
+    auto const transaction = env.libraryFixture.library().readTransaction();
+    auto const reader = env.libraryFixture.library().tracks().reader(transaction);
 
     for (std::size_t i = 0; i < 15; ++i)
     {
@@ -455,8 +455,8 @@ namespace ao::rt::test
     REQUIRE(proj.size() == 6);
 
     auto const& dictionary = env.libraryFixture.library().dictionary();
-    auto transaction = env.libraryFixture.library().readTransaction();
-    auto reader = env.libraryFixture.library().tracks().reader(transaction);
+    auto const transaction = env.libraryFixture.library().readTransaction();
+    auto const reader = env.libraryFixture.library().tracks().reader(transaction);
 
     auto orderedAlbums = std::vector<std::string>{};
     auto orderedMovements = std::vector<std::uint16_t>{};
@@ -490,12 +490,12 @@ namespace ao::rt::test
     env.setupFiltered(ids);
 
     auto proj = env.createProjection(ViewId{1});
-    auto sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None, .sortBy = {TrackSortTerm{.field = TrackSortField::Year, .ascending = true}}});
 
-    auto checkOrder = [&](bool ascending)
+    auto const checkOrder = [&](bool ascending)
     {
       REQUIRE(proj.size() == ids.size());
 
@@ -618,7 +618,7 @@ namespace ao::rt::test
 
     for (std::int32_t i = 0; i < 15; ++i)
     {
-      auto title = std::string(1, static_cast<char>('A' + ((i * 7) % 15)));
+      auto const title = std::string(1, static_cast<char>('A' + ((i * 7) % 15)));
       ids.push_back(env.libraryFixture.addTrack(
         library::test::makeTrackSpec(title, static_cast<std::uint16_t>(2000 + ((i * 3) % 20)))));
     }
@@ -626,7 +626,7 @@ namespace ao::rt::test
     env.setupFiltered(ids);
 
     auto proj = env.createProjection(ViewId{1});
-    auto sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None, .sortBy = {TrackSortTerm{.field = TrackSortField::Year, .ascending = true}}});
@@ -634,8 +634,8 @@ namespace ao::rt::test
 
     for (std::size_t i = 0; i < 14; ++i)
     {
-      auto transaction = env.libraryFixture.library().readTransaction();
-      auto reader = env.libraryFixture.library().tracks().reader(transaction);
+      auto const transaction = env.libraryFixture.library().readTransaction();
+      auto const reader = env.libraryFixture.library().tracks().reader(transaction);
       auto optA = reader.get(proj.trackIdAt(i), TrackStore::Reader::LoadMode::Hot);
       auto optB = reader.get(proj.trackIdAt(i + 1), TrackStore::Reader::LoadMode::Hot);
       REQUIRE(optA);
@@ -652,8 +652,8 @@ namespace ao::rt::test
 
     for (std::size_t i = 0; i < 14; ++i)
     {
-      auto transaction = env.libraryFixture.library().readTransaction();
-      auto reader = env.libraryFixture.library().tracks().reader(transaction);
+      auto const transaction = env.libraryFixture.library().readTransaction();
+      auto const reader = env.libraryFixture.library().tracks().reader(transaction);
       auto optA = reader.get(proj.trackIdAt(i), TrackStore::Reader::LoadMode::Hot);
       auto optB = reader.get(proj.trackIdAt(i + 1), TrackStore::Reader::LoadMode::Hot);
       REQUIRE(optA);
@@ -671,7 +671,7 @@ namespace ao::rt::test
     env.setupFiltered({{id1, id2}});
 
     auto proj = env.createProjection(ViewId{1});
-    auto sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::None,
                                                .sortBy = {

@@ -176,7 +176,8 @@ namespace ao::gtk::test
     REQUIRE(gtkLabel);
 
     auto optRequest = std::optional<rt::PlaybackRevealTrackRequest>{};
-    auto sub = runtime.playback().events().onRevealTrackRequested([&](auto const& ev) noexcept { optRequest = ev; });
+    auto const sub =
+      runtime.playback().events().onRevealTrackRequested([&](auto const& ev) noexcept { optRequest = ev; });
 
     auto const trackId = addPlayableTrack(fixture.owner(), "Reveal Song", "Reveal Artist");
     startPlayback(runtime, trackId);

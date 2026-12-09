@@ -28,7 +28,7 @@ namespace ao::audio::backend::detail::test
     STATIC_REQUIRE_FALSE(std::is_move_assignable_v<CoreAudioRenderAdmission::Scope>);
     STATIC_REQUIRE(std::is_nothrow_move_constructible_v<CoreAudioRenderAdmission::Scope>);
 
-    auto control = CoreAudioRunControl{};
+    auto const control = CoreAudioRunControl{};
     auto mailbox = CoreAudioControlMailbox{};
     auto admission = CoreAudioRenderAdmission{};
 
@@ -199,7 +199,7 @@ namespace ao::audio::backend::detail::test
     REQUIRE(optSourceScope);
 
     {
-      auto movedScope = std::move(*optSourceScope);
+      auto const movedScope = std::move(*optSourceScope);
       CHECK(movedScope.generation() == generation);
 
       // Destroying the moved-from scope must not return a second borrow.
@@ -335,7 +335,7 @@ namespace ao::audio::backend::detail::test
     CHECK_FALSE(closeReturned.load(std::memory_order_acquire));
 
     {
-      auto lock = std::scoped_lock{releaseMutex};
+      auto const lock = std::scoped_lock{releaseMutex};
       releasePhase = 1U;
     }
     releaseSignal.notify_all();
@@ -350,7 +350,7 @@ namespace ao::audio::backend::detail::test
     CHECK_FALSE(publishedTargetMissing.load(std::memory_order_acquire));
 
     {
-      auto lock = std::scoped_lock{releaseMutex};
+      auto const lock = std::scoped_lock{releaseMutex};
       releasePhase = 2U;
     }
     releaseSignal.notify_all();
@@ -383,7 +383,7 @@ namespace ao::audio::backend::detail::test
     auto holder =
       std::jthread{[&](std::stop_token stopToken)
                    {
-                     auto optScope = admission.tryEnter();
+                     auto const optScope = admission.tryEnter();
                      admittedResult.store(optScope.has_value(), std::memory_order_release);
                      admittedLatch.count_down();
 
@@ -432,7 +432,7 @@ namespace ao::audio::backend::detail::test
     CHECK_FALSE(closeReturned.load(std::memory_order_acquire));
 
     {
-      auto lock = std::scoped_lock{releaseMutex};
+      auto const lock = std::scoped_lock{releaseMutex};
       releasePhase = 1U;
     }
     releaseSignal.notify_all();

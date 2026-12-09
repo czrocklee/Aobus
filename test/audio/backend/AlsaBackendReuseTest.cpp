@@ -20,7 +20,7 @@ namespace ao::audio::backend::test
   {
     auto const device = Device{
       .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const backend = AlsaExclusiveBackend{device, kProfileExclusive};
     Backend const& dispatch = backend;
     auto const unidentified = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto identified = unidentified;

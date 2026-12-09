@@ -172,7 +172,7 @@ namespace ao::audio::test
 
     auto observation = DecodeObservation{};
     auto const& delayChange = observation.optDelayChange.emplace();
-    auto guard = observe(observation); // Arm the next AU only after the trimmed read.
+    auto const guard = observe(observation); // Arm the next AU only after the trimmed read.
     auto const failedRes = decoderPtr->readNextBlock();
     CHECK(delayChange.nativeResult == AAC_DEC_OK);
     CHECK(delayChange.optChangedInfo);
@@ -197,7 +197,7 @@ namespace ao::audio::test
     readPackets(*decoderPtr, 44);
     auto ready = std::binary_semaphore{0};
     auto observation = DecodeObservation{};
-    auto guard = observe(observation);
+    auto const guard = observe(observation);
     auto sourcePtr = std::make_unique<StreamingSource>(std::move(decoderPtr), info, milliseconds{1}, milliseconds{1});
     REQUIRE(sourcePtr->prepare());
     sourcePtr->activate({}, [&](std::stop_token) { ready.release(); });
@@ -263,7 +263,7 @@ namespace ao::audio::test
     auto const borrowed = ao::test::requireValue(decoderPtr->readNextBlock());
     auto const saved = std::vector<std::byte>{borrowed.bytes.begin(), borrowed.bytes.end()};
     auto observation = DecodeObservation{};
-    auto guard = observe(observation);
+    auto const guard = observe(observation);
 
     SECTION("Cancellation between access units")
     {

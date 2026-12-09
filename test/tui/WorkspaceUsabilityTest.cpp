@@ -35,7 +35,7 @@ namespace ao::tui::test
     {
       INFO(locale);
       auto const catalog = ao::test::messageCatalog(locale);
-      auto activity = uimodel::ActivityStatusViewState{
+      auto const activity = uimodel::ActivityStatusViewState{
         .compact = {.kind = uimodel::ActivityStatusKind::Info, .text = std::string(200, 'i')}};
       auto activityBox = ftxui::Box{.x_max = 10, .y_max = 0};
       auto actions = std::list<StatusActionHitRegion>{};
@@ -64,7 +64,7 @@ namespace ao::tui::test
 
   TEST_CASE("StatusBar - narrow warning remains discoverable without displacing filter recovery")
   {
-    auto activity = uimodel::ActivityStatusViewState{
+    auto const activity = uimodel::ActivityStatusViewState{
       .compact = {.kind = uimodel::ActivityStatusKind::Warning, .text = "An actionable warning"}};
     auto activityBox = ftxui::Box{};
     auto const rendered = renderElement(statusBar(ao::test::englishMessageCatalog(),

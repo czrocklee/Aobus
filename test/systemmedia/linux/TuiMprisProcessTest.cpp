@@ -110,7 +110,7 @@ namespace ao::systemmedia::test
           throw std::runtime_error{"Could not resolve test PTY"};
         }
 
-        auto slave = TerminalDescriptor{::open(terminalName.data(), O_RDWR | O_NOCTTY | O_CLOEXEC)};
+        auto const slave = TerminalDescriptor{::open(terminalName.data(), O_RDWR | O_NOCTTY | O_CLOEXEC)};
         auto size = ::winsize{.ws_row = 30, .ws_col = 110, .ws_xpixel = 0, .ws_ypixel = 0};
 
         // NOLINTNEXTLINE(misc-include-cleaner) -- <sys/ioctl.h> provides this platform ioctl macro.
@@ -119,7 +119,7 @@ namespace ao::systemmedia::test
           throw std::runtime_error{"Could not size test PTY"};
         }
 
-        auto launcherPtr =
+        auto const launcherPtr =
           utility::makeUniquePtr<::g_object_unref>(::g_subprocess_launcher_new(G_SUBPROCESS_FLAGS_NONE));
         auto* const launcher = launcherPtr.get();
         auto const library = root / "library";
@@ -411,13 +411,13 @@ namespace ao::systemmedia::test
     {
       auto reply = busCall(client, "ListNames", nullptr, G_VARIANT_TYPE("(as)"));
       REQUIRE(reply);
-      auto namesPtr = takeVariant(::g_variant_get_child_value(reply.value(), 0));
+      auto const namesPtr = takeVariant(::g_variant_get_child_value(reply.value(), 0));
       auto names = std::vector<std::string>{};
 
       for (::gsize index = 0; index < ::g_variant_n_children(namesPtr.get()); ++index)
       {
-        auto namePtr = takeVariant(::g_variant_get_child_value(namesPtr.get(), index));
-        auto name = std::string{::g_variant_get_string(namePtr.get(), nullptr)};
+        auto const namePtr = takeVariant(::g_variant_get_child_value(namesPtr.get(), index));
+        auto const name = std::string{::g_variant_get_string(namePtr.get(), nullptr)};
 
         if (name.starts_with(kNamePrefix))
         {
@@ -485,7 +485,7 @@ namespace ao::systemmedia::test
 
     std::string socketAddress(std::filesystem::path const& path)
     {
-      auto escapedPtr = utility::makeUniquePtr<::g_free>(::g_dbus_address_escape_value(path.c_str()));
+      auto const escapedPtr = utility::makeUniquePtr<::g_free>(::g_dbus_address_escape_value(path.c_str()));
       return "unix:path=" + std::string{escapedPtr.get()};
     }
   } // namespace
@@ -493,8 +493,8 @@ namespace ao::systemmedia::test
   TEST_CASE("TUI system media - default and explicit auto acknowledge Quit before clean process exit", "[concurrency]")
   {
     auto const* const mode = GENERATE("", "auto");
-    auto directory = ao::test::TempDir{};
-    auto bus = PrivateBus{};
+    auto const directory = ao::test::TempDir{};
+    auto const bus = PrivateBus{};
     auto client = BusClient{bus.address()};
     auto process = TuiProcess{directory.path(), {bus.address(), directory.path() / "runtime"}, mode};
     auto const name = awaitName(process, client);
@@ -502,7 +502,7 @@ namespace ao::systemmedia::test
       name, kPropertiesInterface, "GetAll", ::g_variant_new("(s)", kRootInterface), G_VARIANT_TYPE("(a{sv})"));
     auto reply = awaitCallWithoutOwnerProgress(pending);
     REQUIRE(reply);
-    auto propertiesPtr = takeVariant(::g_variant_get_child_value(reply.value(), 0));
+    auto const propertiesPtr = takeVariant(::g_variant_get_child_value(reply.value(), 0));
     char const* identity = nullptr;
     ::gboolean canQuit = FALSE;
     ::gboolean canRaise = TRUE;
@@ -522,8 +522,8 @@ namespace ao::systemmedia::test
   TEST_CASE("TUI system media - keyboard and signal exits release the real process bus name")
   {
     auto const keyboard = GENERATE(true, false);
-    auto directory = ao::test::TempDir{};
-    auto bus = PrivateBus{};
+    auto const directory = ao::test::TempDir{};
+    auto const bus = PrivateBus{};
     auto client = BusClient{bus.address()};
     auto process = TuiProcess{directory.path(), {bus.address(), directory.path() / "runtime"}, "auto"};
     std::ignore = awaitName(process, client);
@@ -544,9 +544,9 @@ namespace ao::systemmedia::test
 
   TEST_CASE("TUI system media - explicit off runs normally without owning a media name")
   {
-    auto directory = ao::test::TempDir{};
-    auto bus = PrivateBus{};
-    auto client = BusClient{bus.address()};
+    auto const directory = ao::test::TempDir{};
+    auto const bus = PrivateBus{};
+    auto const client = BusClient{bus.address()};
     auto process = TuiProcess{directory.path(), {bus.address(), directory.path() / "runtime"}, "off"};
     process.awaitScreen();
     // Readiness/end snapshots are bounded black-box absence evidence, not proof
@@ -560,9 +560,9 @@ namespace ao::systemmedia::test
 
   TEST_CASE("TUI system media - invalid option is rejected by the product parser before screen startup")
   {
-    auto directory = ao::test::TempDir{};
-    auto bus = PrivateBus{};
-    auto client = BusClient{bus.address()};
+    auto const directory = ao::test::TempDir{};
+    auto const bus = PrivateBus{};
+    auto const client = BusClient{bus.address()};
     auto process = TuiProcess{directory.path(), {bus.address(), directory.path() / "runtime"}, "invalid"};
     REQUIRE_THROWS_WITH(process.awaitScreen(),
                         Catch::Matchers::ContainsSubstring("TUI exited before condition (exit code ") &&
@@ -578,26 +578,27 @@ namespace ao::systemmedia::test
   {
     auto const* const environmentMode = GENERATE("unset", "empty", "invalid", "explicit", "relative");
     CAPTURE(environmentMode);
-    auto directory = ao::test::TempDir{};
+    auto const directory = ao::test::TempDir{};
     // CI nests Nix temporary roots. Bind through a short owned alias so sun_path
     // capacity does not depend on TMPDIR, without changing the process environment.
     auto const runtimeAlias = std::filesystem::path{"/tmp"} / ("mpris-" + directory.path().filename().string());
     bool isRuntimeAliasCreated = false;
-    auto runtimeAliasScope = utility::ScopedRegistration{[&runtimeAlias, &isRuntimeAliasCreated] noexcept
-                                                         {
-                                                           if (isRuntimeAliasCreated)
-                                                           {
-                                                             auto error = std::error_code{};
-                                                             std::ignore = std::filesystem::remove(runtimeAlias, error);
-                                                           }
-                                                         }};
+    auto const runtimeAliasScope = utility::ScopedRegistration{[&runtimeAlias, &isRuntimeAliasCreated] noexcept
+                                                               {
+                                                                 if (isRuntimeAliasCreated)
+                                                                 {
+                                                                   auto error = std::error_code{};
+                                                                   std::ignore =
+                                                                     std::filesystem::remove(runtimeAlias, error);
+                                                                 }
+                                                               }};
     std::filesystem::create_directory_symlink(directory.path(), runtimeAlias);
     isRuntimeAliasCreated = true;
     auto const runtime = runtimeAlias / "runtime space,%=socket";
     std::filesystem::create_directories(runtime);
-    auto fallbackBus = PrivateBus{socketAddress(runtime / "bus")};
+    auto const fallbackBus = PrivateBus{socketAddress(runtime / "bus")};
     auto fallbackClient = BusClient{fallbackBus.address()};
-    auto explicitBus = PrivateBus{};
+    auto const explicitBus = PrivateBus{};
     auto explicitClient = BusClient{explicitBus.address()};
     auto environment = ChildEnvironment{.optBusAddress = std::nullopt, .runtimeDirectory = runtime};
 
@@ -636,7 +637,7 @@ namespace ao::systemmedia::test
     else
     {
       auto& selectedClient = std::string_view{environmentMode} == "explicit" ? explicitClient : fallbackClient;
-      auto& otherClient = std::string_view{environmentMode} == "explicit" ? fallbackClient : explicitClient;
+      auto const& otherClient = std::string_view{environmentMode} == "explicit" ? fallbackClient : explicitClient;
       auto const name = awaitName(process, selectedClient);
       CHECK(tuiNames(otherClient).empty());
       requireQuit(process, selectedClient, name);
@@ -649,7 +650,7 @@ namespace ao::systemmedia::test
   TEST_CASE("TUI system media - absent or nonsocket runtime bus leaves the process usable")
   {
     auto const regularFile = GENERATE(false, true);
-    auto directory = ao::test::TempDir{};
+    auto const directory = ao::test::TempDir{};
     auto const runtime = directory.path() / "runtime";
     std::filesystem::create_directories(runtime);
 

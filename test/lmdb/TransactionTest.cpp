@@ -41,7 +41,7 @@ namespace ao::lmdb::test
   TEST_CASE("ReadTransaction - destruction releases the last reader slot")
   {
     auto const temp = ao::test::TempDir{};
-    auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxReaders = 1});
+    auto const env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxReaders = 1});
 
     {
       auto const snapshot = beginReadTransaction(env);
@@ -57,26 +57,26 @@ namespace ao::lmdb::test
 
   TEST_CASE("ReadTransaction - move constructor transfers usable transactions")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     REQUIRE(wtxn.commit());
 
     auto txn1 = beginReadTransaction(env);
-    auto txn2 = ReadTransaction{std::move(txn1)};
-    auto reader = db.reader(txn2);
+    auto const txn2 = ReadTransaction{std::move(txn1)};
+    auto const reader = db.reader(txn2);
     CHECK(reader.begin() == reader.end());
   }
 
   TEST_CASE("WriteTransaction - commit persists written data")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
     REQUIRE(writer.create(1, createStringData("test data")));
     CHECK(wtxn.isActive());
@@ -85,8 +85,8 @@ namespace ao::lmdb::test
     CHECK_FALSE(wtxn.isActive());
     CHECK(wtxn.isFinished());
 
-    auto wtxn2 = beginWriteTransaction(env);
-    auto reader = db.reader(wtxn2);
+    auto const wtxn2 = beginWriteTransaction(env);
+    auto const reader = db.reader(wtxn2);
     auto it = reader.begin();
     REQUIRE(it != reader.end());
     REQUIRE(static_cast<std::uint32_t>(it->first) == 1);
@@ -95,11 +95,11 @@ namespace ao::lmdb::test
 
   TEST_CASE("WriteTransaction - destructor without commit aborts")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto dbTxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(dbTxn, "test");
+    auto const db = openIntegerKeyDatabase(dbTxn, "test");
     REQUIRE(dbTxn.commit());
 
     {
@@ -108,8 +108,8 @@ namespace ao::lmdb::test
       REQUIRE(writer.create(1, createStringData("uncommitted")));
     }
 
-    auto txn = beginReadTransaction(env);
-    auto reader = db.reader(txn);
+    auto const txn = beginReadTransaction(env);
+    auto const reader = db.reader(txn);
     REQUIRE_FALSE(reader.get(1).has_value());
   }
 
@@ -118,7 +118,7 @@ namespace ao::lmdb::test
     auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
     auto transaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(transaction, "test");
+    auto const db = openIntegerKeyDatabase(transaction, "test");
     auto writer = db.writer(transaction);
     REQUIRE(writer.create(1, createStringData("aborted")));
 
@@ -128,7 +128,7 @@ namespace ao::lmdb::test
     CHECK_NOTHROW(transaction.abort());
 
     auto reopenTransaction = beginWriteTransaction(env);
-    auto reopened = openIntegerKeyDatabase(reopenTransaction, "test");
+    auto const reopened = openIntegerKeyDatabase(reopenTransaction, "test");
     REQUIRE(reopenTransaction.commit());
     auto const readTransaction = beginReadTransaction(env);
     CHECK_FALSE(reopened.reader(readTransaction).get(1));
@@ -136,11 +136,11 @@ namespace ao::lmdb::test
 
   TEST_CASE("WriteTransaction - move constructor transfers usable transactions")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     REQUIRE(wtxn.commit());
 
     auto txn1 = beginWriteTransaction(env);

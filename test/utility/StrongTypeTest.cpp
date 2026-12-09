@@ -51,7 +51,7 @@ namespace ao::utility::test
     auto id1 = StringId{"test"};
     auto id2 = StringId{"test"};
     auto id3 = StringId{"other"};
-    auto idEmpty = StringId{};
+    auto const idEmpty = StringId{};
 
     CHECK(id1 == id2);
     CHECK(id1 != id3);

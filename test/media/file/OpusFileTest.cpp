@@ -298,7 +298,7 @@ namespace ao::media::file::opus::test
       spec.optTagsPacket = makeTagsPacket(comments);
       auto const temp = TempFile{makeStreamBytes(spec), ".opus"};
       auto const file = File{temp.path};
-      auto content = readContent(file);
+      auto const content = readContent(file);
 
       CHECK(content.bitDepth() == BitDepth{});
       CHECK(content.events() == std::vector<Event>{

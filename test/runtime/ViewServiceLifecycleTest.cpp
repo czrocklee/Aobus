@@ -24,7 +24,7 @@ namespace ao::rt::test
 {
   TEST_CASE("ViewService - workspace starts without live views")
   {
-    auto env = ViewServiceFixture{};
+    auto const env = ViewServiceFixture{};
 
     CHECK(env.workspace.snapshot().openViews.empty());
   }
@@ -83,7 +83,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - closed views are absent from state and projection lookups")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const viewId = env.requireView();
 
     REQUIRE(env.workspace.closeView(viewId));
@@ -113,7 +113,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - closing a view transitions its source from live to missing")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const viewId = env.requireView();
 
     auto const stateRes = service.listSourceState(viewId);
@@ -130,7 +130,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - destroyed views reject launch-context capture")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const viewId = env.requireView();
 
     REQUIRE(env.workspace.closeView(viewId));
@@ -143,7 +143,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - close releases the owned projection")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const viewId = env.requireView();
     auto projectionWeakPtr = std::weak_ptr<TrackListProjection const>{};
 
@@ -201,7 +201,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - findTrackListProjection returns the owned projection")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
 
     auto const result = env.requireView();
     auto const projectionRes = service.findTrackListProjection(result);
@@ -215,7 +215,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - playback launch captures the explicit initial presentation order")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const order = std::vector{TrackSortTerm{.field = TrackSortField::Title, .ascending = false}};
     auto presentation = defaultTrackPresentationSpec();
     presentation.sortBy = order;
@@ -233,7 +233,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - projection subscription replays initial reset")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
 
     auto const result = env.requireView();
     auto const projectionRes = service.findTrackListProjection(result);

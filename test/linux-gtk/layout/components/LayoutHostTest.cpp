@@ -107,12 +107,12 @@ namespace ao::gtk::layout::test
     auto host = LayoutHost{};
     // LayoutHost does not own LayoutSession advancement. This lower-level
     // fixture deliberately models the caller-owned apply-before-commit order.
-    auto install = [&](LayoutDocument const& document)
+    auto const install = [&](LayoutDocument const& document)
     {
       auto componentState = session.componentState();
       componentState.preset = "classic";
       ctx.buildSnapshot = session.buildSnapshot(componentState, false).value();
-      auto prepared = ao::test::requireValue(prepareLayout(document));
+      auto const prepared = ao::test::requireValue(prepareLayout(document));
       auto tree = ao::test::requireValue(host.prepare(ctx, prepared));
       session.apply(document, std::move(componentState), tree.generation());
       host.commit(std::move(tree));
@@ -184,7 +184,7 @@ namespace ao::gtk::layout::test
       auto rejected = LayoutDocument{};
       rejected.root.type = "test.null";
       ctx.buildSnapshot = session.buildSnapshot().value();
-      auto prepared = ao::test::requireValue(prepareLayout(rejected));
+      auto const prepared = ao::test::requireValue(prepareLayout(rejected));
       CHECK_FALSE(host.prepare(ctx, prepared));
       CHECK(host.get_first_child() == activeChild);
       CHECK(session.generation() == activeGeneration);
@@ -200,8 +200,8 @@ namespace ao::gtk::layout::test
       auto replacement = LayoutDocument{};
       replacement.root.type = "spacer";
       ctx.buildSnapshot = session.buildSnapshot().value();
-      auto prepared = ao::test::requireValue(prepareLayout(replacement));
-      auto pending = ao::test::requireValue(host.prepare(ctx, prepared));
+      auto const prepared = ao::test::requireValue(prepareLayout(replacement));
+      auto const pending = ao::test::requireValue(host.prepare(ctx, prepared));
 
       CHECK(pending.generation() == activeGeneration + 1);
       CHECK(host.get_first_child() == activeChild);
@@ -224,17 +224,17 @@ namespace ao::gtk::layout::test
       auto const actionRegistry2 = ActionRegistry{registry2.schema()};
       auto session2 = uimodel::LayoutSession{};
       auto buildSnapshot2 = session2.buildSnapshot().value();
-      auto ctx2 = LayoutBuildContext{.registry = registry2,
-                                     .actionRegistry = actionRegistry2,
-                                     .parentWindow = window2,
-                                     .session = session2,
-                                     .buildSnapshot = std::move(buildSnapshot2)};
+      auto const ctx2 = LayoutBuildContext{.registry = registry2,
+                                           .actionRegistry = actionRegistry2,
+                                           .parentWindow = window2,
+                                           .session = session2,
+                                           .buildSnapshot = std::move(buildSnapshot2)};
 
       auto doc = LayoutDocument{};
       doc.root.type = "status.message";
 
       auto host2 = LayoutHost{};
-      auto prepared = ao::test::requireValue(prepareLayout(doc));
+      auto const prepared = ao::test::requireValue(prepareLayout(doc));
       auto tree = ao::test::requireValue(host2.prepare(ctx2, prepared));
       session2.apply(std::move(doc), {}, tree.generation());
       host2.commit(std::move(tree));
@@ -249,7 +249,7 @@ namespace ao::gtk::layout::test
   TEST_CASE("LayoutHost - each prepare uses its context registry for the root, children and tooltip")
   {
     [[maybe_unused]] auto const appPtr = ao::gtk::test::ensureGtkApplication();
-    auto registerComponents = [](ComponentRegistry& registry, std::string const& name)
+    auto const registerComponents = [](ComponentRegistry& registry, std::string const& name)
     {
       registerBoxComponent(registry);
       registry.registerSharedComponent("label",
@@ -269,18 +269,19 @@ namespace ao::gtk::layout::test
     auto window = Gtk::Window{};
     auto session = LayoutSession{};
     auto host = LayoutHost{};
-    auto install = [&](ComponentRegistry const& registry, ActionRegistry const& actions, LayoutDocument const& doc)
+    auto const install = [&](
+                           ComponentRegistry const& registry, ActionRegistry const& actions, LayoutDocument const& doc)
     {
-      auto ctx = LayoutBuildContext{.registry = registry,
-                                    .actionRegistry = actions,
-                                    .parentWindow = window,
-                                    .session = session,
-                                    .buildSnapshot = session.buildSnapshot().value()};
+      auto const ctx = LayoutBuildContext{.registry = registry,
+                                          .actionRegistry = actions,
+                                          .parentWindow = window,
+                                          .session = session,
+                                          .buildSnapshot = session.buildSnapshot().value()};
       auto tree = ao::test::requireValue(host.prepare(ctx, preparedLayout(doc)));
       session.apply(doc, {}, tree.generation());
       host.commit(std::move(tree));
     };
-    auto checkProbe = [&](std::string_view const id, std::string_view const expected)
+    auto const checkProbe = [&](std::string_view const id, std::string_view const expected)
     {
       auto const* label = ao::gtk::test::findWidgetByClass<Gtk::Label>(host, id);
       REQUIRE(label != nullptr);
@@ -353,7 +354,7 @@ namespace ao::gtk::layout::test
                                  return makeFailingComponent(context, node);
                                });
 
-    auto actions = ActionRegistry{registry.schema()};
+    auto const actions = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = session.buildSnapshot().value();
     auto context = LayoutBuildContext{.registry = registry,
@@ -367,15 +368,15 @@ namespace ao::gtk::layout::test
       auto optSnapshot = session.buildSnapshot();
       REQUIRE(optSnapshot);
       context.buildSnapshot = std::move(*optSnapshot);
-      auto prepared = ao::test::requireValue(prepareLayout(document));
+      auto const prepared = ao::test::requireValue(prepareLayout(document));
       return host.prepare(context, prepared);
     };
-    auto commit = [&](LayoutDocument const& document, LayoutHost::PreparedTree tree)
+    auto const commit = [&](LayoutDocument const& document, LayoutHost::PreparedTree tree)
     {
       session.apply(document, {}, tree.generation());
       host.commit(std::move(tree));
     };
-    auto checkPreparationFailure = [&](LayoutNode const& candidate)
+    auto const checkPreparationFailure = [&](LayoutNode const& candidate)
     {
       auto rejected = LayoutDocument{};
       rejected.root.type = "box";
@@ -403,7 +404,7 @@ namespace ao::gtk::layout::test
     REQUIRE(activePage != nullptr);
     auto const* const initialPage = activePage->pagePtr.get();
     REQUIRE(initialPage != nullptr);
-    auto checkStyle = [&](Style style)
+    auto const checkStyle = [&](Style style)
     {
       CHECK(trackPageHost.groupCoverPlaceholderStyle() == style);
       auto const* const page = trackPageHost.find(viewId);
@@ -416,7 +417,7 @@ namespace ao::gtk::layout::test
     bool parentChanged = false;
     auto const parentConnection = sigc::scoped_connection{
       stack.property_parent().signal_changed().connect([&parentChanged] { parentChanged = true; })};
-    auto checkActiveTree = [&]
+    auto const checkActiveTree = [&]
     {
       CHECK(session.generation() == activeGeneration);
       CHECK(host.get_first_child() == tableParent);

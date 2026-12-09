@@ -26,7 +26,7 @@ namespace ao::test
 
     SECTION("Result<T> integration with makeError")
     {
-      auto fn = [] -> Result<int> { return makeError(Error::Code::InvalidState, "Bad state"); };
+      auto const fn = [] -> Result<int> { return makeError(Error::Code::InvalidState, "Bad state"); };
 
       auto const res = fn();
       REQUIRE_FALSE(res);

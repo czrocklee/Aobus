@@ -97,7 +97,7 @@ namespace ao::rt::test
 
       bool hasTag(TrackId const trackId, std::string_view const tag) const
       {
-        auto transaction = storage.library().readTransaction();
+        auto const transaction = storage.library().readTransaction();
         auto const optView =
           storage.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
         REQUIRE(optView);
@@ -108,7 +108,7 @@ namespace ao::rt::test
 
       std::vector<TrackId> storedOrder(ListId const listId) const
       {
-        auto transaction = storage.library().readTransaction();
+        auto const transaction = storage.library().readTransaction();
         auto const optView = storage.library().lists().reader(transaction).get(listId);
         REQUIRE(optView);
         return {optView->orderTrackIds().begin(), optView->orderTrackIds().end()};
@@ -116,13 +116,13 @@ namespace ao::rt::test
 
       bool hasList(ListId const listId) const
       {
-        auto transaction = storage.library().readTransaction();
+        auto const transaction = storage.library().readTransaction();
         return storage.library().lists().reader(transaction).get(listId).has_value();
       }
 
       std::uint64_t revision() const
       {
-        auto transaction = storage.library().readTransaction();
+        auto const transaction = storage.library().readTransaction();
         return storage.library().libraryRevision(transaction);
       }
 
@@ -158,7 +158,7 @@ namespace ao::rt::test
     auto fixture = ListMembershipFixture{};
     auto const trackId = fixture.addTrack("Road Song");
     auto const listId = fixture.seedList("Road Trip", R"(#"road-trip")");
-    auto targets = fixture.bind(std::array{trackId});
+    auto const targets = fixture.bind(std::array{trackId});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().addTracksToListAsync(listId, targets));
@@ -182,7 +182,7 @@ namespace ao::rt::test
     auto fixture = ListMembershipFixture{};
     auto const trackId = fixture.addTrack("Road Song");
     auto const listId = fixture.seedList("Road Trip", R"(#"road-trip")");
-    auto targets = fixture.bind(std::array{trackId});
+    auto const targets = fixture.bind(std::array{trackId});
     auto firstRes = fixture.run(fixture.commands().addTracksToListAsync(listId, targets));
     REQUIRE(firstRes);
     REQUIRE(firstRes->optNextTargets);
@@ -239,7 +239,7 @@ namespace ao::rt::test
     auto const childId = fixture.seedList("Playlist", "#playlist", parentId);
     auto const eligibleTag = std::array{std::string{"eligible"}};
     fixture.editTags(std::array{eligible}, eligibleTag, {});
-    auto targets = fixture.bind(std::array{eligible, outside});
+    auto const targets = fixture.bind(std::array{eligible, outside});
     fixture.clearEvents();
 
     auto const rejectedRes = fixture.run(fixture.commands().addTracksToListAsync(childId, targets));
@@ -251,7 +251,7 @@ namespace ao::rt::test
     CHECK_FALSE(fixture.hasTag(outside, "playlist"));
     CHECK(fixture.events.empty());
 
-    auto eligibleTargets = fixture.bind(std::array{eligible});
+    auto const eligibleTargets = fixture.bind(std::array{eligible});
     auto const acceptedRes = fixture.run(fixture.commands().addTracksToListAsync(childId, eligibleTargets));
     REQUIRE(acceptedRes);
     CHECK(acceptedRes->status == AuthoringStatus::Applied);
@@ -264,7 +264,7 @@ namespace ao::rt::test
     auto const trackId = fixture.addTrack("Unchanged");
     auto const parentId = fixture.seedList("Invalid parent", "(");
     auto const childId = fixture.seedList("Playlist", "#playlist", parentId);
-    auto targets = fixture.bind(std::array{trackId});
+    auto const targets = fixture.bind(std::array{trackId});
     fixture.clearEvents();
     auto const beforeRevision = fixture.revision();
 
@@ -286,7 +286,7 @@ namespace ao::rt::test
     auto const listId = fixture.seedList("Road Trip", R"(#"road-trip")", kInvalidListId, std::array{hidden, selected});
     auto const roadTrip = std::array{std::string{"road-trip"}};
     fixture.editTags(std::array{selected}, roadTrip, {});
-    auto targets = fixture.bind(std::array{selected});
+    auto const targets = fixture.bind(std::array{selected});
     fixture.clearEvents();
     auto const beforeRevision = fixture.revision();
 
@@ -371,7 +371,7 @@ namespace ao::rt::test
     auto fixture = ListMembershipFixture{};
     auto const trackId = fixture.addTrack("Computed");
     auto const listId = fixture.seedList("Computed", R"(#"road-trip" and $year >= 2020)");
-    auto targets = fixture.bind(std::array{trackId});
+    auto const targets = fixture.bind(std::array{trackId});
 
     auto const res = fixture.run(fixture.commands().addTracksToListAsync(listId, targets));
 

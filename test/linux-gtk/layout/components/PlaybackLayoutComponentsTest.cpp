@@ -169,7 +169,7 @@ namespace ao::gtk::layout::test
 
       REQUIRE(compPtr != nullptr);
 
-      auto& widget = compPtr->widget();
+      auto const& widget = compPtr->widget();
       CHECK(widget.has_css_class("ao-soul"));
 
       // The adapter must leave size requests to the authored layout.

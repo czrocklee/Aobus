@@ -67,7 +67,7 @@ namespace ao::rt::test
     "PlaybackSuccession - pending lookahead survives unrelated edits and publishes the successor's launch title",
     "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = playback_succession::PlaybackSuccessionTransportFixture{
       playback_succession::PlaybackSuccessionTransportFixtureConfig{
         .blockingGatePtr = gatePtr, .blockedFileName = "transport-playable-1.flac"}};

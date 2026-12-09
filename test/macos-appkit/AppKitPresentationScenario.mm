@@ -515,11 +515,11 @@ namespace
 
     // Copy the owning display inputs on the owner executor, without waiting or
     // retaining a read transaction across native rendering or authoring.
-    auto renderFromSnapshot = [&]
+    auto const renderFromSnapshot = [&]
     {
       auto optSeededRow = std::optional<ao::rt::TrackRow>{};
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         optSeededRow = snapshot.trackRow(trackId);
       }
       auto const detail = detailSnapshot({trackId});
@@ -529,7 +529,7 @@ namespace
 
     // Bounded authoring seed through the public runtime authoring path; the
     // completion flag is written on the callback executor after both resumes.
-    auto seedPerformanceMetadata =
+    auto const seedPerformanceMetadata =
       [&](ao::rt::MetadataPatch patch, char const* obligation, ao::TrackId targetId = ao::kInvalidTrackId)
     {
       auto bindingRes = session.runtime().library().bindTrackTargets(
@@ -620,7 +620,7 @@ namespace
     auto clearedTitle = std::string{};
     auto optClearedRow = std::optional<ao::rt::TrackRow>{};
     {
-      auto snapshot = session.runtime().library().snapshot();
+      auto const snapshot = session.runtime().library().snapshot();
       optClearedRow = snapshot.trackRow(trackId);
       auto const optCredits = snapshot.trackCredits(trackId);
       AO_INVARIANT(optClearedRow && !optClearedRow->recordingDate.isPresent(),
@@ -664,7 +664,7 @@ namespace
     seedPerformanceMetadata(
       populatedPatch, "the inspector must restore the populated recording date and credits before scrolling");
     {
-      auto snapshot = session.runtime().library().snapshot();
+      auto const snapshot = session.runtime().library().snapshot();
       auto const optRestoredRow = snapshot.trackRow(trackId);
       auto const optRestoredCredits = snapshot.trackCredits(trackId);
       AO_INVARIANT(optRestoredRow && populatedPatch.optRecordingDate &&
@@ -677,7 +677,7 @@ namespace
 
     auto optRow = std::optional<ao::rt::TrackRow>{};
     {
-      auto snapshot = session.runtime().library().snapshot();
+      auto const snapshot = session.runtime().library().snapshot();
       optRow = snapshot.trackRow(trackId);
     }
     auto const credits = detailSnapshot({trackId}).credits;
@@ -805,7 +805,7 @@ namespace
 
   void exerciseBrowserCells(ao::appkit::LibrarySession& session, AobusLibraryBrowser* browser)
   {
-    auto selectPresentation = [&](ao::rt::BuiltinPreset const preset)
+    auto const selectPresentation = [&](ao::rt::BuiltinPreset const preset)
     {
       auto const viewId = session.runtime().workspace().snapshot().activeViewId;
       auto viewRes = session.runtime().views().findTrackListState(viewId);
@@ -827,7 +827,7 @@ namespace
         },
         "browser presentation did not publish");
     };
-    auto groupRow = [&]
+    auto const groupRow = [&]
     {
       for (NSInteger row = 0; row < browser.tracks.numberOfRows; ++row)
       {
@@ -839,7 +839,7 @@ namespace
 
       return NSInteger{-1};
     };
-    auto directTextFieldCount = [](NSView* view)
+    auto const directTextFieldCount = [](NSView* view)
     {
       NSUInteger count = 0;
       auto* const subviews = view.subviews;
@@ -852,7 +852,7 @@ namespace
 
       return count;
     };
-    auto visibleTitleCells = [&]
+    auto const visibleTitleCells = [&]
     {
       auto* const cells = [NSMutableArray<NSView*> array];
       auto const titleColumn = [browser.tracks columnWithIdentifier:@"Title"];
@@ -1339,7 +1339,7 @@ namespace
 
   std::string readText(std::filesystem::path const& path)
   {
-    auto input = std::ifstream{path, std::ios::binary};
+    auto const input = std::ifstream{path, std::ios::binary};
     AO_INVARIANT(input.is_open(), "The AppKit workspace store must be readable");
     auto text = std::ostringstream{};
     text << input.rdbuf();

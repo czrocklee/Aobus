@@ -240,7 +240,7 @@ namespace ao::uimodel::test
     CHECK(res->changedTrackCount == 1);
     CHECK(res->forgottenPositionCount == 1);
     CHECK(commandsFixture.library().snapshot().selectionTags(std::array{trackId}).empty());
-    auto read = storage.library().readTransaction();
+    auto const read = storage.library().readTransaction();
     auto const optList = storage.library().lists().reader(read).get(listId);
     REQUIRE(optList);
     CHECK(optList->orderTrackIds().empty());
@@ -277,7 +277,7 @@ namespace ao::uimodel::test
     CHECK(res->tag == "road-trip");
     CHECK(res->forgottenPositionCount == 0);
 
-    auto scope = commandsFixture.library().snapshot();
+    auto const scope = commandsFixture.library().snapshot();
     CHECK(scope.selectionTags(std::array{trackId}) == std::vector<std::string>{"road-trip"});
   }
 

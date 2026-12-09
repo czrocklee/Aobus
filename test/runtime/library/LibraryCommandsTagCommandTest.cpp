@@ -53,7 +53,7 @@ namespace ao::rt::test
     auto& writer = commandsFixture;
 
     auto mutated = std::vector<TrackId>{};
-    auto sub =
+    auto const sub =
       changes.onChanged([&](LibraryChangeSet const& changeSet) noexcept { mutated = changeSet.tracksMutated; });
 
     auto const favorite = std::array{std::string{"Favorite"}};
@@ -82,7 +82,7 @@ namespace ao::rt::test
       [&](library::LibraryWrite& write)
       {
         auto writer = write.tracks();
-        auto stageTag = [&writer](TrackId const id, std::string_view const tag)
+        auto const stageTag = [&writer](TrackId const id, std::string_view const tag)
         {
           auto optBuilder = writer.loadForEdit(id, library::TrackWriter::EditTier::Hot);
           REQUIRE(optBuilder);
@@ -121,7 +121,7 @@ namespace ao::rt::test
     auto& writer = commandsFixture;
 
     auto mutated = std::vector<TrackId>{};
-    auto sub =
+    auto const sub =
       changes.onChanged([&](LibraryChangeSet const& changeSet) noexcept { mutated = changeSet.tracksMutated; });
 
     auto const favorite = std::array{std::string{"Favorite"}};
@@ -177,7 +177,7 @@ namespace ao::rt::test
 
     auto const revision = commandsFixture.bind(std::array{trackId}).revision();
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     auto const res = commandsFixture.editTags(std::array{trackId}, tag, tag);
@@ -200,7 +200,7 @@ namespace ao::rt::test
     auto const revisionBefore = writer.bind(std::array{trackId}).revision();
 
     std::size_t publicationCount = 0;
-    auto sub = changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
+    auto const sub = changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     auto const favorite = std::array{std::string{"Favorite"}};
 
@@ -208,7 +208,7 @@ namespace ao::rt::test
     REQUIRE_FALSE(replyRes);
     CHECK(replyRes.error().code == Error::Code::NotFound);
     CHECK(publicationCount == 0);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
   }
 
@@ -222,7 +222,7 @@ namespace ao::rt::test
     auto& writer = commandsFixture;
 
     auto mutated = std::vector<TrackId>{};
-    auto sub =
+    auto const sub =
       changes.onChanged([&](LibraryChangeSet const& changeSet) noexcept { mutated = changeSet.tracksMutated; });
 
     auto const favorite = std::array{std::string{"Favorite"}};
@@ -236,7 +236,7 @@ namespace ao::rt::test
     REQUIRE(mutated.size() == 1);
     CHECK(mutated[0] == trackId);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optTrack =
       libraryFixture.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
     REQUIRE(optTrack);
@@ -253,7 +253,7 @@ namespace ao::rt::test
     auto& writer = commandsFixture;
 
     auto mutated = std::vector<TrackId>{};
-    auto sub =
+    auto const sub =
       changes.onChanged([&](LibraryChangeSet const& changeSet) noexcept { mutated = changeSet.tracksMutated; });
 
     auto const nonExistent = std::array{std::string{"NonExistent"}};
@@ -274,7 +274,7 @@ namespace ao::rt::test
     auto const revisionBefore = writer.bind(std::array{trackId}).revision();
 
     std::size_t publicationCount = 0;
-    auto sub = changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
+    auto const sub = changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     auto const favorite = std::array{std::string{"Favorite"}};
 
@@ -282,7 +282,7 @@ namespace ao::rt::test
     REQUIRE_FALSE(replyRes);
     CHECK(replyRes.error().code == Error::Code::NotFound);
     CHECK(publicationCount == 0);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
   }
 } // namespace ao::rt::test

@@ -30,7 +30,7 @@ namespace ao::rt::test
 {
   TEST_CASE("PlaybackTransport control - initial state is correct")
   {
-    auto fixture = PlaybackTransportFixture<InlineExecutor>{};
+    auto const fixture = PlaybackTransportFixture<InlineExecutor>{};
 
     auto const& state = fixture.playbackTransport.state();
     CHECK(state.nowPlaying == NowPlayingInfo{});
@@ -45,13 +45,13 @@ namespace ao::rt::test
     fixture.onDevicesChangedCb(fixture.status.devices);
 
     bool preparingFired = false;
-    auto subPrep = fixture.playbackTransport.onPreparing([&] noexcept { preparingFired = true; });
+    auto const subPrep = fixture.playbackTransport.onPreparing([&] noexcept { preparingFired = true; });
 
     bool startedFired = false;
-    auto subStart = fixture.playbackTransport.onStarted([&] noexcept { startedFired = true; });
+    auto const subStart = fixture.playbackTransport.onStarted([&] noexcept { startedFired = true; });
 
     bool nowPlayingFired = false;
-    auto subNow = fixture.playbackTransport.onNowPlayingChanged(
+    auto const subNow = fixture.playbackTransport.onNowPlayingChanged(
       [&](auto const& ev) noexcept
       {
         if (ev.trackId == TrackId{1})
@@ -84,7 +84,7 @@ namespace ao::rt::test
                                                                          .album = "Fake Album"});
 
     bool pausedFired = false;
-    auto subPause = fixture.playbackTransport.onPaused([&] noexcept { pausedFired = true; });
+    auto const subPause = fixture.playbackTransport.onPaused([&] noexcept { pausedFired = true; });
     fixture.playbackTransport.pause();
     CHECK(pausedFired);
 
@@ -97,9 +97,9 @@ namespace ao::rt::test
     CHECK(fixture.playbackTransport.state().transport == audio::Transport::Playing);
 
     bool stoppedFired = false;
-    auto subStop = fixture.playbackTransport.onStopped([&] noexcept { stoppedFired = true; });
+    auto const subStop = fixture.playbackTransport.onStopped([&] noexcept { stoppedFired = true; });
     bool idleFired = false;
-    auto subIdle = fixture.playbackTransport.onIdle([&] noexcept { idleFired = true; });
+    auto const subIdle = fixture.playbackTransport.onIdle([&] noexcept { idleFired = true; });
 
     fixture.playbackTransport.stop();
     CHECK(stoppedFired);
@@ -159,8 +159,8 @@ namespace ao::rt::test
     auto fixture = PlaybackTransportFixture<InlineExecutor>{};
     std::int32_t pausedCount = 0;
     std::int32_t startedCount = 0;
-    auto pausedSub = fixture.playbackTransport.onPaused([&] noexcept { ++pausedCount; });
-    auto startedSub = fixture.playbackTransport.onStarted([&] noexcept { ++startedCount; });
+    auto const pausedSub = fixture.playbackTransport.onPaused([&] noexcept { ++pausedCount; });
+    auto const startedSub = fixture.playbackTransport.onStarted([&] noexcept { ++startedCount; });
 
     fixture.playbackTransport.pause();
     fixture.playbackTransport.resume();
@@ -203,7 +203,7 @@ namespace ao::rt::test
     bool seekFired = false;
     auto observedElapsed = std::chrono::milliseconds{};
     auto observedMode = PlaybackTransport::SeekMode::Preview;
-    auto sub = fixture.playbackTransport.onSeekUpdate(
+    auto const sub = fixture.playbackTransport.onSeekUpdate(
       [&](auto const& ev) noexcept
       {
         seekFired = true;
@@ -226,7 +226,7 @@ namespace ao::rt::test
 
     bool mutedChangedFired = false;
     bool lastMutedState = false;
-    auto sub = fixture.playbackTransport.onMutedChanged(
+    auto const sub = fixture.playbackTransport.onMutedChanged(
       [&](bool const muted) noexcept
       {
         mutedChangedFired = true;
@@ -367,7 +367,7 @@ namespace ao::rt::test
                     std::pair<float, float>{std::numeric_limits<float>::infinity(), 1.0F}})
     {
       CAPTURE(backendLevel, muted);
-      auto fixture = PlaybackTransportFixture<InlineExecutor>{};
+      auto const fixture = PlaybackTransportFixture<InlineExecutor>{};
       audio::test::SpyBackend<>& backend = *fixture.spyBackendPtr;
       auto& backendMock = backend.mock();
       fakeit::When(Method(backendMock, property))
@@ -409,7 +409,7 @@ namespace ao::rt::test
     CHECK(fixture.playbackTransport.state().ready);
 
     bool startedFired = false;
-    auto subStarted = fixture.playbackTransport.onStarted([&] noexcept { startedFired = true; });
+    auto const subStarted = fixture.playbackTransport.onStarted([&] noexcept { startedFired = true; });
     auto const fixturePath = audio::test::requireAudioFixture("basic_metadata.flac").string();
     auto const desc =
       playbackRequest(TrackId{77}, fixturePath, "Deferred Track", "Deferred Artist", std::chrono::minutes{4});
@@ -438,14 +438,14 @@ namespace ao::rt::test
     auto playbackTransport = makePlaybackTransport(executor, libraryFixture.library(), notificationService);
 
     bool preparingFired = false;
-    auto subPreparing = playbackTransport.onPreparing([&] noexcept { preparingFired = true; });
+    auto const subPreparing = playbackTransport.onPreparing([&] noexcept { preparingFired = true; });
 
     bool startedFired = false;
-    auto subStarted = playbackTransport.onStarted([&] noexcept { startedFired = true; });
+    auto const subStarted = playbackTransport.onStarted([&] noexcept { startedFired = true; });
 
     bool nowPlayingFired = false;
-    auto subNowPlaying = playbackTransport.onNowPlayingChanged([&](PlaybackTransport::NowPlayingChanged const&) noexcept
-                                                               { nowPlayingFired = true; });
+    auto const subNowPlaying = playbackTransport.onNowPlayingChanged(
+      [&](PlaybackTransport::NowPlayingChanged const&) noexcept { nowPlayingFired = true; });
 
     auto const desc =
       playbackRequest(TrackId{12}, "/not/started.flac", "Rejected Track", "Rejected Artist", std::chrono::minutes{5});

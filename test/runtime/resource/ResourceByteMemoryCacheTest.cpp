@@ -289,7 +289,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - default runtime read delivers exact bytes on the callback executor",
             "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const paths = LibraryPaths{tempDir.path()};
     auto const expected = std::array{std::byte{0x10}, std::byte{0x20}, std::byte{0x30}};
     auto const resourceId = writeResource(tempDir.path(), paths.databasePath(), expected);
@@ -325,8 +325,8 @@ namespace ao::rt::test
   {
     auto release = AsyncBarrier{};
     auto const owner = RuntimeOwner{};
-    auto releaseGuard = gsl_lite::finally([&] { release.release(); });
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const releaseGuard = gsl_lite::finally([&] { release.release(); });
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
     auto const expected = std::vector{std::byte{0x31}, std::byte{0x32}};
     auto cache = ResourceByteMemoryCache{
       owner.runtimePtr()->async(), std::bind_front(readAfterReleaseAsync, readCount, &release, expected)};
@@ -369,7 +369,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - entry budget evicts the least recently used id")
   {
     auto const owner = RuntimeOwner{};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
     auto cache = ResourceByteMemoryCache{
       owner.runtimePtr()->async(), std::bind_front(readSizedBytesAsync, readCount, false), 2, 100};
 
@@ -386,7 +386,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - invalid id starts no read and invokes no callback")
   {
     auto const owner = RuntimeOwner{};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
     auto cache =
       ResourceByteMemoryCache{owner.runtimePtr()->async(), std::bind_front(readSizedBytesAsync, readCount, false)};
     bool invalidCompleted = false;
@@ -402,7 +402,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - byte budget evicts entries and does not retain an oversized payload")
   {
     auto const owner = RuntimeOwner{};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
     auto cache =
       ResourceByteMemoryCache{owner.runtimePtr()->async(), std::bind_front(readSizedBytesAsync, readCount, true), 4, 5};
 
@@ -421,7 +421,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - zero capacities clamp to the smallest usable budgets")
   {
     auto const owner = RuntimeOwner{};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
 
     SECTION("zero entries retains exactly one entry")
     {
@@ -506,7 +506,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - retained bytes survive eviction and reloading the same id")
   {
     auto const owner = RuntimeOwner{};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
     auto const expected = std::vector{std::byte{0x27}, std::byte{0x28}};
     auto const other = std::vector{std::byte{0x51}, std::byte{0x52}};
     auto readBytes = [readCount, expected, other](ResourceId const resourceId, std::stop_token const stopToken)
@@ -537,10 +537,10 @@ namespace ao::rt::test
                                   ReadFailure::InvocationBoostException,
                                   ReadFailure::InvocationException);
     CAPTURE(failure);
-    auto log = ScopedWarningLog{};
+    auto const log = ScopedWarningLog{};
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
-    auto readCount = AsyncTestState<std::size_t>::create(0);
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
     auto const expected = std::vector{std::byte{0x41}, std::byte{0x42}};
     auto cache = ResourceByteMemoryCache{
       runtime,
@@ -606,11 +606,11 @@ namespace ao::rt::test
     auto const cancelOnInvocation = GENERATE(false, true);
     auto const nativeAsio = GENERATE(false, true);
     CAPTURE(cancelOnInvocation, nativeAsio);
-    auto log = ScopedWarningLog{};
+    auto const log = ScopedWarningLog{};
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto const expected = std::vector{std::byte{0x41}};
-    auto readStarted = AsyncTestState<bool>::create(false);
+    auto const readStarted = AsyncTestState<bool>::create(false);
     auto cache = ResourceByteMemoryCache{
       runtime,
       [cancelOnInvocation, nativeAsio, expected, readStarted](ResourceId id, std::stop_token)
@@ -631,7 +631,7 @@ namespace ao::rt::test
         return cancelReadAsync(nativeAsio);
       },
     };
-    auto callbackCount = AsyncTestState<std::size_t>::create(0);
+    auto const callbackCount = AsyncTestState<std::size_t>::create(0);
     auto cancelled = cache.request(ResourceId{9}, [callbackCount](ResourceBytes) { callbackCount.increment(); });
     REQUIRE(cancelled);
     REQUIRE(readStarted.tryWaitUntil(true));
@@ -652,9 +652,9 @@ namespace ao::rt::test
   {
     auto release = AsyncBarrier{};
     auto const owner = RuntimeOwner{};
-    auto releaseGuard = gsl_lite::finally([&] { release.release(); });
-    auto readCount = AsyncTestState<std::size_t>::create(0);
-    auto firstReadReleased = AsyncTestState<bool>::create(false);
+    auto const releaseGuard = gsl_lite::finally([&] { release.release(); });
+    auto const readCount = AsyncTestState<std::size_t>::create(0);
+    auto const firstReadReleased = AsyncTestState<bool>::create(false);
     auto const readBytes = std::bind_front(readAcrossRebindAsync, readCount, firstReadReleased, &release);
     auto cachePtr = std::make_unique<ResourceByteMemoryCache>(owner.runtimePtr()->async(), readBytes);
     auto callbackCount = AsyncTestState<std::size_t>::create(0);

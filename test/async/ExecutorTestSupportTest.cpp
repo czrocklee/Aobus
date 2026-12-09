@@ -156,11 +156,11 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto completed = std::atomic_bool{false};
     auto drainStarted = std::binary_semaphore{0};
-    auto worker = std::jthread{[&]
-                               {
-                                 drainStarted.acquire();
-                                 completed.store(true);
-                               }};
+    auto const worker = std::jthread{[&]
+                                     {
+                                       drainStarted.acquire();
+                                       completed.store(true);
+                                     }};
     bool releasedWorker = false;
     auto const timeout = std::chrono::seconds{10};
     auto const start = std::chrono::steady_clock::now();

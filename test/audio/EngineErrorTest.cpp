@@ -120,7 +120,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
 
     auto const factory = [](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
@@ -164,7 +164,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto const factory = [](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = SignalFormat{
@@ -311,7 +311,7 @@ namespace ao::audio::test
     auto failureFuture = captureNextFailure(engine);
 
     auto errorPromise = std::promise<void>{};
-    auto errorFuture = errorPromise.get_future();
+    auto const errorFuture = errorPromise.get_future();
     engine.setOnTrackEnded([&errorPromise](Engine::TrackEnded const&) { errorPromise.set_value(); });
 
     auto const item = makePlaybackItem(desc);

@@ -118,9 +118,10 @@ namespace ao::rt::test
     auto& commands = commandsFixture.commands();
 
     auto mutated = std::vector<TrackId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
     auto inserted = std::vector<TrackId>{};
-    auto collectionSub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { inserted = ev.tracksInserted; });
+    auto const collectionSub =
+      changes.onChanged([&](LibraryChangeSet const& ev) noexcept { inserted = ev.tracksInserted; });
 
     auto const absValidFile = copyFixtureAudio(libraryFixture, "music/song.flac");
     REQUIRE(std::filesystem::is_regular_file(absValidFile));
@@ -131,7 +132,7 @@ namespace ao::rt::test
     REQUIRE(inserted.size() == 1);
     CHECK(inserted[0] == trackIdRes->trackId);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optTrackView = libraryFixture.library()
                                 .tracks()
                                 .reader(transaction)
@@ -156,11 +157,11 @@ namespace ao::rt::test
     auto const audio = copyFixtureAudio(libraryFixture, "song.flac");
     auto const revisionBefore = [&]
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library().libraryRevision(transaction);
     }();
     std::size_t publicationCount = 0;
-    auto sub = changes.onChanged([&](LibraryChangeSet const&) noexcept { ++publicationCount; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto const insertSheet = [&] { writeCueSheet(libraryFixture.root() / "song.CuE", "not a CUE sheet"); };
 
     SECTION("commit")
@@ -180,7 +181,7 @@ namespace ao::rt::test
     }
 
     CHECK(publicationCount == 0);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
     CHECK(libraryFixture.library().tracks().reader(transaction).entryCount() == 0);
     CHECK_FALSE(libraryFixture.library().manifest().reader(transaction).get("song.flac"));
@@ -202,11 +203,12 @@ namespace ao::rt::test
     auto const originalTime = std::filesystem::last_write_time(sheet);
     auto const revisionBefore = [&]
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library().libraryRevision(transaction);
     }();
     auto publications = std::vector<LibraryChangeSet>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& change) noexcept { publications.push_back(change); });
+    auto const sub =
+      changes.onChanged([&](LibraryChangeSet const& change) noexcept { publications.push_back(change); });
 
     auto const res = runImportAcrossAdmission(executor,
                                               commands.createTrackFromFileAsync(audio),
@@ -227,7 +229,7 @@ namespace ao::rt::test
     CHECK(publications.empty());
 
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
       CHECK(libraryFixture.library().tracks().reader(transaction).entryCount() == 0);
       CHECK_FALSE(libraryFixture.library().manifest().reader(transaction).get("image.flac"));
@@ -240,7 +242,7 @@ namespace ao::rt::test
     REQUIRE(publications.size() == 1);
     CHECK(publications.front().tracksInserted == retryRes->trackIds);
     CHECK(publications.front().libraryRevision == revisionBefore + 1);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const reader = libraryFixture.library().tracks().reader(transaction);
     auto const optFirst = reader.get(retryRes->trackIds[0]);
     auto const optSecond = reader.get(retryRes->trackIds[1]);
@@ -268,11 +270,11 @@ namespace ao::rt::test
     auto const audio = copyFixtureAudio(libraryFixture, "song.flac");
     auto const revisionBefore = [&]
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library().libraryRevision(transaction);
     }();
     std::size_t publicationCount = 0;
-    auto sub = changes.onChanged([&](LibraryChangeSet const&) noexcept { ++publicationCount; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     SECTION("removed file")
     {
@@ -334,7 +336,7 @@ namespace ao::rt::test
     }
 
     CHECK(publicationCount == 0);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
     CHECK(libraryFixture.library().tracks().reader(transaction).entryCount() == 0);
     auto const manifest = libraryFixture.library().manifest().reader(transaction);
@@ -356,7 +358,7 @@ namespace ao::rt::test
     auto const trackIdRes = commandsFixture.runTask(commands.createTrackFromFileAsync("relative.flac"));
     REQUIRE(trackIdRes);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optTrackView = libraryFixture.library()
                                 .tracks()
                                 .reader(transaction)
@@ -380,7 +382,7 @@ namespace ao::rt::test
     auto const createdRes = commandsFixture.runTask(commands.createTrackFromFileAsync(mediaPath));
 
     REQUIRE(createdRes);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optTrack = libraryFixture.library()
                             .tracks()
                             .reader(transaction)
@@ -400,7 +402,7 @@ namespace ao::rt::test
     auto const revisionBefore = commandsFixture.bind(std::array{existingId}).revision();
 
     std::size_t publicationCount = 0;
-    auto sub = changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
+    auto const sub = changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     auto const unsupportedFile = createTextFile(libraryFixture, "unsupported.txt");
     REQUIRE(std::filesystem::is_regular_file(unsupportedFile));
@@ -410,7 +412,7 @@ namespace ao::rt::test
     CHECK(trackIdRes.error().code == Error::Code::NotSupported);
     CHECK(publicationCount == 0);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
     auto const reader = libraryFixture.library().tracks().reader(transaction);
     CHECK(reader.entryCount() == 1);

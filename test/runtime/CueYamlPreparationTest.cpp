@@ -82,7 +82,7 @@ namespace ao::rt::test
                        std::string_view tail = "Tail") const
       {
         CHECK(carrierIds(library) == ids);
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const optManifest = library.manifest().reader(transaction).get("kept.flac");
         REQUIRE(optManifest);
         CHECK(optManifest->trackId() == keptId);
@@ -164,7 +164,7 @@ namespace ao::rt::test
 
     checkRejected(fixture.library, importer, *preparedRes);
     CHECK(carrierIds(fixture.library) == std::vector<TrackId>{fixture.ids.front()});
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const reader = fixture.library.tracks().reader(transaction);
     CHECK(reader.entryCount() == 2);
     CHECK_FALSE(reader.get(fixture.ids.back()));
@@ -212,7 +212,7 @@ namespace ao::rt::test
       fixture.library, targetId, [](library::TrackBuilder& builder) { builder.metadata().title("Intervening title"); });
     checkRejected(fixture.library, importer, *preparedRes);
 
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const optTrack = fixture.library.tracks().reader(transaction).get(targetId);
     REQUIRE(optTrack);
     CHECK(optTrack->metadata().title() == "Intervening title");
@@ -243,7 +243,7 @@ namespace ao::rt::test
 
     checkRejected(fixture.library, importer, *preparedRes);
     fixture.checkTracks();
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const optManifest = fixture.library.manifest().reader(transaction).get("disc.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->audioPayloadLength() == 9);
@@ -272,7 +272,7 @@ namespace ao::rt::test
     checkRejected(fixture.library, importer, *preparedRes, true);
     checkRejected(fixture.library, importer, *preparedRes);
     fixture.checkTracks();
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const optList = fixture.library.lists().reader(transaction).get(interveningId);
     REQUIRE(optList);
     CHECK(optList->name() == "Intervening list");

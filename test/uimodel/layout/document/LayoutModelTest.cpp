@@ -386,16 +386,16 @@ namespace ao::uimodel::test
   {
     SECTION("asString coerces bool")
     {
-      auto v = LayoutValue{true};
+      auto const v = LayoutValue{true};
       CHECK(v.asString() == "true");
 
-      auto vf = LayoutValue{false};
+      auto const vf = LayoutValue{false};
       CHECK(vf.asString() == "false");
     }
 
     SECTION("asString coerces int")
     {
-      auto v = LayoutValue{static_cast<std::int64_t>(42)};
+      auto const v = LayoutValue{static_cast<std::int64_t>(42)};
       CHECK(v.asString() == "42");
     }
 

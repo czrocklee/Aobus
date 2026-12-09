@@ -159,7 +159,7 @@ namespace ao::gtk::test
     auto runtime = async::Runtime{executor};
     auto scope = async::LifetimeScope{};
     auto ownerPtr = std::make_unique<WorkflowOwner>();
-    auto taskEntered = AsyncTestState<bool>::create(false);
+    auto const taskEntered = AsyncTestState<bool>::create(false);
     auto releaseTask = AsyncBarrier{};
     auto completionCalled = std::atomic<bool>{false};
 

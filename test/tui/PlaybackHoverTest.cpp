@@ -91,7 +91,7 @@ namespace ao::tui::test
     auto mode = rt::PlaybackSuccessionSnapshot{};
     auto settingsBox = kEmptyMouseBox;
     auto actions = std::list<StatusActionHitRegion>{};
-    auto renderStatus = [&]
+    auto const renderStatus = [&]
     {
       return renderElement(
         statusBar(library.textCatalog(),

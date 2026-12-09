@@ -300,7 +300,7 @@ namespace ao::media::file::mpeg::test
     auto const temp = TempFile{data, ".mp3"};
 
     auto const file = TestFile{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     auto const& metadata = content;
     CHECK(metadata.text(TextField::Title) == "Title");
@@ -350,7 +350,7 @@ namespace ao::media::file::mpeg::test
   TEST_CASE("MPEG File - emits real fixture tag fields")
   {
     auto const file = TestFile{audio::test::requireAudioFixture("basic_metadata.mp3")};
-    auto content = readContent(file);
+    auto const content = readContent(file);
     auto const& metadata = content;
 
     CHECK(metadata.text(TextField::Title) == "Test Title");
@@ -562,7 +562,7 @@ namespace ao::media::file::mpeg::test
 
     auto const temp = TempFile{data, ".mp3"};
     auto const file = TestFile{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     CHECK(content.duration() == std::chrono::milliseconds{1042});
     CHECK(content.codec() == AudioCodec::Mp3);
@@ -576,7 +576,7 @@ namespace ao::media::file::mpeg::test
 
     auto const temp = TempFile{data, ".mp3"};
     auto const file = TestFile{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     CHECK(content.duration() == std::chrono::milliseconds{1042});
   }
@@ -587,7 +587,7 @@ namespace ao::media::file::mpeg::test
 
     auto const temp = TempFile{data, ".mp3"};
     auto const file = TestFile{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
     auto payloadRes = file.audioPayload();
 
     CHECK(content.bitrate() == 240000);
@@ -774,7 +774,7 @@ namespace ao::media::file::mpeg::test
     auto const firstComposer = first.text(TextField::Composer);
     auto const firstWork = first.text(TextField::Work);
 
-    auto movedFile = std::move(file);
+    auto const movedFile = std::move(file);
     auto second = ao::media::file::test::RecordedContent{};
     auto secondVisitor = ao::media::file::test::VisitorSpy{second};
     REQUIRE(movedFile.visit(secondVisitor));

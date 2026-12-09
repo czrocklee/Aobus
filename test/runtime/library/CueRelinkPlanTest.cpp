@@ -120,7 +120,7 @@ namespace ao::rt::test
     auto rejectedRes = std::move(plan).makeRelinkPlan("old.wav", "new.wav");
     REQUIRE_FALSE(rejectedRes);
     CHECK(rejectedRes.error().code == Error::Code::InvalidInput);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK_FALSE(library.manifest().reader(transaction).get("new.wav"));
     auto optStored = library.manifest().reader(transaction).get("old.wav");
     REQUIRE(optStored);
@@ -241,7 +241,7 @@ namespace ao::rt::test
     CHECK(after.uri == "new.wav");
     CHECK(after.title == before.title);
     CHECK(after.artist == before.artist);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK_FALSE(library.manifest().reader(transaction).get("old.wav"));
     auto optStored = library.manifest().reader(transaction).get("new.wav");
     REQUIRE(optStored);
@@ -282,11 +282,11 @@ namespace ao::rt::test
     CHECK_FALSE(isRelinkDestination(destination));
     CHECK_FALSE(canRelinkItems(source, destination));
 
-    for (auto diagnostic : {ScanCueDiagnostic::InvalidEncoding,
-                            ScanCueDiagnostic::SheetUnreadableOrMalformed,
-                            ScanCueDiagnostic::AmbiguousSheets,
-                            ScanCueDiagnostic::UnsupportedCarrier,
-                            ScanCueDiagnostic::LayoutMismatch})
+    for (auto const diagnostic : {ScanCueDiagnostic::InvalidEncoding,
+                                  ScanCueDiagnostic::SheetUnreadableOrMalformed,
+                                  ScanCueDiagnostic::AmbiguousSheets,
+                                  ScanCueDiagnostic::UnsupportedCarrier,
+                                  ScanCueDiagnostic::LayoutMismatch})
     {
       destination.cueDiagnostic = diagnostic;
       CHECK(isRelinkDestination(destination));

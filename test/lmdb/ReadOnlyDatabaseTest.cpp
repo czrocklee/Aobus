@@ -93,9 +93,9 @@ namespace ao::lmdb::test
 
   TEST_CASE("IntegerKeyDatabase - retained DBI readonly reads preserve integer order and empty versus missing values")
   {
-    auto fixture = RecordsFixture{};
-    auto transaction = beginReadTransaction(fixture.environment);
-    auto reader = fixture.database.reader(transaction);
+    auto const fixture = RecordsFixture{};
+    auto const transaction = beginReadTransaction(fixture.environment);
+    auto const reader = fixture.database.reader(transaction);
     auto const optValue = reader.get(256);
     REQUIRE(optValue);
     CHECK(utility::bytes::stringView(*optValue) == "two hundred fifty-six");
@@ -131,7 +131,7 @@ namespace ao::lmdb::test
       REQUIRE(writer.update(2, createStringData("staged")));
       REQUIRE(writer.create(10, createStringData("new row")));
       auto const& readBase = static_cast<ReadTransaction const&>(transaction);
-      auto reader = fixture.database.reader(readBase);
+      auto const reader = fixture.database.reader(readBase);
       auto const optValue = reader.get(2);
       REQUIRE(optValue);
       CHECK(utility::bytes::stringView(*optValue) == "staged");
@@ -160,8 +160,8 @@ namespace ao::lmdb::test
       CHECK(transaction.isFinished());
     }
 
-    auto transaction = beginReadTransaction(fixture.environment);
-    auto reader = fixture.database.reader(transaction);
+    auto const transaction = beginReadTransaction(fixture.environment);
+    auto const reader = fixture.database.reader(transaction);
     auto const optUpdated = reader.get(2);
     auto const optCreated = reader.get(10);
     REQUIRE(optUpdated);
@@ -198,7 +198,7 @@ namespace ao::lmdb::test
         REQUIRE(writer.update(2, createStringData("must roll back")));
         REQUIRE(writer.create(10, createStringData("must disappear")));
         auto const& readBase = static_cast<ReadTransaction const&>(transaction);
-        auto reader = databaseRes->reader(readBase);
+        auto const reader = databaseRes->reader(readBase);
         auto const optStaged = reader.get(2);
         REQUIRE(optStaged);
         CHECK(utility::bytes::stringView(*optStaged) == "must roll back");
@@ -228,7 +228,7 @@ namespace ao::lmdb::test
     REQUIRE(recordsRes);
     REQUIRE(otherRes);
     REQUIRE(setup.commit());
-    auto transaction = beginReadTransaction(environment);
+    auto const transaction = beginReadTransaction(environment);
     CHECK(recordsRes->reader(transaction).entryCount() == 3);
     CHECK(recordsRes->reader(transaction).maxKey() == 256);
     CHECK(otherRes->reader(transaction).entryCount() == 0);
@@ -263,7 +263,7 @@ namespace ao::lmdb::test
       auto const& base = static_cast<ReadTransaction const&>(transaction);
       optReader.emplace(fixture.database.reader(base));
       iterator = optReader->begin();
-      auto injection = detail::ReadFaultInjection{MDB_PANIC};
+      auto const injection = detail::ReadFaultInjection{MDB_PANIC};
 
       switch (operation)
       {
@@ -288,7 +288,7 @@ namespace ao::lmdb::test
     // must not inspect that owner or double-close its native cursor.
     iterator = {};
     optReader.reset();
-    auto transaction = beginReadTransaction(fixture.environment);
+    auto const transaction = beginReadTransaction(fixture.environment);
     auto const optValue = fixture.database.reader(transaction).get(2);
     REQUIRE(optValue);
     CHECK(utility::bytes::stringView(*optValue) == "two");
@@ -297,8 +297,8 @@ namespace ao::lmdb::test
 
   TEST_CASE("IntegerKeyDatabase - moved retained readers and iterators stay usable within their live transaction")
   {
-    auto fixture = RecordsFixture{};
-    auto transaction = beginReadTransaction(fixture.environment);
+    auto const fixture = RecordsFixture{};
+    auto const transaction = beginReadTransaction(fixture.environment);
     auto reader = fixture.database.reader(transaction);
     auto movedReader = IntegerKeyDatabase::Reader{std::move(reader)};
     auto const optValue = movedReader.get(2);
@@ -324,9 +324,9 @@ namespace ao::lmdb::test
 
   TEST_CASE("ReadTransaction - retained bindings recreate after owner moves and survive self-move")
   {
-    auto fixture = RecordsFixture{};
+    auto const fixture = RecordsFixture{};
     auto transaction = beginReadTransaction(fixture.environment);
-    auto reader = fixture.database.reader(transaction);
+    auto const reader = fixture.database.reader(transaction);
     auto iterator = reader.begin();
     REQUIRE(iterator != reader.end());
 
@@ -361,7 +361,7 @@ namespace ao::lmdb::test
       CHECK(static_cast<std::uint32_t>(iterator->first) == 9);
     }
 
-    auto freshReader = fixture.database.reader(transaction);
+    auto const freshReader = fixture.database.reader(transaction);
     auto const optValue = freshReader.get(2);
     REQUIRE(optValue);
     CHECK(utility::bytes::stringView(*optValue) == "two");
@@ -418,7 +418,7 @@ namespace ao::lmdb::test
       }
 
       auto* activeOwner = &transaction;
-      auto* activeDatabase = &fixture.database;
+      auto const* activeDatabase = &fixture.database;
 
       if (transfer == "construction" || transfer == "round-trip" || transfer == "move-out-rebind")
       {
@@ -533,13 +533,13 @@ namespace ao::lmdb::test
     iterator = {};
     seekIterator = {};
     optReader.reset();
-    auto verification = beginReadTransaction(fixture.environment);
+    auto const verification = beginReadTransaction(fixture.environment);
     auto const optValue = fixture.database.reader(verification).get(Fixture::key(1));
     REQUIRE(optValue);
     bool const committedOriginal =
       std::is_same_v<Transaction, WriteTransaction> && transfer != "replacement" && transfer != "move-out-rebind";
     CHECK(utility::bytes::stringView(*optValue) == (committedOriginal ? "staged" : "original"));
-    auto replacementVerification = beginReadTransaction(replacementFixture.environment);
+    auto const replacementVerification = beginReadTransaction(replacementFixture.environment);
     auto const optReplacement = replacementFixture.database.reader(replacementVerification).get(Fixture::key(1));
     REQUIRE(optReplacement);
     CHECK(utility::bytes::stringView(*optReplacement) == "replacement");
@@ -562,12 +562,12 @@ namespace ao::lmdb::test
     {
       auto transaction = beginWriteTransaction(fixture.environment);
       REQUIRE(fixture.database.writer(transaction).update(Fixture::key(1), createStringData("must roll back")));
-      auto moved = WriteTransaction{std::move(transaction)};
+      auto const moved = WriteTransaction{std::move(transaction)};
       optReader.emplace(fixture.database.reader(static_cast<ReadTransaction const&>(moved)));
       iterator = optReader->lowerBound(Fixture::key(1));
       auto movedIterator = ByteKeyDatabase::Reader::Iterator{std::move(iterator)};
       iterator = std::move(movedIterator);
-      auto injection = detail::ReadFaultInjection{MDB_PANIC};
+      auto const injection = detail::ReadFaultInjection{MDB_PANIC};
 
       if (operation == "get")
       {
@@ -602,7 +602,7 @@ namespace ao::lmdb::test
     CHECK(optFailure->message.contains("MDB_PANIC"));
     iterator = {};
     optReader.reset();
-    auto transaction = beginReadTransaction(fixture.environment);
+    auto const transaction = beginReadTransaction(fixture.environment);
     auto const optValue = fixture.database.reader(transaction).get(Fixture::key(1));
     REQUIRE(optValue);
     CHECK(utility::bytes::stringView(*optValue) == "original");
@@ -611,11 +611,11 @@ namespace ao::lmdb::test
 
   TEST_CASE("IntegerKeyDatabase - retained reader destruction is safe after readonly owner ends")
   {
-    auto fixture = RecordsFixture{};
+    auto const fixture = RecordsFixture{};
     auto optReader = std::optional<IntegerKeyDatabase::Reader>{};
 
     {
-      auto transaction = beginReadTransaction(fixture.environment);
+      auto const transaction = beginReadTransaction(fixture.environment);
       optReader.emplace(fixture.database.reader(transaction));
       // Its iterator, unlike the reader, must not outlive the transaction.
       auto const iterator = optReader->begin();
@@ -624,7 +624,7 @@ namespace ao::lmdb::test
     }
 
     optReader.reset();
-    auto transaction = beginReadTransaction(fixture.environment);
+    auto const transaction = beginReadTransaction(fixture.environment);
     CHECK(fixture.database.reader(transaction).entryCount() == 3);
   }
 } // namespace ao::lmdb::test

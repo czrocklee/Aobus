@@ -59,7 +59,7 @@ namespace ao::rt::test
     std::unique_ptr<audio::Player> makePlaybackFixturePlayer(async::Runtime& runtime,
                                                              audio::DecoderFactoryFn decoderFactory);
 
-    void configurePlaybackTransportFixture(std::shared_ptr<PlaybackFixtureSpyBackend>& spyBackendPtr,
+    void configurePlaybackTransportFixture(std::shared_ptr<PlaybackFixtureSpyBackend> const& spyBackendPtr,
                                            fakeit::Mock<audio::BackendProvider>& mockProvider,
                                            audio::BackendProvider::Status const& status,
                                            audio::BackendProvider::OnDevicesChangedCallback& onDevicesChangedCb,

@@ -28,7 +28,7 @@ namespace ao::library::test
     header.audioSignature(signature);
 
     auto const buffer = std::as_bytes(std::span{&header, std::size_t{1}});
-    auto view = FileManifestView{buffer};
+    auto const view = FileManifestView{buffer};
 
     CHECK(view.trackId() == ao::TrackId{42});
     CHECK(view.status() == FileStatus::Missing);

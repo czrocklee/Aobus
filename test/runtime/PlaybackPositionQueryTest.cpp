@@ -459,7 +459,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackCommands seekBy - past-end Next cancels an older pending explicit preparation", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",

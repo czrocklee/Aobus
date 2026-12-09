@@ -101,7 +101,7 @@ namespace ao::audio::test
                                                                                .outputFormat = outputFormat,
                                                                                .duration = std::chrono::milliseconds{0},
                                                                                .isLossy = false});
-      auto data = std::vector(100, std::byte{0});
+      auto const data = std::vector(100, std::byte{0});
 
       decPtr->setReadScript({{.data = data, .endOfStream = false}, {.endOfStream = true}});
       return decPtr;

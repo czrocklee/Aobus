@@ -102,21 +102,21 @@ namespace ao::gtk::test
                             library::test::TrackSpec{
                               .title = "Second Title", .artist = "Second Artist", .duration = std::chrono::minutes{3}});
                         }};
-    auto cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
 
     {
       auto window = Gtk::Window{};
       auto columnView = Gtk::ColumnView{};
       window.set_child(columnView);
 
-      auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
       sourcePtr->addInitial(trackId);
-      auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+      auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
         fixture.runtime().views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
-      auto modelPtr = TrackListModel::create(cache);
+      auto const modelPtr = TrackListModel::create(cache);
       modelPtr->bindProjection(projectionPtr);
 
-      auto selectionPtr = Gtk::SingleSelection::create(modelPtr);
+      auto const selectionPtr = Gtk::SingleSelection::create(modelPtr);
       columnView.set_model(selectionPtr);
 
       auto const beginEditSession = [editing = fixture.editing()](Glib::RefPtr<TrackRowObject> const& rowPtr)
@@ -144,8 +144,8 @@ namespace ao::gtk::test
 
       SECTION("static column (e.g. Duration)")
       {
-        auto factoryPtr = buildColumnFactory(rt::TrackField::Duration, beginEditSession, commitEdit, *modelPtr);
-        auto columnPtr = Gtk::ColumnViewColumn::create("Duration", factoryPtr);
+        auto const factoryPtr = buildColumnFactory(rt::TrackField::Duration, beginEditSession, commitEdit, *modelPtr);
+        auto const columnPtr = Gtk::ColumnViewColumn::create("Duration", factoryPtr);
         columnView.append_column(columnPtr);
 
         realizeColumnView(window, columnView);
@@ -164,8 +164,8 @@ namespace ao::gtk::test
 
       SECTION("technical scalar column uses shared end alignment")
       {
-        auto factoryPtr = buildColumnFactory(rt::TrackField::SampleRate, beginEditSession, commitEdit, *modelPtr);
-        auto columnPtr = Gtk::ColumnViewColumn::create("Sample Rate", factoryPtr);
+        auto const factoryPtr = buildColumnFactory(rt::TrackField::SampleRate, beginEditSession, commitEdit, *modelPtr);
+        auto const columnPtr = Gtk::ColumnViewColumn::create("Sample Rate", factoryPtr);
         columnView.append_column(columnPtr);
 
         realizeColumnView(window, columnView);
@@ -181,8 +181,8 @@ namespace ao::gtk::test
 
       SECTION("tooltip appears only when text is ellipsized")
       {
-        auto factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
-        auto columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
+        auto const factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
+        auto const columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
         columnPtr->set_fixed_width(24);
         columnView.append_column(columnPtr);
 
@@ -202,8 +202,8 @@ namespace ao::gtk::test
 
       SECTION("editable column (e.g. Title)")
       {
-        auto factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
-        auto columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
+        auto const factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
+        auto const columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
         columnView.append_column(columnPtr);
 
         realizeColumnView(window, columnView);
@@ -233,7 +233,7 @@ namespace ao::gtk::test
         REQUIRE(tryEmitFocusEnter(*entry));
         auto const initialRevision = fixture.runtime().library().authoringAvailability().libraryRevision;
         bool replacementRequested = false;
-        auto replacementSubscription = fixture.runtime().library().onAuthoringAvailabilityChanged(
+        auto const replacementSubscription = fixture.runtime().library().onAuthoringAvailabilityChanged(
           [entry, initialRevision, &replacementRequested](rt::LibraryAuthoringAvailability const& availability)
           {
             if (availability.libraryRevision != initialRevision)
@@ -266,8 +266,8 @@ namespace ao::gtk::test
 
       SECTION("Escape discards the draft and a reopened editor commits to the bound row")
       {
-        auto factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
-        auto columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
+        auto const factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
+        auto const columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
         columnView.append_column(columnPtr);
         realizeColumnView(window, columnView);
 
@@ -390,8 +390,8 @@ namespace ao::gtk::test
 
       SECTION("model replacement retires the old edit and starts a session for the new row")
       {
-        auto factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
-        auto columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
+        auto const factoryPtr = buildColumnFactory(rt::TrackField::Title, beginEditSession, commitEdit, *modelPtr);
+        auto const columnPtr = Gtk::ColumnViewColumn::create("Title", factoryPtr);
         columnView.append_column(columnPtr);
         realizeColumnView(window, columnView);
 
@@ -482,9 +482,9 @@ namespace ao::gtk::test
       modelPtr->bindProjection(runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr}));
       return modelPtr;
     };
-    auto titleSourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const titleSourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     titleSourcePtr->addInitial(firstId);
-    auto pathSourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const pathSourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     pathSourcePtr->addInitial(firstId);
     auto const titleModelPtr = makeModel(titleSourcePtr);
     auto const pathModelPtr = makeModel(pathSourcePtr);

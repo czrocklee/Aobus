@@ -59,7 +59,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track show format expression streams formatted rows")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -100,7 +100,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track show validates format expressions for an empty page")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac"});
 
     auto const valid = fixture.run({"track", "show", "--offset", "1", "--format", "$title"});
@@ -120,12 +120,12 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track show resolves explicit id batches directly")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const first = fixture.addTrack(library::test::TrackSpec{.title = "First", .uri = "first.flac"});
     fixture.addTrack(library::test::TrackSpec{.title = "Second", .uri = "second.flac"});
     auto const third = fixture.addTrack(library::test::TrackSpec{.title = "Third", .uri = "third.flac"});
 
-    auto result = fixture.run(
+    auto const result = fixture.run(
       {"track", "show", std::to_string(third.raw()), std::to_string(first.raw()), std::to_string(third.raw())});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
@@ -210,7 +210,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track create imports one file")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
 
     auto result = fixture.run({"init"});
     REQUIRE(result.status == 0);
@@ -228,7 +228,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track create reports every CUE segment id and show retains sparse ordinals")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     REQUIRE(fixture.run({"init"}).status == 0);
     fixture.copyAudio("basic_metadata.flac", "image.flac");
 
@@ -287,7 +287,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track delete removes the track from subsequent output")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -312,7 +312,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update edits metadata and reports no-op patches")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -336,7 +336,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update reports explicit title clears without exposing the marker to queries")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const blank = fixture.addTrack(library::test::makeEmptyTrackSpec("blank.flac"));
     auto const titled = fixture.addTrack(library::test::TrackSpec{.title = "Before", .uri = "titled.flac"});
     auto const blankArg = std::to_string(blank.raw());
@@ -437,7 +437,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update edits explicit id batches")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const firstId = fixture.addTrack(library::test::makeEmptyTrackSpec("first.flac"));
     auto const secondId = fixture.addTrack(library::test::makeEmptyTrackSpec("second.flac"));
     auto const thirdId = fixture.addTrack(library::test::makeEmptyTrackSpec("third.flac"));
@@ -458,7 +458,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update edits filtered batches with structured output")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -488,7 +488,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track show exposes writable metadata fields")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackId = fixture.addTrack(library::test::makeEmptyTrackSpec("track.flac"));
 
     auto result = fixture.run({"track",
@@ -562,11 +562,11 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - missing field filters agree with structured omissions")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::makeEmptyTrackSpec("missing.flac"));
     fixture.addTrack(library::test::TrackSpec{.title = "Known", .genre = "Known", .uri = "known.flac"});
 
-    auto result = fixture.run({"-O", "json", "track", "show", "--filter", "not $genre?"});
+    auto const result = fixture.run({"-O", "json", "track", "show", "--filter", "not $genre?"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(countOccurrences(result.out, "\n") == 1);
@@ -581,7 +581,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - genre repair loop converges through filters and structured output")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{.title = "Missing One", .genre = "", .uri = "missing-one.flac"});
     fixture.addTrack(library::test::TrackSpec{.title = "Missing Two", .genre = "", .uri = "missing-two.flac"});
     fixture.addTrack(library::test::TrackSpec{.title = "Known", .genre = "Known", .uri = "known.flac"});
@@ -629,7 +629,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update sets and unsets custom metadata")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -659,7 +659,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update commits metadata and tag changes as one edit")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const firstId =
       fixture.addTrack(library::test::TrackSpec{.title = "First", .uri = "first.flac", .tags = {"old"}});
     auto const secondId = fixture.addTrack(library::test::TrackSpec{.title = "Second", .uri = "second.flac"});
@@ -746,7 +746,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update applies combined metadata and tag edits through a filter")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const firstId =
       fixture.addTrack(library::test::TrackSpec{.title = "First", .genre = "Jazz", .uri = "first.flac"});
     auto const secondId =
@@ -780,7 +780,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update unions diverging metadata and tag changes")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const firstId = fixture.addTrack(library::test::TrackSpec{.title = "One", .uri = "one.flac", .tags = {"fav"}});
     auto const secondId =
       fixture.addTrack(library::test::TrackSpec{.title = "Two", .uri = "two.flac", .tags = {"fav"}});
@@ -831,7 +831,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update rejects an ill-typed filter without changing either track")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const missingYear = fixture.addTrack(library::test::TrackSpec{.title = "007", .uri = "007.flac", .year = 0});
     auto const dated = fixture.addTrack(library::test::TrackSpec{.title = "Dated", .uri = "dated.flac", .year = 2024});
     constexpr auto kFilter = std::string_view{R"($year = "x")"};
@@ -857,7 +857,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update reports a zero-match filter as a no-op")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackId =
       fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac", .tags = {"live"}});
     auto const noMatch = std::string{"$year > 2030"};
@@ -899,7 +899,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update rejects conflicting normalized tags regardless of filter matches")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackId = fixture.addTrack(library::test::TrackSpec{.title = "Before", .uri = "track.flac"});
     auto filter = std::string_view{};
 
@@ -992,7 +992,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update rejects dry-run when adding or removing tags")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackId = fixture.addTrack(library::test::makeEmptyTrackSpec("track.flac"));
 
     checkDomainFailure(
@@ -1006,7 +1006,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track mutations support dry-run reports")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"-O", "json", "track", "create", "--dry-run", "track.flac"});
@@ -1071,7 +1071,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track dump distinguishes a missing --id option from an explicit zero")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{.title = "Solo", .uri = "solo.flac"});
 
     SECTION("plain")
@@ -1095,10 +1095,10 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - missing track dump id reports an error for every dump format")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
-    auto result = fixture.run({"init"});
+    auto const result = fixture.run({"init"});
     REQUIRE(result.status == 0);
 
     checkDomainFailure(fixture.run({"track", "dump", "--id", "999"}), "track not found: 999");
@@ -1108,7 +1108,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - structured track output quotes strings and parses")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto title = std::string{"Quote \"Title\"\nSecond Line"};
     fixture.addTrack(library::test::TrackSpec{.title = title,
                                               .artist = "Artist \\ Name",
@@ -1138,10 +1138,10 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track domain failures use stderr and exit non-zero")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
-    auto result = fixture.run({"init"});
+    auto const result = fixture.run({"init"});
     REQUIRE(result.status == 0);
 
     checkDomainFailure(fixture.run({"track", "show", "--filter", "("}), "filter error:");

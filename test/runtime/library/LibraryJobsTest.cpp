@@ -104,7 +104,7 @@ namespace ao::rt::test
     {
       try
       {
-        [[maybe_unused]] auto res = co_await jobs->applyScanPlanAsync(
+        [[maybe_unused]] auto const res = co_await jobs->applyScanPlanAsync(
           std::move(plan),
           {},
           stopToken,
@@ -160,7 +160,7 @@ namespace ao::rt::test
       REQUIRE(::LockFile(lockPtr.get(), offset, 0, 1, 0) != 0);
 
       // A second handle must open and read the entire prefix; only the following read may fail.
-      auto probePtr = openReader();
+      auto const probePtr = openReader();
       auto prefix = std::vector<char>(offset);
       DWORD count = 0;
       REQUIRE(::ReadFile(probePtr.get(), prefix.data(), offset, &count, nullptr) != 0);
@@ -212,12 +212,12 @@ namespace ao::rt::test
     {
       auto const& library = fixture.library();
       auto& runtime = fixture.runtime();
-      auto& jobs = fixture.jobs();
+      auto const& jobs = fixture.jobs();
       auto bindingRes = library.bindTrackTargets(std::array{parkedTarget});
       REQUIRE(bindingRes);
       auto const storageRevision = [&storage]
       {
-        auto transaction = storage.readTransaction();
+        auto const transaction = storage.readTransaction();
         return storage.libraryRevision(transaction);
       };
 
@@ -225,15 +225,15 @@ namespace ao::rt::test
       auto finishedIds = std::vector<LibraryTaskProgressId>{};
       auto availabilityStates = std::vector<LibraryAuthoringState>{};
       auto observedChanges = std::vector<LibraryChangeSet>{};
-      auto progressSub =
+      auto const progressSub =
         jobs.onProgress([&publishedIds](LibraryTaskProgressUpdated const& event) { publishedIds.push_back(event.id); });
-      auto finishedSub = jobs.onProgressFinished([&finishedIds](LibraryTaskProgressFinished const& event)
-                                                 { finishedIds.push_back(event.id); });
-      auto availabilitySub =
+      auto const finishedSub = jobs.onProgressFinished([&finishedIds](LibraryTaskProgressFinished const& event)
+                                                       { finishedIds.push_back(event.id); });
+      auto const availabilitySub =
         library.onAuthoringAvailabilityChanged([&availabilityStates](LibraryAuthoringAvailability const& availability)
                                                { availabilityStates.push_back(availability.state); });
-      auto changedSub = changes.onChanged([&observedChanges](LibraryChangeSet const& changeSet)
-                                          { observedChanges.push_back(changeSet); });
+      auto const changedSub = changes.onChanged([&observedChanges](LibraryChangeSet const& changeSet)
+                                                { observedChanges.push_back(changeSet); });
 
       auto const initialAvailability = library.authoringAvailability();
       REQUIRE(initialAvailability.state == LibraryAuthoringState::Available);
@@ -312,15 +312,15 @@ namespace ao::rt::test
     {
       auto const& library = fixture.library();
       auto& runtime = fixture.runtime();
-      auto& jobs = fixture.jobs();
+      auto const& jobs = fixture.jobs();
       auto publishedIds = std::vector<LibraryTaskProgressId>{};
       auto finishedIds = std::vector<LibraryTaskProgressId>{};
       auto availabilityStates = std::vector<LibraryAuthoringState>{};
-      auto progressSub =
+      auto const progressSub =
         jobs.onProgress([&publishedIds](LibraryTaskProgressUpdated const& event) { publishedIds.push_back(event.id); });
-      auto finishedSub = jobs.onProgressFinished([&finishedIds](LibraryTaskProgressFinished const& event)
-                                                 { finishedIds.push_back(event.id); });
-      auto availabilitySub =
+      auto const finishedSub = jobs.onProgressFinished([&finishedIds](LibraryTaskProgressFinished const& event)
+                                                       { finishedIds.push_back(event.id); });
+      auto const availabilitySub =
         library.onAuthoringAvailabilityChanged([&availabilityStates](LibraryAuthoringAvailability const& availability)
                                                { availabilityStates.push_back(availability.state); });
 
@@ -901,7 +901,7 @@ namespace ao::rt::test
     writeImportPayload(yamlPath, "Prepared");
     auto stopSource = std::stop_source{};
     auto observed = std::vector<LibraryAuthoringState>{};
-    auto availabilitySubscription = runtimeLibrary.onAuthoringAvailabilityChanged(
+    auto const availabilitySubscription = runtimeLibrary.onAuthoringAvailabilityChanged(
       [&](LibraryAuthoringAvailability const& availability) noexcept
       {
         observed.push_back(availability.state);
@@ -943,9 +943,9 @@ namespace ao::rt::test
     auto const initialRevision = storage.libraryRevision(storage.readTransaction());
 
     auto publishedRevisions = std::vector<std::uint64_t>{};
-    auto changeSub = changes.onChanged([&publishedRevisions](LibraryChangeSet const& change)
-                                       { publishedRevisions.push_back(change.libraryRevision); });
-    auto availabilitySub = library.onAuthoringAvailabilityChanged(
+    auto const changeSub = changes.onChanged([&publishedRevisions](LibraryChangeSet const& change)
+                                             { publishedRevisions.push_back(change.libraryRevision); });
+    auto const availabilitySub = library.onAuthoringAvailabilityChanged(
       [&stopSource](LibraryAuthoringAvailability const& availability)
       {
         if (availability.state == LibraryAuthoringState::Maintenance)
@@ -992,7 +992,8 @@ namespace ao::rt::test
     REQUIRE(runtimeLibrary.authoringAvailability().state == LibraryAuthoringState::Available);
 
     auto committed = AsyncTestState<bool>::create(false);
-    auto changeSubscription = changes.onChanged([committed](LibraryChangeSet const&) noexcept { committed.set(true); });
+    auto const changeSubscription =
+      changes.onChanged([committed](LibraryChangeSet const&) noexcept { committed.set(true); });
     auto stopSource = std::stop_source{};
     auto applyCompletedPtr = std::make_shared<std::atomic_bool>(false);
     auto applyFuture = spawnFuture(
@@ -1031,7 +1032,7 @@ namespace ao::rt::test
     auto stopSource = std::stop_source{};
     std::int32_t finishedCount = 0;
     auto bytesAtFinish = std::string{};
-    auto finishedSub = jobs.onProgressFinished(
+    auto const finishedSub = jobs.onProgressFinished(
       [&](LibraryTaskProgressFinished const&)
       {
         ++finishedCount;
@@ -1070,7 +1071,7 @@ namespace ao::rt::test
 
     auto stopSource = std::stop_source{};
     std::int32_t finishedCount = 0;
-    auto finishedSub = jobs.onProgressFinished(
+    auto const finishedSub = jobs.onProgressFinished(
       [&](LibraryTaskProgressFinished const&) noexcept
       {
         ++finishedCount;
@@ -1096,9 +1097,9 @@ namespace ao::rt::test
     auto& jobs = runtimeFixture.jobs();
     auto events = std::vector<LibraryTaskProgressUpdated>{};
     auto finishedEvents = std::vector<LibraryTaskProgressFinished>{};
-    auto progressSubscription =
+    auto const progressSubscription =
       jobs.onProgress([&events](LibraryTaskProgressUpdated const& event) noexcept { events.push_back(event); });
-    auto finishedSubscription = jobs.onProgressFinished(
+    auto const finishedSubscription = jobs.onProgressFinished(
       [&finishedEvents](LibraryTaskProgressFinished const& event) noexcept { finishedEvents.push_back(event); });
     auto const importPath = libraryFixture.root() / utility::pathFromUtf8("\xE5\xA4\x87\xE4\xBB\xBD.yaml");
     auto const exportPath = libraryFixture.root() / utility::pathFromUtf8("\xE5\xAF\xBC\xE5\x87\xBA.yaml");
@@ -1153,7 +1154,7 @@ namespace ao::rt::test
     auto& runtime = runtimeFixture.runtime();
     auto& jobs = runtimeFixture.jobs();
     std::int32_t progressFinishedCount = 0;
-    auto progressFinishedSub = jobs.onProgressFinished(
+    auto const progressFinishedSub = jobs.onProgressFinished(
       [&progressFinishedCount](LibraryTaskProgressFinished const&) noexcept { ++progressFinishedCount; });
 
     auto const res = runQueuedTask(runtime, executor, jobs.buildScanPlanAsync());
@@ -1174,11 +1175,11 @@ namespace ao::rt::test
     std::int32_t progressCount = 0;
     std::int32_t progressFinishedCount = 0;
     std::int32_t availabilityCount = 0;
-    auto progressSubscription =
+    auto const progressSubscription =
       jobs.onProgress([&progressCount](LibraryTaskProgressUpdated const&) noexcept { ++progressCount; });
-    auto progressFinishedSubscription = jobs.onProgressFinished(
+    auto const progressFinishedSubscription = jobs.onProgressFinished(
       [&progressFinishedCount](LibraryTaskProgressFinished const&) noexcept { ++progressFinishedCount; });
-    auto availabilitySubscription = runtimeLibrary.onAuthoringAvailabilityChanged(
+    auto const availabilitySubscription = runtimeLibrary.onAuthoringAvailabilityChanged(
       [&availabilityCount](LibraryAuthoringAvailability const&) noexcept { ++availabilityCount; });
     auto stopSource = std::stop_source{};
     REQUIRE(stopSource.request_stop());
@@ -1305,7 +1306,7 @@ namespace ao::rt::test
     auto runtimeFixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
     auto& runtime = runtimeFixture.runtime();
     auto observed = std::vector<LibraryChangeSet>{};
-    auto changedSubscription =
+    auto const changedSubscription =
       changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
     auto& jobs = runtimeFixture.jobs();
 
@@ -1319,7 +1320,7 @@ namespace ao::rt::test
     CHECK(res->failureCount == 0);
     CHECK(res->libraryRevision == 0);
     CHECK(observed.empty());
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == 0);
   }
 
@@ -1338,7 +1339,7 @@ namespace ao::rt::test
     REQUIRE(importRes);
     REQUIRE(importRes->insertedIds.size() == 1);
     auto observed = std::vector<LibraryChangeSet>{};
-    auto changedSubscription =
+    auto const changedSubscription =
       changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
     std::filesystem::remove(libraryFixture.root() / "song.flac");
 
@@ -1385,7 +1386,7 @@ namespace ao::rt::test
 
     REQUIRE(res);
     REQUIRE(res->insertedIds.size() == 1);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto optManifest = libraryFixture.library().manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK_FALSE(library::hasAudioIdentity(optManifest->audioPayloadLength(), optManifest->audioSignature()));
@@ -1477,7 +1478,7 @@ namespace ao::rt::test
     REQUIRE(res->insertedIds.size() == 1);
     CHECK(runtimeLibrary.authoringAvailability().state == LibraryAuthoringState::Available);
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       auto const optTrack = libraryFixture.library().tracks().reader(transaction).get(authoringTarget);
       REQUIRE(optTrack);
       CHECK(optTrack->metadata().title() == "Edited during scan");
@@ -1520,7 +1521,7 @@ namespace ao::rt::test
     CHECK(backfillRes->skippedCount == 0);
     CHECK(backfillRes->failureCount == 0);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto optManifest = libraryFixture.library().manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(library::hasAudioIdentity(optManifest->audioPayloadLength(), optManifest->audioSignature()));
@@ -1543,7 +1544,7 @@ namespace ao::rt::test
     auto& jobs = runtimeFixture.jobs();
 
     auto progressEvents = std::vector<LibraryTaskProgressUpdated>{};
-    auto sub = jobs.onProgress([&](auto const& ev) noexcept { progressEvents.push_back(ev); });
+    auto const sub = jobs.onProgress([&](auto const& ev) noexcept { progressEvents.push_back(ev); });
     auto plan = LibraryScan{libraryFixture.library()}.buildPlan().value();
     auto expectedNames = std::vector<std::string>{};
     std::int32_t failureCallbackCount = 0;
@@ -1619,8 +1620,8 @@ namespace ao::rt::test
       });
     auto const finishedSubscription = jobs.onProgressFinished([&eventOrder](LibraryTaskProgressFinished const&)
                                                               { eventOrder.emplace_back("finished"); });
-    auto firstProgressEntered = AsyncTestState<bool>::create(false);
-    auto progressCount = AsyncTestState<std::size_t>::create(0);
+    auto const firstProgressEntered = AsyncTestState<bool>::create(false);
+    auto const progressCount = AsyncTestState<std::size_t>::create(0);
     auto firstProgressRelease = AsyncBarrier{};
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future = spawnFuture(
@@ -1666,9 +1667,9 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const sourceFile = audio::test::requireAudioFixture("basic_metadata.flac");
     std::filesystem::copy_file(sourceFile, libraryFixture.root() / "song.flac");
-    auto updatingEntered = AsyncTestState<bool>::create(false);
-    auto initialEntered = AsyncTestState<bool>::create(false);
-    auto finalEntered = AsyncTestState<bool>::create(false);
+    auto const updatingEntered = AsyncTestState<bool>::create(false);
+    auto const initialEntered = AsyncTestState<bool>::create(false);
+    auto const finalEntered = AsyncTestState<bool>::create(false);
     auto updatingRelease = AsyncBarrier{};
     auto initialRelease = AsyncBarrier{};
     auto finalRelease = AsyncBarrier{};
@@ -1680,21 +1681,21 @@ namespace ao::rt::test
     auto runtimeFixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
     // Release before runtime teardown joins workers; the barriers and captures
     // above remain alive until that join, including assertion-unwinding paths.
-    auto releaseWorkers = utility::ScopedRegistration{[&updatingRelease, &initialRelease, &finalRelease]
-                                                      {
-                                                        updatingRelease.release();
-                                                        initialRelease.release();
-                                                        finalRelease.release();
-                                                      }};
+    auto const releaseWorkers = utility::ScopedRegistration{[&updatingRelease, &initialRelease, &finalRelease]
+                                                            {
+                                                              updatingRelease.release();
+                                                              initialRelease.release();
+                                                              finalRelease.release();
+                                                            }};
     auto& runtime = runtimeFixture.runtime();
     auto& jobs = runtimeFixture.jobs();
-    auto progressSub = jobs.onProgress(
+    auto const progressSub = jobs.onProgress(
       [&progressEvents, &eventOrder](LibraryTaskProgressUpdated const& event)
       {
         progressEvents.push_back(event);
         eventOrder.emplace_back("progress");
       });
-    auto finishedSub = jobs.onProgressFinished(
+    auto const finishedSub = jobs.onProgressFinished(
       [&finishedIds, &eventOrder](LibraryTaskProgressFinished const& event)
       {
         finishedIds.push_back(event.id);
@@ -1787,7 +1788,7 @@ namespace ao::rt::test
     auto runtimeFixture = LibraryCommandsFixture{libraryFixture.library(), changes, executor};
     auto& runtime = runtimeFixture.runtime();
     auto observed = std::vector<LibraryChangeSet>{};
-    auto changedSubscription =
+    auto const changedSubscription =
       changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
     auto const& runtimeLibrary = runtimeFixture.library();
     auto& jobs = runtimeFixture.jobs();
@@ -1799,9 +1800,9 @@ namespace ao::rt::test
     auto fingerprintingEntered = AsyncTestState<bool>::create(false);
     auto fingerprintingRelease = AsyncBarrier{};
     auto sawCancellation = AsyncTestState<bool>::create(false);
-    auto progressFinished = AsyncTestState<bool>::create(false);
-    auto progressFinishedSub = jobs.onProgressFinished([progressFinished](LibraryTaskProgressFinished const&) noexcept
-                                                       { progressFinished.set(true); });
+    auto const progressFinished = AsyncTestState<bool>::create(false);
+    auto const progressFinishedSub = jobs.onProgressFinished(
+      [progressFinished](LibraryTaskProgressFinished const&) noexcept { progressFinished.set(true); });
 
     auto taskHandle = runtime.spawnCancellable(
       [jobs = &jobs,
@@ -1821,9 +1822,9 @@ namespace ao::rt::test
     CHECK(fingerprintingEntered.load());
     CHECK(progressFinished.load());
 
-    auto transaction = libraryFixture.library().readTransaction();
-    auto trackReader = libraryFixture.library().tracks().reader(transaction);
-    auto manifestReader = libraryFixture.library().manifest().reader(transaction);
+    auto const transaction = libraryFixture.library().readTransaction();
+    auto const trackReader = libraryFixture.library().tracks().reader(transaction);
+    auto const manifestReader = libraryFixture.library().manifest().reader(transaction);
     CHECK(trackReader.begin() == trackReader.end());
     CHECK(manifestReader.begin() == manifestReader.end());
     CHECK(libraryFixture.library().libraryRevision(transaction) == 0);
@@ -1845,7 +1846,7 @@ namespace ao::rt::test
     auto const targetFile = libraryFixture.root() / "song.flac";
     std::filesystem::copy_file(sourceFile, targetFile);
     auto plan = LibraryScan{libraryFixture.library()}.buildPlan().value();
-    auto callbackCount = AsyncTestState<std::int32_t>::create(0);
+    auto const callbackCount = AsyncTestState<std::int32_t>::create(0);
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future =
       spawnFuture(runtime,
@@ -1893,7 +1894,7 @@ namespace ao::rt::test
     auto& runtime = runtimeFixture.runtime();
     auto const& runtimeLibrary = runtimeFixture.library();
     auto& jobs = runtimeFixture.jobs();
-    auto callbackCount = AsyncTestState<std::int32_t>::create(0);
+    auto const callbackCount = AsyncTestState<std::int32_t>::create(0);
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future =
       spawnFuture(runtime,
@@ -1929,9 +1930,9 @@ namespace ao::rt::test
     std::filesystem::copy_file(sourceFile, targetFile);
     auto plan = LibraryScan{libraryFixture.library()}.buildPlan().value();
     auto stopSource = std::stop_source{};
-    auto progressFinished = AsyncTestState<bool>::create(false);
-    auto progressFinishedSub = jobs.onProgressFinished([progressFinished](LibraryTaskProgressFinished const&) noexcept
-                                                       { progressFinished.set(true); });
+    auto const progressFinished = AsyncTestState<bool>::create(false);
+    auto const progressFinishedSub = jobs.onProgressFinished(
+      [progressFinished](LibraryTaskProgressFinished const&) noexcept { progressFinished.set(true); });
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future = spawnFuture(
       runtime,
@@ -1971,9 +1972,9 @@ namespace ao::rt::test
     auto const& runtimeLibrary = runtimeFixture.library();
     auto& jobs = runtimeFixture.jobs();
     auto stopSource = std::stop_source{};
-    auto progressFinished = AsyncTestState<bool>::create(false);
-    auto progressFinishedSub = jobs.onProgressFinished([progressFinished](LibraryTaskProgressFinished const&) noexcept
-                                                       { progressFinished.set(true); });
+    auto const progressFinished = AsyncTestState<bool>::create(false);
+    auto const progressFinishedSub = jobs.onProgressFinished(
+      [progressFinished](LibraryTaskProgressFinished const&) noexcept { progressFinished.set(true); });
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future = spawnFuture(runtime,
                               jobs.backfillAudioIdentityAsync(stopSource.get_token(),

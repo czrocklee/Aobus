@@ -240,7 +240,7 @@ namespace ao::test
       return result;
     }
 
-    auto wideTestName = std::wstring{scenarioName.begin(), scenarioName.end()};
+    auto const wideTestName = std::wstring{scenarioName.begin(), scenarioName.end()};
     auto commandLine = L"\"" + executablePath.native() + L"\" --aobus-probe-child \"" + wideTestName + L"\"";
     auto mutableCommandLine = std::vector<wchar_t>{commandLine.begin(), commandLine.end()};
     mutableCommandLine.push_back(L'\0');
@@ -269,8 +269,8 @@ namespace ao::test
     }
 
     result.started = true;
-    auto processHandle = UniqueHandle{processInfo.hProcess};
-    auto threadHandle = UniqueHandle{processInfo.hThread};
+    auto const processHandle = UniqueHandle{processInfo.hProcess};
+    auto const threadHandle = UniqueHandle{processInfo.hThread};
     standardOutputWriteHandle.reset();
     standardErrorWriteHandle.reset();
     nullHandle.reset();

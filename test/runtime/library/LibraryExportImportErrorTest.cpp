@@ -127,7 +127,8 @@ namespace ao::rt::test
     auto importer = LibraryYamlImporter{ml};
     auto const yamlPath = std::filesystem::path{temp.path()} / "bad.yaml";
 
-    auto testError = [&](std::string_view yamlContent, Error::Code expectedCode, std::string_view expectedErrorFragment)
+    auto const testError =
+      [&](std::string_view yamlContent, Error::Code expectedCode, std::string_view expectedErrorFragment)
     {
       {
         auto yaml = std::ofstream{yamlPath};
@@ -469,7 +470,7 @@ library:
       auto const res = importer.importFromYamlOffline(yamlPath);
       REQUIRE(res);
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optList = ml.lists().reader(transaction).get(ListId{1});
       REQUIRE(optList);
       CHECK(optList->orderTrackIds().empty());
@@ -494,7 +495,7 @@ library:
     CHECK(res->tracksCreated == 2);
     CHECK(res->tracksUpdated == 0);
 
-    auto transaction = target.readTransaction();
+    auto const transaction = target.readTransaction();
     auto const tracks = target.tracks().reader(transaction);
     auto const manifest = target.manifest().reader(transaction);
     REQUIRE(tracks.entryCount() == 2);
@@ -521,7 +522,7 @@ library:
     std::uint64_t originalRevision = 0;
 
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       originalRevision = library.libraryRevision(transaction);
     }
 
@@ -586,7 +587,7 @@ library:
     CHECK(library.dictionary().generation() == originalDictionaryGeneration);
     CHECK_FALSE(library.dictionary().findId("Transient Artist"));
 
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK(library.libraryRevision(transaction) == originalRevision);
     std::size_t trackCount = 0;
 

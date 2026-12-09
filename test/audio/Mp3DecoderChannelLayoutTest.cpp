@@ -421,7 +421,7 @@ namespace ao::audio::test
     {
       CAPTURE(static_cast<int>(testCase.mode));
       auto const temp = ao::test::TempFile{buildConstantModeStream(testCase.mode, 5), ".mp3"};
-      auto opened = openConcreteAndFactory(temp.path, std::nullopt);
+      auto const opened = openConcreteAndFactory(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkModeIdentity(info, testCase, SampleEncoding::Signed16Le);
 
@@ -439,7 +439,7 @@ namespace ao::audio::test
     auto const* const fixtureName = GENERATE("basic_metadata.mp3", "hires.mp3", "vbr_no_seek_table.mp3");
     CAPTURE(fixtureName);
     auto const path = requireAudioFixture(fixtureName);
-    auto opened = openConcreteAndFactory(path, std::nullopt);
+    auto const opened = openConcreteAndFactory(path, std::nullopt);
     auto const info = opened.concretePtr->streamInfo();
     // The retained VBR fixture was authored from mono sine; the other two fixtures are stereo.
     std::uint32_t const expectedMask = std::string_view{fixtureName} == "vbr_no_seek_table.mp3" ? 0x4U : 0x3U;
@@ -465,7 +465,7 @@ namespace ao::audio::test
     {
       CAPTURE(static_cast<int>(testCase.mode), static_cast<int>(encoding));
       auto const temp = ao::test::TempFile{buildConstantModeStream(testCase.mode, 5), ".mp3"};
-      auto opened = openConcreteAndFactory(temp.path, encoding);
+      auto const opened = openConcreteAndFactory(temp.path, encoding);
       checkModeIdentity(opened.concretePtr->streamInfo(), testCase, encoding);
       CHECK(opened.factoryPtr->streamInfo() == opened.concretePtr->streamInfo());
 
@@ -547,7 +547,7 @@ namespace ao::audio::test
     {
       CAPTURE(streamIndex, static_cast<int>(encoding));
       auto const temp = ao::test::TempFile{streams[streamIndex], ".mp3"};
-      auto opened = openConcreteAndFactory(temp.path, encoding);
+      auto const opened = openConcreteAndFactory(temp.path, encoding);
       auto const info = opened.concretePtr->streamInfo();
       checkWithheldIdentity(info, 2, kSampleRate44100, encoding);
 
@@ -581,7 +581,7 @@ namespace ao::audio::test
     {
       CAPTURE(streamIndex, static_cast<int>(encoding));
       auto const temp = ao::test::TempFile{streams[streamIndex], ".mp3"};
-      auto opened = openConcreteAndFactory(temp.path, encoding);
+      auto const opened = openConcreteAndFactory(temp.path, encoding);
       auto& decoder = *opened.concretePtr;
       auto const info = decoder.streamInfo();
       checkWithheldIdentity(info, 2, kSampleRate44100, encoding);
@@ -660,7 +660,7 @@ namespace ao::audio::test
       CAPTURE(streamIndex, geometryStreams[streamIndex].channels, geometryStreams[streamIndex].sampleRate);
       auto const& geometryStream = geometryStreams[streamIndex];
       auto const temp = ao::test::TempFile{buildFrameStream(geometryStream.frames), ".mp3"};
-      auto opened = openConcreteAndFactory(temp.path, std::nullopt);
+      auto const opened = openConcreteAndFactory(temp.path, std::nullopt);
       auto& decoder = *opened.concretePtr;
       auto const initialInfo = decoder.streamInfo();
       checkWithheldIdentity(
@@ -697,7 +697,7 @@ namespace ao::audio::test
                                                    {.mode = Mp3ChannelMode::Stereo},
                                                    {.mode = Mp3ChannelMode::Stereo}};
     auto const temp = ao::test::TempFile{buildFrameStream(frames), ".mp3"};
-    auto opened = openConcreteAndFactory(temp.path, std::nullopt);
+    auto const opened = openConcreteAndFactory(temp.path, std::nullopt);
     auto& decoder = *opened.concretePtr;
     auto const initialInfo = decoder.streamInfo();
     checkWithheldIdentity(initialInfo, 2, kSampleRate44100, SampleEncoding::Signed16Le);
@@ -737,7 +737,7 @@ namespace ao::audio::test
                                    SampleEncoding::Signed32Le,
                                    SampleEncoding::Float32Le);
     auto const temp = ao::test::TempFile{buildLayerTransitionStream(), ".mp3"};
-    auto opened = openConcreteAndFactory(temp.path, encoding);
+    auto const opened = openConcreteAndFactory(temp.path, encoding);
     auto const info = opened.concretePtr->streamInfo();
     checkModeIdentity(info, kStereoCase, encoding);
 
@@ -824,7 +824,7 @@ namespace ao::audio::test
       CAPTURE(streamIndex);
       auto const& [data, pcmFrames] = streams[streamIndex];
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openConcreteAndFactory(temp.path, std::nullopt);
+      auto const opened = openConcreteAndFactory(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkWithheldIdentity(info, 2, kSampleRate44100, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -838,7 +838,7 @@ namespace ao::audio::test
     auto data = buildConstantModeStream(Mp3ChannelMode::Stereo, 5);
     appendId3v1Tag(data);
     auto const temp = ao::test::TempFile{data, ".mp3"};
-    auto opened = openConcreteAndFactory(temp.path, std::nullopt);
+    auto const opened = openConcreteAndFactory(temp.path, std::nullopt);
     auto const info = opened.concretePtr->streamInfo();
     checkModeIdentity(info, kStereoCase, SampleEncoding::Signed16Le);
     CHECK(info.duration == std::chrono::milliseconds{130});
@@ -856,8 +856,8 @@ namespace ao::audio::test
     auto const lateDual = buildModeStream(lateDualModes);
     auto const uniformTemp = ao::test::TempFile{uniform, ".mp3"};
     auto const lateDualTemp = ao::test::TempFile{lateDual, ".mp3"};
-    auto uniformOpened = openConcreteAndFactory(uniformTemp.path, std::nullopt);
-    auto lateDualOpened = openConcreteAndFactory(lateDualTemp.path, std::nullopt);
+    auto const uniformOpened = openConcreteAndFactory(uniformTemp.path, std::nullopt);
+    auto const lateDualOpened = openConcreteAndFactory(lateDualTemp.path, std::nullopt);
     auto const uniformInfo = uniformOpened.concretePtr->streamInfo();
     auto const lateDualInfo = lateDualOpened.concretePtr->streamInfo();
     checkModeIdentity(uniformInfo, kStereoCase, SampleEncoding::Signed16Le);

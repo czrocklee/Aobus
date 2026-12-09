@@ -128,7 +128,7 @@ namespace ao::tui::test
     for (bool const separate : {false, true})
     {
       auto hits = HitRegions{};
-      auto render = [&](bool const hovered)
+      auto const render = [&](bool const hovered)
       {
         auto rootPtr =
           dockDetailPane(style::popupPanel("", text("Tracks") | flex),
@@ -175,7 +175,7 @@ namespace ao::tui::test
     auto events = fixture.makeEvents(library);
     fixture.shell.setNavigationPinned(false);
     fixture.hitRegions.navigationLayout = navigationGeometry(140, 0, false);
-    auto render = [&]
+    auto const render = [&]
     {
       auto rootPtr = collapsedDetailPane(style::popupPanel("", text("Tracks") | flex),
                                          fixture.hitRegions.detailToggleBox,
@@ -190,7 +190,7 @@ namespace ao::tui::test
                            140,
                            16);
     };
-    auto mouse = [&](std::int32_t const x, std::int32_t const y, bool const pressed)
+    auto const mouse = [&](std::int32_t const x, std::int32_t const y, bool const pressed)
     {
       return events.tryHandleEvent(Event::Mouse("",
                                                 {.button = pressed ? Mouse::Left : Mouse::None,
@@ -237,7 +237,7 @@ namespace ao::tui::test
     fixture.hitRegions.detailDividerBox = {.x_min = 119, .x_max = 120, .y_min = 0, .y_max = 15};
     fixture.hitRegions.navigation.panel.box = {.x_min = 0, .x_max = 25, .y_min = 0, .y_max = 15};
     fixture.hitRegions.detailPanel.box = {.x_min = 120, .x_max = 159, .y_min = 0, .y_max = 15};
-    auto mouse = [&](std::int32_t x, std::int32_t y, bool pressed)
+    auto const mouse = [&](std::int32_t x, std::int32_t y, bool pressed)
     {
       return events.tryHandleEvent(Event::Mouse("",
                                                 {.button = pressed ? Mouse::Left : Mouse::None,

@@ -143,7 +143,7 @@ namespace ao::gtk::test
     auto const unobservedId = addRuntimeTrack(
       fixture.owner(), library::test::TrackSpec{.title = "Delta", .artist = "AIMER", .album = "Mixtape"});
 
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto const modelPtr =
       openTrackList(runtime,
                     rowCache,
@@ -233,7 +233,7 @@ namespace ao::gtk::test
       addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.title = "Outside Two", .artist = "Daho"});
     auto const editedIds = std::array{firstId, lastId};
 
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto const filteredModelPtr = openTrackList(
       runtime,
       rowCache,
@@ -246,7 +246,7 @@ namespace ao::gtk::test
 
     // Mount the production Title column on a static source for the two rows.
     // It observes bound fields but cannot publish an edit or rebind on its own.
-    auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     sourcePtr->addInitial(firstId);
     sourcePtr->addInitial(lastId);
     auto const passiveModelPtr = TrackListModel::create(rowCache);
@@ -317,7 +317,7 @@ namespace ao::gtk::test
     auto& runtime = fixture.runtime();
     auto const trackId = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.title = "Before"});
 
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto const modelPtr = openTrackList(runtime, rowCache, {.target = rt::GlobalViewKind::AllTracks});
     auto const itemPtr = itemAt(*modelPtr, 0);
     REQUIRE(itemPtr);

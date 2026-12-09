@@ -142,8 +142,8 @@ namespace ao::uimodel::test
       CHECK(playbackTransport.state().duration == expectedDuration);
 
       auto seekEvents = std::vector<PlaybackTransport::SeekUpdate>{};
-      auto seekSub = playbackTransport.onSeekUpdate([&seekEvents](PlaybackTransport::SeekUpdate const& event) noexcept
-                                                    { seekEvents.push_back(event); });
+      auto const seekSub = playbackTransport.onSeekUpdate(
+        [&seekEvents](PlaybackTransport::SeekUpdate const& event) noexcept { seekEvents.push_back(event); });
 
       viewModel.seekBy(std::chrono::milliseconds{200});
       REQUIRE(seekEvents.size() == 1);
@@ -204,8 +204,8 @@ namespace ao::uimodel::test
       REQUIRE(playback.snapshot().transport.occurrenceId == PlaybackOccurrenceId{});
       REQUIRE(playback.snapshot().transport.duration == std::chrono::milliseconds{0});
       auto seekEvents = std::vector<PlaybackTransport::SeekUpdate>{};
-      auto seekSub = playbackTransport.onSeekUpdate([&seekEvents](PlaybackTransport::SeekUpdate const& event) noexcept
-                                                    { seekEvents.push_back(event); });
+      auto const seekSub = playbackTransport.onSeekUpdate(
+        [&seekEvents](PlaybackTransport::SeekUpdate const& event) noexcept { seekEvents.push_back(event); });
 
       viewModel.seekBy(std::chrono::seconds{5});
 
@@ -619,7 +619,7 @@ namespace ao::uimodel::test
 
     auto const trackId = fixture.libraryFixture.addTrack({.title = "Seek Test", .artist = "Artist", .album = "Album"});
     auto const fixturePath = audio::test::requireAudioFixture("basic_metadata.flac").string();
-    auto desc = PlaybackTransport::PlaybackRequest{
+    auto const desc = PlaybackTransport::PlaybackRequest{
       .item = NowPlayingInfo{.trackId = trackId, .title = "Seek Test", .artist = "Artist"},
       .input = audio::PlaybackInput{.filePath = fixturePath, .duration = std::chrono::seconds{30}},
     };

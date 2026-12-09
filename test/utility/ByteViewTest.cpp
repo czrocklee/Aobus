@@ -48,31 +48,31 @@ namespace ao::utility::test
       auto arr = std::to_array<LayoutRecord>({{.a = 1, .b = 2}, {.a = 3, .b = 4}});
       auto vec = std::vector{std::byte{1}, std::byte{2}};
 
-      auto v1 = bytes::view(static_cast<void const*>(str.data()), str.size());
+      auto const v1 = bytes::view(static_cast<void const*>(str.data()), str.size());
       CHECK(v1.size() == 5);
 
-      auto v2 = bytes::view(static_cast<void*>(vec.data()), vec.size());
+      auto const v2 = bytes::view(static_cast<void*>(vec.data()), vec.size());
       REQUIRE(v2.size() == 2);
       v2.front() = std::byte{3};
       CHECK(vec.front() == std::byte{3});
 
-      auto v3 = bytes::view(vec.data(), vec.size());
+      auto const v3 = bytes::view(vec.data(), vec.size());
       CHECK(v3.size() == 2);
 
-      auto v4 = bytes::view(&record);
+      auto const v4 = bytes::view(&record);
       CHECK(v4.size() == sizeof(LayoutRecord));
 
-      auto v5 = bytes::view(std::span<LayoutRecord>{arr});
+      auto const v5 = bytes::view(std::span<LayoutRecord>{arr});
       CHECK(v5.size() == 2 * sizeof(LayoutRecord));
       CHECK(v5.data() == bytes::view(arr.front()).data());
 
-      auto v6 = bytes::view(record);
+      auto const v6 = bytes::view(record);
       CHECK(v6.size() == sizeof(LayoutRecord));
 
-      auto v7 = bytes::view(sView);
+      auto const v7 = bytes::view(sView);
       CHECK(v7.size() == 5);
 
-      auto v8 = bytes::view(str);
+      auto const v8 = bytes::view(str);
       CHECK(v8.size() == 5);
 
       CHECK(bytes::stringView(v8) == "Hello");
@@ -103,7 +103,7 @@ namespace ao::utility::test
     {
       auto record = LayoutRecord{.a = 42, .b = 84};
       auto const span = bytes::view(record);
-      auto spanMut = std::span<std::byte>{reinterpret_cast<std::byte*>(&record), sizeof(LayoutRecord)};
+      auto const spanMut = std::span<std::byte>{reinterpret_cast<std::byte*>(&record), sizeof(LayoutRecord)};
 
       auto const* ptr = layout::view<LayoutRecord>(span);
       CHECK(ptr->a == 42);
@@ -112,24 +112,24 @@ namespace ao::utility::test
       ptrMut->a = 10;
       CHECK(record.a == 10);
 
-      auto* legacy = layout::asLegacyPtr<LayoutRecord>(span);
+      auto const* legacy = layout::asLegacyPtr<LayoutRecord>(span);
       CHECK(legacy->a == 10);
 
       auto const* constRecord = &record;
-      auto* legacy2 = layout::asLegacyPtr<LayoutRecord>(constRecord);
+      auto const* legacy2 = layout::asLegacyPtr<LayoutRecord>(constRecord);
       CHECK(legacy2->a == 10);
 
       CHECK(layout::size32(span) == static_cast<std::uint32_t>(sizeof(LayoutRecord)));
 
       auto arr = std::to_array<LayoutRecord>({{.a = 1, .b = 2}, {.a = 3, .b = 4}});
-      auto arrSpan = bytes::view(std::span<LayoutRecord>{arr});
-      auto arrSpanMut = std::span<std::byte>{reinterpret_cast<std::byte*>(arr.data()), 2 * sizeof(LayoutRecord)};
+      auto const arrSpan = bytes::view(std::span<LayoutRecord>{arr});
+      auto const arrSpanMut = std::span<std::byte>{reinterpret_cast<std::byte*>(arr.data()), 2 * sizeof(LayoutRecord)};
 
-      auto varr = layout::viewArray<LayoutRecord>(arrSpan);
+      auto const varr = layout::viewArray<LayoutRecord>(arrSpan);
       REQUIRE(varr.size() == 2);
       CHECK(varr[1].a == 3);
 
-      auto varrMut = layout::viewArrayMutable<LayoutRecord>(arrSpanMut);
+      auto const varrMut = layout::viewArrayMutable<LayoutRecord>(arrSpanMut);
       REQUIRE(varrMut.size() == 2);
       varrMut[1].a = 5;
       CHECK(arr[1].a == 5);
@@ -139,7 +139,7 @@ namespace ao::utility::test
         LayoutRecord d;
         LayoutRecord d2;
       };
-      auto out = Outer{.d = {.a = 1, .b = 2}, .d2 = {.a = 3, .b = 4}};
+      auto const out = Outer{.d = {.a = 1, .b = 2}, .d2 = {.a = 3, .b = 4}};
       auto const* inner = layout::viewAt<LayoutRecord>(&out, sizeof(LayoutRecord));
       CHECK(inner->a == 3);
     }

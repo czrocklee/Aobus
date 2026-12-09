@@ -432,7 +432,7 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("AlsaMixerSession - failed element identity is local to one session")
   {
-    auto statePtr = std::make_shared<FakeMixerState>();
+    auto const statePtr = std::make_shared<FakeMixerState>();
     statePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {90L}});
     auto factory = FakeMixerOpenFactory{statePtr};
     {

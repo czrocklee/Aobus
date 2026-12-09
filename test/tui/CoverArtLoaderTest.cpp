@@ -189,7 +189,8 @@ namespace ao::tui::test
   TEST_CASE("CoverArtLoader - a negative measured width clamps to zero")
   {
     auto fixture = CoverArtLoaderFixture{};
-    auto loader = CoverArtLoader{fixture.byteCache(), fixture.runtimeAsync(), CoverArtDeliveryMode::Blocks, [] {}, -1};
+    auto const loader =
+      CoverArtLoader{fixture.byteCache(), fixture.runtimeAsync(), CoverArtDeliveryMode::Blocks, [] {}, -1};
 
     CHECK(loader.columns() == 0);
   }

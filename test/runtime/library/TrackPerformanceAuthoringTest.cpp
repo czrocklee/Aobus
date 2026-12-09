@@ -34,7 +34,7 @@ namespace ao::rt::test
   {
     library::RecordingDate storedRecordingDate(library::MusicLibrary const& storage, TrackId const trackId)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       auto const optView =
         storage.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
@@ -43,7 +43,7 @@ namespace ao::rt::test
 
     std::vector<library::Credit> storedPerformers(library::MusicLibrary const& storage, TrackId const trackId)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       auto const optView =
         storage.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
@@ -60,7 +60,7 @@ namespace ao::rt::test
 
     std::string storedTitle(library::MusicLibrary const& storage, TrackId const trackId)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       auto const optView =
         storage.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
       REQUIRE(optView);
@@ -69,7 +69,7 @@ namespace ao::rt::test
 
     std::string storedSoloist(library::MusicLibrary const& storage, TrackId const trackId)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       auto const optView =
         storage.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
@@ -103,7 +103,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto targets = commandsFixture.bind(std::array{trackId});
 
@@ -135,7 +135,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     // Clearing the stored date is an applied edit with an empty new value.
@@ -186,7 +186,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     // Year-only versus month precision is a real edit, not a coarse match.
@@ -233,7 +233,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto const invalidDates = std::vector{
       library::RecordingDate{.year = 1981, .month = 2, .day = 30}, // No February 30.
@@ -264,7 +264,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     // A complete Performer segment replacement preserves order, duplicates, and roles.
@@ -332,7 +332,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     // The same entries in the same order, including role presence, are a no-op.
@@ -394,9 +394,9 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
-    auto targets = commandsFixture.bind(std::array{trackId});
+    auto const targets = commandsFixture.bind(std::array{trackId});
     auto const dictionarySize = storage.library().dictionary().size();
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     auto const revision = targets.revision();
@@ -419,7 +419,7 @@ namespace ao::rt::test
     CHECK(storage.library().dictionary().generation() == dictionaryGeneration);
     CHECK(commandsFixture.library().authoringAvailability().libraryRevision == revision);
     CHECK(targets.matches(commandsFixture.library().authoringAvailability()));
-    auto transaction = storage.library().readTransaction();
+    auto const transaction = storage.library().readTransaction();
     CHECK(storage.library().libraryRevision(transaction) == revision);
   }
 
@@ -430,7 +430,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     auto const invalidLists = std::vector<std::vector<library::Credit>>{
@@ -564,8 +564,8 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes};
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription = changes.onChanged([&publications](LibraryChangeSet const& changeSet) noexcept
-                                                           { publications.push_back(changeSet); });
+    [[maybe_unused]] auto const subscription = changes.onChanged(
+      [&publications](LibraryChangeSet const& changeSet) noexcept { publications.push_back(changeSet); });
     auto const targets = fixture.bind(std::array{first, second});
     auto replacement = CreditReplacement{};
     auto firstExpected = std::vector<library::Credit>{};
@@ -678,7 +678,7 @@ namespace ao::rt::test
     auto const dictionarySize = storage.library().dictionary().size();
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto const patch = MetadataPatch{
       .optCredits = CreditReplacement{
@@ -703,7 +703,7 @@ namespace ao::rt::test
     CHECK(targets.matches(fixture.library().authoringAvailability()));
     CHECK(storage.library().dictionary().size() == dictionarySize);
     CHECK(storage.library().dictionary().generation() == dictionaryGeneration);
-    auto transaction = storage.library().readTransaction();
+    auto const transaction = storage.library().readTransaction();
     CHECK(storage.library().libraryRevision(transaction) == targets.revision());
   }
 
@@ -760,7 +760,7 @@ namespace ao::rt::test
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     auto replacement = CreditReplacement{};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     SECTION("empty mask and empty entries")
@@ -821,8 +821,8 @@ namespace ao::rt::test
     auto const dictionarySize = storage.library().dictionary().size();
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription = changes.onChanged([&publications](LibraryChangeSet const& changeSet) noexcept
-                                                           { publications.push_back(changeSet); });
+    [[maybe_unused]] auto const subscription = changes.onChanged(
+      [&publications](LibraryChangeSet const& changeSet) noexcept { publications.push_back(changeSet); });
     auto const replacement = CreditReplacement{
       .kinds = std::bitset<library::kCreditKindCount>{0b0001},
       .entries = std::vector<library::Credit>(
@@ -874,7 +874,7 @@ namespace ao::rt::test
       CHECK_FALSE(storage.library().dictionary().findId(text));
     }
 
-    auto transaction = storage.library().readTransaction();
+    auto const transaction = storage.library().readTransaction();
     CHECK(storage.library().libraryRevision(transaction) == targets.revision());
   }
 } // namespace ao::rt::test

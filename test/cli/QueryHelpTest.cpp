@@ -10,7 +10,7 @@ namespace ao::cli::test
 {
   TEST_CASE("CLI - query help and errors teach filter usage")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{});
 
     auto result = fixture.run({"track", "show", "--help"});

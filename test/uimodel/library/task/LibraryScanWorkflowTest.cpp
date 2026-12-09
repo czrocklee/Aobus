@@ -85,7 +85,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("LibraryScanWorkflow - mutation detection observes each changed identity vector independently")
   {
-    auto noApply = LibraryScanWorkflowResult{};
+    auto const noApply = LibraryScanWorkflowResult{};
     CHECK_FALSE(noApply.hasMutatedLibrary());
 
     auto presentEmpty = LibraryScanWorkflowResult{};
@@ -133,7 +133,7 @@ namespace ao::uimodel::test
   TEST_CASE("LibraryScanWorkflow - an errors-only plan returns exact issues without applying")
   {
     auto fixture = LibraryScanWorkflowFixture{};
-    auto outside = ao::test::TempDir{};
+    auto const outside = ao::test::TempDir{};
     auto const outsideFile = outside.path() / "outside.flac";
     std::filesystem::copy_file(audio::test::requireAudioFixture("basic_metadata.flac"), outsideFile);
     auto const symlink =
@@ -178,7 +178,7 @@ namespace ao::uimodel::test
     CHECK(res->hasMutatedLibrary());
     CHECK_FALSE(res->shouldBackfillAudioIdentity);
 
-    auto transaction = fixture.storage.library().readTransaction();
+    auto const transaction = fixture.storage.library().readTransaction();
     auto const optManifest = fixture.storage.library().manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->trackId() == apply.insertedIds.front());
@@ -211,7 +211,7 @@ namespace ao::uimodel::test
     CHECK(res->hasMutatedLibrary());
     CHECK(res->shouldBackfillAudioIdentity);
 
-    auto transaction = fixture.storage.library().readTransaction();
+    auto const transaction = fixture.storage.library().readTransaction();
     auto const optManifest = fixture.storage.library().manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->trackId() == apply.insertedIds.front());
@@ -251,7 +251,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("LibraryScanWorkflow - a missing root returns an exact planning failure")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const missingRoot = temp.path() / "missing-music";
     auto storage = library::test::makeTestMusicLibrary(missingRoot, temp.path() / "db");
     auto executor = rt::test::QueuedExecutor{};
@@ -286,7 +286,7 @@ namespace ao::uimodel::test
 
     CHECK_THROWS_AS(fixture.runScan(LibraryScanMode::Eager, stopSource.get_token()), async::OperationCancelled);
 
-    auto transaction = fixture.storage.library().readTransaction();
+    auto const transaction = fixture.storage.library().readTransaction();
     CHECK_FALSE(fixture.storage.library().manifest().reader(transaction).get("song.flac"));
     CHECK(fixture.storage.library().libraryRevision(transaction) == 0);
   }
@@ -300,7 +300,7 @@ namespace ao::uimodel::test
     auto& jobs = fixture.commandsFixture.jobs();
     auto activePlanRes = rt::LibraryScan{fixture.storage.library()}.buildPlan();
     REQUIRE(activePlanRes);
-    auto applyEntered = rt::test::AsyncTestState<bool>::create(false);
+    auto const applyEntered = rt::test::AsyncTestState<bool>::create(false);
     // Release before runtime teardown; keep the barrier alive until workers join.
     auto const release = gsl_lite::finally([&applyRelease] { applyRelease.release(); });
     auto activeCompletedPtr = std::make_shared<std::atomic_bool>(false);

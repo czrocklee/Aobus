@@ -40,7 +40,7 @@ namespace ao::rt::test
     template<typename Inspect>
     void withTrack(MusicLibrary& ml, std::string_view uri, Inspect&& inspect)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
 
       for (auto const& [id, view] : ml.tracks().reader(transaction))
       {
@@ -347,7 +347,7 @@ namespace ao::rt::test
     auto const yamlPath = temp.path() / "grammar.yaml";
     constexpr auto kDateGrammar = "recording-date must be an empty scalar or a canonical";
 
-    auto expectStoredDate = [&](RecordingDate const date)
+    auto const expectStoredDate = [&](RecordingDate const date)
     {
       withTrack(ml,
                 "song.flac",

@@ -241,10 +241,10 @@ namespace ao::tui::test
                                                                          .artist = "Aimer",
                                                                          .uri = "tui-expression-completion.flac",
                                                                          .duration = std::chrono::seconds{120}});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = uimodel::TrackFilterCompleter{service};
-    auto context = CommandCompletionContext{
+    auto const context = CommandCompletionContext{
       .filterCompleter = [&](std::string_view const text, std::size_t const cursor, std::size_t const limit)
         -> std::optional<rt::CompletionResult> { return completer.complete(text, cursor, limit); },
     };

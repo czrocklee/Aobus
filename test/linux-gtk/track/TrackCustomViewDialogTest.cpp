@@ -107,7 +107,7 @@ namespace ao::gtk::test
       bool foundSortAdd = false;
       bool foundColumnAdd = false;
 
-      for (auto* const button : collectAll<Gtk::Button>(dialog))
+      for (auto const* const button : collectAll<Gtk::Button>(dialog))
       {
         foundSortAdd = foundSortAdd || button->get_tooltip_text() == "Add sort field";
         foundColumnAdd = foundColumnAdd || button->get_tooltip_text() == "Add column";
@@ -124,7 +124,7 @@ namespace ao::gtk::test
 
       Gtk::Button const* removeButton = nullptr;
 
-      for (auto* const button : collectAll<Gtk::Button>(dialog))
+      for (auto const* const button : collectAll<Gtk::Button>(dialog))
       {
         if (button->get_tooltip_text() == "Remove")
         {
@@ -248,7 +248,7 @@ namespace ao::gtk::test
 
     bool foundAddColumn = false;
 
-    for (auto* const button : collectAll<Gtk::Button>(dialog))
+    for (auto const* const button : collectAll<Gtk::Button>(dialog))
     {
       foundAddColumn = foundAddColumn || button->get_tooltip_text() == "Spalte hinzufügen";
     }

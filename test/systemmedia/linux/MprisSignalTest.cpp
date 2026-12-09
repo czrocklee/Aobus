@@ -199,7 +199,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - changed properties precede a later live query on the wire", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto fixture = rt::test::PlaybackUiFixture{};
     auto& executor = fixture.executor();
     auto& runtime = fixture.runtime();
@@ -220,7 +220,7 @@ namespace ao::systemmedia::test
     REQUIRE(executor.tryDrainUntil([&bridge] { return bridge.isActive(); }));
     auto const destination = std::string{bridge.busName()};
     auto client = BusClient{bus.address()};
-    auto logPtr = std::make_shared<WireLog>();
+    auto const logPtr = std::make_shared<WireLog>();
     auto const registration = recordPlayerWire(client, destination, logPtr);
 
     // The filter sees each reply before the call completes, so Get also
@@ -333,8 +333,8 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge private bus - CanSeek follows duration discovery and clearing the occurrence", "[concurrency]")
   {
     constexpr auto kCanSeek = "CanSeek";
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& executor = fixture.executor();
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
@@ -428,13 +428,13 @@ namespace ao::systemmedia::test
     auto& executor = fixture.transport.executor;
     executor.drain();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto bridge = MprisBridge{executor, playback, actions, {}, MprisBridgeOptions{.optBusAddress = bus.address()}};
     bridge.start();
     REQUIRE(executor.tryDrainUntil([&bridge] { return bridge.isActive(); }));
     auto const destination = std::string{bridge.busName()};
     auto client = BusClient{bus.address()};
-    auto logPtr = std::make_shared<WireLog>();
+    auto const logPtr = std::make_shared<WireLog>();
     auto const registration = recordPlayerWire(client, destination, logPtr);
 
     REQUIRE(playback.commands().trySeek(playback.snapshot().transport.occurrenceId, kOffset));

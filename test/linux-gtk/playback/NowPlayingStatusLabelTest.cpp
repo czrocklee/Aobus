@@ -52,7 +52,7 @@ namespace ao::gtk::test
     CHECK(gtkLabel->get_text() == "Artist - Song");
 
     auto requests = std::vector<rt::PlaybackRevealTrackRequest>{};
-    auto sub = playback.events().onRevealTrackRequested([&](auto const& ev) noexcept { requests.push_back(ev); });
+    auto const sub = playback.events().onRevealTrackRequested([&](auto const& ev) noexcept { requests.push_back(ev); });
     REQUIRE(requests.empty());
 
     REQUIRE(tryEmitGesturePressed(*gtkLabel));

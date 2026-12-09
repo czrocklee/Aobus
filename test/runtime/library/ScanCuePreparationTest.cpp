@@ -136,7 +136,7 @@ namespace ao::rt::test
     CHECK(stagesByUri.size() == 2);
     CHECK(stagesByUri.contains("vanished/disc.flac"));
     CHECK(stagesByUri["unlistable/disc.flac"] == "read CUE directory");
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK(library.manifest().reader(transaction).get("kept/disc.flac"));
     CHECK_FALSE(library.manifest().reader(transaction).get("unlistable/disc.flac"));
   }
@@ -184,10 +184,10 @@ namespace ao::rt::test
     CHECK(res->staleCount == 2);
     CHECK(res->failureCount == 0);
     CHECK(res->insertedIds.empty());
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK_FALSE(library.manifest().reader(transaction).get("first.flac"));
     CHECK_FALSE(library.manifest().reader(transaction).get("second.flac"));
-    auto tracks = library.tracks().reader(transaction);
+    auto const tracks = library.tracks().reader(transaction);
     CHECK(tracks.begin() == tracks.end());
   }
 } // namespace ao::rt::test

@@ -175,7 +175,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("PlaybackActions - returns whether the selected target accepted Play or PlayPause")
   {
-    auto fixture = PlaybackUiFixture{};
+    auto const fixture = PlaybackUiFixture{};
     fixture.makePlaybackReady();
     auto const command = GENERATE(PlaybackCommand::Play, PlaybackCommand::PlayPause);
     auto const selectionAccepted = GENERATE(false, true);
@@ -520,7 +520,7 @@ namespace ao::uimodel::test
   {
     auto fixture = PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
-    auto actions = PlaybackActions{playback, {}};
+    auto const actions = PlaybackActions{playback, {}};
 
     SECTION("no track distinguishes unavailable from ready playback")
     {
@@ -578,7 +578,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("PlaybackActions - emits availability when playback becomes ready")
   {
-    auto fixture = PlaybackUiFixture{};
+    auto const fixture = PlaybackUiFixture{};
     std::int32_t playSelectionCount = 0;
     auto actions = PlaybackActions{fixture.runtime().playback(),
                                    [&playSelectionCount]
@@ -587,7 +587,7 @@ namespace ao::uimodel::test
                                      return true;
                                    }};
     actions.setSelectionAvailable(true);
-    auto availability = AvailabilityLog{actions};
+    auto const availability = AvailabilityLog{actions};
 
     CHECK_FALSE(actions.isEnabled(PlaybackCommand::Play));
     CHECK_FALSE(actions.isEnabled(PlaybackCommand::PlayPause));
@@ -611,12 +611,12 @@ namespace ao::uimodel::test
 
   TEST_CASE("PlaybackActions - does not emit availability for an output catalog change")
   {
-    auto fixture = PlaybackUiFixture{};
+    auto const fixture = PlaybackUiFixture{};
     fixture.makePlaybackReady();
     auto& runtime = fixture.runtime();
     auto& playback = runtime.playback();
     auto actions = PlaybackActions{playback, {}};
-    auto availability = AvailabilityLog{actions};
+    auto const availability = AvailabilityLog{actions};
     auto expected = playback.snapshot();
     REQUIRE(expected.transport.ready);
     auto snapshots = std::vector<PlaybackSnapshot>{};

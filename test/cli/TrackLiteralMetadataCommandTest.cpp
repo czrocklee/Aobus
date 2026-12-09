@@ -46,7 +46,7 @@ namespace ao::cli::test
     for (auto const* literal : {"[live]", "[]", "[[aabb]]", "[Smith, John]", "a,b"})
     {
       CAPTURE(literal);
-      auto fixture = CliFixture{};
+      auto const fixture = CliFixture{};
       auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("literal.flac")).raw());
       auto const assignment = std::string{literal} + "=" + literal;
       auto result =
@@ -70,7 +70,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - literal vector repeats attached forms and multiple operands retain order")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("vectors.flac")).raw());
     auto result = fixture.run({"track",
                                "update",
@@ -141,7 +141,7 @@ namespace ao::cli::test
     for (auto const* literal : {"false", "true", "{}", "[]", "[[aabb]]", "[a,b]"})
     {
       CAPTURE(literal);
-      auto fixture = CliFixture{};
+      auto const fixture = CliFixture{};
       auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("attached.flac")).raw());
       auto result = fixture.run({"track",
                                  "update",
@@ -164,7 +164,7 @@ namespace ao::cli::test
 #ifdef _WIN32
   TEST_CASE("CLI - Windows attached tag operands leave dry-run active without writing")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(
       fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "slash-preview.flac", .tags = {"kept"}}).raw());
 
@@ -177,7 +177,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - Windows attached vectors retain embedded separators and empty operands")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("slash-vector.flac")).raw());
 
@@ -195,7 +195,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - Windows attached credit operands reject even with a valid following triple")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "slash-credit.flac"}).raw());
 
@@ -217,7 +217,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - literal vectors use native short root numeric and delimiter context")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Before", .uri = "context.flac"}).raw());
     auto const result = runArgs({"--add-tag",
@@ -267,7 +267,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - presence flag spellings stay literal inside track update operands")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("flags.flac")).raw());
     auto const result = fixture.run({"track",
                                      "update",
@@ -290,7 +290,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - native dotted options and synthetic long remainders retain raw operand context")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Dotted", .uri = "dotted.flac"}).raw());
     // Select the leaf command before root-qualified options fall through to native dot rewriting.
@@ -315,7 +315,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - attached literal operands follow multiple positional targets")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const firstArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "First", .uri = "first.flac"}).raw());
     auto const secondArg =
@@ -343,7 +343,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - missing empty and invalid literal operands reject all metadata and tag edits")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(
       fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "kept.flac", .tags = {"kept"}}).raw());
 
@@ -418,7 +418,7 @@ namespace ao::cli::test
            {.suffix = {"--unset=mood", "--set=mood=dark", "--unset=mood", "--set=mood=last"}, .optExpected = "last"}})
     {
       CAPTURE(suffix);
-      auto fixture = CliFixture{};
+      auto const fixture = CliFixture{};
       auto const trackArg =
         std::to_string(fixture
                          .addTrack(library::test::TrackSpec{
@@ -443,7 +443,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - empty literal tag operands and custom values retain their existing meaning")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("empty.flac")).raw());
     auto result =
       fixture.run({"track", "update", trackArg, "--add-tag", "", "--set", "empty=", "equals=a=b", "--title", "After"});
@@ -473,7 +473,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - literal option recognition preserves help unknown and no-target validation")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "help.flac"}).raw());
 

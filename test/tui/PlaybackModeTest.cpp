@@ -51,9 +51,10 @@ namespace ao::tui::test
                std::pair{PlaybackModeChoice{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One}, "SHF1"}})
         {
           CAPTURE(locale, width, code);
-          auto succession = rt::PlaybackSuccessionSnapshot{.shuffle = choice.shuffle, .repeat = choice.repeat};
+          auto const succession = rt::PlaybackSuccessionSnapshot{.shuffle = choice.shuffle, .repeat = choice.repeat};
           auto box = kEmptyMouseBox;
-          auto output = uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
+          auto const output =
+            uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
           auto outputBox = kEmptyMouseBox;
           auto view = PlaybackBarViewState{.succession = &succession,
                                            .outputView = &output,
@@ -142,7 +143,7 @@ namespace ao::tui::test
       for (auto const width : {48, 140})
       {
         CAPTURE(locale, width);
-        auto output = uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
+        auto const output = uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
         auto modeBox = kEmptyMouseBox;
         auto outputBox = kEmptyMouseBox;
         auto view = PlaybackBarViewState{.playbackState = &state,
@@ -267,7 +268,7 @@ namespace ao::tui::test
                      "Shuffle and repeat one · Click for In order"}})
     {
       CAPTURE(hint);
-      auto mode = rt::PlaybackSuccessionSnapshot{.shuffle = choice.shuffle, .repeat = choice.repeat};
+      auto const mode = rt::PlaybackSuccessionSnapshot{.shuffle = choice.shuffle, .repeat = choice.repeat};
       auto const rendered = renderElement(statusBar(ao::test::englishMessageCatalog(),
                                                     {.terminalColumns = 160, .hoveredPlaybackMode = &mode},
                                                     defaultKeymapPlan()),
@@ -279,7 +280,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackMode - repeat-one hover preserves the shuffle preference in every language")
   {
-    auto mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One};
+    auto const mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One};
 
     for (auto const& [locale, label] : std::array{std::pair{"en", "Shuffle and repeat one"},
                                                   std::pair{"zh-Hans", "随机播放与单曲循环"},
@@ -304,8 +305,8 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackMode - localized hover hints prioritize the current mode at narrow widths")
   {
-    auto mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All};
-    auto activity =
+    auto const mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All};
+    auto const activity =
       uimodel::ActivityStatusViewState{.compact = {.kind = uimodel::ActivityStatusKind::Info, .text = "Saved"}};
     auto activityBox = kEmptyMouseBox;
 
@@ -372,8 +373,8 @@ namespace ao::tui::test
   TEST_CASE("PlaybackMode - narrow activity slots retain content or disappear")
   {
     auto const catalog = ao::test::messageCatalog("ja");
-    auto mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All};
-    auto activity =
+    auto const mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All};
+    auto const activity =
       uimodel::ActivityStatusViewState{.compact = {.kind = uimodel::ActivityStatusKind::Info, .text = "Saved"}};
     auto box = kEmptyMouseBox;
 
@@ -408,12 +409,12 @@ namespace ao::tui::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto shell = ShellInteractionModel{};
-    auto mode = rt::PlaybackSuccessionSnapshot{};
+    auto const mode = rt::PlaybackSuccessionSnapshot{};
     auto settingsBox = kEmptyMouseBox;
     auto actions = std::list<StatusActionHitRegion>{};
     auto state = StatusBarViewState{
       .terminalColumns = 120, .shell = &shell, .settingsButtonBox = &settingsBox, .actionHitRegions = &actions};
-    auto render = [&] { return renderElement(statusBar(catalog, state, defaultKeymapPlan()), 120, 1).text; };
+    auto const render = [&] { return renderElement(statusBar(catalog, state, defaultKeymapPlan()), 120, 1).text; };
     CHECK(render().contains("Settings"));
     REQUIRE_FALSE(settingsBox.IsEmpty());
     REQUIRE_FALSE(actions.empty());
@@ -453,10 +454,10 @@ namespace ao::tui::test
     auto const& catalog = ao::test::englishMessageCatalog();
     auto shell = ShellInteractionModel{};
     shell.focusNavigation();
-    auto mode = rt::PlaybackSuccessionSnapshot{};
+    auto const mode = rt::PlaybackSuccessionSnapshot{};
     auto state = StatusBarViewState{
       .terminalColumns = 120, .navigationSearching = true, .shell = &shell, .hoveredPlaybackMode = &mode};
-    auto render = [&] { return renderElement(statusBar(catalog, state, defaultKeymapPlan()), 120, 1).text; };
+    auto const render = [&] { return renderElement(statusBar(catalog, state, defaultKeymapPlan()), 120, 1).text; };
     auto const searching = render();
     CHECK(searching.contains("Tab tracks"));
     CHECK(searching.contains("/ search · Esc clear"));
@@ -470,7 +471,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackMode - hover preserves visual selection controls")
   {
-    auto mode = rt::PlaybackSuccessionSnapshot{};
+    auto const mode = rt::PlaybackSuccessionSnapshot{};
     auto cancelBox = kEmptyMouseBox;
     auto const rendered = renderElement(statusBar(ao::test::englishMessageCatalog(),
                                                   {.terminalColumns = 120,

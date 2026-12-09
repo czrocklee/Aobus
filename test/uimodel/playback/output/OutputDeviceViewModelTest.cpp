@@ -236,10 +236,10 @@ namespace ao::uimodel::test
   {
     auto fixture = ApplicationPlaybackFixture{};
     auto log = ao::test::RenderLog<OutputDeviceViewState>{};
-    auto viewModel = OutputDeviceViewModel{fixture.playback,
-                                           ao::test::englishMessageCatalog(),
-                                           [&log](auto const& view) { log.render(view); },
-                                           OutputDeviceIntent::discarded()};
+    auto const viewModel = OutputDeviceViewModel{fixture.playback,
+                                                 ao::test::englishMessageCatalog(),
+                                                 [&log](auto const& view) { log.render(view); },
+                                                 OutputDeviceIntent::discarded()};
     auto const request = audio::OutputDeviceSelection{
       .backendId = audio::kBackendPipeWire,
       .deviceId = audio::DeviceId{"node:42"},

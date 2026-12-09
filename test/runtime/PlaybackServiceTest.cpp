@@ -395,7 +395,7 @@ namespace ao::rt::test
   TEST_CASE("PlaybackService - elapsed refresh does not create position or availability changes")
   {
     auto fixture = PlaybackTransportFixture<QueuedExecutor>{};
-    auto changes = makeStateOnlyLibraryChanges();
+    auto const changes = makeStateOnlyLibraryChanges();
     auto sources = TrackSourceCache{fixture.libraryFixture.library(), changes};
     auto views = ViewService{fixture.executor, fixture.libraryFixture.library(), sources, changes};
     auto succession = PlaybackSuccession{fixture.executor,

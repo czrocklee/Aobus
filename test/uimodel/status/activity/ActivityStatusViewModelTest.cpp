@@ -185,7 +185,7 @@ namespace ao::uimodel::test
     auto notifications = rt::NotificationService{runtime, limits};
     auto latest = ActivityStatusViewState{};
     std::int32_t renderCount = 0;
-    auto viewModel = ActivityStatusViewModel{
+    auto const viewModel = ActivityStatusViewModel{
       notifications,
       ao::test::englishMessageCatalog(),
       [&](ActivityStatusViewState const& view)
@@ -234,7 +234,7 @@ namespace ao::uimodel::test
     auto& jobs = libraryOwner.libraryJobs();
     auto latest = ActivityStatusViewState{};
     auto rendered = std::vector<ActivityStatusViewState>{};
-    auto viewModel = ActivityStatusViewModel{
+    auto const viewModel = ActivityStatusViewModel{
       notifications,
       ao::test::englishMessageCatalog(),
       [&](ActivityStatusViewState const& view)

@@ -195,7 +195,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - help-all expands command tree and teaching footers")
   {
-    auto result = runArgs({"aobus", "--help-all"});
+    auto const result = runArgs({"aobus", "--help-all"});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "track update"));
@@ -235,11 +235,11 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - bare command groups are usage errors")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
 
     for (auto const* const group : {"track", "list", "tag", "lib"})
     {
-      auto result = fixture.run({group});
+      auto const result = fixture.run({group});
       CHECK(result.status != 0);
       CHECK(result.out.empty());
     }
@@ -247,14 +247,14 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - root option works outside the music root")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
     REQUIRE(result.status == 0);
 
-    auto other = ao::test::TempDir{};
-    auto currentPath = CurrentPathGuard{other.path()};
+    auto const other = ao::test::TempDir{};
+    auto const currentPath = CurrentPathGuard{other.path()};
 
     result = runArgs({"aobus", "track", "show", "--root", fixture.root().string()}, fixture.cacheDirectory());
     REQUIRE(result.status == 0);
@@ -313,7 +313,7 @@ namespace ao::cli::test
 #ifdef _WIN32
   TEST_CASE("CLI - rejects namespace Windows library roots without initializing storage")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const& root = fixture.root();
     REQUIRE(fs::is_empty(root));
     auto rejectedRoot = fs::path{};
@@ -492,17 +492,17 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - root flag overrides AOBUS_ROOT")
   {
-    auto envFixture = CliFixture{};
+    auto const envFixture = CliFixture{};
     envFixture.copyAudio("basic_metadata.flac", "env.flac");
     auto result = envFixture.run({"init"});
     REQUIRE(result.status == 0);
 
-    auto flagFixture = CliFixture{};
+    auto const flagFixture = CliFixture{};
     flagFixture.copyAudio("hires.flac", "flag.flac");
     result = flagFixture.run({"init"});
     REQUIRE(result.status == 0);
 
-    auto env = EnvVarGuard{"AOBUS_ROOT", envFixture.root()};
+    auto const env = EnvVarGuard{"AOBUS_ROOT", envFixture.root()};
 
     result = runArgs({"aobus", "track", "show"}, envFixture.cacheDirectory());
     REQUIRE(result.status == 0);

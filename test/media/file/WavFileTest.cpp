@@ -154,7 +154,7 @@ namespace ao::media::file::wav::test
   TEST_CASE("WAV File - emits real INFO tag fields")
   {
     auto const file = File{audio::test::requireAudioFixture("basic_metadata.wav")};
-    auto content = readContent(file);
+    auto const content = readContent(file);
     auto const& metadata = content;
 
     CHECK(metadata.text(TextField::Title) == "Test Title");
@@ -171,7 +171,7 @@ namespace ao::media::file::wav::test
   TEST_CASE("WAV File - reads real PCM audio properties")
   {
     auto const file = File{audio::test::requireAudioFixture("hires.wav")};
-    auto content = readContent(file);
+    auto const content = readContent(file);
     auto const& prop = content;
 
     CHECK(prop.codec() == AudioCodec::Wav);
@@ -449,7 +449,7 @@ namespace ao::media::file::wav::test
       });
       auto const temp = ao::test::TempFile{data, ".wav"};
       auto const file = File{temp.path};
-      auto content = readContent(file);
+      auto const content = readContent(file);
 
       CHECK(content.text(TextField::Title) == "Title");
       CHECK(content.events() == std::vector<Event>{
@@ -529,7 +529,7 @@ namespace ao::media::file::wav::test
 
   TEST_CASE("WAV File - discards malformed optional ID3 metadata")
   {
-    auto malformedId3 =
+    auto const malformedId3 =
       std::vector<std::uint8_t>{'I', 'D', '3', 3, 0, 0,   0,   0,   0,   22,  'T', 'I', 'T', '2', 0, 0,
                                 0,   2,   0,   0, 0, 'A', 'T', 'P', 'E', '1', 0,   0,   0,   100, 0, 0};
     auto data = ao::test::wav::makeWav({

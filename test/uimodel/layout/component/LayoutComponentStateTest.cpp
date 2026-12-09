@@ -74,7 +74,7 @@ namespace ao::uimodel::test
   TEST_CASE("LayoutComponentState - file round-trips entries")
   {
     auto const node = splitNode();
-    auto original = stateDocFor(node);
+    auto const original = stateDocFor(node);
 
     auto tree = ryml::Tree{};
     REQUIRE(LayoutComponentStateYamlSchema{}.serialize(tree.rootref(), original));
@@ -150,7 +150,7 @@ namespace ao::uimodel::test
 
     SECTION("explicit defaults hash like omitted defaults")
     {
-      auto implicitSplit = LayoutNode{.type = "split"};
+      auto const implicitSplit = LayoutNode{.type = "split"};
       auto explicitSplit = implicitSplit;
       explicitSplit.props = {{"orientation", LayoutValue{std::string{"vertical"}}},
                              {"initialPositionPercent", LayoutValue{0.0}},
@@ -161,7 +161,7 @@ namespace ao::uimodel::test
                              {"shrinkEnd", LayoutValue{false}}};
       CHECK(componentBaselineHash(implicitSplit) == componentBaselineHash(explicitSplit));
 
-      auto implicitCollapsible = LayoutNode{.type = "collapsibleSplit"};
+      auto const implicitCollapsible = LayoutNode{.type = "collapsibleSplit"};
       auto explicitCollapsible = implicitCollapsible;
       explicitCollapsible.props = {{"orientation", LayoutValue{std::string{"horizontal"}}},
                                    {"collapseSide", LayoutValue{std::string{"end"}}},
@@ -173,7 +173,7 @@ namespace ao::uimodel::test
 
     SECTION("irrelevant children do not change parent hash")
     {
-      auto first = splitNode();
+      auto const first = splitNode();
       auto second = first;
       second.children.push_back(LayoutNode{.id = "extra-child", .type = "separator"});
 

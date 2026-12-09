@@ -40,7 +40,7 @@ namespace ao::uimodel::test
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto session = [&]
     {
-      auto snapshot = commands.library().snapshot();
+      auto const snapshot = commands.library().snapshot();
       auto sessionRes = TrackAuthoringSession::begin(LibraryEditing{commands.commands()}, ids, snapshot);
       REQUIRE(sessionRes);
       REQUIRE(loadTrackPropertiesFormBaseline(snapshot, ids, spec, form));
@@ -86,7 +86,7 @@ namespace ao::uimodel::test
     REQUIRE(submittedRes);
     CHECK(submittedRes->status == rt::AuthoringStatus::Applied);
     CHECK(session.boundRevision() == revision + 1);
-    auto snapshot = commands.library().snapshot();
+    auto const snapshot = commands.library().snapshot();
     CHECK(snapshot.revision() == revision + 1);
     CHECK(snapshot.trackCredits(first) == std::vector<library::Credit>{{"New conductor", K::Conductor, "Guest"},
                                                                        {"New soloist", K::Soloist, "Violin"},
@@ -256,7 +256,7 @@ namespace ao::uimodel::test
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto session = [&]
     {
-      auto snapshot = fixture.library().snapshot();
+      auto const snapshot = fixture.library().snapshot();
       auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds(), snapshot);
       REQUIRE(sessionRes);
       REQUIRE(loadTrackPropertiesFormBaseline(snapshot, fixture.trackIds(), spec, form));

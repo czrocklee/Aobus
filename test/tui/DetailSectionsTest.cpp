@@ -263,7 +263,7 @@ namespace ao::tui::test
       rt::NotificationSeverity::Warning, "Partial import", rt::NotificationLifetime::pinned());
     fixture.shell.focusDetail();
     fixture.hitRegions.activityStatusBox = {.x_min = 120, .x_max = 139, .y_min = 5, .y_max = 5};
-    auto render = [&]
+    auto const render = [&]
     {
       return renderElement(statusBar(ao::test::englishMessageCatalog(),
                                      {.activityStatus = &fixture.activityStatusViewModel.viewState(),
@@ -388,7 +388,7 @@ namespace ao::tui::test
     auto regions = PanelMouseRegions{};
     auto headers = std::array<ftxui::Box, 2>{};
     auto options = DetailPaneOptions{.headerBoxes = &headers, .focused = true};
-    auto render = [&]
+    auto const render = [&]
     {
       return renderElement(detailPane(ao::test::englishMessageCatalog(), &track, {}, 40, &regions, 0, options), 40, 10);
     };

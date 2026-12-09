@@ -66,7 +66,7 @@ namespace ao::audio::backend::detail::test
 
     UdevNode const* scriptedNode(::udev_device const* const device)
     {
-      for (auto* const node : activeUdevNodes())
+      for (auto const* const node : activeUdevNodes())
       {
         if (&node->handle == device)
         {

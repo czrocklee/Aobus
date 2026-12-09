@@ -228,10 +228,10 @@ namespace ao::audio::test
     auto engine = Engine{std::move(backendPtr), device};
 
     auto secondStartedPromise = std::promise<void>{};
-    auto secondStarted = secondStartedPromise.get_future();
+    auto const secondStarted = secondStartedPromise.get_future();
     auto first = std::future<Result<>>{};
     auto second = std::future<Result<>>{};
-    auto cleanup = gsl_lite::finally(
+    auto const cleanup = gsl_lite::finally(
       [&]
       {
         backendRaw->releaseCalls();
@@ -290,7 +290,7 @@ namespace ao::audio::test
                           .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
                           .duration = std::chrono::milliseconds{0},
                           .isLossy = false});
-      auto data = std::vector(4096, std::byte{0});
+      auto const data = std::vector(4096, std::byte{0});
       decPtr->setReadScript({{.data = data, .endOfStream = false},
                              {.data = data, .endOfStream = false},
                              {.data = data, .endOfStream = false},

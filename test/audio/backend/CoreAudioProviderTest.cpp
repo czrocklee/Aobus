@@ -49,7 +49,7 @@ namespace ao::audio::backend::test
   TEST_CASE("CoreAudioProvider - reconciles device state after listener installation")
   {
     auto enumerateCount = std::atomic<std::size_t>{0U};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [&]
     {
       auto const count = enumerateCount.fetch_add(1U, std::memory_order_relaxed);
@@ -58,7 +58,7 @@ namespace ao::audio::backend::test
                                   .backendId = kBackendCoreAudio}};
     };
 
-    auto provider = CoreAudioProvider{hooksPtr};
+    auto const provider = CoreAudioProvider{hooksPtr};
     auto const status = provider.status();
 
     CHECK(enumerateCount.load(std::memory_order_relaxed) == 2U);
@@ -70,7 +70,7 @@ namespace ao::audio::backend::test
   {
     auto enumerateCount = std::atomic<std::size_t>{0U};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [&]
     {
       if (enumerateCount.fetch_add(1U, std::memory_order_relaxed) != 0U)
@@ -91,7 +91,7 @@ namespace ao::audio::backend::test
   {
     auto refreshComplete = std::binary_semaphore{0};
     auto enumerateCount = std::atomic<std::size_t>{0U};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [&]
     {
       auto const count = enumerateCount.fetch_add(1U, std::memory_order_relaxed);
@@ -124,7 +124,7 @@ namespace ao::audio::backend::test
     auto sub = utility::ScopedRegistration{};
     auto backendPtr = std::unique_ptr<Backend>{};
     {
-      auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+      auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
       hooksPtr->enumerateDevices = []
       {
         return std::vector<Device>{
@@ -145,7 +145,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("CoreAudioProvider - nested provider callback may destroy the outer provider", "[concurrency]")
   {
-    auto makeHooks = []
+    auto const makeHooks = []
     {
       auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
       hooksPtr->enumerateDevices = []
@@ -157,7 +157,7 @@ namespace ao::audio::backend::test
     };
     auto outerMonitorExited = std::binary_semaphore{0};
     auto outerStateDestroyed = std::binary_semaphore{0};
-    auto outerHooksPtr = makeHooks();
+    auto const outerHooksPtr = makeHooks();
     outerHooksPtr->onMonitorExit = [&] { outerMonitorExited.release(); };
     outerHooksPtr->onMonitorStateDestroyed = [&] { outerStateDestroyed.release(); };
     auto outerProviderPtr = std::make_unique<CoreAudioProvider>(outerHooksPtr);
@@ -192,7 +192,7 @@ namespace ao::audio::backend::test
   {
     auto monitorExited = std::binary_semaphore{0};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{}; };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
     hooksPtr->onMonitorStateDestroyed = [&] { monitorStateDestroyed.release(); };
@@ -221,7 +221,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("CoreAudioProvider - stopping rejects monitor delivery but admits the terminal graph", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto refreshed = std::binary_semaphore{0};
     auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{{.id = DeviceId{"uid-a"}}}; };
@@ -268,7 +268,7 @@ namespace ao::audio::backend::test
     auto firstReturned = std::binary_semaphore{0};
     auto secondReturned = std::binary_semaphore{0};
     auto monitorExited = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{}; };
     hooksPtr->onShutdownStarted = [&] { shutdownStarted.release(); };
     hooksPtr->onShutdownWait = [&] { shutdownWait.release(); };
@@ -323,7 +323,7 @@ namespace ao::audio::backend::test
     auto shutdownWait = std::binary_semaphore{0};
     auto externalReturned = std::binary_semaphore{0};
     auto monitorExited = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{}; };
     hooksPtr->onShutdownWait = [&] { shutdownWait.release(); };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
@@ -377,7 +377,7 @@ namespace ao::audio::backend::test
   {
     auto monitorExited = std::binary_semaphore{0};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [] { return std::vector<Device>{}; };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
     hooksPtr->onMonitorStateDestroyed = [&] { monitorStateDestroyed.release(); };

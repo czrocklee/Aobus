@@ -331,7 +331,7 @@ namespace ao::audio::backend::test
       void update(std::vector<Device> devices)
       {
         {
-          auto lock = std::scoped_lock{_mutex};
+          auto const lock = std::scoped_lock{_mutex};
           _devices = std::move(devices);
           ++_updateCount;
         }
@@ -365,7 +365,7 @@ namespace ao::audio::backend::test
 
       std::string describeSnapshot() const
       {
-        auto lock = std::scoped_lock{_mutex};
+        auto const lock = std::scoped_lock{_mutex};
         auto description = std::string{"["};
 
         for (auto const& device : _devices)
@@ -386,13 +386,13 @@ namespace ao::audio::backend::test
 
       std::size_t updateCount() const
       {
-        auto lock = std::scoped_lock{_mutex};
+        auto const lock = std::scoped_lock{_mutex};
         return _updateCount;
       }
 
       bool hasDuplicateDeviceIds() const
       {
-        auto lock = std::scoped_lock{_mutex};
+        auto const lock = std::scoped_lock{_mutex};
 
         for (auto left = _devices.begin(); left != _devices.end(); ++left)
         {
@@ -528,7 +528,7 @@ namespace ao::audio::backend::test
       REQUIRE(loopPtr);
       auto contextPtr = PwContextPtr{::pw_context_new(::pw_main_loop_get_loop(loopPtr.get()), nullptr, 0)};
       REQUIRE(contextPtr);
-      auto corePtr = PwCorePtr{::pw_context_connect(contextPtr.get(), nullptr, 0)};
+      auto const corePtr = PwCorePtr{::pw_context_connect(contextPtr.get(), nullptr, 0)};
 
       if (!corePtr)
       {
@@ -548,7 +548,7 @@ namespace ao::audio::backend::test
     REQUIRE(sinkGuard.isValid());
 
     auto provider = PipeWireProvider{};
-    auto devicesPtr = std::make_shared<DeviceSnapshotObserver>();
+    auto const devicesPtr = std::make_shared<DeviceSnapshotObserver>();
     auto const sub = provider.subscribeDevices([devicesPtr](std::vector<Device> const& nextDevices)
                                                { devicesPtr->update(nextDevices); });
 
@@ -608,7 +608,7 @@ namespace ao::audio::backend::test
     auto savedDevice = Device{};
     auto oldSerial = std::string{};
     {
-      auto initialSink = NullAudioSinkGuard{kSelectedSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
+      auto const initialSink = NullAudioSinkGuard{kSelectedSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
       oldSerial = requireSinkIdentity(initialSink, kSelectedSinkName).objectSerial;
       savedDevice = fixture.requireDevice(kSelectedSinkId);
       REQUIRE(savedDevice.displayName == kCommonSinkLabel);
@@ -616,11 +616,11 @@ namespace ao::audio::backend::test
     }
 
     fixture.requireDeviceRemoved(savedDevice.id);
-    auto alternateSink = NullAudioSinkGuard{kAlternateSinkName, "Audio/Sink", "2000", kCommonSinkLabel};
+    auto const alternateSink = NullAudioSinkGuard{kAlternateSinkName, "Audio/Sink", "2000", kCommonSinkLabel};
     auto const alternate = requireSinkIdentity(alternateSink, kAlternateSinkName);
     CHECK(fixture.requireDevice(kAlternateSinkId).displayName == savedDevice.displayName);
 
-    auto replacementSink = NullAudioSinkGuard{kSelectedSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
+    auto const replacementSink = NullAudioSinkGuard{kSelectedSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
     auto const replacement = requireSinkIdentity(replacementSink, kSelectedSinkName);
     CAPTURE(oldSerial, replacement.objectSerial);
     REQUIRE(replacement.objectSerial != oldSerial);
@@ -658,13 +658,13 @@ namespace ao::audio::backend::test
   {
     requirePrivatePipeWire();
 
-    auto alternateSink = NullAudioSinkGuard{kAlternateSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
+    auto const alternateSink = NullAudioSinkGuard{kAlternateSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
     auto const alternate = requireSinkIdentity(alternateSink, kAlternateSinkName);
     auto fixture = PrivatePipeWireFixture{};
     auto const alternateDevice = fixture.requireDevice(kAlternateSinkId);
     auto savedDevice = Device{};
     {
-      auto selectedSink = NullAudioSinkGuard{kSelectedSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
+      auto const selectedSink = NullAudioSinkGuard{kSelectedSinkName, "Audio/Sink", "1000", kCommonSinkLabel};
       requireSinkIdentity(selectedSink, kSelectedSinkName);
       savedDevice = fixture.requireDevice(kSelectedSinkId);
       REQUIRE(savedDevice.displayName == alternateDevice.displayName);
@@ -692,13 +692,13 @@ namespace ao::audio::backend::test
   {
     requirePrivatePipeWire();
 
-    auto alternateSink = NullAudioSinkGuard{kAlternateSinkName};
+    auto const alternateSink = NullAudioSinkGuard{kAlternateSinkName};
     auto const alternate = requireSinkIdentity(alternateSink, kAlternateSinkName);
     auto fixture = PrivatePipeWireFixture{};
     auto const alternateDevice = fixture.requireDevice(kAlternateSinkId);
     auto savedDevice = Device{};
     {
-      auto selectedSink = NullAudioSinkGuard{kSelectedSinkName};
+      auto const selectedSink = NullAudioSinkGuard{kSelectedSinkName};
       savedDevice = fixture.requireDevice(kSelectedSinkId);
     }
 
@@ -736,7 +736,7 @@ namespace ao::audio::backend::test
     requirePrivatePipeWire();
 
     // A live target with a numeric name exposes accidental use of PipeWire's serial syntax.
-    auto sink = NullAudioSinkGuard{"999999999"};
+    auto const sink = NullAudioSinkGuard{"999999999"};
     auto const identity = requireSinkIdentity(sink, "999999999");
     auto fixture = PrivatePipeWireFixture{};
     auto const device = fixture.requireDevice("node:999999999");
@@ -781,15 +781,15 @@ namespace ao::audio::backend::test
   {
     requirePrivatePipeWire();
 
-    auto alternateSink = NullAudioSinkGuard{kAlternateSinkName, "Audio/Sink", "2000"};
+    auto const alternateSink = NullAudioSinkGuard{kAlternateSinkName, "Audio/Sink", "2000"};
     auto const alternate = requireSinkIdentity(alternateSink, kAlternateSinkName);
-    auto selectedSink = NullAudioSinkGuard{kSelectedSinkName};
+    auto const selectedSink = NullAudioSinkGuard{kSelectedSinkName};
     auto const selected = requireSinkIdentity(selectedSink, kSelectedSinkName);
     auto fixture = PrivatePipeWireFixture{};
     fixture.requireDevice(kAlternateSinkId);
     auto const savedDevice = fixture.requireDevice(kSelectedSinkId);
 
-    auto duplicateSink = NullAudioSinkGuard{kSelectedSinkName};
+    auto const duplicateSink = NullAudioSinkGuard{kSelectedSinkName};
     auto const duplicate = requireSinkIdentity(duplicateSink, kSelectedSinkName);
     REQUIRE(duplicate.objectSerial != selected.objectSerial);
     REQUIRE(duplicate.globalId != selected.globalId);

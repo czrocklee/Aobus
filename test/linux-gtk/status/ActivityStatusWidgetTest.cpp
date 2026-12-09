@@ -97,7 +97,7 @@ namespace ao::gtk::test
     constexpr auto kWakeTimeout = std::chrono::seconds{2};
     auto now = std::chrono::steady_clock::time_point{};
     std::size_t clockReads = 0;
-    auto clock = [&]
+    auto const clock = [&]
     {
       ++clockReads;
       return now;
@@ -247,7 +247,7 @@ namespace ao::gtk::test
     REQUIRE(title != nullptr);
     CHECK(title->get_text() == message);
 
-    auto unwrapped = Gtk::Label{message};
+    auto const unwrapped = Gtk::Label{message};
     auto const width = measureWidget(*title, Gtk::Orientation::HORIZONTAL);
     auto const unwrappedWidth = measureWidget(unwrapped, Gtk::Orientation::HORIZONTAL);
     REQUIRE(width.natural > 0);
@@ -284,9 +284,9 @@ namespace ao::gtk::test
 
   TEST_CASE("ActivityStatusWidget - classic inline reserves idle space")
   {
-    auto options = ActivityStatusWidgetOptions{.variant = ActivityStatusWidgetVariant::ClassicInline,
-                                               .idleBehavior = ActivityStatusWidgetIdleBehavior::Reserve,
-                                               .maxTextChars = 42};
+    auto const options = ActivityStatusWidgetOptions{.variant = ActivityStatusWidgetVariant::ClassicInline,
+                                                     .idleBehavior = ActivityStatusWidgetIdleBehavior::Reserve,
+                                                     .maxTextChars = 42};
     auto mounted = MountedActivityStatus{options};
     auto& status = mounted.status;
 

@@ -102,7 +102,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - missing workspace config is a successful empty restore")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
 
@@ -115,7 +115,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - missing workspace group preserves an existing workspace")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const listId = createList(*ownerPtr, "Existing");
@@ -133,7 +133,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - session restore recreates the initial navigation point")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto listId = kInvalidListId;
 
     {
@@ -156,7 +156,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - restored sessions can navigate back to restored state")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto firstListId = kInvalidListId;
     auto secondListId = kInvalidListId;
 
@@ -193,7 +193,7 @@ namespace ao::rt::test
       expectedActiveIndex = 1;
     }
 
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto listId = kInvalidListId;
     auto nextListId = kInvalidListId;
     auto firstPresentation = TrackPresentationSpec{};
@@ -268,8 +268,8 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - a session saved for another library restores only its custom presets")
   {
-    auto savedDir = TempDir{};
-    auto restoringDir = TempDir{};
+    auto const savedDir = TempDir{};
+    auto const restoringDir = TempDir{};
     auto const configPath = restoringDir.path() / "other-library.yaml";
     auto savedListId = kInvalidListId;
     auto customPreset = CustomTrackPresentationPreset{};
@@ -305,7 +305,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - multi-view restore publishes one complete snapshot")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto customSpec = builtinTrackPresentationPreset(BuiltinPreset::Songs).spec;
     customSpec.presetId = CustomPresetId{7};
     customSpec.visibleFields = {TrackField::Title, TrackField::Artist, TrackField::Duration};
@@ -355,23 +355,23 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - saveSession tolerates flush failures")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
 
-    auto badConfigStorePtr = std::make_shared<ConfigStore>(tempDir.path());
+    auto const badConfigStorePtr = std::make_shared<ConfigStore>(tempDir.path());
     CHECK_NOTHROW(ownerPtr->runtime().workspace().saveSession(*badConfigStorePtr));
   }
 
   TEST_CASE("WorkspaceService - restoreSession tolerates malformed config")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
 
     auto const configPath = tempDir.path() / "bad.yaml";
     std::ofstream{configPath} << "workspace: \"not a map\"";
 
-    auto badConfigStorePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
+    auto const badConfigStorePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
     auto const res = runtime.workspace().restoreSession(*badConfigStorePtr);
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::FormatRejected);
@@ -379,7 +379,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - out-of-bounds active index rejects before mutation")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
 
@@ -401,7 +401,7 @@ namespace ao::rt::test
     auto const destroyedSub = runtime.views().onViewDestroyed([&](ViewService::ViewDestroyed const& event) noexcept
                                                               { destroyed.push_back(event); });
 
-    auto storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
+    auto const storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
     auto const res = runtime.workspace().restoreSession(*storePtr);
 
     REQUIRE_FALSE(res);
@@ -421,7 +421,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - empty session preserves empty focus and selects an existing front view")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const configPath = tempDir.path() / "empty.yaml";
@@ -467,7 +467,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - failed session restore leaves workspace views focus and history unchanged")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const listId = createList(*ownerPtr, "Valid");
@@ -480,7 +480,7 @@ namespace ao::rt::test
                                                               { destroyed.push_back(event); });
     std::int32_t changeCount = 0;
     auto const workspaceSub = runtime.workspace().onChanged([&](WorkspaceChanged const&) noexcept { ++changeCount; });
-    auto storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
+    auto const storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
     auto const res = runtime.workspace().restoreSession(*storePtr);
 
     REQUIRE_FALSE(res);
@@ -512,7 +512,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - reentrant navigation during failed restore does not adopt rollback views")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto& workspace = runtime.workspace();
@@ -578,7 +578,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - restore rejects unsupported or unknown presentation vocabulary")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const listId = createList(*ownerPtr, "Valid");
@@ -605,7 +605,7 @@ namespace ao::rt::test
     auto const before = runtime.workspace().snapshot();
     std::int32_t changeCount = 0;
     auto const sub = runtime.workspace().onChanged([&](WorkspaceChanged const&) noexcept { ++changeCount; });
-    auto storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
+    auto const storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
     auto const res = runtime.workspace().restoreSession(*storePtr);
 
     REQUIRE_FALSE(res);
@@ -617,7 +617,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - checkpointing a fallback view preserves a rejected session")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const path = tempDir.path() / "workspace.yaml";
@@ -652,7 +652,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - restore rejects the unversioned numeric presentation format")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const configPath = tempDir.path() / "unversioned.yaml";
@@ -661,7 +661,7 @@ namespace ao::rt::test
                                  "  activeViewIndex: 0\n"
                                  "  customPresets: []\n";
 
-    auto storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
+    auto const storePtr = std::make_shared<ConfigStore>(configPath, ConfigStore::OpenMode::ReadOnly);
     auto const res = runtime.workspace().restoreSession(*storePtr);
 
     REQUIRE_FALSE(res);

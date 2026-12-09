@@ -95,7 +95,7 @@ namespace ao::media::file::test
   {
     auto const bytes = std::to_array<std::uint8_t>({'b', 'a', 'd'});
     auto const temp = TempFile{bytes, ".flac"};
-    auto file = requireValue(File::open(temp.path));
+    auto const file = requireValue(File::open(temp.path));
     auto content = RecordedContent{};
     auto visitor = VisitorSpy{content};
 
@@ -109,11 +109,11 @@ namespace ao::media::file::test
   TEST_CASE("Media File - moving transfers stable borrowed views")
   {
     auto file = requireValue(File::open(audio::test::requireAudioFixture("basic_metadata.flac")));
-    auto firstPayload = requireValue(file.audioPayload());
+    auto const firstPayload = requireValue(file.audioPayload());
     auto const* const payloadAddress = firstPayload.bytes.data();
 
-    auto movedFile = std::move(file);
-    auto secondPayload = requireValue(movedFile.audioPayload());
+    auto const movedFile = std::move(file);
+    auto const secondPayload = requireValue(movedFile.audioPayload());
     auto content = RecordedContent{};
     auto visitor = VisitorSpy{content};
 
@@ -124,7 +124,7 @@ namespace ao::media::file::test
 
   TEST_CASE("Media File - visit emits fields in the documented callback order")
   {
-    auto file = requireValue(File::open(audio::test::requireAudioFixture("classical_metadata.mp3")));
+    auto const file = requireValue(File::open(audio::test::requireAudioFixture("classical_metadata.mp3")));
     auto content = RecordedContent{};
     auto visitor = VisitorSpy{content};
 
@@ -164,7 +164,7 @@ namespace ao::media::file::test
 
   TEST_CASE("Media File - repeated visits retain earlier decoded string views")
   {
-    auto file = requireValue(File::open(audio::test::requireAudioFixture("basic_metadata.mp3")));
+    auto const file = requireValue(File::open(audio::test::requireAudioFixture("basic_metadata.mp3")));
     auto first = RecordedContent{};
     auto firstVisitor = VisitorSpy{first};
     REQUIRE(file.visit(firstVisitor));

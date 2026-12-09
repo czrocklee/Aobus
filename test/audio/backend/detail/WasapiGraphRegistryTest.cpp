@@ -50,7 +50,7 @@ namespace ao::audio::backend::detail::test
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
 
-    auto sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
 
     REQUIRE(received.size() == 1);
     auto const& graph = received.front();
@@ -78,12 +78,12 @@ namespace ao::audio::backend::detail::test
     auto const inputFormat =
       PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed24PackedLe};
     auto const mixFormat = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Float32Le};
-    auto sub = registry.subscribe("endpoint-a",
-                                  [&](flow::Graph const& graph)
-                                  {
-                                    received = graph;
-                                    ++callCount;
-                                  });
+    auto const sub = registry.subscribe("endpoint-a",
+                                        [&](flow::Graph const& graph)
+                                        {
+                                          received = graph;
+                                          ++callCount;
+                                        });
 
     registry.publish({.routeAnchor = "endpoint-a",
                       .optInputFormat = inputFormat,
@@ -109,7 +109,7 @@ namespace ao::audio::backend::detail::test
     std::int32_t callsA = 0;
     std::int32_t callsB = 0;
     auto subA = registry.subscribe("endpoint-a", [&](flow::Graph const&) { ++callsA; });
-    auto subB = registry.subscribe("endpoint-b", [&](flow::Graph const&) { ++callsB; });
+    auto const subB = registry.subscribe("endpoint-b", [&](flow::Graph const&) { ++callsB; });
 
     registry.publish({.routeAnchor = "endpoint-a", .volume = 0.5F});
 
@@ -133,16 +133,16 @@ namespace ao::audio::backend::detail::test
     std::int32_t firstCalls = 0;
     std::int32_t secondCalls = 0;
     auto secondSub = utility::ScopedRegistration{};
-    auto firstSub = registry.subscribe("endpoint-a",
-                                       [&](flow::Graph const&)
-                                       {
-                                         ++firstCalls;
+    auto const firstSub = registry.subscribe("endpoint-a",
+                                             [&](flow::Graph const&)
+                                             {
+                                               ++firstCalls;
 
-                                         if (cancelSecond)
-                                         {
-                                           secondSub.reset();
-                                         }
-                                       });
+                                               if (cancelSecond)
+                                               {
+                                                 secondSub.reset();
+                                               }
+                                             });
     secondSub = registry.subscribe("endpoint-a", [&](flow::Graph const&) { ++secondCalls; });
     cancelSecond = true;
 
@@ -162,7 +162,7 @@ namespace ao::audio::backend::detail::test
     auto received = flow::Graph{};
     registry.publish({.routeAnchor = "endpoint-a", .volume = 0.5F, .muted = true});
 
-    auto sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received = graph; });
+    auto const sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received = graph; });
 
     REQUIRE(received.nodes.size() == 2);
     CHECK(received.nodes[1].softwareVolumeNotUnity);
@@ -178,21 +178,21 @@ namespace ao::audio::backend::detail::test
     std::int32_t maximumDepth = 0;
     auto received = std::vector<flow::Graph>{};
 
-    auto sub = registry.subscribe("endpoint-a",
-                                  [&](flow::Graph const& graph)
-                                  {
-                                    ++callbackDepth;
-                                    maximumDepth = std::max(maximumDepth, callbackDepth);
-                                    ++callCount;
-                                    received.push_back(graph);
+    auto const sub = registry.subscribe("endpoint-a",
+                                        [&](flow::Graph const& graph)
+                                        {
+                                          ++callbackDepth;
+                                          maximumDepth = std::max(maximumDepth, callbackDepth);
+                                          ++callCount;
+                                          received.push_back(graph);
 
-                                    if (callCount == 1)
-                                    {
-                                      registry.publish({.routeAnchor = "endpoint-a", .volume = 0.5F});
-                                    }
+                                          if (callCount == 1)
+                                          {
+                                            registry.publish({.routeAnchor = "endpoint-a", .volume = 0.5F});
+                                          }
 
-                                    --callbackDepth;
-                                  });
+                                          --callbackDepth;
+                                        });
 
     CHECK(callCount == 2);
     CHECK(maximumDepth == 1);
@@ -221,7 +221,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = WasapiGraphRegistry{};
     auto received = flow::Graph{};
-    auto sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received = graph; });
+    auto const sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received = graph; });
     registry.publish({.routeAnchor = "endpoint-a", .volume = 0.5F});
     REQUIRE_FALSE(received.nodes.empty());
 
@@ -235,7 +235,7 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     registry.publish({.routeAnchor = "endpoint-a", .volume = 0.5F});
 
     registry.shutdown();
@@ -295,14 +295,14 @@ namespace ao::audio::backend::detail::test
     auto registry = WasapiGraphRegistry{};
     std::int32_t secondShutdownCalls = 0;
     auto secondSub = utility::ScopedRegistration{};
-    auto firstSub = registry.subscribe("endpoint-a",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         if (graph.nodes.empty())
-                                         {
-                                           secondSub.reset();
-                                         }
-                                       });
+    auto const firstSub = registry.subscribe("endpoint-a",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               if (graph.nodes.empty())
+                                               {
+                                                 secondSub.reset();
+                                               }
+                                             });
     secondSub = registry.subscribe("endpoint-a",
                                    [&](flow::Graph const& graph)
                                    {
@@ -339,19 +339,19 @@ namespace ao::audio::backend::detail::test
                    }};
     bool coordinateShutdown = false;
     bool shutdownCoordinated = false;
-    auto blockerSub = registry.subscribe("endpoint-a",
-                                         [&](flow::Graph const&)
-                                         {
-                                           if (!coordinateShutdown || shutdownCoordinated)
-                                           {
-                                             return;
-                                           }
+    auto const blockerSub = registry.subscribe("endpoint-a",
+                                               [&](flow::Graph const&)
+                                               {
+                                                 if (!coordinateShutdown || shutdownCoordinated)
+                                                 {
+                                                   return;
+                                                 }
 
-                                           shutdownCoordinated = true;
-                                           startSubscription.release();
-                                           subscriptionAttempted.acquire();
-                                           registry.shutdown();
-                                         });
+                                                 shutdownCoordinated = true;
+                                                 startSubscription.release();
+                                                 subscriptionAttempted.acquire();
+                                                 registry.shutdown();
+                                               });
     coordinateShutdown = true;
 
     registry.publish({.routeAnchor = "endpoint-a"});
@@ -404,7 +404,8 @@ namespace ao::audio::backend::detail::test
 
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto subscription = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const subscription =
+      registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     registry.publish({.routeAnchor = "endpoint-a",
                       .optInputFormat = clientRes->optFormat,
                       .mixObservation = *mixRes,
@@ -482,7 +483,8 @@ namespace ao::audio::backend::detail::test
 
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto subscription = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const subscription =
+      registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     registry.publish({.routeAnchor = "endpoint-a",
                       .optInputFormat = clientRes->optFormat,
                       .mixObservation = *mixRes,
@@ -676,7 +678,8 @@ namespace ao::audio::backend::detail::test
     CHECK(evidence.hasSharedConversion == hasSharedConversion);
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto subscription = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const subscription =
+      registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     registry.publish({.routeAnchor = "endpoint-a",
                       .optInputFormat = clientRes->optFormat,
                       .mixObservation = *observationRes,
@@ -741,7 +744,8 @@ namespace ao::audio::backend::detail::test
   {
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto subscription = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const subscription =
+      registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
 
     for (auto const mask : {std::uint32_t{0}, std::uint32_t{1}})
     {
@@ -834,7 +838,8 @@ namespace ao::audio::backend::detail::test
 
     auto registry = WasapiGraphRegistry{};
     auto received = std::vector<flow::Graph>{};
-    auto subscription = registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const subscription =
+      registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     registry.publish({.routeAnchor = "endpoint-a",
                       .optInputFormat = clientRes->optFormat,
                       .mixObservation = *mixRes,

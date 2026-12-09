@@ -60,7 +60,7 @@ namespace ao::uimodel::test
     auto const ids = std::array{firstId, secondId};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, ids, spec, form));
 
@@ -102,7 +102,7 @@ namespace ao::uimodel::test
     auto const wholeId = commands.addTrack({.title = "Whole", .uri = "whole.flac"});
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = commands.library().snapshot();
+    auto const snapshot = commands.library().snapshot();
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, ids, spec, form));
     REQUIRE(form.segmentRows().size() == 3);
     CHECK(form.segmentRows()[0].text == "9");
@@ -129,7 +129,7 @@ namespace ao::uimodel::test
     auto const ids = std::array{firstId, secondId};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, ids, spec, form));
 
@@ -163,7 +163,7 @@ namespace ao::uimodel::test
     auto const trackId = fixture.addTrack({.title = "Track", .uri = "readonly.flac"});
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{trackId}, spec, form));
     form.setFieldInput(rt::TrackField::FilePath, textEdit("replacement.flac"));
@@ -185,7 +185,7 @@ namespace ao::uimodel::test
     auto const ids = std::array{firstId, secondId};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, ids, spec, form));
     CHECK(form.rowView(rt::TrackField::Title).mixed);
@@ -203,7 +203,7 @@ namespace ao::uimodel::test
     auto const trackId = fixture.addTrack({.title = "Original", .uri = "present.flac"});
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{trackId}, spec, form));
     form.setFieldInput(rt::TrackField::Title, textEdit("Pending"));
 
@@ -241,7 +241,7 @@ namespace ao::uimodel::test
     auto const trackId = fixture.addTrack({.title = "Original", .uri = "present.flac"});
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
     auto const field = rt::TrackField::Title;
 
     CHECK(form.targetCount() == 0);
@@ -278,7 +278,7 @@ namespace ao::uimodel::test
     auto const secondId = fixture.addTrack({.title = "Second", .uri = "second.flac"});
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, std::array{firstId}, spec, form));
     form.setFieldInput(rt::TrackField::Title, textEdit("Pending"));
@@ -297,7 +297,7 @@ namespace ao::uimodel::test
     auto const secondId = fixture.addTrack({.title = "Second", .uri = "second.flac"});
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
-    auto snapshot = fixture.commands.library().snapshot();
+    auto const snapshot = fixture.commands.library().snapshot();
     auto const duplicateIds = std::array{secondId, secondId, secondId};
 
     REQUIRE(loadTrackPropertiesFormBaseline(snapshot, duplicateIds, spec, form));

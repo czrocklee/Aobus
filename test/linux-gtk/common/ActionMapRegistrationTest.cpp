@@ -18,17 +18,17 @@ namespace ao::gtk::test
   TEST_CASE("ActionMapRegistration - reset revokes retained actions and preserves replacements")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto actionGroupPtr = Gio::SimpleActionGroup::create();
+    auto const actionGroupPtr = Gio::SimpleActionGroup::create();
     std::int32_t oldActivationCount = 0;
     std::int32_t replacementActivationCount = 0;
 
-    auto oldActionPtr = Gio::SimpleAction::create("example");
+    auto const oldActionPtr = Gio::SimpleAction::create("example");
     auto registration = ActionMapRegistration{*actionGroupPtr, 1};
     registration.add(oldActionPtr, [&oldActivationCount](Glib::VariantBase const&) { ++oldActivationCount; });
     oldActionPtr->activate();
     REQUIRE(oldActivationCount == 1);
 
-    auto replacementActionPtr = Gio::SimpleAction::create("example");
+    auto const replacementActionPtr = Gio::SimpleAction::create("example");
     auto replacementRegistration = ActionMapRegistration{*actionGroupPtr, 1};
     replacementRegistration.add(
       replacementActionPtr, [&replacementActivationCount](Glib::VariantBase const&) { ++replacementActivationCount; });
@@ -47,12 +47,12 @@ namespace ao::gtk::test
   TEST_CASE("ActionMapRegistration - removal observation can reenter reset safely")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto actionGroupPtr = Gio::SimpleActionGroup::create();
-    auto actionPtr = Gio::SimpleAction::create("reentrant");
+    auto const actionGroupPtr = Gio::SimpleActionGroup::create();
+    auto const actionPtr = Gio::SimpleAction::create("reentrant");
     auto registration = ActionMapRegistration{*actionGroupPtr, 1};
     registration.add(actionPtr, [](Glib::VariantBase const&) {});
     std::int32_t removalCount = 0;
-    auto removalConnection = sigc::scoped_connection{actionGroupPtr->signal_action_removed().connect(
+    auto const removalConnection = sigc::scoped_connection{actionGroupPtr->signal_action_removed().connect(
       [&registration, &removalCount](Glib::ustring const&)
       {
         ++removalCount;
@@ -72,7 +72,7 @@ namespace ao::gtk::test
     auto retainedActionPtr = Gio::SimpleAction::create("partial");
     std::int32_t activationCount = 0;
 
-    auto registerPartially = [&]
+    auto const registerPartially = [&]
     {
       auto registration = ActionMapRegistration{*actionGroupPtr, 2};
       registration.add(retainedActionPtr, [&activationCount](Glib::VariantBase const&) { ++activationCount; });

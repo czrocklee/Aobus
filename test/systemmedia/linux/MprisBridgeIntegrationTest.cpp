@@ -84,7 +84,7 @@ namespace ao::systemmedia::test
 
     std::string requireStringGet(CallResult const& result)
     {
-      auto valuePtr = getReplyValue(result);
+      auto const valuePtr = getReplyValue(result);
       REQUIRE(::g_variant_is_of_type(valuePtr.get(), G_VARIANT_TYPE_STRING) == TRUE);
       return std::string{::g_variant_get_string(valuePtr.get(), nullptr)};
     }
@@ -158,7 +158,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - properties and native methods cross the owner executor", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto fixture = rt::test::PlaybackUiFixture{};
     auto& runtime = fixture.runtime();
     auto& playback = runtime.playback();
@@ -201,7 +201,7 @@ namespace ao::systemmedia::test
     auto identityCall = getProperty(client, destination, kRootInterface, "Identity");
     executor.checkQueued();
     CHECK_FALSE(identityCall.isReady());
-    auto identityReply = awaitCall(identityCall, executor);
+    auto const identityReply = awaitCall(identityCall, executor);
     CHECK(requireStringGet(identityReply) == "Aobus Integration");
 
     auto getAllCall = client.callAsync(
@@ -225,13 +225,13 @@ namespace ao::systemmedia::test
                        "Set",
                        ::g_variant_new("(ssv)", kPlayerInterface, "Volume", ::g_variant_new_double(0.37)),
                        G_VARIANT_TYPE("()"));
-    auto volumeSetReply = awaitCall(volumeSetCall, executor);
+    auto const volumeSetReply = awaitCall(volumeSetCall, executor);
     requireUnitReply(volumeSetReply);
     CHECK(playback.snapshot().transport.volume.level == Catch::Approx{0.37F});
 
     auto volumeGetCall = getProperty(client, destination, kPlayerInterface, "Volume");
-    auto volumeGetReply = awaitCall(volumeGetCall, executor);
-    auto volumePtr = getReplyValue(volumeGetReply);
+    auto const volumeGetReply = awaitCall(volumeGetCall, executor);
+    auto const volumePtr = getReplyValue(volumeGetReply);
     REQUIRE(::g_variant_is_of_type(volumePtr.get(), G_VARIANT_TYPE_DOUBLE) == TRUE);
     CHECK(::g_variant_get_double(volumePtr.get()) == Catch::Approx{0.37});
 
@@ -241,7 +241,7 @@ namespace ao::systemmedia::test
                        "Set",
                        ::g_variant_new("(ssv)", kPlayerInterface, "PlaybackStatus", ::g_variant_new_string("Playing")),
                        G_VARIANT_TYPE("()"));
-    auto readOnlyReply = awaitCall(readOnlyCall, executor);
+    auto const readOnlyReply = awaitCall(readOnlyCall, executor);
     // GDBus validates introspected access before forwarding to the owner.
     checkRemoteError(readOnlyReply, "org.freedesktop.DBus.Error.InvalidArgs");
 
@@ -251,16 +251,16 @@ namespace ao::systemmedia::test
                        "Set",
                        ::g_variant_new("(ssv)", kPlayerInterface, "Volume", ::g_variant_new_string("loud")),
                        G_VARIANT_TYPE("()"));
-    auto wrongTypeReply = awaitCall(wrongTypeCall, executor);
+    auto const wrongTypeReply = awaitCall(wrongTypeCall, executor);
     checkRemoteError(wrongTypeReply, "org.freedesktop.DBus.Error.InvalidArgs");
 
     auto unknownCall = getProperty(client, destination, kPlayerInterface, "NotAProperty");
-    auto unknownReply = awaitCall(unknownCall, executor);
+    auto const unknownReply = awaitCall(unknownCall, executor);
     checkRemoteError(unknownReply, "org.freedesktop.DBus.Error.InvalidArgs");
 
     auto raiseCall =
       client.callAsync(destination, kRootInterface, "Raise", ::g_variant_new("()"), G_VARIANT_TYPE("()"));
-    auto raiseReply = awaitCall(raiseCall, executor);
+    auto const raiseReply = awaitCall(raiseCall, executor);
     requireUnitReply(raiseReply);
     CHECK(raiseCount == 1);
     CHECK(raiseOnOwner);
@@ -271,7 +271,7 @@ namespace ao::systemmedia::test
     executor.checkQueued();
     CHECK_FALSE(playCall.isReady());
     CHECK(selectionStartCount == 0);
-    auto playReply = awaitCall(playCall, executor);
+    auto const playReply = awaitCall(playCall, executor);
     requireUnitReply(playReply);
     CHECK(selectionStartCount == 1);
     CHECK(selectionStartOnOwner);
@@ -280,7 +280,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - Play targets the visible selection or retained playback")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto fixture = rt::test::PlaybackUiFixture{};
     fixture.makePlaybackReady();
     auto const other = fixture.addPlayableTrack("Another row");
@@ -384,8 +384,8 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge private bus - DesktopEntry is available only when configured")
   {
     auto const desktopEntry = std::string{GENERATE("", "aobus")};
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto options = optionsFor(bus);
@@ -400,19 +400,19 @@ namespace ao::systemmedia::test
       destination, kPropertiesInterface, "GetAll", ::g_variant_new("(s)", kRootInterface), G_VARIANT_TYPE("(a{sv})"));
     auto getAllReply = awaitCall(getAllCall, executor);
     REQUIRE(getAllReply);
-    auto propertiesPtr = takeVariant(::g_variant_get_child_value(getAllReply.value(), 0));
+    auto const propertiesPtr = takeVariant(::g_variant_get_child_value(getAllReply.value(), 0));
     auto entryPtr = takeVariant(::g_variant_lookup_value(propertiesPtr.get(), "DesktopEntry", nullptr));
     auto canQuitPtr = takeVariant(::g_variant_lookup_value(propertiesPtr.get(), "CanQuit", G_VARIANT_TYPE_BOOLEAN));
     REQUIRE(canQuitPtr);
     CHECK(::g_variant_get_boolean(canQuitPtr.get()) == FALSE);
 
     auto getCall = getProperty(client, destination, kRootInterface, "DesktopEntry");
-    auto getReply = awaitCall(getCall, executor);
+    auto const getReply = awaitCall(getCall, executor);
     auto introspectCall = client.callAsync(
       destination, "org.freedesktop.DBus.Introspectable", "Introspect", ::g_variant_new("()"), G_VARIANT_TYPE("(s)"));
     auto introspectReply = awaitCall(introspectCall, executor);
     REQUIRE(introspectReply);
-    auto xmlPtr = takeVariant(::g_variant_get_child_value(introspectReply.value(), 0));
+    auto const xmlPtr = takeVariant(::g_variant_get_child_value(introspectReply.value(), 0));
     auto nodePtr = utility::makeUniquePtr<::g_dbus_node_info_unref>(
       ::g_dbus_node_info_new_for_xml(::g_variant_get_string(xmlPtr.get(), nullptr), nullptr));
     REQUIRE(nodePtr);
@@ -445,8 +445,8 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge private bus - canonical and unique instances coexist")
   {
     constexpr auto kBaseName = "org.mpris.MediaPlayer2.aobus.multi";
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto canonicalActions = uimodel::PlaybackActions{playback, {}};
     auto firstActions = uimodel::PlaybackActions{playback, {}};
@@ -476,9 +476,9 @@ namespace ao::systemmedia::test
     auto canonicalCall = getProperty(client, canonicalName, kRootInterface, "Identity");
     auto firstCall = getProperty(client, firstName, kRootInterface, "Identity");
     auto secondCall = getProperty(client, secondName, kRootInterface, "Identity");
-    auto canonicalReply = awaitCall(canonicalCall, executor);
-    auto firstReply = awaitCall(firstCall, executor);
-    auto secondReply = awaitCall(secondCall, executor);
+    auto const canonicalReply = awaitCall(canonicalCall, executor);
+    auto const firstReply = awaitCall(firstCall, executor);
+    auto const secondReply = awaitCall(secondCall, executor);
     CHECK(requireStringGet(canonicalReply) == "Canonical");
     CHECK(requireStringGet(firstReply) == "First unique");
     CHECK(requireStringGet(secondReply) == "Second unique");
@@ -487,11 +487,11 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge private bus - same-name contender cannot revoke or inherit the current owner", "[concurrency]")
   {
     constexpr auto kName = "org.mpris.MediaPlayer2.aobus.lifetime";
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto client = BusClient{bus.address()};
+    auto const client = BusClient{bus.address()};
     auto& executor = fixture.executor();
     auto ownerPtr =
       std::make_unique<MprisBridge>(executor, playback, actions, MprisBridge::Callbacks{}, optionsFor(bus, kName));
@@ -549,12 +549,12 @@ namespace ao::systemmedia::test
             "[concurrency]")
   {
     constexpr auto kName = "org.mpris.MediaPlayer2.aobus.external";
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto peer = BusClient{bus.address()};
-    auto observer = BusClient{bus.address()};
+    auto const peer = BusClient{bus.address()};
+    auto const observer = BusClient{bus.address()};
     REQUIRE(changeBusName(peer.nativeConnection(), "RequestName", kName) == 1U);
     REQUIRE(hasBusOwner(observer.nativeConnection(), kName));
     auto& executor = fixture.executor();
@@ -589,12 +589,12 @@ namespace ao::systemmedia::test
     };
     auto const failureStage = GENERATE(FailureStage::Snapshot, FailureStage::Artwork, FailureStage::Subscription);
     constexpr auto kName = "org.mpris.MediaPlayer2.aobus.startup";
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto executor = rt::test::ManualExecutor{};
-    auto observer = BusClient{bus.address()};
+    auto const observer = BusClient{bus.address()};
     REQUIRE_FALSE(hasBusOwner(observer.nativeConnection(), kName));
 
     auto snapshot = rt::PlaybackSnapshot{};
@@ -721,11 +721,11 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge private bus - replacement survives retiring an unsettled or acquired owner", "[concurrency]")
   {
     constexpr auto kName = "org.mpris.MediaPlayer2.aobus.retirement";
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
-    auto observer = BusClient{bus.address()};
+    auto const observer = BusClient{bus.address()};
     auto& executor = fixture.executor();
     bool settleFirst = false;
 
@@ -763,8 +763,8 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - Quit replies before deferred host destruction", "[concurrency]")
   {
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto& executor = fixture.executor();
@@ -786,7 +786,7 @@ namespace ao::systemmedia::test
     auto client = BusClient{bus.address()};
 
     auto quitCall = client.callAsync(destination, kRootInterface, "Quit", ::g_variant_new("()"), G_VARIANT_TYPE("()"));
-    auto quitReply = awaitCall(quitCall, executor);
+    auto const quitReply = awaitCall(quitCall, executor);
     requireUnitReply(quitReply);
     REQUIRE(executor.tryDrainUntil([&] { return destroyed; }));
     CHECK(quitOnOwner);
@@ -795,8 +795,8 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - queued invocation outlives native join without host access", "[concurrency]")
   {
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     std::int32_t raiseCount = 0;
@@ -829,7 +829,7 @@ namespace ao::systemmedia::test
     auto const retirementElapsed = std::chrono::steady_clock::now() - retirementStart;
     CHECK(retirementElapsed < std::chrono::seconds{2});
 
-    auto heldReply = awaitCallWithoutOwnerProgress(heldCall);
+    auto const heldReply = awaitCallWithoutOwnerProgress(heldCall);
     checkRemoteError(heldReply, "org.freedesktop.DBus.Error.NoReply");
     CHECK((heldReply.errorMessage().contains("disconnected") || heldReply.errorMessage().contains("closed")));
     CHECK(raiseCount == 0);
@@ -840,7 +840,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - an empty address disables admission")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     std::int32_t subscriptionCount = 0;
@@ -864,8 +864,8 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - a Unix candidate survives an autolaunch fallback", "[concurrency]")
   {
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto& executor = fixture.executor();
@@ -883,7 +883,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - invalid addresses degrade without interests", "[concurrency]")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     std::int32_t subscriptionCount = 0;
@@ -912,7 +912,7 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge private bus - disappearance retires an active adapter", "[concurrency]")
   {
     auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto& executor = fixture.executor();
@@ -926,8 +926,8 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge private bus - retirement suppresses queued acquisition", "[concurrency]")
   {
-    auto bus = PrivateBus{};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const bus = PrivateBus{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     std::int32_t subscriptionCount = 0;

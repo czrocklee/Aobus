@@ -234,7 +234,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto stateChanged = CallbackLatch{};
     auto engine = Engine{std::move(backendPtr), device, makeScriptedEngineDecoderFactory()};
 
@@ -257,7 +257,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto callbackThreadPromise = std::promise<std::thread::id>{};
     auto callbackThread = callbackThreadPromise.get_future();
     auto const callerThread = std::this_thread::get_id();
@@ -284,7 +284,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
 
     auto stateChanged = CallbackLatch{};
     auto engine = Engine{std::move(backendPtr), device, makeScriptedEngineDecoderFactory()};
@@ -306,7 +306,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto engine = Engine{std::move(backendPtr), device, makeScriptedEngineDecoderFactory()};
 
     engine.play(makePlaybackItem(PlaybackInput{.filePath = "song.flac"}));
@@ -374,7 +374,7 @@ namespace ao::audio::test
     auto callbackStorageDestroyed = CallbackLatch{};
     auto callbackLifetimePtr = std::make_shared<CallbackLifetime>(callbackStorageDestroyed);
     auto backendPtr = std::make_unique<FakeBlockingStopBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto routeChanged = std::atomic<bool>{false};
     auto routeDelivered = CallbackLatch{};
     auto teardownRequested = std::atomic<bool>{false};
@@ -415,7 +415,7 @@ namespace ao::audio::test
   TEST_CASE("Engine - shutdown serializes controls and is idempotent", "[concurrency]")
   {
     auto const device = makeEngineTestDevice();
-    auto lifecycleCountsPtr = std::make_shared<BackendLifecycleCounts>();
+    auto const lifecycleCountsPtr = std::make_shared<BackendLifecycleCounts>();
     auto backendPtr = std::make_unique<FakeBlockingStopBackend>(lifecycleCountsPtr);
     auto* const backendRaw = backendPtr.get();
     auto engine = Engine{std::move(backendPtr), device, makeScriptedEngineDecoderFactory()};
@@ -424,7 +424,7 @@ namespace ao::audio::test
     REQUIRE(backendRaw->target() != nullptr);
     auto shutdownFuture = std::future<void>{};
     auto commandStarted = std::promise<void>{};
-    auto commandStartedFuture = commandStarted.get_future();
+    auto const commandStartedFuture = commandStarted.get_future();
     auto commandFuture = std::future<Result<>>{};
     auto releaseStop = utility::ScopedRegistration{[backendRaw] { backendRaw->releaseStop(); }};
     backendRaw->blockStop();

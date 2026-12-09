@@ -341,7 +341,7 @@ namespace ao::rt::test
       dataset.dictionaryValues.reserve(dictionaryCount);
       dataset.dictionaryIndices.reserve(trackCount);
 
-      auto stem = [&](std::size_t const index) -> std::string_view
+      auto const stem = [&](std::size_t const index) -> std::string_view
       {
         if (name == "latin")
         {
@@ -526,7 +526,7 @@ namespace ao::rt::test
 
     OperationResult fullRebuild(Dataset const& dataset, TextOrderingPolicy const* const optPolicy)
     {
-      auto prepared = prepareOrder(dataset, optPolicy);
+      auto const prepared = prepareOrder(dataset, optPolicy);
       auto result = OperationResult{.generatedKeyBytes = prepared.generatedKeyBytes};
 
       for (auto const& entry : prepared.entries)
@@ -888,7 +888,7 @@ namespace ao::rt::test
         samples,
         [locale]
         {
-          auto policyPtr = requireIcuPolicy(locale);
+          auto const policyPtr = requireIcuPolicy(locale);
           return OperationResult{.checksum = policyPtr == nullptr ? 0U : 1U};
         },
         false));
@@ -908,7 +908,7 @@ namespace ao::rt::test
                                                   samples,
                                                   []
                                                   {
-                                                    auto policyPtr = i18n::createIcuCompletionAliasPolicy();
+                                                    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
                                                     return deriveCompletionAliases(*policyPtr, "宇多田ヒカル");
                                                   }));
     measurements.push_back(measureCompletionAlias("icu-transliteration",
@@ -919,7 +919,7 @@ namespace ao::rt::test
                                                   samples,
                                                   []
                                                   {
-                                                    auto policyPtr = i18n::createIcuCompletionAliasPolicy();
+                                                    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
                                                     return deriveCompletionAliases(*policyPtr, "周杰倫");
                                                   }));
 
@@ -1036,7 +1036,7 @@ namespace ao::rt::test
           false));
       }
 
-      auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+      auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
       auto harness = CompletionReviewHarness{libraryFixture, aliasPolicyPtr.get()};
       measurements.push_back(measureCompletionAlias("icu-transliteration",
                                                     "snapshot-materialization",
@@ -1173,7 +1173,7 @@ namespace ao::rt::test
                                                                  samples,
                                                                  [text]
                                                                  {
-                                                                   auto policyPtr =
+                                                                   auto const policyPtr =
                                                                      i18n::createIcuCompletionAliasPolicy();
                                                                    return deriveCompletionAliases(*policyPtr, text);
                                                                  })};
@@ -1274,7 +1274,7 @@ namespace ao::rt::test
         using Clock = std::chrono::steady_clock;
         auto const start = Clock::now();
         auto previousTime = start;
-        auto record = [&](std::size_t const phase)
+        auto const record = [&](std::size_t const phase)
         {
           if (auto const now = Clock::now(); run >= warmups)
           {

@@ -29,7 +29,7 @@ namespace ao::uimodel::test
     auto fixture = TrackPresentationFixture{};
     auto& store = fixture.listPresentations;
     auto events = std::vector<ListId>{};
-    auto sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
+    auto const sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
 
     store.setPresentationIdForList(kInvalidListId, rt::BuiltinPreset::Albums);
     CHECK_FALSE(store.presentationIdForList(kInvalidListId));
@@ -125,7 +125,7 @@ namespace ao::uimodel::test
     auto fixture = TrackPresentationFixture{};
     auto& store = fixture.listPresentations;
     auto events = std::vector<ListId>{};
-    auto sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
+    auto const sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
     auto const presentations = ListPresentations::Snapshot{{rt::kAllTracksListId, rt::BuiltinPreset::Albums}};
 
     store.restore(presentations, {});
@@ -188,7 +188,7 @@ namespace ao::uimodel::test
     auto removed = std::vector<ListId>{};
     // A persisting observer snapshots from inside this callback, so the entry
     // must already be gone by the time the change is announced.
-    auto sub = listPresentations.signalChanged().connect(
+    auto const sub = listPresentations.signalChanged().connect(
       [&removed, &listPresentations](ListId const listId) noexcept
       {
         CHECK_FALSE(listPresentations.snapshot().contains(listId));
@@ -214,7 +214,7 @@ namespace ao::uimodel::test
     auto removed = std::vector<ListId>{};
     // A persisting observer snapshots from inside this callback, so the entry
     // must already be gone by the time the change is announced.
-    auto sub = listPresentations.signalChanged().connect(
+    auto const sub = listPresentations.signalChanged().connect(
       [&removed, &listPresentations](ListId const listId) noexcept
       {
         CHECK_FALSE(listPresentations.snapshot().contains(listId));
@@ -244,7 +244,7 @@ namespace ao::uimodel::test
     presentationsPtr->restore(
       {{parentId, rt::BuiltinPreset::Songs}, {childId, rt::BuiltinPreset::Albums}}, std::vector{parentId, childId});
     auto removed = std::vector<ListId>{};
-    auto sub = presentationsPtr->signalChanged().connect(
+    auto const sub = presentationsPtr->signalChanged().connect(
       [&removed, &presentationsPtr](ListId const listId)
       {
         removed.push_back(listId);

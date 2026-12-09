@@ -54,7 +54,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list create and delete round-trip through the library")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
 
     auto result = fixture.run({"init"});
     REQUIRE(result.status == 0);
@@ -99,7 +99,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - writable-tag membership and saved order round-trip")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -170,7 +170,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list show resolves filtered List tracks")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -202,7 +202,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list show detail emits one document shape for YAML and JSON")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
 
     auto result = fixture.run({"init"});
@@ -241,7 +241,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - child List detail honors parent membership")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -273,7 +273,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list mutations support dry-run reports")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
 
     auto result = fixture.run({"init"});
@@ -375,7 +375,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list domain failures use stderr and exit non-zero")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});

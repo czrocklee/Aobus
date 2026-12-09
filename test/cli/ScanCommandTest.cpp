@@ -35,9 +35,9 @@ namespace ao::cli::test
 
     bool hasManifestAudioIdentity(CliFixture const& fixture, std::string_view uri)
     {
-      auto musicLibrary =
+      auto const musicLibrary =
         library::test::makeTestMusicLibrary(fixture.root(), rt::LibraryPaths{fixture.root()}.databasePath());
-      auto transaction = musicLibrary.readTransaction();
+      auto const transaction = musicLibrary.readTransaction();
       auto optManifest = musicLibrary.manifest().reader(transaction).get(uri);
       REQUIRE(optManifest);
       return library::hasAudioIdentity(optManifest->audioPayloadLength(), optManifest->audioSignature());
@@ -46,7 +46,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - scan applies new files and dry run preserves planned changes")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackPath = fixture.root() / "track.flac";
     fixture.copyAudio("basic_metadata.flac", trackPath.filename().string());
 
@@ -100,7 +100,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - scan reports missing CUE segments as actionable and restores deleted ordinals")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "image.flac");
 
     {
@@ -200,7 +200,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - scan and verify exit zero when only CUE warnings remain")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "image.flac");
     REQUIRE(fixture.run({"scan"}).status == 0);
 
@@ -233,7 +233,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - deferred scan fingerprints pending manifest rows on demand")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"scan", "--defer-fingerprint", "--verbose"});
@@ -265,7 +265,7 @@ namespace ao::cli::test
   TEST_CASE("CLI - verbose scan reports UTF-8 paths")
   {
     auto const expected = std::string{"\xE8\xAA\xB0\xE3\x81\x8B\xE3\x80\x81\xE6\xB5\xB7\xE3\x82\x92\xE3\x80\x82.flac"};
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     std::filesystem::copy_file(
       audio::test::requireAudioFixture("basic_metadata.flac"), fixture.root() / utility::pathFromUtf8(expected));
 
@@ -394,7 +394,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - scan reports one moved file for a two-member CUE carrier")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "image.flac");
 
     {
@@ -442,7 +442,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - scan and init report apply failures and exit non-zero")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     // A supported extension whose bytes do not decode passes the plan as new,
@@ -461,7 +461,7 @@ namespace ao::cli::test
     CHECK(contains(result.err, "scan apply failed: 1 item could not be applied"));
 
     // The decodable file still applied, so the failed scan is partial, not void.
-    auto showResult = fixture.run({"track", "show"});
+    auto const showResult = fixture.run({"track", "show"});
     REQUIRE(showResult.status == 0);
     CHECK(contains(showResult.out, "Test Title"));
 

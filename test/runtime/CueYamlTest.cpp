@@ -44,8 +44,8 @@ namespace ao::rt::test
     void checkSparseCarrier(library::MusicLibrary const& library, std::vector<TrackId> const& ids)
     {
       REQUIRE(ids.size() == 2);
-      auto transaction = library.readTransaction();
-      auto reader = library.tracks().reader(transaction);
+      auto const transaction = library.readTransaction();
+      auto const reader = library.tracks().reader(transaction);
       auto const optFirst = reader.get(ids[0]);
       auto const optSecond = reader.get(ids[1]);
       REQUIRE(optFirst);
@@ -102,7 +102,7 @@ namespace ao::rt::test
       CHECK(reportRes->danglingReferencesIgnored == 0);
       auto const ids = carrierIds(target);
       checkSparseCarrier(target, ids);
-      auto transaction = target.readTransaction();
+      auto const transaction = target.readTransaction();
       std::size_t listCount = 0;
 
       for (auto const& [id, view] : target.lists().reader(transaction))
@@ -171,7 +171,7 @@ namespace ao::rt::test
         importCue(library, path, cueDocument("    - uri: new.flac\n      title: Never written\n" + records));
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::FormatRejected);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       CHECK(library.libraryRevision(transaction) == revision);
       CHECK(library.dictionary().size() == dictionarySize);
       auto const reader = library.tracks().reader(transaction);
@@ -262,7 +262,7 @@ namespace ao::rt::test
     REQUIRE(ids.size() == 4);
     CHECK(ids[0] == oldIds[0]);
     CHECK(ids[3] == oldIds[1]);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const reader = library.tracks().reader(transaction);
     CHECK(reader.get(ids[0])->metadata().title() == "Updated");
     CHECK(reader.get(ids[1])->metadata().title() == "Middle");
@@ -313,7 +313,7 @@ namespace ao::rt::test
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::FormatRejected);
       CHECK(carrierIds(library) == ids);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       CHECK(library.libraryRevision(transaction) == revision);
       auto const reader = library.tracks().reader(transaction);
       CHECK(reader.entryCount() == 2);
@@ -343,7 +343,7 @@ namespace ao::rt::test
     REQUIRE(res);
     CHECK(res->danglingReferencesIgnored == 3);
     CHECK(res->tracksDeleted == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const wholeId = library.manifest().reader(transaction).get("whole.flac")->trackId();
 
     for (auto const& [id, view] : library.lists().reader(transaction))
@@ -370,7 +370,7 @@ namespace ao::rt::test
     CHECK(res->tracksCreated == 2);
     auto const ids = carrierIds(library);
     REQUIRE(ids.size() == 2);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const reader = library.tracks().reader(transaction);
     auto const optView = reader.get(ids[0]);
     REQUIRE(optView);
@@ -403,7 +403,7 @@ namespace ao::rt::test
       auto const res = importCue(library, path, document);
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::FormatRejected);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optView = library.tracks().reader(transaction).get(keptId);
       REQUIRE(optView);
       CHECK(optView->property().uri() == "kept.flac");
@@ -431,7 +431,7 @@ namespace ao::rt::test
       REQUIRE(ids.size() == 2);
 
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const optView = library.tracks().reader(transaction).get(ids[0]);
         REQUIRE(optView);
         CHECK(optView->property().duration() == std::chrono::milliseconds{13});
@@ -445,7 +445,7 @@ namespace ao::rt::test
       CHECK(carrierIds(library) == ids);
 
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const optView = library.tracks().reader(transaction).get(ids[0]);
         REQUIRE(optView);
         CHECK(optView->metadata().title() == "Curated");

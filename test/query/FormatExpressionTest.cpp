@@ -78,11 +78,11 @@ namespace ao::query::test
 
     std::string evaluate(std::string_view expression, TrackFixture& fixture)
     {
-      auto ast = parseOk(expression);
-      auto plan = compileFormatOk(ast);
+      auto const ast = parseOk(expression);
+      auto const plan = compileFormatOk(ast);
       auto const context = library::DictionaryReadContext{fixture.dictionary()};
       auto const binding = FormatBinding{plan, context};
-      auto evaluator = FormatEvaluator{};
+      auto const evaluator = FormatEvaluator{};
       auto output = std::string{};
       evaluator.evaluate(binding, fixture.view(), output);
       return output;
@@ -172,7 +172,7 @@ namespace ao::query::test
   {
     auto fixture = TrackFixture{};
     auto const context = library::DictionaryReadContext{fixture.dictionary()};
-    auto evaluator = FormatEvaluator{};
+    auto const evaluator = FormatEvaluator{};
 
     for (auto const* expression : {"$conductor", "$ensemble", "$soloist", "$performer", "$credit"})
     {
@@ -191,7 +191,7 @@ namespace ao::query::test
 
   TEST_CASE("FormatExpression - rejects track ids as format fields")
   {
-    auto ast = parseOk(R"($id + ": " + $title)");
+    auto const ast = parseOk(R"($id + ": " + $title)");
     auto const error = compileFormatError(ast);
     CHECK(error.message.contains("unknown metadata field '$id'"));
   }
@@ -247,39 +247,39 @@ namespace ao::query::test
   {
     SECTION("HotOnly")
     {
-      auto ast = parseOk(R"($artist + " - " + $title)");
-      auto plan = compileFormatOk(ast);
+      auto const ast = parseOk(R"($artist + " - " + $title)");
+      auto const plan = compileFormatOk(ast);
       CHECK(plan.accessProfile == AccessProfile::HotOnly);
     }
 
     SECTION("ColdOnly")
     {
-      auto ast = parseOk(R"($trackNumber + %catalog)");
-      auto plan = compileFormatOk(ast);
+      auto const ast = parseOk(R"($trackNumber + %catalog)");
+      auto const plan = compileFormatOk(ast);
       CHECK(plan.accessProfile == AccessProfile::ColdOnly);
     }
 
     SECTION("HotAndCold")
     {
-      auto ast = parseOk(R"($artist + " - " + $trackNumber)");
-      auto plan = compileFormatOk(ast);
+      auto const ast = parseOk(R"($artist + " - " + $trackNumber)");
+      auto const plan = compileFormatOk(ast);
       CHECK(plan.accessProfile == AccessProfile::HotAndCold);
     }
 
     SECTION("NoTrackData")
     {
-      auto ast = parseOk(R"("literal")");
-      auto plan = compileFormatOk(ast);
+      auto const ast = parseOk(R"("literal")");
+      auto const plan = compileFormatOk(ast);
       CHECK(plan.accessProfile == AccessProfile::NoTrackData);
     }
   }
 
   TEST_CASE("FormatExpression - evaluates literal-only plans without track data")
   {
-    auto ast = parseOk(R"("literal")");
-    auto plan = compileFormatOk(ast);
-    auto evaluator = FormatEvaluator{};
-    auto emptyTrack = TrackView{std::span<std::byte const>{}, std::span<std::byte const>{}};
+    auto const ast = parseOk(R"("literal")");
+    auto const plan = compileFormatOk(ast);
+    auto const evaluator = FormatEvaluator{};
+    auto const emptyTrack = TrackView{std::span<std::byte const>{}, std::span<std::byte const>{}};
 
     auto const binding = FormatBinding{plan};
     auto output = std::string{"stale data"};
@@ -290,9 +290,9 @@ namespace ao::query::test
   TEST_CASE("FormatEvaluator - clears and reuses caller-owned output")
   {
     auto fixture = TrackFixture{formatTrackSpec()};
-    auto ast = parseOk(R"($artist + "|" + $title + "|" + %catalog + "|" + $year + "|" + @codec)");
-    auto plan = compileFormatOk(ast);
-    auto evaluator = FormatEvaluator{};
+    auto const ast = parseOk(R"($artist + "|" + $title + "|" + %catalog + "|" + $year + "|" + @codec)");
+    auto const plan = compileFormatOk(ast);
+    auto const evaluator = FormatEvaluator{};
     auto output = std::string{"stale data"};
     auto const context = library::DictionaryReadContext{fixture.dictionary()};
     auto const binding = FormatBinding{plan, context};
@@ -356,14 +356,14 @@ namespace ao::query::test
 
   TEST_CASE("FormatExpression - marks dictionary-backed plans for binding")
   {
-    auto artist = compileFormatOk(parseOk("$artist"));
+    auto const artist = compileFormatOk(parseOk("$artist"));
     CHECK(artist.requiresDictionary);
 
     auto custom = compileFormatOk(parseOk("%catalog"));
     CHECK(custom.requiresDictionary);
     CHECK(custom.dictionarySymbols == std::vector<std::string>{"catalog"});
 
-    auto plain = compileFormatOk(parseOk(R"($title + " " + $year)"));
+    auto const plain = compileFormatOk(parseOk(R"($title + " " + $year)"));
     CHECK_FALSE(plain.requiresDictionary);
   }
 

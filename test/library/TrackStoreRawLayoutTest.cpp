@@ -69,7 +69,7 @@ namespace ao::library::test
       fixture.library,
       TrackSpec{.title = "Stored", .trackNumber = 1, .trackTotal = 10, .duration = std::chrono::minutes{3}});
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto optView = fixture.store.reader(rtxn).get(id);
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "Stored");
@@ -87,7 +87,7 @@ namespace ao::library::test
     {
       auto transaction = writeTransaction(fixture.library);
       auto const replacement = TrackSpec{.title = "Kept", .trackNumber = 2, .duration = std::chrono::seconds{200}};
-      auto builder = makeBuilder(replacement);
+      auto const builder = makeBuilder(replacement);
       auto preparedRes = physicalPrepareColdTrack(builder, transaction, fixture.library.resources());
       REQUIRE(preparedRes);
       auto writer = physicalWriter(fixture.store, transaction);
@@ -95,7 +95,7 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto optView = fixture.store.reader(rtxn).get(id);
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "Kept");
@@ -112,7 +112,7 @@ namespace ao::library::test
       auto transaction = writeTransaction(fixture.library);
       auto const replacement =
         TrackSpec{.title = "Replaced", .artist = "New Artist", .duration = std::chrono::minutes{7}};
-      auto builder = makeBuilder(replacement);
+      auto const builder = makeBuilder(replacement);
       auto preparedRes = physicalPrepareTrack(builder, transaction, fixture.library.resources());
       REQUIRE(preparedRes);
       auto writer = physicalWriter(fixture.store, transaction);
@@ -120,7 +120,7 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto const optView = fixture.store.reader(rtxn).get(targetId);
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "Replaced");
@@ -137,8 +137,8 @@ namespace ao::library::test
     REQUIRE(physicalWriter(fixture.store, wtxn).tryRemove(id));
     REQUIRE(wtxn.commit());
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     CHECK_FALSE(reader.get(id, TrackStore::Reader::LoadMode::Hot).has_value());
     CHECK_FALSE(reader.get(id, TrackStore::Reader::LoadMode::Cold).has_value());
   }
@@ -149,7 +149,7 @@ namespace ao::library::test
     auto const id = addCommittedTrack(fixture.library, TrackSpec{.duration = std::chrono::minutes{4}});
 
     auto wtxn = writeTransaction(fixture.library);
-    auto writer = physicalWriter(fixture.store, wtxn);
+    auto const writer = physicalWriter(fixture.store, wtxn);
     auto optHot = writer.get(id, TrackStore::Reader::LoadMode::Hot);
     REQUIRE(optHot);
     CHECK(optHot->isHotValid());
@@ -169,8 +169,8 @@ namespace ao::library::test
     auto const id = addCommittedTrack(
       fixture.library, TrackSpec{.artist = "Iterated Artist", .album = "Iterated Album", .trackNumber = 5});
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto rows = reader.hot();
     auto it = rows.begin();
     REQUIRE(it != rows.end());
@@ -186,8 +186,8 @@ namespace ao::library::test
     auto const id =
       addCommittedTrack(fixture.library, TrackSpec{.trackNumber = 3, .duration = std::chrono::minutes{4}});
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto rows = reader.cold();
     auto it = rows.begin();
     REQUIRE(it != rows.end());
@@ -203,8 +203,8 @@ namespace ao::library::test
     auto const id = addCommittedTrack(
       fixture.library, TrackSpec{.artist = "Paired Artist", .trackNumber = 0, .duration = std::chrono::minutes{5}});
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto it = reader.begin();
     REQUIRE(it != reader.end());
     auto&& [trackId, trackView] = *it;
@@ -224,8 +224,8 @@ namespace ao::library::test
       addCommittedTrack(fixture.library, TrackSpec{.title = "Third", .uri = "third.flac"}),
     };
 
-    auto transaction = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(transaction);
+    auto const transaction = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(transaction);
     auto actualIds = std::vector<TrackId>{};
 
     for (auto const& [id, view] : reader)
@@ -243,7 +243,7 @@ namespace ao::library::test
     auto fixture = TrackStoreFixture{};
     auto const id = addCommittedTrack(fixture.library, TrackSpec{.artist = "Hot Only Artist"});
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto optView = fixture.store.reader(rtxn).get(id, TrackStore::Reader::LoadMode::Hot);
     REQUIRE(optView);
     CHECK(optView->isHotValid());
@@ -257,7 +257,7 @@ namespace ao::library::test
     auto const id =
       addCommittedTrack(fixture.library, TrackSpec{.artist = "Cold Only Artist", .duration = std::chrono::minutes{6}});
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto optView = fixture.store.reader(rtxn).get(id, TrackStore::Reader::LoadMode::Cold);
     REQUIRE(optView);
     CHECK_FALSE(optView->isHotValid());
@@ -279,11 +279,11 @@ namespace ao::library::test
                                                 .duration = std::chrono::seconds{180 + (i * 10)}}));
     }
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto rows = reader.cold();
     auto it = rows.begin();
-    auto endIt = rows.end();
+    auto const endIt = rows.end();
     auto collectedIds = std::vector<TrackId>{};
 
     while (it != endIt)
@@ -300,9 +300,9 @@ namespace ao::library::test
 
   TEST_CASE("TrackStore - cold load mode empty iteration returns end")
   {
-    auto fixture = TrackStoreFixture{};
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const fixture = TrackStoreFixture{};
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto rows = reader.cold();
 
     CHECK(rows.begin() == rows.end());

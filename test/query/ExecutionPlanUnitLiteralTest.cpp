@@ -29,31 +29,31 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - scales duration unit constants")
   {
-    auto expr = parseOk("@duration >= 3m");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@duration >= 3m");
+    auto const plan = compileOk(expr);
 
     CHECK(requireLoadConstant(plan) == 180000);
   }
 
   TEST_CASE("ExecutionPlan - scales bitrate unit constants")
   {
-    auto expr = parseOk("@bitrate >= 2m");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@bitrate >= 2m");
+    auto const plan = compileOk(expr);
 
     CHECK(requireLoadConstant(plan) == 2000000);
   }
 
   TEST_CASE("ExecutionPlan - scales sample-rate unit constants")
   {
-    auto expr = parseOk("@sampleRate = 44.1k");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@sampleRate = 44.1k");
+    auto const plan = compileOk(expr);
 
     CHECK(requireLoadConstant(plan) == 44100);
   }
 
   TEST_CASE("ExecutionPlan - rejects unit constants on unsupported fields")
   {
-    auto expr = parseOk("$year >= 3m");
+    auto const expr = parseOk("$year >= 3m");
 
     std::ignore = compileError(expr);
   }
@@ -67,54 +67,54 @@ namespace ao::query::test
         std::string unit;
         std::int64_t expected;
       };
-      auto cases = {Case{.unit = "1ms", .expected = 1},
-                    Case{.unit = "1s", .expected = 1000},
-                    Case{.unit = "1m", .expected = 60000},
-                    Case{.unit = "1h", .expected = 3600000}};
+      auto const cases = {Case{.unit = "1ms", .expected = 1},
+                          Case{.unit = "1s", .expected = 1000},
+                          Case{.unit = "1m", .expected = 60000},
+                          Case{.unit = "1h", .expected = 3600000}};
 
       for (auto const& c : cases)
       {
-        auto expr = parseOk("@duration >= " + c.unit);
-        auto plan = compileOk(expr);
+        auto const expr = parseOk("@duration >= " + c.unit);
+        auto const plan = compileOk(expr);
         CHECK(requireLoadConstant(plan) == c.expected);
       }
     }
 
     SECTION("DurationSupportsCompoundUnits")
     {
-      auto expr = parseOk("@duration >= 2m30s");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("@duration >= 2m30s");
+      auto const plan = compileOk(expr);
       CHECK(requireLoadConstant(plan) == 150000);
     }
 
     SECTION("Bitrate and SampleRate Support KAndMUnits")
     {
-      auto expr1 = parseOk("@bitrate >= 256k");
-      auto plan1 = compileOk(expr1);
+      auto const expr1 = parseOk("@bitrate >= 256k");
+      auto const plan1 = compileOk(expr1);
       CHECK(requireLoadConstant(plan1) == 256000);
 
-      auto expr2 = parseOk("@sampleRate >= 44.1k");
-      auto plan2 = compileOk(expr2);
+      auto const expr2 = parseOk("@sampleRate >= 44.1k");
+      auto const plan2 = compileOk(expr2);
       CHECK(requireLoadConstant(plan2) == 44100);
     }
 
     SECTION("Unit Suffix Is CaseInsensitive")
     {
-      auto expr = parseOk("@bitrate >= 256K");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("@bitrate >= 256K");
+      auto const plan = compileOk(expr);
       CHECK(requireLoadConstant(plan) == 256000);
     }
 
     SECTION("Negative Unit Literal Compiles")
     {
-      auto expr = parseOk("@bitrate >= -2k");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("@bitrate >= -2k");
+      auto const plan = compileOk(expr);
       CHECK(requireLoadConstant(plan) == -2000);
     }
 
     SECTION("Accepts Zero")
     {
-      auto plan = compileOk(parseOk("@duration >= 0s"));
+      auto const plan = compileOk(parseOk("@duration >= 0s"));
       CHECK(requireLoadConstant(plan) == 0);
     }
   }

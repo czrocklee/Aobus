@@ -690,7 +690,7 @@ namespace ao::uimodel::test
     auto const empty = commands.addTrack({.uri = "empty.flac"});
     auto const sectionsRes = [&]
     {
-      auto snapshot = commands.library().snapshot();
+      auto const snapshot = commands.library().snapshot();
       CHECK_FALSE(loadTrackCreditsEditorBaseline(snapshot, std::span<TrackId const>{}));
       auto const missingRes = loadTrackCreditsEditorBaseline(snapshot, std::array{first, TrackId{999999}});
       REQUIRE_FALSE(missingRes);

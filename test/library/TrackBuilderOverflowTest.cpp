@@ -276,7 +276,7 @@ namespace ao::library::test
   {
     constexpr auto kUint16Overflow = static_cast<std::size_t>(std::numeric_limits<std::uint16_t>::max()) + 1U;
     auto context = TrackSerializationFixture{};
-    auto oversizedValue = std::string(kUint16Overflow, 'v');
+    auto const oversizedValue = std::string(kUint16Overflow, 'v');
     auto rejected = TrackBuilder::makeEmpty();
     rejected.metadata().artist("rejected-artist");
     rejected.property().uri("rejected.flac");

@@ -229,7 +229,7 @@ namespace ao::rt::test
     auto const listId = carrier.listId;
     auto const viewId = carrier.viewId;
     auto& succession = carrier.succession;
-    auto& finalOpensPtr = carrier.finalOpensPtr;
+    auto const& finalOpensPtr = carrier.finalOpensPtr;
     auto& transport = fixture.playbackTransport;
     audio::test::SpyBackend<>& backend = *fixture.spyBackendPtr;
     auto& backendMock = backend.mock();

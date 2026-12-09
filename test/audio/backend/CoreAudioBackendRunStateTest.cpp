@@ -300,7 +300,7 @@ namespace ao::audio::backend::test
     auto native = NativeRunState{};
     native.stopStatus.store(kStopFailure);
     auto target = RunStateRenderTarget{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr, runStateOperations(native)};
     REQUIRE(backend.open(kSourceFormat, target));
 
@@ -374,7 +374,7 @@ namespace ao::audio::backend::test
     auto native = NativeRunState{};
     native.stopStatus.store(kStopFailure);
     auto target = RunStateRenderTarget{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr, runStateOperations(native)};
     REQUIRE(backend.open(kSourceFormat, target));
     backend.start();
@@ -421,7 +421,7 @@ namespace ao::audio::backend::test
     CAPTURE(device.id.raw());
     auto native = NativeRunState{};
     auto target = RunStateRenderTarget{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr, runStateOperations(native)};
     REQUIRE(backend.open(kSourceFormat, target));
     backend.start();
@@ -458,7 +458,7 @@ namespace ao::audio::backend::test
     auto native = NativeRunState{};
     native.stopStatus.store(kStopFailure);
     auto target = RunStateRenderTarget{true};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr, runStateOperations(native)};
     REQUIRE(backend.open(kSourceFormat, target));
     backend.start();
@@ -572,7 +572,7 @@ namespace ao::audio::backend::test
       return ::noErr;
     };
     auto target = RunStateRenderTarget{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr, std::move(operations)};
     REQUIRE(backend.open(kSourceFormat, target));
     REQUIRE(maximumFrames.calls.load() == 1U);
@@ -636,7 +636,7 @@ namespace ao::audio::backend::test
     CAPTURE(device.id.raw());
     auto native = NativeRunState{};
     auto target = RunStateRenderTarget{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr, runStateOperations(native)};
     REQUIRE(backend.open(kSourceFormat, target));
     backend.start();

@@ -194,7 +194,7 @@ namespace ao::audio::test
     {
       auto decoderRes = FlacDecoderSession::open(testFile, SampleEncoding::Signed16Le);
       REQUIRE(decoderRes);
-      auto& decoder = **decoderRes;
+      auto const& decoder = **decoderRes;
 
       auto const info = decoder.streamInfo();
       CHECK(info.sourceFormat.sampleRate == 44100);
@@ -281,7 +281,7 @@ namespace ao::audio::test
     auto const testFile = requireAudioFixture("basic_metadata.opus");
     constexpr std::uint64_t kHalfwayFrame = 24000;
 
-    auto openDecoder = [&testFile]
+    auto const openDecoder = [&testFile]
     {
       auto decoderRes = OpusDecoderSession::open(testFile, SampleEncoding::Signed16Le);
       REQUIRE(decoderRes);
@@ -306,7 +306,7 @@ namespace ao::audio::test
       // compares the decoded energy at one position reached two ways. The
       // fixture is a constant-amplitude tone, which makes that comparison stable
       // despite the codec being lossy.
-      auto sequentialPtr = openDecoder();
+      auto const sequentialPtr = openDecoder();
       double sequentialRms = 0.0;
 
       while (true)
@@ -324,7 +324,7 @@ namespace ao::audio::test
         REQUIRE_FALSE(blockRes->endOfStream);
       }
 
-      auto soughtPtr = openDecoder();
+      auto const soughtPtr = openDecoder();
       REQUIRE(soughtPtr->seek(std::chrono::milliseconds{500}));
 
       auto const soughtBlockRes = soughtPtr->readNextBlock();
@@ -361,7 +361,7 @@ namespace ao::audio::test
     auto const reference = [&openDecoder]
     {
       auto samples = std::vector<std::int16_t>{};
-      auto decoderPtr = openDecoder();
+      auto const decoderPtr = openDecoder();
 
       while (true)
       {
@@ -384,7 +384,7 @@ namespace ao::audio::test
       }
     }();
 
-    auto soughtPtr = openDecoder();
+    auto const soughtPtr = openDecoder();
     REQUIRE(soughtPtr->seek(std::chrono::milliseconds{500}));
 
     auto const blockRes = soughtPtr->readNextBlock();

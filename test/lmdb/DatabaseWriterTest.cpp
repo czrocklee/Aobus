@@ -174,7 +174,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
     REQUIRE(writer.create(1, createStringData("hello")));
     REQUIRE(wtxn.commit());
@@ -192,7 +192,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
     std::int32_t encoderCalls = 0;
     std::size_t encodedSize = 0;
@@ -225,7 +225,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     auto const id1Res = writer.append(createStringData("first"));
@@ -254,7 +254,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     std::int32_t firstEncoderCalls = 0;
@@ -304,7 +304,7 @@ namespace ao::lmdb::test
     auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls | kEnvNoSync, .maxDatabases = 2});
     auto transaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(transaction, "records");
+    auto const db = openIntegerKeyDatabase(transaction, "records");
     auto writer = db.writer(transaction);
     REQUIRE(writer.create(1, createStringData("explicit")));
 
@@ -335,7 +335,7 @@ namespace ao::lmdb::test
     auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
     auto transaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(transaction, "test");
+    auto const db = openIntegerKeyDatabase(transaction, "test");
     auto writer = db.writer(transaction);
 
     REQUIRE(writer.create(1, createStringData("explicit")));
@@ -367,7 +367,7 @@ namespace ao::lmdb::test
     auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
     auto transaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(transaction, "test");
+    auto const db = openIntegerKeyDatabase(transaction, "test");
     auto writer = db.writer(transaction);
     auto const firstIdRes = writer.append(createStringData("first"));
     auto const secondIdRes = writer.append(createStringData("second"));
@@ -395,7 +395,7 @@ namespace ao::lmdb::test
     auto const temp = ao::test::TempDir{};
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
     auto transaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(transaction, "test");
+    auto const db = openIntegerKeyDatabase(transaction, "test");
     auto writer = db.writer(transaction);
     REQUIRE(writer.append(createStringData("first")));
 
@@ -421,7 +421,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     REQUIRE(writer.create(std::numeric_limits<std::uint32_t>::max(), createStringData("last")));
@@ -456,7 +456,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     REQUIRE(writer.create(1, createStringData("original")));
@@ -481,7 +481,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto setupTransaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(setupTransaction, "test");
+    auto const db = openIntegerKeyDatabase(setupTransaction, "test");
     REQUIRE(db.writer(setupTransaction).create(1, createStringData("original")));
     REQUIRE(setupTransaction.commit());
 
@@ -515,7 +515,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto writeTransaction = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(writeTransaction, "test");
+    auto const db = openByteKeyDatabase(writeTransaction, "test");
     auto writer = db.writer(writeTransaction);
     auto const key = createStringData("blob-key");
     auto const res = writer.create(key, createStringData("blob-value"));
@@ -547,7 +547,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
     REQUIRE(writer.create(1, createStringData("test")));
     REQUIRE(wtxn.commit());
@@ -580,7 +580,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     REQUIRE_FALSE(writer.tryDelete(123));
@@ -599,7 +599,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     REQUIRE(writer.create(42, createStringData("answer")));
@@ -615,7 +615,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
 
     auto writer1 = db.writer(wtxn);
     REQUIRE(writer1.create(1, createStringData("test")));
@@ -640,7 +640,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     REQUIRE(writer.create(1, createStringData("first")));
@@ -667,7 +667,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(wtxn, "test");
+    auto const db = openIntegerKeyDatabase(wtxn, "test");
     auto writer = db.writer(wtxn);
 
     REQUIRE(writer.create(1, createStringData("initial")));
@@ -708,7 +708,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20, .pinnedMapBytes = kMapSize});
 
     auto setupTransaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(setupTransaction, "test");
+    auto const db = openIntegerKeyDatabase(setupTransaction, "test");
     auto setupWriter = db.writer(setupTransaction);
     REQUIRE(setupWriter.create(1, createStringData("persisted")));
     REQUIRE(setupTransaction.commit());
@@ -799,7 +799,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto firstTransaction = beginWriteTransaction(env);
-    auto db = openIntegerKeyDatabase(firstTransaction, "test");
+    auto const db = openIntegerKeyDatabase(firstTransaction, "test");
     auto optWriter = std::optional{db.writer(firstTransaction)};
     REQUIRE(optWriter->create(1, createStringData("first")));
     REQUIRE(firstTransaction.commit());

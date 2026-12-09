@@ -63,7 +63,7 @@ namespace ao::rt::test
                   {.name = "Cara", .role = " \t "},
                   {.name = "Rex", .kind = Kind::Remixer}},
     });
-    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};
 
     CHECK(creditVocabulary(service.creditNames()) ==
@@ -137,7 +137,7 @@ namespace ao::rt::test
                   {.name = "Featured", .kind = Kind::Soloist},
                   {.name = "Player", .role = "Violin"}},
     });
-    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};
     auto nameProvider = makeCreditNameCompletionProvider(service, Kind::Conductor);
     auto roleProvider = makeCreditRoleCompletionProvider(service);
@@ -191,7 +191,7 @@ namespace ao::rt::test
       .credits = {{.name = "Ann", .kind = Kind::Soloist, .role = "Viola"},
                   {.name = "Anne", .kind = Kind::Soloist, .role = "Violin"}},
     });
-    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};
     auto nameProvider = makeCreditNameCompletionProvider(service, Kind::Soloist, 1);
     auto roleProvider = makeCreditRoleCompletionProvider(service, 1);
@@ -216,7 +216,7 @@ namespace ao::rt::test
     });
     auto changes = makeStateOnlyLibraryChanges(fixture.library());
     auto commands = LibraryCommandsFixture{fixture.library(), changes};
-    auto aliasesPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const aliasesPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = CompletionService{fixture.library(), changes, nullptr, aliasesPtr.get()};
     auto nameProvider = makeCreditNameCompletionProvider(service, Kind::Performer);
     auto roleProvider = makeCreditRoleCompletionProvider(service);
@@ -253,7 +253,7 @@ namespace ao::rt::test
     }
 
     std::ignore = fixture.addTrack(library::test::TrackSpec{.title = "First", .credits = entries});
-    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};
     auto germanRes = i18n::createIcuTextOrderingPolicy("de-DE");
     auto swedishRes = i18n::createIcuTextOrderingPolicy("sv-SE");

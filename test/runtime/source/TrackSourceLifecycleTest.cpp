@@ -29,7 +29,8 @@ namespace ao::rt::test
     auto source = MutableTrackSource{};
     source.addInitial(TrackId{10});
     auto batches = std::vector<TrackSourceDelta>{};
-    auto subscription = source.subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
+    auto const subscription =
+      source.subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     CHECK(batches.empty());
 
@@ -58,7 +59,7 @@ namespace ao::rt::test
     source.setInitial(std::to_array<TrackId>({TrackId{10}, TrackId{20}, TrackId{30}}));
     auto observedIds = std::vector<TrackId>{};
     auto observedBatches = std::vector<TrackSourceDelta>{};
-    auto subscription = source.subscribe(
+    auto const subscription = source.subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         for (std::size_t index = 0; index < source.size(); ++index)
@@ -92,18 +93,18 @@ namespace ao::rt::test
   TEST_CASE("TrackSource - invalidation is terminal and idempotent")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto first = libraryFixture.addTrack("first");
-    auto second = libraryFixture.addTrack("second");
+    auto const first = libraryFixture.addTrack("first");
+    auto const second = libraryFixture.addTrack("second");
     auto source = AllTracksSource{libraryFixture.library().tracks()};
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       source.reloadFromStore(transaction);
     }
     REQUIRE(sourceTrackIds(source) == std::vector{first, second});
 
     auto batches = std::vector<TrackSourceDelta>{};
     auto callbackSizes = std::vector<std::size_t>{};
-    auto subscription = source.subscribe(
+    auto const subscription = source.subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         callbackSizes.push_back(source.size());
@@ -113,7 +114,7 @@ namespace ao::rt::test
     TrackSourceAccess::invalidate(source);
     TrackSourceAccess::invalidate(source);
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       source.reloadFromStore(transaction);
     }
 
@@ -124,7 +125,7 @@ namespace ao::rt::test
     CHECK(source.size() == 0);
 
     auto lateBatches = std::vector<TrackSourceDelta>{};
-    auto lateSubscription =
+    auto const lateSubscription =
       source.subscribe([&](TrackSourceDelta const& batch) noexcept { lateBatches.push_back(batch); });
 
     REQUIRE(lateBatches.size() == 1);
@@ -190,7 +191,7 @@ namespace ao::rt::test
     std::uint32_t batchCount = 0;
     std::uint32_t retainedBatchCount = 0;
     auto subscription = source.subscribe([&](TrackSourceDelta const&) noexcept { ++batchCount; });
-    auto retainedSubscription = source.subscribe([&](TrackSourceDelta const&) noexcept { ++retainedBatchCount; });
+    auto const retainedSubscription = source.subscribe([&](TrackSourceDelta const&) noexcept { ++retainedBatchCount; });
 
     subscription.reset();
     source.emitReset();
@@ -202,11 +203,11 @@ namespace ao::rt::test
   TEST_CASE("TrackSourceLease - shared ownership pins source identity")
   {
     auto sourcePtr = std::make_shared<MutableTrackSource>();
-    auto weakSourcePtr = std::weak_ptr<TrackSource>{sourcePtr};
+    auto const weakSourcePtr = std::weak_ptr<TrackSource>{sourcePtr};
 
     {
-      auto lease = TrackSourceLease{sourcePtr};
-      auto secondLease = TrackSourceLease{lease};
+      auto const lease = TrackSourceLease{sourcePtr};
+      auto const secondLease = TrackSourceLease{lease};
       sourcePtr = nullptr;
 
       REQUIRE_FALSE(weakSourcePtr.expired());

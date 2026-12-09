@@ -130,11 +130,12 @@ namespace ao::uimodel::test
 
     SECTION("info does not override persistent warnings")
     {
-      auto warningFeed = feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import")});
+      auto const warningFeed =
+        feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import")});
       feedProjection.handleFeedUpdated(postedUpdate(warningFeed, rt::NotificationId{2}));
 
-      auto infoFeed = feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import"),
-                            entry(rt::NotificationId{3}, rt::NotificationSeverity::Info, "Saved playlist")});
+      auto const infoFeed = feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import"),
+                                  entry(rt::NotificationId{3}, rt::NotificationSeverity::Info, "Saved playlist")});
       feedProjection.handleFeedUpdated(postedUpdate(infoFeed, rt::NotificationId{3}));
 
       CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Warning);

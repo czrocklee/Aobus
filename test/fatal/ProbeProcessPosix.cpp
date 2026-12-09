@@ -266,7 +266,7 @@ namespace ao::test
     auto standardOutputPipe = std::array<int, 2>{-1, -1};
     auto standardErrorPipe = std::array<int, 2>{-1, -1};
     auto startPipe = std::array<int, 2>{-1, -1};
-    auto pipeCleanup = PipeFileDescriptorCleanup{standardOutputPipe, standardErrorPipe, startPipe};
+    auto const pipeCleanup = PipeFileDescriptorCleanup{standardOutputPipe, standardErrorPipe, startPipe};
 
     if (::pipe(standardOutputPipe.data()) != 0)
     {

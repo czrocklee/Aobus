@@ -37,7 +37,8 @@ namespace ao::rt::test
         {
           // A genuine epoch-adjacent POSIX instant: small seconds values are
           // ordinary evidence, not an absence sentinel.
-          auto manifest = library::FileManifestBuilder::makeEmpty().fileSize(10).mtime(FileTimestamp{.seconds = 20});
+          auto const manifest =
+            library::FileManifestBuilder::makeEmpty().fileSize(10).mtime(FileTimestamp{.seconds = 20});
 
           if (auto updateRes = write.tracks().updateManifest(trackId, manifest); !updateRes)
           {
@@ -62,7 +63,7 @@ namespace ao::rt::test
 
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto events = std::vector<LibraryChangeSet>{};
-    auto sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
+    auto const sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
     auto const revisionBefore = libraryFixture.library().libraryRevision(libraryFixture.library().readTransaction());
@@ -98,14 +99,14 @@ namespace ao::rt::test
                                 },
                             });
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore + 1);
     auto const optTrackView =
       libraryFixture.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
     CHECK_FALSE(optTrackView);
     CHECK_FALSE(libraryFixture.library().manifest().reader(transaction).get("test.flac"));
 
-    auto listReader = libraryFixture.library().lists().reader(transaction);
+    auto const listReader = libraryFixture.library().lists().reader(transaction);
 
     for (auto const listId : listIds)
     {
@@ -124,14 +125,14 @@ namespace ao::rt::test
     auto& commands = commandsFixture.commands();
     auto const revisionBefore = libraryFixture.library().libraryRevision(libraryFixture.library().readTransaction());
     auto events = std::vector<LibraryChangeSet>{};
-    auto sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
+    auto const sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
 
     auto const deletedRes = commandsFixture.runTask(commands.deleteTrackAsync(TrackId{99999}));
 
     REQUIRE_FALSE(deletedRes);
     CHECK(deletedRes.error().code == Error::Code::NotFound);
     CHECK(events.empty());
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == revisionBefore);
     auto const reader = libraryFixture.library().tracks().reader(transaction);
     CHECK(reader.entryCount() == 1);

@@ -84,7 +84,7 @@ namespace ao::rt::test
 
       std::vector<TrackId> storedOrder(ListId listId)
       {
-        auto transaction = storage.library().readTransaction();
+        auto const transaction = storage.library().readTransaction();
         auto const optView = storage.library().lists().reader(transaction).get(listId);
         REQUIRE(optView);
         return {optView->orderTrackIds().begin(), optView->orderTrackIds().end()};
@@ -148,7 +148,7 @@ namespace ao::rt::test
     auto const third = fixture.addTrack("Third");
     auto const hidden = fixture.addTrack("Hidden");
     auto const listId = fixture.seedList(std::array{first, hidden});
-    auto binding = fixture.bind(listId, std::array{first, second, third});
+    auto const binding = fixture.bind(listId, std::array{first, second, third});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{third}, first));
@@ -171,7 +171,7 @@ namespace ao::rt::test
     auto const first = fixture.addTrack("First");
     auto const second = fixture.addTrack("Second");
     auto const listId = fixture.seedList();
-    auto binding = fixture.bind(listId, std::array{first, second});
+    auto const binding = fixture.bind(listId, std::array{first, second});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{first}, second));
@@ -189,7 +189,7 @@ namespace ao::rt::test
     auto const second = fixture.addTrack("Second");
     auto const third = fixture.addTrack("Third");
     auto const listId = fixture.seedList(std::array{first, second, third});
-    auto binding = fixture.bind(listId, std::array{first, second, third});
+    auto const binding = fixture.bind(listId, std::array{first, second, third});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{second}, std::nullopt));
@@ -211,7 +211,7 @@ namespace ao::rt::test
     auto const first = fixture.addTrack("First");
     auto const second = fixture.addTrack("Second");
     auto const listId = fixture.seedList();
-    auto binding = fixture.bind(listId, std::array{first, second});
+    auto const binding = fixture.bind(listId, std::array{first, second});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, {}, std::nullopt));
@@ -232,7 +232,7 @@ namespace ao::rt::test
     auto const fourth = fixture.addTrack("Fourth");
     auto const effective = std::array{first, second, third, fourth};
     auto const listId = fixture.seedList();
-    auto binding = fixture.bind(listId, effective);
+    auto const binding = fixture.bind(listId, effective);
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{fourth, second}, first));
@@ -253,7 +253,7 @@ namespace ao::rt::test
     auto const visible = fixture.addTrack("Visible");
     auto const hidden = fixture.addTrack("Hidden");
     auto const listId = fixture.seedList(std::array{hidden, visible});
-    auto binding = fixture.bind(listId, std::array{visible});
+    auto const binding = fixture.bind(listId, std::array{visible});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().resetListOrderAsync(binding));
@@ -273,7 +273,7 @@ namespace ao::rt::test
     auto const second = fixture.addTrack("Second");
     auto const hidden = fixture.addTrack("Hidden");
     auto const listId = fixture.seedList(std::array{second, hidden, first});
-    auto binding = fixture.bind(listId, std::array{second, first});
+    auto const binding = fixture.bind(listId, std::array{second, first});
     fixture.clearEvents();
 
     auto const res = fixture.run(fixture.commands().forgetHiddenListOrderAsync(binding));
@@ -294,7 +294,7 @@ namespace ao::rt::test
     auto const first = fixture.addTrack("First");
     auto const second = fixture.addTrack("Second");
     auto const listId = fixture.seedList();
-    auto binding = fixture.bind(listId, std::array{first, second});
+    auto const binding = fixture.bind(listId, std::array{first, second});
     REQUIRE(fixture.run(fixture.commands().createListAsync(ListDraft{.name = "Unrelated"})));
     fixture.clearEvents();
 
@@ -315,7 +315,7 @@ namespace ao::rt::test
 
     SECTION("selection outside the bound source")
     {
-      auto binding = fixture.bind(listId, std::array{first, second});
+      auto const binding = fixture.bind(listId, std::array{first, second});
       auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{TrackId{9999}}, first));
 
       REQUIRE_FALSE(res);
@@ -324,7 +324,7 @@ namespace ao::rt::test
 
     SECTION("selected anchor")
     {
-      auto binding = fixture.bind(listId, std::array{first, second});
+      auto const binding = fixture.bind(listId, std::array{first, second});
       auto const res = fixture.run(fixture.commands().moveListOrderAsync(binding, std::vector{first}, first));
 
       REQUIRE_FALSE(res);

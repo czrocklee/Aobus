@@ -1043,10 +1043,10 @@ namespace ao::rt::test
     Timings measureScale(ScaleBench& bench, std::int32_t trackCount)
     {
       auto t = Timings{};
-      auto& lib = bench.musicLibrary;
+      auto const& lib = bench.musicLibrary;
 
-      auto sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
-      auto sourceLease = TrackSourceLease{sourcePtr};
+      auto const sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
+      auto const sourceLease = TrackSourceLease{sourcePtr};
 
       auto const t0 = std::chrono::steady_clock::now();
       auto proj = TrackListProjection{ViewId{1}, sourceLease, lib};
@@ -1144,14 +1144,14 @@ namespace ao::rt::test
 
     InThresholdTiming measureYearInThreshold(ScaleBench const& bench, std::size_t listSize)
     {
-      auto expandedPlan = makeExpandedYearInPlan(listSize);
-      auto setPlan = makeSetYearInPlan(listSize);
-      auto expandedBinding = query::PlanBinding{expandedPlan};
-      auto setBinding = query::PlanBinding{setPlan};
-      auto evaluator = query::PlanEvaluator{};
+      auto const expandedPlan = makeExpandedYearInPlan(listSize);
+      auto const setPlan = makeSetYearInPlan(listSize);
+      auto const expandedBinding = query::PlanBinding{expandedPlan};
+      auto const setBinding = query::PlanBinding{setPlan};
+      auto const evaluator = query::PlanEvaluator{};
       auto const& lib = bench.musicLibrary;
-      auto transaction = lib.readTransaction();
-      auto reader = lib.tracks().reader(transaction);
+      auto const transaction = lib.readTransaction();
+      auto const reader = lib.tracks().reader(transaction);
 
       auto timing = InThresholdTiming{.listSize = listSize};
 
@@ -1200,14 +1200,14 @@ namespace ao::rt::test
       auto planRes = query::compileQuery(*expressionRes);
       REQUIRE(planRes);
 
-      auto& musicLibrary = bench.musicLibrary;
-      auto transaction = musicLibrary.readTransaction();
+      auto const& musicLibrary = bench.musicLibrary;
+      auto const transaction = musicLibrary.readTransaction();
       auto reader = musicLibrary.tracks().reader(transaction);
       auto const caselessDictionaryContext = library::DictionaryReadContext{musicLibrary.dictionary()};
-      auto caselessBinding = query::PlanBinding{*planRes, caselessDictionaryContext};
+      auto const caselessBinding = query::PlanBinding{*planRes, caselessDictionaryContext};
       auto evaluator = query::PlanEvaluator{};
 
-      auto measure = [&](query::PlanBinding const& binding)
+      auto const measure = [&](query::PlanBinding const& binding)
       {
         std::size_t matches = 0;
         auto const start = std::chrono::steady_clock::now();
@@ -1243,7 +1243,7 @@ namespace ao::rt::test
 
     std::chrono::milliseconds measureProjectionSortFieldDuration(ScaleBench& bench, TrackSortField field)
     {
-      auto sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
+      auto const sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
       auto proj = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, bench.musicLibrary};
 
       auto const start = std::chrono::steady_clock::now();
@@ -1281,7 +1281,7 @@ namespace ao::rt::test
     std::chrono::milliseconds measureProjectionPresentationDuration(ScaleBench& bench,
                                                                     TrackPresentationSpec const& spec)
     {
-      auto sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
+      auto const sourcePtr = std::make_shared<BenchmarkTrackSource>(bench.ids);
       auto proj = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, bench.musicLibrary};
 
       auto const start = std::chrono::steady_clock::now();
@@ -2000,10 +2000,10 @@ namespace ao::rt::test
       trackIds.emplace_back(static_cast<std::uint32_t>(index + 1));
     }
 
-    auto parentPtr = std::make_shared<PipelineBenchmarkSource>(trackIds);
-    auto ordered = ListOrderSource{std::span<TrackId const>{}, TrackSourceLease{parentPtr}};
+    auto const parentPtr = std::make_shared<PipelineBenchmarkSource>(trackIds);
+    auto const ordered = ListOrderSource{std::span<TrackId const>{}, TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    auto subscription =
+    auto const subscription =
       ordered.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
     auto const start = std::chrono::steady_clock::now();
 
@@ -2036,7 +2036,7 @@ namespace ao::rt::test
     {
       auto bench = SourcePipelineBench{};
 
-      if (auto timing = bench.run(); run != 0)
+      if (auto const timing = bench.run(); run != 0)
       {
         samples.push_back(timing);
       }

@@ -89,7 +89,7 @@ namespace ao::lmdb::test
 
     SECTION("exception after native open")
     {
-      auto injection = detail::ReadFaultInjection{MDB_PANIC};
+      auto const injection = detail::ReadFaultInjection{MDB_PANIC};
       REQUIRE_THROWS_AS(maxKey(), detail::TransactionFailure);
       CHECK(injection.hasBeenConsumed());
     }

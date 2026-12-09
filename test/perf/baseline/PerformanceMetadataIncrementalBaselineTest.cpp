@@ -218,13 +218,13 @@ namespace ao::rt::test
 
       auto sourcePtr = makeMutableTrackSource(expectedSourceAll);
       auto evaluator = SmartListEvaluator{fixture.library};
-      auto filteredPtr = std::make_shared<SmartListSource>(TrackSourceLease{sourcePtr}, evaluator);
+      auto const filteredPtr = std::make_shared<SmartListSource>(TrackSourceLease{sourcePtr}, evaluator);
       filteredPtr->setExpression("$credit != 'Replacement Member'");
       filteredPtr->reload();
-      auto projection = TrackListProjection{kInvalidViewId,
-                                            TrackSourceLease{filteredPtr},
-                                            fixture.library,
-                                            TrackPresentationSpec{.sortBy = {{TrackSortField::Title}}}};
+      auto const projection = TrackListProjection{kInvalidViewId,
+                                                  TrackSourceLease{filteredPtr},
+                                                  fixture.library,
+                                                  TrackPresentationSpec{.sortBy = {{TrackSortField::Title}}}};
 
       CAPTURE(count, listLength);
       REQUIRE_FALSE(filteredPtr->hasError());
@@ -235,7 +235,7 @@ namespace ao::rt::test
       auto const projectionCounts = detail::RuntimeOperationProbe::counts(projection);
       auto const evaluatorCounts = detail::RuntimeOperationProbe::counts(evaluator);
 
-      auto deliverFirstTrack = [&sourcePtr, sourcePosition = count - 1](TrackId const trackId)
+      auto const deliverFirstTrack = [&sourcePtr, sourcePosition = count - 1](TrackId const trackId)
       {
         sourcePtr->publishBatch(TrackSourceDelta{delta::RegularTrackEditScript{
           .edits = {delta::UpdateRange{.start = sourcePosition, .trackIds = {trackId}}}}});

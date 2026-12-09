@@ -66,7 +66,7 @@ namespace ao::rt::test
     std::size_t trackCount(MusicLibrary const& ml)
     {
       std::size_t count = 0;
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
 
       for ([[maybe_unused]] auto const& item : ml.tracks().reader(transaction))
       {
@@ -79,7 +79,7 @@ namespace ao::rt::test
     std::size_t listCount(MusicLibrary const& ml)
     {
       std::size_t count = 0;
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
 
       for ([[maybe_unused]] auto const& item : ml.lists().reader(transaction))
       {
@@ -91,7 +91,7 @@ namespace ao::rt::test
 
     std::string trackTitleForUri(MusicLibrary const& ml, std::string_view uri)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
 
       for (auto const& [id, view] : ml.tracks().reader(transaction))
       {
@@ -106,7 +106,7 @@ namespace ao::rt::test
 
     TrackId trackIdForUri(MusicLibrary const& ml, std::string_view const uri)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
 
       for (auto const& [id, view] : ml.tracks().reader(transaction))
       {
@@ -161,7 +161,7 @@ namespace ao::rt::test
                                                                              .codec = AudioCodec::Flac});
       auto listTransaction = library::test::writeTransaction(ml1);
 
-      auto filteredListBuilder = ListBuilder::makeEmpty().name(filteredListName).filter(filteredListExpression);
+      auto const filteredListBuilder = ListBuilder::makeEmpty().name(filteredListName).filter(filteredListExpression);
       createList(listTransaction, filteredListBuilder);
 
       auto orderedListBuilder = ListBuilder::makeEmpty()
@@ -198,8 +198,8 @@ namespace ao::rt::test
     REQUIRE(importer.importFromYamlOffline(yamlPath));
 
     {
-      auto transaction = ml2.readTransaction();
-      auto reader = ml2.tracks().reader(transaction);
+      auto const transaction = ml2.readTransaction();
+      auto const reader = ml2.tracks().reader(transaction);
       auto const listReader = ml2.lists().reader(transaction);
       auto const& dictionary = ml2.dictionary();
 
@@ -231,7 +231,7 @@ namespace ao::rt::test
       auto const tags = view.tags();
       auto tagNames = std::vector<std::string>{};
 
-      for (auto tid : tags)
+      for (auto const tid : tags)
       {
         tagNames.emplace_back(dictionary.get(tid));
       }
@@ -322,8 +322,8 @@ namespace ao::rt::test
     auto const importedHidden = trackIdForUri(target, "hidden.flac");
     REQUIRE(importedVisible != kInvalidTrackId);
     REQUIRE(importedHidden != kInvalidTrackId);
-    auto transaction = target.readTransaction();
-    auto reader = target.lists().reader(transaction);
+    auto const transaction = target.readTransaction();
+    auto const reader = target.lists().reader(transaction);
     auto iterator = reader.begin();
     REQUIRE(iterator != reader.end());
     auto const& [listId, view] = *iterator;
@@ -384,9 +384,9 @@ namespace ao::rt::test
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Restore));
 
     {
-      auto transaction = ml2.readTransaction();
+      auto const transaction = ml2.readTransaction();
 
-      auto reader = ml2.tracks().reader(transaction);
+      auto const reader = ml2.tracks().reader(transaction);
       auto const& dictionary = ml2.dictionary();
 
       auto tracks = std::vector<std::pair<TrackId, TrackView>>{};
@@ -469,8 +469,8 @@ library:
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Merge));
 
     {
-      auto transaction = ml.readTransaction();
-      auto reader = ml.tracks().reader(transaction);
+      auto const transaction = ml.readTransaction();
+      auto const reader = ml.tracks().reader(transaction);
 
       auto tracks = std::unordered_map<std::string, TrackView>{};
 
@@ -517,7 +517,7 @@ library:
 
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId, TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
       CHECK(optView->metadata().title() == "Updated");
@@ -546,7 +546,7 @@ library:
 
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId, TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
       CHECK(optView->tags().count() == 0);
@@ -676,7 +676,7 @@ library:
 
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Restore));
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const trackReader = ml.tracks().reader(transaction);
     auto const manifestReader = ml.manifest().reader(transaction);
 
@@ -773,7 +773,7 @@ library:
     REQUIRE(jId != kInvalidTrackId);
     auto initialListId = kInvalidListId;
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const reader = ml.tracks().reader(transaction);
       CHECK(reader.entryCount() == 2);
       auto const optA = reader.get(aId);
@@ -822,7 +822,7 @@ library:
                                           .tracksUpdated = 1,
                                           .listsCreated = 1,
                                           .danglingReferencesIgnored = 1});
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const reader = ml.tracks().reader(transaction);
     CHECK(reader.entryCount() == 2);
     auto const optA = reader.get(aId);
@@ -905,8 +905,8 @@ library:
     auto res = importer.importFromYamlOffline(yamlPath);
     REQUIRE(res);
 
-    auto transaction = ml.readTransaction();
-    auto reader = ml.tracks().reader(transaction);
+    auto const transaction = ml.readTransaction();
+    auto const reader = ml.tracks().reader(transaction);
     auto const optView = reader.get(TrackId{1}, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optView);
     CHECK(optView->property().uri() == uri);
@@ -968,7 +968,7 @@ library:
     auto target = library::test::makeTestMusicLibrary(targetTemp.path(), targetTemp.path());
     REQUIRE(LibraryYamlImporter{target}.importFromYamlOffline(yamlPath, ImportMode::Restore));
 
-    auto transaction = target.readTransaction();
+    auto const transaction = target.readTransaction();
     auto const manifestReader = target.manifest().reader(transaction);
 
     for (auto const& stamped : kStampedTracks)
@@ -1019,7 +1019,7 @@ library:
 
     REQUIRE(LibraryYamlImporter{target}.importFromYamlOffline(yamlPath, ImportMode::Restore));
 
-    auto transaction = target.readTransaction();
+    auto const transaction = target.readTransaction();
     auto const optManifest = target.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->fileSize() == 0);
@@ -1055,7 +1055,7 @@ library:
 
     REQUIRE(LibraryYamlImporter{ml}.importFromYamlOffline(yamlPath, ImportMode::Restore));
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->fileSize() == 42);
@@ -1102,7 +1102,7 @@ library:
 
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
       REQUIRE(optManifest);
       REQUIRE(optManifest->mtime());
@@ -1115,7 +1115,7 @@ library:
 
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
       REQUIRE(optManifest);
       CHECK_FALSE(optManifest->mtime());
@@ -1127,7 +1127,7 @@ library:
 
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
       REQUIRE(optManifest);
       REQUIRE(optManifest->mtime());

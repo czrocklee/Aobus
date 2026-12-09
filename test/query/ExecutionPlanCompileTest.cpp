@@ -26,7 +26,7 @@ namespace ao::query::test
 {
   TEST_CASE("ExecutionPlan - compiles simple expressions")
   {
-    auto expr = parseOk("$artist = Bach");
+    auto const expr = parseOk("$artist = Bach");
     auto plan = compileOk(expr);
 
     CHECK(plan.dictionarySymbols == std::vector<std::string>{"Bach"});
@@ -38,8 +38,8 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles constant true expressions")
   {
-    auto expr = parseOk("true");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("true");
+    auto const plan = compileOk(expr);
 
     // Constant truth must not depend on the optional matchesAll shortcut.
     auto const constant = findInstruction(plan, OpCode::LoadConstant);
@@ -51,7 +51,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles metadata fields")
   {
-    auto expr = parseOk("$title = 'Test'");
+    auto const expr = parseOk("$title = 'Test'");
     auto plan = compileOk(expr);
 
     CHECK(plan.stringConstants == std::vector<std::string>{"Test"});
@@ -61,8 +61,8 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles property fields")
   {
-    auto expr = parseOk("@duration > 180000");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@duration > 180000");
+    auto const plan = compileOk(expr);
 
     CHECK(checkComparison(plan, OpCode::Gt, Field::Duration, 180000)->operand == 1);
   }
@@ -99,7 +99,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles logical and")
   {
-    auto expr = parseOk("$artist = Bach && $genre = Classical");
+    auto const expr = parseOk("$artist = Bach && $genre = Classical");
     auto plan = compileOk(expr);
 
     CHECK(plan.dictionarySymbols == std::vector<std::string>{"Bach", "Classical"});
@@ -115,7 +115,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles logical or")
   {
-    auto expr = parseOk("$artist = Bach || $artist = Mozart");
+    auto const expr = parseOk("$artist = Bach || $artist = Mozart");
     auto plan = compileOk(expr);
 
     CHECK(plan.dictionarySymbols == std::vector<std::string>{"Bach", "Mozart"});
@@ -131,7 +131,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - compiles logical not")
   {
-    auto expr = parseOk("not #favorite");
+    auto const expr = parseOk("not #favorite");
     auto plan = compileOk(expr);
 
     CHECK(plan.dictionarySymbols == std::vector<std::string>{"favorite"});
@@ -243,13 +243,13 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects add operators")
   {
-    auto expr = parseOk("$title + $artist");
+    auto const expr = parseOk("$title + $artist");
     std::ignore = compileError(expr);
   }
 
   TEST_CASE("ExecutionPlan - compiles boolean false to constant zero")
   {
-    auto expr = parseOk("false");
+    auto const expr = parseOk("false");
     auto plan = compileOk(expr);
     REQUIRE_FALSE(plan.instructions.empty());
     CHECK(plan.instructions[0].op == OpCode::LoadConstant);

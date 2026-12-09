@@ -15,7 +15,7 @@ namespace ao::audio::test
 {
   std::future<Engine::PlaybackFailure> captureNextFailure(Engine& engine)
   {
-    auto promisePtr = std::make_shared<std::promise<Engine::PlaybackFailure>>();
+    auto const promisePtr = std::make_shared<std::promise<Engine::PlaybackFailure>>();
     auto future = promisePtr->get_future();
 
     engine.setOnPlaybackFailure([promisePtr](Engine::PlaybackFailure const& failure)

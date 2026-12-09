@@ -31,7 +31,7 @@ namespace ao::gtk::test
     {
       auto cache = ImageCache{2};
       auto pix1Ptr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
-      auto pix2Ptr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
+      auto const pix2Ptr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
       auto pix3Ptr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
 
       cache.put(ImageCacheKey::full(kResource1), pix1Ptr);
@@ -50,8 +50,8 @@ namespace ao::gtk::test
     SECTION("replacement updates pixels and promotes without a read")
     {
       auto cache = ImageCache{2};
-      auto firstPtr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
-      auto secondPtr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
+      auto const firstPtr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
+      auto const secondPtr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
       auto replacementPtr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 2, 2);
       auto thirdPtr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
       replacementPtr->fill(0x123456FFU);
@@ -100,7 +100,7 @@ namespace ao::gtk::test
     SECTION("clear")
     {
       auto cache = ImageCache{10};
-      auto pix1Ptr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
+      auto const pix1Ptr = Gdk::Pixbuf::create(Gdk::Colorspace::RGB, false, 8, 1, 1);
       cache.put(ImageCacheKey::full(kResource1), pix1Ptr);
       cache.clear();
       CHECK(cache.get(ImageCacheKey::full(kResource1)) == nullptr);

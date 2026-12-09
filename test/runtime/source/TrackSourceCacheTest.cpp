@@ -51,7 +51,7 @@ namespace ao::rt::test
   TEST_CASE("TrackSourceCache - acquire resolves only the explicit All Tracks virtual id")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     auto const allTracksRes = cache.acquire(kAllTracksListId);
     REQUIRE(allTracksRes);
@@ -77,13 +77,13 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto firstLease = ao::test::requireValue(cache.acquire(listId));
+    auto const firstLease = ao::test::requireValue(cache.acquire(listId));
     auto const& source = firstLease.source();
     CHECK(source.state() == TrackSourceState::Live);
 
-    auto secondLease = ao::test::requireValue(cache.acquire(listId));
+    auto const secondLease = ao::test::requireValue(cache.acquire(listId));
     CHECK(&source == &secondLease.source());
   }
 
@@ -103,10 +103,10 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     CHECK(lease->state() == TrackSourceState::Live);
     CHECK_FALSE(cache.sourceError(lease));
     CHECK(sourceTrackIds(lease.source()) == std::vector{matchingId});
@@ -115,7 +115,7 @@ namespace ao::rt::test
   TEST_CASE("TrackSourceCache - acquire rejects a missing list without an All Tracks fallback")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     auto const res = cache.acquire(ListId{999});
     REQUIRE_FALSE(res);
@@ -128,9 +128,9 @@ namespace ao::rt::test
     auto const firstId = libraryFixture.addTrack("Track 1");
     auto const secondId = libraryFixture.addTrack("Track 2");
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
+    auto const allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
     REQUIRE(allTracks->size() == 0);
     cache.reloadAllTracks();
     CHECK(sourceTrackIds(allTracks.source()) == std::vector{firstId, secondId});
@@ -142,7 +142,7 @@ namespace ao::rt::test
     auto const trackId = libraryFixture.addTrack("Track 1");
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
+    auto const allTracks = ao::test::requireValue(cache.acquire(kAllTracksListId));
     cache.reloadAllTracks();
     REQUIRE(allTracks->size() == 1);
     auto spy = TrackSourceBatchSpy{allTracks.source()};
@@ -173,7 +173,7 @@ namespace ao::rt::test
 
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
 
@@ -205,16 +205,16 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto allTracksLease = ao::test::requireValue(cache.acquire(kAllTracksListId));
-    auto smartLease = ao::test::requireValue(cache.acquire(smartListId));
+    auto const allTracksLease = ao::test::requireValue(cache.acquire(kAllTracksListId));
+    auto const smartLease = ao::test::requireValue(cache.acquire(smartListId));
     auto const& smartSource = smartLease.source();
     REQUIRE(smartSource.size() == 0);
 
     auto allTracksBatches = std::vector<TrackSourceDelta>{};
     auto smartBatches = std::vector<TrackSourceDelta>{};
-    auto allTracksSubscription =
+    auto const allTracksSubscription =
       allTracksLease->subscribe([&](TrackSourceDelta const& batch) noexcept { allTracksBatches.push_back(batch); });
-    auto smartSubscription =
+    auto const smartSubscription =
       smartSource.subscribe([&](TrackSourceDelta const& batch) noexcept { smartBatches.push_back(batch); });
 
     auto const res = commandsFixture.updateMetadata(std::array{trackId}, MetadataPatch{.optTitle = "After"});
@@ -253,12 +253,12 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto parentLease = ao::test::requireValue(cache.acquire(parentId));
-    auto childLease = ao::test::requireValue(cache.acquire(childId));
-    auto filteredChildLease =
+    auto const parentLease = ao::test::requireValue(cache.acquire(parentId));
+    auto const childLease = ao::test::requireValue(cache.acquire(childId));
+    auto const filteredChildLease =
       ao::test::requireValue(cache.acquire(SourceSpec{.baseListId = childId, .filterExpression = "$title ~ child"}));
 
     CHECK(parentLease->size() == 0);
@@ -342,7 +342,7 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = libraryFixture.addTrack("Pinned across cache shutdown");
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto optLease = std::optional<TrackSourceLease>{};
     auto batches = std::vector<TrackSourceDelta>{};
     auto subscription = async::Subscription{};
@@ -382,7 +382,7 @@ namespace ao::rt::test
       REQUIRE(transaction.commit());
     }
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto optLease = std::optional<TrackSourceLease>{};
     auto batches = std::vector<TrackSourceDelta>{};
     auto subscription = async::Subscription{};
@@ -415,14 +415,15 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto const* const identity = &lease.source();
 
-    auto reacquired = ao::test::requireValue(cache.acquire(listId));
+    auto const reacquired = ao::test::requireValue(cache.acquire(listId));
     CHECK(&reacquired.source() == identity);
 
     auto batches = std::vector<TrackSourceDelta>{};
-    auto subscription = lease->subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
+    auto const subscription =
+      lease->subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     REQUIRE(commandsFixture.runTask(commands.updateListAsync(ListDraft{
       .listId = listId,
@@ -456,9 +457,9 @@ namespace ao::rt::test
       .name = "Original",
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto oldLease = ao::test::requireValue(cache.acquire(listId));
+    auto const oldLease = ao::test::requireValue(cache.acquire(listId));
     auto oldBatches = std::vector<TrackSourceDelta>{};
-    auto oldSubscription =
+    auto const oldSubscription =
       oldLease->subscribe([&](TrackSourceDelta const& batch) noexcept { oldBatches.push_back(batch); });
 
     REQUIRE(commandsFixture.runTask(commands.deleteListAsync(listId)));
@@ -471,7 +472,7 @@ namespace ao::rt::test
     })));
     // A deleted id is never allocated again, so nothing can revive the old lease.
     REQUIRE(recreatedId != listId);
-    auto newLease = ao::test::requireValue(cache.acquire(recreatedId));
+    auto const newLease = ao::test::requireValue(cache.acquire(recreatedId));
 
     CHECK(newLease->state() == TrackSourceState::Live);
     CHECK(oldLease->state() == TrackSourceState::Invalidated);
@@ -493,16 +494,16 @@ namespace ao::rt::test
       .name = "Child",
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto parentLease = ao::test::requireValue(cache.acquire(parentId));
-    auto childLease = ao::test::requireValue(cache.acquire(childId));
-    auto parentAgain = ao::test::requireValue(cache.acquire(parentId));
+    auto const parentLease = ao::test::requireValue(cache.acquire(parentId));
+    auto const childLease = ao::test::requireValue(cache.acquire(childId));
+    auto const parentAgain = ao::test::requireValue(cache.acquire(parentId));
     CHECK(&parentAgain.source() == &parentLease.source());
 
     auto parentBatches = std::vector<TrackSourceDelta>{};
     auto childBatches = std::vector<TrackSourceDelta>{};
-    auto parentSubscription =
+    auto const parentSubscription =
       parentAgain->subscribe([&](TrackSourceDelta const& batch) noexcept { parentBatches.push_back(batch); });
-    auto childSubscription =
+    auto const childSubscription =
       childLease->subscribe([&](TrackSourceDelta const& batch) noexcept { childBatches.push_back(batch); });
 
     auto const rejectedRes = commandsFixture.runTask(commands.deleteListAsync(parentId));
@@ -544,10 +545,10 @@ namespace ao::rt::test
       .name = "Child",
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto childLease = ao::test::requireValue(cache.acquire(childId));
+    auto const childLease = ao::test::requireValue(cache.acquire(childId));
     auto const* const childIdentity = &childLease.source();
     auto childBatches = std::vector<TrackSourceDelta>{};
-    auto childSubscription =
+    auto const childSubscription =
       childLease->subscribe([&](TrackSourceDelta const& batch) noexcept { childBatches.push_back(batch); });
 
     REQUIRE(commandsFixture.runTask(commands.updateListAsync(ListDraft{
@@ -589,10 +590,11 @@ namespace ao::rt::test
     };
     auto const listId = ao::test::requireValue(commandsFixture.runTask(commands.createListAsync(draft)));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto const* const identity = &lease.source();
     auto batches = std::vector<TrackSourceDelta>{};
-    auto subscription = lease->subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
+    auto const subscription =
+      lease->subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     draft.listId = listId;
     draft.name = "Metadata only";
@@ -622,9 +624,9 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       lease->subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     auto effectiveTrackIds = sourceTrackIds(lease.source());
@@ -661,13 +663,13 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto const* const identity = &lease.source();
     auto batches = std::vector<TrackSourceDelta>{};
     bool handledMove = false;
     auto nestedError = Error::Code::Generic;
     auto optNestedTask = std::optional<async::Task<Result<UpdateListReply>>>{};
-    [[maybe_unused]] auto subscription = lease->subscribe(
+    [[maybe_unused]] auto const subscription = lease->subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         batches.push_back(batch);
@@ -685,7 +687,7 @@ namespace ao::rt::test
       });
 
     auto const effectiveTrackIds = sourceTrackIds(lease.source());
-    auto binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
+    auto const binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
     auto const res = commandsFixture.runTask(commands.moveListOrderAsync(binding, {inserted}, first));
 
     REQUIRE(res);
@@ -741,7 +743,7 @@ namespace ao::rt::test
     bool handledMove = false;
     auto nestedError = Error::Code::Generic;
     auto optNestedTask = std::optional<async::Task<Result<UpdateListReply>>>{};
-    [[maybe_unused]] auto subscription = childLease->subscribe(
+    [[maybe_unused]] auto const subscription = childLease->subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         batches.push_back(batch);
@@ -760,11 +762,11 @@ namespace ao::rt::test
 
         snapshotAfterNestedUpdate = sourceTrackIds(childLease.source());
       });
-    [[maybe_unused]] auto trailingSubscription =
+    [[maybe_unused]] auto const trailingSubscription =
       childLease->subscribe([&](TrackSourceDelta const& batch) noexcept { trailingBatches.push_back(batch); });
 
     auto const effectiveTrackIds = sourceTrackIds(childLease.source());
-    auto binding = ao::test::requireValue(commandsFixture.library().bindListOrder(childId, effectiveTrackIds));
+    auto const binding = ao::test::requireValue(commandsFixture.library().bindListOrder(childId, effectiveTrackIds));
     auto const res = commandsFixture.runTask(commands.moveListOrderAsync(binding, {inserted}, first));
 
     REQUIRE(res);
@@ -836,7 +838,7 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto childLease = ao::test::requireValue(cache.acquire(childId));
+    auto const childLease = ao::test::requireValue(cache.acquire(childId));
     auto const* const identity = &childLease.source();
     auto batches = std::vector<TrackSourceDelta>{};
     bool callbackInvoked = false;
@@ -846,9 +848,9 @@ namespace ao::rt::test
     auto optIntermediateTask = std::optional<async::Task<Result<UpdateListReply>>>{};
     auto optFinalTask = std::optional<async::Task<Result<UpdateListReply>>>{};
     auto const initialTrackIds = sourceTrackIds(childLease.source());
-    auto outerBinding = ao::test::requireValue(commandsFixture.library().bindListOrder(childId, initialTrackIds));
+    auto const outerBinding = ao::test::requireValue(commandsFixture.library().bindListOrder(childId, initialTrackIds));
     auto nestedBinding = outerBinding;
-    [[maybe_unused]] auto subscription = childLease->subscribe(
+    [[maybe_unused]] auto const subscription = childLease->subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         batches.push_back(batch);
@@ -940,9 +942,9 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto childLease = ao::test::requireValue(cache.acquire(childId));
+    auto const childLease = ao::test::requireValue(cache.acquire(childId));
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       childLease->subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     auto effectiveTrackIds = sourceTrackIds(childLease.source());
@@ -987,13 +989,13 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       lease->subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     auto effectiveTrackIds = sourceTrackIds(lease.source());
-    auto binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
+    auto const binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
     auto moveRes = commandsFixture.runTask(commands.moveListOrderAsync(binding, {deleted}, first));
     REQUIRE(moveRes);
     REQUIRE(moveRes->status == AuthoringStatus::Applied);
@@ -1027,13 +1029,14 @@ namespace ao::rt::test
     })));
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       lease->subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     auto effectiveTrackIds = sourceTrackIds(lease.source());
-    auto orderBinding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
+    auto const orderBinding =
+      ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
     auto const moveRes = commandsFixture.runTask(commands.moveListOrderAsync(orderBinding, {removed}, first));
     REQUIRE(moveRes);
     REQUIRE(moveRes->status == AuthoringStatus::Applied);
@@ -1059,14 +1062,14 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     libraryFixture.addTrack("First");
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
     auto const spec = SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "true"};
 
-    auto first = ao::test::requireValue(cache.acquire(spec));
-    auto second = ao::test::requireValue(cache.acquire(spec));
-    auto different =
+    auto const first = ao::test::requireValue(cache.acquire(spec));
+    auto const second = ao::test::requireValue(cache.acquire(spec));
+    auto const different =
       ao::test::requireValue(cache.acquire(SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "false"}));
 
     CHECK(&first.source() == &second.source());
@@ -1077,12 +1080,12 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     libraryFixture.addTrack("First");
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
 
     {
-      auto invalid =
+      auto const invalid =
         ao::test::requireValue(cache.acquire(SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "("}));
       auto const optError = cache.sourceError(invalid);
       REQUIRE(optError);
@@ -1090,7 +1093,7 @@ namespace ao::rt::test
       CHECK(invalid->size() == 0);
     }
 
-    auto valid =
+    auto const valid =
       ao::test::requireValue(cache.acquire(SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "true"}));
     CHECK_FALSE(cache.sourceError(valid));
     CHECK(valid->size() == 1);
@@ -1100,19 +1103,19 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     libraryFixture.addTrack("First");
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
 
     {
-      [[maybe_unused]] auto expired = ao::test::requireValue(
+      [[maybe_unused]] auto const expired = ao::test::requireValue(
         cache.acquire(SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "$year = 1999"}));
     }
 
     auto const before = ::ao::rt::detail::RuntimeOperationProbe::counts(cache);
-    auto live = ao::test::requireValue(
+    auto const live = ao::test::requireValue(
       cache.acquire(SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "$year >= 2000"}));
-    auto sameLive = ao::test::requireValue(
+    auto const sameLive = ao::test::requireValue(
       cache.acquire(SourceSpec{.baseListId = kAllTracksListId, .filterExpression = "$year >= 2000"}));
 
     CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(cache).expiredAdHocSourcesPruned ==
@@ -1139,7 +1142,7 @@ namespace ao::rt::test
 
     // A root list stores parentId kInvalidListId, which acquire() rejects on its
     // own. The cache must resolve it to the All Tracks root before recursing.
-    auto lease = ao::test::requireValue(cache.acquire(listId));
+    auto const lease = ao::test::requireValue(cache.acquire(listId));
     CHECK(lease->state() == TrackSourceState::Live);
     CHECK(sourceTrackIds(lease.source()) == std::vector{kept});
   }
@@ -1163,7 +1166,7 @@ namespace ao::rt::test
           {
             auto const title =
               index % 50 == 0 ? std::format("Track {:03} 无双 ARTIST", index) : std::format("Track {:03}", index);
-            auto spec = library::test::TrackSpec{
+            auto const spec = library::test::TrackSpec{
               .title = title,
               .artist = index % 3 == 0 ? "Shared Artist" : std::format("Artist {}", index % 7),
               .uri = std::format("partitioned-scan-{:03}.flac", index),
@@ -1185,8 +1188,8 @@ namespace ao::rt::test
     std::ignore = addPartitionedScanTracks(libraryFixture.library(), 0, 300);
 
     // Each cache binds its own LibraryChanges replica, so give each its own.
-    auto serialChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto parallelChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const serialChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const parallelChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto serialCache = TrackSourceCache{libraryFixture.library(), serialChanges};
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto parallelCache =
@@ -1206,8 +1209,8 @@ namespace ao::rt::test
     for (auto const& expression : expressions)
     {
       auto const spec = SourceSpec{.baseListId = kAllTracksListId, .filterExpression = expression};
-      auto serialLease = ao::test::requireValue(serialCache.acquire(spec));
-      auto parallelLease = ao::test::requireValue(parallelCache.acquire(spec));
+      auto const serialLease = ao::test::requireValue(serialCache.acquire(spec));
+      auto const parallelLease = ao::test::requireValue(parallelCache.acquire(spec));
       REQUIRE(serialLease->state() == TrackSourceState::Live);
       REQUIRE(parallelLease->state() == TrackSourceState::Live);
       auto const serialIds = sourceTrackIds(serialLease.source());
@@ -1222,8 +1225,8 @@ namespace ao::rt::test
 
     // A broken expression must surface the same error through both paths.
     auto const broken = SourceSpec{.baseListId = kAllTracksListId, .filterExpression = R"($title ~)"};
-    auto serialLease = ao::test::requireValue(serialCache.acquire(broken));
-    auto parallelLease = ao::test::requireValue(parallelCache.acquire(broken));
+    auto const serialLease = ao::test::requireValue(serialCache.acquire(broken));
+    auto const parallelLease = ao::test::requireValue(parallelCache.acquire(broken));
     auto const optSerialError = serialCache.sourceError(serialLease);
     auto const optParallelError = parallelCache.sourceError(parallelLease);
     REQUIRE(optSerialError);
@@ -1237,8 +1240,8 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const initialIds = addPartitionedScanTracks(libraryFixture.library(), 0, 300);
 
-    auto serialChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto parallelChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const serialChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const parallelChanges = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto serialCache = TrackSourceCache{libraryFixture.library(), serialChanges};
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto parallelCache =

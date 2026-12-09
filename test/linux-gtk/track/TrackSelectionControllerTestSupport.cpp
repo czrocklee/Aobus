@@ -92,7 +92,7 @@ namespace ao::gtk::test
                GPOINTER_TO_UINT(::g_object_get_data(G_OBJECT(label->gobj()), kBoundTrackIdDataKey)) == trackId.raw();
       });
     REQUIRE(labelIter != labels.end());
-    auto& label = **labelIter;
+    auto const& label = **labelIter;
     REQUIRE(label.get_mapped());
     REQUIRE(label.get_width() > 0);
     REQUIRE(label.get_height() > 0);

@@ -184,10 +184,10 @@ namespace ao::rt::test
     REQUIRE(planRes);
     auto const initialRevision = storage.libraryRevision(storage.readTransaction());
     auto published = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&published](LibraryChangeSet const& change) { published.push_back(change); });
 
-    auto availabilitySubscription = library.onAuthoringAvailabilityChanged(
+    auto const availabilitySubscription = library.onAuthoringAvailabilityChanged(
       [&probe](LibraryAuthoringAvailability const& availability)
       {
         if (availability.state == LibraryAuthoringState::Maintenance)

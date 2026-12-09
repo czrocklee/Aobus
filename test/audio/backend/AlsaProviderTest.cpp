@@ -58,7 +58,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaProvider - exposes exclusive devices and rejects subscriptions after shutdown", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto provider = AlsaProvider{hooksPtr};
     auto const status = provider.status();
 
@@ -101,7 +101,7 @@ namespace ao::audio::backend::test
 
     auto const failureMode = GENERATE(FailureMode::SetupFailure, FailureMode::Hangup, FailureMode::ReceiveOverrun);
     CAPTURE(static_cast<std::uint8_t>(failureMode));
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
 
     constexpr char kEventByte = 'x';
     auto pipeFds = std::array<int, 2>{};
@@ -133,7 +133,7 @@ namespace ao::audio::backend::test
     auto delivered = std::vector<std::vector<Device>>{};
     auto waitResults = std::vector<bool>{};
 
-    auto hooksPtr = std::make_shared<detail::AlsaProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::AlsaProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [&]
     {
       switch (catalog.load())
@@ -287,13 +287,13 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaProvider - keeps the native monitor after receive overrun", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     constexpr char kOverrunByte = 'o';
     constexpr char kEventByte = 'x';
     auto pipeFds = std::array<int, 2>{};
     REQUIRE(::pipe2(pipeFds.data(), O_NONBLOCK | O_CLOEXEC) == 0);
-    auto readEnd = utility::ScopedRegistration{[fd = pipeFds[0]] { std::ignore = ::close(fd); }};
-    auto writeEnd = utility::ScopedRegistration{[fd = pipeFds[1]] { std::ignore = ::close(fd); }};
+    auto const readEnd = utility::ScopedRegistration{[fd = pipeFds[0]] { std::ignore = ::close(fd); }};
+    auto const writeEnd = utility::ScopedRegistration{[fd = pipeFds[1]] { std::ignore = ::close(fd); }};
 
     auto const initial = std::vector{syntheticDevice()};
     auto afterOverrun = initial;
@@ -334,7 +334,7 @@ namespace ao::audio::backend::test
       return boost::system::errc::make_error_code(boost::system::errc::io_error);
     };
 
-    auto hooksPtr = std::make_shared<detail::AlsaProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::AlsaProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [&] { return *catalog; };
     using NativeSource = detail::AlsaProviderMonitorHooks::NativeSource;
     hooksPtr->openNativeSource = [&] -> std::optional<NativeSource>
@@ -382,7 +382,7 @@ namespace ao::audio::backend::test
   {
     auto monitorExited = std::binary_semaphore{0};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
     hooksPtr->onMonitorStateDestroyed = [&] { monitorStateDestroyed.release(); };
     auto providerPtr = std::make_unique<AlsaProvider>(hooksPtr);
@@ -411,7 +411,7 @@ namespace ao::audio::backend::test
   {
     auto outerMonitorExited = std::binary_semaphore{0};
     auto outerStateDestroyed = std::binary_semaphore{0};
-    auto outerHooksPtr = makeMonitorHooks();
+    auto const outerHooksPtr = makeMonitorHooks();
     outerHooksPtr->onMonitorExit = [&] { outerMonitorExited.release(); };
     outerHooksPtr->onMonitorStateDestroyed = [&] { outerStateDestroyed.release(); };
     auto outerProviderPtr = std::make_unique<AlsaProvider>(outerHooksPtr);
@@ -446,7 +446,7 @@ namespace ao::audio::backend::test
   {
     auto monitorExited = std::binary_semaphore{0};
     auto monitorStateDestroyed = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
     hooksPtr->onMonitorStateDestroyed = [&] { monitorStateDestroyed.release(); };
     auto providerPtr = std::make_unique<AlsaProvider>(hooksPtr);
@@ -482,8 +482,8 @@ namespace ao::audio::backend::test
       bool publisherReleasedMonitor = false;
     };
 
-    auto handoffPtr = std::make_shared<ExitHandoff>();
-    auto hooksPtr = makeMonitorHooks();
+    auto const handoffPtr = std::make_shared<ExitHandoff>();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onMonitorExit = [handoffPtr]
     {
       // The monitor can need the publisher to return before it can exit.
@@ -535,7 +535,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaProvider - retiring a subscriber may reenter shutdown")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto provider = AlsaProvider{makeMonitorHooks()};
     bool captureRetired = false;
     auto capturePtr = std::make_shared<utility::ScopedRegistration>(
@@ -589,7 +589,7 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaProvider - concurrent subscriptions retain distinct registrations", "[concurrency]")
   {
     auto refreshComplete = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshComplete.release(); };
     auto provider = AlsaProvider{hooksPtr};
     auto firstCalls = std::atomic<std::size_t>{0U};
@@ -628,7 +628,7 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaProvider - reset removes a callback copied by monitor publication", "[concurrency]")
   {
     auto refreshComplete = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshComplete.release(); };
     auto provider = AlsaProvider{hooksPtr};
     auto cancelSecond = std::atomic_bool{false};
@@ -666,7 +666,7 @@ namespace ao::audio::backend::test
     auto entered = std::binary_semaphore{0};
     auto resume = std::binary_semaphore{0};
     auto refreshed = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshed.release(); };
     auto provider = AlsaProvider{hooksPtr};
     auto backendPtr = provider.createBackend(syntheticDevice(), kProfileExclusive);
@@ -723,7 +723,7 @@ namespace ao::audio::backend::test
     auto shutdownWait = std::binary_semaphore{0};
     auto firstReturned = std::binary_semaphore{0};
     auto secondReturned = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onShutdownStarted = [&] { shutdownStarted.release(); };
     hooksPtr->onShutdownWait = [&] { shutdownWait.release(); };
     auto provider = AlsaProvider{hooksPtr};
@@ -776,7 +776,7 @@ namespace ao::audio::backend::test
     auto startLateSubscription = std::binary_semaphore{0};
     auto lateSubscriptionAttempted = std::binary_semaphore{0};
     auto lateSubscriptionFinished = std::binary_semaphore{0};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onShutdownWait = [&] { shutdownWait.release(); };
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
     auto provider = AlsaProvider{hooksPtr};

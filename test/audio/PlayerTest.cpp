@@ -432,7 +432,7 @@ namespace ao::audio::test
         _probePtr->graphSubscribed.release();
         return utility::ScopedRegistration{[weakProbePtr = std::weak_ptr{_probePtr}, subscription]
                                            {
-                                             if (auto probePtr = weakProbePtr.lock(); probePtr)
+                                             if (auto const probePtr = weakProbePtr.lock(); probePtr)
                                              {
                                                auto const lock = std::scoped_lock{probePtr->mutex};
 
@@ -661,7 +661,7 @@ namespace ao::audio::test
 
   TEST_CASE("Player - prepared gapless successor survives a metadata refresh but not an output switch")
   {
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -713,7 +713,7 @@ namespace ao::audio::test
 
   TEST_CASE("Player - requesting a missing output stops fixed playback until a new play command")
   {
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -757,7 +757,7 @@ namespace ao::audio::test
 
   TEST_CASE("Player - replacing a pending request with the old configured device still requires discovery")
   {
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -1095,7 +1095,7 @@ namespace ao::audio::test
     };
 
     auto const fixturePath = requireAudioFixture("basic_metadata.flac");
-    auto probePtr = std::make_shared<Probe>();
+    auto const probePtr = std::make_shared<Probe>();
     auto callbackStorageDestroyed = std::binary_semaphore{0};
     auto callbackLifetimePtr = std::make_shared<CallbackLifetime>(callbackStorageDestroyed);
     auto executor = QueuedExecutor{};
@@ -1358,7 +1358,7 @@ namespace ao::audio::test
   TEST_CASE("Player - failed stage preserves audio generation and prepared lookahead")
   {
     auto const fixturePath = requireAudioFixture("basic_metadata.flac");
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -1389,7 +1389,7 @@ namespace ao::audio::test
   TEST_CASE("Player - blocked asynchronous preparation leaves executor and stop responsive", "[concurrency]")
   {
     auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "blocked.flac")};
@@ -1468,7 +1468,7 @@ namespace ao::audio::test
 
       return decoderPtr;
     };
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, std::move(decoderFactory)};
@@ -1515,8 +1515,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - explicit cancellation discards a blocked start preparation", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "blocked-start.flac")};
@@ -1551,8 +1551,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - selected device metadata refresh preserves in-flight gapless lookahead", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "next.flac")};
@@ -1578,8 +1578,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - explicit cancellation discards a blocked lookahead preparation", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "blocked-next.flac")};
@@ -1615,8 +1615,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - replacement suppresses a blocked lookahead for the same item", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "same-next.flac")};
@@ -1674,8 +1674,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - start acceptance veto completes exactly once with conflict", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "vetoed-start.flac")};
@@ -1706,8 +1706,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - worker lookahead acceptance veto completes exactly once with conflict", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "vetoed-next.flac")};
@@ -1739,7 +1739,7 @@ namespace ao::audio::test
 
   TEST_CASE("Player - logical drain-fallback acceptance veto completes exactly once with conflict", "[concurrency]")
   {
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto const format = PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed16Le};
@@ -1782,7 +1782,7 @@ namespace ao::audio::test
 
   TEST_CASE("Player - a staged start survives a metadata refresh but not an output switch")
   {
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -1827,8 +1827,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - device discovery preserves an asynchronous start on the same output", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "device-evidence.flac")};
@@ -1867,7 +1867,7 @@ namespace ao::audio::test
   TEST_CASE("Player - asynchronous start adopts before commit and preserves the old session until settlement",
             "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
     auto probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
@@ -1917,8 +1917,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - shutdown rejects a blocked preparation completion without owner access", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto player = Player{runtime, makeBlockingPreparationDecoderFactory(gatePtr, "blocked.flac")};
@@ -1948,8 +1948,8 @@ namespace ao::audio::test
 
   TEST_CASE("Player - queued preparation completion is harmless after owner destruction", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<BlockingPreparationGate>();
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const gatePtr = std::make_shared<BlockingPreparationGate>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto playerPtr = std::make_unique<Player>(runtime, makeBlockingPreparationDecoderFactory(gatePtr, "queued.flac"));
@@ -1988,7 +1988,7 @@ namespace ao::audio::test
   TEST_CASE("Player - staging prerolls without activating or replacing the active session")
   {
     auto failureGate = StagedFailureGate{};
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor, makeStagedFailureDecoderFactory("candidate-failure.flac", failureGate)};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -2034,7 +2034,7 @@ namespace ao::audio::test
   TEST_CASE("Player - accepted play and stop filter an old failure already queued on its executor", "[concurrency]")
   {
     auto const fixturePath = requireAudioFixture("basic_metadata.flac");
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -2078,7 +2078,7 @@ namespace ao::audio::test
 
   TEST_CASE("Player - failed committed start advances callback and graph barriers", "[concurrency]")
   {
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor, makeScriptedEngineDecoderFactory()};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -2119,7 +2119,7 @@ namespace ao::audio::test
   TEST_CASE("Player - accepted play and stop filter an old route already queued on its executor", "[concurrency]")
   {
     auto const fixturePath = requireAudioFixture("basic_metadata.flac");
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
@@ -2169,7 +2169,7 @@ namespace ao::audio::test
   {
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const data = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor,
                          makePathScriptedDecoderFactory({
@@ -2307,7 +2307,7 @@ namespace ao::audio::test
 
       return decoderPtr;
     };
-    auto probePtr = std::make_shared<BarrierBackendProbe>();
+    auto const probePtr = std::make_shared<BarrierBackendProbe>();
     auto executor = QueuedExecutor{};
     auto player = Player{executor, factory};
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));

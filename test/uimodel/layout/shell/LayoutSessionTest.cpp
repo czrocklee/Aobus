@@ -115,7 +115,7 @@ namespace ao::uimodel::test
     {
       auto store = RecordingStateStore{};
       auto session = LayoutSession{&store};
-      auto state = LayoutComponentStateDocument{.preset = std::move(preset)};
+      auto const state = LayoutComponentStateDocument{.preset = std::move(preset)};
       auto const optSnapshot = session.buildSnapshot(state, editMode);
       REQUIRE(optSnapshot);
       session.apply({}, state, optSnapshot->generation());
@@ -184,8 +184,8 @@ namespace ao::uimodel::test
   TEST_CASE("LayoutSession - applying a candidate advances the generation and replaces the session atomically")
   {
     auto session = LayoutSession{};
-    auto document = panelLayout();
-    auto state = panelState(document);
+    auto const document = panelLayout();
+    auto const state = panelState(document);
     auto const generation = applyCandidate(session, "modern", document, state);
 
     CHECK(session.generation() == generation);
@@ -229,7 +229,7 @@ namespace ao::uimodel::test
     auto store = RecordingStateStore{};
     auto session = LayoutSession{&store};
     auto document = panelLayout();
-    auto state = panelState(document, 0.25);
+    auto const state = panelState(document, 0.25);
     auto const node = document.root.children.front();
 
     auto const optSnapshot = session.buildSnapshot(state, false);
@@ -371,7 +371,7 @@ namespace ao::uimodel::test
     document.root.children.back().type = "collapsibleSplit";
     auto const& split = document.root.children.front();
     auto const& detail = document.root.children.back();
-    auto state = LayoutComponentStateDocument{.preset = "modern"};
+    auto const state = LayoutComponentStateDocument{.preset = "modern"};
     auto const optBuild = session.buildSnapshot(state, false);
     REQUIRE(optBuild);
     session.apply(document, state, optBuild->generation());
@@ -411,7 +411,7 @@ namespace ao::uimodel::test
   TEST_CASE("LayoutSession - panel-size promotion reports no work without promotable state")
   {
     auto session = LayoutSession{};
-    auto document = panelLayout();
+    auto const document = panelLayout();
     applyCandidate(session, "modern", document, LayoutComponentStateDocument{.preset = "modern"});
 
     CHECK_FALSE(session.preparePanelSizePromotion());
@@ -420,7 +420,7 @@ namespace ao::uimodel::test
   TEST_CASE("LayoutSession - panel-size promotion stamps the classic fallback when no preset is active")
   {
     auto session = LayoutSession{};
-    auto document = panelLayout();
+    auto const document = panelLayout();
     auto state = panelState(document);
     state.preset.clear();
     auto const optSnapshot = session.buildSnapshot(state, false);

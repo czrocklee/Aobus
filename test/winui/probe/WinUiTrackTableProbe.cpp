@@ -1263,7 +1263,7 @@ namespace
     bool tryVerifyRetiredRowSource()
     {
       _report.beginScenario("an in-place reorder retires uncached reads from the previous row source");
-      auto& views = _runtime->views();
+      auto const& views = _runtime->views();
       auto const viewId = _trackListPtr->viewId();
       auto const projectionRes = views.findTrackListProjection(viewId);
       auto const previousItems = _trackListPtr->items();

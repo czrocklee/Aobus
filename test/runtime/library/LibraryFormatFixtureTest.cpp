@@ -134,7 +134,7 @@ namespace ao::rt::test
     std::size_t trackCount(MusicLibrary const& library)
     {
       std::size_t count = 0;
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
 
       for ([[maybe_unused]] auto const& item : library.tracks().reader(transaction))
       {
@@ -224,7 +224,7 @@ namespace ao::rt::test
         REQUIRE(libraryRes);
         CHECK(trackCount(*libraryRes) == kFixtureTrackCount + 1);
 
-        auto transaction = libraryRes->readTransaction();
+        auto const transaction = libraryRes->readTransaction();
         auto const optTrack = libraryRes->tracks().reader(transaction).get(kNextTrackId);
         REQUIRE(optTrack);
         CHECK(optTrack->property().uri() == "Written/after copy.flac");

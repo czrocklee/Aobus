@@ -654,7 +654,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBusSession private bus - native registration dispatches owned invocations", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto state = SessionState{};
     auto sessionPtr = std::make_unique<MprisBusSession>(
@@ -666,7 +666,7 @@ namespace ao::systemmedia::test
       state.acquiredName, kInterface, "Ping", ::g_variant_new("(s)", "native boundary"), G_VARIANT_TYPE("(s)"));
     executor.checkQueued();
     CHECK_FALSE(pingCall.isReady());
-    auto pingReply = awaitCall(pingCall, executor);
+    auto const pingReply = awaitCall(pingCall, executor);
     checkPingReply(pingReply, "native boundary");
     CHECK(state.handledCount == 1);
     CHECK(state.handledOnOwner);
@@ -677,10 +677,10 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBusSession private bus - spoofed NameLost does not retire the session")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto state = SessionState{};
-    auto sessionPtr = std::make_unique<MprisBusSession>(
+    auto const sessionPtr = std::make_unique<MprisBusSession>(
       executor, bus.address(), kBusName, false, testNodeInfo(), pingOutputs(state, executor));
     awaitAcquisition(state, executor);
     auto client = BusClient{bus.address()};
@@ -698,17 +698,17 @@ namespace ao::systemmedia::test
 
     auto pingCall = client.callAsync(
       state.acquiredName, kInterface, "Ping", ::g_variant_new("(s)", "after spoof"), G_VARIANT_TYPE("(s)"));
-    auto pingReply = awaitCall(pingCall, executor);
+    auto const pingReply = awaitCall(pingCall, executor);
     checkPingReply(pingReply, "after spoof");
     CHECK(state.unavailableMessage.empty());
   }
 
   TEST_CASE("MprisBusSession private bus - no-queue name conflict degrades only the second session", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto firstState = SessionState{};
-    auto firstSessionPtr = std::make_unique<MprisBusSession>(
+    auto const firstSessionPtr = std::make_unique<MprisBusSession>(
       executor, bus.address(), kBusName, false, testNodeInfo(), pingOutputs(firstState, executor));
     awaitAcquisition(firstState, executor);
     auto secondState = SessionState{};
@@ -722,13 +722,13 @@ namespace ao::systemmedia::test
     auto client = BusClient{bus.address()};
     auto pingCall = client.callAsync(
       firstState.acquiredName, kInterface, "Ping", ::g_variant_new("(s)", "first remains"), G_VARIANT_TYPE("(s)"));
-    auto pingReply = awaitCall(pingCall, executor);
+    auto const pingReply = awaitCall(pingCall, executor);
     checkPingReply(pingReply, "first remains");
   }
 
   TEST_CASE("MprisBusSession private bus - genuine NameLost retires a retained connection", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto state = SessionState{};
     auto sessionPtr = std::make_unique<MprisBusSession>(
@@ -760,7 +760,7 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBusSession private bus - repeated retirement settles and releases acquired connections",
             "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
 
     for (std::int32_t iteration = 0; iteration != 64; ++iteration)
     {
@@ -798,7 +798,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBusSession private bus - queued invocation survives join and disconnects caller", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executorOwnerPtr = std::make_unique<rt::test::QueuedExecutor>();
     auto& executor = *executorOwnerPtr;
     auto state = SessionState{};
@@ -845,11 +845,11 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBusSession private bus - rejected owner admission completes an owned invocation", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto admission = DroppingExecutor{executor};
     auto state = SessionState{};
-    auto session =
+    auto const session =
       MprisBusSession{admission, bus.address(), kBusName, false, testNodeInfo(), pingOutputs(state, executor)};
     awaitAcquisition(state, executor);
     auto client = BusClient{bus.address()};
@@ -866,7 +866,7 @@ namespace ao::systemmedia::test
     admission.setDropping(false);
     auto accepted = client.callAsync(
       state.acquiredName, kInterface, "Ping", ::g_variant_new("(s)", "still live"), G_VARIANT_TYPE("(s)"));
-    auto acceptedReply = awaitCall(accepted, executor);
+    auto const acceptedReply = awaitCall(accepted, executor);
     checkPingReply(acceptedReply, "still live");
     CHECK(state.handledCount == 1);
   }
@@ -1096,11 +1096,11 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBusSession private bus - mixed transports preserve Unix fallback order", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto state = SessionState{};
     auto address = std::string{};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     SECTION("non-Unix candidate before the live Unix bus")
     {
@@ -1125,7 +1125,7 @@ namespace ao::systemmedia::test
     auto client = BusClient{bus.address()};
     auto pingCall = client.callAsync(
       state.acquiredName, kInterface, "Ping", ::g_variant_new("(s)", "Unix fallback"), G_VARIANT_TYPE("(s)"));
-    auto pingReply = awaitCall(pingCall, executor);
+    auto const pingReply = awaitCall(pingCall, executor);
     checkPingReply(pingReply, "Unix fallback");
     sessionPtr.reset();
     CHECK(::g_dbus_connection_is_closed(state.acquiredConnectionPtr->gobj()) != 0);
@@ -1137,14 +1137,15 @@ namespace ao::systemmedia::test
     auto listenerPtr = utility::makeUniquePtr<::g_object_unref>(
       ::g_socket_new(G_SOCKET_FAMILY_IPV4, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_TCP, nullptr));
     REQUIRE(listenerPtr);
-    auto addressPtr = utility::makeUniquePtr<::g_object_unref>(::g_inet_socket_address_new_from_string("127.0.0.1", 0));
+    auto const addressPtr =
+      utility::makeUniquePtr<::g_object_unref>(::g_inet_socket_address_new_from_string("127.0.0.1", 0));
     REQUIRE(::g_socket_bind(listenerPtr.get(), addressPtr.get(), TRUE, nullptr));
     REQUIRE(::g_socket_listen(listenerPtr.get(), nullptr));
     auto boundAddressPtr =
       utility::makeUniquePtr<::g_object_unref>(::g_socket_get_local_address(listenerPtr.get(), nullptr));
     REQUIRE(boundAddressPtr);
     auto const port = ::g_inet_socket_address_get_port(G_INET_SOCKET_ADDRESS(boundAddressPtr.get()));
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const path = (tempDir.path() / "missing-bus").string();
     auto const escapedPtr = utility::makeUniquePtr<::g_free>(::g_dbus_address_escape_value(path.c_str()));
     // The live TCP listener makes an accidental unfiltered fallback observable
@@ -1163,7 +1164,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBusSession private bus - duplicate interface failure drains partial registration", "[concurrency]")
   {
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto executor = rt::test::QueuedExecutor{};
     auto state = SessionState{};
     Gio::init();
@@ -1179,7 +1180,7 @@ namespace ao::systemmedia::test
     // A failed export must drain both the successful first registration and
     // the failed second reservation, independently of GIO's failure notifier.
     auto replacementState = SessionState{};
-    auto replacement = MprisBusSession{
+    auto const replacement = MprisBusSession{
       executor, bus.address(), kBusName, false, testNodeInfo(), pingOutputs(replacementState, executor)};
     awaitAcquisition(replacementState, executor);
   }
@@ -1209,7 +1210,7 @@ namespace ao::systemmedia::test
                                      rescueResumeFailed.store(true);
                                    }
                                  }};
-    auto payload = std::string(kPayloadBytes, 'x');
+    auto const payload = std::string(kPayloadBytes, 'x');
     ::GError* emitError = nullptr;
     auto const emitted = ::g_dbus_connection_emit_signal(state.acquiredConnectionPtr->gobj(),
                                                          nullptr,

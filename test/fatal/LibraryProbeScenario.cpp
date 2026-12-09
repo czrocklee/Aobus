@@ -95,7 +95,8 @@ namespace ao::library::test
         return false;
       }
 
-      auto environmentPtr = std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
+      auto const environmentPtr =
+        std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
 
       if (::mdb_env_set_maxdbs(environmentPtr.get(), 8) != MDB_SUCCESS ||
           ::mdb_env_open(environmentPtr.get(), path.string().c_str(), MDB_NOTLS, 0644) != MDB_SUCCESS)
@@ -247,7 +248,7 @@ namespace ao::library::test
         return 3;
       }
 
-      auto library = std::move(*libraryRes);
+      auto const library = std::move(*libraryRes);
       auto transactions = std::vector<ReadTransaction>{};
       transactions.reserve(160);
 
@@ -277,7 +278,7 @@ namespace ao::library::test
         return 3;
       }
 
-      auto library = std::move(*libraryRes);
+      auto const library = std::move(*libraryRes);
       auto transactions = std::vector<ReadTransaction>{};
       transactions.reserve(65);
 
@@ -327,7 +328,7 @@ namespace ao::library::test
         return 3;
       }
 
-      auto witnessPtr = openReaderTable(scratchPath / "reader-witness", MDB_RDONLY | MDB_NOTLS);
+      auto const witnessPtr = openReaderTable(scratchPath / "reader-witness", MDB_RDONLY | MDB_NOTLS);
 
       if (!witnessPtr)
       {
@@ -350,7 +351,7 @@ namespace ao::library::test
     std::optional<ReaderTableObservation> observeReaders(std::filesystem::path const& databasePath,
                                                          bool const checkForStale = false)
     {
-      auto environmentPtr = openReaderTable(databasePath, MDB_RDONLY | MDB_NOTLS);
+      auto const environmentPtr = openReaderTable(databasePath, MDB_RDONLY | MDB_NOTLS);
 
       if (!environmentPtr)
       {
@@ -613,7 +614,7 @@ namespace ao::library::test
 
       auto transaction = writableRes->writeTransaction();
       auto optWriter = std::optional<TrackWriter>{};
-      auto operationRes = transaction.apply(
+      auto const operationRes = transaction.apply(
         [&optWriter](LibraryWrite& write) -> Result<>
         {
           optWriter.emplace(write.tracks());
@@ -650,7 +651,7 @@ namespace ao::library::test
         return 3;
       }
 
-      [[maybe_unused]] auto injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
+      [[maybe_unused]] auto const injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
       std::ignore = libraryRes->readTransaction();
       return 3;
     }
@@ -721,14 +722,14 @@ namespace ao::library::test
         return 3;
       }
 
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       std::ignore = library.tracks().reader(read).get(*optTrackId, TrackStore::Reader::LoadMode::Both);
       return 3;
     }
 
     std::int32_t runUnconsumedReadFaultInjection()
     {
-      [[maybe_unused]] auto injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
+      [[maybe_unused]] auto const injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
       return 3;
     }
 
@@ -773,7 +774,7 @@ namespace ao::library::test
 
       auto corruptTransaction = writableRes->writeTransaction();
       auto const corruptBytes = std::array{std::byte{0x42}};
-      auto corruptRes = corruptTransaction.apply(
+      auto const corruptRes = corruptTransaction.apply(
         [&library, id = *idRes, &corruptBytes](LibraryWrite& write)
         { return detail::PhysicalStoreAccess::overwriteListRecordForTest(library.lists(), write, id, corruptBytes); });
 
@@ -782,7 +783,7 @@ namespace ao::library::test
         return 3;
       }
 
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       std::ignore = library.lists().reader(read).get(*idRes);
       return 3;
     }
@@ -884,7 +885,7 @@ namespace ao::library::test
       }
 
       auto corruptTransaction = writableRes->writeTransaction();
-      auto corruptRes = corruptTransaction.apply(
+      auto const corruptRes = corruptTransaction.apply(
         [&library, firstId = *firstIdRes, &firstInCycleRes](LibraryWrite& write)
         {
           return detail::PhysicalStoreAccess::overwriteListRecordForTest(
@@ -973,7 +974,7 @@ namespace ao::library::test
       auto const databasePath = scratchPath / "db";
 
       {
-        auto libraryRes = MusicLibrary::open(
+        auto const libraryRes = MusicLibrary::open(
           scratchPath, databasePath, MusicLibrary::Options{.pinnedMapBytes = std::size_t{16} * 1024U * 1024U});
 
         if (!libraryRes)
@@ -1101,7 +1102,7 @@ namespace ao::library::test
 
         if (scenario == "lmdb-writer-from-finished")
         {
-          auto postCommitWriter = databaseRes->writer(*setupRes);
+          auto const postCommitWriter = databaseRes->writer(*setupRes);
           std::ignore = postCommitWriter.get(1);
           return 3;
         }
@@ -1170,8 +1171,8 @@ namespace ao::library::test
           return 3;
         }
 
-        auto reader = databaseRes->reader(*setupRes);
-        auto iterator = reader.begin();
+        auto const reader = databaseRes->reader(*setupRes);
+        auto const iterator = reader.begin();
 
         if (!setupRes->commit())
         {
@@ -1239,7 +1240,7 @@ namespace ao::library::test
           return 3;
         }
 
-        auto iterator = databaseRes->reader(*readRes).begin();
+        auto const iterator = databaseRes->reader(*readRes).begin();
         std::ignore = static_cast<std::uint32_t>(iterator->first);
         return 3;
       }
@@ -1256,7 +1257,7 @@ namespace ao::library::test
         return 3;
       }
 
-      [[maybe_unused]] auto destination = lmdb::ReadTransaction{std::move(*sourceRes)};
+      [[maybe_unused]] auto const destination = lmdb::ReadTransaction{std::move(*sourceRes)};
       std::ignore = databaseRes->reader(*sourceRes);
       return 3;
     }
@@ -1330,9 +1331,9 @@ namespace ao::library::test
                                    return false;
                                  }
 
-                                 [[maybe_unused]] auto probe =
+                                 [[maybe_unused]] auto const probe =
                                    lmdb::detail::DatabaseOpenAdmissionProbe{contentionSignal};
-                                 auto databaseRes = lmdb::IntegerKeyDatabase::open(*transactionRes, "second");
+                                 auto const databaseRes = lmdb::IntegerKeyDatabase::open(*transactionRes, "second");
                                  return databaseRes.has_value() && transactionRes->commit().has_value();
                                });
 
@@ -1448,9 +1449,9 @@ namespace ao::library::test
                          Key const key,
                          std::string_view const expected)
     {
-      auto reader = database.reader(owner);
+      auto const reader = database.reader(owner);
       auto const optValue = reader.get(key);
-      auto iterator = reader.begin();
+      auto const iterator = reader.begin();
       return optValue && utility::bytes::stringView(*optValue) == expected && reader.entryCount() == 1 &&
              iterator != reader.end() && utility::bytes::stringView(iterator->second) == expected;
     }
@@ -1533,20 +1534,19 @@ namespace ao::library::test
       }
 
       auto owner = Transaction{std::move(*ownerRes)};
-      auto expected = std::string_view{"original"};
+      constexpr bool kWritable = std::is_same_v<Transaction, lmdb::WriteTransaction>;
+      auto const expected = kWritable ? std::string_view{"staged"} : std::string_view{"original"};
 
-      if constexpr (std::is_same_v<Transaction, lmdb::WriteTransaction>)
+      if constexpr (kWritable)
       {
-        if (!databaseRes->writer(owner).update(key, utility::bytes::view(std::string_view{"staged"})))
+        if (!databaseRes->writer(owner).update(key, utility::bytes::view(expected)))
         {
           return 3;
         }
-
-        expected = "staged";
       }
 
       // Borrow the read base, but transfer only the complete transaction below.
-      auto reader = databaseRes->reader(static_cast<lmdb::ReadTransaction const&>(owner));
+      auto const reader = databaseRes->reader(static_cast<lmdb::ReadTransaction const&>(owner));
       auto iterator = reader.begin();
 
       if constexpr (std::is_same_v<Database, lmdb::ByteKeyDatabase>)
@@ -1796,7 +1796,7 @@ namespace ao::library::test
 
       if (scenario.contains("-wrapper-construction-"))
       {
-        [[maybe_unused]] auto moved = typename Database::Writer{std::move(writer)};
+        [[maybe_unused]] auto const moved = typename Database::Writer{std::move(writer)};
         // Deliberately exercise the moved-from wrapper contract.
         exerciseStaleWriter(writer, key, scenario);
         return 3;
@@ -1949,7 +1949,7 @@ namespace ao::library::test
 
       if (scenario.contains("construct"))
       {
-        [[maybe_unused]] auto sliced = lmdb::ReadTransaction{std::move(base)};
+        [[maybe_unused]] auto const sliced = lmdb::ReadTransaction{std::move(base)};
       }
       else if (scenario.contains("self"))
       {

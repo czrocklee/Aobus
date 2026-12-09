@@ -112,19 +112,19 @@ namespace ao::rt::test
 
   TEST_CASE("whenAll - waits for every child and rethrows the first exception in task order", "[concurrency]")
   {
-    auto deadline = ScopedTestDeadline{};
+    auto const deadline = ScopedTestDeadline{};
     auto executor = InlineExecutor{};
     auto counter = std::atomic<std::int32_t>{0};
     auto markerCount = std::atomic<std::int32_t>{0};
-    auto started = AsyncTestState<std::int32_t>::create(0);
-    auto aboutToThrow = AsyncTestState<bool>::create(false);
+    auto const started = AsyncTestState<std::int32_t>::create(0);
+    auto const aboutToThrow = AsyncTestState<bool>::create(false);
     auto finishRelease = AsyncBarrier{};
     auto throwRelease = AsyncBarrier{};
-    auto completedPtr = std::make_shared<std::atomic_bool>(false);
+    auto const completedPtr = std::make_shared<std::atomic_bool>(false);
     auto markerResult = std::future<std::exception_ptr>{};
     auto result = std::future<std::exception_ptr>{};
     auto runtime = Runtime{executor, 2};
-    auto cleanup = gsl_lite::finally(
+    auto const cleanup = gsl_lite::finally(
       [&]
       {
         finishRelease.release();
@@ -182,14 +182,14 @@ namespace ao::rt::test
 
   TEST_CASE("whenAll - tasks run concurrently on the worker pool", "[concurrency]")
   {
-    auto deadline = ScopedTestDeadline{};
+    auto const deadline = ScopedTestDeadline{};
     auto executor = InlineExecutor{};
-    auto started = AsyncTestState<std::int32_t>::create(0);
+    auto const started = AsyncTestState<std::int32_t>::create(0);
     auto release = AsyncBarrier{};
     auto result = std::future<std::exception_ptr>{};
     auto runtime = Runtime{executor, 2};
     // Release blocked workers before Runtime joins, including assertion unwinding.
-    auto cleanup = gsl_lite::finally([&release] { release.release(); });
+    auto const cleanup = gsl_lite::finally([&release] { release.release(); });
 
     auto tasks = std::vector<Task<>>{};
     tasks.push_back(rendezvousTaskAsync(started, &release));
@@ -208,7 +208,7 @@ namespace ao::rt::test
     // With a single-thread pool the coordinator must release its thread while
     // suspended in whenAllAsync; a blocking wait would deadlock here instead of
     // letting the tasks run sequentially. Even joining that worker would hang.
-    auto deadline = ScopedTestDeadline{};
+    auto const deadline = ScopedTestDeadline{};
     auto executor = InlineExecutor{};
     auto counter = std::atomic<std::int32_t>{0};
     auto runtime = Runtime{executor, 1};

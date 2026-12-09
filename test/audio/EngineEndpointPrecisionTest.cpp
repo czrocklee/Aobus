@@ -41,7 +41,7 @@ namespace ao::audio::test
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     backendPtr->setSelectedEncoding(SampleEncoding::Signed32Le);
     backendPtr->setConfirmedEndpointPrecision(16);
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto advanced = CallbackLatch{};
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice()};
     engine.setOnTrackAdvanced([&](Engine::TrackAdvanced const&) { advanced.notify(); });

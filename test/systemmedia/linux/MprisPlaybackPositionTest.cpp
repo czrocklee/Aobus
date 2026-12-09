@@ -276,7 +276,7 @@ namespace ao::systemmedia::test
       .onSnapshot = [](rt::PlaybackSnapshotObserver) { return async::Subscription{}; },
       .elapsed = [&] { return liveElapsed; },
     };
-    auto bridge =
+    auto const bridge =
       MprisBridge{fixture.application.transport.executor, fixture.playback, fixture.actions, {}, std::move(source)};
 
     // Read the actual exported property mapping without registering a bus name.

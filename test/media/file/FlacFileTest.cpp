@@ -54,7 +54,7 @@ namespace ao::media::file::flac::test
       data.insert(data.end(), siAddr, siAddr + 34);
 
       auto vc = std::vector<std::uint8_t>{};
-      auto addString = [&](std::string_view s)
+      auto const addString = [&](std::string_view s)
       {
         std::uint32_t const len = static_cast<std::uint32_t>(s.size());
         vc.push_back(len & 0xFF);
@@ -124,7 +124,7 @@ namespace ao::media::file::flac::test
     auto const temp = TempFile{data, ".flac"};
 
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     auto const& metadata = content;
     CHECK(metadata.text(TextField::Title) == "Title");
@@ -246,7 +246,7 @@ namespace ao::media::file::flac::test
   TEST_CASE("FLAC File - emits real fixture tag fields")
   {
     auto const file = File{audio::test::requireAudioFixture("basic_metadata.flac")};
-    auto content = readContent(file);
+    auto const content = readContent(file);
     auto const& metadata = content;
 
     CHECK(metadata.text(TextField::Title) == "Test Title");
@@ -271,7 +271,7 @@ namespace ao::media::file::flac::test
     auto const owned = []
     {
       auto const file = File{audio::test::requireAudioFixture("classical_fallback.flac")};
-      auto content = readContent(file);
+      auto const content = readContent(file);
 
       CHECK(content.text(TextField::Title) == "Classical Fallback");
       // ORCHESTRA and PERFORMER are distinct kinds; PERFORMER never implies Soloist.
@@ -314,7 +314,7 @@ namespace ao::media::file::flac::test
       data.push_back(0xA0);
       auto const temp = TempFile{data, ".flac"};
       auto const file = File{temp.path};
-      auto content = readContent(file);
+      auto const content = readContent(file);
 
       CHECK(content.events() == std::vector<Event>{
                                   {Kind::Text, static_cast<std::uint8_t>(TextField::Title)},

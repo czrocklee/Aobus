@@ -176,7 +176,7 @@ namespace ao::audio::test
         if (signaledNode != nullptr)
         {
           lookaheadClearedBeforePromotion = lookaheadClearedBeforePromotion && timeline.lookaheadNode() == nullptr;
-          [[maybe_unused]] auto retiredNodePtr = timeline.promoteSplicedLookahead(signaledNode);
+          [[maybe_unused]] auto const retiredNodePtr = timeline.promoteSplicedLookahead(signaledNode);
           --pendingSignals;
           ++spliceCount;
 

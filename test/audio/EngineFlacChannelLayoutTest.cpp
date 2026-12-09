@@ -154,7 +154,7 @@ namespace ao::audio::test
     auto const& firstPcm = wavFirst ? wavPcm : flacPcm;
     auto const& nextPcm = wavFirst ? flacPcm : wavPcm;
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto advanced = CallbackLatch{};
     auto ended = CallbackLatch{};
     auto settled = CallbackLatch{};
@@ -381,7 +381,7 @@ namespace ao::audio::test
   {
     auto const file = ao::test::TempFile{makeTruncatedMetadataFlacBytes(), ".flac"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice()};
     auto failureFuture = captureNextFailure(engine);
     auto const item = makePlaybackItem(file.path);

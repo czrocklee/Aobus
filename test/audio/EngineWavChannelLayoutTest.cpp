@@ -319,7 +319,7 @@ namespace ao::audio::test
                                                .audioData = {0x11, 0x12, 0x21, 0x22}});
     auto const file = ao::test::TempFile{bytes, ".wav"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice()};
     auto failureFuture = captureNextFailure(engine);
     auto const item = makePlaybackItem(file.path);

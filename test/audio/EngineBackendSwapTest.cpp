@@ -30,7 +30,7 @@ namespace ao::audio::test
     REQUIRE(stagedRes);
 
     auto replacementPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const replacement = replacementPtr.get();
+    auto const* const replacement = replacementPtr.get();
     engine.setBackend(std::move(replacementPtr), device);
     auto const installedGeneration = engine.playbackGeneration();
     auto const commitRes = engine.commitPlayback(std::move(*stagedRes));
@@ -52,7 +52,7 @@ namespace ao::audio::test
     CHECK(engine.status().transport == Transport::Playing);
 
     auto newBackendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const newBackend = newBackendPtr.get();
+    auto const* const newBackend = newBackendPtr.get();
     auto const newDevice = Device{.id = DeviceId{"new-device"},
                                   .displayName = "New",
                                   .description = "New",

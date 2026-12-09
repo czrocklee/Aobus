@@ -181,7 +181,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - pending start adopts the latest repeat and shuffle modes", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-1.flac",
@@ -220,7 +220,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - pending shuffled start adopts paired sequential repeat modes", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
@@ -252,7 +252,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - newer pending start silently replaces blocked preparation", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-1.flac",
@@ -279,7 +279,7 @@ namespace ao::rt::test
   {
     auto const decodeFailure = GENERATE(false, true);
     CAPTURE(decodeFailure);
-    auto startGatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const startGatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto failureGate = audio::test::StagedFailureGate{};
     auto config = PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = startGatePtr,
@@ -342,7 +342,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - rejected synchronous staging releases the pending start's source", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
@@ -368,7 +368,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - failed track lookup lets the pending explicit start finish", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
@@ -398,7 +398,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - final seek silently cancels blocked pending start", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
@@ -425,7 +425,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - output route change silently cancels blocked pending start", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
@@ -506,7 +506,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - device metadata refresh preserves a pending explicit start", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",
@@ -536,7 +536,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - changed playback input supersedes a blocked failing start", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",

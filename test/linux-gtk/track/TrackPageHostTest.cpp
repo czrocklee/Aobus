@@ -668,9 +668,9 @@ namespace ao::gtk::test
       auto const workspaceBefore = runtime.workspace().snapshot();
       std::size_t selectionChangeCount = 0;
       std::size_t workspaceChangeCount = 0;
-      auto selectionSubscription =
+      auto const selectionSubscription =
         runtime.views().onSelectionChanged([&](rt::ViewService::SelectionChanged const&) { ++selectionChangeCount; });
-      auto workspaceSubscription =
+      auto const workspaceSubscription =
         runtime.workspace().onChanged([&](rt::WorkspaceChanged const&) { ++workspaceChangeCount; });
 
       host.rebuild(cache);
@@ -711,7 +711,7 @@ namespace ao::gtk::test
       REQUIRE(selection.selectedTrackIds() == storedSelection);
 
       std::size_t selectionChangeCount = 0;
-      auto selectionSubscription =
+      auto const selectionSubscription =
         runtime.views().onSelectionChanged([&](rt::ViewService::SelectionChanged const&) { ++selectionChangeCount; });
 
       updateRuntimeTrack(fixture.owner(), editedTrackId, [](library::test::TrackSpec& spec) { spec.title = "Song D"; });

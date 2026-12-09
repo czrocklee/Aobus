@@ -298,7 +298,7 @@ namespace
 
     void setup()
     {
-      auto resourceRes = ao::winui::configureResourceLanguage("en");
+      auto const resourceRes = ao::winui::configureResourceLanguage("en");
       auto statusCatalogRes = ao::i18n::MessageCatalog::create("en");
       auto controllerCatalogRes = ao::i18n::MessageCatalog::create("en");
 
@@ -865,7 +865,7 @@ namespace
 
     void checkInfoDeadlineExpired()
     {
-      auto& observation = *_infoDeadlinePtr;
+      auto const& observation = *_infoDeadlinePtr;
       check(observation.label.Text().empty() && observation.root.Visibility() == Visibility::Collapsed &&
               !observation.timer.IsRunning(),
             "the next native tick dismissed the Info at its original model deadline without rearming");

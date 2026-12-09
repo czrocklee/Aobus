@@ -25,7 +25,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - identical valid PCM modes are reusable before opening")
   {
-    auto backend = WasapiSharedBackend{testDevice(), kProfileShared};
+    auto const backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
     auto const modes = std::array{
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le},
@@ -47,7 +47,7 @@ namespace ao::audio::backend::test
   TEST_CASE("WasapiSharedBackend - zero and FL FR stereo reuse is bidirectional for every encoding")
   {
     // This immutable transport policy needs no installed native client; the synthetic endpoint is never opened.
-    auto backend = WasapiSharedBackend{testDevice(), kProfileShared};
+    auto const backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
     auto const encodings = std::array{SampleEncoding::Signed16Le,
                                       SampleEncoding::Signed24PackedLe,
@@ -70,7 +70,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - rate count and encoding changes prevent stereo identity reuse")
   {
-    auto backend = WasapiSharedBackend{testDevice(), kProfileShared};
+    auto const backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
     auto first = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto second =
@@ -117,7 +117,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - identity aliases do not extend to mono multichannel or other roles")
   {
-    auto backend = WasapiSharedBackend{testDevice(), kProfileShared};
+    auto const backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
     auto first = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto second =
@@ -184,7 +184,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - invalid stereo alias geometry is refused before opening")
   {
-    auto backend = WasapiSharedBackend{testDevice(), kProfileShared};
+    auto const backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
     auto first = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto second =

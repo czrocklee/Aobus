@@ -402,7 +402,7 @@ namespace ao::rt::test
 
   TEST_CASE("normalizeTrackPresentationSpec keeps at least one visible field")
   {
-    auto spec = TrackPresentationSpec{.presetId = CustomPresetId{1}};
+    auto const spec = TrackPresentationSpec{.presetId = CustomPresetId{1}};
 
     auto normalized = normalizeTrackPresentationSpec(spec);
 
@@ -413,7 +413,7 @@ namespace ao::rt::test
 
   TEST_CASE("normalizeTrackPresentationSpec removes duplicate redundant fields")
   {
-    auto spec = TrackPresentationSpec{
+    auto const spec = TrackPresentationSpec{
       .presetId = CustomPresetId{2},
       .redundantFields =
         {

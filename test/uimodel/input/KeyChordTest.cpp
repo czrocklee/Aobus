@@ -109,7 +109,8 @@ namespace ao::uimodel::test
   {
     SECTION("modifier order is Ctrl, Shift, Alt, Super")
     {
-      auto chord = KeyChord{.modifiers = KeyModifier::Super | KeyModifier::Ctrl | KeyModifier::Shift, .key = "Right"};
+      auto const chord =
+        KeyChord{.modifiers = KeyModifier::Super | KeyModifier::Ctrl | KeyModifier::Shift, .key = "Right"};
       CHECK(chord.toString() == "Ctrl+Shift+Super+Right");
 
       auto const allModifiers = KeyChord{

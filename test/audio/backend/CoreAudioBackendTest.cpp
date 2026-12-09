@@ -228,7 +228,7 @@ namespace ao::audio::backend::test
   {
     // prewarmFormatHint is non-blocking and performs no native open or
     // negotiation, so a synthetic device observes only local admission policy.
-    auto backend = CoreAudioBackend{
+    auto const backend = CoreAudioBackend{
       Device{.id = DeviceId{"synthetic-uid"}, .displayName = "Synthetic Output", .backendId = kBackendCoreAudio},
       kProfileShared};
 
@@ -246,7 +246,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("CoreAudioBackend - prewarm retains identified source eligibility without native negotiation")
   {
-    auto backend = CoreAudioBackend{
+    auto const backend = CoreAudioBackend{
       Device{.id = DeviceId{"synthetic-uid"}, .displayName = "Synthetic Output", .backendId = kBackendCoreAudio},
       kProfileShared};
 

@@ -40,8 +40,8 @@ namespace ao::rt::test
   {
     std::vector<TrackId> storedTrackIds(library::MusicLibrary const& library)
     {
-      auto transaction = library.readTransaction();
-      auto reader = library.tracks().reader(transaction);
+      auto const transaction = library.readTransaction();
+      auto const reader = library.tracks().reader(transaction);
       auto result = std::vector<TrackId>{};
 
       for (auto const [trackId, view] : reader.hot())
@@ -56,7 +56,7 @@ namespace ao::rt::test
 
     std::vector<TrackId> storedOrderTrackIds(library::MusicLibrary const& library, ListId listId)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto optView = library.lists().reader(transaction).get(listId);
       REQUIRE(optView);
       return {optView->orderTrackIds().begin(), optView->orderTrackIds().end()};
@@ -90,8 +90,8 @@ namespace ao::rt::test
                                        std::span<TrackId const> trackIds,
                                        std::uint16_t minimumYear)
     {
-      auto transaction = library.readTransaction();
-      auto reader = library.tracks().reader(transaction);
+      auto const transaction = library.readTransaction();
+      auto const reader = library.tracks().reader(transaction);
       auto result = std::vector<TrackId>{};
 
       for (auto const trackId : trackIds)
@@ -112,8 +112,8 @@ namespace ao::rt::test
     {
       auto titles = std::vector<std::pair<TrackId, std::string>>{};
       titles.reserve(trackIds.size());
-      auto transaction = library.readTransaction();
-      auto reader = library.tracks().reader(transaction);
+      auto const transaction = library.readTransaction();
+      auto const reader = library.tracks().reader(transaction);
 
       for (auto const trackId : trackIds)
       {
@@ -184,7 +184,7 @@ namespace ao::rt::test
       TrackPresentationSpec{.sortBy = {TrackSortTerm{.field = TrackSortField::Title}}},
     };
 
-    auto assertOracle = [&]
+    auto const assertOracle = [&]
     {
       auto const allExpected = storedTrackIds(libraryFixture.library());
       auto const orderedParentExpected = matchingYears(libraryFixture.library(), allExpected, 2020);
@@ -205,7 +205,8 @@ namespace ao::rt::test
       auto const visibleTrackIds = sourceTrackIds(orderedLease.source());
       REQUIRE(visibleTrackIds.size() > 1);
       auto const rankedTrackId = visibleTrackIds.back();
-      auto binding = ao::test::requireValue(commandsFixture.library().bindListOrder(orderedListId, visibleTrackIds));
+      auto const binding =
+        ao::test::requireValue(commandsFixture.library().bindListOrder(orderedListId, visibleTrackIds));
       auto const moveRes = commandsFixture.runTask(
         commands.moveListOrderAsync(binding, std::vector{rankedTrackId}, visibleTrackIds.front()));
       REQUIRE(moveRes);
@@ -243,7 +244,7 @@ namespace ao::rt::test
           if (orderedTrackIds.size() > 2)
           {
             auto const target = orderedTrackIds[1 + (step % (orderedTrackIds.size() - 1))];
-            auto binding =
+            auto const binding =
               ao::test::requireValue(commandsFixture.library().bindListOrder(orderedListId, orderedTrackIds));
             auto const res = commandsFixture.runTask(
               commands.moveListOrderAsync(binding, std::vector{target}, orderedTrackIds.front()));
@@ -254,7 +255,7 @@ namespace ao::rt::test
           break;
         case 2:
         {
-          auto binding =
+          auto const binding =
             ao::test::requireValue(commandsFixture.library().bindListOrder(orderedListId, orderedTrackIds));
           auto const res = commandsFixture.runTask(commands.resetListOrderAsync(binding));
           REQUIRE(res);

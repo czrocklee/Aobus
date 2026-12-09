@@ -78,7 +78,7 @@ namespace ao::library::test
 
   TEST_CASE("ListView - poisons invalid serialized data")
   {
-    auto checkPoisoned = [](ListView const& view)
+    auto const checkPoisoned = [](ListView const& view)
     {
       CHECK_FALSE(view.isValid());
       CHECK(view.name().empty());

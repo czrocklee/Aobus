@@ -17,7 +17,7 @@ namespace ao::cli::test
 {
   TEST_CASE("CLI - init and dump commands run against fixture library")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -114,7 +114,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - mutation summaries honor structured output")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"-O", "json", "init"});
@@ -269,7 +269,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - empty YAML collections are sequences")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
 
     auto result = fixture.run({"init"});
     REQUIRE(result.status == 0);

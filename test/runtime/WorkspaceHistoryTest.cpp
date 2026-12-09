@@ -24,7 +24,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigate deduplicates the current list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -38,7 +38,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigate request can skip recording history")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -51,7 +51,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigate filtered target records filter history")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -68,7 +68,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - plain navigation to the same list records the quick-filtered departure")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& views = runtime.views();
     auto const filtered = requireNavigation(runtime, fixture.listIds().first);
@@ -90,7 +90,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goBack restores the previous list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -110,7 +110,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - repeated goBack restores the first list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -127,7 +127,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goForward after back restores the newer list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -143,7 +143,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goBack at the first entry reports NotFound without changing the workspace")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -164,7 +164,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goForward at the newest entry reports NotFound without changing the workspace")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -185,7 +185,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - new navigation after back truncates forward history")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -205,7 +205,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goBack restores presentation state")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -218,9 +218,9 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - Back and Forward restore each navigation point's column sort")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
-    auto& workspace = runtime.workspace();
+    auto const& workspace = runtime.workspace();
     auto& views = runtime.views();
     auto expected = builtinTrackPresentationPreset(BuiltinPreset::Songs).spec;
     auto const first = requireNavigation(runtime,
@@ -257,7 +257,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - Forward restores a different presentation after sorting a matching filtered view")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto& views = runtime.views();
@@ -298,7 +298,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - repeating the active view after a column sort preserves Forward")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto& views = runtime.views();
@@ -351,7 +351,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goBack works after closing the active view")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -366,7 +366,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigation history signal skips deduplicated navigation")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -382,7 +382,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goBack and goForward do not grow history")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -408,7 +408,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - repeated back navigation returns to the source list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -423,7 +423,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - goBack recreates destroyed views")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const listA = fixture.createList("A");
@@ -475,7 +475,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - failed goBack leaves workspace state unchanged")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const viewA = requireNavigation(runtime, fixture.listIds().first);
     auto const viewB = requireNavigation(runtime, fixture.listIds().second);
@@ -502,7 +502,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - failed goForward leaves workspace state unchanged")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const viewA = requireNavigation(runtime, fixture.listIds().first);
     auto const viewB = requireNavigation(runtime, fixture.listIds().second);

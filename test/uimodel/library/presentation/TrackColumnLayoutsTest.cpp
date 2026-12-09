@@ -24,10 +24,10 @@ namespace ao::uimodel::test
   TEST_CASE("TrackColumnLayouts - stores layouts and emits only for changes")
   {
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto store = TrackColumnLayouts{changes};
     auto events = std::vector<ListId>{};
-    auto sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
+    auto const sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
     auto const layout = std::vector{TrackColumnState{.field = rt::TrackField::Album, .width = 230, .weight = -1.0},
                                     TrackColumnState{.field = rt::TrackField::Title, .width = -1, .weight = 1.25}};
 
@@ -49,10 +49,10 @@ namespace ao::uimodel::test
   TEST_CASE("TrackColumnLayouts - an unchanged empty layout creates no entry")
   {
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto store = TrackColumnLayouts{changes};
     auto events = std::vector<ListId>{};
-    auto sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
+    auto const sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
 
     // Comparing an unmapped id against an empty layout must not map it: the
     // persisting observer writes whatever the map holds.
@@ -82,7 +82,7 @@ namespace ao::uimodel::test
     auto removed = std::vector<ListId>{};
     // A persisting observer snapshots from inside this callback, so the entry
     // must already be gone by the time the change is announced.
-    auto sub = layouts.signalChanged().connect(
+    auto const sub = layouts.signalChanged().connect(
       [&removed, &layouts](ListId const listId) noexcept
       {
         CHECK_FALSE(layouts.snapshot().contains(listId));
@@ -107,7 +107,7 @@ namespace ao::uimodel::test
     auto removed = std::vector<ListId>{};
     // A persisting observer snapshots from inside this callback, so the entry
     // must already be gone by the time the change is announced.
-    auto sub = layouts.signalChanged().connect(
+    auto const sub = layouts.signalChanged().connect(
       [&removed, &layouts](ListId const listId) noexcept
       {
         CHECK_FALSE(layouts.snapshot().contains(listId));
@@ -136,7 +136,7 @@ namespace ao::uimodel::test
     auto const state = std::vector{TrackColumnState{.field = rt::TrackField::Duration, .width = 17}};
     layoutsPtr->restore({{parentId, state}, {childId, state}}, std::vector{parentId, childId});
     auto removed = std::vector<ListId>{};
-    auto sub = layoutsPtr->signalChanged().connect(
+    auto const sub = layoutsPtr->signalChanged().connect(
       [&removed, &layoutsPtr](ListId const listId)
       {
         removed.push_back(listId);
@@ -156,7 +156,7 @@ namespace ao::uimodel::test
   TEST_CASE("TrackColumnLayouts - restore drops layouts whose list the library no longer has")
   {
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto layouts = TrackColumnLayouts{changes};
     auto const state = std::vector{TrackColumnState{.field = rt::TrackField::Duration, .width = 17}};
     auto const liveId = ListId{42};
@@ -176,10 +176,10 @@ namespace ao::uimodel::test
   TEST_CASE("TrackColumnLayouts - bulk state emits only when changed")
   {
     auto executor = rt::test::QueuedExecutor{};
-    auto changes = rt::test::makeLibraryChanges(executor);
+    auto const changes = rt::test::makeLibraryChanges(executor);
     auto store = TrackColumnLayouts{changes};
     auto events = std::vector<ListId>{};
-    auto sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
+    auto const sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
     auto const layouts = std::map<ListId, std::vector<TrackColumnState>>{
       {rt::kAllTracksListId, {TrackColumnState{.field = rt::TrackField::Duration, .width = 95, .weight = -1.0}}},
     };

@@ -273,7 +273,7 @@ namespace ao::gtk::test
           RenderTarget const renderedSize,
           ImageWidget::RenderedImageReady onReady)
       {
-        auto cancelledPtr = std::make_shared<bool>(false);
+        auto const cancelledPtr = std::make_shared<bool>(false);
         cancellations.push_back(cancelledPtr);
         requestedSizes.push_back(renderedSize);
         completions.push_back(std::move(onReady));

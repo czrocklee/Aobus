@@ -156,7 +156,7 @@ namespace ao::gtk::test
 
   void GtkNativePointerFixture::movePointerTo(double const widgetX, double const widgetY)
   {
-    auto& state = *_statePtr;
+    auto const& state = *_statePtr;
     auto const [rootX, rootY] = state.rootPoint(widgetX, widgetY);
     REQUIRE(::XTestFakeMotionEvent(state.display, DefaultScreen(state.display), rootX, rootY, CurrentTime) != False);
     std::ignore = ::XSync(state.display, False);

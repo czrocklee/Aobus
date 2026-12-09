@@ -58,7 +58,7 @@ namespace ao::rt::test
           return;
         }
 
-        auto completed = AsyncTestState<bool>::create(false);
+        auto const completed = AsyncTestState<bool>::create(false);
         // Keep the submitting thread inside dispatch until the owner has run
         // the publication, forcing completion to win the rendezvous.
         _delegate.dispatch(
@@ -121,7 +121,7 @@ namespace ao::rt::test
 
       auto first = std::move(*mutationRes);
       auto second = std::move(first);
-      auto finalOwner = std::move(second);
+      auto const finalOwner = std::move(second);
       // Moved-from mutations are deliberately exercised as inert value handles.
       // NOLINTNEXTLINE(bugprone-use-after-move)
       first.abort();
@@ -141,12 +141,12 @@ namespace ao::rt::test
       auto first = std::move(*mutationRes);
       auto second = std::move(first);
       auto finalOwner = std::move(second);
-      auto releaseOnClosing = std::stop_callback{finalOwner.closingStopToken(),
-                                                 [closingObserved, release]
-                                                 {
-                                                   closingObserved.set(true);
-                                                   release->release();
-                                                 }};
+      auto const releaseOnClosing = std::stop_callback{finalOwner.closingStopToken(),
+                                                       [closingObserved, release]
+                                                       {
+                                                         closingObserved.set(true);
+                                                         release->release();
+                                                       }};
       ready.set(true);
       release->wait();
       // Moved-from mutations are deliberately exercised as inert value handles.
@@ -256,7 +256,7 @@ namespace ao::rt::test
     std::size_t notifiedCount = 0;
     std::uint64_t notifiedRevision = 0;
     std::uint64_t appliedAtNotification = 0;
-    auto subscription = changes.onChanged(
+    auto const subscription = changes.onChanged(
       [&changes, &notifiedCount, &notifiedRevision, &appliedAtNotification](LibraryChangeSet const& changeSet) noexcept
       {
         ++notifiedCount;
@@ -265,7 +265,7 @@ namespace ao::rt::test
       });
 
     {
-      auto replicaBinding = LibraryChangesAccess::bindReplica(
+      auto const replicaBinding = LibraryChangesAccess::bindReplica(
         changes, "CountingReplica", [&appliedCount](LibraryChangeSet const&) noexcept { ++appliedCount; });
       REQUIRE(commandsFixture.updateMetadata(std::array{trackId}, MetadataPatch{.optTitle = "Bound"}));
     }
@@ -283,7 +283,7 @@ namespace ao::rt::test
   {
     auto env = MutationTestEnvironment{};
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       env.changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
     auto executionRes = env.run(executeInteractiveMutationAsync(
       env.lane.captureSubmission(),
@@ -300,7 +300,7 @@ namespace ao::rt::test
     REQUIRE(executionRes->value != kInvalidTrackId);
     REQUIRE(observed.size() == 1);
     CHECK(observed.front() == (LibraryChangeSet{.libraryRevision = 1, .tracksInserted = {executionRes->value}}));
-    auto read = env.libraryFixture.library().readTransaction();
+    auto const read = env.libraryFixture.library().readTransaction();
     CHECK(env.libraryFixture.library()
             .tracks()
             .reader(read)
@@ -312,7 +312,8 @@ namespace ao::rt::test
   {
     auto env = MutationTestEnvironment{};
     std::size_t changedCount = 0;
-    auto subscription = env.changes.onChanged([&changedCount](LibraryChangeSet const&) noexcept { ++changedCount; });
+    auto const subscription =
+      env.changes.onChanged([&changedCount](LibraryChangeSet const&) noexcept { ++changedCount; });
     auto executionRes = env.run(executeInteractiveMutationAsync(
       env.lane.captureSubmission(),
       [&env](library::LibraryWrite& write) -> Result<OperationOutcome<TrackId>>
@@ -325,7 +326,7 @@ namespace ao::rt::test
     REQUIRE(executionRes);
     CHECK_FALSE(executionRes->optCommittedRevision);
     CHECK(changedCount == 0);
-    auto read = env.libraryFixture.library().readTransaction();
+    auto const read = env.libraryFixture.library().readTransaction();
     CHECK(env.libraryFixture.library().libraryRevision(read) == 0);
     CHECK_FALSE(env.libraryFixture.library().tracks().reader(read).get(
       executionRes->value, library::TrackStore::Reader::LoadMode::Both));
@@ -352,8 +353,8 @@ namespace ao::rt::test
       runtime.callbackExecutor(),
       ao::test::requireValue(library::WritableMusicLibrary::acquire(libraryFixture.library())),
       changes);
-    auto ready = AsyncTestState<bool>::create(false);
-    auto closingObserved = AsyncTestState<bool>::create(false);
+    auto const ready = AsyncTestState<bool>::create(false);
+    auto const closingObserved = AsyncTestState<bool>::create(false);
     auto release = AsyncBarrier{};
     auto future = runtime.spawn(
       holdMovedInteractiveMutationAsync(servicePtr->captureSubmission(), ready, closingObserved, &release));
@@ -414,7 +415,7 @@ namespace ao::rt::test
   {
     auto env = MutationTestEnvironment{};
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       env.changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
     auto stagedTrackId = kInvalidTrackId;
     auto executionRes = env.run(executeInteractiveMutationAsync(
@@ -438,7 +439,7 @@ namespace ao::rt::test
     CHECK(observed.empty());
     CHECK(env.lane.availability().libraryRevision == 0);
     {
-      auto read = env.libraryFixture.library().readTransaction();
+      auto const read = env.libraryFixture.library().readTransaction();
       CHECK(env.libraryFixture.library().libraryRevision(read) == 0);
       CHECK_FALSE(env.libraryFixture.library().tracks().reader(read).get(
         stagedTrackId, library::TrackStore::Reader::LoadMode::Both));
@@ -460,12 +461,12 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto phases = std::array<std::string_view, 2>{};
     std::size_t phaseCount = 0;
-    auto replicaBinding = LibraryChangesAccess::bindReplica(changes,
-                                                            "OrderingReplica",
-                                                            [&phases, &phaseCount](LibraryChangeSet const&) noexcept
-                                                            { phases[phaseCount++] = "replica"; });
-    auto observerSubscription = changes.onChanged([&phases, &phaseCount](LibraryChangeSet const&) noexcept
-                                                  { phases[phaseCount++] = "observer"; });
+    auto const replicaBinding = LibraryChangesAccess::bindReplica(
+      changes,
+      "OrderingReplica",
+      [&phases, &phaseCount](LibraryChangeSet const&) noexcept { phases[phaseCount++] = "replica"; });
+    auto const observerSubscription = changes.onChanged([&phases, &phaseCount](LibraryChangeSet const&) noexcept
+                                                        { phases[phaseCount++] = "observer"; });
 
     REQUIRE(commandsFixture.updateMetadata(std::array{trackId}, MetadataPatch{.optTitle = "After"}));
 
@@ -489,11 +490,11 @@ namespace ao::rt::test
     std::uint64_t atReplica = 0;
     std::uint64_t atObserver = 0;
     std::uint64_t published = 0;
-    auto replicaBinding = LibraryChangesAccess::bindReplica(changes,
-                                                            "RevisionReplica",
-                                                            [&changes, &atReplica](LibraryChangeSet const&) noexcept
-                                                            { atReplica = changes.appliedRevision(); });
-    auto observerSubscription = changes.onChanged(
+    auto const replicaBinding = LibraryChangesAccess::bindReplica(
+      changes,
+      "RevisionReplica",
+      [&changes, &atReplica](LibraryChangeSet const&) noexcept { atReplica = changes.appliedRevision(); });
+    auto const observerSubscription = changes.onChanged(
       [&changes, &atObserver, &published](LibraryChangeSet const& changeSet) noexcept
       {
         atObserver = changes.appliedRevision();
@@ -519,7 +520,7 @@ namespace ao::rt::test
     auto const baseline = readRevision();
     auto executor = QueuedExecutor{};
     auto changes = LibraryChanges{executor, baseline, "test-library"};
-    auto replicaBinding =
+    auto const replicaBinding =
       LibraryChangesAccess::bindReplica(changes, "Replica", [](LibraryChangeSet const&) noexcept {});
 
     auto const trackId = libraryFixture.addTrack("Committed");
@@ -537,7 +538,7 @@ namespace ao::rt::test
 
   TEST_CASE("LibraryChanges - only one replica may be bound at a time")
   {
-    auto changes = makeStateOnlyLibraryChanges();
+    auto const changes = makeStateOnlyLibraryChanges();
     auto binding = LibraryChangesAccess::bindReplica(changes, "FirstReplica", [](LibraryChangeSet const&) noexcept {});
 
     binding.reset();
@@ -601,9 +602,9 @@ namespace ao::rt::test
   {
     auto env = MutationTestEnvironment{};
     auto phases = std::vector<std::string_view>{};
-    auto changedSubscription =
+    auto const changedSubscription =
       env.changes.onChanged([&phases](LibraryChangeSet const&) noexcept { phases.emplace_back("publication"); });
-    auto availabilitySubscription = env.lane.onAvailabilityChanged(
+    auto const availabilitySubscription = env.lane.onAvailabilityChanged(
       [&phases](LibraryAuthoringAvailability const& availability) noexcept
       { phases.emplace_back(availability.state == LibraryAuthoringState::Maintenance ? "maintenance" : "available"); });
     auto const enterSubmission = env.lane.captureSubmission();
@@ -624,12 +625,12 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto changes = LibraryChanges{executor, 0, "test-library"};
-    auto writeLane =
+    auto const writeLane =
       LibraryWriteLane{runtime.callbackExecutor(),
                        ao::test::requireValue(library::WritableMusicLibrary::acquire(libraryFixture.library())),
                        changes};
     auto observed = std::vector<LibraryAuthoringState>{};
-    auto availabilitySubscription =
+    auto const availabilitySubscription =
       writeLane.onAvailabilityChanged([&observed](LibraryAuthoringAvailability const& availability) noexcept
                                       { observed.push_back(availability.state); });
     auto enter = runtime.spawn(LibraryWriteLane::beginMaintenanceAsync(writeLane.captureSubmission()));
@@ -706,13 +707,13 @@ namespace ao::rt::test
     auto executor = CompletionBeforeForeignDispatchReturnsExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto changes = LibraryChanges{executor, 0, "test-library"};
-    auto writeLane =
+    auto const writeLane =
       LibraryWriteLane{runtime.callbackExecutor(),
                        ao::test::requireValue(library::WritableMusicLibrary::acquire(libraryFixture.library())),
                        changes};
     bool notified = false;
     bool notifiedBeforeSubmissionReturned = false;
-    auto changedSubscription = changes.onChanged(
+    auto const changedSubscription = changes.onChanged(
       [&executor, &notified, &notifiedBeforeSubmissionReturned](LibraryChangeSet const&) noexcept
       {
         notified = true;
@@ -735,7 +736,7 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto changes = LibraryChanges{executor, 0, "test-library"};
-    auto writeLane =
+    auto const writeLane =
       LibraryWriteLane{runtime.callbackExecutor(),
                        ao::test::requireValue(library::WritableMusicLibrary::acquire(libraryFixture.library())),
                        changes};
@@ -767,7 +768,7 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto changes = makeLibraryChanges(executor, libraryFixture.library());
-    auto writeLane =
+    auto const writeLane =
       LibraryWriteLane{runtime.callbackExecutor(),
                        ao::test::requireValue(library::WritableMusicLibrary::acquire(libraryFixture.library())),
                        changes};
@@ -775,7 +776,7 @@ namespace ao::rt::test
 
     REQUIRE(executor.tryWaitUntilQueued());
 
-    auto workerReady = AsyncTestState<bool>::create(false);
+    auto const workerReady = AsyncTestState<bool>::create(false);
     auto releaseWorker = AsyncBarrier{};
     auto workerBlocker = runtime.spawn(holdWorkerAsync(workerReady, &releaseWorker));
     REQUIRE(workerReady.tryWaitUntil(true));
@@ -806,7 +807,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&observed](LibraryChangeSet const& changeSet) noexcept { observed.push_back(changeSet); });
 
     REQUIRE(commandsFixture.updateMetadata(std::array{trackId}, MetadataPatch{.optTitle = "After"}));
@@ -814,7 +815,7 @@ namespace ao::rt::test
 
     REQUIRE(observed.size() == 1);
     CHECK(observed[0].tracksMutated == std::vector{trackId});
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == observed[0].libraryRevision);
   }
 } // namespace ao::rt::test

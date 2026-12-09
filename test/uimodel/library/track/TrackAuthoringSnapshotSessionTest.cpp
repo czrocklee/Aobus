@@ -32,9 +32,9 @@ namespace ao::uimodel::test
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     std::uint64_t baselineRevision = 0;
-    auto session = [&]
+    auto const session = [&]
     {
-      auto snapshot = fixture.library().snapshot();
+      auto const snapshot = fixture.library().snapshot();
       baselineRevision = snapshot.revision();
       auto sessionRes = prepareTrackProperties(fixture.editing(), snapshot, targetIds, spec, form);
       REQUIRE(sessionRes);
@@ -59,7 +59,7 @@ namespace ao::uimodel::test
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto session = [&]
     {
-      auto snapshot = fixture.library().snapshot();
+      auto const snapshot = fixture.library().snapshot();
       auto sessionRes = prepareTrackProperties(fixture.editing(), snapshot, fixture.trackIds(), spec, form);
       REQUIRE(sessionRes);
       return std::move(*sessionRes);
@@ -67,7 +67,7 @@ namespace ao::uimodel::test
     auto const revision = session.boundRevision();
     CHECK(form.rowView(rt::TrackField::Title).text == "Old Title");
     std::size_t invalidatedCount = 0;
-    auto subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
+    auto const subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
 
     auto submitRes = fixture.runTask(session.submitMetadataAsync(rt::MetadataPatch{.optTitle = "Old Title"}));
     REQUIRE(submitRes);
@@ -115,7 +115,7 @@ namespace ao::uimodel::test
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     auto session = [&]
     {
-      auto snapshot = fixture.library().snapshot();
+      auto const snapshot = fixture.library().snapshot();
       auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), targetIds, snapshot);
       REQUIRE(sessionRes);
       auto otherRes = TrackAuthoringSession::begin(fixture.editing(), std::array{fixture.trackIds().back()});
@@ -144,9 +144,9 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackAuthoringSession snapshot - rejects foreign storage rather than binding the same local id")
   {
-    auto fixture = TrackAuthoringFixture{1};
-    auto foreign = TrackAuthoringFixture{1};
-    auto snapshot = foreign.library().snapshot();
+    auto const fixture = TrackAuthoringFixture{1};
+    auto const foreign = TrackAuthoringFixture{1};
+    auto const snapshot = foreign.library().snapshot();
     REQUIRE(fixture.trackIds().front() == foreign.trackIds().front());
     REQUIRE(snapshot.revision() == fixture.library().authoringAvailability().libraryRevision);
 
@@ -160,7 +160,7 @@ namespace ao::uimodel::test
   TEST_CASE("TrackAuthoringSession snapshot - retained old snapshot never silently rebinds after a commit")
   {
     auto fixture = TrackAuthoringFixture{1};
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     auto const revision = snapshot.revision();
     auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds(), snapshot);
     REQUIRE(sessionRes);

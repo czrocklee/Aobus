@@ -614,7 +614,7 @@ namespace ao::query::test
 
   TEST_CASE("Parser - admission counts quoted values and scalar lists without artificial AST depth")
   {
-    auto quoted = std::string(1, '"') + std::string(1000, '(') + '"';
+    auto const quoted = std::string(1, '"') + std::string(1000, '(') + '"';
     CHECK(::ao::query::parse(quoted));
     auto list = std::string{"$year in ["};
 

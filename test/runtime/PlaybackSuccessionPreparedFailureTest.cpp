@@ -160,7 +160,7 @@ namespace ao::rt::test
     TrackListProjection const& projection = *projectionPtr;
     auto const& path = fixture.trackPaths.at(track);
     auto& succession = *fixture.successionPtr;
-    auto& transport = fixture.transport.playbackTransport;
+    auto const& transport = fixture.transport.playbackTransport;
     audio::test::SpyBackend<audio::NullBackend>& backend = *fixture.transport.spyBackendPtr;
     succession.setRepeatMode(RepeatMode::One);
     REQUIRE(fixture.playAndWait(track));

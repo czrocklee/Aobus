@@ -206,7 +206,7 @@ namespace ao::gtk::layout::test
       auto const* const focus = focusNavigation();
       auto const hidden = ao::test::requireValue(uimodel::prepareLayout(candidate));
       {
-        auto pending = ao::test::requireValue(host.prepare(context, hidden));
+        auto const pending = ao::test::requireValue(host.prepare(context, hidden));
         CHECK(pending.generation() == originalGeneration + 1);
         checkLiveNavigation(focus);
         requireAfterPaint(window);

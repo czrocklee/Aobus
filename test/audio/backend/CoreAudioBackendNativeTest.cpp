@@ -210,7 +210,7 @@ namespace ao::audio::backend::test
             "[concurrency]")
   {
     auto const device = requireNativeTestOutput();
-    auto hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
+    auto const hooksPtr = std::make_shared<detail::CoreAudioProviderMonitorHooks>();
     hooksPtr->enumerateDevices = [device] { return std::vector{device}; };
     auto target = ao::audio::test::NoopRenderTarget{};
     auto provider = CoreAudioProvider{hooksPtr};
@@ -218,7 +218,7 @@ namespace ao::audio::backend::test
     REQUIRE(backendPtr->open(
       {.sampleRate = 44100, .channels = 2, .precisionBits = 16, .sampleKind = SampleKind::Integer}, target));
 
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     bool quarterDelivered = false;
     bool lastGraphEmpty = false;
     auto observer =
@@ -230,7 +230,7 @@ namespace ao::audio::backend::test
                                 quarterDelivered |= sink != graph.nodes.end() && sink->maxSoftwareGain == 0.25F;
                               });
     bool quarterCommitted = false;
-    auto deviceSub = provider.subscribeDevices(
+    auto const deviceSub = provider.subscribeDevices(
       [&](std::vector<Device> const&)
       {
         if (!backendPtr->set(props::kVolume, 0.25F))
@@ -244,7 +244,7 @@ namespace ao::audio::backend::test
 
         while (!quarterCommitted && std::chrono::steady_clock::now() < deadline)
         {
-          auto probe = provider.subscribeGraph(
+          auto const probe = provider.subscribeGraph(
             device.id.raw(),
             [&](flow::Graph const& graph)
             {
@@ -287,7 +287,7 @@ namespace ao::audio::backend::test
     CHECK_FALSE(openedRes->optEndpoint);
     CHECK_FALSE(openedRes->channelDelivery.isMapped);
     CHECK((openedRes->channelDelivery.nativeSpeakerMask == 0U || openedRes->channelDelivery.nativeSpeakerMask == 0x3U));
-    auto captureNativeGraph = [&]
+    auto const captureNativeGraph = [&]
     {
       auto graph = flow::Graph{};
       auto sub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& updated) { graph = updated; });
@@ -396,9 +396,10 @@ namespace ao::audio::backend::test
 
     auto target = DrainingRenderTarget{};
     auto graphs = std::vector<flow::Graph>{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
-    auto sub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { graphs.push_back(graph); });
+    auto const sub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { graphs.push_back(graph); });
 
     REQUIRE(backend.open(
       {.sampleRate = 44100, .channels = 2, .precisionBits = 16, .sampleKind = SampleKind::Integer}, target));
@@ -426,7 +427,8 @@ namespace ao::audio::backend::test
     CHECK_FALSE(backend.queryProperty(PropertyId::Volume).isAvailable);
 
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
   }
 
@@ -437,7 +439,7 @@ namespace ao::audio::backend::test
 
     std::size_t graphCalls = 0;
     auto graphs = std::vector<flow::Graph>{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto target = ao::audio::test::NoopRenderTarget{};
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
     REQUIRE(backend.open(
@@ -474,7 +476,7 @@ namespace ao::audio::backend::test
     CAPTURE(device.id.raw());
 
     auto graphs = std::vector<flow::Graph>{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto target = ao::audio::test::NoopRenderTarget{};
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
     auto sub = graphRegistryPtr->subscribe(device.id.raw(),
@@ -500,7 +502,8 @@ namespace ao::audio::backend::test
     CHECK_FALSE(backend.queryProperty(PropertyId::Volume).isAvailable);
 
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
     backend.close();
     CHECK(graphs.size() == 3U);
@@ -511,7 +514,7 @@ namespace ao::audio::backend::test
     auto const device = requireNativeTestOutput();
     CAPTURE(device.id.raw());
 
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     // Backend B's synthetic UID names no native device, so its refused open can
     // never reach an audio unit; only the notifying backend touches native hardware.
     // Both operations avoid graph delivery. A different backend identity alone
@@ -573,7 +576,8 @@ namespace ao::audio::backend::test
     CHECK_FALSE(backendB.queryProperty(PropertyId::Volume).isAvailable);
     CHECK_FALSE(backend.queryProperty(PropertyId::Volume).isAvailable);
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
   }
 
@@ -743,7 +747,7 @@ namespace ao::audio::backend::test
     auto setRes = Result<>{};
     bool requested = false;
     bool closeRequested = false;
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto target = ao::audio::test::NoopRenderTarget{};
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
     REQUIRE(backend.open(
@@ -822,7 +826,7 @@ namespace ao::audio::backend::test
     auto routeAnchor = std::string{};
     auto setRes = Result<>{};
     auto optOpenedRes = std::optional<BackendOpenResult>{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
     auto target = OpenNotificationRenderTarget{[&](std::string_view const anchor)
                                                {
@@ -907,7 +911,8 @@ namespace ao::audio::backend::test
 
     CHECK_FALSE(backend.queryProperty(PropertyId::Volume).isAvailable);
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
   }
 
@@ -931,7 +936,7 @@ namespace ao::audio::backend::test
     auto formats = std::vector<PcmFormat>{};
     auto setRes = Result<>{};
     auto optOpenedRes = std::optional<BackendOpenResult>{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backendPtr = std::make_unique<CoreAudioBackend>(device, kProfileShared, graphRegistryPtr);
     auto target = OpenNotificationRenderTarget{[&](std::string_view const anchor)
                                                {
@@ -1045,7 +1050,8 @@ namespace ao::audio::backend::test
 
     CHECK_FALSE(callbackAfterClose.load(std::memory_order_acquire));
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
   }
 
@@ -1070,28 +1076,28 @@ namespace ao::audio::backend::test
     // The blocked first render pass must be released before either joined
     // operation can settle; the target, backend, and every capture stay alive
     // through settlement, including assertion unwinds.
-    auto cleanup = utility::ScopedRegistration{[&]
-                                               {
-                                                 renderTarget.releaseRender();
+    auto const cleanup = utility::ScopedRegistration{[&]
+                                                     {
+                                                       renderTarget.releaseRender();
 
-                                                 if (subscriberThread.joinable())
-                                                 {
-                                                   subscriberThread.join();
-                                                 }
+                                                       if (subscriberThread.joinable())
+                                                       {
+                                                         subscriberThread.join();
+                                                       }
 
-                                                 if (closeThread.joinable())
-                                                 {
-                                                   closeThread.join();
-                                                 }
+                                                       if (closeThread.joinable())
+                                                       {
+                                                         closeThread.join();
+                                                       }
 
-                                                 sub.reset();
+                                                       sub.reset();
 
-                                                 if (backendPtr)
-                                                 {
-                                                   backendPtr->close();
-                                                   backendPtr.reset();
-                                                 }
-                                               }};
+                                                       if (backendPtr)
+                                                       {
+                                                         backendPtr->close();
+                                                         backendPtr.reset();
+                                                       }
+                                                     }};
     auto const openedRes = backendPtr->open(
       {.sampleRate = 44100, .channels = 2, .precisionBits = 16, .sampleKind = SampleKind::Integer}, renderTarget);
     REQUIRE(openedRes);
@@ -1167,7 +1173,8 @@ namespace ao::audio::backend::test
     CHECK(renderTarget.drainCompletions() == drainCompletionsAtClose);
     CHECK(renderTarget.errors() == 0U);
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
   }
 
@@ -1189,7 +1196,7 @@ namespace ao::audio::backend::test
     auto routeAnchors = std::vector<std::string>{};
     auto formats = std::vector<PcmFormat>{};
     auto graphs = std::vector<flow::Graph>{};
-    auto graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
+    auto const graphRegistryPtr = std::make_shared<detail::BackendGraphRegistry>();
     auto backend = CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
     // The render delegate owns the render and error counters; both targets and
     // every capture stay alive through cleanup.
@@ -1280,7 +1287,8 @@ namespace ao::audio::backend::test
     cleanup.reset();
     CHECK_FALSE(backend.queryProperty(PropertyId::Volume).isAvailable);
     auto latest = flow::Graph{};
-    auto lateSub = graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
+    auto const lateSub =
+      graphRegistryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { latest = graph; });
     CHECK(latest == flow::Graph{});
     CHECK(renderTarget.errors() == 0U);
   }

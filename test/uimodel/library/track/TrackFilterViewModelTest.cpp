@@ -246,7 +246,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackFilterViewModel - initial render produces disabled state")
   {
-    auto fixture = TrackFilterFixture{};
+    auto const fixture = TrackFilterFixture{};
 
     REQUIRE(!fixture.renderLog.empty());
     CHECK(fixture.renderLog.last().enabled == false);
@@ -443,7 +443,7 @@ namespace ao::uimodel::test
     auto executor = async::LoopExecutor{};
     auto const revision = [&libraryFixture]
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library().libraryRevision(transaction);
     }();
     auto changes = LibraryChanges{executor, revision, "test-library"};
@@ -452,7 +452,7 @@ namespace ao::uimodel::test
     auto views = ViewService{executor, libraryFixture.library(), sources, changes};
     auto workspace = WorkspaceService{executor, views, libraryFixture.library(), changes};
     auto renderLog = ao::test::RenderLog<TrackFilterViewState>{};
-    auto viewModel = TrackFilterViewModel{
+    auto const viewModel = TrackFilterViewModel{
       views, workspace, ao::test::englishMessageCatalog(), [&renderLog](auto const& view) { renderLog.render(view); }};
 
     REQUIRE(

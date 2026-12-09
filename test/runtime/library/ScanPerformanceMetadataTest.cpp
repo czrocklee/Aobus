@@ -203,7 +203,7 @@ namespace ao::rt::test
     auto ml = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
     auto const revisionBefore = [&]
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       return ml.libraryRevision(transaction);
     }();
     auto plan = LibraryScan{ml}.buildPlan().value();
@@ -245,10 +245,10 @@ namespace ao::rt::test
     CHECK(spec.credits == std::vector<library::Credit>{{.name = "Valid", .kind = library::CreditKind::Conductor},
                                                        {.name = "Alice", .role = "Piano"}});
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.libraryRevision(transaction) == runRes->libraryRevision);
     CHECK(ml.tracks().reader(transaction).entryCount() == 1);
-    auto manifest = ml.manifest().reader(transaction);
+    auto const manifest = ml.manifest().reader(transaction);
     CHECK_FALSE(manifest.get("bad.flac"));
     auto const optGood = manifest.get("good.flac");
     REQUIRE(optGood);
@@ -312,7 +312,7 @@ namespace ao::rt::test
                         });
         auto const revisionBefore = [&]
         {
-          auto transaction = ml.readTransaction();
+          auto const transaction = ml.readTransaction();
           return ml.libraryRevision(transaction);
         }();
         auto const retaggedFile = temp.path() / "retagged.flac";
@@ -378,10 +378,10 @@ namespace ao::rt::test
         CHECK(newSpec.title == "New sibling");
         CHECK(newSpec.credits ==
               std::vector<library::Credit>{{.name = "New conductor", .kind = library::CreditKind::Conductor}});
-        auto transaction = ml.readTransaction();
+        auto const transaction = ml.readTransaction();
         CHECK(ml.libraryRevision(transaction) == runRes->libraryRevision);
         CHECK(ml.tracks().reader(transaction).entryCount() == 2);
-        auto manifest = ml.manifest().reader(transaction);
+        auto const manifest = ml.manifest().reader(transaction);
         auto const optRefreshed = manifest.get(spec.uri);
         REQUIRE(optRefreshed);
         CHECK(optRefreshed->trackId() == trackId);
@@ -502,7 +502,7 @@ namespace ao::rt::test
 
       auto const checkStored = [&](std::string_view uri)
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const optTrack = library.tracks().reader(transaction).get(id);
         REQUIRE(optTrack);
         CHECK(optTrack->property().uri() == uri);

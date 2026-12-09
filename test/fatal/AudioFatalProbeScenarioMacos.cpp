@@ -533,8 +533,9 @@ namespace ao::audio::test
     auto const& device = **selectedRes;
 
     auto target = ReentryProbeTarget{spec->trigger, spec->reentry};
-    auto graphRegistryPtr = spec->requiresGraphRegistry ? std::make_shared<backend::detail::BackendGraphRegistry>()
-                                                        : std::shared_ptr<backend::detail::BackendGraphRegistry>{};
+    auto const graphRegistryPtr = spec->requiresGraphRegistry
+                                    ? std::make_shared<backend::detail::BackendGraphRegistry>()
+                                    : std::shared_ptr<backend::detail::BackendGraphRegistry>{};
     auto backend = backend::CoreAudioBackend{device, kProfileShared, graphRegistryPtr};
 
     target.attachBackend(backend);

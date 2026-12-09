@@ -32,8 +32,8 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription = changes.onChanged([&publications](LibraryChangeSet const& changeSet) noexcept
-                                                           { publications.push_back(changeSet); });
+    [[maybe_unused]] auto const subscription = changes.onChanged(
+      [&publications](LibraryChangeSet const& changeSet) noexcept { publications.push_back(changeSet); });
     auto const targets = commandsFixture.bind(std::array{trackId});
     auto const revisionBefore = targets.revision();
     auto patch = TrackPropertiesPatch{.metadata = MetadataPatch{.optYear = 2024, .optTrackNumber = 1}};
@@ -61,7 +61,7 @@ namespace ao::rt::test
     CHECK(publications[0].tracksMutated == std::vector<TrackId>{trackId});
     CHECK(publications[0].libraryRevision == revisionBefore + 1);
 
-    auto transaction = storage.library().readTransaction();
+    auto const transaction = storage.library().readTransaction();
     CHECK(storage.library().libraryRevision(transaction) == revisionBefore + 1);
     auto const optTrack =
       storage.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
@@ -80,8 +80,8 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription = changes.onChanged([&publications](LibraryChangeSet const& changeSet) noexcept
-                                                           { publications.push_back(changeSet); });
+    [[maybe_unused]] auto const subscription = changes.onChanged(
+      [&publications](LibraryChangeSet const& changeSet) noexcept { publications.push_back(changeSet); });
     auto const targets = commandsFixture.bind(std::array{trackId});
     auto const revisionBefore = targets.revision();
     auto const patch = TrackPropertiesPatch{.metadata = MetadataPatch{.optTitle = ""}, .tagsToAdd = {"Favorite"}};
@@ -125,7 +125,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto const targets = commandsFixture.bind(std::array{first, second});
     auto patch = TrackPropertiesPatch{.metadata = MetadataPatch{.optTitle = ""}, .tagsToAdd = {"Favorite"}};
@@ -163,7 +163,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto targets = commandsFixture.bind(std::array{trackId});
     auto const revisionBefore = targets.revision();
@@ -177,7 +177,7 @@ namespace ao::rt::test
     CHECK(res.error().code == Error::Code::InvalidInput);
     CHECK(publicationCount == 0);
 
-    auto transaction = storage.library().readTransaction();
+    auto const transaction = storage.library().readTransaction();
     CHECK(storage.library().libraryRevision(transaction) == revisionBefore);
     auto const optTrack =
       storage.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
@@ -193,7 +193,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto commandsFixture = LibraryCommandsFixture{storage.library(), changes};
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto targets = commandsFixture.bind(std::array{trackId});
 
@@ -210,7 +210,7 @@ namespace ao::rt::test
     CHECK(res.error().code == Error::Code::InvalidInput);
     CHECK(publicationCount == 0);
     CHECK(commandsFixture.bind(std::array{trackId}).revision() == revision);
-    auto transaction = storage.library().readTransaction();
+    auto const transaction = storage.library().readTransaction();
     auto const optTrack =
       storage.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
     REQUIRE(optTrack);

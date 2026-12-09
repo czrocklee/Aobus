@@ -75,7 +75,7 @@ namespace ao::rt::test
     auto const id2 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Track B", 2021));
     env.setupFiltered({{id1, id2}});
 
-    auto proj = env.createProjection(ViewId{1});
+    auto const proj = env.createProjection(ViewId{1});
 
     SECTION("size matches source")
     {
@@ -118,7 +118,7 @@ namespace ao::rt::test
     presentation.sortBy = std::vector<TrackSortTerm>{
       {.field = TrackSortField::Year, .ascending = false}, {.field = TrackSortField::Title, .ascending = true}};
 
-    auto direct =
+    auto const direct =
       TrackListProjection{ViewId{1}, TrackSourceLease{env.filteredPtr}, env.libraryFixture.library(), presentation};
     auto stepped = env.createProjection(ViewId{2});
     stepped.setPresentation(presentation);
@@ -154,7 +154,7 @@ namespace ao::rt::test
     // A header click on the title column must win over the preset's year sort.
     presentation.optColumnSort = TrackColumnSort{.column = TrackField::Title, .ascending = true};
 
-    auto direct =
+    auto const direct =
       TrackListProjection{ViewId{1}, TrackSourceLease{env.filteredPtr}, env.libraryFixture.library(), presentation};
     auto stepped = env.createProjection(ViewId{2});
     stepped.setPresentation(presentation);
@@ -183,9 +183,9 @@ namespace ao::rt::test
 
     SECTION("removal batch for the already-absent track reconciles without spurious deltas")
     {
-      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(std::array{id1, deletedId, id3});
-      auto projection =
+      auto const projection =
         TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), flatUnsorted};
 
       REQUIRE(projection.size() == 2);
@@ -193,7 +193,7 @@ namespace ao::rt::test
       CHECK(projection.trackIdAt(1) == id3);
 
       auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-      [[maybe_unused]] auto subscription = projection.subscribe(
+      [[maybe_unused]] auto const subscription = projection.subscribe(
         [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
       batches.clear();
 
@@ -207,13 +207,13 @@ namespace ao::rt::test
 
     SECTION("update arriving before the removal resets cleanly and later removal reconciles")
     {
-      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(std::array{id1, deletedId, id3});
-      auto projection =
+      auto const projection =
         TrackListProjection{ViewId{2}, TrackSourceLease{sourcePtr}, libraryFixture.library(), flatUnsorted};
 
       auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-      [[maybe_unused]] auto subscription = projection.subscribe(
+      [[maybe_unused]] auto const subscription = projection.subscribe(
         [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
       batches.clear();
 
@@ -247,14 +247,14 @@ namespace ao::rt::test
 
     auto const flatUnsorted = TrackPresentationSpec{.groupBy = TrackGroupKey::None, .sortBy = {}};
 
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
-    auto projection =
+    auto const projection =
       TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), flatUnsorted};
     REQUIRE(projection.size() == kTrackCount);
 
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -503,15 +503,15 @@ namespace ao::rt::test
 
     SECTION("update naming the deleted row resets once, churns per batch, and heals on removal")
     {
-      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(std::array{id1, id2, id3, id4});
-      auto projection =
+      auto const projection =
         TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), sortedByTitle};
       REQUIRE(projection.size() == 4);
       REQUIRE(projection.trackIdAt(2) == id3);
 
       auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-      [[maybe_unused]] auto subscription = projection.subscribe(
+      [[maybe_unused]] auto const subscription = projection.subscribe(
         [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
       batches.clear();
       auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
@@ -529,8 +529,8 @@ namespace ao::rt::test
 
       // The rebuilt projection matches a fresh sorted projection over the
       // surviving rows.
-      auto oracleSourcePtr = makeMutableTrackSource({id1, id2, id4});
-      auto oracle =
+      auto const oracleSourcePtr = makeMutableTrackSource({id1, id2, id4});
+      auto const oracle =
         TrackListProjection{kInvalidViewId, TrackSourceLease{oracleSourcePtr}, libraryFixture.library(), sortedByTitle};
       REQUIRE(oracle.size() == 3);
       REQUIRE(projection.size() == oracle.size());
@@ -569,14 +569,14 @@ namespace ao::rt::test
 
     SECTION("insert naming a row absent from the store resets once and heals on removal")
     {
-      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(std::array{id1, id2, id4});
-      auto projection =
+      auto const projection =
         TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), sortedByTitle};
       REQUIRE(projection.size() == 3);
 
       auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-      [[maybe_unused]] auto subscription = projection.subscribe(
+      [[maybe_unused]] auto const subscription = projection.subscribe(
         [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
       batches.clear();
       auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
@@ -602,14 +602,14 @@ namespace ao::rt::test
     {
       auto const groupedByAlbum = TrackPresentationSpec{.groupBy = TrackGroupKey::Album, .sortBy = {}};
 
-      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(std::array{id1, id2, id3, id4});
-      auto projection =
+      auto const projection =
         TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library(), groupedByAlbum};
       REQUIRE(projection.size() == 4);
 
       auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-      [[maybe_unused]] auto subscription = projection.subscribe(
+      [[maybe_unused]] auto const subscription = projection.subscribe(
         [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
       batches.clear();
       auto const countsBefore = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
@@ -623,8 +623,8 @@ namespace ao::rt::test
       CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(projection).snapshotMismatchResets ==
             countsBefore.snapshotMismatchResets + 1);
 
-      auto oracleSourcePtr = makeMutableTrackSource({id1, id2, id4});
-      auto oracle = TrackListProjection{
+      auto const oracleSourcePtr = makeMutableTrackSource({id1, id2, id4});
+      auto const oracle = TrackListProjection{
         kInvalidViewId, TrackSourceLease{oracleSourcePtr}, libraryFixture.library(), groupedByAlbum};
       REQUIRE(oracle.size() == 3);
       REQUIRE(projection.size() == oracle.size());
@@ -643,7 +643,7 @@ namespace ao::rt::test
     auto const id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Track", 2020));
     env.setupFiltered({{id1}});
 
-    auto proj = env.createProjection(ViewId{1});
+    auto const proj = env.createProjection(ViewId{1});
     bool receivedReset = false;
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto const sub = proj.subscribe(
@@ -665,7 +665,7 @@ namespace ao::rt::test
     auto const id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Track", 2020));
     env.setupFiltered({{id1}});
 
-    auto proj = env.createProjection(ViewId{1});
+    auto const proj = env.createProjection(ViewId{1});
     auto firstBatches = std::vector<TrackListProjectionDeltaBatch>{};
     auto secondBatches = std::vector<TrackListProjectionDeltaBatch>{};
     auto const sub1 = proj.subscribe([&firstBatches](TrackListProjectionDeltaBatch const& batch) noexcept
@@ -687,7 +687,7 @@ namespace ao::rt::test
     auto const id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("Track", 2020));
     env.setupFiltered({{id1}});
 
-    auto proj = env.createProjection(ViewId{1});
+    auto const proj = env.createProjection(ViewId{1});
     std::int32_t count = 0;
     auto sub = proj.subscribe([&](TrackListProjectionDeltaBatch const&) noexcept { ++count; });
     auto const initial = count;
@@ -700,7 +700,7 @@ namespace ao::rt::test
     auto env = TrackListProjectionFixture{};
     env.setupFiltered({});
 
-    auto proj = env.createProjection(ViewId{1});
+    auto const proj = env.createProjection(ViewId{1});
     CHECK(proj.size() == 0);
     CHECK(proj.trackIdAt(0) == kInvalidTrackId);
     CHECK(proj.trackIdAt(999) == kInvalidTrackId);
@@ -709,12 +709,12 @@ namespace ao::rt::test
   TEST_CASE("TrackListProjection - construction never queries an already invalidated source")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto sourcePtr = std::make_shared<QueryCountingTrackSource>(TrackId{99});
+    auto const sourcePtr = std::make_shared<QueryCountingTrackSource>(TrackId{99});
     TrackSourceAccess::invalidate(*sourcePtr);
 
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription = projection.subscribe(
+    [[maybe_unused]] auto const subscription = projection.subscribe(
       [&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     projection.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None,
@@ -730,7 +730,7 @@ namespace ao::rt::test
   TEST_CASE("TrackListProjection - a terminal observer may release the last projection owner")
   {
     auto env = MusicLibraryFixture{};
-    auto sourcePtr = makeMutableTrackSource({});
+    auto const sourcePtr = makeMutableTrackSource({});
     auto projectionPtr = std::make_unique<TrackListProjection>(ViewId{1}, TrackSourceLease{sourcePtr}, env.library());
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto subscription = projectionPtr->subscribe(
@@ -762,7 +762,7 @@ namespace ao::rt::test
     env.setupFiltered({{id}});
     auto proj = env.createProjection(ViewId{1});
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       proj.subscribe([&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
     batches.clear();
 
@@ -780,8 +780,8 @@ namespace ao::rt::test
     CHECK_FALSE(proj.indexOf(id));
 
     auto lateBatches = std::vector<TrackListProjectionDeltaBatch>{};
-    auto lateSubscription = proj.subscribe([&lateBatches](TrackListProjectionDeltaBatch const& batch) noexcept
-                                           { lateBatches.push_back(batch); });
+    auto const lateSubscription = proj.subscribe([&lateBatches](TrackListProjectionDeltaBatch const& batch) noexcept
+                                                 { lateBatches.push_back(batch); });
     REQUIRE(lateBatches.size() == 1);
     REQUIRE(lateBatches.front().deltas.size() == 1);
     CHECK(std::holds_alternative<ProjectionSourceInvalidated>(lateBatches.front().deltas.front()));

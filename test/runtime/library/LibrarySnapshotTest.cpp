@@ -183,7 +183,7 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - evaluates a scalar format against one track including custom fields")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const seeded = seedLibrary(temp);
     auto runtimePtr = makeCoreRuntime(temp);
     auto const parsedRes = query::parse(R"($artist " - " $title " / " %catalog " / " @codec)");
@@ -203,12 +203,12 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - reads track rows and dictionary values")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
     auto runtimePtr = makeCoreRuntime(tempDir);
     auto const& reads = runtimePtr->library();
 
-    auto scope = reads.snapshot();
+    auto const scope = reads.snapshot();
 
     auto const optRow = scope.trackRow(seeded.trackId);
     REQUIRE(optRow);
@@ -305,7 +305,7 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - looks up a track's URI and whether any track holds a URI")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
     auto runtimePtr = makeCoreRuntime(tempDir);
     auto const snapshot = runtimePtr->library().snapshot();
@@ -348,7 +348,7 @@ namespace ao::rt::test
     auto executor = InlineExecutor{};
     auto asyncRuntime = async::Runtime{executor};
     auto changes = makeStateOnlyLibraryChanges(ml);
-    auto owner =
+    auto const owner =
       LibraryOwner{asyncRuntime, ao::test::requireValue(library::WritableMusicLibrary::acquire(ml)), changes};
     auto const reader = owner.library().snapshot();
 
@@ -403,11 +403,11 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - snapshots list tree DTOs")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
     auto runtimePtr = makeCoreRuntime(tempDir);
 
-    auto scope = runtimePtr->library().snapshot();
+    auto const scope = runtimePtr->library().snapshot();
     auto const nodes = scope.lists();
 
     auto const orderedIt =
@@ -437,11 +437,11 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - reads stored List order")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
     auto runtimePtr = makeCoreRuntime(tempDir);
 
-    auto scope = runtimePtr->library().snapshot();
+    auto const scope = runtimePtr->library().snapshot();
 
     CHECK(scope.listOrderTrackIds(seeded.orderedListId) == std::vector<TrackId>{seeded.trackId});
     CHECK(scope.listOrderTrackIds(seeded.filteredListId).empty());
@@ -450,7 +450,7 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - caches the committed revision observed at construction")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
     auto storage = library::test::makeTestMusicLibrary(tempDir.path(), LibraryPaths{tempDir.path()}.databasePath());
     auto executor = QueuedExecutor{};
@@ -487,12 +487,12 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - snapshots tag DTOs")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const seeded = seedLibrary(tempDir);
     auto runtimePtr = makeCoreRuntime(tempDir);
     auto const& reads = runtimePtr->library();
 
-    auto scope = reads.snapshot();
+    auto const scope = reads.snapshot();
     auto const selectedIds = std::array{seeded.trackId, seeded.otherTrackId};
 
     CHECK(scope.selectionTags(selectedIds) == std::vector<std::string>{"Favorite"});

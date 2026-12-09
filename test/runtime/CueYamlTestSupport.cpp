@@ -69,7 +69,7 @@ namespace ao::rt::test
 
   std::vector<TrackId> carrierIds(library::MusicLibrary const& library)
   {
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optManifest = library.manifest().reader(transaction).get("disc.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->trackId() == kInvalidTrackId);

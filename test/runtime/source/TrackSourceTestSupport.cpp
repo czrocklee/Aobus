@@ -86,7 +86,7 @@ namespace ao::rt::test
     auto const previousSize = _ids.size();
     auto builder = TrackSourceDeltaBuilder{previousSize};
 
-    for (auto id : ids)
+    for (auto const id : ids)
     {
       if (auto const optIndex = indexOf(id); optIndex)
       {
@@ -157,7 +157,7 @@ namespace ao::rt::test
 
   std::optional<std::size_t> MutableTrackSource::indexOf(TrackId id) const
   {
-    if (auto it = std::ranges::find(_ids, id); it != _ids.end())
+    if (auto const it = std::ranges::find(_ids, id); it != _ids.end())
     {
       return static_cast<std::size_t>(std::ranges::distance(_ids.begin(), it));
     }

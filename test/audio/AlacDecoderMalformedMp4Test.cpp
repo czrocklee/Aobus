@@ -229,8 +229,8 @@ namespace ao::audio::test
       auto const mp4Data =
         makeSyntheticAlacMp4(fixture.cookie, {.payload = fixture.firstPacket, .timescale = 0, .duration = 44100});
       auto const temp = ao::test::TempFile{mp4Data, ".m4a"};
-      auto decoderPtr = ao::test::requireValue(AlacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
-      auto& decoder = *decoderPtr;
+      auto const decoderPtr = ao::test::requireValue(AlacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
+      auto const& decoder = *decoderPtr;
 
       auto const info = decoder.streamInfo();
       CHECK(info.sourceFormat.sampleRate == 44100);

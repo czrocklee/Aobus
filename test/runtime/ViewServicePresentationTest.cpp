@@ -59,7 +59,7 @@ namespace ao::rt::test
     auto const zed = env.addTrack(library::test::TrackSpec{.title = "z"});
     auto germanPtr =
       std::shared_ptr<TextOrderingPolicy const>{ao::test::requireValue(i18n::createIcuTextOrderingPolicy("de"))};
-    auto oldPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{germanPtr};
+    auto const oldPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{germanPtr};
     env.service.setTextOrderingPolicy(germanPtr);
     auto const presentation = TrackPresentationSpec{
       .groupBy = TrackGroupKey::None, .sortBy = {{.field = TrackSortField::Title, .ascending = true}}};
@@ -96,7 +96,7 @@ namespace ao::rt::test
       auto const applyRes = transaction.apply(
         [&](library::LibraryWrite& write) -> Result<>
         {
-          auto addOne = [&](std::string title, std::string uri) -> TrackId
+          auto const addOne = [&](std::string title, std::string uri) -> TrackId
           {
             return library::test::addTrack(libraryFixture.library(),
                                            write,
@@ -118,7 +118,7 @@ namespace ao::rt::test
     }
 
     auto executor = async::LoopExecutor{};
-    auto changes = makeLibraryChanges(executor, libraryFixture.library());
+    auto const changes = makeLibraryChanges(executor, libraryFixture.library());
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
     auto scanRuntime = async::Runtime{executor, 4};
@@ -128,7 +128,7 @@ namespace ao::rt::test
     // order ("z" < "ä") so a constructor that ignores the updated policy fails.
     auto germanPtr =
       std::shared_ptr<TextOrderingPolicy const>{ao::test::requireValue(i18n::createIcuTextOrderingPolicy("de"))};
-    auto oldPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{germanPtr};
+    auto const oldPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{germanPtr};
     service.setTextOrderingPolicy(germanPtr);
     germanPtr.reset();
 
@@ -150,7 +150,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - an explicit Performers preset sets the grouping and order")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
 
     auto const& preset = builtinTrackPresentationPreset(BuiltinPreset::Performers);
     auto const result = env.requireView({.optPresentation = preset.spec});
@@ -180,7 +180,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - an explicit Albums preset sets the grouping and order")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
 
     auto const& preset = builtinTrackPresentationPreset(BuiltinPreset::Albums);
     auto const result = env.requireView({.optPresentation = preset.spec});
@@ -198,7 +198,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - absent presentation uses the normal library default for saved Lists")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const listId =
       ao::test::requireValue(env.commandsFixture.runTask(env.commandsFixture.commands().createListAsync(ListDraft{
         .name = "Saved List",
@@ -214,7 +214,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - explicit presentation wins over the saved List default")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const listId =
       ao::test::requireValue(env.commandsFixture.runTask(env.commandsFixture.commands().createListAsync(ListDraft{
         .name = "Explicit order",
@@ -231,7 +231,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - saved Lists and All Tracks retain the normal default presentation")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const listId =
       ao::test::requireValue(env.commandsFixture.runTask(env.commandsFixture.commands().createListAsync(ListDraft{
         .name = "Filtered List",
@@ -249,7 +249,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - playback launch capture contains exact list filter and sort only")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const& genres = builtinTrackPresentationPreset(BuiltinPreset::Genres).spec;
     auto const created = env.requireView({.filterExpression = "$year > 2000", .optPresentation = genres});
 
@@ -271,7 +271,7 @@ namespace ao::rt::test
     auto const rockTrack = env.addTrack(library::test::TrackSpec{.title = "A rock", .genre = "Rock"});
     auto const jazzTrack = env.addTrack(library::test::TrackSpec{.title = "Z jazz", .genre = "Jazz"});
     env.cachePtr->reloadAllTracks();
-    auto& service = env.service;
+    auto const& service = env.service;
 
     auto const viewId = env.requireView();
 
@@ -294,7 +294,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - workspace presentation updates can change fields without changing id or order")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
     auto const result = env.requireView();
     auto presentation = defaultTrackPresentationSpec();
     presentation.presetId = CustomPresetId{1};
@@ -643,7 +643,7 @@ namespace ao::rt::test
   TEST_CASE("ViewService - findTrackListPresentation borrows the stored spec and reports a miss")
   {
     auto env = ViewServiceFixture{};
-    auto& service = env.service;
+    auto const& service = env.service;
 
     auto const result = env.requireView();
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;

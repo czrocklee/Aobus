@@ -53,7 +53,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - unknown tags compile without dictionary mutation")
   {
-    auto expression = parseOk("#FutureTag");
+    auto const expression = parseOk("#FutureTag");
     auto const plan = compileOk(expression);
 
     REQUIRE(plan.dictionarySymbols == std::vector<std::string>{"FutureTag"});
@@ -147,7 +147,7 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects malformed UTF-8 text literals")
   {
-    auto compileMalformed = [](Operator op)
+    auto const compileMalformed = [](Operator op)
     {
       auto binaryPtr = std::make_unique<BinaryExpression>();
       binaryPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "title"};

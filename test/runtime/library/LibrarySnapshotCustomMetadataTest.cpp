@@ -27,7 +27,7 @@ namespace ao::rt::test
 
   TEST_CASE("LibrarySnapshot - custom metadata values read owning per-key state under one transaction")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto storage = library::test::makeTestMusicLibrary(tempDir.path(), LibraryPaths{tempDir.path()}.databasePath());
     auto const trackId = library::test::addTrackWithUniqueFixtureUri(
       storage, {.title = "Song", .uri = "song.flac", .customMetadata = {{"Mood", "Old"}, {"Notes", ""}}});
@@ -47,7 +47,7 @@ namespace ao::rt::test
 
     SECTION("an empty stored value stays engaged while missing keys and tracks read absent")
     {
-      auto snapshot = library.snapshot();
+      auto const snapshot = library.snapshot();
 
       auto const optEmpty = snapshot.trackCustomMetadataValue(trackId, "Notes");
       REQUIRE(optEmpty);
@@ -58,7 +58,7 @@ namespace ao::rt::test
 
     SECTION("a captured revision keeps the old value while a newer snapshot sees the writer's update")
     {
-      auto oldSnapshot = library.snapshot();
+      auto const oldSnapshot = library.snapshot();
       auto const optBefore = oldSnapshot.trackCustomMetadataValue(trackId, "Mood");
       REQUIRE(optBefore);
       CHECK(*optBefore == "Old");
@@ -71,7 +71,7 @@ namespace ao::rt::test
       REQUIRE(optRetained);
       CHECK(*optRetained == "Old");
 
-      auto fresh = library.snapshot();
+      auto const fresh = library.snapshot();
       CHECK(fresh.revision() == oldSnapshot.revision() + 1);
       auto const optUpdated = fresh.trackCustomMetadataValue(trackId, "Mood");
       REQUIRE(optUpdated);
@@ -84,7 +84,7 @@ namespace ao::rt::test
       auto const generationBefore = storage.dictionary().generation();
 
       {
-        auto snapshot = library.snapshot();
+        auto const snapshot = library.snapshot();
         auto const revisionBefore = snapshot.revision();
         CHECK_FALSE(snapshot.trackCustomMetadataValue(trackId, "Absent").has_value());
         CHECK_FALSE(snapshot.trackCustomMetadataValue(TrackId{999999}, "Mood").has_value());

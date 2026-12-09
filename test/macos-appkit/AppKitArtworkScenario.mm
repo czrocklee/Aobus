@@ -79,7 +79,7 @@ namespace ao::appkit::test
     auto const path = session.runtime().musicRoot() / *optRow->optUriPath;
     session.select({trackId});
     std::size_t selectionEvents = 0;
-    auto selectionSub = session.runtime().views().onSelectionChanged([&](auto const&) { ++selectionEvents; });
+    auto const selectionSub = session.runtime().views().onSelectionChanged([&](auto const&) { ++selectionEvents; });
     auto* const inspector = [[AobusTrackInspector alloc] initWithCatalog:session.catalog()
                                                            revealHandler:nil
                                                        propertiesHandler:nil
@@ -101,7 +101,7 @@ namespace ao::appkit::test
     auto const first = coverImage([NSColor colorWithDeviceRed:1 green:0 blue:0 alpha:1], 2);
     auto const second = coverImage([NSColor colorWithDeviceRed:0 green:0 blue:1 alpha:1], 3);
 
-    auto verify = [&](std::span<std::uint8_t const> image, CGFloat expectedWidth)
+    auto const verify = [&](std::span<std::uint8_t const> image, CGFloat expectedWidth)
     {
       replaceArtwork(path, image);
       session.rescan();

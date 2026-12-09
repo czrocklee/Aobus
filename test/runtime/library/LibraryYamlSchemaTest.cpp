@@ -385,7 +385,7 @@ library:
     }
 
     auto const res = LibraryYamlImporter{library}.importFromYamlOffline(yamlPath, ImportMode::Restore);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const manifest = library.manifest().reader(transaction);
     auto const optEntry = manifest.get("albums/CON.flac");
 
@@ -459,7 +459,7 @@ library:
       CHECK_THAT(res.error().message, Catch::Matchers::ContainsSubstring("notes.txt"));
       CHECK_THAT(res.error().message, Catch::Matchers::ContainsSubstring("unsupported media file extension"));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(ml.tracks().reader(transaction).entryCount() == 0);
       CHECK_FALSE(ml.manifest().reader(transaction).get("song.flac"));
       CHECK_FALSE(ml.manifest().reader(transaction).get("notes.txt"));
@@ -476,7 +476,7 @@ library:
       REQUIRE(res);
       CHECK(res->tracksCreated == 1);
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(ml.tracks().reader(transaction).entryCount() == 1);
       REQUIRE(ml.manifest().reader(transaction).get("song.flac"));
     }
@@ -490,7 +490,7 @@ library:
 
       auto const [baselineTrackId, baselineFileSize, baselineMtime, baselineRevision] = [&ml]
       {
-        auto transaction = ml.readTransaction();
+        auto const transaction = ml.readTransaction();
         auto const optBaseline = ml.manifest().reader(transaction).get("song.flac");
         REQUIRE(optBaseline);
         return std::tuple<TrackId, std::uint64_t, std::optional<FileTimestamp>, std::uint64_t>{
@@ -515,7 +515,7 @@ library:
       CHECK_THAT(res.error().message, Catch::Matchers::ContainsSubstring("notes.txt"));
       CHECK_THAT(res.error().message, Catch::Matchers::ContainsSubstring("unsupported media file extension"));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(ml.libraryRevision(transaction) == baselineRevision);
       CHECK(ml.tracks().reader(transaction).entryCount() == 1);
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
@@ -546,7 +546,7 @@ library:
 
       CHECK_FALSE(std::filesystem::exists(absentPath));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optManifest = ml.manifest().reader(transaction).get("absent.flac");
       REQUIRE(optManifest);
       CHECK(optManifest->fileSize() == 345);
@@ -569,7 +569,7 @@ library:
       REQUIRE(res);
       CHECK(res->tracksCreated == 1);
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(ml.tracks().reader(transaction).entryCount() == 1);
       auto const optManifest = ml.manifest().reader(transaction).get("song.FLAC");
       REQUIRE(optManifest);
@@ -595,7 +595,7 @@ library:
       CHECK_THAT(
         res.error().message, Catch::Matchers::ContainsSubstring("'notes.txt' has an unsupported media file extension"));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(ml.tracks().reader(transaction).entryCount() == 0);
       CHECK_FALSE(ml.manifest().reader(transaction).get("notes.txt"));
     }
@@ -695,7 +695,7 @@ library:
 
       auto const originalRevision = [&ml]
       {
-        auto transaction = ml.readTransaction();
+        auto const transaction = ml.readTransaction();
         return ml.libraryRevision(transaction);
       }();
 
@@ -712,7 +712,7 @@ library:
       CHECK(res.error().code == Error::Code::FormatRejected);
       CHECK_THAT(res.error().message, Catch::Matchers::ContainsSubstring(std::string{filter.error}));
 
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(ml.libraryRevision(transaction) == originalRevision);
       auto names = std::vector<std::string>{};
 
@@ -742,7 +742,7 @@ library:
     CHECK(res->listsCreated == 1);
     CHECK(res->invalidFiltersKept == 1);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto filters = std::vector<std::string>{};
 
     for (auto const& [listId, view] : ml.lists().reader(transaction))
@@ -755,7 +755,7 @@ library:
 
   TEST_CASE("LibraryYaml - version 1 rejects values beyond supported limits")
   {
-    auto overlongUri = std::string(LibraryUri::kMaxLength + 1U, 'a');
+    auto const overlongUri = std::string(LibraryUri::kMaxLength + 1U, 'a');
     checkRejectedPayload(RejectedPayload{
       .label = "overlong URI",
       .yaml = std::string{"version: 1\nexport-mode: full\nlibrary:\n  tracks:\n    - uri: "} + overlongUri +
@@ -1011,7 +1011,7 @@ library:
     std::uint64_t originalRevision = 0;
 
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       originalRevision = ml.libraryRevision(transaction);
     }
 
@@ -1040,7 +1040,7 @@ library:
 
     // The refusal happens during the document's preflight, before any record,
     // list, or revision moves, whatever mode the caller asked for.
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.libraryRevision(transaction) == originalRevision);
     CHECK(ml.tracks().reader(transaction).entryCount() == 1);
     CHECK_FALSE(ml.manifest().reader(transaction).get("admitted.flac"));

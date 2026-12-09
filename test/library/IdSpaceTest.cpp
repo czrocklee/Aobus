@@ -37,7 +37,7 @@ namespace ao::library::test
   {
     std::uint64_t committedRevision(MusicLibrary const& library)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       return library.libraryRevision(transaction);
     }
 
@@ -250,7 +250,7 @@ namespace ao::library::test
     unallocated.name("Ordered").orderTrackIds().add(TrackId{1});
     auto const checkOrder = [&library](ListId const listId, TrackId const trackId)
     {
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       auto const optList = library.lists().reader(read).get(listId);
       REQUIRE(optList);
       auto const order = optList->orderTrackIds();

@@ -22,7 +22,7 @@ namespace ao::cli::test
 {
   TEST_CASE("CLI - tag commands mutate track tags")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -59,7 +59,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - tag list and batch targets use reader and writer contracts")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -214,7 +214,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - tag mutations support dry-run reports")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -261,7 +261,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - tag show resolves filter targets with add and remove semantics")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
 
@@ -306,7 +306,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - tag mutations on a zero-match filter are no-ops")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -330,10 +330,10 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - tag domain failures use stderr and exit non-zero")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
-    auto result = fixture.run({"init"});
+    auto const result = fixture.run({"init"});
     REQUIRE(result.status == 0);
 
     checkDomainFailure(fixture.run({"tag", "add", "fav", "999"}), "track not found: 999");

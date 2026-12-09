@@ -140,7 +140,7 @@ namespace ao::gtk::test
     std::vector<std::string> trackUris(GtkRuntimeFixture& fixture)
     {
       auto uris = std::vector<std::string>{};
-      auto snapshot = fixture.runtime().library().snapshot();
+      auto const snapshot = fixture.runtime().library().snapshot();
 
       for (auto const trackId : rt::test::runtimeTrackIds(fixture.runtime()))
       {
@@ -170,11 +170,11 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
 
     std::int32_t progressFinishedCount = 0;
-    auto progressFinishedSub = fixture.runtime().jobProgress().onProgressFinished(
+    auto const progressFinishedSub = fixture.runtime().jobProgress().onProgressFinished(
       [&progressFinishedCount](rt::LibraryTaskProgressFinished const&) noexcept { ++progressFinishedCount; });
 
     workflow.scan();
@@ -206,10 +206,10 @@ namespace ao::gtk::test
     auto finishedEvents = std::vector<std::pair<rt::LibraryTaskProgressId, std::size_t>>{};
     auto changeEvents = std::vector<rt::LibraryChangeSet>{};
     auto optActiveDuringPlanning = std::optional<bool>{};
-    auto progressFinishedSub = fixture.runtime().jobProgress().onProgressFinished(
+    auto const progressFinishedSub = fixture.runtime().jobProgress().onProgressFinished(
       [&finishedEvents, &progressEvents](rt::LibraryTaskProgressFinished const& event) noexcept
       { finishedEvents.emplace_back(event.id, progressEvents.size()); });
-    auto progressSub = fixture.runtime().jobProgress().onProgress(
+    auto const progressSub = fixture.runtime().jobProgress().onProgress(
       [&](rt::LibraryTaskProgressUpdated const& event)
       {
         progressEvents.push_back(event);
@@ -220,7 +220,7 @@ namespace ao::gtk::test
           workflow.scan();
         }
       });
-    auto changeSub = fixture.runtime().library().changes().onChanged(
+    auto const changeSub = fixture.runtime().library().changes().onChanged(
       [&changeEvents](rt::LibraryChangeSet const& event) noexcept { changeEvents.push_back(event); });
 
     workflow.scan();
@@ -327,9 +327,9 @@ namespace ao::gtk::test
     auto optActiveAtHandoff = std::optional<bool>{};
     auto optActiveDuringBackfill = std::optional<bool>{};
     std::int32_t finishedCount = 0;
-    auto finishedSub = runtime.jobProgress().onProgressFinished(
+    auto const finishedSub = runtime.jobProgress().onProgressFinished(
       [&finishedCount](rt::LibraryTaskProgressFinished const&) noexcept { ++finishedCount; });
-    auto progressSub = runtime.jobProgress().onProgress(
+    auto const progressSub = runtime.jobProgress().onProgress(
       [&](rt::LibraryTaskProgressUpdated const& event)
       {
         if (event.kind == rt::LibraryTaskProgressKind::IndexingAudioIdentity && !optActiveDuringBackfill)
@@ -338,7 +338,7 @@ namespace ao::gtk::test
           workflow.scan();
         }
       });
-    auto notificationSub = runtime.notifications().onFeedUpdated(
+    auto const notificationSub = runtime.notifications().onFeedUpdated(
       [&](rt::NotificationFeedUpdate const& update)
       {
         if (update.mutationKind != rt::NotificationFeedMutationKind::Posted || optActiveAtHandoff)
@@ -383,7 +383,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
 
     copyMetadataFixtureToLibrary(fixture);
@@ -406,7 +406,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
 
     copyMetadataFixtureToLibrary(fixture);
@@ -427,7 +427,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
 
     copyMetadataFixtureToLibrary(fixture);
@@ -455,7 +455,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
 
     auto const restrictedDir = fixture.runtime().musicRoot() / "restricted_dir";
@@ -485,7 +485,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
     auto const target = fixture.tempDir().path() / "library_backup.yaml";
 
@@ -513,7 +513,7 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto sourceFixture = GtkRuntimeFixture{};
     auto targetFixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto sourceWorkflow = makeWorkflow(sourceFixture, callbacks);
     auto targetWorkflow = makeWorkflow(targetFixture, callbacks);
     auto const target = sourceFixture.tempDir().path() / "roundtrip.yaml";
@@ -541,7 +541,7 @@ namespace ao::gtk::test
       { return hasNotification(targetFixture, rt::NotificationSeverity::Info, "Library imported successfully"); }));
 
     CHECK(trackTitles(targetFixture) == std::vector<std::string>{"Test Title"});
-    auto allTracks = ao::test::requireValue(targetFixture.runtime().sources().acquire(rt::kAllTracksListId));
+    auto const allTracks = ao::test::requireValue(targetFixture.runtime().sources().acquire(rt::kAllTracksListId));
     CHECK(allTracks->size() == 1);
   }
 
@@ -551,7 +551,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto confirmation = std::function<void(bool)>{};
     auto optPreview = std::optional<rt::ImportReport>{};
-    auto callbacks = portal::ImportExportCallbacks{
+    auto const callbacks = portal::ImportExportCallbacks{
       .requestLibraryRestoreConfirmation =
         [&confirmation, &optPreview](rt::ImportReport const& report, std::function<void(bool)> completion)
       {
@@ -592,7 +592,7 @@ library:
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
     auto confirmation = std::function<void(bool)>{};
-    auto callbacks = portal::ImportExportCallbacks{
+    auto const callbacks = portal::ImportExportCallbacks{
       .requestLibraryRestoreConfirmation = [&confirmation](
                                              rt::ImportReport const&, std::function<void(bool)> completion)
       { confirmation = std::move(completion); },
@@ -614,8 +614,8 @@ library:
     auto const retireBeforeConfirmation = GENERATE(false, true);
     auto& runtime = fixture.runtime();
     std::int32_t resetCount = 0;
-    auto changeSub = runtime.library().changes().onChanged([&resetCount](rt::LibraryChangeSet const& changes) noexcept
-                                                           { resetCount += changes.libraryReset ? 1 : 0; });
+    auto const changeSub = runtime.library().changes().onChanged(
+      [&resetCount](rt::LibraryChangeSet const& changes) noexcept { resetCount += changes.libraryReset ? 1 : 0; });
     auto retireWork = utility::ScopedRegistration{[&fixture]
                                                   {
                                                     // Seal the write lane before stopping its worker pool.
@@ -667,7 +667,7 @@ library:
 
   TEST_CASE("LibraryImportExportWorkflow - destruction after commit suppresses frontend completion", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto runtimePtr =
@@ -680,7 +680,7 @@ library:
       })));
     auto& runtime = runtimePtr->runtime();
     auto confirmation = std::function<void(bool)>{};
-    auto callbacks = portal::ImportExportCallbacks{
+    auto const callbacks = portal::ImportExportCallbacks{
       .requestLibraryRestoreConfirmation = [&confirmation](
                                              rt::ImportReport const&, std::function<void(bool)> completion)
       { confirmation = std::move(completion); },
@@ -719,7 +719,7 @@ library:
 
     executor->runUntilIdle();
     bool publishedReset = false;
-    auto changeSubscription = runtime.library().changes().onChanged(
+    auto const changeSubscription = runtime.library().changes().onChanged(
       [&publishedReset](rt::LibraryChangeSet const& changeSet) noexcept { publishedReset = changeSet.libraryReset; });
     confirmation(true);
 
@@ -733,7 +733,7 @@ library:
 
     auto const trackIds = rt::test::runtimeTrackIds(runtime);
     REQUIRE(trackIds.size() == 1);
-    auto snapshot = runtime.library().snapshot();
+    auto const snapshot = runtime.library().snapshot();
     auto const optRestoredRow = snapshot.trackRow(trackIds.front());
     REQUIRE(optRestoredRow);
     CHECK(optRestoredRow->title == "Restored");
@@ -750,7 +750,7 @@ library:
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto callbacks = confirmingCallbacks();
+    auto const callbacks = confirmingCallbacks();
     auto workflow = makeWorkflow(fixture, callbacks);
 
     workflow.importFrom(fixture.tempDir().path() / "missing.yaml");
@@ -766,7 +766,7 @@ library:
 
   TEST_CASE("LibraryImportExportWorkflow - destruction cancels pending import without internal error", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto runtimePtr =
@@ -779,7 +779,7 @@ library:
       })));
     auto& runtime = runtimePtr->runtime();
 
-    auto callbacks = portal::ImportExportCallbacks{};
+    auto const callbacks = portal::ImportExportCallbacks{};
     auto const importPath = tempDir.path() / "missing-import.yaml";
     auto retireWork = utility::ScopedRegistration{[&runtimePtr, executor]
                                                   {

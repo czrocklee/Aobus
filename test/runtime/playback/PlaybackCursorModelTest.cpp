@@ -370,11 +370,11 @@ namespace ao::rt::test
     auto policy = CursorPolicyDouble{{kFirstTrack, kSecondTrack, kThirdTrack}};
     auto spec = launchSpec();
     auto const originalSpec = spec;
-    auto cursor = PlaybackCursor{spec,
-                                 ProjectionAnchor::bound(kSecondTrack, 1, policy.tracks().size()),
-                                 RepeatMode::Off,
-                                 ShuffleMode::Off,
-                                 policy};
+    auto const cursor = PlaybackCursor{spec,
+                                       ProjectionAnchor::bound(kSecondTrack, 1, policy.tracks().size()),
+                                       RepeatMode::Off,
+                                       ShuffleMode::Off,
+                                       policy};
     spec.sourceListId = ListId{99};
     spec.quickFilterExpression = "changed";
     auto const expectedTuple = PlaybackCursor::SemanticTuple{
@@ -622,7 +622,7 @@ namespace ao::rt::test
     constexpr std::uint32_t kSeed = 0x00C0FFEEU;
     constexpr std::size_t kStepCount = 80;
     auto randomState = kSeed;
-    auto nextRandom = [&randomState]
+    auto const nextRandom = [&randomState]
     {
       randomState = (randomState * 1'664'525U) + 1'013'904'223U;
       return randomState;

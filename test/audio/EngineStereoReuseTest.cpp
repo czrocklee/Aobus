@@ -104,7 +104,7 @@ namespace ao::audio::test
     auto const nextOrigin = identifiedFirst ? ChannelLayoutOrigin::Unknown : ChannelLayoutOrigin::Identified;
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     backendPtr->setStereoIdentityReuse(true);
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto advanced = CallbackLatch{};
     auto ended = CallbackLatch{};
     auto callbackMutex = std::mutex{};

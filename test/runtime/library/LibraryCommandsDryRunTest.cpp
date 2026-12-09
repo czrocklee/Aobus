@@ -61,7 +61,7 @@ namespace ao::rt::test
 
     bool hasTrack(MusicLibraryFixture& libraryFixture, TrackId trackId)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library()
         .tracks()
         .reader(transaction)
@@ -72,7 +72,7 @@ namespace ao::rt::test
     std::size_t trackCount(MusicLibraryFixture& libraryFixture)
     {
       std::size_t count = 0;
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
 
       for ([[maybe_unused]] auto const& item : libraryFixture.library().tracks().reader(transaction))
       {
@@ -84,7 +84,7 @@ namespace ao::rt::test
 
     std::string trackTitle(MusicLibraryFixture& libraryFixture, TrackId trackId)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       auto const optView =
         libraryFixture.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
       REQUIRE(optView);
@@ -93,7 +93,7 @@ namespace ao::rt::test
 
     bool hasTrackTag(MusicLibraryFixture& libraryFixture, TrackId trackId, std::string_view tag)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       auto const optView =
         libraryFixture.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
       REQUIRE(optView);
@@ -104,14 +104,14 @@ namespace ao::rt::test
 
     bool hasList(MusicLibraryFixture& libraryFixture, ListId listId)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library().lists().reader(transaction).get(listId).has_value();
     }
 
     std::size_t listCount(MusicLibraryFixture& libraryFixture)
     {
       std::size_t count = 0;
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
 
       for ([[maybe_unused]] auto const& item : libraryFixture.library().lists().reader(transaction))
       {
@@ -123,7 +123,7 @@ namespace ao::rt::test
 
     std::string listName(MusicLibraryFixture& libraryFixture, ListId listId)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       auto const optView = libraryFixture.library().lists().reader(transaction).get(listId);
       REQUIRE(optView);
       return std::string{optView->name()};
@@ -131,7 +131,7 @@ namespace ao::rt::test
 
     bool containsListOrderTrack(MusicLibraryFixture& libraryFixture, ListId listId, TrackId trackId)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       auto const optView = libraryFixture.library().lists().reader(transaction).get(listId);
       REQUIRE(optView);
       return std::ranges::contains(optView->orderTrackIds(), trackId);
@@ -177,7 +177,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
+    auto const recorder = ChangeRecorder{changes};
     auto const patch = MetadataPatch{.optTitle = "After"};
 
     auto const dryRunRes = commandsFixture.runTask(commands.previewUpdateMetadataAsync(std::vector{trackId}, patch));
@@ -209,7 +209,7 @@ namespace ao::rt::test
     auto const patch = MetadataPatch{.optTitle = ""};
     REQUIRE(commandsFixture.updateMetadata(std::array{cleared}, patch));
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publications](LibraryChangeSet const& event) noexcept { publications.push_back(event); });
     auto const selection = std::array{titled, blank, blank, cleared};
     auto const targets = commandsFixture.bind(selection);
@@ -284,7 +284,7 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{storage, changes};
     auto& commands = commandsFixture.commands();
     auto publications = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&publications](LibraryChangeSet const& event) noexcept { publications.push_back(event); });
     auto const selection = std::array{second, unchanged, first};
     auto const targets = commandsFixture.bind(selection);
@@ -358,7 +358,7 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
     bool callbackSawDictionary = false;
-    [[maybe_unused]] auto subscription = changes.onChanged(
+    [[maybe_unused]] auto const subscription = changes.onChanged(
       [&](LibraryChangeSet const&) noexcept
       { callbackSawDictionary = dictionary.findId("Preview Artist") && dictionary.findId("Preview Key"); });
     auto patch = MetadataPatch{.optArtist = "Preview Artist"};
@@ -389,7 +389,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
+    auto const recorder = ChangeRecorder{changes};
     auto const tags = std::array{std::string{"Favorite"}};
     auto const& dictionary = libraryFixture.library().dictionary();
     auto const initialSize = dictionary.size();
@@ -423,8 +423,8 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
-    auto draft = ListDraft{.name = "Draft"};
+    auto const recorder = ChangeRecorder{changes};
+    auto const draft = ListDraft{.name = "Draft"};
 
     auto const dryRunRes = commandsFixture.runTask(commands.previewCreateListAsync(draft));
 
@@ -434,7 +434,7 @@ namespace ao::rt::test
 
     auto const commitRes = commandsFixture.runTask(commands.createListAsync(draft));
     REQUIRE(commitRes);
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optList = libraryFixture.library().lists().reader(transaction).get(*commitRes);
     REQUIRE(optList);
     CHECK(optList->name() == "Draft");
@@ -448,9 +448,9 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
+    auto const recorder = ChangeRecorder{changes};
     auto const revisionBefore = libraryFixture.library().libraryRevision(libraryFixture.library().readTransaction());
-    auto draft = ListDraft{.name = "Invalid", .expression = "("};
+    auto const draft = ListDraft{.name = "Invalid", .expression = "("};
 
     auto const previewRes = commandsFixture.runTask(commands.previewCreateListAsync(draft));
 
@@ -470,8 +470,8 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
-    auto draft = ListDraft{.listId = listId, .name = "After"};
+    auto const recorder = ChangeRecorder{changes};
+    auto const draft = ListDraft{.listId = listId, .name = "After"};
 
     auto const dryRunRes = commandsFixture.runTask(commands.previewUpdateListAsync(draft));
 
@@ -499,7 +499,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
+    auto const recorder = ChangeRecorder{changes};
 
     auto const dryRunRes = commandsFixture.runTask(commands.previewDeleteListAsync(listId));
 
@@ -524,7 +524,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
+    auto const recorder = ChangeRecorder{changes};
 
     auto const dryRunRes = commandsFixture.runTask(commands.previewDeleteTrackAsync(trackId));
 
@@ -554,7 +554,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto& commands = commandsFixture.commands();
-    auto recorder = ChangeRecorder{changes};
+    auto const recorder = ChangeRecorder{changes};
     auto const absValidFile = copyFixtureAudio(libraryFixture, "music/song.flac");
 
     REQUIRE(std::filesystem::is_regular_file(absValidFile));

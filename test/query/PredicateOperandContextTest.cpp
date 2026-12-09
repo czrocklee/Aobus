@@ -21,7 +21,7 @@ namespace ao::query::test
     bool matches(std::string_view const expression, TrackFixture& fixture)
     {
       auto const plan = compileOk(parseOk(expression));
-      auto evaluator = PlanEvaluator{};
+      auto const evaluator = PlanEvaluator{};
       return matchesFullPlanWithDictionary(evaluator, plan, fixture.view(), fixture.dictionary());
     }
   } // namespace

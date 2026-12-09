@@ -150,10 +150,10 @@ namespace ao::rt::test
     auto const trackIds = addParallelTracks(libraryFixture.library());
     REQUIRE(trackIds.size() == static_cast<std::size_t>(kParallelTrackCount));
 
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
 
-    auto serialProjection = TrackListProjection{
+    auto const serialProjection = TrackListProjection{
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),
@@ -168,7 +168,7 @@ namespace ao::rt::test
     {
       CAPTURE(threadBudget);
       auto const runner = scanRuntime.chunkRunnerWithThreadBudget(threadBudget);
-      auto parallelProjection = TrackListProjection{
+      auto const parallelProjection = TrackListProjection{
         kInvalidViewId,
         TrackSourceLease{sourcePtr},
         libraryFixture.library(),
@@ -202,12 +202,12 @@ namespace ao::rt::test
         CHECK(parallelProjection.groupIndexAt(row) == serialProjection.groupIndexAt(row));
       }
 
-      auto unsortedProjection = TrackListProjection{kInvalidViewId,
-                                                    TrackSourceLease{sourcePtr},
-                                                    libraryFixture.library(),
-                                                    TrackPresentationSpec{},
-                                                    nullptr,
-                                                    runner};
+      auto const unsortedProjection = TrackListProjection{kInvalidViewId,
+                                                          TrackSourceLease{sourcePtr},
+                                                          libraryFixture.library(),
+                                                          TrackPresentationSpec{},
+                                                          nullptr,
+                                                          runner};
       requireRebuiltInParallel(unsortedProjection, runner);
       CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(unsortedProjection).mergedSortRuns == 0);
       REQUIRE(unsortedProjection.size() == trackIds.size());
@@ -232,7 +232,7 @@ namespace ao::rt::test
 
     auto const parallelRebuildsOver = [&](std::size_t const rowCount, TrackPresentationSpec const& presentation)
     {
-      auto sourcePtr = std::make_shared<MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<MutableTrackSource>();
       sourcePtr->setInitial(std::span{trackIds}.first(rowCount));
       auto const projection = TrackListProjection{
         kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), presentation, nullptr, runner};
@@ -250,15 +250,15 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackIds = addParallelTracks(libraryFixture.library());
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
 
     auto const spec = parallelTestPresentation();
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto const runner = scanRuntime.chunkRunnerWithThreadBudget(4);
-    auto parallelProjection =
+    auto const parallelProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, nullptr, runner};
-    auto oracle =
+    auto const oracle =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, nullptr, {}};
 
     requireRebuiltInParallel(parallelProjection, runner);
@@ -309,7 +309,7 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackIds = addParallelTracks(libraryFixture.library());
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
 
     auto const initial = TrackPresentationSpec{
@@ -325,7 +325,7 @@ namespace ao::rt::test
     };
 
     // A serial projection built directly in the new order is the oracle.
-    auto serialProjection =
+    auto const serialProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), updated, nullptr, {}};
     REQUIRE(serialProjection.size() == trackIds.size());
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
@@ -376,7 +376,7 @@ namespace ao::rt::test
     // concurrently; the order must still equal a single-threaded rebuild.
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackIds = addParallelTracks(libraryFixture.library());
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
 
     auto policyRes = i18n::createIcuTextOrderingPolicy("en-US");
@@ -387,11 +387,11 @@ namespace ao::rt::test
       .sortBy = {TrackSortTerm{.field = TrackSortField::Title}},
     };
 
-    auto serialProjection = TrackListProjection{
+    auto const serialProjection = TrackListProjection{
       kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, policyPtr.get(), {}};
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto const runner = scanRuntime.chunkRunnerWithThreadBudget(4);
-    auto parallelProjection = TrackListProjection{
+    auto const parallelProjection = TrackListProjection{
       kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, policyPtr.get(), runner};
 
     requireRebuiltInParallel(parallelProjection, runner);
@@ -409,7 +409,7 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackIds = addParallelTracks(libraryFixture.library());
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
 
     auto const spec = TrackPresentationSpec{
@@ -417,11 +417,11 @@ namespace ao::rt::test
       .sortBy = {TrackSortTerm{.field = TrackSortField::Genre}},
     };
 
-    auto serialProjection =
+    auto const serialProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, nullptr, {}};
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto const runner = scanRuntime.chunkRunnerWithThreadBudget(4);
-    auto parallelProjection =
+    auto const parallelProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, nullptr, runner};
 
     requireRebuiltInParallel(parallelProjection, runner);
@@ -471,7 +471,7 @@ namespace ao::rt::test
       }
     }
 
-    auto sourcePtr = std::make_shared<MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<MutableTrackSource>();
     sourcePtr->setInitial(trackIds);
 
     auto const spec = TrackPresentationSpec{
@@ -479,11 +479,11 @@ namespace ao::rt::test
       .sortBy = {TrackSortTerm{.field = TrackSortField::Duration}},
     };
 
-    auto serialProjection =
+    auto const serialProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, nullptr, {}};
     auto scanRuntime = async::Runtime{stateOnlyLibraryExecutor(), 4};
     auto const runner = scanRuntime.chunkRunnerWithThreadBudget(4);
-    auto parallelProjection =
+    auto const parallelProjection =
       TrackListProjection{kInvalidViewId, TrackSourceLease{sourcePtr}, libraryFixture.library(), spec, nullptr, runner};
 
     requireRebuiltInParallel(parallelProjection, runner);

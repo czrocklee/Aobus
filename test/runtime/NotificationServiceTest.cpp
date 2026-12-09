@@ -39,7 +39,8 @@ namespace ao::rt::test
     auto fixture = NotificationServiceFixture{};
     auto& service = fixture.service;
     auto updates = std::vector<NotificationFeedUpdate>{};
-    auto sub = service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
+    auto const sub =
+      service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
 
     service.post(NotificationSeverity::Info, "test message", NotificationLifetime::history());
 
@@ -86,7 +87,7 @@ namespace ao::rt::test
     auto fixture = NotificationServiceFixture{limits};
     auto& service = fixture.service;
     std::int32_t updateCount = 0;
-    auto sub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++updateCount; });
+    auto const sub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++updateCount; });
 
     service.post(NotificationSeverity::Info, std::string(33, 'x'), NotificationLifetime::history());
     service.post(NotificationSeverity::Info,
@@ -114,7 +115,7 @@ namespace ao::rt::test
     auto fixture = NotificationServiceFixture{limits};
     auto& service = fixture.service;
     std::int32_t updateCount = 0;
-    auto sub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++updateCount; });
+    auto const sub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++updateCount; });
 
     service.post(NotificationRequest{
       .message =
@@ -162,7 +163,8 @@ namespace ao::rt::test
     auto fixture = NotificationServiceFixture{limits};
     auto& service = fixture.service;
     auto updates = std::vector<NotificationFeedUpdate>{};
-    auto sub = service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
+    auto const sub =
+      service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
 
     service.post(NotificationSeverity::Info, "first", NotificationLifetime::history());
     service.post(NotificationSeverity::Info, "second", NotificationLifetime::history());
@@ -209,7 +211,8 @@ namespace ao::rt::test
     auto fixture = NotificationServiceFixture{};
     auto& service = fixture.service;
     auto updates = std::vector<NotificationFeedUpdate>{};
-    auto sub = service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
+    auto const sub =
+      service.onFeedUpdated([&](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); });
     auto const key = NotificationReportKey{"playback.skipped.current"};
     auto request = NotificationRequest{
       .severity = NotificationSeverity::Warning,
@@ -251,8 +254,8 @@ namespace ao::rt::test
     auto& service = fixture.service;
     std::int32_t firstObserverCount = 0;
     std::int32_t laterObserverCount = 0;
-    auto firstSub = service.onFeedUpdated([&](NotificationFeedUpdate const&) { ++firstObserverCount; });
-    auto laterSub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++laterObserverCount; });
+    auto const firstSub = service.onFeedUpdated([&](NotificationFeedUpdate const&) { ++firstObserverCount; });
+    auto const laterSub = service.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++laterObserverCount; });
 
     CHECK_NOTHROW(service.post(NotificationSeverity::Warning, "committed", NotificationLifetime::history()));
     CHECK_NOTHROW(service.post(NotificationSeverity::Info, "later", NotificationLifetime::history()));
@@ -273,7 +276,7 @@ namespace ao::rt::test
     auto observedFeeds = std::vector<std::shared_ptr<NotificationFeedState const>>{};
     auto observedMessages = std::vector<std::string>{};
     bool observedNullFeed = false;
-    auto mutatingSub = service.onFeedUpdated(
+    auto const mutatingSub = service.onFeedUpdated(
       [&](NotificationFeedUpdate const& update) noexcept
       {
         if (update.mutationKind == NotificationFeedMutationKind::Posted)
@@ -281,7 +284,7 @@ namespace ao::rt::test
           service.createOrUpdate(key, updatedRequest);
         }
       });
-    auto observingSub = service.onFeedUpdated(
+    auto const observingSub = service.onFeedUpdated(
       [&](NotificationFeedUpdate const& update) noexcept
       {
         if (!update.feedPtr)
@@ -318,7 +321,7 @@ namespace ao::rt::test
     auto fixture = NotificationServiceFixture{};
     auto& service = fixture.service;
     bool nestedPosted = false;
-    auto sub = service.onFeedUpdated(
+    auto const sub = service.onFeedUpdated(
       [&](NotificationFeedUpdate const&) noexcept
       {
         if (!nestedPosted)

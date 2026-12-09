@@ -38,7 +38,7 @@ namespace ao::library::test
 
     auto payload = builder.serialize();
 
-    auto view = FileManifestView{payload};
+    auto const view = FileManifestView{payload};
 
     CHECK(view.trackId() == ao::TrackId{100});
     CHECK(view.fileSize() == 999999);
@@ -80,13 +80,13 @@ namespace ao::library::test
       .status(FileStatus::Missing);
 
     auto payload1 = builder1.serialize();
-    auto view = FileManifestView{payload1};
+    auto const view = FileManifestView{payload1};
 
     auto builder2 = FileManifestBuilder::fromView(view);
     builder2.fileSize(333);
 
     auto payload2 = builder2.serialize();
-    auto view2 = FileManifestView{payload2};
+    auto const view2 = FileManifestView{payload2};
 
     CHECK(view2.trackId() == ao::TrackId{123});
     CHECK(view2.fileSize() == 333);

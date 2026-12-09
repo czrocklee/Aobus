@@ -232,7 +232,7 @@ namespace ao::uimodel::test
     REQUIRE(applyRes);
     REQUIRE(applyRes->insertedIds.size() == 1);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optManifest = libraryFixture.library().manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     REQUIRE(optManifest->status() == FileStatus::Available);
@@ -276,7 +276,7 @@ namespace ao::uimodel::test
   TEST_CASE("TrackFieldFormatter - lexical output follows the injected locale")
   {
     auto const catalog = ao::test::messageCatalog("de-AT");
-    auto snap = makeTrackDetailSnapshot();
+    auto const snap = makeTrackDetailSnapshot();
 
     CHECK(formatChannels(catalog, 1) == "Mono");
     CHECK(formatChannels(catalog, 2) == "Stereo");
@@ -387,7 +387,7 @@ namespace ao::uimodel::test
 
     SECTION("unset technical field returns Unknown only when requested")
     {
-      auto snap = makeTrackDetailSnapshot();
+      auto const snap = makeTrackDetailSnapshot();
       auto const& def = *trackFieldDefinition(TrackField::Codec);
       REQUIRE(def.category == TrackFieldCategory::Technical);
 
@@ -397,7 +397,7 @@ namespace ao::uimodel::test
 
     SECTION("unset non-technical field returns empty text")
     {
-      auto snap = makeTrackDetailSnapshot();
+      auto const snap = makeTrackDetailSnapshot();
 
       CHECK(formatTrackFieldDisplayText(catalog, TrackField::Title, snap, "unused", true).empty());
     }

@@ -115,8 +115,8 @@ namespace ao::gtk::test
 
     SmartListDialog* openNewListDialog(ListNavigationController& controller, TrackRowCache& cache)
     {
-      auto groupPtr = Gio::SimpleActionGroup::create();
-      auto registration = controller.addActionsTo(*groupPtr);
+      auto const groupPtr = Gio::SimpleActionGroup::create();
+      auto const registration = controller.addActionsTo(*groupPtr);
       auto const actionPtr = simpleAction(*groupPtr, "list-new-smart-list");
 
       controller.rebuildTree(cache);
@@ -305,8 +305,8 @@ namespace ao::gtk::test
 
     SECTION("rebuildTree refreshes actions when the restored workspace list is already selected")
     {
-      auto groupPtr = Gio::SimpleActionGroup::create();
-      auto registration = state.controller.addActionsTo(*groupPtr);
+      auto const groupPtr = Gio::SimpleActionGroup::create();
+      auto const registration = state.controller.addActionsTo(*groupPtr);
       auto const newActionPtr = simpleAction(*groupPtr, "list-new-smart-list");
       REQUIRE(newActionPtr);
       REQUIRE(state.runtimeFixture.runtime().workspace().navigate({.target = rt::kAllTracksListId}));
@@ -329,8 +329,8 @@ namespace ao::gtk::test
       auto const parentId = createList(state.runtimeFixture, "Collapsed Parent");
       auto const childId = createList(state.runtimeFixture, "Nested Child", parentId);
 
-      auto groupPtr = Gio::SimpleActionGroup::create();
-      auto registration = state.controller.addActionsTo(*groupPtr);
+      auto const groupPtr = Gio::SimpleActionGroup::create();
+      auto const registration = state.controller.addActionsTo(*groupPtr);
       auto const editActionPtr = simpleAction(*groupPtr, "list-edit");
       auto const deleteActionPtr = simpleAction(*groupPtr, "list-delete");
       auto const deleteSubtreeActionPtr = simpleAction(*groupPtr, "list-delete-subtree");
@@ -453,8 +453,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
 
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
 
     auto const newActionPtr = simpleAction(*groupPtr, "list-new-smart-list");
     auto const newPlaylistActionPtr = simpleAction(*groupPtr, "list-new-playlist");
@@ -491,8 +491,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
 
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
     auto const newPlaylistActionPtr = simpleAction(*groupPtr, "list-new-playlist");
     REQUIRE(newPlaylistActionPtr);
 
@@ -629,7 +629,7 @@ namespace ao::gtk::test
     nameEntry->set_text("Published selection");
     state.selectedId = kInvalidListId;
     std::size_t rebuildCount = 0;
-    auto changedSubscription = state.runtimeFixture.runtime().library().changes().onChanged(
+    auto const changedSubscription = state.runtimeFixture.runtime().library().changes().onChanged(
       [&](rt::LibraryChangeSet const&)
       {
         ++rebuildCount;
@@ -762,8 +762,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
     auto const listId = createList(state.runtimeFixture, "Seeded Name");
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
     auto const editActionPtr = simpleAction(*groupPtr, "list-edit");
     REQUIRE(editActionPtr);
 
@@ -854,8 +854,8 @@ namespace ao::gtk::test
     auto state = NavigationFixture{};
 
     auto const listId = createList(state.runtimeFixture, "Old Name");
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
     auto const editActionPtr = simpleAction(*groupPtr, "list-edit");
     REQUIRE(editActionPtr);
     state.controller.rebuildTree(state.cache);
@@ -889,8 +889,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
 
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
     auto const editActionPtr = simpleAction(*groupPtr, "list-edit");
     REQUIRE(editActionPtr);
     auto const listId = createList(state.runtimeFixture, "Draft to Preserve");
@@ -950,8 +950,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
 
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
 
     auto const deleteActionPtr = simpleAction(*groupPtr, "list-delete");
     REQUIRE(deleteActionPtr);
@@ -996,8 +996,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
 
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
     auto const deleteActionPtr = simpleAction(*groupPtr, "list-delete");
     auto const deleteSubtreeActionPtr = simpleAction(*groupPtr, "list-delete-subtree");
     REQUIRE(deleteActionPtr);
@@ -1027,7 +1027,7 @@ namespace ao::gtk::test
     auto const labels = collectAll<Gtk::Label>(*confirmation);
     auto previewText = std::string{};
 
-    for (auto* const label : labels)
+    for (auto const* const label : labels)
     {
       previewText.append(label->get_text());
     }
@@ -1049,8 +1049,8 @@ namespace ao::gtk::test
   {
     auto state = NavigationFixture{};
 
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = state.controller.addActionsTo(*groupPtr);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = state.controller.addActionsTo(*groupPtr);
     auto const deleteActionPtr = simpleAction(*groupPtr, "list-delete");
     REQUIRE(deleteActionPtr);
     auto const listId = createList(state.runtimeFixture, "Stale Delete Target");
@@ -1085,15 +1085,15 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
-    auto actionGroupPtr = Gio::SimpleActionGroup::create();
+    auto const actionGroupPtr = Gio::SimpleActionGroup::create();
     auto retainedActionPtr = Glib::RefPtr<Gio::SimpleAction>{};
 
     {
       auto themeCoordinator = ThemeCoordinator{};
       auto controller = ListNavigationController{
         window, fixture.runtime(), fixture.editing(), ao::test::englishMessageCatalog(), {}, themeCoordinator};
-      auto widgetRetirement = retireNavigationWidgets(window);
-      auto registration = controller.addActionsTo(*actionGroupPtr);
+      auto const widgetRetirement = retireNavigationWidgets(window);
+      auto const registration = controller.addActionsTo(*actionGroupPtr);
       retainedActionPtr = simpleAction(*actionGroupPtr, "list-new-smart-list");
       REQUIRE(retainedActionPtr);
       controller.rebuildTree(cache);
@@ -1128,10 +1128,10 @@ namespace ao::gtk::test
     auto controller = ListNavigationController{
       window, fixture.runtime(), fixture.editing(), ao::test::englishMessageCatalog(), {}, themeCoordinator};
     window.set_child(controller.widget());
-    auto widgetRetirement = retireNavigationWidgets(window);
+    auto const widgetRetirement = retireNavigationWidgets(window);
 
-    auto firstGroupPtr = Gio::SimpleActionGroup::create();
-    auto firstRegistration = controller.addActionsTo(*firstGroupPtr);
+    auto const firstGroupPtr = Gio::SimpleActionGroup::create();
+    auto const firstRegistration = controller.addActionsTo(*firstGroupPtr);
     controller.rebuildTree(cache);
     drainGtkEvents();
     controller.select(rt::kAllTracksListId);
@@ -1144,8 +1144,8 @@ namespace ao::gtk::test
     CHECK(firstNewListActionPtr->get_enabled());
     CHECK_FALSE(firstDeleteActionPtr->get_enabled());
 
-    auto replacementGroupPtr = Gio::SimpleActionGroup::create();
-    auto replacementRegistration = controller.addActionsTo(*replacementGroupPtr);
+    auto const replacementGroupPtr = Gio::SimpleActionGroup::create();
+    auto const replacementRegistration = controller.addActionsTo(*replacementGroupPtr);
     auto const replacementNewListActionPtr = simpleAction(*replacementGroupPtr, "list-new-smart-list");
     auto const replacementNewPlaylistActionPtr = simpleAction(*replacementGroupPtr, "list-new-playlist");
     auto const replacementDeleteActionPtr = simpleAction(*replacementGroupPtr, "list-delete");
@@ -1178,9 +1178,9 @@ namespace ao::gtk::test
     auto controller = ListNavigationController{
       window, fixture.runtime(), fixture.editing(), ao::test::englishMessageCatalog(), {}, themeCoordinator};
     window.set_child(controller.widget());
-    auto widgetRetirement = retireNavigationWidgets(window);
-    auto groupPtr = Gio::SimpleActionGroup::create();
-    auto registration = controller.addActionsTo(*groupPtr);
+    auto const widgetRetirement = retireNavigationWidgets(window);
+    auto const groupPtr = Gio::SimpleActionGroup::create();
+    auto const registration = controller.addActionsTo(*groupPtr);
     auto const deleteActionPtr = simpleAction(*groupPtr, "list-delete");
     REQUIRE(deleteActionPtr);
     auto const listId = createList(fixture, "Road Trip", kInvalidListId, R"(#"road-trip")");
@@ -1267,11 +1267,11 @@ namespace ao::gtk::test
     REQUIRE(listView != nullptr);
     CHECK(hasCssClass(*listView, "ao-list-navigation"));
 
-    auto visibleSeparatorCount = [&panel]
+    auto const visibleSeparatorCount = [&panel]
     {
       std::size_t count = 0;
 
-      for (auto* const separator : collectAll<Gtk::Separator>(panel.widget()))
+      for (auto const* const separator : collectAll<Gtk::Separator>(panel.widget()))
       {
         if (separator->get_visible() && hasCssClass(*separator, "ao-saved-list-separator"))
         {

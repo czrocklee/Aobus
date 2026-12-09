@@ -56,7 +56,7 @@ namespace ao::media::file::mpeg::id3v2::test
   {
     SECTION("Latin1 to UTF-8")
     {
-      auto input = std::string{"H\xE9llo"};
+      auto const input = std::string{"H\xE9llo"};
       auto output = convertToUtf8(utility::bytes::view(input), Encoding::Latin1);
       CHECK(output == "H\xC3\xA9llo");
     }
@@ -108,7 +108,7 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UTF-8 passes through unchanged (ID3v2.4)")
     {
-      auto input = std::string{"H\xC3\xA9llo"};
+      auto const input = std::string{"H\xC3\xA9llo"};
       auto output = convertToUtf8(utility::bytes::view(input), Encoding::Utf8);
       CHECK(output == "H\xC3\xA9llo");
     }

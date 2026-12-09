@@ -111,7 +111,7 @@ namespace ao::rt::test::playback_succession
 
   void PlaybackSuccessionFixture::removePlayableFile(TrackId const trackId)
   {
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optView =
       libraryFixture.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Cold);
     REQUIRE(optView);
@@ -149,9 +149,9 @@ namespace ao::rt::test::playback_succession
     std::span<TrackId const> const selectedTrackIds,
     std::optional<TrackId> const optBeforeTrackId)
   {
-    auto lease = ao::test::requireValue(sources.acquire(listId));
+    auto const lease = ao::test::requireValue(sources.acquire(listId));
     auto const effectiveTrackIds = sourceTrackIds(lease.source());
-    auto binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
+    auto const binding = ao::test::requireValue(commandsFixture.library().bindListOrder(listId, effectiveTrackIds));
     return commandsFixture.runTask(commands().moveListOrderAsync(
       binding, std::vector<TrackId>{selectedTrackIds.begin(), selectedTrackIds.end()}, optBeforeTrackId));
   }

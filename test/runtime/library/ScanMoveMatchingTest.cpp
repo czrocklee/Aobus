@@ -33,7 +33,7 @@ namespace ao::rt::test
 
     library::AudioIdentity readFixtureIdentity(std::string_view fileName)
     {
-      auto file = ao::test::requireValue(media::file::File::open(audio::test::requireAudioFixture(fileName)));
+      auto const file = ao::test::requireValue(media::file::File::open(audio::test::requireAudioFixture(fileName)));
       auto const payload = ao::test::requireValue(file.audioPayload());
       auto const optIdentity = library::readAudioIdentity(payload.bytes);
       REQUIRE(optIdentity);
@@ -139,7 +139,7 @@ namespace ao::rt::test
       REQUIRE(destination.fileSize > identity.payloadLength);
       destination.fileSize -= identity.payloadLength;
       std::filesystem::resize_file(destination.fullPath, destination.fileSize);
-      auto file = ao::test::requireValue(media::file::File::open(destination.fullPath));
+      auto const file = ao::test::requireValue(media::file::File::open(destination.fullPath));
       REQUIRE_FALSE(file.audioPayload());
     }
 

@@ -18,8 +18,8 @@ namespace ao::query::test
 {
   TEST_CASE("PlanEvaluator - rejects invalid string constant operands")
   {
-    auto evaluator = PlanEvaluator{};
-    auto track = TestTrack{"Title"};
+    auto const evaluator = PlanEvaluator{};
+    auto const track = TestTrack{"Title"};
 
     SECTION("OutOfRangeIndex")
     {
@@ -60,11 +60,11 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - evaluates no-track-data plans without storage tiers")
   {
-    auto expr = parseOk("true");
+    auto const expr = parseOk("true");
     auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
-    auto emptyView = library::TrackView{std::span<std::byte const>{}, std::span<std::byte const>{}};
+    auto const emptyView = library::TrackView{std::span<std::byte const>{}, std::span<std::byte const>{}};
     CHECK(plan.accessProfile == AccessProfile::NoTrackData);
     CHECK(evaluator.matches(plan, emptyView));
 
@@ -72,7 +72,7 @@ namespace ao::query::test
     plan.matchesAll = false;
     CHECK(evaluator.matchesFullPlan(plan, emptyView));
 
-    auto falsePlan = compileOk(parseOk("false"));
+    auto const falsePlan = compileOk(parseOk("false"));
     CHECK(falsePlan.accessProfile == AccessProfile::NoTrackData);
     CHECK_FALSE(evaluator.matches(falsePlan, emptyView));
     CHECK_FALSE(evaluator.matchesFullPlan(falsePlan, emptyView));
@@ -80,25 +80,25 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - executes cold-only plans with cold-only track views")
   {
-    auto expr = parseOk("@duration >= 180000");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("@duration >= 180000");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
 
-    auto track = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000};
+    auto const track = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000};
     CHECK(evaluator.matchesFullPlan(plan, track.coldOnlyView()) == true);
   }
 
   TEST_CASE("PlanEvaluator - executes mixed-access plans with both storage tiers")
   {
-    auto expr = parseOk("$year = 2020 && @duration >= 180000");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$year = 2020 && @duration >= 180000");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
     CHECK(plan.accessProfile == AccessProfile::HotAndCold);
 
-    auto track = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000};
+    auto const track = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000};
     CHECK(evaluator.matchesFullPlan(plan, track.view()));
   }
 } // namespace ao::query::test

@@ -35,8 +35,8 @@ namespace ao::rt::test
     auto const result = env.requireView();
 
     auto projectionChanges = std::vector<TrackListProjectionChanged>{};
-    auto projSub = service.onProjectionChanged([&](TrackListProjectionChanged const& changed) noexcept
-                                               { projectionChanges.push_back(changed); });
+    auto const projSub = service.onProjectionChanged([&](TrackListProjectionChanged const& changed) noexcept
+                                                     { projectionChanges.push_back(changed); });
 
     SECTION("setting a new filter expression creates adHocSource")
     {
@@ -224,8 +224,8 @@ namespace ao::rt::test
     CHECK(failedIdsRes.error().message.contains("List " + std::to_string(parentId.raw()) + " stored filter"));
 
     auto changedErrors = std::vector<ViewService::FilterErrorChanged>{};
-    auto subscription = service.onFilterErrorChanged([&changedErrors](ViewService::FilterErrorChanged const& changed)
-                                                     { changedErrors.push_back(changed); });
+    auto const subscription = service.onFilterErrorChanged(
+      [&changedErrors](ViewService::FilterErrorChanged const& changed) { changedErrors.push_back(changed); });
     REQUIRE(commandsFixture.runTask(commandsFixture.commands().updateListAsync(
       ListDraft{.listId = parentId, .name = "Parent", .expression = "true"})));
 

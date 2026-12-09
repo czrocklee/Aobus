@@ -24,7 +24,7 @@ namespace ao::rt::test
       constexpr auto kTimeout = std::chrono::seconds{15};
       auto const executablePath = ao::test::currentProbeExecutablePath();
       REQUIRE_FALSE(executablePath.empty());
-      auto scratch = ao::test::LmdbProbeScratch{};
+      auto const scratch = ao::test::LmdbProbeScratch{};
       auto argument = std::string{scenario};
       argument.append(":").append(scratch.path().filename().string());
       return ao::test::runProbeProcess(executablePath, argument, kTimeout);

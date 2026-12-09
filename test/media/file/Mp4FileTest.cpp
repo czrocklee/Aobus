@@ -109,7 +109,7 @@ namespace ao::media::file::mp4::test
     {
       auto freeformBody = std::vector<std::uint8_t>{};
 
-      auto addFreeformTextChild = [&](std::string_view type, std::string_view text)
+      auto const addFreeformTextChild = [&](std::string_view type, std::string_view text)
       {
         auto childBody = std::vector<std::uint8_t>{0, 0, 0, 0};
         childBody.insert(childBody.end(), text.begin(), text.end());
@@ -141,13 +141,13 @@ namespace ao::media::file::mp4::test
 
       auto ilstBody = std::vector<std::uint8_t>{};
 
-      auto addTextAtom = [&](char const* type, std::string_view text)
+      auto const addTextAtom = [&](char const* type, std::string_view text)
       {
         auto const atom = makeTextMetadataAtom(type, text);
         ilstBody.insert(ilstBody.end(), atom.begin(), atom.end());
       };
 
-      auto addFreeformAtom = [&](std::string_view name, std::string_view value)
+      auto const addFreeformAtom = [&](std::string_view name, std::string_view value)
       {
         auto const atom = makeFreeformTextAtom(name, value);
         ilstBody.insert(ilstBody.end(), atom.begin(), atom.end());
@@ -195,7 +195,7 @@ namespace ao::media::file::mp4::test
       ilstBody.insert(ilstBody.end(), movementTotalAtom.begin(), movementTotalAtom.end());
       addTextAtom("aART", "AlbumArtist");
 
-      auto addCoverAtom = [&](std::uint8_t firstByte)
+      auto const addCoverAtom = [&](std::uint8_t firstByte)
       {
         // Build a covr atom containing a single child data atom.
         // Child data atom layout: [length(4)]["data"(4)][type_indicator(4)][locale(4)][payload]
@@ -431,7 +431,7 @@ namespace ao::media::file::mp4::test
     auto const temp = TempFile{data, ".m4a"};
 
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     auto const& metadata = content;
     CHECK(metadata.text(TextField::Title) == "Title");
@@ -501,7 +501,7 @@ namespace ao::media::file::mp4::test
   TEST_CASE("MP4 File - emits real fixture tag fields")
   {
     auto const file = File{audio::test::requireAudioFixture("basic_metadata.m4a")};
-    auto content = readContent(file);
+    auto const content = readContent(file);
     auto const& metadata = content;
 
     CHECK(metadata.text(TextField::Title) == "Test Title");
@@ -1104,7 +1104,7 @@ namespace ao::media::file::mp4::test
   {
     // Standard iTunes encoding: one covr atom containing two data children.
     // Each data child has: [length(4)]["data"(4)][type_indicator(4)][locale(4)][payload]
-    auto makeDataChild = [](std::vector<std::uint8_t> const& payload)
+    auto const makeDataChild = [](std::vector<std::uint8_t> const& payload)
     {
       auto child = std::vector<std::uint8_t>{};
       constexpr std::uint32_t kDataChildHeaderSize = 16;
@@ -1147,7 +1147,7 @@ namespace ao::media::file::mp4::test
 
     auto const temp = TempFile{data, ".m4a"};
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     auto const& covers = content.pictures();
     REQUIRE(covers.size() == 2);
@@ -1250,7 +1250,7 @@ namespace ao::media::file::mp4::test
       auto const temp = TempFile{data, ".m4a"};
 
       auto const file = File{temp.path};
-      auto content = readContent(file);
+      auto const content = readContent(file);
 
       CHECK(content.number(NumberField::DiscNumber) == 2);
       CHECK(content.number(NumberField::DiscTotal) == 5);
@@ -1262,7 +1262,7 @@ namespace ao::media::file::mp4::test
       auto const temp = TempFile{data, ".m4a"};
 
       auto const file = File{temp.path};
-      auto content = readContent(file);
+      auto const content = readContent(file);
 
       CHECK(content.number(NumberField::TrackNumber) == 2);
       CHECK(content.number(NumberField::TrackTotal) == 4);
@@ -1275,7 +1275,7 @@ namespace ao::media::file::mp4::test
     auto const temp = TempFile{data, ".m4a"};
 
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     CHECK(content.codec() == AudioCodec::Alac);
   }
@@ -1287,7 +1287,7 @@ namespace ao::media::file::mp4::test
     auto const temp = TempFile{data, ".m4a"};
 
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     CHECK(content.codec() == AudioCodec::Aac);
     CHECK(content.sampleRate() == 44100);
@@ -1301,7 +1301,7 @@ namespace ao::media::file::mp4::test
     auto const temp = TempFile{data, ".m4a"};
 
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     CHECK(content.codec() == AudioCodec::Aac);
     CHECK(content.sampleRate() == 48000);
@@ -1322,7 +1322,7 @@ namespace ao::media::file::mp4::test
     auto const temp = TempFile{data, ".m4a"};
 
     auto const file = File{temp.path};
-    auto content = readContent(file);
+    auto const content = readContent(file);
 
     CHECK(content.codec() == AudioCodec::Aac);
     CHECK(content.sampleRate() == 44100);

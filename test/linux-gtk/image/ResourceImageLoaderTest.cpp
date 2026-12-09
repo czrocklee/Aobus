@@ -135,7 +135,7 @@ namespace ao::gtk::test
     SECTION("high-quality render publishes the worker result on the GTK executor")
     {
       auto const ownerThread = std::this_thread::get_id();
-      auto sourcePixbufPtr = makePixbuf(512, 384);
+      auto const sourcePixbufPtr = makePixbuf(512, 384);
       sourcePixbufPtr->fill(0x4f82baffU);
       auto renderedPixbufPtr = Glib::RefPtr<Gdk::Pixbuf>{};
       auto callbackThread = std::thread::id{};
@@ -478,7 +478,7 @@ namespace ao::gtk::test
     {
       auto callbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
       auto readCount = rt::test::AsyncTestState<std::size_t>::create(0);
-      auto receivedImage = rt::test::AsyncTestState<bool>::create(true);
+      auto const receivedImage = rt::test::AsyncTestState<bool>::create(true);
       auto failNextPtr = std::make_shared<std::atomic_bool>(true);
       auto byteCache =
         rt::ResourceByteMemoryCache{runtime, std::bind_front(readEmptyAfterOneFailureAsync, failNextPtr, readCount)};
@@ -495,7 +495,7 @@ namespace ao::gtk::test
       REQUIRE(executor.tryDrainUntil([&] { return callbackCount.load() == 1; }));
       CHECK_FALSE(receivedImage.load());
 
-      auto retryReceivedImage = rt::test::AsyncTestState<bool>::create(true);
+      auto const retryReceivedImage = rt::test::AsyncTestState<bool>::create(true);
       auto retry =
         loader.requestThumbnail(kMissingResourceId,
                                 kPixelSize,
@@ -515,8 +515,8 @@ namespace ao::gtk::test
 
     SECTION("cancellation escapes without invoking the waiter")
     {
-      auto callbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
-      auto readCount = rt::test::AsyncTestState<std::size_t>::create(0);
+      auto const callbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
+      auto const readCount = rt::test::AsyncTestState<std::size_t>::create(0);
       auto byteCache = rt::ResourceByteMemoryCache{runtime, std::bind_front(cancelResourceReadAsync, readCount)};
       auto loader = ResourceImageLoader{byteCache, cache, runtime};
 
@@ -538,7 +538,7 @@ namespace ao::gtk::test
   TEST_CASE("ResourceByteMemoryCache - GTK derivatives share one owner-affine raw resource flight", "[concurrency]")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto release = rt::test::AsyncBarrier{};
     auto executor = rt::test::QueuedExecutor{};
     auto runtime = async::Runtime{executor, 4};
@@ -552,7 +552,7 @@ namespace ao::gtk::test
     auto artUrlCache = systemmedia::MprisArtUrlCache{byteCache, runtime, tempDir.path() / "shared-resource-bytes"};
     constexpr auto kResourceId = ResourceId{8181};
     auto urlCallbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
-    auto nonEmptyUrlCount = rt::test::AsyncTestState<std::size_t>::create(0);
+    auto const nonEmptyUrlCount = rt::test::AsyncTestState<std::size_t>::create(0);
     auto callbacksOnOwner = rt::test::AsyncTestState<bool>::create(true);
     auto retireWork = utility::ScopedRegistration{[&]
                                                   {

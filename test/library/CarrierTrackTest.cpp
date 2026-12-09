@@ -80,7 +80,7 @@ namespace ao::library::test
     {
       auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
-      auto database = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
+      auto const database = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
       auto writer = database.writer(transaction);
       auto const key = detail::PaddedFileManifestKey{"disc.flac"};
       auto const optBytes = writer.get(key.bytes());
@@ -96,7 +96,7 @@ namespace ao::library::test
     {
       auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
-      auto database = lmdb::test::openIntegerKeyDatabase(transaction, std::string{databaseName});
+      auto const database = lmdb::test::openIntegerKeyDatabase(transaction, std::string{databaseName});
       auto writer = database.writer(transaction);
       auto const optBytes = writer.get(id.raw());
       REQUIRE(optBytes);
@@ -194,8 +194,8 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto read = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 0);
   }
 
@@ -283,7 +283,7 @@ namespace ao::library::test
       });
     REQUIRE(res);
     REQUIRE(transaction.commit());
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 1);
     CHECK(library.manifest().reader(read).get("disc.flac")->segmentCount() == 1);
   }
@@ -363,7 +363,7 @@ namespace ao::library::test
       });
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::InvalidInput);
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     auto const view = *library.tracks().reader(read).get(ids[0]);
     CHECK(view.property().segment() == TrackSegment{.startFrame = 1000, .frameCount = 588, .ordinal = 9});
     CHECK(view.property().sampleRate() == SampleRate{44100});
@@ -406,8 +406,8 @@ namespace ao::library::test
         }));
       REQUIRE(transaction.commit());
     }
-    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto read = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const read = library.readTransaction();
     auto const view = *library.tracks().reader(read).get(ids[0]);
     CHECK(view.metadata().title() == "Replacement");
     CHECK(view.property().bitrate() == Bitrate{2345});
@@ -447,7 +447,7 @@ namespace ao::library::test
         return {};
       }));
     REQUIRE(transaction.commit());
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 1);
     CHECK(library.manifest().reader(read).get("disc.flac")->segmentCount() == 0);
   }
@@ -526,7 +526,7 @@ namespace ao::library::test
         return makeError(Error::Code::InvalidInput, "Rollback aggregate operations");
       });
     REQUIRE_FALSE(res);
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 2);
     CHECK_FALSE(library.manifest().reader(read).get("rolled-back.flac"));
     CHECK(std::ranges::equal(
@@ -592,7 +592,7 @@ namespace ao::library::test
     CHECK(res->front() == TrackId{3});
     REQUIRE(transaction.commit());
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     auto const reader = library.tracks().reader(read);
     CHECK(reader.entryCount() == 3);
     auto const optManifest = library.manifest().reader(read).get("disc.flac");
@@ -869,8 +869,8 @@ namespace ao::library::test
       ids = *idsRes;
       REQUIRE(transaction.commit());
     }
-    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto read = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const read = library.readTransaction();
     auto const reader = library.tracks().reader(read);
     CHECK(reader.get(ids[0])->property().duration() == std::chrono::milliseconds{0});
     auto const second = *reader.get(ids[1]);
@@ -890,7 +890,7 @@ namespace ao::library::test
     CHECK_FALSE(segmentDuration(UINT64_MAX, SampleRate{1}));
     CHECK_FALSE(segmentDuration(588, SampleRate{}));
     alignas(8) auto storage = std::array<std::byte, 68>{};
-    auto bytes = std::span{storage}.subspan(4);
+    auto const bytes = std::span{storage}.subspan(4);
     auto* header = utility::layout::viewMutable<FileManifestHeader>(bytes);
     header->segmentCount = 1;
     std::uint64_t frames = 1234567890123;
@@ -898,7 +898,7 @@ namespace ao::library::test
     std::memcpy(bytes.data() + 52, &frames, 8);
     std::memcpy(bytes.data() + 60, &id, 4);
     REQUIRE(validateFileManifestPayload(bytes));
-    auto view = FileManifestView{bytes};
+    auto const view = FileManifestView{bytes};
     REQUIRE(view.isValid());
     CHECK(view.totalFrames() == frames);
     REQUIRE(view.segmentTrackIds().size() == 1);

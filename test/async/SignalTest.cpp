@@ -48,7 +48,7 @@ namespace ao::async::test
     auto addedSubs = std::vector<Subscription>{};
     auto thirdSub = Subscription{};
 
-    auto firstSub = signal.connect(
+    auto const firstSub = signal.connect(
       [&](std::int32_t value) noexcept
       {
         observed.push_back(value);
@@ -59,7 +59,7 @@ namespace ao::async::test
           thirdSub.reset();
         }
       });
-    auto secondSub = signal.connect([&](std::int32_t value) noexcept { observed.push_back(10 + value); });
+    auto const secondSub = signal.connect([&](std::int32_t value) noexcept { observed.push_back(10 + value); });
     thirdSub = signal.connect([&](std::int32_t value) noexcept { observed.push_back(20 + value); });
 
     signal.emit(1);
@@ -74,7 +74,7 @@ namespace ao::async::test
     auto signal = Signal<std::int32_t>{};
     auto observed = std::vector<std::int32_t>{};
     auto tokenPtr = std::make_shared<std::int32_t>(7);
-    auto weakTokenPtr = std::weak_ptr<std::int32_t>{tokenPtr};
+    auto const weakTokenPtr = std::weak_ptr<std::int32_t>{tokenPtr};
     auto nestedSub = Subscription{};
 
     nestedSub = signal.connect(
@@ -93,7 +93,7 @@ namespace ao::async::test
           observed.push_back(-value);
         }
       });
-    auto otherSub = signal.connect([&](std::int32_t value) noexcept { observed.push_back(value * 10); });
+    auto const otherSub = signal.connect([&](std::int32_t value) noexcept { observed.push_back(value * 10); });
 
     signal.emit(1);
 
@@ -109,13 +109,13 @@ namespace ao::async::test
     auto signal = Signal<>{};
     std::int32_t callCount = 0;
 
-    auto firstSub = signal.connect(
+    auto const firstSub = signal.connect(
       [&] noexcept
       {
         ++callCount;
         signal.disconnectAll();
       });
-    auto secondSub = signal.connect([&] noexcept { callCount += 10; });
+    auto const secondSub = signal.connect([&] noexcept { callCount += 10; });
 
     signal.emit();
     signal.emit();
@@ -130,7 +130,7 @@ namespace ao::async::test
     auto observed = std::vector<std::string_view>{};
     auto addedSub = Subscription{};
     bool accepted = false;
-    auto firstSub = signal.connect(
+    auto const firstSub = signal.connect(
       [&]
       {
         observed.emplace_back("first");
@@ -142,7 +142,7 @@ namespace ao::async::test
     CHECK(accepted);
     CHECK_FALSE(signal.hasConnectedHandlers());
 
-    auto freshSub = signal.connect([&] { observed.emplace_back("fresh"); });
+    auto const freshSub = signal.connect([&] { observed.emplace_back("fresh"); });
     signal.emit();
     CHECK(observed == std::vector<std::string_view>{"first", "fresh"});
   }
@@ -162,7 +162,7 @@ namespace ao::async::test
     auto retiring = signal.connect([onRelease = std::move(onRelease)](std::int32_t)
                                    { [[maybe_unused]] auto const& lifetime = onRelease; });
     replaced = signal.connect([&](std::int32_t value) { observed.push_back(-value); });
-    auto kept = signal.connect([&](std::int32_t value) { observed.push_back(value); });
+    auto const kept = signal.connect([&](std::int32_t value) { observed.push_back(value); });
 
     retiring.reset();
     signal.emit(2);
@@ -201,10 +201,8 @@ namespace ao::async::test
 
     // Synchronous delivery is the terminal boundary. Deferred delivery may
     // still fail while constructing or admitting the owned task.
-    auto signal = Signal<std::int32_t>{};
-    auto executor = LoopExecutor{};
-    STATIC_REQUIRE(noexcept(signal.emit(0)));
-    STATIC_REQUIRE_FALSE(noexcept(signal.post(executor, 0)));
+    STATIC_REQUIRE(noexcept(std::declval<Signal<std::int32_t>&>().emit(0)));
+    STATIC_REQUIRE_FALSE(noexcept(std::declval<Signal<std::int32_t>&>().post(std::declval<LoopExecutor&>(), 0)));
   }
 
   TEST_CASE("Signal - a disconnecting handler does not starve later observers")
@@ -212,7 +210,7 @@ namespace ao::async::test
     auto signal = Signal<>{};
     auto observed = std::vector<std::int32_t>{};
     auto tokenPtr = std::make_shared<std::int32_t>(1);
-    auto weakTokenPtr = std::weak_ptr<std::int32_t>{tokenPtr};
+    auto const weakTokenPtr = std::weak_ptr<std::int32_t>{tokenPtr};
     auto firstSub = Subscription{};
 
     firstSub = signal.connect(
@@ -222,8 +220,8 @@ namespace ao::async::test
         observed.push_back(1);
         firstSub.reset();
       });
-    auto secondSub = signal.connect([&] noexcept { observed.push_back(2); });
-    auto laterSub = signal.connect([&] noexcept { observed.push_back(3); });
+    auto const secondSub = signal.connect([&] noexcept { observed.push_back(2); });
+    auto const laterSub = signal.connect([&] noexcept { observed.push_back(3); });
 
     signal.emit();
 
@@ -261,7 +259,7 @@ namespace ao::async::test
     auto executor = LoopExecutor{};
     auto signal = Signal<std::string const&>{};
     auto observed = std::vector<std::string>{};
-    auto sub = signal.connect(
+    auto const sub = signal.connect(
       [&](std::string const& value) noexcept
       {
         observed.push_back(value);

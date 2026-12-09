@@ -104,7 +104,7 @@ namespace ao::yaml::test
 
     auto const yamlText = toYamlString(dto);
     auto tree = parseYaml(yamlText);
-    auto root = tree.rootref();
+    auto const root = tree.rootref();
 
     CHECK(scalarView(findChild(root, "text")) == dto.text);
     CHECK(scalarView(findChild(root, "emptyText")).empty());

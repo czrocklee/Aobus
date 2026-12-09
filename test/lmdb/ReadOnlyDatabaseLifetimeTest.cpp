@@ -89,10 +89,10 @@ namespace ao::lmdb::test
     REQUIRE(byteDatabase.writer(setup).create(byteKey, createStringData("byte value")));
     REQUIRE(setup.commit());
     auto transaction = beginReadTransaction(environment);
-    auto oldReader = database.reader(transaction);
+    auto const oldReader = database.reader(transaction);
     auto oldIterator = oldReader.begin();
     REQUIRE(oldIterator != oldReader.end());
-    auto oldByteReader = byteDatabase.reader(transaction);
+    auto const oldByteReader = byteDatabase.reader(transaction);
     auto oldByteIterator = oldByteReader.lowerBound(byteKey);
     REQUIRE(oldByteIterator != oldByteReader.end());
     // No binding crosses the handoff; only the readonly transaction moves.
@@ -102,8 +102,8 @@ namespace ao::lmdb::test
     auto worker =
       std::jthread{[&]
                    {
-                     auto local = ReadTransaction{std::move(transaction)};
-                     auto reader = database.reader(local);
+                     auto const local = ReadTransaction{std::move(transaction)};
+                     auto const reader = database.reader(local);
                      auto const optValue = reader.get(1);
                      auto iterator = reader.begin();
 
@@ -114,7 +114,7 @@ namespace ao::lmdb::test
                        return;
                      }
 
-                     auto byteReader = byteDatabase.reader(local);
+                     auto const byteReader = byteDatabase.reader(local);
                      auto const optByteValue = byteReader.get(byteKey);
                      auto byteIterator = byteReader.lowerBound(byteKey);
 
@@ -133,7 +133,7 @@ namespace ao::lmdb::test
     worker.join();
     CHECK(received);
     CHECK_FALSE(transaction.isActive());
-    auto fresh = beginReadTransaction(environment);
+    auto const fresh = beginReadTransaction(environment);
     CHECK(database.reader(fresh).entryCount() == 1);
     CHECK(byteDatabase.reader(fresh).entryCount() == 1);
   }

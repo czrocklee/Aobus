@@ -353,7 +353,7 @@ namespace ao::rt::test
 
   TEST_CASE("readResourceBytes - cancellation before the first candidate stops the walk", "[concurrency]")
   {
-    auto fixture = CarrierFixture{3};
+    auto const fixture = CarrierFixture{3};
     auto const index = fixture.buildIndex();
     auto const cache = makeDisabledCache();
     auto const context = ResourceByteReadContext{
@@ -468,7 +468,7 @@ namespace ao::rt::test
 
   TEST_CASE("readResourceBytes - a resource with no candidate at all is no image")
   {
-    auto fixture = CarrierFixture{1};
+    auto const fixture = CarrierFixture{1};
     auto const index = fixture.buildIndex();
     auto const cache = makeDisabledCache();
     auto const context = ResourceByteReadContext{

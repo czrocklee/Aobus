@@ -53,7 +53,7 @@ namespace ao::cli::test
 
   TEST_CASE("CliRuntime - runTask returns worker completion on the CLI owner thread", "[concurrency]")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto out = std::ostringstream{};
     auto err = std::ostringstream{};
     auto cli = CliRuntime{out, err, library::test::kTestMusicLibraryMapBytes};
@@ -69,7 +69,7 @@ namespace ao::cli::test
 
   TEST_CASE("CliRuntime - runTask rethrows worker failure on the CLI owner thread", "[concurrency]")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto out = std::ostringstream{};
     auto err = std::ostringstream{};
     auto cli = CliRuntime{out, err, library::test::kTestMusicLibraryMapBytes};
@@ -81,10 +81,10 @@ namespace ao::cli::test
 
   TEST_CASE("CliRuntime - runTask throws cancellation after an explicit stop")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto out = std::ostringstream{};
     auto err = std::ostringstream{};
-    auto startedPtr = std::make_shared<std::atomic_bool>(false);
+    auto const startedPtr = std::make_shared<std::atomic_bool>(false);
     auto cli = CliRuntime{
       out, err, library::test::kTestMusicLibraryMapBytes, rt::LibraryDurability::Durable, temp.path() / "cache"};
     cli.options().root = temp.path();
@@ -96,7 +96,7 @@ namespace ao::cli::test
 
   TEST_CASE("CliRuntime - teardown drains callbacks queued by a foreign producer", "[concurrency]")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto out = std::ostringstream{};
     auto err = std::ostringstream{};
     bool callbackRan = false;

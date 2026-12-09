@@ -175,7 +175,7 @@ namespace ao::gtk::test
     SECTION("Setting the same playing track twice emits only one playing-changed signal")
     {
       std::int32_t playingChangedCount = 0;
-      auto connection =
+      auto const connection =
         sigc::scoped_connection{fixture.modelPtr->signalPlayingChanged().connect([&] { ++playingChangedCount; })};
 
       fixture.modelPtr->setPlayingTrackId(fixture.id1);
@@ -204,7 +204,7 @@ namespace ao::gtk::test
 
     SECTION("Setting playing track before binding a projection records state and emits the signal")
     {
-      auto emptyModelPtr = TrackListModel::create(fixture.rowCache);
+      auto const emptyModelPtr = TrackListModel::create(fixture.rowCache);
       std::int32_t playingChangedCount = 0;
       emptyModelPtr->signalPlayingChanged().connect([&] { ++playingChangedCount; });
 
@@ -218,7 +218,7 @@ namespace ao::gtk::test
     SECTION("Switching the playing track re-emits the signal without replacing the cached row")
     {
       std::int32_t playingChangedCount = 0;
-      auto connection =
+      auto const connection =
         sigc::scoped_connection{fixture.modelPtr->signalPlayingChanged().connect([&] { ++playingChangedCount; })};
 
       auto const retainedRowPtr = trackRowAt(*fixture.modelPtr, 0);
@@ -309,7 +309,7 @@ namespace ao::gtk::test
 
     SECTION("Clearing and unbinding projection")
     {
-      auto selectionPtr = Gtk::MultiSelection::create(fixture.modelPtr);
+      auto const selectionPtr = Gtk::MultiSelection::create(fixture.modelPtr);
       CHECK(::g_list_model_get_n_items(G_LIST_MODEL(selectionPtr->gobj())) == 2);
 
       fixture.modelPtr->clearProjection();
@@ -390,7 +390,7 @@ namespace ao::gtk::test
 
     auto movedItemPtr = Glib::RefPtr<TrackListItem>{};
     auto movedTitle = std::string{};
-    auto connection = sigc::scoped_connection{selectionPtr->signal_items_changed().connect(
+    auto const connection = sigc::scoped_connection{selectionPtr->signal_items_changed().connect(
       [&](::guint position, ::guint, ::guint added)
       {
         if (newPosition >= position && newPosition - position < added)
@@ -435,11 +435,11 @@ namespace ao::gtk::test
     auto const albumA1 = addRuntimeTrack(fixture.owner(), makeTrackSpec("A1", "Artist", "Album A"));
     auto const albumA2 = addRuntimeTrack(fixture.owner(), makeTrackSpec("A2", "Artist", "Album A"));
     auto const albumB = addRuntimeTrack(fixture.owner(), makeTrackSpec("B1", "Artist", "Album B"));
-    auto sourcePtr = rt::test::makeMutableTrackSource({albumA1, albumA2, albumB});
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const sourcePtr = rt::test::makeMutableTrackSource({albumA1, albumA2, albumB});
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(rowCache);
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(projectionPtr);
 
     CHECK(modelPtr->get_item_type() == TrackListItem::objectType());
@@ -451,7 +451,7 @@ namespace ao::gtk::test
       .groupBy = rt::TrackGroupKey::Album,
       .sortBy = {{.field = rt::TrackSortField::Album}},
     });
-    auto selectionPtr = Gtk::MultiSelection::create(modelPtr);
+    auto const selectionPtr = Gtk::MultiSelection::create(modelPtr);
     auto* const sectionModel = GTK_SECTION_MODEL(selectionPtr->gobj());
     REQUIRE(GTK_IS_SECTION_MODEL(sectionModel));
 
@@ -487,8 +487,8 @@ namespace ao::gtk::test
     auto& runtime = fixture.runtime();
     auto const firstTrackId = addRuntimeTrack(fixture.owner(), makeTrackSpec("First", "Artist", "Album"));
     auto const secondTrackId = addRuntimeTrack(fixture.owner(), makeTrackSpec("Second", "Artist", "Album"));
-    auto sourcePtr = rt::test::makeMutableTrackSource({firstTrackId, secondTrackId});
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const sourcePtr = rt::test::makeMutableTrackSource({firstTrackId, secondTrackId});
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
     auto const modelPtr = TrackListModel::create(rowCache);
@@ -532,34 +532,34 @@ namespace ao::gtk::test
 
     auto const trackA = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track 1", "Artist A", "Album A"));
     auto const trackB = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track 2", "Artist B", "Album B"));
-    auto sourcePtr = rt::test::makeMutableTrackSource({trackA, trackB});
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const sourcePtr = rt::test::makeMutableTrackSource({trackA, trackB});
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
     projectionPtr->setPresentation(rt::TrackPresentationSpec{
       .groupBy = rt::TrackGroupKey::Album,
       .sortBy = {{.field = rt::TrackSortField::Album}},
     });
 
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(rowCache);
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(projectionPtr);
 
-    auto selectionPtr = Gtk::MultiSelection::create(modelPtr);
+    auto const selectionPtr = Gtk::MultiSelection::create(modelPtr);
     auto* const sectionModel = GTK_SECTION_MODEL(selectionPtr->gobj());
     REQUIRE(GTK_IS_SECTION_MODEL(sectionModel));
 
     auto spy = SpyTrackListModelEvents{};
     spy.modelPtr = modelPtr;
-    auto spyConnection = sigc::scoped_connection{
+    auto const spyConnection = sigc::scoped_connection{
       modelPtr->signal_items_changed().connect(sigc::mem_fun(spy, &SpyTrackListModelEvents::handleItemsChanged))};
 
     auto projectionBatches = std::vector<rt::TrackListProjectionDeltaBatch>{};
-    auto projectionSubscription = projectionPtr->subscribe(
+    auto const projectionSubscription = projectionPtr->subscribe(
       [&projectionBatches](rt::TrackListProjectionDeltaBatch const& batch) { projectionBatches.push_back(batch); });
     projectionBatches.clear();
 
     auto sectionValidityDuringEvents = std::vector<bool>{};
-    auto sectionConnection = sigc::scoped_connection{modelPtr->signal_items_changed().connect(
+    auto const sectionConnection = sigc::scoped_connection{modelPtr->signal_items_changed().connect(
       [&sectionValidityDuringEvents, sectionModel](::guint, ::guint, ::guint)
       { sectionValidityDuringEvents.push_back(hasValidSectionRanges(sectionModel)); })};
 
@@ -609,11 +609,11 @@ namespace ao::gtk::test
     auto const trackA = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track A", "Artist", "Album"));
     auto const trackB = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track B", "Artist", "Album"));
     auto const trackC = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track C", "Artist", "Album"));
-    auto sourcePtr = rt::test::makeMutableTrackSource({trackA, trackB, trackC});
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const sourcePtr = rt::test::makeMutableTrackSource({trackA, trackB, trackC});
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(rowCache);
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(projectionPtr);
 
     auto const cachedTrackCPtr = trackRowAt(*modelPtr, 2);
@@ -623,13 +623,13 @@ namespace ao::gtk::test
     CHECK(cachedTrackCPtr->fieldText(rt::TrackField::Title) == "Track C");
 
     auto projectionBatches = std::vector<rt::TrackListProjectionDeltaBatch>{};
-    auto projectionSubscription = projectionPtr->subscribe(
+    auto const projectionSubscription = projectionPtr->subscribe(
       [&projectionBatches](rt::TrackListProjectionDeltaBatch const& batch) { projectionBatches.push_back(batch); });
     projectionBatches.clear();
 
     auto spy = SpyTrackListModelEvents{};
     spy.modelPtr = modelPtr;
-    auto spyConnection = sigc::scoped_connection{
+    auto const spyConnection = sigc::scoped_connection{
       modelPtr->signal_items_changed().connect(sigc::mem_fun(spy, &SpyTrackListModelEvents::handleItemsChanged))};
 
     SECTION("Update-only batches retain targeted notifications")
@@ -707,7 +707,7 @@ namespace ao::gtk::test
     SECTION("Rebinding a projection in the opposite order")
     {
       // Subscribing emits the reset synchronously, while the new projection is already bound.
-      auto reversedSourcePtr = rt::test::makeMutableTrackSource({fixture.id2, fixture.id1});
+      auto const reversedSourcePtr = rt::test::makeMutableTrackSource({fixture.id2, fixture.id1});
       fixture.modelPtr->bindProjection(
         fixture.runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{reversedSourcePtr}));
     }
@@ -736,7 +736,7 @@ namespace ao::gtk::test
     auto const trackA = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track A", "Artist", "Album"));
     auto const trackB = addRuntimeTrack(fixture.owner(), makeTrackSpec("Track B", "Artist", "Album"));
     auto sourcePtr = rt::test::makeMutableTrackSource({trackA, trackB});
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
     projectionPtr->setPresentation(rt::TrackPresentationSpec{.sortBy = {{.field = rt::TrackSortField::Title}}});
     // Subscribed before the row cache, the source re-sorts the projection while the
@@ -749,7 +749,7 @@ namespace ao::gtk::test
           sourcePtr->update(trackB);
         }
       });
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(projectionPtr);
 

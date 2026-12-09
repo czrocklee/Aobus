@@ -17,7 +17,7 @@ namespace ao::rt::test
   {
     auto sequence = IndexedTrackSequence{std::array{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}}};
     auto const before = ::ao::rt::detail::RuntimeOperationProbe::counts(sequence);
-    auto script = delta::RegularTrackEditScript{
+    auto const script = delta::RegularTrackEditScript{
       .edits =
         {
           delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}}},
@@ -42,7 +42,7 @@ namespace ao::rt::test
   {
     auto sequence = IndexedTrackSequence{std::array{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}}};
     auto const before = ::ao::rt::detail::RuntimeOperationProbe::counts(sequence);
-    auto script = delta::RegularTrackEditScript{
+    auto const script = delta::RegularTrackEditScript{
       .edits =
         {
           delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},

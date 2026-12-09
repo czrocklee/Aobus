@@ -65,7 +65,7 @@ namespace ao::rt::test
 
     std::optional<std::vector<std::string>> listOrderUris(library::MusicLibrary const& ml, std::string_view listName)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const listReader = ml.lists().reader(transaction);
       auto const trackReader = ml.tracks().reader(transaction);
 
@@ -104,7 +104,7 @@ namespace ao::rt::test
     auto ml1 = library::test::makeTestMusicLibrary(temp1.path(), temp1.path());
     auto const sourceLibraryId = [&]
     {
-      auto transaction = ml1.readTransaction();
+      auto const transaction = ml1.readTransaction();
       return ml1.metadataHeader(transaction).libraryId;
     }();
 
@@ -139,7 +139,7 @@ namespace ao::rt::test
     auto ml2 = library::test::makeTestMusicLibrary(temp2.path(), temp2.path());
     auto const targetLibraryId = [&]
     {
-      auto transaction = ml2.readTransaction();
+      auto const transaction = ml2.readTransaction();
       return ml2.metadataHeader(transaction).libraryId;
     }();
     REQUIRE(targetLibraryId != sourceLibraryId);
@@ -159,7 +159,7 @@ namespace ao::rt::test
     REQUIRE(importer.importFromYamlOffline(yamlPath, rt::ImportMode::Restore));
 
     {
-      auto transaction = ml2.readTransaction();
+      auto const transaction = ml2.readTransaction();
       auto const listReader = ml2.lists().reader(transaction);
 
       std::int32_t listCount = 0;
@@ -188,7 +188,7 @@ namespace ao::rt::test
 
   TEST_CASE("LibraryYaml - import remaps list parents regardless of YAML order")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
 
     std::ignore = library::test::addTrackWithUniqueFixtureUri(ml, library::test::makeEmptyTrackSpec("song.flac"));
@@ -219,7 +219,7 @@ library:
     REQUIRE(importer.importFromYamlOffline(yamlPath));
 
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const listReader = ml.lists().reader(transaction);
       // Restore recreates the Track under a fresh id, so the order must name that one.
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
@@ -293,7 +293,7 @@ library:
     CHECK(reportRes->targetScope == ImportTargetScope::Library);
     CHECK(reportRes->danglingReferencesIgnored == 3);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const listReader = ml.lists().reader(transaction);
 
     std::int32_t listCount = 0;
@@ -376,7 +376,7 @@ library:
     auto restored = std::vector<std::tuple<std::string, std::string, ListId>>{};
 
     {
-      auto transaction = target.readTransaction();
+      auto const transaction = target.readTransaction();
 
       for (auto const& [listId, view] : target.lists().reader(transaction))
       {
@@ -411,7 +411,7 @@ library:
       return planRes.error().message;
     };
 
-    auto changes = makeStateOnlyLibraryChanges(target);
+    auto const changes = makeStateOnlyLibraryChanges(target);
     auto cache = TrackSourceCache{target, changes};
     cache.reloadAllTracks();
 

@@ -126,17 +126,17 @@ namespace ao::gtk::test
         trackId4 = library::test::addTrackWithUniqueFixtureUri(
           musicLibrary, library::test::TrackSpec{.title = "Track 4", .duration = std::chrono::minutes{4}});
       }};
-    auto cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
 
-    auto modelPtr = TrackListModel::create(cache);
-    auto selectionModelPtr = Gtk::MultiSelection::create(modelPtr);
+    auto const modelPtr = TrackListModel::create(cache);
+    auto const selectionModelPtr = Gtk::MultiSelection::create(modelPtr);
 
-    auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     sourcePtr->addInitial(trackId1);
     sourcePtr->addInitial(trackId2);
     sourcePtr->addInitial(trackId3);
     sourcePtr->addInitial(trackId4);
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       fixture.runtime().views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
     modelPtr->bindProjection(projectionPtr);
     drainGtkEvents();
@@ -178,7 +178,7 @@ namespace ao::gtk::test
       {
         selectionModelPtr->select_item(1, true);
         std::size_t selectionChangeCount = 0;
-        auto subscription =
+        auto const subscription =
           sigc::scoped_connection{controller.signalSelectionChanged().connect([&] { ++selectionChangeCount; })};
 
         auto const restoredIds = std::vector{trackId4, TrackId{9999}, trackId1, trackId4};
@@ -230,7 +230,7 @@ namespace ao::gtk::test
       SECTION("signal propagation")
       {
         bool changed = false;
-        auto subscription =
+        auto const subscription =
           sigc::scoped_connection{controller.signalSelectionChanged().connect([&] { changed = true; })};
 
         selectionModelPtr->select_item(1, true);
@@ -245,7 +245,7 @@ namespace ao::gtk::test
         std::size_t requestCount = 0;
         double requestedX = 0.0;
         double requestedY = 0.0;
-        auto subscription = sigc::scoped_connection{controller.signalContextMenuRequested().connect(
+        auto const subscription = sigc::scoped_connection{controller.signalContextMenuRequested().connect(
           [&](double const xPosition, double const yPosition)
           {
             ++requestCount;
@@ -279,7 +279,7 @@ namespace ao::gtk::test
       {
         controller.configureActivation();
         std::size_t requestCount = 0;
-        auto subscription = sigc::scoped_connection{
+        auto const subscription = sigc::scoped_connection{
           controller.signalContextMenuRequested().connect([&](double, double) { ++requestCount; })};
         auto host = GtkWindowFixture{};
         host.window().set_default_size(400, 400);
@@ -307,14 +307,14 @@ namespace ao::gtk::test
 
         std::size_t tagEditRequestCount = 0;
         auto tagEditIds = std::vector<TrackId>{};
-        auto tagEditSubscription = sigc::scoped_connection{controller.signalTagEditRequested().connect(
+        auto const tagEditSubscription = sigc::scoped_connection{controller.signalTagEditRequested().connect(
           [&](std::vector<TrackId> const& ids, Gtk::Widget*)
           {
             ++tagEditRequestCount;
             tagEditIds = ids;
           })};
         auto activatedIds = std::vector<TrackId>{};
-        auto activatedSubscription = sigc::scoped_connection{
+        auto const activatedSubscription = sigc::scoped_connection{
           controller.signalTrackActivated().connect([&](TrackId trackId) { activatedIds.push_back(trackId); })};
 
         auto host = GtkWindowFixture{};
@@ -371,7 +371,7 @@ namespace ao::gtk::test
         drainGtkEvents();
 
         auto activatedIds = std::vector<TrackId>{};
-        auto activatedSubscription = sigc::scoped_connection{
+        auto const activatedSubscription = sigc::scoped_connection{
           controller.signalTrackActivated().connect([&](TrackId trackId) { activatedIds.push_back(trackId); })};
 
         auto host = GtkWindowFixture{};

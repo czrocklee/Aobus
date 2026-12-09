@@ -60,11 +60,11 @@ namespace ao::tui::test
       auto mutex = std::mutex{};
       auto cv = std::condition_variable{};
       auto called = std::atomic_bool{false};
-      auto watcher = SignalExitWatcher{[&]
-                                       {
-                                         called.store(true);
-                                         cv.notify_all();
-                                       }};
+      auto const watcher = SignalExitWatcher{[&]
+                                             {
+                                               called.store(true);
+                                               cv.notify_all();
+                                             }};
 
       if (::raise(signal) != 0)
       {
@@ -98,7 +98,7 @@ namespace ao::tui::test
       }
 
       {
-        auto watcher = SignalExitWatcher{[] {}};
+        auto const watcher = SignalExitWatcher{[] {}};
       }
 
       if (::raise(SIGINT) != 0)
@@ -136,11 +136,11 @@ namespace ao::tui::test
       auto mutex = std::mutex{};
       auto cv = std::condition_variable{};
       auto called = std::atomic_bool{false};
-      auto watcher = SignalExitWatcher{[&]
-                                       {
-                                         called.store(true);
-                                         cv.notify_all();
-                                       }};
+      auto const watcher = SignalExitWatcher{[&]
+                                             {
+                                               called.store(true);
+                                               cv.notify_all();
+                                             }};
 
       if (::GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) == 0 || !tryWaitForFlag(called, cv, mutex))
       {

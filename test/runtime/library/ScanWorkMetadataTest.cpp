@@ -94,7 +94,7 @@ namespace ao::rt::test
     CHECK(runRes->failureCount == 1);
     CHECK(runRes->insertedIds.empty());
     CHECK(runRes->mutatedIds.empty());
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.tracks().reader(transaction).entryCount() == 0);
     CHECK_FALSE(ml.manifest().reader(transaction).get("song.flac"));
     CHECK(ml.dictionary().size() == 0);

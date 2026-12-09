@@ -160,7 +160,7 @@ namespace ao::audio::test
     {
       auto timeline = detail::RenderTimeline{};
       timeline.armLookahead(std::make_unique<detail::RenderTimeline::Node>());
-      [[maybe_unused]] auto* const consumedNode = timeline.consumeLookaheadForRender();
+      [[maybe_unused]] auto const* const consumedNode = timeline.consumeLookaheadForRender();
       timeline.armLookahead(std::make_unique<detail::RenderTimeline::Node>());
     }
 
@@ -210,20 +210,20 @@ namespace ao::audio::test
     if (scenario == "platform-graph-observer-exception")
     {
       auto registry = backend::detail::BackendGraphRegistry{};
-      [[maybe_unused]] auto subscription =
+      [[maybe_unused]] auto const subscription =
         registry.subscribe("probe-route", [](auto const&) { throw std::runtime_error{"probe exception"}; });
     }
 
 #ifdef _WIN32
     if (scenario == "wasapi-device-observer-exception")
     {
-      auto hooksPtr = std::make_shared<backend::detail::WasapiProviderMonitorHooks>();
+      auto const hooksPtr = std::make_shared<backend::detail::WasapiProviderMonitorHooks>();
       hooksPtr->enumerateDevices = []
       { return std::vector<Device>{{.id = DeviceId{"probe-endpoint"}, .backendId = kBackendWasapi}}; };
       auto provider = backend::WasapiProvider{hooksPtr};
       auto callbackEntered = std::binary_semaphore{0};
       auto callbackCount = std::atomic_size_t{0};
-      auto subscription = provider.subscribeDevices(
+      auto const subscription = provider.subscribeDevices(
         [&](std::vector<Device> const&)
         {
           if (callbackCount.fetch_add(1, std::memory_order_relaxed) > 0)

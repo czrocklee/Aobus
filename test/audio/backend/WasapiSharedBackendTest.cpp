@@ -46,7 +46,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - identity and unopened lifecycle are stable")
   {
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
 
     CHECK(backend.backendId() == kBackendWasapi);
@@ -62,7 +62,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - cached properties round trip before opening a device")
   {
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
 
     REQUIRE(backend.set(props::kVolume, 0.25F));
@@ -87,9 +87,9 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - unopened property intent does not claim applied session state")
   {
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto received = std::vector<flow::Graph>{};
-    auto sub = registryPtr->subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
+    auto const sub = registryPtr->subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
 
     REQUIRE(backend.set(props::kVolume, -0.5F));
@@ -121,7 +121,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - a partial speaker set is rejected before endpoint access")
   {
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
     auto target = ::ao::audio::test::NoopRenderTarget{};
 
@@ -142,7 +142,7 @@ namespace ao::audio::backend::test
   {
     // The endpoint id names no real endpoint, so a regressed guard could only
     // surface an endpoint lookup failure here, never a native handle.
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
     auto target = ::ao::audio::test::NoopRenderTarget{};
 
@@ -195,7 +195,7 @@ namespace ao::audio::backend::test
   {
     // The endpoint id names no real endpoint, so a regressed guard could only
     // surface an endpoint lookup failure here, never a native handle.
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
     auto target = ::ao::audio::test::NoopRenderTarget{};
 
@@ -226,7 +226,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - geometry refusal outranks layout and precision refusals")
   {
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
     auto target = ::ao::audio::test::NoopRenderTarget{};
 
@@ -257,7 +257,7 @@ namespace ao::audio::backend::test
   {
     // The fake endpoint cannot supply native evidence. Two-channel S16 needs
     // four bytes per frame, so this rate cannot fit the WAVE byte-rate field.
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
     auto target = ::ao::audio::test::NoopRenderTarget{};
     auto sourceFormat = SignalFormat{.sampleRate = std::numeric_limits<std::uint32_t>::max(),
@@ -291,8 +291,8 @@ namespace ao::audio::backend::test
 
   TEST_CASE("WasapiSharedBackend - prewarm preserves complete admitted sets without endpoint negotiation")
   {
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
-    auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
 
     for (auto const source :
          {SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},

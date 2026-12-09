@@ -76,7 +76,7 @@ namespace ao::gtk::test
 
     std::unique_ptr<::GskRenderNode, RenderNodeDeleter> snapshotSoul(Gtk::Window& parent, AobusSoul& soul)
     {
-      auto snapshotPtr = Gtk::Snapshot::create();
+      auto const snapshotPtr = Gtk::Snapshot::create();
       parent.snapshot_child(soul, snapshotPtr);
       return std::unique_ptr<::GskRenderNode, RenderNodeDeleter>{::gtk_snapshot_to_node(snapshotPtr->gobj())};
     }
@@ -157,7 +157,7 @@ namespace ao::gtk::test
   TEST_CASE("AobusSoul - starts dormant without a minimum allocation")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto soul = AobusSoul{};
+    auto const soul = AobusSoul{};
     CHECK(soul.get_visible());
     CHECK(soul.has_css_class("ao-soul"));
     CHECK(soul.motionMode() == uimodel::AobusSoulMotionMode::Dormant);

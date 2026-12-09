@@ -101,7 +101,7 @@ namespace ao::rt::test
       auto missing = playbackTransport.state().output.selectedDevice;
       missing.deviceId = audio::DeviceId{"missing"};
       std::size_t idleCount = 0;
-      auto idleSub = playbackTransport.onIdle([&] { ++idleCount; });
+      auto const idleSub = playbackTransport.onIdle([&] { ++idleCount; });
 
       // Discovery will run *before* the queued terminal notifications, but
       // cannot make the requested route available until we deliver that turn.
@@ -185,7 +185,7 @@ namespace ao::rt::test
       // Only C -> A can splice; B never takes the read gate as a lookahead.
       .lossyFileName = "transport-playable-1.flac",
     }};
-    auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
+    auto const releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
     fixture.buildThreeTrackManualView();
     auto& succession = *fixture.successionPtr;
     auto& transport = fixture.transport.playbackTransport;
@@ -524,7 +524,7 @@ namespace ao::rt::test
   TEST_CASE("PlaybackSuccession - device metadata refresh preserves pending lookahead for one gapless advance",
             "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr, .blockedFileName = "transport-playable-1.flac"}};
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
@@ -862,7 +862,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSuccession - natural gapless advance invalidates a pending explicit start", "[concurrency]")
   {
-    auto gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = gatePtr,
       .blockedFileName = "transport-playable-2.flac",

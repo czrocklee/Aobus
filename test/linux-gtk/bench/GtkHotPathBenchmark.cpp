@@ -172,7 +172,7 @@ namespace ao::gtk::bench
       .target = rt::GlobalViewKind::AllTracks,
     }));
     auto const projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto const modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(projectionPtr);
     REQUIRE(modelPtr->get_n_items() == kTrackCount);
@@ -187,43 +187,43 @@ namespace ao::gtk::bench
 
     // Simulates one ColumnView relayout: every visible column asks the model for
     // the same row positions.
-    auto getItemSamples = timeRuns(kTimingRuns,
-                                   [&]
-                                   {
-                                     for (::guint row = 0; row < kWindowRows; ++row)
-                                     {
-                                       for (std::size_t column = 0; column < kWindowColumns; ++column)
-                                       {
-                                         [[maybe_unused]] auto const itemPtr = modelPtr->get_object(row);
-                                       }
-                                     }
-                                   });
+    auto const getItemSamples = timeRuns(kTimingRuns,
+                                         [&]
+                                         {
+                                           for (::guint row = 0; row < kWindowRows; ++row)
+                                           {
+                                             for (std::size_t column = 0; column < kWindowColumns; ++column)
+                                             {
+                                               [[maybe_unused]] auto const itemPtr = modelPtr->get_object(row);
+                                             }
+                                           }
+                                         });
     report(
       "model-get-item-window", getItemSamples, std::format("{} positions x {} columns", kWindowRows, kWindowColumns));
 
-    auto trackRowSamples = timeRuns(kTimingRuns,
-                                    [&]
-                                    {
-                                      for (::guint row = 0; row < kWindowRows; ++row)
-                                      {
-                                        auto const itemPtr =
-                                          std::dynamic_pointer_cast<TrackListItem>(modelPtr->get_object(row));
-                                        [[maybe_unused]] auto const rowPtr = modelPtr->trackRow(itemPtr->trackId());
-                                      }
-                                    });
+    auto const trackRowSamples =
+      timeRuns(kTimingRuns,
+               [&]
+               {
+                 for (::guint row = 0; row < kWindowRows; ++row)
+                 {
+                   auto const itemPtr = std::dynamic_pointer_cast<TrackListItem>(modelPtr->get_object(row));
+                   [[maybe_unused]] auto const rowPtr = modelPtr->trackRow(itemPtr->trackId());
+                 }
+               });
     report("model-track-row-window", trackRowSamples, std::format("{} rows", kWindowRows));
 
     // Full filter commits: the real per-commit path the quick filter drives after
     // its debounce, including projection rebuild and the model's delta batch.
     auto const narrowFilter = std::string{R"($title contains "Track 0004")"};
-    auto commitSamples = timeRuns(kTimingRuns,
-                                  [&]
-                                  {
-                                    REQUIRE(runtime.views().setFilter(viewId, narrowFilter));
-                                    drainGtkEvents();
-                                    REQUIRE(runtime.views().setFilter(viewId, ""));
-                                    drainGtkEvents();
-                                  });
+    auto const commitSamples = timeRuns(kTimingRuns,
+                                        [&]
+                                        {
+                                          REQUIRE(runtime.views().setFilter(viewId, narrowFilter));
+                                          drainGtkEvents();
+                                          REQUIRE(runtime.views().setFilter(viewId, ""));
+                                          drainGtkEvents();
+                                        });
     report("view-set-filter-commit", commitSamples, std::format("{} tracks", kTrackCount));
   }
 
@@ -235,7 +235,7 @@ namespace ao::gtk::bench
 
     auto changesExecutor = async::LoopExecutor{};
     auto changes = rt::LibraryChanges{changesExecutor, libraryRevision(storage.library()), "gtk-bench"};
-    auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = rt::CompletionService{storage.library(), changes, nullptr, aliasPolicyPtr.get()};
     auto completer = uimodel::TrackFilterCompleter{service};
 
@@ -249,23 +249,23 @@ namespace ao::gtk::bench
     std::size_t providerCalls = 0;
     std::int64_t providerNs = 0;
     auto optLastProviderInput = std::optional<std::pair<std::string, std::size_t>>{};
-    auto controller = EntryCompletionController{entry,
-                                                ao::test::englishMessageCatalog(),
-                                                [&](std::string_view text, std::size_t cursor)
-                                                {
-                                                  auto const start = nowNs();
-                                                  auto optResult = completer.complete(text, cursor);
+    auto const controller = EntryCompletionController{entry,
+                                                      ao::test::englishMessageCatalog(),
+                                                      [&](std::string_view text, std::size_t cursor)
+                                                      {
+                                                        auto const start = nowNs();
+                                                        auto optResult = completer.complete(text, cursor);
 
-                                                  if (countProviderCalls)
-                                                  {
-                                                    ++providerCalls;
-                                                    providerNs += nowNs() - start;
-                                                    optLastProviderInput.emplace(std::string{text}, cursor);
-                                                  }
+                                                        if (countProviderCalls)
+                                                        {
+                                                          ++providerCalls;
+                                                          providerNs += nowNs() - start;
+                                                          optLastProviderInput.emplace(std::string{text}, cursor);
+                                                        }
 
-                                                  return optResult;
-                                                },
-                                                EntryCompletionControllerOptions{.acceptOnReturn = true}};
+                                                        return optResult;
+                                                      },
+                                                      EntryCompletionControllerOptions{.acceptOnReturn = true}};
 
     auto const query = std::string{"Track 1234"};
     auto const firstKey = std::string_view{query}.substr(0, 1);
@@ -290,7 +290,7 @@ namespace ao::gtk::bench
 
     for (std::size_t run = 0; run < kTimingRuns; ++run)
     {
-      auto freshChanges = rt::test::makeStateOnlyLibraryChanges(storage.library());
+      auto const freshChanges = rt::test::makeStateOnlyLibraryChanges(storage.library());
       auto freshService = rt::CompletionService{storage.library(), freshChanges, nullptr, aliasPolicyPtr.get()};
       auto freshCompleter = uimodel::TrackFilterCompleter{freshService};
       auto const start = nowNs();
@@ -410,11 +410,11 @@ namespace ao::gtk::bench
       .target = rt::GlobalViewKind::AllTracks,
     }));
     auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto cache = TrackRowCache{runtime.library(), textCatalog};
+    auto const cache = TrackRowCache{runtime.library(), textCatalog};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
     auto window = Gtk::Window{};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const modelPtr = TrackListModel::create(cache);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto page = TrackViewPage{rt::kAllTracksListId,
                               modelPtr,
@@ -435,14 +435,14 @@ namespace ao::gtk::bench
     REQUIRE(modelPtr->get_n_items() == kTrackCount);
 
     auto const narrowFilter = std::string{R"($title contains "Track 0004")"};
-    auto commitSamples = timeRuns(kTimingRuns,
-                                  [&]
-                                  {
-                                    REQUIRE(runtime.views().setFilter(viewId, narrowFilter));
-                                    drainGtkEvents();
-                                    REQUIRE(runtime.views().setFilter(viewId, ""));
-                                    drainGtkEvents();
-                                  });
+    auto const commitSamples = timeRuns(kTimingRuns,
+                                        [&]
+                                        {
+                                          REQUIRE(runtime.views().setFilter(viewId, narrowFilter));
+                                          drainGtkEvents();
+                                          REQUIRE(runtime.views().setFilter(viewId, ""));
+                                          drainGtkEvents();
+                                        });
     report("page-filter-commit-realized", commitSamples, std::format("{} tracks", kTrackCount));
   }
 } // namespace ao::gtk::bench

@@ -160,7 +160,7 @@ namespace ao::library::test
     auto const trackId = *createRes;
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->metadata().title() == "Logical Track");
@@ -200,8 +200,8 @@ namespace ao::library::test
     }
 
     // Reopening admits the cold record's URI and its manifest binding.
-    auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto readTransaction = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->property().uri() == uri);
@@ -236,7 +236,7 @@ namespace ao::library::test
     REQUIRE(createRes);
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK(library.tracks().reader(readTransaction).entryCount() == 1);
     CHECK_FALSE(library.manifest().reader(readTransaction).get("missing-resource.flac"));
     REQUIRE(library.manifest().reader(readTransaction).get("accepted.flac"));
@@ -279,7 +279,7 @@ namespace ao::library::test
     REQUIRE(createRes);
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK(library.tracks().reader(readTransaction).entryCount() == 2);
     CHECK_FALSE(library.manifest().reader(readTransaction).get("oversized.flac"));
     auto const optExisting = library.tracks().reader(readTransaction).get(existingId);
@@ -308,7 +308,7 @@ namespace ao::library::test
         return {};
       }));
     REQUIRE(transaction.commit());
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK(library.tracks().reader(readTransaction).entryCount() == 1);
     auto const optTrack = library.tracks().reader(readTransaction).get(firstId);
     REQUIRE(optTrack);
@@ -328,11 +328,11 @@ namespace ao::library::test
     REQUIRE(transaction.apply(
       [&](LibraryWrite& write) -> Result<>
       {
-        auto writer = write.tracks();
-        auto complete = loadForEdit(writer, trackId);
+        auto const writer = write.tracks();
+        auto const complete = loadForEdit(writer, trackId);
         REQUIRE(writer.validate(complete));
 
-        auto hotOnly = loadForEdit(writer, trackId, TrackWriter::EditTier::Hot);
+        auto const hotOnly = loadForEdit(writer, trackId, TrackWriter::EditTier::Hot);
         auto hotOnlyRes = writer.validate(hotOnly);
         REQUIRE_FALSE(hotOnlyRes);
         CHECK(hotOnlyRes.error().code == Error::Code::InvalidInput);
@@ -404,7 +404,7 @@ namespace ao::library::test
     }
 
     REQUIRE(transaction.commit());
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->metadata().title() == expectedTitle);
@@ -465,8 +465,8 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto library = makeTestMusicLibrary(temp.path(), databasePath);
-    auto readTransaction = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), databasePath);
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->metadata().title().empty());
@@ -558,8 +558,8 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto library = makeTestMusicLibrary(temp.path(), db);
-    auto read = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), db);
+    auto const read = library.readTransaction();
     auto const optReopened = library.tracks().reader(read).get(id);
     REQUIRE(optReopened);
     checkBytes(*optReopened);
@@ -831,7 +831,7 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->metadata().title() == "After");
@@ -864,7 +864,7 @@ namespace ao::library::test
       }));
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->metadata().title() == "Before");
@@ -893,7 +893,7 @@ namespace ao::library::test
       }));
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
     CHECK(optTrack->property().uri() == "new.flac");
@@ -919,7 +919,7 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK_FALSE(library.tracks().reader(readTransaction).get(firstId));
     CHECK_FALSE(library.manifest().reader(readTransaction).get("first.flac"));
     REQUIRE(library.tracks().reader(readTransaction).get(secondId));
@@ -937,7 +937,7 @@ namespace ao::library::test
     REQUIRE(transaction.apply([](LibraryWrite& write) { return write.tracks().clear(); }));
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK(library.tracks().reader(readTransaction).entryCount() == 0);
     CHECK(library.manifest().reader(readTransaction).begin() == FileManifestStore::Reader::EndSentinel{});
   }

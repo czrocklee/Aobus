@@ -89,7 +89,7 @@ namespace ao::rt::test
 
     void checkAvailableOwner(library::MusicLibrary const& library, std::string_view uri, TrackId id)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optRow = library.manifest().reader(transaction).get(uri);
       REQUIRE(optRow);
       CHECK(optRow->trackId() == id);
@@ -131,7 +131,7 @@ namespace ao::rt::test
     CHECK(res->mutatedIds == std::vector{trackId});
     CHECK(res->failureCount == 0);
     CHECK(failures.count == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(transaction).get(trackId);
     REQUIRE(optTrack);
     auto const spec = library::test::trackSpecFromView(library, *optTrack);
@@ -166,7 +166,7 @@ namespace ao::rt::test
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
     CHECK(failures.count == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK_FALSE(library.tracks().reader(transaction).get(trackId));
     CHECK_FALSE(library.manifest().reader(transaction).get("song.flac"));
   }
@@ -199,7 +199,7 @@ namespace ao::rt::test
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
     CHECK(failures.count == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optManifest = library.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->trackId() == replacementTrackId);
@@ -245,7 +245,7 @@ namespace ao::rt::test
     CHECK(res->staleCount == 0);
     CHECK(res->failureCount == 0);
     CHECK(failures.count == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optManifest = library.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->status() == library::FileStatus::Missing);
@@ -272,7 +272,7 @@ namespace ao::rt::test
     CHECK(result.staleCount == 1);
     CHECK(result.failureCount == 0);
     REQUIRE(result.insertedIds.size() == 1);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const manifest = library.manifest().reader(transaction);
     auto const optPeer = manifest.get("Song.flac");
     REQUIRE(optPeer);
@@ -310,7 +310,7 @@ namespace ao::rt::test
     CHECK(result.staleCount == 1);
     CHECK(result.failureCount == 0);
     checkAvailableOwner(library, "Album/x.flac", peerId);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const manifest = library.manifest().reader(transaction);
     CHECK_FALSE(manifest.get("album/x.flac"));
     CHECK(library.tracks().reader(transaction).entryCount() == 2);
@@ -417,7 +417,7 @@ namespace ao::rt::test
     CHECK(result.failureCount == 0);
     CHECK(result.insertedIds.empty());
     checkAvailableOwner(library, "Album/disc/x.flac", peerId);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK(library.libraryRevision(transaction) == revision);
     CHECK_FALSE(library.manifest().reader(transaction).get("album/disc/x.flac"));
     CHECK(library.tracks().reader(transaction).entryCount() == 1);
@@ -473,7 +473,7 @@ namespace ao::rt::test
     CHECK(result.staleCount == 0);
     CHECK(result.failureCount == expectedFailures);
     CHECK(result.insertedIds.size() == 2);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const manifest = library.manifest().reader(transaction);
     auto const optPeer = manifest.get("Song.flac");
     REQUIRE(optPeer);
@@ -525,8 +525,8 @@ namespace ao::rt::test
     CHECK(res->staleCount == 0);
     CHECK(res->failureCount == 1);
     CHECK(failures.count == 1);
-    auto transaction = library.readTransaction();
-    auto trackReader = library.tracks().reader(transaction);
+    auto const transaction = library.readTransaction();
+    auto const trackReader = library.tracks().reader(transaction);
     auto const optOriginal = trackReader.get(originalTrackId);
     REQUIRE(optOriginal);
     CHECK(optOriginal->property().uri() == "song.flac");
@@ -577,7 +577,7 @@ namespace ao::rt::test
     CHECK(failures.count == 1);
     checkAvailableOwner(library, "song.flac", sourceId);
     checkAvailableOwner(library, "Album/x.flac", peerId);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const manifest = library.manifest().reader(transaction);
     CHECK_FALSE(manifest.get("album/x.flac"));
     CHECK_FALSE(manifest.get("other.flac"));
@@ -612,9 +612,9 @@ namespace ao::rt::test
     CHECK(res->staleCount == 0);
     CHECK(res->failureCount == 1);
     CHECK(failures.count == 1);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK_FALSE(library.tracks().reader(transaction).get(originalTrackId));
-    auto manifestReader = library.manifest().reader(transaction);
+    auto const manifestReader = library.manifest().reader(transaction);
     CHECK_FALSE(manifestReader.get("song.flac"));
     CHECK_FALSE(manifestReader.get("renamed.flac"));
     CHECK_FALSE(manifestReader.get("peer.flac"));

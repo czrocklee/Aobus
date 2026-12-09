@@ -141,7 +141,7 @@ namespace ao::gtk::layout::test
 
     std::vector<Credit> credits(rt::AppRuntime const& runtime, TrackId id)
     {
-      auto snapshot = runtime.library().snapshot();
+      auto const snapshot = runtime.library().snapshot();
       auto optEntries = snapshot.trackCredits(id);
       REQUIRE(optEntries);
       return *optEntries;
@@ -149,7 +149,7 @@ namespace ao::gtk::layout::test
 
     rt::TrackDetailSnapshot detail(rt::AppRuntime const& runtime, std::vector<TrackId> ids)
     {
-      auto snapshot = runtime.library().snapshot();
+      auto const snapshot = runtime.library().snapshot();
       auto sections = ao::test::requireValue(uimodel::loadTrackCreditsEditorBaseline(snapshot, ids));
       return {.trackIds = std::move(ids), .credits = std::move(sections)};
     }
@@ -305,7 +305,7 @@ namespace ao::gtk::layout::test
     undo.presentCreditsClearedUndo(replacement({{"Restored", CreditKind::Performer, "Piano"}}), std::move(session));
     bool replayReturned = false;
     bool replacedBeforeReplayReturned = false;
-    [[maybe_unused]] auto subscription = runtime.library().onAuthoringAvailabilityChanged(
+    [[maybe_unused]] auto const subscription = runtime.library().onAuthoringAvailabilityChanged(
       [&](rt::LibraryAuthoringAvailability const& availability) noexcept
       {
         if (availability.libraryRevision != publishedRevision)
@@ -384,7 +384,7 @@ namespace ao::gtk::layout::test
     REQUIRE(retiredName.get_text() == "A");
     REQUIRE(retiredName.grab_focus());
     emitClicked(button(editor, "ao-credit-delete"));
-    auto* focus = editor.get_root()->get_focus();
+    auto const* focus = editor.get_root()->get_focus();
     CHECK((focus == nullptr || !focus->is_ancestor(retiredName)));
     retiredName.set_text("Late A");
     drainGtkEvents();
@@ -633,7 +633,7 @@ namespace ao::gtk::layout::test
     {
       auto labels = std::vector<std::string>{};
 
-      for (auto* action : collectAll<Gtk::Button>(editor))
+      for (auto const* action : collectAll<Gtk::Button>(editor))
       {
         if (action->has_css_class("ao-credit-category") && action->get_visible())
         {
@@ -710,16 +710,16 @@ namespace ao::gtk::layout::test
   TEST_CASE("TrackCreditsEditor - Busy retains the complete draft while publication settles", "[concurrency]")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(temp, std::move(executorPtr));
     auto& runtime = ownerPtr->runtime();
-    auto retireWork = utility::ScopedRegistration{[&ownerPtr, executor]
-                                                  {
-                                                    ownerPtr->shutdown();
-                                                    executor->runUntilIdle();
-                                                  }};
+    auto const retireWork = utility::ScopedRegistration{[&ownerPtr, executor]
+                                                        {
+                                                          ownerPtr->shutdown();
+                                                          executor->runUntilIdle();
+                                                        }};
     auto const before =
       std::vector<Credit>{{"First", CreditKind::Performer, "Piano"}, {"Second", CreditKind::Performer, "Voice"}};
     auto const id = rt::test::addRuntimeTrack(*ownerPtr, {.credits = before});
@@ -780,7 +780,7 @@ namespace ao::gtk::layout::test
   TEST_CASE("TrackCreditsEditor - Unavailable reply retains the draft and reports unavailable editing")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto storage = library::test::makeTestMusicLibrary(temp.path() / "music", temp.path() / "db");
     auto executor = rt::test::ManualExecutor{};
     auto changes = rt::test::makeLibraryChanges(executor, storage);
@@ -790,13 +790,13 @@ namespace ao::gtk::layout::test
     auto notifications = rt::NotificationService{asyncRuntime};
     auto const before = std::vector<Credit>{{"Before", CreditKind::Performer, "Piano"}};
     auto const id = commands.addTrack({.credits = before});
-    auto retireWork = utility::ScopedRegistration{[&commands, &asyncRuntime, &executor]
-                                                  {
-                                                    commands.beginClosing();
-                                                    asyncRuntime.requestStop();
-                                                    asyncRuntime.join();
-                                                    executor.runUntilIdle();
-                                                  }};
+    auto const retireWork = utility::ScopedRegistration{[&commands, &asyncRuntime, &executor]
+                                                        {
+                                                          commands.beginClosing();
+                                                          asyncRuntime.requestStop();
+                                                          asyncRuntime.join();
+                                                          executor.runUntilIdle();
+                                                        }};
     auto const editing = uimodel::LibraryEditing{commands.commands()};
     auto sections =
       ao::test::requireValue(uimodel::loadTrackCreditsEditorBaseline(editing.library().snapshot(), std::array{id}));
@@ -814,7 +814,7 @@ namespace ao::gtk::layout::test
     emitClicked(button(editor, "ao-credits-commit"));
     REQUIRE(executor.tryWaitUntilQueued());
     commands.beginClosing();
-    auto hasUnavailable = [&notifications]
+    auto const hasUnavailable = [&notifications]
     {
       return std::ranges::any_of(notifications.feed().entries,
                                  [](auto const& notification)
@@ -839,16 +839,16 @@ namespace ao::gtk::layout::test
             "[concurrency]")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(temp, std::move(executorPtr));
     auto& runtime = ownerPtr->runtime();
-    auto retireWork = utility::ScopedRegistration{[&ownerPtr, executor]
-                                                  {
-                                                    ownerPtr->shutdown();
-                                                    executor->runUntilIdle();
-                                                  }};
+    auto const retireWork = utility::ScopedRegistration{[&ownerPtr, executor]
+                                                        {
+                                                          ownerPtr->shutdown();
+                                                          executor->runUntilIdle();
+                                                        }};
     auto const id = rt::test::addRuntimeTrack(*ownerPtr, {.credits = {{"Before", CreditKind::Performer, "Piano"}}});
     auto scope = FakeTrackDetailScope{detail(runtime, {id})};
     auto windowFixture = CreditsEditorWindowFixture{};
@@ -961,7 +961,7 @@ namespace ao::gtk::layout::test
     windowFixture.mount(editor);
     windowFixture.present();
 
-    auto checkMeasurements = [&]
+    auto const checkMeasurements = [&]
     {
       auto const width = measureWidget(editor, Gtk::Orientation::HORIZONTAL);
       auto const minimumWidthHeight = measureWidget(editor, Gtk::Orientation::VERTICAL, width.minimum);
@@ -1053,7 +1053,7 @@ namespace ao::gtk::layout::test
     windowFixture.mount(editor);
     windowFixture.present();
     click(editor, "ao-credits-edit");
-    auto rowButtons = [&editor](std::string const& cssClass)
+    auto const rowButtons = [&editor](std::string const& cssClass)
     {
       auto buttons = std::vector<Gtk::Button*>{};
 

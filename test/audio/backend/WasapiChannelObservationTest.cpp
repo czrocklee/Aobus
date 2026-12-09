@@ -60,9 +60,9 @@ namespace ao::audio::backend::test
                      selector));
     provider.shutdown();
 
-    auto registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
+    auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto received = std::vector<flow::Graph>{};
-    auto subscription =
+    auto const subscription =
       registryPtr->subscribe(device.id.raw(), [&](flow::Graph const& graph) { received.push_back(graph); });
     auto target = ::ao::audio::test::NoopRenderTarget{};
     auto backend = WasapiSharedBackend{device, kProfileShared, registryPtr};

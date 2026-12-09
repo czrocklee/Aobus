@@ -104,13 +104,13 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - external ALSA mute is not saved or restored as application intent")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto playbackSessionStore = ConfigStore{tempDir.path() / "application.yaml"};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr), &playbackSessionStore);
     auto& runtime = ownerPtr->runtime();
-    auto mixerStatePtr = std::make_shared<audio::backend::detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<audio::backend::detail::test::FakeMixerState>();
     mixerStatePtr->optHardwareMuted = true;
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     runtime.addAudioProvider(std::make_unique<AlsaMuteProvider>(mixerStatePtr));
@@ -164,7 +164,7 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackSession - ALSA hardware volume survives stop checkpoint shutdown and restore exactly")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const configPath = tempDir.path() / "application.yaml";
     auto playbackSessionStore = ConfigStore{configPath};
     auto sleeper = ControlledSleeper{};
@@ -172,7 +172,7 @@ namespace ao::rt::test
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr), &playbackSessionStore, &sleeper);
     auto& runtime = ownerPtr->runtime();
-    auto mixerStatePtr = std::make_shared<audio::backend::detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<audio::backend::detail::test::FakeMixerState>();
     mixerStatePtr->hardwareElements.push_back(
       {.id = {.name = "PCM", .index = 0U}, .rawRange = {.min = 0L, .max = 100L}, .rawLevels = {100L}});
     runtime.addAudioProvider(std::make_unique<AlsaMuteProvider>(mixerStatePtr));

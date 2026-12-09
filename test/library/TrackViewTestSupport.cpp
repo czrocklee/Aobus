@@ -86,7 +86,7 @@ namespace ao::library::test
       builder.customMetadata().add(key, value);
     }
 
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto transaction = writeTransaction(library);
     auto res = physicalSerializeColdTrack(builder, transaction, library.resources());

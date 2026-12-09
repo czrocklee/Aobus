@@ -71,7 +71,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - writes only changed playing titles and balances title ownership")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const first = rt::test::addRuntimeTrack(*runtimePtr, {.title = "First", .artist = "Artist"});
     auto const second = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Second", .artist = "Other"});
@@ -118,7 +118,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - Soul replaces fallback branding and changes independently of track text")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song"});
     auto writes = std::vector<std::string>{};
@@ -149,7 +149,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - identical output consumes semantic changes without delaying animation")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song"});
     auto writes = std::vector<std::string>{};
@@ -193,7 +193,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - animation coalesces to the latest frame without postponing its deadline")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song"});
     auto const other = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Other"});
@@ -224,7 +224,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - enabling Soul writes immediately after a title without Soul")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song"});
     auto writes = std::vector<std::string>{};
@@ -241,7 +241,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - animation coalesces without a current track")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto writes = std::vector<std::string>{};
     auto title = makeRecordingTitle(runtimePtr->runtime().library(), writes);
@@ -260,7 +260,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - content transport and settings changes bypass animation throttling")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song"});
     auto const other = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Other"});
@@ -325,7 +325,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - metadata controls cannot escape the title payload")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "曲名\n\033]2;injected\a\xc2\x9c"});
     auto writes = std::vector<std::string>{};
@@ -339,7 +339,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - failed writes restore once and disable further output")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto writes = std::vector<std::string>{};
     bool failUpdate = true;
@@ -410,7 +410,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - failed write after throttling restores once and retires output")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto writes = std::vector<std::string>{};
     bool returnFailure = false;
@@ -465,7 +465,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - unexpected sink exceptions remain programming failures")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto title = TerminalTitle{runtimePtr->runtime().library(),
                                [](std::string_view value)
@@ -484,7 +484,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - failed restoration retires ownership without escaping teardown")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     std::int32_t restoreAttempts = 0;
 
@@ -521,7 +521,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitle - sanitizes separator and C1 boundaries while preserving Unicode text")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "A\u2028B\u2029C\u009fD\u00a0E"});
     auto formatter = TerminalTitleFormatter{runtimePtr->runtime().library()};
@@ -538,7 +538,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitle - bounds wide titles without splitting Unicode or escape delimiters")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto longTitle = std::string{};
 
@@ -575,7 +575,7 @@ namespace ao::tui::test
 
   TEST_CASE("TerminalTitleFormatter - releases library observation before later publications")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song"});
     auto survivingPreview = TerminalTitleFormatter{runtimePtr->runtime().library()};
@@ -596,7 +596,7 @@ namespace ao::tui::test
   TEST_CASE("TerminalTitleFormatter - draft changes remain independent of the published title")
   {
     auto const now = std::chrono::steady_clock::time_point{};
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto runtimePtr = rt::test::makeRuntime(temp, std::make_unique<rt::test::QueuedExecutor>());
     auto const track = rt::test::addRuntimeTrack(*runtimePtr, {.title = "Song", .artist = "Artist"});
     auto writes = std::vector<std::string>{};

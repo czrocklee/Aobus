@@ -248,7 +248,7 @@ namespace ao::test
       source.assign(source.size(), '#');
     }
 
-    auto root = tree.rootref();
+    auto const root = tree.rootref();
     CHECK(yaml::scalarView(yaml::findChild(root, "name")) == "preserved");
   }
 

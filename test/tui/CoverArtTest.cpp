@@ -150,7 +150,7 @@ namespace ao::tui::test
 
   TEST_CASE("CoverArt - embedded BMP and GIF images remain supported")
   {
-    auto checkRedPreview = [](std::vector<std::byte> const& bytes)
+    auto const checkRedPreview = [](std::vector<std::byte> const& bytes)
     {
       auto const optPreview = decodeCoverArtPreview(bytes, 1, 1);
 
@@ -282,25 +282,25 @@ namespace ao::tui::test
 
     SECTION("exact dimension and pixel limits are accepted")
     {
-      auto limits = CoverArtDecodeLimits{.maximumDimension = 2, .maximumPixels = 4};
+      auto const limits = CoverArtDecodeLimits{.maximumDimension = 2, .maximumPixels = 4};
       CHECK(decodeCoverArtPreview(source, 1, 1, limits));
     }
 
     SECTION("source dimensions are checked before full decode")
     {
-      auto limits = CoverArtDecodeLimits{.maximumDimension = 1};
+      auto const limits = CoverArtDecodeLimits{.maximumDimension = 1};
       CHECK_FALSE(decodeCoverArtPreview(source, 1, 1, limits));
     }
 
     SECTION("source pixel count is bounded")
     {
-      auto limits = CoverArtDecodeLimits{.maximumPixels = 3};
+      auto const limits = CoverArtDecodeLimits{.maximumPixels = 3};
       CHECK_FALSE(decodeCoverArtPng(source, 1, 1, limits));
     }
 
     SECTION("PNG callback output stops retaining bytes at the configured limit")
     {
-      auto limits = CoverArtDecodeLimits{.maximumGeneratedBytes = 8};
+      auto const limits = CoverArtDecodeLimits{.maximumGeneratedBytes = 8};
       CHECK_FALSE(decodeCoverArtPng(support::onePixelRedPng(), 8, 4, limits));
     }
   }

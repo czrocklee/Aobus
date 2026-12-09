@@ -128,7 +128,7 @@ namespace ao::rt::test
     };
     auto items = std::vector<CompletionItem>(2);
     std::size_t renderedCount = 0;
-    auto makeItem = [&](VocabularyEntry const& entry)
+    auto const makeItem = [&](VocabularyEntry const& entry)
     {
       ++renderedCount;
       return CompletionItem{.displayText = entry.value, .insertText = entry.value};
