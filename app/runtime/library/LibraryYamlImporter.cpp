@@ -645,7 +645,7 @@ namespace ao::rt
           continue;
         }
 
-        auto builder = member->builder.makeBuilder();
+        auto const builder = member->builder.makeBuilder();
 
         if (auto res = trackWriter.update(*optExistingTrackId, builder); !res)
         {
@@ -1023,7 +1023,7 @@ namespace ao::rt
           return std::unexpected{textRes.error()};
         }
 
-        if (auto parsedRes = decodePortableRecordingDate(*textRes); !parsedRes)
+        if (auto const parsedRes = decodePortableRecordingDate(*textRes); !parsedRes)
         {
           return makeError(Error::Code::FormatRejected,
                            "Track record.recording-date must be an empty scalar or a canonical "
@@ -1471,7 +1471,7 @@ namespace ao::rt
           Error::Code::IoError, std::format("Cannot reread '{}': not a regular file", utility::pathToUtf8(path)));
       }
 
-      auto filePtr = std::unique_ptr<std::FILE, int (*)(std::FILE*)>{
+      auto const filePtr = std::unique_ptr<std::FILE, int (*)(std::FILE*)>{
         boost::filesystem::fopen(boost::filesystem::path{path.native()}, "rb"), &std::fclose};
 
       if (!filePtr)
@@ -1755,7 +1755,7 @@ namespace ao::rt
                                                : ImportTargetScope::Library;
 
     auto const& ml = _implPtr->ml;
-    auto readTransaction = ml.readTransaction();
+    auto const readTransaction = ml.readTransaction();
     preparedPtr->targetLibraryId = ml.metadataHeader(readTransaction).libraryId;
     preparedPtr->targetRevision = ml.libraryRevision(readTransaction);
 
@@ -1794,7 +1794,7 @@ namespace ao::rt
   {
     {
       auto const& ml = _implPtr->ml;
-      auto read = ml.readTransaction();
+      auto const read = ml.readTransaction();
 
       if (!prepared._implPtr->matchesTarget(ml.metadataHeader(read), ml.libraryRevision(read)))
       {
@@ -2409,8 +2409,8 @@ namespace ao::rt
   {
     auto preparedTracks = std::vector<PreparedTrack>{};
     preparedTracks.reserve(validated.tracks.size());
-    auto trackReader = ml.tracks().reader(transaction);
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const trackReader = ml.tracks().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
 
     for (auto const& track : validated.tracks)
     {
@@ -2535,7 +2535,7 @@ namespace ao::rt
                                                    ImportReport& report) const
   {
     auto trackWriter = transaction.tracks();
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
     auto const carrierGroups = groupCarrierMembers(tracks);
 
     for (auto const& preparedTrack : tracks)
@@ -2574,7 +2574,7 @@ namespace ao::rt
   {
     auto const& uri = preparedTrack.uri;
     auto const optExistingTrackId = preparedTrack.optExistingTrackId;
-    auto builder = preparedTrack.builder.makeBuilder();
+    auto const builder = preparedTrack.builder.makeBuilder();
     auto targetTrackId = kInvalidTrackId;
 
     if (optExistingTrackId)
@@ -2907,7 +2907,7 @@ namespace ao::rt
     {
       auto const key = rt::trackFieldId(map.field);
 
-      if (auto node = yaml::findChild(trackNode, key); node.readable())
+      if (auto const node = yaml::findChild(trackNode, key); node.readable())
       {
         if (map.stringSetter != nullptr)
         {
@@ -2989,7 +2989,7 @@ namespace ao::rt
   Result<> LibraryYamlImporter::Impl::overlayTagsAndCustomMetadata(library::TrackBuilder& builder,
                                                                    ryml::ConstNodeRef const& trackNode) const
   {
-    if (auto tagsNode = yaml::findChild(trackNode, "tags"); tagsNode.readable())
+    if (auto const tagsNode = yaml::findChild(trackNode, "tags"); tagsNode.readable())
     {
       if (auto res = requireSequence(tagsNode, "Track record.tags"); !res)
       {
@@ -3011,7 +3011,7 @@ namespace ao::rt
       }
     }
 
-    if (auto customNode = yaml::findChild(trackNode, "custom"); customNode.readable())
+    if (auto const customNode = yaml::findChild(trackNode, "custom"); customNode.readable())
     {
       if (auto res = requireMap(customNode, "Track record.custom"); !res)
       {
@@ -3059,7 +3059,8 @@ namespace ao::rt
       {.field = rt::TrackField::BitDepth, .u8Setter = [](auto& prop, auto value) { prop.bitDepth(BitDepth{value}); }},
     });
 
-    if (auto codecNode = yaml::findChild(trackNode, rt::trackFieldId(rt::TrackField::Codec)); codecNode.readable())
+    if (auto const codecNode = yaml::findChild(trackNode, rt::trackFieldId(rt::TrackField::Codec));
+        codecNode.readable())
     {
       auto codecRes = requireScalar(codecNode, "Track record.codec");
 
@@ -3082,7 +3083,7 @@ namespace ao::rt
     {
       auto const key = rt::trackFieldId(map.field);
 
-      if (auto node = yaml::findChild(trackNode, key); node.readable())
+      if (auto const node = yaml::findChild(trackNode, key); node.readable())
       {
         if (map.u32Setter != nullptr)
         {
@@ -3119,8 +3120,8 @@ namespace ao::rt
     ImportReport& report) const
   {
     auto listWriter = transaction.lists();
-    auto manifestReader = ml.manifest().reader(transaction);
-    auto trackReader = ml.tracks().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
+    auto const trackReader = ml.tracks().reader(transaction);
     auto yamlListIdToNewListId = std::unordered_map<std::uint32_t, ListId>{};
     yamlListIdToNewListId.reserve(lists.size());
 
@@ -3231,7 +3232,7 @@ namespace ao::rt
     auto const optListView = listWriter.get(childId);
     AO_INVARIANT(optListView, "Newly imported List {} is missing while assigning its parent", childId.raw());
 
-    auto builder = library::ListBuilder::fromView(*optListView).parentId(parentIt->second);
+    auto const builder = library::ListBuilder::fromView(*optListView).parentId(parentIt->second);
 
     if (auto res = listWriter.update(childId, builder); !res)
     {

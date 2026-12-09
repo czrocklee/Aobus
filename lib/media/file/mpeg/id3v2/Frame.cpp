@@ -130,7 +130,7 @@ namespace ao::media::file::mpeg::id3v2
         codeUnitCount > maxCodeUnitCount ? result.max_size() : codeUnitCount * kMaxUtf8BytesPerCodeUnit;
       result.reserve(worstCaseSize);
 
-      auto readCodeUnit = [bigEndian](std::uint8_t const* it) noexcept
+      auto const readCodeUnit = [bigEndian](std::uint8_t const* it) noexcept
       {
         return bigEndian ? static_cast<std::uint16_t>((static_cast<std::uint16_t>(it[0]) << 8) | it[1])
                          : static_cast<std::uint16_t>((static_cast<std::uint16_t>(it[1]) << 8) | it[0]);

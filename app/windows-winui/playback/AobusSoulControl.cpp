@@ -91,11 +91,11 @@ namespace winrt::Aobus::implementation
     _pauseGlyph.VerticalAlignment(Microsoft::UI::Xaml::VerticalAlignment::Center);
     _pauseGlyph.ColumnDefinitions().Append(Microsoft::UI::Xaml::Controls::ColumnDefinition{});
     _pauseGlyph.ColumnDefinitions().Append(Microsoft::UI::Xaml::Controls::ColumnDefinition{});
-    auto leftBar = Microsoft::UI::Xaml::Shapes::Rectangle{};
+    auto const leftBar = Microsoft::UI::Xaml::Shapes::Rectangle{};
     leftBar.Fill(_glyphBrush);
     leftBar.RadiusX(kPauseBarCornerRadius);
     leftBar.RadiusY(kPauseBarCornerRadius);
-    auto rightBar = Microsoft::UI::Xaml::Shapes::Rectangle{};
+    auto const rightBar = Microsoft::UI::Xaml::Shapes::Rectangle{};
     rightBar.Fill(_glyphBrush);
     rightBar.RadiusX(kPauseBarCornerRadius);
     rightBar.RadiusY(kPauseBarCornerRadius);

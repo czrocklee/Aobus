@@ -117,7 +117,7 @@ namespace ao::audio::backend::detail
 
           while (!pending.empty())
           {
-            auto next = std::move(pending.front());
+            auto const next = std::move(pending.front());
             pending.pop_front();
 
             for (auto const& weakSlotPtr : next.recipients)
@@ -202,7 +202,7 @@ namespace ao::audio::backend::detail
 
   void BackendGraphRegistry::PendingDelivery::deliver(std::stop_token stop) &&
   {
-    if (auto callback = std::exchange(_callback, {}); callback)
+    if (auto const callback = std::exchange(_callback, {}); callback)
     {
       callback(std::move(stop));
     }

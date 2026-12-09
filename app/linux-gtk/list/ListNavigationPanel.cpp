@@ -55,7 +55,7 @@ namespace ao::gtk
     _listScrolledWindow.set_child(_listView);
     _listView.add_css_class("ao-list-navigation");
 
-    auto factoryPtr = Gtk::SignalListItemFactory::create();
+    auto const factoryPtr = Gtk::SignalListItemFactory::create();
     factoryPtr->signal_setup().connect([this](Glib::RefPtr<Gtk::ListItem> const& listItemPtr)
                                        { setupNavListItem(listItemPtr); });
     factoryPtr->signal_bind().connect([this](Glib::RefPtr<Gtk::ListItem> const& listItemPtr)
@@ -63,7 +63,7 @@ namespace ao::gtk
 
     _listView.set_factory(factoryPtr);
 
-    auto headerFactoryPtr = Gtk::SignalListItemFactory::create();
+    auto const headerFactoryPtr = Gtk::SignalListItemFactory::create();
     headerFactoryPtr->signal_setup_obj().connect(
       [](Glib::RefPtr<Glib::Object> const& objectPtr)
       {
@@ -93,7 +93,7 @@ namespace ao::gtk
       });
     _listView.set_header_factory(headerFactoryPtr);
 
-    auto menuModelPtr = Gio::Menu::create();
+    auto const menuModelPtr = Gio::Menu::create();
     menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::ListNew), "win.list-new-smart-list");
     menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::GtkListNewPlaylist), "win.list-new-playlist");
     menuModelPtr->append(gtkText(_textCatalog, i18n::MessageId::ListEdit), "win.list-edit");
@@ -218,7 +218,7 @@ namespace ao::gtk
     filterLabel->set_hexpand(true);
     rowBox->append(*filterLabel);
 
-    auto clickControllerPtr = Gtk::GestureClick::create();
+    auto const clickControllerPtr = Gtk::GestureClick::create();
     clickControllerPtr->set_button(GDK_BUTTON_SECONDARY);
     clickControllerPtr->signal_pressed().connect(
       [this, listItemPtr, rowBox](std::int32_t /*nPress*/, double xPosition, double yPosition)
@@ -236,7 +236,7 @@ namespace ao::gtk
           return;
         }
 
-        auto rect = Gdk::Rectangle{
+        auto const rect = Gdk::Rectangle{
           static_cast<std::int32_t>(optPoint->get_x()), static_cast<std::int32_t>(optPoint->get_y()), 1, 1};
 
         if (_callbacks.onContextMenuRequested)
@@ -251,14 +251,14 @@ namespace ao::gtk
 
   void ListNavigationPanel::bindNavListItem(Glib::RefPtr<Gtk::ListItem> const& listItemPtr)
   {
-    auto treeListRowPtr = std::dynamic_pointer_cast<Gtk::TreeListRow>(listItemPtr->get_item());
+    auto const treeListRowPtr = std::dynamic_pointer_cast<Gtk::TreeListRow>(listItemPtr->get_item());
 
     if (!treeListRowPtr)
     {
       return;
     }
 
-    auto nodePtr = std::dynamic_pointer_cast<ListTreeItem>(treeListRowPtr->get_item());
+    auto const nodePtr = std::dynamic_pointer_cast<ListTreeItem>(treeListRowPtr->get_item());
 
     if (!nodePtr)
     {
@@ -281,7 +281,7 @@ namespace ao::gtk
       return;
     }
 
-    auto rowPtr = nodePtr->row();
+    auto const rowPtr = nodePtr->row();
 
     if (!rowPtr)
     {
@@ -351,15 +351,15 @@ namespace ao::gtk
 
     for (guint index = 0; index < itemCount; ++index)
     {
-      auto itemPtr = _treeListModelPtr->get_object(index);
-      auto treeListRowPtr = std::dynamic_pointer_cast<Gtk::TreeListRow>(itemPtr);
+      auto const itemPtr = _treeListModelPtr->get_object(index);
+      auto const treeListRowPtr = std::dynamic_pointer_cast<Gtk::TreeListRow>(itemPtr);
 
       if (!treeListRowPtr)
       {
         continue;
       }
 
-      auto nodePtr = std::dynamic_pointer_cast<ListTreeItem>(treeListRowPtr->get_item());
+      auto const nodePtr = std::dynamic_pointer_cast<ListTreeItem>(treeListRowPtr->get_item());
 
       if (nodePtr && nodePtr->listId() == listId)
       {
@@ -384,7 +384,7 @@ namespace ao::gtk
         return;
       }
 
-      auto treeListRowPtr = std::dynamic_pointer_cast<Gtk::TreeListRow>(_treeListModelPtr->get_object(position));
+      auto const treeListRowPtr = std::dynamic_pointer_cast<Gtk::TreeListRow>(_treeListModelPtr->get_object(position));
 
       if (treeListRowPtr == nullptr)
       {

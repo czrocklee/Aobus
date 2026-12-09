@@ -77,7 +77,7 @@ namespace ao::gtk
           return;
         }
 
-        if (auto callback = _onDismiss; callback)
+        if (auto const callback = _onDismiss; callback)
         {
           callback();
         }

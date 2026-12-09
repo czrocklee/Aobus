@@ -46,7 +46,7 @@ namespace ao::winui
         [pointerCallbackStatePtr, end](winrt::Windows::Foundation::IInspectable const&,
                                        winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args)
         {
-          if (auto statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
+          if (auto const statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
           {
             if (auto const pointerId = args.Pointer().PointerId(); statePtr->owner->_optPointerId == pointerId)
             {
@@ -185,7 +185,7 @@ namespace ao::winui
       [pointerCallbackStatePtr](winrt::Windows::Foundation::IInspectable const&,
                                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const& args)
       {
-        if (auto statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
+        if (auto const statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
         {
           auto* const owner = statePtr->owner;
           owner->setPointerOver(true);
@@ -202,7 +202,7 @@ namespace ao::winui
       [pointerCallbackStatePtr](winrt::Windows::Foundation::IInspectable const&,
                                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const&)
       {
-        if (auto statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
+        if (auto const statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
         {
           statePtr->owner->setPointerOver(true);
         }
@@ -211,7 +211,7 @@ namespace ao::winui
       [pointerCallbackStatePtr](winrt::Windows::Foundation::IInspectable const&,
                                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const&)
       {
-        if (auto statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
+        if (auto const statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
         {
           statePtr->owner->setPointerOver(true);
         }
@@ -220,7 +220,7 @@ namespace ao::winui
       [pointerCallbackStatePtr](winrt::Windows::Foundation::IInspectable const&,
                                 winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs const&)
       {
-        if (auto statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
+        if (auto const statePtr = pointerCallbackStatePtr.lock(); statePtr && statePtr->owner != nullptr)
         {
           statePtr->owner->setPointerOver(false);
         }

@@ -483,7 +483,7 @@ namespace ao::uimodel
                                                            std::int32_t targetWidth,
                                                            std::int32_t viewportWidth)
   {
-    auto resizedIt = std::ranges::find(specs, resizedField, &TrackColumnSolveSpec::field);
+    auto const resizedIt = std::ranges::find(specs, resizedField, &TrackColumnSolveSpec::field);
 
     if (resizedIt == specs.end())
     {

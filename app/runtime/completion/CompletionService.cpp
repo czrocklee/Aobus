@@ -410,7 +410,7 @@ namespace ao::rt
                         { return countsFor(creditVocabulary(kind)); });
     }
 
-    auto compress = [](DictionaryCounts const& counts)
+    auto const compress = [](DictionaryCounts const& counts)
     {
       auto frequencies = std::vector<DictionaryFrequency>{};
       frequencies.reserve(counts.size());
@@ -486,7 +486,7 @@ namespace ao::rt
 
     auto aliasIndices = boost::unordered_flat_map<std::uint32_t, std::uint32_t>{};
     aliasIndices.reserve(entryCount);
-    auto collectAliases = [&](std::span<DictionaryFrequency> const frequencies)
+    auto const collectAliases = [&](std::span<DictionaryFrequency> const frequencies)
     {
       for (auto& entry : frequencies)
       {

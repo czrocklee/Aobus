@@ -66,7 +66,7 @@ namespace ao::audio::detail
     {
       auto decoderPtr = makeDecoder(decoderFactory, input, std::nullopt);
 
-      auto info = decoderPtr->streamInfo();
+      auto const info = decoderPtr->streamInfo();
 
       if (info.sourceFormat.sampleRate == 0 || info.sourceFormat.channels == 0 ||
           info.sourceFormat.precisionBits == 0 || info.outputFormat.encoding == SampleEncoding::Unknown)

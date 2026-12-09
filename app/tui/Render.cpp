@@ -211,7 +211,7 @@ namespace ao::tui
 
     std::string helpShortcut(KeymapPlan const& keymapPlan, HelpPaneRowSpec const& spec)
     {
-      auto joinComplete = [&](std::span<KeyAction const> const actions)
+      auto const joinComplete = [&](std::span<KeyAction const> const actions)
       {
         auto result = std::string{};
 
@@ -428,9 +428,9 @@ namespace ao::tui
       using namespace ftxui;
       auto rows = Elements{};
 
-      for (auto& line : wrapCellText(value, columns))
+      for (auto const& line : wrapCellText(value, columns))
       {
-        rows.push_back(text(std::move(line)));
+        rows.push_back(text(line));
       }
 
       return vbox(std::move(rows));
@@ -485,7 +485,7 @@ namespace ao::tui
       auto const technicalSummary =
         uimodel::formatTechnicalSummary(row.codec, row.sampleRate, row.bitDepth, row.bitrate);
 
-      auto header = [&](std::size_t const index, std::string label)
+      auto const header = [&](std::size_t const index, std::string label)
       {
         auto headerPtr = text(fitCellText(
           ellipsizeToCellWidth(std::string{options.sections.expanded[index] ? "▾ " : "▸ "} + label, bodyColumns),
@@ -727,7 +727,7 @@ namespace ao::tui
   {
     using namespace ftxui;
     auto const workspaceOffset = std::max(0, columns - (options.separateBorders ? 0 : 1));
-    auto offset = [](std::int32_t width) { return filler() | size(WIDTH, EQUAL, width); };
+    auto const offset = [](std::int32_t width) { return filler() | size(WIDTH, EQUAL, width); };
 
     return dbox(
       {hbox({std::move(workspacePtr) | flex, offset(workspaceOffset)}),
@@ -816,7 +816,7 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    auto help = resolveHelpPane(textCatalog, keymapPlan);
+    auto const help = resolveHelpPane(textCatalog, keymapPlan);
     auto const title = std::string{overlayLabel(textCatalog, Overlay::Help)};
     auto const columns = resolvedHelpPaneColumns(help, title, terminalColumns);
     auto const widths = helpPaneColumnWidths(help, columns);

@@ -197,7 +197,7 @@ namespace ao::tui
     using namespace ftxui;
     using i18n::MessageId;
 
-    auto hint = [&](std::string_view key, MessageId label, Event event)
+    auto const hint = [&](std::string_view key, MessageId label, Event event)
     {
       return _mouseBindings.bind(style::shortcutChip(key,
                                                      ellipsizeToCellWidth(i18n::requiredText(_textCatalog, label),

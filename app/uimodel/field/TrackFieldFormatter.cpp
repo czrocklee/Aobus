@@ -253,7 +253,7 @@ namespace ao::uimodel
 
     bool first = true;
 
-    auto append = [&]<typename... Args>(bool condition, std::format_string<Args...> fmtStr, Args const&... args)
+    auto const append = [&]<typename... Args>(bool condition, std::format_string<Args...> fmtStr, Args const&... args)
     {
       if (condition)
       {

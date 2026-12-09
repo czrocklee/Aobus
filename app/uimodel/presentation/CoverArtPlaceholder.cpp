@@ -57,7 +57,7 @@ namespace ao::uimodel
       }
 
       auto const available = text.size() - offset;
-      auto continuation = [&text, offset](std::size_t const index)
+      auto const continuation = [&text, offset](std::size_t const index)
       { return (static_cast<unsigned char>(text[offset + index]) & kUtf8ContinuationMask) == kUtf8ContinuationValue; };
 
       if (first >= kUtf8TwoByteMinimum && first <= kUtf8TwoByteMaximum && available >= 2 && continuation(1))

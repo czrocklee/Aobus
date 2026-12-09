@@ -46,7 +46,7 @@ namespace ao::library
       return makeError(Error::Code::InvalidInput, "list parent cannot be the list itself");
     }
 
-    auto& writer = detail::WriteTransactionAccess::listStoreWriter(*_transaction);
+    auto const& writer = detail::WriteTransactionAccess::listStoreWriter(*_transaction);
     auto visited = std::unordered_set<ListId>{};
     auto current = parentId;
     bool isDirectCandidateParent = true;

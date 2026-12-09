@@ -38,19 +38,19 @@ namespace ao::gtk
   {
     auto registration = ActionMapRegistration{window, kWindowActionCount};
 
-    auto openActionPtr = Gio::SimpleAction::create(kOpenLibrary);
+    auto const openActionPtr = Gio::SimpleAction::create(kOpenLibrary);
     registration.add(openActionPtr, [this](Glib::VariantBase const&) { _importExport.openLibrary(); });
 
-    auto scanActionPtr = Gio::SimpleAction::create(kScanLibrary);
+    auto const scanActionPtr = Gio::SimpleAction::create(kScanLibrary);
     registration.add(scanActionPtr, [this](Glib::VariantBase const&) { _importExport.scanLibrary(); });
 
-    auto exportLibActionPtr = Gio::SimpleAction::create(kExportLibrary);
+    auto const exportLibActionPtr = Gio::SimpleAction::create(kExportLibrary);
     registration.add(exportLibActionPtr, [this](Glib::VariantBase const&) { _importExport.exportLibrary(); });
 
-    auto importLibActionPtr = Gio::SimpleAction::create(kImportLibrary);
+    auto const importLibActionPtr = Gio::SimpleAction::create(kImportLibrary);
     registration.add(importLibActionPtr, [this](Glib::VariantBase const&) { _importExport.importLibrary(); });
 
-    auto editLayoutActionPtr = Gio::SimpleAction::create(kEditLayout);
+    auto const editLayoutActionPtr = Gio::SimpleAction::create(kEditLayout);
     registration.add(editLayoutActionPtr,
                      [this](Glib::VariantBase const&)
                      {
@@ -60,7 +60,7 @@ namespace ao::gtk
                        }
                      });
 
-    auto savePanelSizesActionPtr = Gio::SimpleAction::create(kSavePanelSizesAsLayoutDefaults);
+    auto const savePanelSizesActionPtr = Gio::SimpleAction::create(kSavePanelSizesAsLayoutDefaults);
     registration.add(savePanelSizesActionPtr,
                      [this](Glib::VariantBase const&)
                      {
@@ -70,7 +70,7 @@ namespace ao::gtk
                        }
                      });
 
-    auto resetRuntimeLayoutStateActionPtr = Gio::SimpleAction::create(kResetRuntimeLayoutState);
+    auto const resetRuntimeLayoutStateActionPtr = Gio::SimpleAction::create(kResetRuntimeLayoutState);
     registration.add(resetRuntimeLayoutStateActionPtr,
                      [this](Glib::VariantBase const&)
                      {

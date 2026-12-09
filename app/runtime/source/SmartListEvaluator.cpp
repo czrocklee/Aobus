@@ -364,7 +364,7 @@ namespace ao::rt
 
     for (std::size_t index = 0; index < lists.size(); ++index)
     {
-      if (auto* const list = lists[index]; isEvaluatable(*list))
+      if (auto const* const list = lists[index]; isEvaluatable(*list))
       {
         bindings.emplace_back(index, *list->_current.planPtr, dictionaryContext);
       }
@@ -726,7 +726,7 @@ namespace ao::rt
 
     for (std::size_t index = 0; index < lists.size(); ++index)
     {
-      if (auto* const list = lists[index]; isInstalledForScan(list))
+      if (auto const* const list = lists[index]; isInstalledForScan(list))
       {
         bindings.emplace_back(index, *list->_current.planPtr, dictionaryContext);
       }

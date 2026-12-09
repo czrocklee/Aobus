@@ -285,7 +285,7 @@ namespace clang::tidy::readability
 
     // Include source parentheses for dependent records before constructors can resolve.
     // We want to skip 'auto x = some_function()' which binds a CallExpr to the VarDecl.
-    auto hasBadInit =
+    auto const hasBadInit =
       anyOf(hasInitializer(ignoringImplicit(cxxConstructExpr().bind("init"))),
             hasInitializer(ignoringImplicit(initListExpr().bind("init"))),
             hasInitializer(ignoringImplicit(parenListExpr().bind("init"))),
@@ -326,7 +326,7 @@ namespace clang::tidy::readability
     {
       for (;;)
       {
-        auto parents = context->getParents(node);
+        auto const parents = context->getParents(node);
 
         if (parents.empty())
         {

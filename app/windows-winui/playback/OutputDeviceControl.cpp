@@ -100,7 +100,7 @@ namespace ao::winui
         continue; // A copied Linux preference does not add a PipeWire switch to WASAPI.
       }
 
-      auto item = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem{};
+      auto const item = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem{};
       item.Text(winrt::to_hstring(row.isActive ? std::format("✓ {}", row.title) : row.title));
 
       if (row.kind != uimodel::OutputDeviceRow::Kind::DeviceProfile)
@@ -126,7 +126,7 @@ namespace ao::winui
 
     if (_flyout.Items().Size() == 0)
     {
-      auto item = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem{};
+      auto const item = winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem{};
       item.Text(resourceHstring(L"winui_playback_no_output_devices"));
       item.IsEnabled(false);
       _flyout.Items().Append(item);

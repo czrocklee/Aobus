@@ -29,7 +29,7 @@ namespace ao::audio::detail
                                          bool drained) const noexcept
   {
     auto const bytesPerFrame = engineFrameBytes.load(std::memory_order_relaxed);
-    auto frameCount = [bytesPerFrame](std::size_t bytes) noexcept
+    auto const frameCount = [bytesPerFrame](std::size_t bytes) noexcept
     {
       if (bytesPerFrame == 0U)
       {

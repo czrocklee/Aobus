@@ -71,7 +71,7 @@ namespace ao::uimodel
       }
 
       auto matches = std::move(directMatches);
-      auto appendBucket = [&](std::vector<rt::VocabularyEntry const*> const& bucket)
+      auto const appendBucket = [&](std::vector<rt::VocabularyEntry const*> const& bucket)
       {
         auto const count = std::min(bucket.size(), limit - matches.size());
         matches.insert(matches.end(), bucket.begin(), bucket.begin() + static_cast<std::ptrdiff_t>(count));

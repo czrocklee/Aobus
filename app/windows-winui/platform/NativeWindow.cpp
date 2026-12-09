@@ -24,7 +24,7 @@ namespace ao::winui
 
   HWND nativeWindowHandle(Window const& window)
   {
-    auto windowNative = window.as<::IWindowNative>();
+    auto const windowNative = window.as<::IWindowNative>();
     HWND handle = nullptr;
     winrt::check_hresult(windowNative->get_WindowHandle(&handle));
     return handle;

@@ -311,7 +311,7 @@ namespace ao::rt
     }
 
     auto const context = library::DictionaryReadContext{library.dictionary()};
-    auto binding = query::FormatBinding{plan, context};
+    auto const binding = query::FormatBinding{plan, context};
     auto output = std::string{};
     query::FormatEvaluator{}.evaluate(binding, *optView, output);
     return output;

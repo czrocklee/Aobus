@@ -906,7 +906,7 @@ namespace ao::tui
       return;
     }
 
-    auto* callback =
+    auto const* callback =
       _shell.inputMode() == ShellInputMode::QuickFilter ? &_filterCompletionCallback : &_commandCompletionCallback;
 
     if (!*callback)

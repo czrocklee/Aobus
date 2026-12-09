@@ -102,7 +102,7 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    auto elementPtr = text(" " + outputDeviceSummary(outputView) + " ");
+    auto const elementPtr = text(" " + outputDeviceSummary(outputView) + " ");
 
     if (hovered)
     {

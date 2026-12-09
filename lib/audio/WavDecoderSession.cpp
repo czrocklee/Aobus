@@ -406,7 +406,7 @@ namespace ao::audio
       auto const sampleCount = static_cast<std::size_t>(frames) * _implPtr->info.outputFormat.channels;
 
       _implPtr->pcmBuffer.resize(sampleCount * outputSampleBytes);
-      auto outputBytes = std::span<std::byte>{_implPtr->pcmBuffer};
+      auto const outputBytes = std::span<std::byte>{_implPtr->pcmBuffer};
 
       for (std::size_t sampleIndex = 0; sampleIndex < sampleCount; ++sampleIndex)
       {

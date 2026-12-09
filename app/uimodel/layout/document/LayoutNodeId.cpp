@@ -60,7 +60,7 @@ namespace ao::uimodel
     {
       auto result = std::string{};
 
-      auto appendSanitized = [&result](std::string_view text)
+      auto const appendSanitized = [&result](std::string_view text)
       {
         bool previousWasSeparator = false;
 

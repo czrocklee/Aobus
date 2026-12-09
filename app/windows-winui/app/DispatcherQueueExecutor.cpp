@@ -55,7 +55,7 @@ namespace ao::winui
     }
 
     auto const ownerThread = isCurrent();
-    auto optAdmission = _admission.tryAcquire(ownerThread);
+    auto const optAdmission = _admission.tryAcquire(ownerThread);
     AO_EXPECTS(optAdmission, "Dispatcher queue executor cannot accept work after its final drain");
 
     QueuedExecutorBase::dispatch(std::move(task));
@@ -68,7 +68,7 @@ namespace ao::winui
       return;
     }
 
-    auto optAdmission = _admission.tryAcquire(isCurrent());
+    auto const optAdmission = _admission.tryAcquire(isCurrent());
     AO_EXPECTS(optAdmission, "Dispatcher queue executor cannot accept work after its final drain");
     QueuedExecutorBase::defer(std::move(task));
   }

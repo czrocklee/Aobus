@@ -106,7 +106,7 @@ namespace ao::library
   {
     auto&& [id, buffer] = *_iter;
     auto const listId = ListId{static_cast<std::uint32_t>(id)};
-    auto view = ListView{buffer};
+    auto const view = ListView{buffer};
 
     AO_INVARIANT(view.isValid(), "List {} record is structurally corrupt after library validation", listId);
 

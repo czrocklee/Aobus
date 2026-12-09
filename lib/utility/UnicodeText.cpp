@@ -177,7 +177,8 @@ namespace ao::utility
 
         auto uText = UText UTEXT_INITIALIZER;
         UErrorCode status = U_ZERO_ERROR;
-        auto* const openedText = ::utext_openUTF8(&uText, text.data(), static_cast<std::int32_t>(text.size()), &status);
+        auto const* const openedText =
+          ::utext_openUTF8(&uText, text.data(), static_cast<std::int32_t>(text.size()), &status);
 
         if (U_FAILURE(status) != 0 || openedText == nullptr)
         {

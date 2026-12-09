@@ -253,8 +253,8 @@ namespace ao::audio::backend::detail
       cls.hardwareNotUnity = true;
     }
 
-    auto recordAmbiguousGains = [this, &recordGain, &recordGains, channelIsAmbiguous, scalarIsAmbiguous](
-                                  float& maxGain, float& minGain, bool& initialized)
+    auto const recordAmbiguousGains = [this, &recordGain, &recordGains, channelIsAmbiguous, scalarIsAmbiguous](
+                                        float& maxGain, float& minGain, bool& initialized)
     {
       if (channelIsAmbiguous)
       {

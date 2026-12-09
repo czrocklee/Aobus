@@ -166,9 +166,9 @@ namespace ao::async
     {
       throwIfStopRequested(stopToken);
 
-      auto executor = co_await boost::asio::this_coro::executor;
-      auto timerPtr = std::make_shared<boost::asio::steady_timer>(executor, delay);
-      auto cancelTimer = std::stop_callback{
+      auto const executor = co_await boost::asio::this_coro::executor;
+      auto const timerPtr = std::make_shared<boost::asio::steady_timer>(executor, delay);
+      auto const cancelTimer = std::stop_callback{
         stopToken,
         [executor, timerPtr] { boost::asio::dispatch(executor, [timerPtr] { std::ignore = timerPtr->cancel(); }); }};
 
@@ -329,7 +329,7 @@ namespace ao::async
       std::latch remaining;
     };
 
-    auto sharedPtr = std::make_shared<Shared>(std::move(chunks));
+    auto const sharedPtr = std::make_shared<Shared>(std::move(chunks));
 
     auto runNext = [sharedPtr]
     {
@@ -380,7 +380,7 @@ namespace ao::async
     sharedPtr->chunks = std::vector<compat::MoveOnlyFunction<void()>>{};
     // Move exceptions onto the calling thread before rethrowing so secondary
     // exception_ptrs are destroyed here even if a late helper still holds sharedPtr.
-    auto exceptions = std::move(sharedPtr->exceptions);
+    auto const exceptions = std::move(sharedPtr->exceptions);
 
     for (auto const& exception : exceptions)
     {
@@ -489,8 +489,8 @@ namespace ao::async
     }
     else
     {
-      auto executor = co_await boost::asio::this_coro::executor;
-      auto timerExecutor = boost::asio::make_strand(executor);
+      auto const executor = co_await boost::asio::this_coro::executor;
+      auto const timerExecutor = boost::asio::make_strand(executor);
       co_await boost::asio::co_spawn(timerExecutor, waitForTimerAsync(delay, stopToken), boost::asio::use_awaitable);
     }
 

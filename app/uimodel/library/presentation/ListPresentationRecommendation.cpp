@@ -103,7 +103,7 @@ namespace ao::uimodel
   rt::TrackPresentationSpec recommendListPresentation(ListPresentationContext const& context,
                                                       std::span<rt::TrackPresentationPreset const> builtinPresets)
   {
-    auto findPreset = [builtinPresets](rt::BuiltinPreset id) -> rt::TrackPresentationSpec
+    auto const findPreset = [builtinPresets](rt::BuiltinPreset id) -> rt::TrackPresentationSpec
     {
       auto const iter = std::ranges::find(builtinPresets, id, &rt::TrackPresentationPreset::presetId);
       return iter != builtinPresets.end() ? iter->spec : firstBuiltinSpec(builtinPresets);

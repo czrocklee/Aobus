@@ -99,7 +99,7 @@ namespace ao::rt
                                                                    library::ListView const& targetView)
     {
       auto plans = std::vector<ParentFilterPlan>{};
-      auto reader = library.lists().reader(transaction);
+      auto const reader = library.lists().reader(transaction);
       auto parentId = targetView.parentId();
       auto visited = std::unordered_set<ListId>{};
 
@@ -142,7 +142,7 @@ namespace ao::rt
                                  library::LibraryWrite const& transaction,
                                  std::span<TrackId const> trackIds)
     {
-      auto reader = library.tracks().reader(transaction);
+      auto const reader = library.tracks().reader(transaction);
 
       for (auto const trackId : trackIds)
       {
@@ -184,8 +184,8 @@ namespace ao::rt
         bindings.emplace_back(plan.plan, dictionaryContext);
       }
 
-      auto reader = library.tracks().reader(transaction);
-      auto evaluator = query::PlanEvaluator{};
+      auto const reader = library.tracks().reader(transaction);
+      auto const evaluator = query::PlanEvaluator{};
 
       for (auto const trackId : trackIds)
       {
@@ -229,7 +229,7 @@ namespace ao::rt
       // a later write. Materialize every List field used by the reply before
       // detail::applyTagPatchInTransaction performs any database mutation.
       {
-        auto listWriter = transaction.lists();
+        auto const listWriter = transaction.lists();
         auto viewRes = detail::requireList(listWriter, listId);
 
         if (!viewRes)
@@ -297,7 +297,7 @@ namespace ao::rt
       auto optList = std::optional<library::ListBuilder>{};
 
       {
-        auto listWriter = transaction.lists();
+        auto const listWriter = transaction.lists();
         auto viewRes = detail::requireList(listWriter, listId);
 
         if (!viewRes)

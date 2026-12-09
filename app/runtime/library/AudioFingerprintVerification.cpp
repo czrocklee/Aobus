@@ -343,9 +343,9 @@ namespace ao::rt
       [&confirmation, &report, &inspect, stopToken](std::stop_token const closingToken) -> Result<>
       {
         auto combined = std::stop_source{};
-        auto stop = [&combined] { std::ignore = combined.request_stop(); };
-        auto callerStop = std::stop_callback{stopToken, stop};
-        auto closingStop = std::stop_callback{closingToken, stop};
+        auto const stop = [&combined] { std::ignore = combined.request_stop(); };
+        auto const callerStop = std::stop_callback{stopToken, stop};
+        auto const closingStop = std::stop_callback{closingToken, stop};
         auto inspectionRes = inspect(combined.get_token());
 
         if (!inspectionRes)

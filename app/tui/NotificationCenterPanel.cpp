@@ -110,9 +110,9 @@ namespace ao::tui
       auto const messageColumns = std::max(1, bodyColumns - cellWidth(label) - cellWidth(" ") - dismissColumns);
       auto bodyRows = Elements{};
 
-      for (auto& line : wrapCellText(item.message, messageColumns))
+      for (auto const& line : wrapCellText(item.message, messageColumns))
       {
-        bodyRows.push_back(text(std::move(line)));
+        bodyRows.push_back(text(line));
       }
 
       auto rowPtr = hbox({

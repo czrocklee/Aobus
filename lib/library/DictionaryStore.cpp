@@ -400,7 +400,7 @@ namespace ao::library
 
       for (auto const& entry : delta)
       {
-        auto node = overlay.extract(entry);
+        auto const node = overlay.extract(entry);
         dictionary->_texts.append(std::move(node.key()));
         auto const inserted = dictionary->_stringToId.insert(node.mapped()).second;
         AO_INVARIANT(inserted, "Dictionary publication would rebind an existing string");
@@ -632,7 +632,7 @@ namespace ao::library::detail
     }
 
     AO_INVARIANT(_optPending);
-    auto inserted = impl.overlay.insert(_optPending->extract(entry->first));
+    auto const inserted = impl.overlay.insert(_optPending->extract(entry->first));
     AO_INVARIANT(inserted.inserted);
     auto idRes = impl.writeNew(inserted.position);
 

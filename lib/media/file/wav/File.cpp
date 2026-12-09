@@ -163,7 +163,7 @@ namespace ao::media::file::wav
       auto const& metadata = source.metadata();
       // The embedded reader already folded the chunk's repeated values, and
       // its fields replace those of an earlier chunk, as INFO fields do.
-      auto copyText = [&target](TextField field, std::string_view value)
+      auto const copyText = [&target](TextField field, std::string_view value)
       {
         if (!value.empty())
         {

@@ -16,13 +16,13 @@ namespace ao::audio::detail
 {
   PcmSource* RenderTimeline::activeSource() const noexcept
   {
-    auto* const node = _active.load(std::memory_order_acquire);
+    auto const* const node = _active.load(std::memory_order_acquire);
     return node != nullptr ? node->sourcePtr.get() : nullptr;
   }
 
   std::uint64_t RenderTimeline::activeSourceGeneration() const noexcept
   {
-    auto* const node = activeNode();
+    auto const* const node = activeNode();
     return node != nullptr ? node->sourceGeneration : 0;
   }
 
@@ -117,7 +117,7 @@ namespace ao::audio::detail
   std::shared_ptr<PcmSource> RenderTimeline::current() const
   {
     auto const lock = std::scoped_lock{_mutex};
-    auto* const node = _active.load(std::memory_order_acquire);
+    auto const* const node = _active.load(std::memory_order_acquire);
 
     if (node == _currentNodePtr.get())
     {

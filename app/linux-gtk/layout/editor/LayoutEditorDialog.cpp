@@ -308,7 +308,7 @@ namespace ao::gtk::layout::editor
       categoryMenus[categoryLabel]->append(
         layoutEditorVocabularyText(_textCatalog, componentSchema.displayName), "editor." + actionName);
 
-      auto addActionPtr = Gio::SimpleAction::create(actionName);
+      auto const addActionPtr = Gio::SimpleAction::create(actionName);
       _actionRegistration.add(
         addActionPtr, [this, type = componentSchema.id](Glib::VariantBase const&) { addComponent(type); });
 
@@ -318,7 +318,7 @@ namespace ao::gtk::layout::editor
         std::ranges::replace(wrapActionName, '.', '_');
         wrapMenuPtr->append(
           layoutEditorVocabularyText(_textCatalog, componentSchema.displayName), "editor." + wrapActionName);
-        auto wrapActionPtr = Gio::SimpleAction::create(wrapActionName);
+        auto const wrapActionPtr = Gio::SimpleAction::create(wrapActionName);
         _actionRegistration.add(
           wrapActionPtr, [this, type = componentSchema.id](Glib::VariantBase const&) { wrapNode(type); });
       }
@@ -593,7 +593,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::addComponent(std::string type)
   {
-    auto row = _treeView.get_selection()->get_selected();
+    auto const row = _treeView.get_selection()->get_selected();
 
     if (!row)
     {
@@ -635,7 +635,7 @@ namespace ao::gtk::layout::editor
 
   void LayoutEditorDialog::wrapNode(std::string containerType)
   {
-    auto row = _treeView.get_selection()->get_selected();
+    auto const row = _treeView.get_selection()->get_selected();
 
     if (!row)
     {
@@ -1277,7 +1277,7 @@ namespace ao::gtk::layout::editor
 
     auto const optComponentSchema = _registry.schema().component(node->type);
 
-    auto appendToListBox = [&](Gtk::ListBox* list, Gtk::Widget* rowContent)
+    auto const appendToListBox = [&](Gtk::ListBox* list, Gtk::Widget* rowContent)
     {
       if (!rowContent)
       {

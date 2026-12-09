@@ -273,7 +273,7 @@ namespace ao::winui
       return;
     }
 
-    if (auto openedRes = navigateTo(rt::kAllTracksListId); !openedRes)
+    if (auto const openedRes = navigateTo(rt::kAllTracksListId); !openedRes)
     {
       _items = makeTrackItemView(0, {}, uimodel::IndexedTrackRowCache::kDefaultMaximumEntries);
       _changed.emit();

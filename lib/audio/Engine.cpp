@@ -385,7 +385,7 @@ namespace ao::audio
 
       static bool tryRunNotifications(std::stop_token const& stopToken, Notifications& notifications)
       {
-        for (auto& notification : notifications)
+        for (auto const& notification : notifications)
         {
           if (stopToken.stop_requested())
           {
@@ -768,9 +768,9 @@ namespace ao::audio
     {
       // A stale error must not disarm a different successor. Only control
       // can arm one, so no new candidate can appear while we hold the lock.
-      if (auto* const armed = timeline.lookaheadNode(); armed != nullptr &&
-                                                        armed->sourceGeneration != sourceGeneration &&
-                                                        timeline.activeSourceGeneration() != sourceGeneration)
+      if (auto const* const armed = timeline.lookaheadNode(); armed != nullptr &&
+                                                              armed->sourceGeneration != sourceGeneration &&
+                                                              timeline.activeSourceGeneration() != sourceGeneration)
       {
         return std::nullopt;
       }
@@ -2590,7 +2590,7 @@ namespace ao::audio
 
   Result<Engine::PreparedPlaybackStart> detail::TrackPreparation::adoptStartUnlocked(Engine& engine) &&
   {
-    auto consumedPreparation = std::move(*this);
+    auto const consumedPreparation = std::move(*this);
     auto* const preparationImpl = consumedPreparation._implPtr.get();
 
     AO_INVARIANT((preparationImpl != nullptr && preparationImpl->purpose == Purpose::ExplicitStart &&
@@ -2631,7 +2631,7 @@ namespace ao::audio
 
   Result<Engine::PreparedNextResult> detail::TrackPreparation::adoptNextUnlocked(Engine& engine) &&
   {
-    auto consumedPreparation = std::move(*this);
+    auto const consumedPreparation = std::move(*this);
     auto* const preparationImpl = consumedPreparation._implPtr.get();
 
     AO_INVARIANT((preparationImpl != nullptr && preparationImpl->purpose == Purpose::GaplessLookahead &&

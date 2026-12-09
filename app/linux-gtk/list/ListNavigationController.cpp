@@ -305,7 +305,7 @@ namespace ao::gtk
                                                       _textCatalog,
                                                       parentListId,
                                                       *_dataProvider);
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->configurePlaylistTemplate();
     dialog->signal_response().connect(
       [this, dialog, tokenPtr](std::int32_t const responseId)
@@ -338,7 +338,7 @@ namespace ao::gtk
                                                       _textCatalog,
                                                       parentListId,
                                                       *_dataProvider);
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
 
     if (!initialExpression.empty())
     {
@@ -373,7 +373,7 @@ namespace ao::gtk
       return;
     }
 
-    auto scope = _editing.library().snapshot();
+    auto const scope = _editing.library().snapshot();
 
     if (auto const optNode = scope.listNode(listId); optNode)
     {
@@ -388,7 +388,7 @@ namespace ao::gtk
                                                         _textCatalog,
                                                         optNode->parentId,
                                                         *_dataProvider);
-      auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+      auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
       dialog->populate(listId, *optNode, optPres);
       dialog->signal_response().connect(
         [this, dialog, tokenPtr](std::int32_t responseId)
@@ -582,7 +582,7 @@ namespace ao::gtk
 
         dialog->close();
       });
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
     dialog->present();
   }
@@ -623,7 +623,7 @@ namespace ao::gtk
                                                  .responseId = Gtk::ResponseType::CLOSE,
                                                  .role = AppDialogActionRole::Cancel}},
                                 Gtk::ResponseType::CLOSE);
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
   }
 } // namespace ao::gtk

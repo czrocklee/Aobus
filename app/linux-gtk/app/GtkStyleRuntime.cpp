@@ -393,7 +393,7 @@ namespace ao::gtk
   {
     try
     {
-      if (auto busPtr = Gio::DBus::Connection::get_sync(Gio::DBus::BusType::SESSION); busPtr)
+      if (auto const busPtr = Gio::DBus::Connection::get_sync(Gio::DBus::BusType::SESSION); busPtr)
       {
         _dbusConnectionPtr = busPtr;
         auto const subscriptionId = _dbusConnectionPtr->signal_subscribe(

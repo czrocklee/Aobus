@@ -970,11 +970,11 @@ namespace ao::tui
           trackPresentationDisplayLabel(textCatalog, presentation.presetId, library.presentationEntries());
         auto mainContentPtr = workspacePanel(std::move(tableElementPtr), presentationTitle, hoveredButton);
         auto popoverElementPtr = ftxui::Element{};
-        auto mainLayerPopover = [&](ftxui::Box const& rootAnchor,
-                                    AnchoredOverlayPlacement const placement,
-                                    std::int32_t const columns,
-                                    std::int32_t const rows,
-                                    ftxui::Element contentPtr)
+        auto const mainLayerPopover = [&](ftxui::Box const& rootAnchor,
+                                          AnchoredOverlayPlacement const placement,
+                                          std::int32_t const columns,
+                                          std::int32_t const rows,
+                                          ftxui::Element contentPtr)
         {
           return followingAnchoredOverlay(std::move(contentPtr),
                                           rootAnchor,
@@ -1346,7 +1346,7 @@ namespace ao::tui
     }
 
     auto const appConfigStorePtr = openAppConfigStore(optAppConfigPath);
-    auto preferencesRes = loadPreferences(*appConfigStorePtr);
+    auto const preferencesRes = loadPreferences(*appConfigStorePtr);
 
     auto preferences = preferencesRes.value_or(Preferences{});
     auto localeRes = createWorkspaceLocale(preferences.language);
@@ -1359,7 +1359,7 @@ namespace ao::tui
 
     auto textCatalog = std::move(localeRes->catalog);
     auto textOrderingPolicyPtr = std::move(localeRes->orderingPtr);
-    auto completionAliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const completionAliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto coverDeliveryMode = coverDeliveryModeFor(options, preferences);
     auto keymap = uimodel::loadKeymap(*appConfigStorePtr, defaultKeymap());
     auto keymapPlan = KeymapPlan{keymap};
@@ -1436,7 +1436,7 @@ namespace ao::tui
     bool layoutStateDirty = false;
     bool layoutFailureReported = false;
     bool layoutCheckpointRequested = false;
-    auto saveLayoutState = [&]
+    auto const saveLayoutState = [&]
     {
       checkpointLayout(layoutStateStore,
                        trackColumnLayouts,
@@ -1451,9 +1451,9 @@ namespace ao::tui
     auto requestLayoutCheckpoint = [&]
     { scheduleLayoutCheckpoint(screen, layoutStateDirty, layoutCheckpointRequested); };
     // Interactive layout edits only resize columns; they do not change row path demand.
-    auto columnLayoutsSub =
+    auto const columnLayoutsSub =
       trackColumnLayouts.signalChanged().connect([&](ListId const) { requestLayoutCheckpoint(); });
-    auto listPresentationsSub =
+    auto const listPresentationsSub =
       listPresentations.signalChanged().connect([&](ListId const) { requestLayoutCheckpoint(); });
     auto library = LibraryController{
       runtime.library(), runtime.views(), runtime.workspace(), textCatalog, listPresentations, trackColumnLayouts};
@@ -1478,7 +1478,7 @@ namespace ao::tui
     auto soulSettling = std::atomic_bool{false};
     auto playbackClock = uimodel::PlaybackPositionInterpolator{};
     auto optPreviewElapsed = std::optional<std::chrono::milliseconds>{};
-    auto playbackTime =
+    auto const playbackTime =
       uimodel::PlaybackPositionViewModel{playback,
                                          [&](uimodel::PlaybackPositionViewState const& view)
                                          {
@@ -1500,7 +1500,7 @@ namespace ao::tui
                                  chromeText(textCatalog, i18n::MessageId::CommonReady),
                                  rt::NotificationLifetime::transient());
 
-    auto playbackSub =
+    auto const playbackSub =
       playback.events().onSnapshot([requestRefresh](rt::PlaybackSnapshot const&) { requestRefresh(); });
     auto outputDevices =
       OutputDeviceController{playback, textCatalog, makeOutputDeviceIntent(*appConfigStorePtr), requestRefresh};
@@ -1629,7 +1629,7 @@ namespace ao::tui
       .hasPendingSubmittedWrite = makeSubmittedWriteGate(trackEdit, listAuthoring),
     }};
     activeExit = &exitController;
-    auto requestGracefulExit = [&exitController] { exitController.requestExit(); };
+    auto const requestGracefulExit = [&exitController] { exitController.requestExit(); };
     auto events = EventController{
       shell,
       library,
@@ -1714,9 +1714,9 @@ namespace ao::tui
       .soulSettling = soulSettling,
       .soulClock = {},
     };
-    auto rendererPtr = ftxui::Renderer([&frameRenderer] { return frameRenderer(); });
+    auto const rendererPtr = ftxui::Renderer([&frameRenderer] { return frameRenderer(); });
 
-    auto componentPtr =
+    auto const componentPtr =
       ftxui::CatchEvent(rendererPtr, [&](ftxui::Event const& event) { return events.tryHandleEvent(event); });
 
     // FTXUI Loop::Loop calls ScreenInteractive::Install, which disables ISIG
@@ -1727,7 +1727,7 @@ namespace ao::tui
     // FTXUI's bypass. Watcher destruction restores those handlers before
     // Loop::~Loop uninstalls terminal mode.
     auto loop = ftxui::Loop{&screen, componentPtr};
-    auto refreshTick =
+    auto const refreshTick =
       PeriodicRefresh{screen,
                       kPlaybackTickInterval,
                       [&clockTickActive, &activityAutoDismissActive, &soulSettling]

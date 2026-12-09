@@ -847,7 +847,7 @@ namespace ao::media::mp4
       visitChildren(table,
                     [this, &sizes, &chunkOffsets, &sampleToChunk, &timeToSample](AtomView const& atom)
                     {
-                      auto type = atom.type();
+                      auto const type = atom.type();
 
                       if (auto const atomPayload = atom.payload(); type == "stsz")
                       {

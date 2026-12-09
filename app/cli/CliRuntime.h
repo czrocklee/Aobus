@@ -78,7 +78,7 @@ namespace ao::cli
       requires(!std::is_void_v<T>)
     T runTask(async::Task<T> task)
     {
-      auto optResultPtr = std::make_shared<std::optional<T>>();
+      auto const optResultPtr = std::make_shared<std::optional<T>>();
       runTask(storeTaskResultAsync(std::move(task), optResultPtr));
       auto optResult = std::move(*optResultPtr);
 

@@ -124,7 +124,7 @@ namespace ao::tui
         parts.push_back(statusAction(style::shortcutChip(key, label), action, state));
       };
 
-      auto appendActionChip = [&](KeyAction const action, std::string_view const label)
+      auto const appendActionChip = [&](KeyAction const action, std::string_view const label)
       { appendChip(action, workspaceShortcut(keymapPlan, action, state.hasTrackSelection), label); };
 
       auto const focusKey =
@@ -585,7 +585,7 @@ namespace ao::tui
   ftxui::Element activityCompactLine(uimodel::ActivityCompactState const& compact, bool const plain)
   {
     auto parts = ftxui::Elements{};
-    auto color = plain ? ftxui::nothing : activityKindColor(compact.kind);
+    auto const color = plain ? ftxui::nothing : activityKindColor(compact.kind);
     parts.push_back(ftxui::text(activityKindLabel(compact.kind)) | color | ftxui::bold);
     parts.push_back(ftxui::text(" "));
     parts.push_back(ftxui::text(compact.text) | color);
@@ -622,7 +622,7 @@ namespace ao::tui
     clearStatusHitRegions(state);
 
     auto const hasActivity = hasVisibleActivity(state.activityStatus);
-    auto fallbackShell = ShellInteractionModel{};
+    auto const fallbackShell = ShellInteractionModel{};
     auto const& shell = state.shell == nullptr ? fallbackShell : *state.shell;
 
     if (shell.inputMode() == ShellInputMode::QuickFilter)

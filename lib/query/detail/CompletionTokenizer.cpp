@@ -199,7 +199,7 @@ namespace ao::query::detail
 
   std::vector<CompletionToken> tokenizeCompletionQuery(std::string_view text)
   {
-    auto input = lexy::string_input<lexy::utf8_char_encoding>{text};
+    auto const input = lexy::string_input<lexy::utf8_char_encoding>{text};
     auto scanner = lexy::scan(input, lexy::noop);
     auto tokens = std::vector<CompletionToken>{};
 

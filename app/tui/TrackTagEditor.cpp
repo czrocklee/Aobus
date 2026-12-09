@@ -475,11 +475,11 @@ namespace ao::tui
     // none does has no starting point the box does not already show, so only a
     // partly carried one spends a column on it.
     auto const partlyCarried = tag.originalCount > 0 && tag.originalCount < total;
-    auto countText = partlyCarried ? std::format("{}/{}", tag.originalCount, total) : std::string{};
+    auto const countText = partlyCarried ? std::format("{}/{}", tag.originalCount, total) : std::string{};
 
     if (tag.intent == TagIntent::Preserve)
     {
-      return text(std::move(countText));
+      return text(countText);
     }
 
     auto const verbId =
@@ -536,14 +536,14 @@ namespace ao::tui
     if (_offersNewTag)
     {
       auto const isFocused = _focusedTagRow == _visibleTags.size();
-      auto newTagText =
+      auto const newTagText =
         i18n::requiredFormat(_textCatalog, MessageId::TuiEditorTagsActionAddNew, {{"name", _tagQuery.value()}});
 
       rows.push_back(SelectableListRow{
         .elementPtr = hbox({
           marker(isFocused),
           text("    "),
-          text(std::move(newTagText)) | bold,
+          text(newTagText) | bold,
         }),
         .box = &_rowBoxes.back(),
       });

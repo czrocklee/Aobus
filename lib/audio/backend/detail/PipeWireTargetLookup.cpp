@@ -125,7 +125,7 @@ namespace ao::audio::backend::detail
         return makeError(Error::Code::InitFailed, "Failed to start PipeWire target lookup");
       }
 
-      auto registryPtr = PwRegistryPtr{::pw_core_get_registry(&core, PW_VERSION_REGISTRY, 0)};
+      auto const registryPtr = PwRegistryPtr{::pw_core_get_registry(&core, PW_VERSION_REGISTRY, 0)};
       auto registryListener = SpaHookGuard{};
 
       if (!registryPtr ||

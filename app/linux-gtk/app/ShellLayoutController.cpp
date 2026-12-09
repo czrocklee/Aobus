@@ -633,11 +633,11 @@ namespace ao::gtk
     uimodel::PreparedLayout const& preparedLayout,
     uimodel::LayoutBuildSnapshot buildSnapshot)
   {
-    auto ctx = layout::LayoutBuildContext{.registry = _registry,
-                                          .actionRegistry = _actionRegistry,
-                                          .parentWindow = _parentWindow,
-                                          .session = _session,
-                                          .buildSnapshot = std::move(buildSnapshot)};
+    auto const ctx = layout::LayoutBuildContext{.registry = _registry,
+                                                .actionRegistry = _actionRegistry,
+                                                .parentWindow = _parentWindow,
+                                                .session = _session,
+                                                .buildSnapshot = std::move(buildSnapshot)};
     return _host.prepare(ctx, preparedLayout);
   }
 

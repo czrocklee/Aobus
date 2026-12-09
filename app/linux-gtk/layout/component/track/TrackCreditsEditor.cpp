@@ -348,7 +348,7 @@ namespace ao::gtk::layout
   {
     AO_EXPECTS(_optDetailEditing);
     auto const& editing = _optDetailEditing.value().editing;
-    auto snapshot = editing.library().snapshot();
+    auto const snapshot = editing.library().snapshot();
     auto sessionRes = uimodel::TrackAuthoringSession::begin(editing, _snapshot.trackIds, snapshot);
 
     if (!sessionRes)
@@ -590,7 +590,8 @@ namespace ao::gtk::layout
         // Do not steal focus if the user moved elsewhere while the write ran.
         auto* root = owner->get_root();
 
-        if (auto* focus = root != nullptr ? root->get_focus() : nullptr; focus == nullptr || focus->is_ancestor(*owner))
+        if (auto const* focus = root != nullptr ? root->get_focus() : nullptr;
+            focus == nullptr || focus->is_ancestor(*owner))
         {
           owner->_focusTarget = FocusTarget::EntryPoint;
         }
@@ -862,7 +863,8 @@ namespace ao::gtk::layout
   {
     auto* root = get_root();
 
-    if (auto* focus = root != nullptr ? root->get_focus() : nullptr; focus != nullptr && focus->is_ancestor(_rowsBox))
+    if (auto const* focus = root != nullptr ? root->get_focus() : nullptr;
+        focus != nullptr && focus->is_ancestor(_rowsBox))
     {
       // Deliver focus-out while the entry is still sensitive and parented.
       // Otherwise its cursor tick can outlive focus during deferred retirement.

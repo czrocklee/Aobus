@@ -16,7 +16,7 @@ namespace ao::gtk
 
     _statePtr.reset();
 
-    if (auto closeCallback = std::move(_closeCallback); closeCallback)
+    if (auto const closeCallback = std::move(_closeCallback); closeCallback)
     {
       closeCallback();
     }

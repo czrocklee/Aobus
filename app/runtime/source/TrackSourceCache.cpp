@@ -351,7 +351,7 @@ namespace ao::rt
 
   void TrackSourceCache::Impl::refreshListNow(ListId const listId)
   {
-    auto sourcePtr = findSource(listId);
+    auto const sourcePtr = findSource(listId);
 
     if (sourcePtr == nullptr)
     {
@@ -407,7 +407,7 @@ namespace ao::rt
 
     while (!_pendingRefreshListIds.empty())
     {
-      auto listIds = std::exchange(_pendingRefreshListIds, {});
+      auto const listIds = std::exchange(_pendingRefreshListIds, {});
 
       for (auto const listId : listIds)
       {
@@ -430,7 +430,7 @@ namespace ao::rt
 
     for (auto const id : listIds)
     {
-      if (auto sourcePtr = findSource(id); sourcePtr != nullptr)
+      if (auto const sourcePtr = findSource(id); sourcePtr != nullptr)
       {
         sourcePtr->semanticInvalidate();
       }
@@ -539,7 +539,7 @@ namespace ao::rt
   {
     if (auto const parent = _parentIds.find(listId); parent != _parentIds.end())
     {
-      if (auto children = _childIds.find(parent->second); children != _childIds.end())
+      if (auto const children = _childIds.find(parent->second); children != _childIds.end())
       {
         std::erase(children->second, listId);
 

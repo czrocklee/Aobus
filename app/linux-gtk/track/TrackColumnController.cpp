@@ -256,7 +256,7 @@ namespace ao::gtk
     {
       for (auto const& [index, field] : std::views::enumerate(visibleFields))
       {
-        auto* const binding = findColumnBinding(field);
+        auto const* const binding = findColumnBinding(field);
 
         if (binding == nullptr)
         {
@@ -285,7 +285,7 @@ namespace ao::gtk
 
     if (columnsPtr->get_n_items() > index)
     {
-      if (auto currentObjPtr = columnsPtr->get_object(static_cast<::guint>(index)); currentObjPtr)
+      if (auto const currentObjPtr = columnsPtr->get_object(static_cast<::guint>(index)); currentObjPtr)
       {
         if (currentObjPtr == columnPtr)
         {
@@ -456,7 +456,7 @@ namespace ao::gtk
 
     for (std::size_t index = 0; index < specs.size(); ++index)
     {
-      auto* const binding = findColumnBinding(specs[index].field);
+      auto const* const binding = findColumnBinding(specs[index].field);
 
       if (binding == nullptr)
       {
@@ -569,7 +569,7 @@ namespace ao::gtk
 
   void TrackColumnController::updateColumnVisibility(std::span<rt::TrackField const> visibleFields)
   {
-    for (auto& binding : _columns)
+    for (auto const& binding : _columns)
     {
       auto const visible = std::ranges::contains(visibleFields, binding.field);
       binding.columnPtr->set_visible(visible);

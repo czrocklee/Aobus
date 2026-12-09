@@ -58,7 +58,7 @@ namespace ao::query
         }
 
         auto* op = &binary.optOperation->operand;
-        auto* rhs = std::get_if<std::unique_ptr<BinaryExpression>>(op);
+        auto const* rhs = std::get_if<std::unique_ptr<BinaryExpression>>(op);
 
         if (rhs == nullptr || !*rhs)
         {
@@ -74,7 +74,7 @@ namespace ao::query
         std::swap((*rhs)->operand, (*rhs)->optOperation->operand);
         std::swap(binary.operand, *op);
 
-        if (auto* next = std::get_if<std::unique_ptr<BinaryExpression>>(&binary.operand); next != nullptr)
+        if (auto const* next = std::get_if<std::unique_ptr<BinaryExpression>>(&binary.operand); next != nullptr)
         {
           if (*next)
           {

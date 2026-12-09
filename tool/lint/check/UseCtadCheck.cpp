@@ -950,7 +950,7 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    auto explicitTemplateTypeLoc = templateSpecializationTypeLoc();
+    auto const explicitTemplateTypeLoc = templateSpecializationTypeLoc();
 
     finder->addMatcher(cxxTemporaryObjectExpr(unless(isExpansionInSystemHeader()),
                                               hasTypeLoc(explicitTemplateTypeLoc),
@@ -968,7 +968,7 @@ namespace clang::tidy::readability
       this);
 
     // CTAD spellings: the deduced specialization is inspected in check().
-    auto deducedTemplateTypeLoc = loc(deducedTemplateSpecializationType());
+    auto const deducedTemplateTypeLoc = loc(deducedTemplateSpecializationType());
 
     finder->addMatcher(
       cxxTemporaryObjectExpr(

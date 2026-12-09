@@ -61,7 +61,7 @@ namespace ao::gtk
       bool rejected = false;
       std::int32_t preparedWidth = 0;
       std::int32_t preparedHeight = 0;
-      [[maybe_unused]] auto sizeConnection = loaderPtr->signal_size_prepared().connect(
+      [[maybe_unused]] auto const sizeConnection = loaderPtr->signal_size_prepared().connect(
         [&](std::int32_t const width, std::int32_t const height)
         {
           sizePrepared = true;
@@ -160,7 +160,7 @@ namespace ao::gtk
                                                               std::int32_t const physicalPixelSize)
   {
     auto const requiredPixels = std::max(1, physicalPixelSize);
-    auto cachedPtr = get(ImageCacheKey::thumbnail(resourceId, requiredPixels));
+    auto const cachedPtr = get(ImageCacheKey::thumbnail(resourceId, requiredPixels));
 
     if (!cachedPtr)
     {
@@ -231,7 +231,7 @@ namespace ao::gtk
       return {};
     }
 
-    auto cachedPtr = key.fullSize ? getFull(key.resourceId) : getThumbnail(key.resourceId, key.physicalPixelSize);
+    auto const cachedPtr = key.fullSize ? getFull(key.resourceId) : getThumbnail(key.resourceId, key.physicalPixelSize);
 
     if (cachedPtr)
     {

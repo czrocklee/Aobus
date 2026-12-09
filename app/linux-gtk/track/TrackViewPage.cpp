@@ -485,7 +485,7 @@ namespace ao::gtk
     auto const canKeepColumns = unchanged || _renderedPresentation.hasOnlyColumnSortChange(presentation);
     _renderedPresentation = presentation;
 
-    if (auto& columns = _viewHostPtr->columnController(); canKeepColumns && columns.hasCurrentLayout())
+    if (auto const& columns = _viewHostPtr->columnController(); canKeepColumns && columns.hasCurrentLayout())
     {
       if (auto const capabilities = orderCapabilities(); capabilities.canGapMove == hasOrderDragHandle())
       {
@@ -743,7 +743,7 @@ namespace ao::gtk
       return;
     }
 
-    auto submit = [this](auto task)
+    auto const submit = [this](auto task)
     {
       spawnUiTask(_asyncRuntime,
                   _tasks,

@@ -389,7 +389,7 @@ namespace ao::gtk
         chords += conflicts[i].chord.toString();
       }
 
-      auto text = i18n::requiredFormat(_textCatalog, MessageId::GtkShortcutConflicts, {{"chords", chords}});
+      auto const text = i18n::requiredFormat(_textCatalog, MessageId::GtkShortcutConflicts, {{"chords", chords}});
       auto* const warning = Gtk::make_managed<Gtk::Label>(text);
       warning->set_xalign(0.0F);
       warning->set_wrap(true);
@@ -496,7 +496,7 @@ namespace ao::gtk
 
     capturePtr->set_child(*box);
 
-    auto keyControllerPtr = Gtk::EventControllerKey::create();
+    auto const keyControllerPtr = Gtk::EventControllerKey::create();
     keyControllerPtr->signal_key_pressed().connect(
       [this, actionId = std::move(actionId)](guint keyval, guint /*keycode*/, Gdk::ModifierType state) -> bool
       {

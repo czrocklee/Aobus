@@ -100,7 +100,7 @@ namespace ao::winui
       resourceId,
       [this, weakStatePtr, generation](rt::ResourceBytes bytes)
       {
-        auto statePtr = weakStatePtr.lock();
+        auto const statePtr = weakStatePtr.lock();
 
         if (!statePtr || !statePtr->active || statePtr->generation != generation)
         {
@@ -132,7 +132,7 @@ namespace ao::winui
 
     co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
 
-    if (auto lockedStatePtr = statePtr.lock();
+    if (auto const lockedStatePtr = statePtr.lock();
         lockedStatePtr && lockedStatePtr->active && lockedStatePtr->generation == generation)
     {
       display(*lockedStatePtr, generation, std::move(prepared));
@@ -150,9 +150,9 @@ namespace ao::winui
 
     try
     {
-      auto stream = makeMemoryRandomAccessStream(std::move(prepared));
+      auto const stream = makeMemoryRandomAccessStream(std::move(prepared));
 
-      auto bitmap = winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage{};
+      auto const bitmap = winrt::Microsoft::UI::Xaml::Media::Imaging::BitmapImage{};
       bitmap.SetSource(stream);
 
       if (!state.active || state.generation != generation)

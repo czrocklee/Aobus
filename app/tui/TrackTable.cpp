@@ -183,7 +183,7 @@ namespace ao::tui
       using namespace ftxui;
 
       auto const primary = trackSectionDisplayName(textCatalog, section);
-      auto detail = sectionDetailText(textCatalog, section);
+      auto const detail = sectionDetailText(textCatalog, section);
 
       return hbox({
         text("─ ") | dim,

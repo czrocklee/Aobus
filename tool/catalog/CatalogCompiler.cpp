@@ -200,7 +200,7 @@ namespace
 
   ao::Result<Options> absoluteOptions(Options options)
   {
-    auto makeAbsolute = [](std::filesystem::path& path) -> ao::Result<>
+    auto const makeAbsolute = [](std::filesystem::path& path) -> ao::Result<>
     {
       auto error = std::error_code{};
       auto absolute = std::filesystem::absolute(path, error);

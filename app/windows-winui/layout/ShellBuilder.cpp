@@ -440,7 +440,7 @@ namespace ao::winui::layout
           [this, &generation](Control const& control)
         {
           auto& actions = _session.playbackActions();
-          auto refresh = [weak = winrt::make_weak(control), &actions]
+          auto const refresh = [weak = winrt::make_weak(control), &actions]
           {
             if (auto const live = weak.get(); live)
             {

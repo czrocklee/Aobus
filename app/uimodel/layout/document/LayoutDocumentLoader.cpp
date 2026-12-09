@@ -61,7 +61,7 @@ namespace ao::uimodel
           "Failed to read {} layout document '{}': {}", dialect.name, sourceName, deserializedRes.error().message));
     }
 
-    auto document = std::move(*deserializedRes);
+    auto const document = std::move(*deserializedRes);
 
     auto preparedRes = prepareLayout(document, kLimits);
 

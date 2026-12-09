@@ -365,9 +365,10 @@ namespace ao::cli
   void configureScanCommand(CLI::App& app, CliRuntime& cli)
   {
     auto* const cmd = app.add_subcommand("scan", "Scan music root and reconcile the library");
-    auto* const dryRun = addBooleanFlag(*cmd, "--dry-run", "show planned changes without mutating the library");
-    auto* const verbose = addBooleanFlag(*cmd, "--verbose", "print scan progress to stderr");
-    auto* const deferFingerprint = addBooleanFlag(*cmd, "--defer-fingerprint", "defer new-file audio fingerprinting");
+    auto const* const dryRun = addBooleanFlag(*cmd, "--dry-run", "show planned changes without mutating the library");
+    auto const* const verbose = addBooleanFlag(*cmd, "--verbose", "print scan progress to stderr");
+    auto const* const deferFingerprint =
+      addBooleanFlag(*cmd, "--defer-fingerprint", "defer new-file audio fingerprinting");
 
     cmd->callback([&cli, dryRun, verbose, deferFingerprint]
                   { runScan(cli, dryRun->count() > 0, verbose->count() > 0, deferFingerprint->count() > 0); });

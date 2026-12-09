@@ -524,7 +524,7 @@ namespace
         return;
       }
 
-      auto add = [&](NSString* title, SEL action)
+      auto const add = [&](NSString* title, SEL action)
       {
         auto* const item = [menu addItemWithTitle:title action:action keyEquivalent:@""];
         item.target = self;
@@ -548,7 +548,7 @@ namespace
 
       auto* const tracks = [NSMutableArray array];
 
-      for (auto id : [_libraryBrowser selectedTrackIds])
+      for (auto const id : [_libraryBrowser selectedTrackIds])
       {
         [tracks addObject:ao::appkit::idKey(id)];
       }
@@ -714,9 +714,9 @@ namespace
         return;
       }
 
-      if (auto* const action = item.action; action == @selector(openLibrary:) ||
-                                            action == @selector(openRecentLibrary:) ||
-                                            action == @selector(clearRecentLibraries:))
+      if (SEL const action = item.action; action == @selector(openLibrary:) ||
+                                          action == @selector(openRecentLibrary:) ||
+                                          action == @selector(clearRecentLibraries:))
       {
         enabled = static_cast<BOOL>(_window.attachedSheet == nil);
       }

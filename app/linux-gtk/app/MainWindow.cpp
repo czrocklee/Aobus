@@ -349,7 +349,7 @@ namespace ao::gtk
     installOrderKeyRepeatSuppression();
 
     // Mouse back/forward navigation (thumb buttons 8/9).
-    auto mouseNavGesturePtr = Gtk::GestureClick::create();
+    auto const mouseNavGesturePtr = Gtk::GestureClick::create();
     mouseNavGesturePtr->set_button(0); // listen to all buttons
 
     mouseNavGesturePtr->signal_pressed().connect(
@@ -438,7 +438,8 @@ namespace ao::gtk
                                                    .role = AppDialogActionRole::Cancel}},
                                   Gtk::ResponseType::CLOSE);
 
-      auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_implPtr->themeCoordinator.registerToplevel(*dialog));
+      auto const tokenPtr =
+        std::make_shared<ThemeRegistrationToken>(_implPtr->themeCoordinator.registerToplevel(*dialog));
       dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
 
       return discardedRes;
@@ -785,7 +786,7 @@ namespace ao::gtk
 
   void MainWindow::installPlaybackSpaceShortcut()
   {
-    auto keyControllerPtr = Gtk::EventControllerKey::create();
+    auto const keyControllerPtr = Gtk::EventControllerKey::create();
     keyControllerPtr->signal_key_pressed().connect(
       [this](guint keyval, guint, Gdk::ModifierType modifiers)
       {
@@ -803,7 +804,7 @@ namespace ao::gtk
 
   void MainWindow::installOrderKeyRepeatSuppression()
   {
-    auto keyControllerPtr = Gtk::EventControllerKey::create();
+    auto const keyControllerPtr = Gtk::EventControllerKey::create();
     keyControllerPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     keyControllerPtr->signal_key_pressed().connect(
       [this](guint const keyval, guint const keycode, Gdk::ModifierType const modifiers)

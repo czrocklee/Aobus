@@ -72,7 +72,7 @@ namespace ao::gtk
       std::unique_ptr<MainWindow> windowPtr;
     };
 
-    auto ownerPtr = std::make_shared<WindowOwner>(std::move(appConfigStorePtr), std::move(*runtimeRes), nullptr);
+    auto const ownerPtr = std::make_shared<WindowOwner>(std::move(appConfigStorePtr), std::move(*runtimeRes), nullptr);
     auto& runtimeOwner = ownerPtr->runtimeOwner;
     auto& runtime = runtimeOwner.runtime();
 

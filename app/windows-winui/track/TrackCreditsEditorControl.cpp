@@ -81,7 +81,7 @@ namespace ao::winui
     {
       input.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(catalog, MessageId::TrackCreditKind))));
 
-      for (auto kind : kKinds)
+      for (auto const kind : kKinds)
       {
         input.Items().Append(winrt::box_value(winrt::to_hstring(uimodel::trackCreditKindLabel(catalog, kind))));
       }
@@ -343,13 +343,13 @@ namespace ao::winui
     auto const entry = _model.entries()[index];
     auto panel = StackPanel{};
     panel.Spacing(kSpacing);
-    auto name = AutoSuggestBox{};
+    auto const name = AutoSuggestBox{};
     name.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::TrackCreditName))));
     name.Text(winrt::to_hstring(entry.name));
     name.UpdateTextOnSelect(true);
     _names.push_back(name);
     panel.Children().Append(name);
-    auto role = AutoSuggestBox{};
+    auto const role = AutoSuggestBox{};
     role.Header(winrt::box_value(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::TrackCreditRole))));
     role.Text(winrt::to_hstring(entry.role));
     role.UpdateTextOnSelect(true);
@@ -423,7 +423,7 @@ namespace ao::winui
 
     if (_model.scope().all())
     {
-      auto kind = ComboBox{};
+      auto const kind = ComboBox{};
       rowControls.kind = kind;
       populateKinds(kind, _textCatalog);
       kind.SelectedIndex(static_cast<std::int32_t>(entry.kind));
@@ -445,7 +445,7 @@ namespace ao::winui
             // Rebuilding the rows revokes this delegate, as a structural button
             // action does. Run the action from a retained callable instead of
             // reading this closure's captures after refresh().
-            auto retainedAction = [owner = this, index, selectedKind = kKinds[static_cast<std::size_t>(selected)]]
+            auto const retainedAction = [owner = this, index, selectedKind = kKinds[static_cast<std::size_t>(selected)]]
             {
               owner->_model.changeKind(index, selectedKind);
               owner->refresh();
@@ -458,9 +458,9 @@ namespace ao::winui
 
     // Vertical commands remain reachable at narrow dialog widths and by Tab/Space.
     // Repeated row commands keep short visible text but carry row-specific accessible names.
-    auto appendCommand = [this, &panel, index](MessageId const id,
-                                               uimodel::TrackCreditRowAction const rowAction,
-                                               std::function<void()> action)
+    auto const appendCommand = [this, &panel, index](MessageId const id,
+                                                     uimodel::TrackCreditRowAction const rowAction,
+                                                     std::function<void()> action)
     {
       auto button = makeButton(id, std::move(action));
       Automation::AutomationProperties::SetName(
@@ -495,7 +495,7 @@ namespace ao::winui
                                          focusDraftRow();
                                        });
     _rowControls.push_back(std::move(rowControls));
-    auto error = TextBlock{};
+    auto const error = TextBlock{};
     error.TextWrapping(TextWrapping::Wrap);
     Automation::AutomationProperties::SetLiveSetting(error, Automation::Peers::AutomationLiveSetting::Polite);
     panel.Children().Append(error);
@@ -539,7 +539,7 @@ namespace ao::winui
            : rt::makeCreditNameCompletionProvider(_completion, _model.entries()[index].kind, kCreditSuggestionLimit);
     // AutoSuggestBox filters and replaces the whole entry, not a prefix up to the caret.
     auto const text = winrt::to_string(input.Text());
-    auto items = winrt::single_threaded_observable_vector<IInspectable>();
+    auto const items = winrt::single_threaded_observable_vector<IInspectable>();
 
     if (auto const optSuggestions = provider(text, text.size()); optSuggestions)
     {
@@ -556,7 +556,7 @@ namespace ao::winui
   Button TrackCreditsEditorControl::makeButton(MessageId const id, std::function<void()> action)
   {
     auto button = Button{};
-    auto text = TextBlock{};
+    auto const text = TextBlock{};
     text.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, id)));
     text.TextWrapping(TextWrapping::Wrap);
     button.Content(text);
@@ -576,7 +576,7 @@ namespace ao::winui
         {
           // A structural action revokes row handlers. Retain the callable independently of
           // the native delegate while it runs; the C++ owner must survive this callback.
-          auto retainedAction = action;
+          auto const retainedAction = action;
           retainedAction();
         }
       }));

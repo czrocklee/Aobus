@@ -53,9 +53,9 @@ namespace ao::tui
     {
       auto rows = ftxui::Elements{};
 
-      for (auto& line : wrapCellText(value, std::max(1, columns)))
+      for (auto const& line : wrapCellText(value, std::max(1, columns)))
       {
-        rows.push_back(ftxui::text(std::move(line)));
+        rows.push_back(ftxui::text(line));
       }
 
       return rows;
@@ -581,7 +581,7 @@ namespace ao::tui
     auto const valueColumns = std::max(1, bodyColumns - kFocusMarkerColumns - labelColumns() - kLabelGapColumns);
     auto const renderRow = [this, valueColumns](MessageId const labelId, std::string expressionText)
     {
-      auto label = std::string{i18n::requiredText(_textCatalog, labelId)};
+      auto const label = std::string{i18n::requiredText(_textCatalog, labelId)};
       return hbox({
         text(std::string(static_cast<std::size_t>(kFocusMarkerColumns), ' ')),
         text(fitCellText(label, labelColumns())) | style::muted(),

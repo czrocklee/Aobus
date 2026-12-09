@@ -129,7 +129,7 @@ namespace ao::gtk::layout::track_field_grid
     auto const valueText = _valueEntry.get_text();
 
     auto keyRes = utility::normalizeUtf8Nfc(utility::trim(keyText.raw()));
-    auto value = std::string{valueText.raw()};
+    auto const value = std::string{valueText.raw()};
 
     bool hasError = false;
 
@@ -150,6 +150,6 @@ namespace ao::gtk::layout::track_field_grid
       return;
     }
 
-    _addRequested.emit(std::move(*keyRes), std::move(value));
+    _addRequested.emit(std::move(*keyRes), value);
   }
 } // namespace ao::gtk::layout::track_field_grid

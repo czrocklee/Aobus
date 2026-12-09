@@ -86,9 +86,9 @@ namespace ao::tui
                            std::int32_t const columns,
                            ftxui::Decorator const& decorator = ftxui::nothing)
     {
-      for (auto& row : wrapCellText(value, std::max(1, columns)))
+      for (auto const& row : wrapCellText(value, std::max(1, columns)))
       {
-        body.push_back(ftxui::text(std::move(row)) | decorator);
+        body.push_back(ftxui::text(row) | decorator);
       }
     }
 
@@ -978,7 +978,7 @@ namespace ao::tui
   {
     using i18n::MessageId;
 
-    auto& state = *_statePtr;
+    auto const& state = *_statePtr;
 
     // The subtree question names its entries inside the shared pattern, so
     // the modal owns how many fit: a bounded leading window, one localized

@@ -391,7 +391,7 @@ namespace ao::gtk
     _leftPanel.append(*filterList);
 
     auto* const presList = Gtk::make_managed<FormBoxedList>();
-    auto stringListPtr = Gtk::StringList::create();
+    auto const stringListPtr = Gtk::StringList::create();
     stringListPtr->append(gtkText(_textCatalog, i18n::MessageId::TrackPresentationAuto));
 
     for (auto const& preset : rt::builtinTrackPresentationPresets())
@@ -579,7 +579,7 @@ namespace ao::gtk
 
   void SmartListDialog::configurePreviewColumns()
   {
-    auto factoryPtr = Gtk::SignalListItemFactory::create();
+    auto const factoryPtr = Gtk::SignalListItemFactory::create();
 
     factoryPtr->signal_setup().connect([textCatalog = _textCatalog](Glib::RefPtr<Gtk::ListItem> const& listItemPtr)
                                        { listItemPtr->set_child(*Gtk::make_managed<PreviewTrackLabel>(textCatalog)); });
@@ -604,7 +604,7 @@ namespace ao::gtk
         }
       });
 
-    auto columnPtr =
+    auto const columnPtr =
       Gtk::ColumnViewColumn::create(gtkText(_textCatalog, i18n::MessageId::GtkSmartListTrack), factoryPtr);
     columnPtr->set_expand(true);
     columnPtr->set_resizable(true);
@@ -617,7 +617,7 @@ namespace ao::gtk
 
     if (auto const isAllTracks = rt::isVirtualListId(_parentListId); !isAllTracks)
     {
-      auto scope = _library.snapshot();
+      auto const scope = _library.snapshot();
 
       if (auto optNode = scope.listNode(_parentListId); optNode)
       {

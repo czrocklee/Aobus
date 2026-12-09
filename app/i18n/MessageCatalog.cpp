@@ -226,7 +226,7 @@ namespace ao::i18n
       }
 
       auto candidates = std::vector<LocaleCandidate>{};
-      auto addCandidate = [&](std::string current) -> Result<>
+      auto const addCandidate = [&](std::string current) -> Result<>
       {
         if (current.empty() || std::ranges::contains(candidates, current, &LocaleCandidate::resourceLocale))
         {
@@ -540,14 +540,14 @@ namespace ao::i18n
     {
       auto const& argument = arguments[argumentIndex];
 
-      if (auto validRes = utility::validateUtf8(argument.name); !validRes)
+      if (auto const validRes = utility::validateUtf8(argument.name); !validRes)
       {
         return makeError(Error::Code::InvalidInput, "Message argument name is not valid UTF-8");
       }
 
       if (auto const* text = std::get_if<std::string_view>(&argument.value); text != nullptr)
       {
-        if (auto validRes = utility::validateUtf8(*text); !validRes)
+        if (auto const validRes = utility::validateUtf8(*text); !validRes)
         {
           return makeError(
             Error::Code::InvalidInput, std::format("Message argument '{}' is not valid UTF-8", argument.name));
@@ -618,7 +618,7 @@ namespace ao::i18n
 
     auto output = icu::UnicodeString{};
     UErrorCode status = U_ZERO_ERROR;
-    auto lock = std::scoped_lock{_implPtr->formatterMutexes[index]};
+    auto const lock = std::scoped_lock{_implPtr->formatterMutexes[index]};
     message.formatterPtr->format(
       names.data(), values.data(), static_cast<std::int32_t>(arguments.size()), output, status);
 

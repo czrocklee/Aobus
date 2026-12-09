@@ -107,7 +107,7 @@ namespace ao::winui
     runOptionalWinRt("clearing the SMTC thumbnail",
                      [&state]
                      {
-                       auto updater = state.controls.DisplayUpdater();
+                       auto const updater = state.controls.DisplayUpdater();
                        updater.Thumbnail(nullptr);
                        updater.Update();
                      });
@@ -125,8 +125,8 @@ namespace ao::winui
     _statePtr->actions = &actions;
     _statePtr->active = true;
 
-    auto interop = winrt::get_activation_factory<winrt::Windows::Media::SystemMediaTransportControls,
-                                                 ::ISystemMediaTransportControlsInterop>();
+    auto const interop = winrt::get_activation_factory<winrt::Windows::Media::SystemMediaTransportControls,
+                                                       ::ISystemMediaTransportControlsInterop>();
     winrt::check_hresult(interop->GetForWindow(window,
                                                winrt::guid_of<winrt::Windows::Media::SystemMediaTransportControls>(),
                                                winrt::put_abi(_statePtr->controls)));
@@ -156,7 +156,7 @@ namespace ao::winui
         dispatcher.TryEnqueue(
           [weakStatePtr, button = args.Button()]
           {
-            if (auto statePtr = weakStatePtr.lock(); statePtr && statePtr->active && statePtr->actions != nullptr)
+            if (auto const statePtr = weakStatePtr.lock(); statePtr && statePtr->active && statePtr->actions != nullptr)
             {
               dispatchSmtcButton(button, *statePtr->actions);
             }
@@ -167,7 +167,7 @@ namespace ao::winui
     _availabilitySub = actions.onAvailabilityChanged(
       [weakStatePtr]
       {
-        if (auto statePtr = weakStatePtr.lock(); statePtr && statePtr->active)
+        if (auto const statePtr = weakStatePtr.lock(); statePtr && statePtr->active)
         {
           updateCommandAvailability(*statePtr);
         }
@@ -218,9 +218,9 @@ namespace ao::winui
                      {
                        auto const& transport = snapshot.transport;
                        _statePtr->controls.PlaybackStatus(playbackStatus(transport.transport));
-                       auto updater = _statePtr->controls.DisplayUpdater();
+                       auto const updater = _statePtr->controls.DisplayUpdater();
                        updater.Type(winrt::Windows::Media::MediaPlaybackType::Music);
-                       auto music = updater.MusicProperties();
+                       auto const music = updater.MusicProperties();
                        music.Title(winrt::to_hstring(transport.nowPlaying.title));
                        music.Artist(winrt::to_hstring(transport.nowPlaying.artist));
                        music.AlbumTitle(winrt::to_hstring(transport.nowPlaying.album));
@@ -261,8 +261,9 @@ namespace ao::winui
       resourceId,
       [this, statePtr, resourceId](rt::ResourceBytes bytes)
       {
-        if (auto lockedStatePtr = statePtr.lock(); lockedStatePtr && lockedStatePtr->active &&
-                                                   lockedStatePtr->displayedArtworkId == resourceId && !bytes.empty())
+        if (auto const lockedStatePtr = statePtr.lock(); lockedStatePtr && lockedStatePtr->active &&
+                                                         lockedStatePtr->displayedArtworkId == resourceId &&
+                                                         !bytes.empty())
         {
           auto* const runtime = &_asyncRuntime;
           _artworkTask = runtime->spawnCancellable(
@@ -286,7 +287,7 @@ namespace ao::winui
 
     co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
 
-    if (auto lockedStatePtr = statePtr.lock();
+    if (auto const lockedStatePtr = statePtr.lock();
         lockedStatePtr && lockedStatePtr->active && lockedStatePtr->displayedArtworkId == resourceId)
     {
       writeArtworkStream(*lockedStatePtr, resourceId, std::move(prepared));
@@ -304,14 +305,14 @@ namespace ao::winui
 
     try
     {
-      auto stream = makeMemoryRandomAccessStream(std::move(prepared));
+      auto const stream = makeMemoryRandomAccessStream(std::move(prepared));
 
       if (!state.active || state.displayedArtworkId != resourceId)
       {
         return;
       }
 
-      auto updater = state.controls.DisplayUpdater();
+      auto const updater = state.controls.DisplayUpdater();
       updater.Thumbnail(winrt::Windows::Storage::Streams::RandomAccessStreamReference::CreateFromStream(stream));
       updater.Update();
     }

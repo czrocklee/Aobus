@@ -765,7 +765,7 @@ namespace ao::rt
       }
 
       auto ec = std::error_code{};
-      auto resolvedRoot = std::filesystem::canonical(*accessRes, ec);
+      auto const resolvedRoot = std::filesystem::canonical(*accessRes, ec);
 
       if (ec)
       {

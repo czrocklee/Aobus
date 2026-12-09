@@ -194,13 +194,13 @@ namespace winrt::Aobus::implementation
       return;
     }
 
-    auto flyout = Microsoft::UI::Xaml::Controls::MenuFlyout{};
+    auto const flyout = Microsoft::UI::Xaml::Controls::MenuFlyout{};
     auto const& text = _session->textCatalog();
-    auto weak = get_weak();
+    auto const weak = get_weak();
 
     for (auto const& choice : _trackListPtr->columnChoices())
     {
-      auto item = Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItem{};
+      auto const item = Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItem{};
       auto const fieldId = ao::rt::trackFieldId(choice.field);
       item.Text(to_hstring(
         ao::winui::stableResourceString("track_field_", fieldId, ao::uimodel::trackFieldLabel(text, choice.field))));
@@ -209,8 +209,8 @@ namespace winrt::Aobus::implementation
       item.Click(
         [weak](Windows::Foundation::IInspectable const& sender, Microsoft::UI::Xaml::RoutedEventArgs const& /*args*/)
         {
-          auto self = weak.get();
-          auto toggle = sender.try_as<Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItem>();
+          auto const self = weak.get();
+          auto const toggle = sender.try_as<Microsoft::UI::Xaml::Controls::ToggleMenuFlyoutItem>();
 
           if (!self || !toggle || !self->_trackListPtr)
           {

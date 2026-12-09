@@ -224,7 +224,7 @@ namespace ao::audio::backend
         while (registeredAddressCount != 0U)
         {
           --registeredAddressCount;
-          auto& address = addresses[registeredAddressCount];
+          auto const& address = addresses[registeredAddressCount];
           ::AudioObjectRemovePropertyListener(::kAudioObjectSystemObject, &address, &propertyChanged, this);
         }
 

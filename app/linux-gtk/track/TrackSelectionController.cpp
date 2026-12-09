@@ -340,7 +340,7 @@ namespace ao::gtk
 
   void TrackSelectionController::restoreSelection(std::vector<TrackId> const& trackIds)
   {
-    auto positionsPtr = Gtk::Bitset::create();
+    auto const positionsPtr = Gtk::Bitset::create();
 
     for (auto const trackId : trackIds)
     {

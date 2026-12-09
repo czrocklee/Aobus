@@ -63,7 +63,7 @@ namespace ao::gtk
 
     // GtkRange claims its own drag and cancels competing GestureClick observers.
     // Observe physical input without participating in that gesture arbitration.
-    auto inputControllerPtr = Gtk::EventControllerLegacy::create();
+    auto const inputControllerPtr = Gtk::EventControllerLegacy::create();
     inputControllerPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     _inputEventConnection = inputControllerPtr->signal_event().connect(
       [this](Glib::RefPtr<Gdk::Event const> const& eventPtr)

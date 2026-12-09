@@ -35,7 +35,7 @@ namespace ao::uimodel
       return nullptr;
     }
 
-    if (auto it = _entries.find(index); it != _entries.end())
+    if (auto const it = _entries.find(index); it != _entries.end())
     {
       _lru.splice(_lru.end(), _lru, it->second);
       return &it->second->row;
@@ -46,7 +46,7 @@ namespace ao::uimodel
     // A loader that reads this index through the cache has already stored it,
     // whatever this load returned; keep that entry so the row pointer it handed
     // out stays valid.
-    if (auto it = _entries.find(index); it != _entries.end())
+    if (auto const it = _entries.find(index); it != _entries.end())
     {
       _lru.splice(_lru.end(), _lru, it->second);
       return &it->second->row;

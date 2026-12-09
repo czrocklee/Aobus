@@ -61,7 +61,7 @@ namespace ao::rt
     }
 
     auto optFirstChangedIndex = std::optional<std::size_t>{};
-    auto recordChangedIndex = [&optFirstChangedIndex](std::size_t const index)
+    auto const recordChangedIndex = [&optFirstChangedIndex](std::size_t const index)
     {
       if (!optFirstChangedIndex || index < *optFirstChangedIndex)
       {

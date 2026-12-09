@@ -302,7 +302,7 @@ namespace ao::audio::backend::detail
   std::expected<AlsaChannelMapObservations, BackendOpenFailure> readAlsaChannelMaps(::snd_pcm_t* const pcm)
   {
     auto observations = AlsaChannelMapObservations{};
-    auto mapsPtr = utility::makeUniquePtr<::snd_pcm_free_chmaps>(::snd_pcm_query_chmaps(pcm));
+    auto const mapsPtr = utility::makeUniquePtr<::snd_pcm_free_chmaps>(::snd_pcm_query_chmaps(pcm));
 
     if (mapsPtr)
     {

@@ -188,7 +188,7 @@ namespace ao::audio::backend
       nativeLoopRunning = true;
 
       {
-        auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+        auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
         corePtr.reset(::pw_context_connect(contextPtr.get(), nullptr, 0));
       }
     }
@@ -477,7 +477,7 @@ namespace ao::audio::backend
         return;
       }
 
-      auto* const binding = static_cast<PipeWireMonitor::State::NodeBinding*>(data);
+      auto const* const binding = static_cast<PipeWireMonitor::State::NodeBinding*>(data);
       auto* const impl = binding->state;
 
       {
@@ -506,7 +506,7 @@ namespace ao::audio::backend
                                 std::uint32_t /*next*/,
                                 ::spa_pod const* param)
     {
-      auto* const binding = static_cast<PipeWireMonitor::State::NodeBinding*>(data);
+      auto const* const binding = static_cast<PipeWireMonitor::State::NodeBinding*>(data);
       auto* const impl = binding->state;
 
       {
@@ -795,7 +795,7 @@ namespace ao::audio::backend
     }
 
     {
-      auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+      auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
 
       if (corePtr)
       {
@@ -861,7 +861,7 @@ namespace ao::audio::backend
     auto retiredDevices = decltype(deviceSubscriptions){};
     auto retiredGraphs = decltype(graphSubscriptions){};
     {
-      auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+      auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
       auto const lock = std::scoped_lock{mutex};
       retiredDevices.swap(deviceSubscriptions);
       retiredGraphs.swap(graphSubscriptions);
@@ -1058,7 +1058,7 @@ namespace ao::audio::backend
 
     // PipeWire objects and their derived state are touched only while the native
     // loop is locked. The guard ends before any user callback is considered.
-    auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+    auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
     auto const lock = std::scoped_lock{mutex};
 
     if (stopping.load(std::memory_order_relaxed))
@@ -1134,7 +1134,7 @@ namespace ao::audio::backend
       }
     }
 
-    for (auto streamId : subscribedStreamIds)
+    for (auto const streamId : subscribedStreamIds)
     {
       if (streamNodeBindings.contains(streamId))
       {
@@ -1335,7 +1335,7 @@ namespace ao::audio::backend
   {
     auto const selection = selectStreamGraphNodes(streamId);
 
-    for (auto id : selection.includedNodeIds)
+    for (auto const id : selection.includedNodeIds)
     {
       auto node = convertToAudioNode(id, streamId, selection.downstreamNodeIdSet);
 

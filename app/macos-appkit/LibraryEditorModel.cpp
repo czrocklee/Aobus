@@ -94,7 +94,7 @@ namespace ao::appkit
     auto tags = std::vector<std::string>{};
 
     {
-      auto snapshot = _editing.library().snapshot();
+      auto const snapshot = _editing.library().snapshot();
 
       auto sessionRes = uimodel::prepareTrackProperties(_editing, snapshot, ids, spec, baseline);
 

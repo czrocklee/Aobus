@@ -27,7 +27,8 @@ namespace ao::gtk::layout::track_field_grid
       return std::string{text};
     }
 
-    auto validPtr = Glib::make_unique_ptr_gfree(::g_utf8_make_valid(text.data(), static_cast<gssize>(text.size())));
+    auto const validPtr =
+      Glib::make_unique_ptr_gfree(::g_utf8_make_valid(text.data(), static_cast<gssize>(text.size())));
 
     if (!validPtr)
     {

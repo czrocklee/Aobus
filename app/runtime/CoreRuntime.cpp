@@ -38,7 +38,7 @@ namespace ao::rt
   {
     std::uint64_t currentLibraryRevision(library::MusicLibrary const& library)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       return library.libraryRevision(transaction);
     }
   } // namespace

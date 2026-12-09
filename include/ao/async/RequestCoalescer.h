@@ -73,7 +73,7 @@ namespace ao::async
         return {};
       }
 
-      auto interestPtr = std::make_shared<Interest>();
+      auto const interestPtr = std::make_shared<Interest>();
 
       if (auto const it = _flights.find(key); it != _flights.end())
       {
@@ -81,7 +81,7 @@ namespace ao::async
       }
       else
       {
-        auto flightPtr = std::make_shared<Flight>();
+        auto const flightPtr = std::make_shared<Flight>();
         flightPtr->waiters.push_back({.interestPtr = interestPtr, .callback = std::move(callback)});
         _flights.emplace(key, flightPtr);
         startFlight(key, flightPtr, std::forward<Start>(start));
@@ -98,7 +98,7 @@ namespace ao::async
         return;
       }
 
-      auto flightPtr = std::make_shared<Flight>();
+      auto const flightPtr = std::make_shared<Flight>();
       _flights.emplace(key, flightPtr);
       startFlight(key, flightPtr, std::forward<Start>(start));
     }
@@ -112,7 +112,7 @@ namespace ao::async
         return;
       }
 
-      auto flightPtr = std::move(it->second);
+      auto const flightPtr = std::move(it->second);
       _flights.erase(it);
       flightPtr->dependencies.clear();
       auto firstException = std::exception_ptr{};

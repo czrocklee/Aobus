@@ -221,7 +221,7 @@ namespace ao::gtk
       invalidatedSubscription = optSession->onInvalidated(
         [weakStatePtr = std::weak_ptr<State>{shared_from_this()}] noexcept
         {
-          auto statePtr = weakStatePtr.lock();
+          auto const statePtr = weakStatePtr.lock();
 
           if (statePtr == nullptr || statePtr->closing)
           {

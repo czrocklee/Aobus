@@ -100,7 +100,7 @@ namespace ao::audio::detail
         return progress.result(engineFrameBytes, progress.bytesWritten == 0);
       }
 
-      auto tail = output.subspan(progress.bytesWritten);
+      auto const tail = output.subspan(progress.bytesWritten);
       auto const bytesRead = source->read(tail);
       progress.advance(bytesRead);
 

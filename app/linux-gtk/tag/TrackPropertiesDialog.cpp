@@ -345,7 +345,7 @@ namespace ao::gtk
     auto baseline = uimodel::TrackPropertiesFormModel{_textCatalog};
     auto sessionRes = [this, &editing, trackIds, &baseline]
     {
-      auto snapshot = editing.library().snapshot();
+      auto const snapshot = editing.library().snapshot();
       return uimodel::prepareTrackProperties(editing, snapshot, trackIds, _formSpec, baseline);
     }();
 
@@ -385,7 +385,7 @@ namespace ao::gtk
       bindEditor(*editorPtr);
     }
 
-    for (auto& row : _readonlyRows)
+    for (auto const& row : _readonlyRows)
     {
       applyRowView(row.widget, _formModel.rowView(row.field));
     }
@@ -595,7 +595,7 @@ namespace ao::gtk
 
       if (_formModel.targetCount() > 1 && editor.kind != uimodel::TrackPropertiesFormEditorKind::Text)
       {
-        auto focusPtr = Gtk::EventControllerFocus::create();
+        auto const focusPtr = Gtk::EventControllerFocus::create();
         _editorConnections.emplace_back(focusPtr->signal_leave().connect(
           [this, entry, kind = editor.kind]
           {

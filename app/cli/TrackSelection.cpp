@@ -57,9 +57,9 @@ namespace ao::cli
       throwCommandError(error, "filter error: {}{}", error.message, queryFilterUsageHint());
     }
 
-    auto evaluator = query::PlanEvaluator{};
+    auto const evaluator = query::PlanEvaluator{};
     auto const dictionaryContext = library::DictionaryReadContext{library.dictionary()};
-    auto binding = query::PlanBinding{*planRes, dictionaryContext};
+    auto const binding = query::PlanBinding{*planRes, dictionaryContext};
     auto const profile = query::accessProfile(*planRes);
 
     for (auto const& [id, view] : reader)

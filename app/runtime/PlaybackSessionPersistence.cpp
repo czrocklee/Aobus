@@ -418,7 +418,7 @@ namespace ao::rt
     }
 
     {
-      auto reader = _library.snapshot();
+      auto const reader = _library.snapshot();
 
       // An identity failure drops the whole session instead of reporting an
       // absent track, so it never reaches anchor replacement below.
