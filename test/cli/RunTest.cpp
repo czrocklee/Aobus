@@ -289,6 +289,8 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const cwd = CurrentPathGuard{fixture.root()};
+    // Only the non-Windows section assigns the root, so Windows analysis sees no write.
+    // NOLINTNEXTLINE(misc-const-correctness)
     auto optEnvRoot = std::optional<fs::path>{};
 
     SECTION("The environment variable is unset")

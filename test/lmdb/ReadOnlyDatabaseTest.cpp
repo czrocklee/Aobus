@@ -381,8 +381,12 @@ namespace ao::lmdb::test
     using Database = TestType::first_type;
     using Transaction = TestType::second_type;
     using Fixture = BindingRecordsFixture<Database>;
+    // Transaction::begin takes each environment by mutable reference, which the
+    // check cannot see through the dependent call.
+    // NOLINTBEGIN(misc-const-correctness)
     auto fixture = Fixture{};
     auto replacementFixture = Fixture{"replacement"};
+    // NOLINTEND(misc-const-correctness)
     auto const transfer = GENERATE(std::string_view{"construction"},
                                    std::string_view{"replacement"},
                                    std::string_view{"move-out-rebind"},
@@ -417,6 +421,9 @@ namespace ao::lmdb::test
         CHECK(utility::bytes::stringView(seekIterator->first) == "alpha");
       }
 
+      // Only the WriteTransaction instantiation commits through this owner, and
+      // the check judges the template from the read-only one.
+      // NOLINTNEXTLINE(misc-const-correctness)
       auto* activeOwner = &transaction;
       auto const* activeDatabase = &fixture.database;
 
