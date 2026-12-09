@@ -99,7 +99,7 @@ namespace ao::rt::test
     enum class SleepOutcome : std::uint8_t
     {
       Expired,
-      Cancelled
+      Cancelled,
     };
 
     Task<void> racingSleepAsync(Runtime* runtime, std::promise<SleepOutcome> outcome, std::stop_token const stopToken)

@@ -31,12 +31,16 @@ namespace ao::uimodel
     static constexpr std::size_t kDefaultMaxEffectiveValueBytes = std::size_t{512} * 1024;
 
     std::size_t maxFileBytes = kDefaultMaxFileBytes;
-    LayoutTreeLimits authored{.maxEntries = kDefaultMaxAuthoredEntries,
-                              .maxDepth = kMaxDepth,
-                              .maxValueBytes = kDefaultMaxAuthoredValueBytes};
-    LayoutTreeLimits effective{.maxEntries = kDefaultMaxEffectiveEntries,
-                               .maxDepth = kMaxDepth,
-                               .maxValueBytes = kDefaultMaxEffectiveValueBytes};
+    LayoutTreeLimits authored{
+      .maxEntries = kDefaultMaxAuthoredEntries,
+      .maxDepth = kMaxDepth,
+      .maxValueBytes = kDefaultMaxAuthoredValueBytes,
+    };
+    LayoutTreeLimits effective{
+      .maxEntries = kDefaultMaxEffectiveEntries,
+      .maxDepth = kMaxDepth,
+      .maxValueBytes = kDefaultMaxEffectiveValueBytes,
+    };
   };
 
   class PreparedLayout final

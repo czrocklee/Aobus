@@ -139,22 +139,33 @@ namespace ao::rt::delta::test
 
     SECTION("an absent preferred id adds no edit")
     {
-      auto const expected = RegularTrackEditScript{.edits = {RemoveRange{.start = 1, .trackIds = {TrackId{2}}},
-                                                             InsertRange{.start = 2, .trackIds = {TrackId{2}}}}};
+      auto const expected = RegularTrackEditScript{
+        .edits =
+          {
+            RemoveRange{.start = 1, .trackIds = {TrackId{2}}},
+            InsertRange{.start = 2, .trackIds = {TrackId{2}}},
+          },
+      };
       CHECK(diff(from, to, {}, std::array{TrackId{2}, TrackId{99}}) == expected);
     }
 
     SECTION("preferring the other track changes the script for the same destination")
     {
-      auto const expected = RegularTrackEditScript{.edits = {RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
-                                                             InsertRange{.start = 1, .trackIds = {TrackId{3}}}}};
+      auto const expected = RegularTrackEditScript{
+        .edits =
+          {
+            RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
+            InsertRange{.start = 1, .trackIds = {TrackId{3}}},
+          },
+      };
       CHECK(diff(from, to, {}, std::array{TrackId{3}}) == expected);
     }
 
     SECTION("preferring every destination id retains no tracks")
     {
       auto const expected = RegularTrackEditScript{
-        .edits = {RemoveRange{.start = 0, .trackIds = from}, InsertRange{.start = 0, .trackIds = to}}};
+        .edits = {RemoveRange{.start = 0, .trackIds = from}, InsertRange{.start = 0, .trackIds = to}},
+      };
       CHECK(diff(from, to, {}, to) == expected);
     }
   }
@@ -200,13 +211,19 @@ namespace ao::rt::delta::test
   {
     auto const initial = std::vector{TrackId{1}, TrackId{2}, TrackId{3}};
     auto const updateThenRemove = RegularTrackEditScript{
-      .edits = {UpdateRange{.start = 0, .trackIds = {TrackId{1}}}, RemoveRange{.start = 2, .trackIds = {TrackId{3}}}}};
+      .edits = {UpdateRange{.start = 0, .trackIds = {TrackId{1}}}, RemoveRange{.start = 2, .trackIds = {TrackId{3}}}},
+    };
     auto const updateThenInsert = RegularTrackEditScript{
-      .edits = {UpdateRange{.start = 0, .trackIds = {TrackId{1}}}, InsertRange{.start = 3, .trackIds = {TrackId{4}}}}};
-    auto const removeUpdateInsert =
-      RegularTrackEditScript{.edits = {RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
-                                       UpdateRange{.start = 0, .trackIds = {TrackId{1}}},
-                                       InsertRange{.start = 2, .trackIds = {TrackId{4}}}}};
+      .edits = {UpdateRange{.start = 0, .trackIds = {TrackId{1}}}, InsertRange{.start = 3, .trackIds = {TrackId{4}}}},
+    };
+    auto const removeUpdateInsert = RegularTrackEditScript{
+      .edits =
+        {
+          RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
+          UpdateRange{.start = 0, .trackIds = {TrackId{1}}},
+          InsertRange{.start = 2, .trackIds = {TrackId{4}}},
+        },
+    };
 
     CHECK_FALSE(isValid(updateThenRemove, initial.size()));
     CHECK_FALSE(isValid(updateThenInsert, initial.size()));
@@ -229,10 +246,14 @@ namespace ao::rt::delta::test
     auto const script = coalescer.take();
 
     auto const expected = RegularTrackEditScript{
-      .edits = {RemoveRange{.start = 2, .trackIds = {TrackId{3}, TrackId{4}, TrackId{5}, TrackId{6}}},
-                RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
-                InsertRange{.start = 1, .trackIds = {TrackId{7}, TrackId{8}}},
-                UpdateRange{.start = 0, .trackIds = {TrackId{2}, TrackId{7}}}}};
+      .edits =
+        {
+          RemoveRange{.start = 2, .trackIds = {TrackId{3}, TrackId{4}, TrackId{5}, TrackId{6}}},
+          RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
+          InsertRange{.start = 1, .trackIds = {TrackId{7}, TrackId{8}}},
+          UpdateRange{.start = 0, .trackIds = {TrackId{2}, TrackId{7}}},
+        },
+    };
     CHECK(script == expected);
     REQUIRE(isValid(script, 6));
     auto const res = apply(std::vector{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}, TrackId{5}, TrackId{6}}, script);

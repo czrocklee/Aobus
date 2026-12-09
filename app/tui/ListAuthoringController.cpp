@@ -474,8 +474,10 @@ namespace ao::tui
                                                    rt::NotificationService& notifications,
                                                    i18n::MessageCatalog const& textCatalog,
                                                    Outputs outputs)
-    : _statePtr{std::make_shared<
-        State>(runtime, editing, views, sources, completion, notifications, textCatalog, std::move(outputs))}
+    : _statePtr{
+        std::make_shared<
+          State>(runtime, editing, views, sources, completion, notifications, textCatalog, std::move(outputs)),
+      }
   {
   }
 

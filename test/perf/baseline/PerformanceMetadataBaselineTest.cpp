@@ -68,7 +68,8 @@ namespace ao::rt::test
       library::MusicLibrary library{
         ao::test::requireValue(library::MusicLibrary::open(tempDir.path(),
                                                            tempDir.path(),
-                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024}))};
+                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024})),
+      };
       std::vector<TrackId> ids;
     };
 
@@ -124,9 +125,10 @@ namespace ao::rt::test
 
       for (std::size_t entry = 0; entry < listLength; ++entry)
       {
-        musicians.push_back(
-          library::Credit{.name = std::format("Musician {:03}", (performanceIndex + entry) % kNameCount),
-                          .role = std::format("Instrument {:02}", entry % 8)});
+        musicians.push_back(library::Credit{
+          .name = std::format("Musician {:03}", (performanceIndex + entry) % kNameCount),
+          .role = std::format("Instrument {:02}", entry % 8),
+        });
       }
 
       return library::test::TrackSpec{
@@ -428,10 +430,12 @@ namespace ao::rt::test
       };
 
       auto const workloads = std::vector<DateWorkload>{
-        {"date-year-equality",
-         "$recordingDate = 1955",
-         DateMatch::YearEquality,
-         FixtureDate{.kind = FixtureDateKind::Full, .year = kEqualityYear}},
+        {
+          "date-year-equality",
+          "$recordingDate = 1955",
+          DateMatch::YearEquality,
+          FixtureDate{.kind = FixtureDateKind::Full, .year = kEqualityYear},
+        },
         {"date-full-equality", std::format("$recordingDate = '{}'", fullLiteral), DateMatch::FullEquality, fullTarget},
         {"date-year-range", "$recordingDate in 1950..1959", DateMatch::YearRange, {}},
         {"date-existence", "$recordingDate?", DateMatch::Existence, {}},
@@ -455,10 +459,12 @@ namespace ao::rt::test
 
         measure(
           measurements,
-          {.capability = "performance-query",
-           .scenario = std::string{workload.scenario},
-           .dataset = datasetLabel(fixture, candidates.size()),
-           .inputCount = candidates.size()},
+          {
+            .capability = "performance-query",
+            .scenario = std::string{workload.scenario},
+            .dataset = datasetLabel(fixture, candidates.size()),
+            .inputCount = candidates.size(),
+          },
           warmups,
           samples,
           [&]
@@ -532,10 +538,12 @@ namespace ao::rt::test
 
         measure(
           measurements,
-          {.capability = "performance-query",
-           .scenario = std::string{workload.scenario},
-           .dataset = datasetLabel(fixture, candidates.size()),
-           .inputCount = candidates.size()},
+          {
+            .capability = "performance-query",
+            .scenario = std::string{workload.scenario},
+            .dataset = datasetLabel(fixture, candidates.size()),
+            .inputCount = candidates.size(),
+          },
           warmups,
           samples,
           [&]
@@ -593,10 +601,12 @@ namespace ao::rt::test
         // collected separately by the profiler pass.
         measure(
           measurements,
-          {.capability = "performance-projection",
-           .scenario = std::string{scenario},
-           .dataset = datasetLabel(fixture, candidates.size()),
-           .inputCount = candidates.size()},
+          {
+            .capability = "performance-projection",
+            .scenario = std::string{scenario},
+            .dataset = datasetLabel(fixture, candidates.size()),
+            .inputCount = candidates.size(),
+          },
           warmups,
           samples,
           [&]
@@ -642,10 +652,12 @@ namespace ao::rt::test
 
           measure(
             measurements,
-            {.capability = "performance-query",
-             .scenario = "musician-substring-miss",
-             .dataset = dataset,
-             .inputCount = candidates.size()},
+            {
+              .capability = "performance-query",
+              .scenario = "musician-substring-miss",
+              .dataset = dataset,
+              .inputCount = candidates.size(),
+            },
             warmups,
             samples,
             [&]
@@ -666,10 +678,12 @@ namespace ao::rt::test
 
           measure(
             measurements,
-            {.capability = "performance-projection",
-             .scenario = "title-sort-rebuild-hot-control",
-             .dataset = dataset,
-             .inputCount = candidates.size()},
+            {
+              .capability = "performance-projection",
+              .scenario = "title-sort-rebuild-hot-control",
+              .dataset = dataset,
+              .inputCount = candidates.size(),
+            },
             warmups,
             samples,
             [&]
@@ -708,8 +722,11 @@ namespace ao::rt::test
         .scenario = "seeded-library-high-water",
         .dataset = datasetLabel(fixture, count),
         .inputCount = count,
-        .optByteMetric = Measurement::ByteMetric{.kind = "database-high-water",
-                                                 .count = static_cast<std::size_t>(capacity.highWaterBytes)},
+        .optByteMetric =
+          Measurement::ByteMetric{
+            .kind = "database-high-water",
+            .count = static_cast<std::size_t>(capacity.highWaterBytes),
+          },
       });
 
       auto const entryCount = expectedMusicianEntries(count);
@@ -719,9 +736,11 @@ namespace ao::rt::test
         .scenario = "seeded-performance-block-structural",
         .dataset = datasetLabel(fixture, count),
         .inputCount = entryCount,
-        .optByteMetric = Measurement::ByteMetric{.kind = "performance-block-structural-bytes",
-                                                 .count = (kPerformanceBlockBytes * blockTrackCount) +
-                                                          (kMusicianEntryBytes * entryCount)},
+        .optByteMetric =
+          Measurement::ByteMetric{
+            .kind = "performance-block-structural-bytes",
+            .count = (kPerformanceBlockBytes * blockTrackCount) + (kMusicianEntryBytes * entryCount),
+          },
       });
 
       measureListLengthIsolation(fixture, measurements, warmups, samples);

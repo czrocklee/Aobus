@@ -206,7 +206,9 @@ namespace ao::tui::test
     auto const& catalog = ao::test::englishMessageCatalog();
     auto model = ListNavigationModel{};
     auto const lists = std::vector<rt::ListNode>{
-      {.id = ListId{1}, .name = "Favorite", .expression = "#fav"}, {.id = ListId{2}, .name = "Empty"}};
+      {.id = ListId{1}, .name = "Favorite", .expression = "#fav"},
+      {.id = ListId{2}, .name = "Empty"},
+    };
     model.setTree(uimodel::buildListTreeProjection(catalog, lists), ListId{1});
     REQUIRE(model.trySelect(ListId{1}));
     auto regions = NavigationHitRegions{};

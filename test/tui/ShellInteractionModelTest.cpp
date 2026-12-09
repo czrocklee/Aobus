@@ -79,13 +79,15 @@ namespace ao::tui::test
     CHECK(model.overlay() == Overlay::None);
     CHECK_FALSE(isModalOverlay(Overlay::None));
 
-    for (auto const overlay : {Overlay::QualityPanel,
-                               Overlay::OutputDevices,
-                               Overlay::PresentationPanel,
-                               Overlay::Notifications,
-                               Overlay::Help,
-                               Overlay::GoTo,
-                               Overlay::ListChooser})
+    for (auto const overlay : {
+           Overlay::QualityPanel,
+           Overlay::OutputDevices,
+           Overlay::PresentationPanel,
+           Overlay::Notifications,
+           Overlay::Help,
+           Overlay::GoTo,
+           Overlay::ListChooser,
+         })
     {
       CHECK(isModalOverlay(overlay));
     }

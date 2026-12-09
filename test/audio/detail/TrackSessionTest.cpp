@@ -44,17 +44,23 @@ namespace ao::audio::detail::test
     PcmFormat stereoOutput(std::uint32_t const speakerMask)
     {
       return PcmFormat{
-        .sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = speakerMask};
+        .sampleRate = 48000,
+        .channels = 2,
+        .encoding = SampleEncoding::Signed16Le,
+        .speakerMask = speakerMask,
+      };
     }
 
     DecodedStreamInfo stereoStreamInfo(SignalFormat const& sourceFormat,
                                        PcmFormat const& outputFormat,
                                        ChannelLayoutEvidence const& evidence)
     {
-      return DecodedStreamInfo{.sourceFormat = sourceFormat,
-                               .outputFormat = outputFormat,
-                               .duration = std::chrono::seconds{1},
-                               .sourceChannelLayout = evidence};
+      return DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = outputFormat,
+        .duration = std::chrono::seconds{1},
+        .sourceChannelLayout = evidence,
+      };
     }
 
     // The factory reports the scripted final stream facts and one whole stereo
@@ -66,9 +72,12 @@ namespace ao::audio::detail::test
         [info](std::filesystem::path const&, std::optional<SampleEncoding>) -> Result<std::unique_ptr<DecoderSession>>
       {
         auto sessionPtr = std::make_unique<audio::test::ScriptedDecoderSession>(info);
-        sessionPtr->setReadScript({audio::test::ScriptedDecoderSession::ReadScriptEntry{
-          .data = std::vector{std::byte{0x34}, std::byte{0x12}, std::byte{0x78}, std::byte{0x56}},
-          .endOfStream = true}});
+        sessionPtr->setReadScript({
+          audio::test::ScriptedDecoderSession::ReadScriptEntry{
+            .data = std::vector{std::byte{0x34}, std::byte{0x12}, std::byte{0x78}, std::byte{0x56}},
+            .endOfStream = true,
+          },
+        });
         return sessionPtr;
       };
     }
@@ -90,7 +99,10 @@ namespace ao::audio::detail::test
     }
 
     auto const info = DecodedStreamInfo{
-      .sourceFormat = sourceFormat, .outputFormat = framelessFormat, .duration = std::chrono::seconds{1}};
+      .sourceFormat = sourceFormat,
+      .outputFormat = framelessFormat,
+      .duration = std::chrono::seconds{1},
+    };
     auto const decoderFactory = [&info](std::filesystem::path const&,
                                         std::optional<SampleEncoding>) -> Result<std::unique_ptr<DecoderSession>>
     { return std::make_unique<audio::test::ScriptedDecoderSession>(info); };

@@ -90,18 +90,22 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto trackId = kInvalidTrackId;
     auto secondTrackId = kInvalidTrackId;
-    auto fixture =
-      GtkRuntimeFixture{[&](library::MusicLibrary& musicLibrary)
-                        {
-                          trackId = library::test::addTrackWithUniqueFixtureUri(
-                            musicLibrary,
-                            library::test::TrackSpec{
-                              .title = "Test Title", .artist = "Test Artist", .duration = std::chrono::minutes{2}});
-                          secondTrackId = library::test::addTrackWithUniqueFixtureUri(
-                            musicLibrary,
-                            library::test::TrackSpec{
-                              .title = "Second Title", .artist = "Second Artist", .duration = std::chrono::minutes{3}});
-                        }};
+    auto fixture = GtkRuntimeFixture{
+      [&](library::MusicLibrary& musicLibrary)
+      {
+        trackId = library::test::addTrackWithUniqueFixtureUri(musicLibrary,
+                                                              library::test::TrackSpec{
+                                                                .title = "Test Title",
+                                                                .artist = "Test Artist",
+                                                                .duration = std::chrono::minutes{2},
+                                                              });
+        secondTrackId = library::test::addTrackWithUniqueFixtureUri(musicLibrary,
+                                                                    library::test::TrackSpec{
+                                                                      .title = "Second Title",
+                                                                      .artist = "Second Artist",
+                                                                      .duration = std::chrono::minutes{3},
+                                                                    });
+      }};
     auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
 
     {

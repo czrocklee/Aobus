@@ -160,12 +160,15 @@ namespace ao::audio::backend::test
     auto target = ao::audio::test::NoopRenderTarget{};
     // Complete alternate roles are not made stereo merely from channel count.
     auto const speakerMask = GENERATE(0x3U, 0x30U);
-    auto const openedRes = backend.open({.sampleRate = 44100,
-                                         .channels = 2,
-                                         .precisionBits = 16,
-                                         .sampleKind = SampleKind::Integer,
-                                         .speakerMask = speakerMask},
-                                        target);
+    auto const openedRes = backend.open(
+      {
+        .sampleRate = 44100,
+        .channels = 2,
+        .precisionBits = 16,
+        .sampleKind = SampleKind::Integer,
+        .speakerMask = speakerMask,
+      },
+      target);
     REQUIRE_FALSE(openedRes);
     CHECK(openedRes.error().error.code == Error::Code::DeviceNotFound);
     CHECK(openedRes.error().error.message == "Core Audio output device is no longer available");

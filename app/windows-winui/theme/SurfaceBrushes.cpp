@@ -91,7 +91,11 @@ namespace ao::winui
     {
       resources.Insert(winrt::box_value(L"ClassicChromeCornerRadius"),
                        winrt::box_value(CornerRadius{
-                         .TopLeft = radius, .TopRight = radius, .BottomRight = radius, .BottomLeft = radius}));
+                         .TopLeft = radius,
+                         .TopRight = radius,
+                         .BottomRight = radius,
+                         .BottomLeft = radius,
+                       }));
     }
 
     void clearThemeResources(ResourceDictionary const& resources)

@@ -67,10 +67,11 @@ namespace ao::rt::test
   {
     constexpr auto kTrackUri = "music/song.flac";
     constexpr auto kCoverBytes = std::array{std::byte{0x01}, std::byte{0x23}, std::byte{0x45}, std::byte{0x67}};
-    constexpr auto kCredits =
-      std::array{library::CreditView{.name = "Conductor", .kind = library::CreditKind::Conductor},
-                 library::CreditView{.name = "Ensemble", .kind = library::CreditKind::Ensemble},
-                 library::CreditView{.name = "Soloist", .kind = library::CreditKind::Soloist}};
+    constexpr auto kCredits = std::array{
+      library::CreditView{.name = "Conductor", .kind = library::CreditKind::Conductor},
+      library::CreditView{.name = "Ensemble", .kind = library::CreditKind::Ensemble},
+      library::CreditView{.name = "Soloist", .kind = library::CreditKind::Soloist},
+    };
 
     struct SeededReadModelLibrary final
     {
@@ -171,13 +172,15 @@ namespace ao::rt::test
       REQUIRE(optArtistId);
       REQUIRE(optAlbumId);
 
-      return SeededReadModelLibrary{.trackId = trackId,
-                                    .otherTrackId = otherTrackId,
-                                    .resourceId = resourceId,
-                                    .artistId = *optArtistId,
-                                    .albumId = *optAlbumId,
-                                    .orderedListId = orderedListId,
-                                    .filteredListId = filteredListId};
+      return SeededReadModelLibrary{
+        .trackId = trackId,
+        .otherTrackId = otherTrackId,
+        .resourceId = resourceId,
+        .artistId = *optArtistId,
+        .albumId = *optAlbumId,
+        .orderedListId = orderedListId,
+        .filteredListId = filteredListId,
+      };
     }
   } // namespace
 

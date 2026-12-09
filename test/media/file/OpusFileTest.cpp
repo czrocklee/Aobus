@@ -123,11 +123,13 @@ namespace ao::media::file::opus::test
       auto const appendPage = [&pages, &sequence](
                                 std::vector<std::uint8_t> packet, std::uint8_t headerType, std::int64_t granulePosition)
       {
-        pages.push_back(ao::test::ogg::Page{.headerType = headerType,
-                                            .granulePosition = granulePosition,
-                                            .pageSequence = sequence,
-                                            .lacingValues = ao::test::ogg::lacingFor({packet.size()}),
-                                            .payload = std::move(packet)});
+        pages.push_back(ao::test::ogg::Page{
+          .headerType = headerType,
+          .granulePosition = granulePosition,
+          .pageSequence = sequence,
+          .lacingValues = ao::test::ogg::lacingFor({packet.size()}),
+          .payload = std::move(packet),
+        });
         ++sequence;
       };
 
@@ -331,14 +333,16 @@ namespace ao::media::file::opus::test
     REQUIRE(content.pictures().size() == 1);
     auto const& picture = content.pictures().front();
     CHECK(picture.type == PictureType::FrontCover);
-    constexpr auto kPngSignature = std::array{std::byte{0x89},
-                                              std::byte{0x50},
-                                              std::byte{0x4E},
-                                              std::byte{0x47},
-                                              std::byte{0x0D},
-                                              std::byte{0x0A},
-                                              std::byte{0x1A},
-                                              std::byte{0x0A}};
+    constexpr auto kPngSignature = std::array{
+      std::byte{0x89},
+      std::byte{0x50},
+      std::byte{0x4E},
+      std::byte{0x47},
+      std::byte{0x0D},
+      std::byte{0x0A},
+      std::byte{0x1A},
+      std::byte{0x0A},
+    };
     REQUIRE(picture.bytes.size() >= kPngSignature.size());
 
     // The decoded comment must hand out the image itself, not its container.
@@ -498,7 +502,11 @@ namespace ao::media::file::opus::test
   TEST_CASE("Opus File - reads comments from a synthetic tags packet")
   {
     auto const comments = std::vector<std::string_view>{
-      "TITLE=Synthetic", "ARTIST=Synthetic Artist", "TRACKNUMBER=4/12", "UNMAPPED=ignored"};
+      "TITLE=Synthetic",
+      "ARTIST=Synthetic Artist",
+      "TRACKNUMBER=4/12",
+      "UNMAPPED=ignored",
+    };
     auto spec = StreamSpec{};
     spec.optTagsPacket = makeTagsPacket(comments);
 
@@ -515,17 +523,19 @@ namespace ao::media::file::opus::test
 
   TEST_CASE("Opus File - repeated Vorbis descriptor comments fold into one value")
   {
-    auto const comments = std::vector<std::string_view>{"ARTIST=First Artist",
-                                                        "ARTIST=Second Artist",
-                                                        "ALBUMARTIST=Album Artist",
-                                                        "ALBUM ARTIST=Album Artist",
-                                                        "COMPOSER=First Composer",
-                                                        "COMPOSER=Second Composer",
-                                                        "GENRE=Rock",
-                                                        "GENRE=Pop",
-                                                        "TITLE=First Title",
-                                                        "TITLE=Last Title",
-                                                        "DATE=21/01/2025"};
+    auto const comments = std::vector<std::string_view>{
+      "ARTIST=First Artist",
+      "ARTIST=Second Artist",
+      "ALBUMARTIST=Album Artist",
+      "ALBUM ARTIST=Album Artist",
+      "COMPOSER=First Composer",
+      "COMPOSER=Second Composer",
+      "GENRE=Rock",
+      "GENRE=Pop",
+      "TITLE=First Title",
+      "TITLE=Last Title",
+      "DATE=21/01/2025",
+    };
     auto spec = StreamSpec{};
     spec.optTagsPacket = makeTagsPacket(comments);
 

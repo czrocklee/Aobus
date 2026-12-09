@@ -937,12 +937,14 @@ namespace ao::systemmedia
                                    bool uniqueInstance,
                                    Glib::RefPtr<Gio::DBus::NodeInfo> nodeInfoPtr,
                                    Outputs outputs)
-    : _implPtr{std::make_unique<Impl>(executor,
-                                      std::move(address),
-                                      std::move(busName),
-                                      uniqueInstance,
-                                      std::move(nodeInfoPtr),
-                                      std::move(outputs))}
+    : _implPtr{
+        std::make_unique<Impl>(executor,
+                               std::move(address),
+                               std::move(busName),
+                               uniqueInstance,
+                               std::move(nodeInfoPtr),
+                               std::move(outputs)),
+      }
   {
   }
 

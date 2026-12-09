@@ -95,8 +95,11 @@ namespace ao::rt::test
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 4, .trackIds = {TrackId{5}}},
-                delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}, TrackId{3}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 4, .trackIds = {TrackId{5}}},
+          delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}, TrackId{3}}},
+        },
     });
 
     auto const expectedStored = std::vector{TrackId{1}, TrackId{4}};
@@ -123,9 +126,12 @@ namespace ao::rt::test
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 4, .trackIds = {TrackId{5}}},
-                delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
-                delta::InsertRange{.start = 0, .trackIds = {TrackId{3}, TrackId{5}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 4, .trackIds = {TrackId{5}}},
+          delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
+          delta::InsertRange{.start = 0, .trackIds = {TrackId{3}, TrackId{5}}},
+        },
     });
 
     auto const expectedStored = std::vector{TrackId{3}, TrackId{5}, TrackId{1}, TrackId{2}, TrackId{4}};
@@ -156,12 +162,18 @@ namespace ao::rt::test
       [&tailMoveBatches](TrackSourceDelta const& batch) noexcept { tailMoveBatches.push_back(batch); });
 
     moveFirstToEnd.applyOrderEditScript(delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
-                delta::InsertRange{.start = 2, .trackIds = {TrackId{1}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
+          delta::InsertRange{.start = 2, .trackIds = {TrackId{1}}},
+        },
     });
     moveTailToFront.applyOrderEditScript(delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}, TrackId{3}}},
-                delta::InsertRange{.start = 0, .trackIds = {TrackId{2}, TrackId{3}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}, TrackId{3}}},
+          delta::InsertRange{.start = 0, .trackIds = {TrackId{2}, TrackId{3}}},
+        },
     });
 
     auto const expected = std::vector{TrackId{2}, TrackId{3}, TrackId{1}};
@@ -203,8 +215,11 @@ namespace ao::rt::test
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
-                delta::InsertRange{.start = 0, .trackIds = {TrackId{3}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
+          delta::InsertRange{.start = 0, .trackIds = {TrackId{3}}},
+        },
     });
 
     auto const expectedStored = std::vector{TrackId{3}, TrackId{1}, TrackId{2}};

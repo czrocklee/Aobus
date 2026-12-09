@@ -77,10 +77,12 @@ namespace ao::rt::test
   struct PlaybackTransportFixture final
   {
     explicit PlaybackTransportFixture(audio::DecoderFactoryFn decoderFactory = {})
-      : playbackTransport{executor,
-                          libraryFixture.library(),
-                          notificationService,
-                          detail::makePlaybackFixturePlayer(asyncRuntime, std::move(decoderFactory))}
+      : playbackTransport{
+          executor,
+          libraryFixture.library(),
+          notificationService,
+          detail::makePlaybackFixturePlayer(asyncRuntime, std::move(decoderFactory)),
+        }
     {
       detail::configurePlaybackTransportFixture(
         spyBackendPtr, mockProvider, status, onDevicesChangedCb, onGraphChangedCb, renderTarget, playbackTransport);

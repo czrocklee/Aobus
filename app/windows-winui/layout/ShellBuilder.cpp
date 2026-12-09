@@ -570,10 +570,12 @@ namespace ao::winui::layout
     auto text = TextBlock{};
     text.Text(winrt::to_hstring(formatResource("winui_shell_layout_failed", error.message)));
     text.TextWrapping(TextWrapping::Wrap);
-    text.Margin(Thickness{.Left = kFatalLayoutErrorPadding,
-                          .Top = kFatalLayoutErrorPadding,
-                          .Right = kFatalLayoutErrorPadding,
-                          .Bottom = kFatalLayoutErrorPadding});
+    text.Margin(Thickness{
+      .Left = kFatalLayoutErrorPadding,
+      .Top = kFatalLayoutErrorPadding,
+      .Right = kFatalLayoutErrorPadding,
+      .Bottom = kFatalLayoutErrorPadding,
+    });
 
     try
     {

@@ -126,21 +126,30 @@ namespace ao::gtk::layout
                                             i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "playback.soulPlayPauseButton",
-       .displayName = "Soul Play/Pause Button",
-       .category = ComponentCategory::Playback,
-       .properties = {{.name = std::string{kStrokeWidthProp},
-                       .kind = PropertyKind::Double,
-                       .label = "Stroke Width",
-                       .defaultValue = LayoutValue{kDefaultStrokeWidth}},
-                      {.name = std::string{kGlyphScaleProp},
-                       .kind = PropertyKind::Double,
-                       .label = "Glyph Scale",
-                       .defaultValue = LayoutValue{1.0}}},
-       .minChildren = 0,
-       .optMaxChildren = 0,
-       .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress),
-       .defaultActions = {{.slot = ActionSlot::SecondaryLongPress, .actionId = "shell.showSoul"}}},
+      {
+        .id = "playback.soulPlayPauseButton",
+        .displayName = "Soul Play/Pause Button",
+        .category = ComponentCategory::Playback,
+        .properties =
+          {
+            {
+              .name = std::string{kStrokeWidthProp},
+              .kind = PropertyKind::Double,
+              .label = "Stroke Width",
+              .defaultValue = LayoutValue{kDefaultStrokeWidth},
+            },
+            {
+              .name = std::string{kGlyphScaleProp},
+              .kind = PropertyKind::Double,
+              .label = "Glyph Scale",
+              .defaultValue = LayoutValue{1.0},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = 0,
+        .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress),
+        .defaultActions = {{.slot = ActionSlot::SecondaryLongPress, .actionId = "shell.showSoul"}},
+      },
       [&playback, playbackActions, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
       { return std::make_unique<SoulTransportButtonComponent>(playback, playbackActions, textCatalog, node); });
   }

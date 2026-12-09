@@ -95,17 +95,22 @@ namespace ao::uimodel::test
 
   TEST_CASE("resolveSoulAura keeps numerical positives independent of layout uncertainty")
   {
-    for (auto const confidence : {audio::ChannelConfidence::Unknown,
-                                  audio::ChannelConfidence::Unverified,
-                                  audio::ChannelConfidence::Inferred,
-                                  audio::ChannelConfidence::Verified})
+    for (auto const confidence : {
+           audio::ChannelConfidence::Unknown,
+           audio::ChannelConfidence::Unverified,
+           audio::ChannelConfidence::Inferred,
+           audio::ChannelConfidence::Verified,
+         })
     {
       for (auto const transport : {audio::Transport::Playing, audio::Transport::Paused})
       {
-        auto state = withChannelConfidence(audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
-                                                                .pipelineQuality = audio::Quality::BitwisePerfect,
-                                                                .overall = audio::Quality::BitwisePerfect},
-                                           confidence);
+        auto state = withChannelConfidence(
+          audio::QualityResult{
+            .sourceQuality = audio::Quality::BitwisePerfect,
+            .pipelineQuality = audio::Quality::BitwisePerfect,
+            .overall = audio::Quality::BitwisePerfect,
+          },
+          confidence);
         CHECK(resolveSoulAura(transport, true, state) == SoulAura::Radiant);
 
         for (auto const quality : {audio::Quality::LosslessPadded, audio::Quality::LosslessFloat})

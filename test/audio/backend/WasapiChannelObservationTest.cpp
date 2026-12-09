@@ -76,16 +76,22 @@ namespace ao::audio::backend::test
     };
     // A declared multichannel set is offered with its exact roles; only a zero-mask source above two channels stays
     // a direct-out (mask zero) open. The stereo control rows still require success.
-    auto const requests = std::array{RequestCase{2, 0x3, 0x3, true, true},
-                                     RequestCase{2, 0, 0x3, false, true},
-                                     RequestCase{2, 0x30, 0x30, true, false},
-                                     RequestCase{6, 0x3f, 0x3f, true, false},
-                                     RequestCase{6, 0, 0, false, false}};
+    auto const requests = std::array{
+      RequestCase{2, 0x3, 0x3, true, true},
+      RequestCase{2, 0, 0x3, false, true},
+      RequestCase{2, 0x30, 0x30, true, false},
+      RequestCase{6, 0x3f, 0x3f, true, false},
+      RequestCase{6, 0, 0, false, false},
+    };
 
     for (auto const& request : requests)
     {
       auto const source = SignalFormat{
-        .sampleRate = 48000, .channels = request.channels, .precisionBits = 16, .speakerMask = request.sourceMask};
+        .sampleRate = 48000,
+        .channels = request.channels,
+        .precisionBits = 16,
+        .speakerMask = request.sourceMask,
+      };
       auto const openedRes = backend.open(source, target);
 
       if (!openedRes)

@@ -254,7 +254,10 @@ namespace clang::tidy::readability
       }
 
       return BraceTarget{
-        .lParen = cast->getLParenLoc(), .rParen = cast->getRParenLoc(), .name = cast->getType().getAsString()};
+        .lParen = cast->getLParenLoc(),
+        .rParen = cast->getRParenLoc(),
+        .name = cast->getType().getAsString(),
+      };
     }
 
     std::optional<BraceTarget> analyzeTempObject(CXXTemporaryObjectExpr const* temp)
@@ -286,7 +289,10 @@ namespace clang::tidy::readability
 
       auto const range = construct->getParenOrBraceRange();
       return BraceTarget{
-        .lParen = range.getBegin(), .rParen = range.getEnd(), .name = construct->getType().getAsString()};
+        .lParen = range.getBegin(),
+        .rParen = range.getEnd(),
+        .name = construct->getType().getAsString(),
+      };
     }
 
     std::optional<BraceTarget> analyzeVarDecl(VarDecl const* var, MatchFinder::MatchResult const& result)

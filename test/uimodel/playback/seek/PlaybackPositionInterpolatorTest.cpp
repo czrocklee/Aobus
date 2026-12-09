@@ -16,11 +16,13 @@ namespace ao::uimodel::test
 {
   TEST_CASE("PlaybackPositionView - holds the seek position during buffering and advances once playing")
   {
-    auto snapshot = rt::PlaybackTransportSnapshot{.transport = audio::Transport::Buffering,
-                                                  .occurrenceId = {1},
-                                                  .elapsed = std::chrono::seconds{4},
-                                                  .duration = std::chrono::seconds{10},
-                                                  .nowPlaying = {.trackId = TrackId{1}}};
+    auto snapshot = rt::PlaybackTransportSnapshot{
+      .transport = audio::Transport::Buffering,
+      .occurrenceId = {1},
+      .elapsed = std::chrono::seconds{4},
+      .duration = std::chrono::seconds{10},
+      .nowPlaying = {.trackId = TrackId{1}},
+    };
     auto clock = PlaybackPositionInterpolator{};
     auto const buffering = playbackPositionView(snapshot);
     CHECK(buffering.seekable);

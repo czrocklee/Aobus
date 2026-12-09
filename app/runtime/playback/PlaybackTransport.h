@@ -98,7 +98,7 @@ namespace ao::rt
     enum class SeekMode : std::uint8_t
     {
       Final,
-      Preview
+      Preview,
     };
 
     struct SeekUpdate final

@@ -143,16 +143,18 @@ namespace ao::tui
       rows.push_back(style::panelBody(search->render(textCatalog)));
     }
 
-    rows.push_back(style::scrollablePanelBody(
-      selectableList(std::move(listRows),
-                     SelectableListOptions{.focusRow = focusRow,
-                                           .height = kPresentationPanelListRows,
-                                           .emptyText = chromeText(textCatalog,
-                                                                   (search != nullptr) && search->isActive()
-                                                                     ? i18n::MessageId::TuiListSearchEmpty
-                                                                     : i18n::MessageId::TuiLibraryNoViewsAvailable),
-                                           .horizontalScroll = false,
-                                           .viewportBox = viewportBox})));
+    rows.push_back(style::scrollablePanelBody(selectableList(
+      std::move(listRows),
+      SelectableListOptions{
+        .focusRow = focusRow,
+        .height = kPresentationPanelListRows,
+        .emptyText =
+          chromeText(textCatalog,
+                     (search != nullptr) && search->isActive() ? i18n::MessageId::TuiListSearchEmpty
+                                                               : i18n::MessageId::TuiLibraryNoViewsAvailable),
+        .horizontalScroll = false,
+        .viewportBox = viewportBox,
+      })));
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(
       style::panelFooterHint((search != nullptr) && search->isActive()

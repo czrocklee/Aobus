@@ -121,11 +121,14 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches empty and hex-escaped tag names and custom keys")
   {
-    auto present =
-      TrackFixture{TrackSpec{.tags = {"", std::string{"a\0b", 3}},
-                             .customPairs = {{"", "empty-key-value"}, {"Side\u008DB", "control-key-value"}}}};
+    auto present = TrackFixture{TrackSpec{
+      .tags = {"", std::string{"a\0b", 3}},
+      .customPairs = {{"", "empty-key-value"}, {"Side\u008DB", "control-key-value"}},
+    }};
     auto absent = TrackFixture{TrackSpec{
-      .tags = {"rock", "a"}, .customPairs = {{"catalog", "empty-key-value"}, {"SideB", "control-key-value"}}}};
+      .tags = {"rock", "a"},
+      .customPairs = {{"catalog", "empty-key-value"}, {"SideB", "control-key-value"}},
+    }};
     auto const evaluator = PlanEvaluator{};
 
     for (auto const* expression :

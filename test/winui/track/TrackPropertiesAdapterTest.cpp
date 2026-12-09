@@ -343,11 +343,13 @@ namespace ao::winui::test
       CHECK(projected.text == "First +2");
     }
 
-    auto const composer =
-      projectTrackPropertyRow({.field = rt::TrackField::Composer,
-                               .label = "Composer",
-                               .editorKind = uimodel::TrackPropertiesFormEditorKind::Text},
-                              {.field = rt::TrackField::Composer, .text = "Bach", .editable = true});
+    auto const composer = projectTrackPropertyRow(
+      {
+        .field = rt::TrackField::Composer,
+        .label = "Composer",
+        .editorKind = uimodel::TrackPropertiesFormEditorKind::Text,
+      },
+      {.field = rt::TrackField::Composer, .text = "Bach", .editable = true});
     CHECK(composer.controlKind == uimodel::TrackPropertiesFormEditorKind::Text);
     CHECK(composer.enabled);
     CHECK(composer.text == "Bach");

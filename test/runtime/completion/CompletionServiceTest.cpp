@@ -170,10 +170,12 @@ namespace ao::rt::test
   TEST_CASE("CompletionService - builds tag and custom-key vocabularies")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    library::test::addTrackWithUniqueFixtureUri(
-      libraryFixture.library(),
-      library::test::TrackSpec{
-        .title = "One", .tags = {"Rock", "Favorite"}, .customMetadata = {{"Mood", "Bright"}, {"ReplayGain", "-6"}}});
+    library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
+                                                library::test::TrackSpec{
+                                                  .title = "One",
+                                                  .tags = {"Rock", "Favorite"},
+                                                  .customMetadata = {{"Mood", "Bright"}, {"ReplayGain", "-6"}},
+                                                });
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
       library::test::TrackSpec{.title = "Two", .tags = {"Rock", "Live"}, .customMetadata = {{"Mood", "Dark"}}});
@@ -197,43 +199,58 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
-      library::test::TrackSpec{.title = "One",
-                               .artist = "Bach",
-                               .album = "Goldberg",
-                               .albumArtist = "Glenn Gould",
-                               .genre = "Classical",
-                               .composer = "Bach",
-                               .work = "Variations",
-                               .movement = "Aria",
-                               .credits = {{.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
-                                           {.name = "Vienna Philharmonic", .kind = library::CreditKind::Ensemble},
-                                           {.name = "Glenn Gould", .kind = library::CreditKind::Soloist}}});
+      library::test::TrackSpec{
+        .title = "One",
+        .artist = "Bach",
+        .album = "Goldberg",
+        .albumArtist = "Glenn Gould",
+        .genre = "Classical",
+        .composer = "Bach",
+        .work = "Variations",
+        .movement = "Aria",
+        .credits =
+          {
+            {.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
+            {.name = "Vienna Philharmonic", .kind = library::CreditKind::Ensemble},
+            {.name = "Glenn Gould", .kind = library::CreditKind::Soloist},
+          },
+      });
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
-      library::test::TrackSpec{.title = "Two",
-                               .artist = "Bach",
-                               .album = "Cello Suites",
-                               .albumArtist = "Yo-Yo Ma",
-                               .genre = "Classical",
-                               .composer = "Bach",
-                               .work = "Suites",
-                               .movement = "Prelude",
-                               .credits = {{.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
-                                           {.name = "Staatskapelle Dresden", .kind = library::CreditKind::Ensemble},
-                                           {.name = "Yo-Yo Ma", .kind = library::CreditKind::Soloist}}});
+      library::test::TrackSpec{
+        .title = "Two",
+        .artist = "Bach",
+        .album = "Cello Suites",
+        .albumArtist = "Yo-Yo Ma",
+        .genre = "Classical",
+        .composer = "Bach",
+        .work = "Suites",
+        .movement = "Prelude",
+        .credits =
+          {
+            {.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
+            {.name = "Staatskapelle Dresden", .kind = library::CreditKind::Ensemble},
+            {.name = "Yo-Yo Ma", .kind = library::CreditKind::Soloist},
+          },
+      });
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
-      library::test::TrackSpec{.title = "Three",
-                               .artist = "Glass",
-                               .album = "Glassworks",
-                               .albumArtist = "Philip Glass",
-                               .genre = "Minimal",
-                               .composer = "Glass",
-                               .work = "Glassworks",
-                               .movement = "Opening",
-                               .credits = {{.name = "Michael Riesman", .kind = library::CreditKind::Conductor},
-                                           {.name = "Philip Glass Ensemble", .kind = library::CreditKind::Ensemble},
-                                           {.name = "Philip Glass", .kind = library::CreditKind::Soloist}}});
+      library::test::TrackSpec{
+        .title = "Three",
+        .artist = "Glass",
+        .album = "Glassworks",
+        .albumArtist = "Philip Glass",
+        .genre = "Minimal",
+        .composer = "Glass",
+        .work = "Glassworks",
+        .movement = "Opening",
+        .credits =
+          {
+            {.name = "Michael Riesman", .kind = library::CreditKind::Conductor},
+            {.name = "Philip Glass Ensemble", .kind = library::CreditKind::Ensemble},
+            {.name = "Philip Glass", .kind = library::CreditKind::Soloist},
+          },
+      });
 
     auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
@@ -287,12 +304,14 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
-      library::test::TrackSpec{.title = "Shared",
-                               .artist = "Shared",
-                               .album = "Excluded Album",
-                               .work = "Selected Work",
-                               .credits = {{.name = "Excluded Conductor", .kind = library::CreditKind::Conductor}},
-                               .tags = {"Shared", "Tag Only"}});
+      library::test::TrackSpec{
+        .title = "Shared",
+        .artist = "Shared",
+        .album = "Excluded Album",
+        .work = "Selected Work",
+        .credits = {{.name = "Excluded Conductor", .kind = library::CreditKind::Conductor}},
+        .tags = {"Shared", "Tag Only"},
+      });
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
       library::test::TrackSpec{
@@ -301,7 +320,8 @@ namespace ao::rt::test
         .album = "Another Excluded Album",
         .work = "Selected Work",
         .credits = {{.name = "Another Excluded Conductor", .kind = library::CreditKind::Conductor}},
-        .tags = {"Tag Only"}});
+        .tags = {"Tag Only"},
+      });
 
     auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
@@ -373,13 +393,14 @@ namespace ao::rt::test
     }
 
     REQUIRE(transaction.commit());
-    auto const trackId =
-      library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
-                                                  library::test::TrackSpec{.title = "周杰倫",
-                                                                           .artist = "周杰倫",
-                                                                           .album = "周杰倫",
-                                                                           .tags = {"周杰倫"},
-                                                                           .customMetadata = {{"音乐", "Value"}}});
+    auto const trackId = library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
+                                                                     library::test::TrackSpec{
+                                                                       .title = "周杰倫",
+                                                                       .artist = "周杰倫",
+                                                                       .album = "周杰倫",
+                                                                       .tags = {"周杰倫"},
+                                                                       .customMetadata = {{"音乐", "Value"}},
+                                                                     });
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto policy = RecordingCompletionAliasPolicy{};
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
@@ -415,7 +436,12 @@ namespace ao::rt::test
     CHECK(service.valuesFor(TrackField::Artist).empty());
 
     commandsFixture.addTrack(library::test::TrackSpec{
-      .title = "Later", .artist = "王菲", .album = "音乐", .tags = {"王菲"}, .customMetadata = {{"王菲", "Value"}}});
+      .title = "Later",
+      .artist = "王菲",
+      .album = "音乐",
+      .tags = {"王菲"},
+      .customMetadata = {{"王菲", "Value"}},
+    });
     CHECK(sortedPairs(service.aggregateValues({.fields = kFields, .includeTags = true})) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"Later", 1}, {"王菲", 2}, {"音乐", 1}});
     auto const newArtists = service.valuesFor(TrackField::Artist);
@@ -454,11 +480,13 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
-                                                library::test::TrackSpec{.title = "First Title",
-                                                                         .artist = "First Artist",
-                                                                         .work = "First Work",
-                                                                         .tags = {"First Tag"},
-                                                                         .customMetadata = {{"First Key", "Value"}}});
+                                                library::test::TrackSpec{
+                                                  .title = "First Title",
+                                                  .artist = "First Artist",
+                                                  .work = "First Work",
+                                                  .tags = {"First Tag"},
+                                                  .customMetadata = {{"First Key", "Value"}},
+                                                });
     auto const baselineRevision = [&]
     {
       auto const transaction = libraryFixture.library().readTransaction();
@@ -630,11 +658,13 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
-      library::test::TrackSpec{.title = "One",
-                               .artist = "Bach",
-                               .album = "Goldberg",
-                               .work = "Variations",
-                               .credits = {{.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor}}});
+      library::test::TrackSpec{
+        .title = "One",
+        .artist = "Bach",
+        .album = "Goldberg",
+        .work = "Variations",
+        .credits = {{.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor}},
+      });
 
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
@@ -661,7 +691,9 @@ namespace ao::rt::test
         .optWork = "Etudes",
         .optCredits =
           CreditReplacement{
-            .kinds = 1, .entries = {{.name = "Michael Riesman", .kind = library::CreditKind::Conductor}}},
+            .kinds = 1,
+            .entries = {{.name = "Michael Riesman", .kind = library::CreditKind::Conductor}},
+          },
       });
     REQUIRE(updateRes);
     CHECK_FALSE(updateRes->changes.empty());
@@ -685,34 +717,41 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
-      library::test::TrackSpec{.title = "Only Track",
-                               .artist = "Only Artist",
-                               .album = "Only Album",
-                               .albumArtist = "Only Album Artist",
-                               .genre = "Only Genre",
-                               .composer = "Only Composer",
-                               .work = "Only Work",
-                               .movement = "Only Movement",
-                               .credits = {{.name = "Only Conductor", .kind = library::CreditKind::Conductor},
-                                           {.name = "Only Ensemble", .kind = library::CreditKind::Ensemble},
-                                           {.name = "Only Soloist", .kind = library::CreditKind::Soloist},
-                                           {.name = "Only Performer", .role = "Only Role"}},
-                               .tags = {"Only Tag"},
-                               .customMetadata = {{"Only Key", "Value"}}});
+      library::test::TrackSpec{
+        .title = "Only Track",
+        .artist = "Only Artist",
+        .album = "Only Album",
+        .albumArtist = "Only Album Artist",
+        .genre = "Only Genre",
+        .composer = "Only Composer",
+        .work = "Only Work",
+        .movement = "Only Movement",
+        .credits =
+          {
+            {.name = "Only Conductor", .kind = library::CreditKind::Conductor},
+            {.name = "Only Ensemble", .kind = library::CreditKind::Ensemble},
+            {.name = "Only Soloist", .kind = library::CreditKind::Soloist},
+            {.name = "Only Performer", .role = "Only Role"},
+          },
+        .tags = {"Only Tag"},
+        .customMetadata = {{"Only Key", "Value"}},
+      });
 
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto service = CompletionService{libraryFixture.library(), changes};
-    constexpr auto kValueFields = std::to_array({TrackField::Artist,
-                                                 TrackField::Album,
-                                                 TrackField::AlbumArtist,
-                                                 TrackField::Genre,
-                                                 TrackField::Composer,
-                                                 TrackField::Conductor,
-                                                 TrackField::Ensemble,
-                                                 TrackField::Work,
-                                                 TrackField::Movement,
-                                                 TrackField::Soloist});
+    constexpr auto kValueFields = std::to_array({
+      TrackField::Artist,
+      TrackField::Album,
+      TrackField::AlbumArtist,
+      TrackField::Genre,
+      TrackField::Composer,
+      TrackField::Conductor,
+      TrackField::Ensemble,
+      TrackField::Work,
+      TrackField::Movement,
+      TrackField::Soloist,
+    });
 
     REQUIRE_FALSE(service.tags().empty());
     REQUIRE_FALSE(service.customKeys().empty());
@@ -762,11 +801,13 @@ namespace ao::rt::test
       libraryReset = true;
     }
 
-    auto const spec = library::test::TrackSpec{.title = "Added",
-                                               .artist = "Added Artist",
-                                               .work = "Added Work",
-                                               .tags = {"Added Tag"},
-                                               .customMetadata = {{"Added Key", "Value"}}};
+    auto const spec = library::test::TrackSpec{
+      .title = "Added",
+      .artist = "Added Artist",
+      .work = "Added Work",
+      .tags = {"Added Tag"},
+      .customMetadata = {{"Added Key", "Value"}},
+    };
 
     if (libraryReset)
     {
@@ -788,10 +829,14 @@ namespace ao::rt::test
   TEST_CASE("CompletionService - lazily rebuilds one dirty snapshot before deriving field values")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto const trackId = library::test::addTrackWithUniqueFixtureUri(
-      libraryFixture.library(),
-      library::test::TrackSpec{
-        .title = "One", .artist = "Bach", .album = "Goldberg", .genre = "Classical", .work = "Variations"});
+    auto const trackId = library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
+                                                                     library::test::TrackSpec{
+                                                                       .title = "One",
+                                                                       .artist = "Bach",
+                                                                       .album = "Goldberg",
+                                                                       .genre = "Classical",
+                                                                       .work = "Variations",
+                                                                     });
 
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};

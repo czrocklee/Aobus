@@ -175,11 +175,13 @@ namespace ao::uimodel::test
               },
             .devices =
               {
-                audio::Device{.id = audio::DeviceId{"controlled-device"},
-                              .displayName = "Controlled DAC",
-                              .description = "Controlled output",
-                              .isDefault = true,
-                              .backendId = audio::BackendId{"controlled"}},
+                audio::Device{
+                  .id = audio::DeviceId{"controlled-device"},
+                  .displayName = "Controlled DAC",
+                  .description = "Controlled output",
+                  .isDefault = true,
+                  .backendId = audio::BackendId{"controlled"},
+                },
               },
           },
       });
@@ -190,14 +192,21 @@ namespace ao::uimodel::test
     audio::flow::Graph controlledRouteGraph(audio::PcmFormat const& format)
     {
       return {
-        .nodes = {{.id = "controlled-stream",
-                   .type = audio::flow::NodeType::Stream,
-                   .name = "Controlled Stream",
-                   .optFormat = format},
-                  {.id = "controlled-sink",
-                   .type = audio::flow::NodeType::Sink,
-                   .name = "Controlled DAC",
-                   .optFormat = format}},
+        .nodes =
+          {
+            {
+              .id = "controlled-stream",
+              .type = audio::flow::NodeType::Stream,
+              .name = "Controlled Stream",
+              .optFormat = format,
+            },
+            {
+              .id = "controlled-sink",
+              .type = audio::flow::NodeType::Sink,
+              .name = "Controlled DAC",
+              .optFormat = format,
+            },
+          },
         .connections = {{.sourceId = "controlled-stream", .destinationId = "controlled-sink"}},
       };
     }
@@ -541,7 +550,11 @@ namespace ao::uimodel::test
         [&playback] { return playback.snapshot().transport.transport == audio::Transport::Paused; }));
 
       auto graph = controlledRouteGraph(audio::PcmFormat{
-        .sampleRate = 44100, .channels = 2, .encoding = audio::SampleEncoding::Signed16Le, .speakerMask = 0x3});
+        .sampleRate = 44100,
+        .channels = 2,
+        .encoding = audio::SampleEncoding::Signed16Le,
+        .speakerMask = 0x3,
+      });
 
       for (auto& node : graph.nodes)
       {

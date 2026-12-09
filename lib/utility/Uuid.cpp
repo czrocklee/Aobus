@@ -26,11 +26,13 @@ namespace ao::utility
     constexpr std::size_t kUuidTimeHighByteCount = 2;
     constexpr std::size_t kUuidClockSeqByteCount = 2;
     constexpr std::size_t kUuidNodeByteCount = 6;
-    constexpr auto kUuidGroupByteCounts = std::to_array<std::size_t>({kUuidTimeLowByteCount,
-                                                                      kUuidTimeMidByteCount,
-                                                                      kUuidTimeHighByteCount,
-                                                                      kUuidClockSeqByteCount,
-                                                                      kUuidNodeByteCount});
+    constexpr auto kUuidGroupByteCounts = std::to_array<std::size_t>({
+      kUuidTimeLowByteCount,
+      kUuidTimeMidByteCount,
+      kUuidTimeHighByteCount,
+      kUuidClockSeqByteCount,
+      kUuidNodeByteCount,
+    });
     static_assert(std::accumulate(kUuidGroupByteCounts.begin(), kUuidGroupByteCounts.end(), std::size_t{}) ==
                   kUuidByteCount);
     constexpr auto kUuidHyphenCount = kUuidGroupByteCounts.size() - 1;

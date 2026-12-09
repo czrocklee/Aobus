@@ -69,12 +69,14 @@ namespace ao::tui
     auto const requestedNavigation =
       widths.navigation > 0 ? std::max(kMinimumNavigationColumns, widths.navigation) : kNavigationColumns;
     auto const columns = std::max(1, std::min(requestedNavigation, canDock ? availableNavigation : terminalColumns));
-    return {.canDock = canDock,
-            .docked = docked,
-            .columns = columns,
-            .trackColumns = std::max(1, terminalColumns - detailWidth - (docked ? columns - overlap : 0) - trackFrame),
-            .detailColumns = actualDetail,
-            .terminalColumns = terminalColumns};
+    return {
+      .canDock = canDock,
+      .docked = docked,
+      .columns = columns,
+      .trackColumns = std::max(1, terminalColumns - detailWidth - (docked ? columns - overlap : 0) - trackFrame),
+      .detailColumns = actualDetail,
+      .terminalColumns = terminalColumns,
+    };
   }
 
   ftxui::Element dockNavigationPanel(ftxui::Element navigationPtr,
@@ -89,9 +91,11 @@ namespace ao::tui
     auto const offset = [](std::int32_t columns) { return filler() | size(WIDTH, EQUAL, columns); };
     auto const workspaceColumn = dividerColumn + (options.separateBorders ? 1 : 0);
 
-    return dbox({hbox({std::move(navigationPtr), filler()}),
-                 hbox({offset(workspaceColumn), std::move(workspacePtr) | flex}),
-                 hbox({offset(dividerColumn), style::panelDivider("‹", pinBox, hovered, options), filler()})});
+    return dbox({
+      hbox({std::move(navigationPtr), filler()}),
+      hbox({offset(workspaceColumn), std::move(workspacePtr) | flex}),
+      hbox({offset(dividerColumn), style::panelDivider("‹", pinBox, hovered, options), filler()}),
+    });
   }
 
   ftxui::Element collapsedNavigationPanel(ftxui::Element workspacePtr,
@@ -153,13 +157,14 @@ namespace ao::tui
         disclosurePtr = std::move(disclosurePtr) | reflect(hit->disclosure);
       }
 
-      auto labelPtr =
-        hbox({text(std::string(static_cast<std::size_t>(indent), ' ')),
-              std::move(disclosurePtr),
-              text(row.id == activeList ? "* " : "  "),
-              text(ellipsizeToCellWidth(
-                row.name, std::max(0, bodyColumns - indent - kNavigationMarkerColumns - disclosureColumns))) |
-                flex});
+      auto labelPtr = hbox({
+        text(std::string(static_cast<std::size_t>(indent), ' ')),
+        std::move(disclosurePtr),
+        text(row.id == activeList ? "* " : "  "),
+        text(ellipsizeToCellWidth(
+          row.name, std::max(0, bodyColumns - indent - kNavigationMarkerColumns - disclosureColumns))) |
+          flex,
+      });
 
       if (row.id == activeList)
       {
@@ -171,9 +176,11 @@ namespace ao::tui
         labelPtr = std::move(labelPtr) | dim;
       }
 
-      rows.push_back({.elementPtr = std::move(labelPtr),
-                      .selected = options.focused && row.id == model.cursor(),
-                      .box = hit == nullptr ? nullptr : &hit->row});
+      rows.push_back({
+        .elementPtr = std::move(labelPtr),
+        .selected = options.focused && row.id == model.cursor(),
+        .box = hit == nullptr ? nullptr : &hit->row,
+      });
     }
 
     auto const selectedIt = std::ranges::find(model.rows(), model.cursor(), &ListNavigationRow::id);
@@ -181,15 +188,18 @@ namespace ao::tui
 
     auto listPtr = style::scrollablePanelBody(
       selectableList(std::move(rows),
-                     {.focusRow = model.selectedIndex(),
-                      .emptyText = i18n::requiredText(catalog, i18n::MessageId::TuiListSearchEmpty),
-                      .horizontalScroll = false,
-                      .flex = true,
-                      .viewportBox = regions == nullptr ? nullptr : &regions->panel.navigationBox}));
-    auto content = Elements{model.search().isActive()
-                              ? style::panelBody(model.search().render(catalog, options.focused, regions != nullptr))
-                              : emptyElement(),
-                            std::move(listPtr) | flex};
+                     {
+                       .focusRow = model.selectedIndex(),
+                       .emptyText = i18n::requiredText(catalog, i18n::MessageId::TuiListSearchEmpty),
+                       .horizontalScroll = false,
+                       .flex = true,
+                       .viewportBox = regions == nullptr ? nullptr : &regions->panel.navigationBox,
+                     }));
+    auto content = Elements{
+      model.search().isActive() ? style::panelBody(model.search().render(catalog, options.focused, regions != nullptr))
+                                : emptyElement(),
+      std::move(listPtr) | flex,
+    };
 
     if (!detail.empty())
     {

@@ -152,22 +152,26 @@ namespace ao::uimodel::test
     {
       auto const implicitSplit = LayoutNode{.type = "split"};
       auto explicitSplit = implicitSplit;
-      explicitSplit.props = {{"orientation", LayoutValue{std::string{"vertical"}}},
-                             {"initialPositionPercent", LayoutValue{0.0}},
-                             {"position", LayoutValue{static_cast<std::int64_t>(-1)}},
-                             {"resizeStart", LayoutValue{true}},
-                             {"resizeEnd", LayoutValue{true}},
-                             {"shrinkStart", LayoutValue{false}},
-                             {"shrinkEnd", LayoutValue{false}}};
+      explicitSplit.props = {
+        {"orientation", LayoutValue{std::string{"vertical"}}},
+        {"initialPositionPercent", LayoutValue{0.0}},
+        {"position", LayoutValue{static_cast<std::int64_t>(-1)}},
+        {"resizeStart", LayoutValue{true}},
+        {"resizeEnd", LayoutValue{true}},
+        {"shrinkStart", LayoutValue{false}},
+        {"shrinkEnd", LayoutValue{false}},
+      };
       CHECK(componentBaselineHash(implicitSplit) == componentBaselineHash(explicitSplit));
 
       auto const implicitCollapsible = LayoutNode{.type = "collapsibleSplit"};
       auto explicitCollapsible = implicitCollapsible;
-      explicitCollapsible.props = {{"orientation", LayoutValue{std::string{"horizontal"}}},
-                                   {"collapseSide", LayoutValue{std::string{"end"}}},
-                                   {"initialPositionPercent", LayoutValue{0.0}},
-                                   {"position", LayoutValue{static_cast<std::int64_t>(-1)}},
-                                   {"revealed", LayoutValue{true}}};
+      explicitCollapsible.props = {
+        {"orientation", LayoutValue{std::string{"horizontal"}}},
+        {"collapseSide", LayoutValue{std::string{"end"}}},
+        {"initialPositionPercent", LayoutValue{0.0}},
+        {"position", LayoutValue{static_cast<std::int64_t>(-1)}},
+        {"revealed", LayoutValue{true}},
+      };
       CHECK(componentBaselineHash(implicitCollapsible) == componentBaselineHash(explicitCollapsible));
     }
 

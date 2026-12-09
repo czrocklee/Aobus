@@ -108,21 +108,24 @@ namespace ao::gtk::layout::test
                         [&runtime = ownerPtr->runtime()] { return runtime.playSelectionInFocusedView().has_value(); }}
       , actions{components.schema()}
       , session{componentStateStore}
-      , context{.registry = components,
-                .actionRegistry = actions,
-                .parentWindow = window,
-                .session = session,
-                .buildSnapshot = activateBuildSnapshot(session)}
+      , context{
+          .registry = components,
+          .actionRegistry = actions,
+          .parentWindow = window,
+          .session = session,
+          .buildSnapshot = activateBuildSnapshot(session),
+        }
     {
       auto& runtime = ownerPtr->runtime();
       playbackActions.bindFocusedSelection(runtime.workspace(), runtime.views());
-      registerStandardComponents(
-        components,
-        runtime,
-        uimodel::LibraryEditing{ownerPtr->libraryCommands()},
-        ShellLayoutCollaborators{.textCatalog = messageCatalog,
-                                 .playbackActions = &playbackActions,
-                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
+      registerStandardComponents(components,
+                                 runtime,
+                                 uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                                 ShellLayoutCollaborators{
+                                   .textCatalog = messageCatalog,
+                                   .playbackActions = &playbackActions,
+                                   .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                                 });
     }
 
     ~State() noexcept
@@ -162,11 +165,13 @@ namespace ao::gtk::layout::test
                                              std::string_view const locale,
                                              rt::TextOrderingPolicy const* const textOrderingPolicy,
                                              uimodel::LayoutComponentStateStore* const componentStateStore)
-    : _statePtr{std::make_unique<State>(applicationId,
-                                        std::move(initializeLibrary),
-                                        locale,
-                                        textOrderingPolicy,
-                                        componentStateStore)}
+    : _statePtr{
+        std::make_unique<State>(applicationId,
+                                std::move(initializeLibrary),
+                                locale,
+                                textOrderingPolicy,
+                                componentStateStore),
+      }
   {
   }
 
@@ -251,12 +256,14 @@ namespace ao::gtk::layout::test
                                           _statePtr->session.presetId(),
                                           _statePtr->session.componentState(),
                                           _statePtr->session.isEditMode());
-    auto context = LayoutBuildContext{.registry = _statePtr->components,
-                                      .actionRegistry = _statePtr->actions,
-                                      .parentWindow = _statePtr->window,
-                                      .session = _statePtr->session,
-                                      .buildSnapshot = std::move(snapshot),
-                                      .detailScope = _statePtr->trackDetailScopePtr.get()};
+    auto context = LayoutBuildContext{
+      .registry = _statePtr->components,
+      .actionRegistry = _statePtr->actions,
+      .parentWindow = _statePtr->window,
+      .session = _statePtr->session,
+      .buildSnapshot = std::move(snapshot),
+      .detailScope = _statePtr->trackDetailScopePtr.get(),
+    };
     return _statePtr->components.create(context, node);
   }
 

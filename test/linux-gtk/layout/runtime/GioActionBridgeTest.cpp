@@ -41,7 +41,10 @@ namespace ao::gtk::layout::test
       {
         ++_contextCalls;
         return ActionActivationContext{
-          .parentWindow = _window, .anchorWidget = _widget, .componentId = std::string{componentId}};
+          .parentWindow = _window,
+          .anchorWidget = _widget,
+          .componentId = std::string{componentId},
+        };
       }
 
       bool canProvideSafeAnchor(ActionSchema const& /*actionSchema*/) const override { return _canProvideSafeAnchor; }
@@ -107,11 +110,14 @@ namespace ao::gtk::layout::test
 
     SECTION("Does not export anchored actions if no safe anchor")
     {
-      registry.tryRegisterAction(ActionSchema{.id = "test.action2",
-                                              .label = "Action 2",
-                                              .category = "Test",
-                                              .capabilities = actionCapabilityBit(ActionCapability::RequiresAnchor)},
-                                 [&](ActionActivationContext&) {});
+      registry.tryRegisterAction(
+        ActionSchema{
+          .id = "test.action2",
+          .label = "Action 2",
+          .category = "Test",
+          .capabilities = actionCapabilityBit(ActionCapability::RequiresAnchor),
+        },
+        [&](ActionActivationContext&) {});
 
       [[maybe_unused]] auto const session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
 
@@ -121,11 +127,14 @@ namespace ao::gtk::layout::test
 
     SECTION("Does not export menu-presenting actions if no safe anchor")
     {
-      registry.tryRegisterAction(ActionSchema{.id = "test.action3",
-                                              .label = "Action 3",
-                                              .category = "Test",
-                                              .capabilities = actionCapabilityBit(ActionCapability::PresentsMenu)},
-                                 [&](ActionActivationContext&) {});
+      registry.tryRegisterAction(
+        ActionSchema{
+          .id = "test.action3",
+          .label = "Action 3",
+          .category = "Test",
+          .capabilities = actionCapabilityBit(ActionCapability::PresentsMenu),
+        },
+        [&](ActionActivationContext&) {});
 
       [[maybe_unused]] auto const session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
 
@@ -323,11 +332,14 @@ namespace ao::gtk::layout::test
 
     SECTION("skipped anchored action leaves a foreign action untouched")
     {
-      registry.tryRegisterAction(ActionSchema{.id = "test.foreign",
-                                              .label = "Foreign",
-                                              .category = "Test",
-                                              .capabilities = actionCapabilityBit(ActionCapability::RequiresAnchor)},
-                                 [](ActionActivationContext&) {});
+      registry.tryRegisterAction(
+        ActionSchema{
+          .id = "test.foreign",
+          .label = "Foreign",
+          .category = "Test",
+          .capabilities = actionCapabilityBit(ActionCapability::RequiresAnchor),
+        },
+        [](ActionActivationContext&) {});
       auto const foreignActionPtr = Gio::SimpleAction::create("test.foreign");
       actionMapPtr->add_action(foreignActionPtr);
 

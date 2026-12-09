@@ -45,17 +45,25 @@ namespace ao::uimodel::test
   {
     auto const preview = rt::DeleteListSubtreeReply{
       .rootListId = ListId{41},
-      .deletedLists = {{.listId = ListId{41},
-                        .name = "Trail",
-                        .optTagImpact =
-                          rt::DeleteListReply::TagImpact{
-                            .tag = R"(雪"Mix\1)",
-                            .taggedTrackCount = 2,
-                            .otherListReferences = {{.listId = ListId{7}, .name = "One"},
-                                                    {.listId = ListId{8}, .name = "Two"},
-                                                    {.listId = ListId{9}, .name = "Three"}},
-                          }},
-                       {.listId = ListId{42}, .name = "Child"}},
+      .deletedLists =
+        {
+          {
+            .listId = ListId{41},
+            .name = "Trail",
+            .optTagImpact =
+              rt::DeleteListReply::TagImpact{
+                .tag = R"(雪"Mix\1)",
+                .taggedTrackCount = 2,
+                .otherListReferences =
+                  {
+                    {.listId = ListId{7}, .name = "One"},
+                    {.listId = ListId{8}, .name = "Two"},
+                    {.listId = ListId{9}, .name = "Three"},
+                  },
+              },
+          },
+          {.listId = ListId{42}, .name = "Child"},
+        },
     };
     auto const& english = ao::test::englishMessageCatalog();
     auto const description = describeListDeletion(english, preview, true);

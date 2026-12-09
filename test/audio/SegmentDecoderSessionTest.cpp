@@ -166,13 +166,16 @@ namespace ao::audio::test
           .bytes = std::span<std::byte const>{_bytes}.subspan(firstFrame * 2U, static_cast<std::size_t>(frames) * 2U),
           .frames = frames,
           .firstFrameIndex = firstFrame,
-          .endOfStream = _nextFrame == _availableFrames};
+          .endOfStream = _nextFrame == _availableFrames,
+        };
       }
       DecodedStreamInfo streamInfo() const noexcept override
       {
-        return {.sourceFormat = {.sampleRate = 1000, .channels = 1, .precisionBits = 16},
-                .outputFormat = {.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le},
-                .optTotalFrames = 64};
+        return {
+          .sourceFormat = {.sampleRate = 1000, .channels = 1, .precisionBits = 16},
+          .outputFormat = {.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le},
+          .optTotalFrames = 64,
+        };
       }
 
     private:
@@ -435,10 +438,11 @@ namespace ao::audio::test
   {
     auto const flac = GENERATE(false, true);
     auto const temp = ao::test::TempFile{carrierBytes(flac), flac ? ".flac" : ".wav"};
-    auto input =
-      PlaybackInput{.filePath = temp.path,
-                    .sampleRateHint = kSampleRate,
-                    .optSegment = PlaybackSegment{.startFrame = 317, .frameCount = 588, .totalFrames = kCarrierFrames}};
+    auto input = PlaybackInput{
+      .filePath = temp.path,
+      .sampleRateHint = kSampleRate,
+      .optSegment = PlaybackSegment{.startFrame = 317, .frameCount = 588, .totalFrames = kCarrierFrames},
+    };
     auto const inspection = ao::test::requireValue(detail::TrackSession::inspect(input, {}));
     CHECK(inspection.info.optTotalFrames == 588);
     auto const prepared =

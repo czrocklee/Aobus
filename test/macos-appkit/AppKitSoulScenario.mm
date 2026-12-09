@@ -40,7 +40,9 @@ namespace ao::appkit::test
     {
       window.reportedOcclusionState = NSWindowOcclusionStateVisible;
       auto state = uimodel::AobusSoulViewState{
-        .aura = uimodel::SoulAura::Radiant, .motionMode = uimodel::AobusSoulMotionMode::Animating};
+        .aura = uimodel::SoulAura::Radiant,
+        .motionMode = uimodel::AobusSoulMotionMode::Animating,
+      };
       [soul presentState:state playing:YES modern:YES];
       // Timer shutdown settles the previous presentation before its final
       // repaint observes a newly paused or dormant transport and changed aura.

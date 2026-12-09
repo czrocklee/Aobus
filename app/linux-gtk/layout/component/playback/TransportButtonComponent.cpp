@@ -61,13 +61,24 @@ namespace ao::gtk::layout
   {
     registry.registerSharedComponent(
       "playback.transportButton",
-      {.properties =
-         {{.name = "showLabel", .kind = PropertyKind::Bool, .label = "Show Label", .defaultValue = LayoutValue{false}},
-          {.name = "size",
-           .kind = PropertyKind::Enum,
-           .label = "Size",
-           .defaultValue = LayoutValue{"normal"},
-           .enumValues = {"small", "normal", "large"}}}},
+      {
+        .properties =
+          {
+            {
+              .name = "showLabel",
+              .kind = PropertyKind::Bool,
+              .label = "Show Label",
+              .defaultValue = LayoutValue{false},
+            },
+            {
+              .name = "size",
+              .kind = PropertyKind::Enum,
+              .label = "Size",
+              .defaultValue = LayoutValue{"normal"},
+              .enumValues = {"small", "normal", "large"},
+            },
+          },
+      },
       [&playback, playbackActions, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
       {
         auto const optCommand = playbackCommandFor(node.propertyOr<std::string>(kCommandProp, ""));

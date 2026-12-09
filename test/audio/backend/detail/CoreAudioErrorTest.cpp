@@ -95,15 +95,16 @@ namespace ao::audio::backend::detail::test
       BackendOpenFailure::Cause cause = BackendOpenFailure::Cause::OutputFailure;
     };
 
-    auto const causeCases =
-      std::array{CauseCase{::kAudioUnitErr_FormatNotSupported, BackendOpenFailure::Cause::TrackRouteIncompatible},
-                 CauseCase{::kAudioDeviceUnsupportedFormatError, BackendOpenFailure::Cause::TrackRouteIncompatible},
-                 CauseCase{::kAudioHardwareBadDeviceError, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{::kAudioHardwareBadObjectError, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{::kAudioUnitErr_CannotDoInCurrentContext, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{::kAudioUnitErr_InvalidParameter, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{::kAudio_MemFullError, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{-123456, BackendOpenFailure::Cause::OutputFailure}};
+    auto const causeCases = std::array{
+      CauseCase{::kAudioUnitErr_FormatNotSupported, BackendOpenFailure::Cause::TrackRouteIncompatible},
+      CauseCase{::kAudioDeviceUnsupportedFormatError, BackendOpenFailure::Cause::TrackRouteIncompatible},
+      CauseCase{::kAudioHardwareBadDeviceError, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{::kAudioHardwareBadObjectError, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{::kAudioUnitErr_CannotDoInCurrentContext, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{::kAudioUnitErr_InvalidParameter, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{::kAudio_MemFullError, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-123456, BackendOpenFailure::Cause::OutputFailure},
+    };
 
     for (auto const& causeCase : causeCases)
     {

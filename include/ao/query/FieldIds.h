@@ -66,6 +66,6 @@ namespace ao::query
     NoTrackData = 0,
     HotOnly = 1,
     ColdOnly = 2,
-    HotAndCold = 3
+    HotAndCold = 3,
   };
 } // namespace ao::query

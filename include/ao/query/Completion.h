@@ -54,7 +54,7 @@ namespace ao::query
   enum class QueryVariableCompletionMatchKind : std::uint8_t
   {
     CanonicalPrefix,
-    ExactAlias
+    ExactAlias,
   };
 
   struct QueryVariableCompletionMatch final

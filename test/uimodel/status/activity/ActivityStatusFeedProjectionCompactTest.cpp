@@ -14,9 +14,10 @@ namespace ao::uimodel::test
 {
   TEST_CASE("ActivityStatusFeedProjection - language replacement refreshes grouped warnings and keeps detail sources")
   {
-    auto const notifications =
-      feed({entry(rt::NotificationId{1}, rt::NotificationSeverity::Warning, "First warning"),
-            entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Second warning")});
+    auto const notifications = feed({
+      entry(rt::NotificationId{1}, rt::NotificationSeverity::Warning, "First warning"),
+      entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Second warning"),
+    });
     auto projection = ActivityStatusFeedProjection{ao::test::englishMessageCatalog(), notifications};
     auto const previous = projection.viewState().compact.text;
     projection.setTextCatalog(ao::test::messageCatalog("de"), notifications);
@@ -134,8 +135,10 @@ namespace ao::uimodel::test
         feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import")});
       feedProjection.handleFeedUpdated(postedUpdate(warningFeed, rt::NotificationId{2}));
 
-      auto const infoFeed = feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import"),
-                                  entry(rt::NotificationId{3}, rt::NotificationSeverity::Info, "Saved playlist")});
+      auto const infoFeed = feed({
+        entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Partial import"),
+        entry(rt::NotificationId{3}, rt::NotificationSeverity::Info, "Saved playlist"),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(infoFeed, rt::NotificationId{3}));
 
       CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Warning);

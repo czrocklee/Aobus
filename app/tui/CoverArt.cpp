@@ -237,12 +237,14 @@ namespace ao::tui
         auto const top = compositePixel(scaled.data() + topOffset);
         auto const bottom = compositePixel(scaled.data() + bottomOffset);
 
-        previewRow.push_back(CoverArtCell{.topRed = top.red,
-                                          .topGreen = top.green,
-                                          .topBlue = top.blue,
-                                          .bottomRed = bottom.red,
-                                          .bottomGreen = bottom.green,
-                                          .bottomBlue = bottom.blue});
+        previewRow.push_back(CoverArtCell{
+          .topRed = top.red,
+          .topGreen = top.green,
+          .topBlue = top.blue,
+          .bottomRed = bottom.red,
+          .bottomGreen = bottom.green,
+          .bottomBlue = bottom.blue,
+        });
       }
 
       preview.push_back(std::move(previewRow));

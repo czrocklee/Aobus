@@ -64,19 +64,19 @@ namespace ao::audio
       Fresh,
       Prepared,
       Active,
-      PreparationFailed
+      PreparationFailed,
     };
 
     enum class DecodeBlockStatus : std::uint8_t
     {
       Decoded,
-      Stopped
+      Stopped,
     };
 
     enum class OnRingFull : std::uint8_t
     {
       RetainRemainder,
-      WaitForSpace
+      WaitForSpace,
     };
 
     void positionAndPreroll(std::optional<std::chrono::milliseconds> optOffset, std::stop_token const& seekToken);

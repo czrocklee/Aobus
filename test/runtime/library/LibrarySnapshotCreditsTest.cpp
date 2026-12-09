@@ -56,9 +56,13 @@ namespace ao::rt::test
   {
     auto fixture = MusicLibraryFixture{};
     auto const original = std::vector<library::Credit>{
-      {.name = "Conductor", .kind = library::CreditKind::Conductor}, {.name = "Ada", .role = "Piano"}};
+      {.name = "Conductor", .kind = library::CreditKind::Conductor},
+      {.name = "Ada", .role = "Piano"},
+    };
     auto const replacement = std::vector<library::Credit>{
-      {.name = "Conductor", .kind = library::CreditKind::Conductor}, {.name = "Bob", .role = "Violin"}};
+      {.name = "Conductor", .kind = library::CreditKind::Conductor},
+      {.name = "Bob", .role = "Violin"},
+    };
     auto const trackId = fixture.addTrack(library::test::TrackSpec{.title = "Credits", .credits = original});
     auto changes = makeStateOnlyLibraryChanges(fixture.library());
     auto commands = LibraryCommandsFixture{fixture.library(), changes};

@@ -51,12 +51,18 @@ namespace ao::rt::test
       return audio::flow::Graph{
         .nodes =
           {
-            audio::flow::Node{.id = "system-stream",
-                              .type = audio::flow::NodeType::Stream,
-                              .name = "System Stream",
-                              .optFormat = format},
             audio::flow::Node{
-              .id = "system-sink", .type = audio::flow::NodeType::Sink, .name = "System Sink", .optFormat = format},
+              .id = "system-stream",
+              .type = audio::flow::NodeType::Stream,
+              .name = "System Stream",
+              .optFormat = format,
+            },
+            audio::flow::Node{
+              .id = "system-sink",
+              .type = audio::flow::NodeType::Sink,
+              .name = "System Sink",
+              .optFormat = format,
+            },
           },
         .connections =
           {
@@ -145,7 +151,11 @@ namespace ao::rt::test
     }
 
     auto const format = audio::PcmFormat{
-      .sampleRate = 44100, .channels = 2, .encoding = audio::SampleEncoding::Signed16Le, .speakerMask = 0x3};
+      .sampleRate = 44100,
+      .channels = 2,
+      .encoding = audio::SampleEncoding::Signed16Le,
+      .speakerMask = 0x3,
+    };
     // Synthetic decoder facts exercise runtime propagation, not shipping decoder
     // provenance. Source history enters only through the existing decoder factory.
     auto const factory = [format, origin](auto const&, std::optional<audio::SampleEncoding> optOutputEncoding)
@@ -156,7 +166,8 @@ namespace ao::rt::test
         .outputFormat = audio::pcmFormat(sourceFormat, optOutputEncoding.value_or(format.encoding)),
         .duration = std::chrono::milliseconds{10},
         .isLossy = false,
-        .sourceChannelLayout = {.origin = origin}});
+        .sourceChannelLayout = {.origin = origin},
+      });
       // PCM and EOF fit in preroll; no render loop or background decode wait is needed.
       decoderPtr->setReadScript({{.data = std::vector<std::byte>(1764, std::byte{0})}, {.endOfStream = true}});
       return decoderPtr;
@@ -397,9 +408,14 @@ namespace ao::rt::test
       .id = audio::DeviceId{"alsa:port:v1:6526fdc23dd7845d319a78ee9969e4fca64c48b295da0331094f0a9b85af3571"},
       .displayName = "Onboard Audio",
       .isDefault = false,
-      .backendId = audio::kBackendAlsa};
+      .backendId = audio::kBackendAlsa,
+    };
     auto const dac = audio::Device{
-      .id = preferred.deviceId, .displayName = "USB DAC", .isDefault = false, .backendId = audio::kBackendAlsa};
+      .id = preferred.deviceId,
+      .displayName = "USB DAC",
+      .isDefault = false,
+      .backendId = audio::kBackendAlsa,
+    };
 
     transport.setOutputDevice(preferred);
     // A missing or ambiguous identity has no entry in the provider catalog.
@@ -506,10 +522,12 @@ namespace ao::rt::test
     fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
     // Status supplies the descriptor, but the accepted callback supplies the devices.
     auto devices = std::vector{
-      audio::Device{.id = audio::DeviceId{"usb-dac"},
-                    .displayName = "USB DAC",
-                    .description = "USB sound card",
-                    .backendId = fixture.status.descriptor.id},
+      audio::Device{
+        .id = audio::DeviceId{"usb-dac"},
+        .displayName = "USB DAC",
+        .description = "USB sound card",
+        .backendId = fixture.status.descriptor.id,
+      },
       fixture.status.devices.front(),
     };
     // The unselected device's backend ID must not be stamped from the enclosing descriptor.
@@ -531,9 +549,11 @@ namespace ao::rt::test
 
     SECTION("while a different route is pending")
     {
-      auto const pending = audio::OutputDeviceSelection{.backendId = confirmed.backendId,
-                                                        .deviceId = audio::DeviceId{"missing-dac"},
-                                                        .profileId = audio::kProfileShared};
+      auto const pending = audio::OutputDeviceSelection{
+        .backendId = confirmed.backendId,
+        .deviceId = audio::DeviceId{"missing-dac"},
+        .profileId = audio::kProfileShared,
+      };
       transport.setOutputDevice(pending);
       REQUIRE(output.optPendingOutputSelection == pending);
       REQUIRE(output.selectedDevice == confirmed);

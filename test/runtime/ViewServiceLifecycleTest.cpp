@@ -173,11 +173,13 @@ namespace ao::rt::test
     CHECK(snap.filterExpression == "$year > 2000");
     CHECK(snap.presentation.groupBy == TrackGroupKey::None);
 
-    auto const expectedOrder = std::vector<TrackSortTerm>{{TrackSortField::AlbumArtist, true},
-                                                          {TrackSortField::Album, true},
-                                                          {TrackSortField::DiscNumber, true},
-                                                          {TrackSortField::TrackNumber, true},
-                                                          {TrackSortField::Title, true}};
+    auto const expectedOrder = std::vector<TrackSortTerm>{
+      {TrackSortField::AlbumArtist, true},
+      {TrackSortField::Album, true},
+      {TrackSortField::DiscNumber, true},
+      {TrackSortField::TrackNumber, true},
+      {TrackSortField::Title, true},
+    };
     CHECK(snap.presentation.effectiveSortBy() == expectedOrder);
 
     REQUIRE(service.setFilter(result, "$title ~ \"Needle\""));

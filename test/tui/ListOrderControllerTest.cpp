@@ -50,7 +50,8 @@ namespace ao::tui::test
       ao::test::TempDir tempDir{};
       rt::test::QueuedExecutor* executor = nullptr;
       std::unique_ptr<rt::AppRuntimeOwner> runtimeOwnerPtr{
-        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor))};
+        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor)),
+      };
       rt::AppRuntime& runtime = runtimeOwnerPtr->runtime();
 
       TrackId first{rt::test::addRuntimeTrack(*runtimeOwnerPtr, library::test::TrackSpec{.title = "First"})};

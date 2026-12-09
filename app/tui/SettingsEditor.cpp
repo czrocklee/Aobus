@@ -59,10 +59,12 @@ namespace ao::tui
     constexpr std::int32_t kPreferenceControlColumns = 6;
 
     using i18n::MessageId;
-    constexpr auto kPages = std::to_array<MessageId>({MessageId::SettingsPageGeneral,
-                                                      MessageId::SettingsPageAppearance,
-                                                      MessageId::TuiSettingsInteraction,
-                                                      MessageId::SettingsPageKeyboard});
+    constexpr auto kPages = std::to_array<MessageId>({
+      MessageId::SettingsPageGeneral,
+      MessageId::SettingsPageAppearance,
+      MessageId::TuiSettingsInteraction,
+      MessageId::SettingsPageKeyboard,
+    });
     constexpr auto kAppearanceRows = std::to_array<AppearanceRow>({
       {.preference = AppearancePreference::DimBackdrop, .label = MessageId::TuiSettingsDim},
       {.preference = AppearancePreference::ReducedMotion, .label = MessageId::TuiSettingsMotion},
@@ -72,11 +74,13 @@ namespace ao::tui
       {.preference = AppearancePreference::TerminalTitle, .label = MessageId::TuiSettingsTerminalTitle},
       {.preference = AppearancePreference::TerminalSoul, .label = MessageId::TuiSettingsTerminalSoul},
     });
-    constexpr auto kInteractionLabels = std::to_array<MessageId>({MessageId::TuiSettingsMouse,
-                                                                  MessageId::TuiSettingsWheel,
-                                                                  MessageId::TuiSettingsSeek,
-                                                                  MessageId::TuiSettingsVolume,
-                                                                  MessageId::TuiSettingsHover});
+    constexpr auto kInteractionLabels = std::to_array<MessageId>({
+      MessageId::TuiSettingsMouse,
+      MessageId::TuiSettingsWheel,
+      MessageId::TuiSettingsSeek,
+      MessageId::TuiSettingsVolume,
+      MessageId::TuiSettingsHover,
+    });
 
     std::span<i18n::CatalogLocale const> languageChoices()
     {
@@ -312,16 +316,18 @@ namespace ao::tui
 
     title += " · " + context;
     auto const contentColumns = style::popupPanelBodyColumns(width);
-    auto modalPtr =
-      vbox(
-        {style::panelBody(hbox({text(ellipsizeToCellWidth(title, contentColumns - kTitleControlColumns)) | bold | flex,
-                                _mouseBindings.bind(text(" × "), Event::Escape)})),
-         style::panelBody(hflow(std::move(tabs))),
-         style::panelBody(separator()),
-         renderBody(contentColumns) | ftxui::reflect(_bodyBox),
-         style::panelBody(separator()),
-         style::panelBody(renderFooter(contentColumns))}) |
-      border | size(WIDTH, EQUAL, width) | size(HEIGHT, EQUAL, height);
+    auto modalPtr = vbox({
+                      style::panelBody(hbox({
+                        text(ellipsizeToCellWidth(title, contentColumns - kTitleControlColumns)) | bold | flex,
+                        _mouseBindings.bind(text(" × "), Event::Escape),
+                      })),
+                      style::panelBody(hflow(std::move(tabs))),
+                      style::panelBody(separator()),
+                      renderBody(contentColumns) | ftxui::reflect(_bodyBox),
+                      style::panelBody(separator()),
+                      style::panelBody(renderFooter(contentColumns)),
+                    }) |
+                    border | size(WIDTH, EQUAL, width) | size(HEIGHT, EQUAL, height);
     return centerPopover(std::move(modalPtr));
   }
 
@@ -912,12 +918,13 @@ namespace ao::tui
       }
     }
 
-    return vbox(
-             {style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope)) | dim),
-              _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
-              style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
-                                         reflect(_keyboardViewport)),
-              std::move(warningPtr)}) |
+    return vbox({
+             style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope)) | dim),
+             _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
+             style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
+                                        reflect(_keyboardViewport)),
+             std::move(warningPtr),
+           }) |
            flex;
   }
 
@@ -958,12 +965,13 @@ namespace ao::tui
       {
         auto const titleFormat =
           _page == SettingsPage::Appearance && kAppearanceRows[index].preference == AppearancePreference::TerminalTitle;
-        auto rowPtr =
-          hbox({text(ellipsizeToCellWidth(preferenceLabel(index), columns / 2)) | flex,
-                titleFormat ? emptyElement() : text(" < ") | ftxui::reflect(_decreaseBoxes[index]),
-                text(ellipsizeToCellWidth(preferenceValue(index), (columns / 2) - kPreferenceControlColumns) +
-                     (titleFormat ? " … " : " > ")) |
-                  ftxui::reflect(_valueBoxes[index])});
+        auto rowPtr = hbox({
+          text(ellipsizeToCellWidth(preferenceLabel(index), columns / 2)) | flex,
+          titleFormat ? emptyElement() : text(" < ") | ftxui::reflect(_decreaseBoxes[index]),
+          text(ellipsizeToCellWidth(preferenceValue(index), (columns / 2) - kPreferenceControlColumns) +
+               (titleFormat ? " … " : " > ")) |
+            ftxui::reflect(_valueBoxes[index]),
+        });
         rows.push_back((index == _row ? std::move(rowPtr) | style::selected() | focus : rowPtr) |
                        ftxui::reflect(_rowBoxes[index]));
 

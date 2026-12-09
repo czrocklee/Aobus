@@ -137,13 +137,15 @@ namespace ao::tui
                                            rt::ViewService& views,
                                            rt::NotificationService& notifications,
                                            i18n::MessageCatalog const& textCatalog)
-    : _statePtr{std::make_shared<State>(State{
-        .runtime = runtime,
-        .editing = editing,
-        .views = views,
-        .notifications = notifications,
-        .textCatalog = textCatalog,
-      })}
+    : _statePtr{
+        std::make_shared<State>(State{
+          .runtime = runtime,
+          .editing = editing,
+          .views = views,
+          .notifications = notifications,
+          .textCatalog = textCatalog,
+        }),
+      }
   {
   }
 

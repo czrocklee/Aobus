@@ -473,10 +473,12 @@ namespace ao::audio
   {
     ensureOnExecutor();
     enginePtr = std::make_unique<Engine>(std::make_unique<NullBackend>(),
-                                         Device{.id = DeviceId{"null"},
-                                                .displayName = "None",
-                                                .description = "No audio output device selected",
-                                                .backendId = kBackendNone},
+                                         Device{
+                                           .id = DeviceId{"null"},
+                                           .displayName = "None",
+                                           .description = "No audio output device selected",
+                                           .backendId = kBackendNone,
+                                         },
                                          std::move(decoderFactory));
     connectEngineCallbacks();
   }

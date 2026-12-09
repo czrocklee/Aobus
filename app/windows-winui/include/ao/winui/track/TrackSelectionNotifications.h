@@ -20,7 +20,7 @@ namespace ao::winui
     Selected,
     Added,
     Removed,
-    Invalidated
+    Invalidated,
   };
 
   struct TrackSelectionEvent

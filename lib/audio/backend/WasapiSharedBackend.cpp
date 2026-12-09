@@ -332,7 +332,8 @@ namespace ao::audio::backend
           .channels = static_cast<std::uint8_t>(wave.nChannels),
           .encoding = encoding,
           .speakerMask =
-            std::cmp_equal(std::popcount(observation.speakerMask), wave.nChannels) ? observation.speakerMask : 0U};
+            std::cmp_equal(std::popcount(observation.speakerMask), wave.nChannels) ? observation.speakerMask : 0U,
+        };
       }
 
       return observation;
@@ -682,7 +683,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InvalidInput, "WASAPI PCM formats require a sample rate and channels").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto const encodings = ::ao::audio::detail::losslessPcmEncodings(sourceFormat);
@@ -691,7 +693,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected, "No lossless WASAPI input encoding is available").error(),
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     auto const format = pcmFormat(sourceFormat, encodings.front());
@@ -702,7 +705,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InvalidInput, "WASAPI PCM descriptor geometry is not representable").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     // A complete supported set is the identified-source admission contract;
@@ -711,7 +715,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::NotSupported, "WASAPI requires a complete supported speaker set").error(),
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     auto const optWave = detail::waveFormatFromPcmFormat(format);
@@ -731,7 +736,8 @@ namespace ao::audio::backend
         .error = makeError(Error::Code::InitFailed,
                            std::format("Failed to create MMDeviceEnumerator ({})", describeHresult(hr)))
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto device = ComPtr<IMMDevice>{};
@@ -744,7 +750,8 @@ namespace ao::audio::backend
           .error = makeError(Error::Code::DeviceNotFound,
                              std::format("No default WASAPI render endpoint ({})", describeHresult(hr)))
                      .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
     }
     else if (auto const hr = enumerator->GetDevice(detail::utf8ToWide(_implPtr->deviceId).c_str(), &device); FAILED(hr))
@@ -754,7 +761,8 @@ namespace ao::audio::backend
           makeError(Error::Code::DeviceNotFound,
                     std::format("Failed to open WASAPI endpoint {} ({})", _implPtr->deviceId, describeHresult(hr)))
             .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     // Resolve the actual endpoint ID so the route anchor is stable even when
@@ -775,7 +783,8 @@ namespace ao::audio::backend
         .error =
           makeError(Error::Code::InitFailed, std::format("Failed to activate IAudioClient ({})", describeHresult(hr)))
             .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto const& wave = *optWave;
@@ -800,7 +809,8 @@ namespace ao::audio::backend
       auto const code = (hr == AUDCLNT_E_UNSUPPORTED_FORMAT) ? Error::Code::FormatRejected : Error::Code::InitFailed;
       return std::unexpected{BackendOpenFailure{
         .error = makeError(code, std::format("IAudioClient::Initialize failed ({})", describeHresult(hr))).error(),
-        .cause = detail::wasapiInitializeFailureCause(hr)}};
+        .cause = detail::wasapiInitializeFailureCause(hr),
+      }};
     }
 
     if (auto const hr = audioClient->GetBufferSize(&_implPtr->bufferFrames); FAILED(hr))
@@ -808,16 +818,18 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error =
           makeError(Error::Code::InitFailed, std::format("GetBufferSize failed ({})", describeHresult(hr))).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto* const renderEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
 
     if (renderEvent == nullptr)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = makeError(Error::Code::InitFailed, "Failed to create WASAPI render event").error(),
-                           .cause = BackendOpenFailure::Cause::OutputFailure}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::InitFailed, "Failed to create WASAPI render event").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     if (auto const hr = audioClient->SetEventHandle(renderEvent); FAILED(hr))
@@ -826,7 +838,8 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error =
           makeError(Error::Code::InitFailed, std::format("SetEventHandle failed ({})", describeHresult(hr))).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto renderClient = ComPtr<IAudioRenderClient>{};
@@ -838,7 +851,8 @@ namespace ao::audio::backend
         .error = makeError(Error::Code::InitFailed,
                            std::format("Failed to obtain IAudioRenderClient ({})", describeHresult(hr)))
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto sessionVolume = ComPtr<ISimpleAudioVolume>{};
@@ -862,7 +876,8 @@ namespace ao::audio::backend
           .error = makeError(Error::Code::IoError,
                              std::format("Failed to restore WASAPI session volume ({})", describeHresult(hr)))
                      .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       if (auto const hr = sessionVolume->SetMute(static_cast<::BOOL>(cachedMuted), nullptr); FAILED(hr))
@@ -872,7 +887,8 @@ namespace ao::audio::backend
           .error = makeError(Error::Code::IoError,
                              std::format("Failed to restore WASAPI session mute ({})", describeHresult(hr)))
                      .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
     }
 
@@ -1142,11 +1158,13 @@ namespace ao::audio::backend
     if (id == PropertyId::Volume || id == PropertyId::Muted)
     {
       auto const lock = std::scoped_lock{_implPtr->sessionMutex};
-      return {.canRead = true,
-              .canWrite = true,
-              .isAvailable = _implPtr->sessionVolume.Get() != nullptr,
-              .emitsChangeNotifications = false,
-              .isHardwareAssisted = false};
+      return {
+        .canRead = true,
+        .canWrite = true,
+        .isAvailable = _implPtr->sessionVolume.Get() != nullptr,
+        .emitsChangeNotifications = false,
+        .isHardwareAssisted = false,
+      };
     }
 
     return {};

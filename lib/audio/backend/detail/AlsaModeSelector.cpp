@@ -49,9 +49,10 @@ namespace ao::audio::backend::detail
   {
     if (sourceFormat.precisionBits == 0U)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = makeError(Error::Code::InvalidInput, "Source signal declares no precision").error(),
-                           .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::InvalidInput, "Source signal declares no precision").error(),
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     auto const encodings = ao::audio::detail::losslessPcmEncodings(sourceFormat);
@@ -102,6 +103,7 @@ namespace ao::audio::backend::detail
                                      domain,
                                      describeEvidence(evidence)))
                  .error(),
-      .cause = cause}};
+      .cause = cause,
+    }};
   }
 } // namespace ao::audio::backend::detail

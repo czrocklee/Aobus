@@ -111,7 +111,7 @@ namespace ao::audio::test
       Pending,
       Released,
       Cancelled,
-      TimedOut
+      TimedOut,
     };
 
     Result<> enterAndWait(std::stop_token token = {});

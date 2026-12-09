@@ -75,11 +75,15 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{
       .title = "Goldberg",
-      .credits = {{.name = "Glenn Gould", .kind = library::CreditKind::Soloist, .role = "piano"},
-                  {.name = "A=B"},
-                  {.name = "Glenn Gould", .kind = library::CreditKind::Soloist, .role = "piano"},
-                  {.name = "Leonard Bernstein", .kind = library::CreditKind::Conductor}},
-      .uri = "goldberg.flac"});
+      .credits =
+        {
+          {.name = "Glenn Gould", .kind = library::CreditKind::Soloist, .role = "piano"},
+          {.name = "A=B"},
+          {.name = "Glenn Gould", .kind = library::CreditKind::Soloist, .role = "piano"},
+          {.name = "Leonard Bernstein", .kind = library::CreditKind::Conductor},
+        },
+      .uri = "goldberg.flac",
+    });
     fixture.addTrack(library::test::TrackSpec{.title = "No list", .uri = "nolist.flac"});
 
     auto result = fixture.run({"-O", "yaml", "track", "show", "--filter", "$credit? and $title = \"Goldberg\""});
@@ -172,16 +176,18 @@ namespace ao::cli::test
       library::test::TrackSpec{.title = "Dated", .recordingDate = date(1981, 5, 12), .uri = "dated.flac"});
     auto const trackArg = idArg(trackId);
 
-    for (auto const* invalid : {"1981-13",
-                                "1981-00",
-                                "1981-02-30",
-                                "1981-5",
-                                "81-05-12",
-                                "0000",
-                                "19810512",
-                                "1981-05-12-07",
-                                "9999-99",
-                                "not-a-date"})
+    for (auto const* invalid : {
+           "1981-13",
+           "1981-00",
+           "1981-02-30",
+           "1981-5",
+           "81-05-12",
+           "0000",
+           "19810512",
+           "1981-05-12-07",
+           "9999-99",
+           "not-a-date",
+         })
     {
       checkDomainFailure(
         fixture.run({"track", "update", trackArg, "--recording-date", invalid}), "invalid --recording-date value");
@@ -197,10 +203,11 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("credits.flac")));
-    auto result = fixture.run(
-      {"track",           "update",    trackArg,       "--credit", "soloist",  "  Glenn Gould  ", " Piano ",
-       "--credit",        "conductor", "A=B: C, D; E", "",         "--credit", "performer",       "--title",
-       "--clear-credits", "--credit",  "ensemble",     "--",       "-r",       "--title",         "Not consumed"});
+    auto result = fixture.run({
+      "track",           "update",    trackArg,       "--credit", "soloist",  "  Glenn Gould  ", " Piano ",
+      "--credit",        "conductor", "A=B: C, D; E", "",         "--credit", "performer",       "--title",
+      "--clear-credits", "--credit",  "ensemble",     "--",       "-r",       "--title",         "Not consumed",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
@@ -221,30 +228,34 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(credits[3]["name"]) == "--title");
     CHECK(yaml::scalarView(credits[3]["role"]) == "--clear-credits");
 
-    result = fixture.run({"track",
-                          "update",
-                          trackArg,
-                          "--credit",
-                          "performer",
-                          "A=B",
-                          "A=B:C,;",
-                          "--credit",
-                          "performer",
-                          "A=B",
-                          "A=B:C,;"});
+    result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--credit",
+      "performer",
+      "A=B",
+      "A=B:C,;",
+      "--credit",
+      "performer",
+      "A=B",
+      "A=B:C,;",
+    });
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
-    result = fixture.run({"track",
-                          "update",
-                          trackArg,
-                          "--credit",
-                          "performer",
-                          "A=B",
-                          "A=B:C,;",
-                          "--credit",
-                          "performer",
-                          "A=B",
-                          "A=B:C,;"});
+    result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--credit",
+      "performer",
+      "A=B",
+      "A=B:C,;",
+      "--credit",
+      "performer",
+      "A=B",
+      "A=B:C,;",
+    });
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "updated 0 of 1 matched track(s)"));
     result = fixture.run({"-O", "json", "track", "show", trackArg});
@@ -266,36 +277,40 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("literal-credits.flac")));
 
-    for (auto const* literal : {"[unknown]",
-                                "[traditional]",
-                                "[Smith, John]",
-                                "[]",
-                                "[[aabb]]",
-                                "A=B: C,D; E",
-                                "--credit",
-                                "--help",
-                                "--title",
-                                "--",
-                                "-leading"})
+    for (auto const* literal : {
+           "[unknown]",
+           "[traditional]",
+           "[Smith, John]",
+           "[]",
+           "[[aabb]]",
+           "A=B: C,D; E",
+           "--credit",
+           "--help",
+           "--title",
+           "--",
+           "-leading",
+         })
     {
       CAPTURE(literal);
-      auto result = fixture.run({"track",
-                                 "update",
-                                 trackArg,
-                                 "--credit",
-                                 "performer",
-                                 literal,
-                                 literal,
-                                 "--credit",
-                                 "performer",
-                                 literal,
-                                 "",
-                                 "--credit",
-                                 "performer",
-                                 literal,
-                                 literal,
-                                 "--title",
-                                 "Adjacent title"});
+      auto result = fixture.run({
+        "track",
+        "update",
+        trackArg,
+        "--credit",
+        "performer",
+        literal,
+        literal,
+        "--credit",
+        "performer",
+        literal,
+        "",
+        "--credit",
+        "performer",
+        literal,
+        literal,
+        "--title",
+        "Adjacent title",
+      });
       INFO(result.err);
       REQUIRE(result.status == 0);
       CHECK(result.err.empty());
@@ -334,8 +349,10 @@ namespace ao::cli::test
                             argv.data(),
                             out,
                             err,
-                            CliRunOptions{.musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
-                                          .optCacheDirectory = fixture.cacheDirectory()});
+                            CliRunOptions{
+                              .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+                              .optCacheDirectory = fixture.cacheDirectory(),
+                            });
     REQUIRE(status == 0);
     CHECK(err.str().empty());
     CHECK_FALSE(contains(out.str(), "(dry-run)"));
@@ -346,9 +363,10 @@ namespace ao::cli::test
     CHECK(yaml::scalarView(tree.rootref()["credits"][0]["name"]) == "Name");
     CHECK(yaml::scalarView(tree.rootref()["credits"][0]["role"]) == "--dry-run");
 
-    for (auto const& suffix :
-         std::vector<std::vector<std::string>>{{"--dry-run", "--credit", "performer", "Preview only", ""},
-                                               {"--credit", "performer", "Preview only", "", "--dry-run"}})
+    for (auto const& suffix : std::vector<std::vector<std::string>>{
+           {"--dry-run", "--credit", "performer", "Preview only", ""},
+           {"--credit", "performer", "Preview only", "", "--dry-run"},
+         })
     {
       auto args =
         std::vector<std::string>{"aobus", "-C", root, "track", "update", trackArg, "--title", "Not persisted"};
@@ -369,20 +387,23 @@ namespace ao::cli::test
   TEST_CASE("CLI - every attached credit spelling rejects without metadata or tag mutation")
   {
     auto const fixture = CliFixture{};
-    auto const trackArg =
-      idArg(fixture.addTrack(library::test::TrackSpec{.title = "Kept",
-                                                      .credits = {{.name = "Kept credit", .role = "Kept role"}},
-                                                      .uri = "attached-credit.flac",
-                                                      .tags = {"kept"}}));
+    auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
+      .title = "Kept",
+      .credits = {{.name = "Kept credit", .role = "Kept role"}},
+      .uri = "attached-credit.flac",
+      .tags = {"kept"},
+    }));
 
-    for (auto const* attached : {"--credit=performer",
-                                 "--credit=false",
-                                 "--credit=true",
-                                 "--credit={}",
-                                 "--credit=",
-                                 "--credit=[]",
-                                 "--credit=[[aabb]]",
-                                 "--credit=[a,b]"})
+    for (auto const* attached : {
+           "--credit=performer",
+           "--credit=false",
+           "--credit=true",
+           "--credit={}",
+           "--credit=",
+           "--credit=[]",
+           "--credit=[[aabb]]",
+           "--credit=[a,b]",
+         })
     {
       CAPTURE(attached);
       auto const result = fixture.run(
@@ -407,7 +428,10 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
-      .title = "Kept", .credits = {{.name = "Kept credit", .role = "Kept role"}}, .uri = "negated-clear.flac"}));
+      .title = "Kept",
+      .credits = {{.name = "Kept credit", .role = "Kept role"}},
+      .uri = "negated-clear.flac",
+    }));
 
     // CLI11 records an attached flag value as one more occurrence, so a
     // negating spelling must reject instead of counting as a clear.
@@ -439,16 +463,18 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("context-credits.flac")));
-    auto result = fixture.run({"track",
-                               "update",
-                               trackArg,
-                               "--title",
-                               "--credit",
-                               "--artist=--credit",
-                               "--credit",
-                               "performer",
-                               "[unknown]",
-                               "[]"});
+    auto result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--title",
+      "--credit",
+      "--artist=--credit",
+      "--credit",
+      "performer",
+      "[unknown]",
+      "[]",
+    });
     INFO(result.err);
     REQUIRE(result.status == 0);
     result = fixture.run({"-O", "json", "track", "show", trackArg});
@@ -464,21 +490,24 @@ namespace ao::cli::test
 
     // argv[0] is a program name, not an option. Root options still fall through
     // from track update after a literal triple has been consumed.
-    result = runArgs({"--credit",
-                      "track",
-                      "update",
-                      trackArg,
-                      "--credit",
-                      "soloist",
-                      "[[aabb]]",
-                      "",
-                      "-C",
-                      fixture.root().string(),
-                      "-O",
-                      "json",
-                      "--title",
-                      "After"},
-                     fixture.cacheDirectory());
+    result = runArgs(
+      {
+        "--credit",
+        "track",
+        "update",
+        trackArg,
+        "--credit",
+        "soloist",
+        "[[aabb]]",
+        "",
+        "-C",
+        fixture.root().string(),
+        "-O",
+        "json",
+        "--title",
+        "After",
+      },
+      fixture.cacheDirectory());
     INFO(result.err);
     REQUIRE(result.status == 0);
     requireJsonLineParses(result.out);
@@ -506,7 +535,10 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
-      .title = "Kept", .credits = {{.name = "Kept credit", .role = "Kept role"}}, .uri = "context-kept.flac"}));
+      .title = "Kept",
+      .credits = {{.name = "Kept credit", .role = "Kept role"}},
+      .uri = "context-kept.flac",
+    }));
 
     for (auto const& suffix : std::vector<std::vector<std::string>>{
            {"track", "update", trackArg, "--title", "Changed", "--credit", "performer", "Name", "", "--help"},
@@ -516,7 +548,8 @@ namespace ao::cli::test
            {"track", "update", trackArg, "--title", "Changed", "--credit", "performer", "Name", "", "--", "--help"},
            {"track", "show", "--filter", "--credit", "--help"},
            {"track", "create", "--help", "--", "--credit"},
-           {"-C", "--credit", "track", "update", "--help"}})
+           {"-C", "--credit", "track", "update", "--help"},
+         })
     {
       auto args = std::vector<std::string>{"aobus", "-C", fixture.root().string()};
       // The last case supplies its own root value; duplicate scalar options
@@ -540,7 +573,8 @@ namespace ao::cli::test
            {"track", "show", trackArg, "--credit", "performer", "Name", ""},
            {"track", "create", "--credit"},
            {"track", "update", "--", trackArg, "--credit", "performer", "Name", ""},
-           {"track", "update", trackArg, "--title", "Changed", "--unknown", "--credit", "performer", "Name", ""}})
+           {"track", "update", trackArg, "--title", "Changed", "--unknown", "--credit", "performer", "Name", ""},
+         })
     {
       auto args = std::vector<std::string>{"aobus", "-C", fixture.root().string()};
       args.insert(args.end(), suffix.begin(), suffix.end());
@@ -565,22 +599,31 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "kept.flac"}));
 
-    for (auto const& suffix :
-         std::vector<std::vector<std::string>>{{"--credit"},
-                                               {"--credit", "soloist"},
-                                               {"--credit", "soloist", "Name"},
-                                               {"--credit", "performer", "[]"},
-                                               {"--credit", "performer", "[[aabb]]"},
-                                               {"--credit", "performer", "--help"},
-                                               {"--credit", "soloist", "Name", "", "--credit", "performer", "Partial"},
-                                               {"--musician", "Name"},
-                                               {"--clear-musicians"},
-                                               {"--conductor", "Name"},
-                                               {"--ensemble", "Name"},
-                                               {"--soloist", "Name"}})
+    for (auto const& suffix : std::vector<std::vector<std::string>>{
+           {"--credit"},
+           {"--credit", "soloist"},
+           {"--credit", "soloist", "Name"},
+           {"--credit", "performer", "[]"},
+           {"--credit", "performer", "[[aabb]]"},
+           {"--credit", "performer", "--help"},
+           {"--credit", "soloist", "Name", "", "--credit", "performer", "Partial"},
+           {"--musician", "Name"},
+           {"--clear-musicians"},
+           {"--conductor", "Name"},
+           {"--ensemble", "Name"},
+           {"--soloist", "Name"},
+         })
     {
       auto args = std::vector<std::string>{
-        "aobus", "-C", fixture.root().string(), "track", "update", trackArg, "--title", "Changed"};
+        "aobus",
+        "-C",
+        fixture.root().string(),
+        "track",
+        "update",
+        trackArg,
+        "--title",
+        "Changed",
+      };
       args.insert(args.end(), suffix.begin(), suffix.end());
       auto const result = runArgs(args, fixture.cacheDirectory());
       CHECK(result.status != 0);
@@ -603,7 +646,10 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
-      .title = "Credited", .credits = {{.name = "Glenn Gould", .role = "piano"}}, .uri = "credited.flac"}));
+      .title = "Credited",
+      .credits = {{.name = "Glenn Gould", .role = "piano"}},
+      .uri = "credited.flac",
+    }));
 
     for (auto const& suffix : std::vector<std::vector<std::string>>{
            {"--credit", "performer", "", ""},
@@ -622,10 +668,19 @@ namespace ao::cli::test
            {"--credit-scope", "conductor", "--credit", "soloist", "Name", ""},
            {"--credit", "performer", "Duo", "", "--clear-credits"},
            {"--credit", "performer", std::string(1, static_cast<char>(0xff)), ""},
-           {"--credit", "performer", "Name", std::string(1, static_cast<char>(0xff))}})
+           {"--credit", "performer", "Name", std::string(1, static_cast<char>(0xff))},
+         })
     {
       auto args = std::vector<std::string>{
-        "aobus", "-C", fixture.root().string(), "track", "update", trackArg, "--title", "Renamed"};
+        "aobus",
+        "-C",
+        fixture.root().string(),
+        "track",
+        "update",
+        trackArg,
+        "--title",
+        "Renamed",
+      };
       args.insert(args.end(), suffix.begin(), suffix.end());
       auto const result = runArgs(args, fixture.cacheDirectory());
       CAPTURE(result.err);
@@ -660,33 +715,39 @@ namespace ao::cli::test
   TEST_CASE("CLI - scope union replaces selected categories and preserves work and date")
   {
     auto const fixture = CliFixture{};
-    auto const trackArg = idArg(fixture.addTrack(
-      library::test::TrackSpec{.title = "Goldberg",
-                               .composer = "J. S. Bach",
-                               .work = "Goldberg Variations, BWV 988",
-                               .movement = "Aria",
-                               .recordingDate = date(1981),
-                               .credits = {{.name = "Leonard Bernstein", .kind = library::CreditKind::Conductor},
-                                           {.name = "Berliner Philharmoniker", .kind = library::CreditKind::Ensemble},
-                                           {.name = "Glenn Gould", .kind = library::CreditKind::Soloist},
-                                           {.name = "Glenn Gould", .role = "piano"}},
-                               .uri = "goldberg.flac",
-                               .movementNumber = 1,
-                               .movementTotal = 32}));
+    auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
+      .title = "Goldberg",
+      .composer = "J. S. Bach",
+      .work = "Goldberg Variations, BWV 988",
+      .movement = "Aria",
+      .recordingDate = date(1981),
+      .credits =
+        {
+          {.name = "Leonard Bernstein", .kind = library::CreditKind::Conductor},
+          {.name = "Berliner Philharmoniker", .kind = library::CreditKind::Ensemble},
+          {.name = "Glenn Gould", .kind = library::CreditKind::Soloist},
+          {.name = "Glenn Gould", .role = "piano"},
+        },
+      .uri = "goldberg.flac",
+      .movementNumber = 1,
+      .movementTotal = 32,
+    }));
 
-    auto result = fixture.run({"track",
-                               "update",
-                               trackArg,
-                               "--credit-scope",
-                               "performer",
-                               "--credit-scope",
-                               "soloist",
-                               "--credit-scope",
-                               "performer",
-                               "--credit",
-                               "performer",
-                               "Alfred Brendel",
-                               "Piano"});
+    auto result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--credit-scope",
+      "performer",
+      "--credit-scope",
+      "soloist",
+      "--credit-scope",
+      "performer",
+      "--credit",
+      "performer",
+      "Alfred Brendel",
+      "Piano",
+    });
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
     result = fixture.run({"track", "update", trackArg, "--recording-date", "1955"});
@@ -738,18 +799,20 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{.title = "Song", .uri = "song.flac"}));
-    auto const tokens = std::to_array<std::string_view>({"remixer",
-                                                         "dj-mixer",
-                                                         "mixer",
-                                                         "engineer",
-                                                         "producer",
-                                                         "writer",
-                                                         "arranger",
-                                                         "lyricist",
-                                                         "performer",
-                                                         "soloist",
-                                                         "ensemble",
-                                                         "conductor"});
+    auto const tokens = std::to_array<std::string_view>({
+      "remixer",
+      "dj-mixer",
+      "mixer",
+      "engineer",
+      "producer",
+      "writer",
+      "arranger",
+      "lyricist",
+      "performer",
+      "soloist",
+      "ensemble",
+      "conductor",
+    });
     auto argv = std::vector<std::string>{"aobus", "-C", fixture.root().string(), "track", "update", trackArg};
 
     for (auto const token : tokens)
@@ -855,27 +918,29 @@ namespace ao::cli::test
     CHECK(customNode.is_map());
     CHECK(customNode.num_children() == 0);
 
-    result = fixture.run({"track",
-                          "update",
-                          trackArg,
-                          "--set",
-                          "source=manual",
-                          "--set",
-                          "Title=not-a-field",
-                          "--set",
-                          "CREDITS=not-a-list",
-                          "--set",
-                          "albumArtist=query-name",
-                          "--set",
-                          "recordingDate=query-date",
-                          "--set",
-                          "trackNumber=query-number",
-                          "--set",
-                          "t=alias",
-                          "--set",
-                          "musicians=retired",
-                          "--set",
-                          "credit=singular"});
+    result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--set",
+      "source=manual",
+      "--set",
+      "Title=not-a-field",
+      "--set",
+      "CREDITS=not-a-list",
+      "--set",
+      "albumArtist=query-name",
+      "--set",
+      "recordingDate=query-date",
+      "--set",
+      "trackNumber=query-number",
+      "--set",
+      "t=alias",
+      "--set",
+      "musicians=retired",
+      "--set",
+      "credit=singular",
+    });
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
     result = fixture.run({"-O", "json", "track", "show", trackArg});

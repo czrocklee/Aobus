@@ -130,12 +130,14 @@ namespace ao::rt
       return makeError(Error::Code::InvalidInput, "CoreRuntime requires an executor");
     }
 
-    auto storageRes = library::MusicLibrary::open(
-      musicRoot,
-      databasePath,
-      library::MusicLibrary::Options{.pinnedMapBytes = musicLibraryPinnedMapBytes,
-                                     .flushCommits = musicLibraryDurability == LibraryDurability::Durable,
-                                     .schemaPolicy = schemaPolicy});
+    auto storageRes =
+      library::MusicLibrary::open(musicRoot,
+                                  databasePath,
+                                  library::MusicLibrary::Options{
+                                    .pinnedMapBytes = musicLibraryPinnedMapBytes,
+                                    .flushCommits = musicLibraryDurability == LibraryDurability::Durable,
+                                    .schemaPolicy = schemaPolicy,
+                                  });
 
     if (!storageRes)
     {

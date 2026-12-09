@@ -174,8 +174,10 @@ namespace ao::rt
   {
     IndexedTrackSequenceOperationCounts RuntimeOperationProbe::counts(IndexedTrackSequence const& sequence) noexcept
     {
-      return {.indexRebuilds = sequence._indexRebuildCount,
-              .incrementalScriptApplications = sequence._incrementalScriptApplicationCount};
+      return {
+        .indexRebuilds = sequence._indexRebuildCount,
+        .incrementalScriptApplications = sequence._incrementalScriptApplicationCount,
+      };
     }
   } // namespace detail
 } // namespace ao::rt

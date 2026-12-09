@@ -165,27 +165,33 @@ namespace ao::media::opus::test
 
     SECTION("Family 1 beyond its eight Vorbis channel orders is corrupt")
     {
-      auto const headRes = parseHead(makeHead({.channels = 9,
-                                               .channelMappingFamily = kMappingFamilySurround,
-                                               .mappingTail = {9, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}}));
+      auto const headRes = parseHead(makeHead({
+        .channels = 9,
+        .channelMappingFamily = kMappingFamilySurround,
+        .mappingTail = {9, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8},
+      }));
       REQUIRE_FALSE(headRes);
       CHECK(headRes.error().code == Error::Code::CorruptData);
     }
 
     SECTION("Family 1 at its eight channel limit is accepted")
     {
-      auto const headRes = parseHead(makeHead({.channels = 8,
-                                               .channelMappingFamily = kMappingFamilySurround,
-                                               .mappingTail = {8, 0, 0, 1, 2, 3, 4, 5, 6, 7}}));
+      auto const headRes = parseHead(makeHead({
+        .channels = 8,
+        .channelMappingFamily = kMappingFamilySurround,
+        .mappingTail = {8, 0, 0, 1, 2, 3, 4, 5, 6, 7},
+      }));
       REQUIRE(headRes);
       CHECK(headRes->channels == 8);
     }
 
     SECTION("Family 255 keeps carrying more than eight channels")
     {
-      auto const headRes = parseHead(makeHead({.channels = 9,
-                                               .channelMappingFamily = kMappingFamilyDiscrete,
-                                               .mappingTail = {9, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}}));
+      auto const headRes = parseHead(makeHead({
+        .channels = 9,
+        .channelMappingFamily = kMappingFamilyDiscrete,
+        .mappingTail = {9, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8},
+      }));
       REQUIRE(headRes);
       CHECK(headRes->channels == 9);
       CHECK(headRes->streamCount == 9);

@@ -196,15 +196,17 @@ namespace ao::winui
       return std::unexpected{supportedRes.error()};
     }
 
-    constexpr auto kKeys = std::to_array<std::string_view>({"version",
-                                                            "window",
-                                                            "shellMode",
-                                                            "lastLibraryPath",
-                                                            "lastOutputBackendId",
-                                                            "lastOutputProfileId",
-                                                            "lastOutputDeviceId",
-                                                            "navigationPaneWidth",
-                                                            "inspectorPaneWidth"});
+    constexpr auto kKeys = std::to_array<std::string_view>({
+      "version",
+      "window",
+      "shellMode",
+      "lastLibraryPath",
+      "lastOutputBackendId",
+      "lastOutputProfileId",
+      "lastOutputDeviceId",
+      "navigationPaneWidth",
+      "inspectorPaneWidth",
+    });
 
     auto state = seed;
     // Reading an older document upgrades it: the next checkpoint writes the current version.

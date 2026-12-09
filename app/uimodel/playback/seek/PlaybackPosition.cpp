@@ -27,12 +27,14 @@ namespace ao::uimodel
       return {};
     }
 
-    return {.occurrenceId = state.occurrenceId,
-            .duration = state.duration,
-            .elapsed = state.elapsed,
-            .hasTrack = true,
-            .isPlaying = state.transport == audio::Transport::Playing,
-            .seekable = state.hasSeekableSubject()};
+    return {
+      .occurrenceId = state.occurrenceId,
+      .duration = state.duration,
+      .elapsed = state.elapsed,
+      .hasTrack = true,
+      .isPlaying = state.transport == audio::Transport::Playing,
+      .seekable = state.hasSeekableSubject(),
+    };
   }
 
   PlaybackPositionViewModel::PlaybackPositionViewModel(rt::PlaybackService& playback,

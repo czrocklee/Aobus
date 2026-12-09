@@ -217,17 +217,21 @@ namespace ao::tui
 
     if (_status != TrackEditorStatus::Ready)
     {
-      return vbox({hbox({filler(), hint("Ctrl-R", MessageId::TuiEditorHintReload, Event::CtrlR)}),
-                   hbox({filler(), hint("Esc", cancelLabel, Event::Escape)})});
+      return vbox({
+        hbox({filler(), hint("Ctrl-R", MessageId::TuiEditorHintReload, Event::CtrlR)}),
+        hbox({filler(), hint("Esc", cancelLabel, Event::Escape)}),
+      });
     }
 
     auto rows = Elements{};
 
     if (showNavigation)
     {
-      auto navigation = Elements{filler(),
-                                 _mouseBindings.bind(text("↑ ") | style::accent() | bold, Event::ArrowUp),
-                                 hint("↓", MessageId::TuiEditorHintSelect, Event::ArrowDown)};
+      auto navigation = Elements{
+        filler(),
+        _mouseBindings.bind(text("↑ ") | style::accent() | bold, Event::ArrowUp),
+        hint("↓", MessageId::TuiEditorHintSelect, Event::ArrowDown),
+      };
 
       if (!_tagQueryFocused)
       {

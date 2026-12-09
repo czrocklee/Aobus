@@ -16,9 +16,11 @@ namespace ao::tui::test
   TEST_CASE("TrackPresentationNavigation - includes builtin and custom views")
   {
     auto const custom = std::vector<rt::CustomTrackPresentationPreset>{
-      {.label = "Dense Albums",
-       .optBasePresetId = rt::BuiltinPreset::Albums,
-       .spec = {.presetId = rt::CustomPresetId{1}}},
+      {
+        .label = "Dense Albums",
+        .optBasePresetId = rt::BuiltinPreset::Albums,
+        .spec = {.presetId = rt::CustomPresetId{1}},
+      },
     };
 
     auto const items = makeTrackPresentationNavigation(
@@ -54,9 +56,11 @@ namespace ao::tui::test
       rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums),
     };
     auto const custom = std::vector<rt::CustomTrackPresentationPreset>{
-      {.label = "Dense Albums",
-       .optBasePresetId = rt::BuiltinPreset::Albums,
-       .spec = {.presetId = rt::CustomPresetId{2}}},
+      {
+        .label = "Dense Albums",
+        .optBasePresetId = rt::BuiltinPreset::Albums,
+        .spec = {.presetId = rt::CustomPresetId{2}},
+      },
       {.label = "Simple", .spec = {.presetId = rt::CustomPresetId{1}}},
     };
 

@@ -160,7 +160,8 @@ namespace ao::tui
     auto const bodyColumns = style::popupPanelBodyColumns(columns);
     auto rows = Elements{
       text(ellipsizeToCellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiGoToNowPlaying), bodyColumns)) |
-      bold};
+        bold,
+    };
     std::int32_t index = 0;
 
     for (auto const& command : goToCommands())

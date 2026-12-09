@@ -56,11 +56,13 @@ namespace ao::audio::test
 
   Device makeEngineTestDevice(std::string_view id)
   {
-    return {.id = DeviceId{std::string{id}},
-            .displayName = "Test",
-            .description = "Test",
-            .isDefault = false,
-            .backendId = kBackendNone};
+    return {
+      .id = DeviceId{std::string{id}},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
   }
 
   PcmFormat makeEngineTestFormat()
@@ -97,10 +99,12 @@ namespace ao::audio::test
     {
       auto const sourceFormat = signalFormat(fmt);
       auto const outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding));
-      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{.sourceFormat = sourceFormat,
-                                                                               .outputFormat = outputFormat,
-                                                                               .duration = std::chrono::milliseconds{0},
-                                                                               .isLossy = false});
+      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = outputFormat,
+        .duration = std::chrono::milliseconds{0},
+        .isLossy = false,
+      });
       auto const data = std::vector(100, std::byte{0});
 
       decPtr->setReadScript({{.data = data, .endOfStream = false}, {.endOfStream = true}});
@@ -110,11 +114,13 @@ namespace ao::audio::test
 
   DecodedStreamInfo makeScriptedStreamInfo(PcmFormat format, AudioCodec codec, bool isLossy)
   {
-    return {.sourceFormat = signalFormat(format),
-            .outputFormat = format,
-            .duration = std::chrono::milliseconds{10},
-            .isLossy = isLossy,
-            .codec = codec};
+    return {
+      .sourceFormat = signalFormat(format),
+      .outputFormat = format,
+      .duration = std::chrono::milliseconds{10},
+      .isLossy = isLossy,
+      .codec = codec,
+    };
   }
 
   DecoderFactoryFn makePathScriptedDecoderFactory(std::vector<ScriptedTrack> tracks)

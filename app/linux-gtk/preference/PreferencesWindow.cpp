@@ -360,15 +360,23 @@ namespace ao::gtk
       *this,
       gtkText(_textCatalog, MessageId::GtkShortcutPendingCloseTitle),
       gtkText(_textCatalog, MessageId::GtkShortcutPendingCloseMessage),
-      {AppDialogAction{.label = gtkText(_textCatalog, MessageId::CommonCancel),
-                       .responseId = Gtk::ResponseType::CANCEL,
-                       .role = AppDialogActionRole::Cancel},
-       AppDialogAction{.label = gtkText(_textCatalog, MessageId::GtkShortcutDiscard),
-                       .responseId = Gtk::ResponseType::REJECT,
-                       .role = AppDialogActionRole::Cancel},
-       AppDialogAction{.label = gtkText(_textCatalog, MessageId::GtkShortcutRetry),
-                       .responseId = Gtk::ResponseType::OK,
-                       .role = AppDialogActionRole::Primary}},
+      {
+        AppDialogAction{
+          .label = gtkText(_textCatalog, MessageId::CommonCancel),
+          .responseId = Gtk::ResponseType::CANCEL,
+          .role = AppDialogActionRole::Cancel,
+        },
+        AppDialogAction{
+          .label = gtkText(_textCatalog, MessageId::GtkShortcutDiscard),
+          .responseId = Gtk::ResponseType::REJECT,
+          .role = AppDialogActionRole::Cancel,
+        },
+        AppDialogAction{
+          .label = gtkText(_textCatalog, MessageId::GtkShortcutRetry),
+          .responseId = Gtk::ResponseType::OK,
+          .role = AppDialogActionRole::Primary,
+        },
+      },
       Gtk::ResponseType::CANCEL,
       _callbackScope.guard(
         [this, promptGeneration](std::int32_t const responseId)

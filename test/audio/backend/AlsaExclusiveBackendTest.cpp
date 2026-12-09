@@ -55,7 +55,11 @@ namespace ao::audio::backend::test
   {
     auto target = ::ao::audio::test::NoopRenderTarget{};
     auto const device = Device{
-      .id = DeviceId{"null"}, .displayName = "ALSA null plugin", .description = "null", .backendId = kBackendAlsa};
+      .id = DeviceId{"null"},
+      .displayName = "ALSA null plugin",
+      .description = "null",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
 
     auto const sourceFormat = SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 33};
@@ -130,7 +134,11 @@ namespace ao::audio::backend::test
   {
     auto target = ::ao::audio::test::NoopRenderTarget{};
     auto const device = Device{
-      .id = DeviceId{"null"}, .displayName = "ALSA null plugin", .description = "null", .backendId = kBackendAlsa};
+      .id = DeviceId{"null"},
+      .displayName = "ALSA null plugin",
+      .description = "null",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
 
     SECTION("a masked source with no sample rate still reports the geometry refusal")
@@ -161,7 +169,11 @@ namespace ao::audio::backend::test
     // The device is absent, so only immutable local admission policy can
     // answer; a native call could only fail, never produce a hint.
     auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:127,0"},
+      .displayName = "Absent card",
+      .description = "hw:127,0",
+      .backendId = kBackendAlsa,
+    };
     auto const backend = AlsaExclusiveBackend{device, kProfileExclusive};
     std::uint32_t const sourceRate = 48000;
     std::uint8_t const sourceChannels = 2;
@@ -196,7 +208,11 @@ namespace ao::audio::backend::test
     // The withholding is decided by prewarmFormatHint's local admission
     // policy; the device plays no role in the decision.
     auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:127,0"},
+      .displayName = "Absent card",
+      .description = "hw:127,0",
+      .backendId = kBackendAlsa,
+    };
     auto const backend = AlsaExclusiveBackend{device, kProfileExclusive};
 
     SECTION("an incomplete or reserved nonzero declaration is withheld")
@@ -327,7 +343,11 @@ namespace ao::audio::backend::test
     std::size_t graphUpdateCount = 0U;
     auto const graphSub = registry.subscribe("hw:127,0", [&](flow::Graph const&) { ++graphUpdateCount; });
     auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:127,0"},
+      .displayName = "Absent card",
+      .description = "hw:127,0",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
     auto const refreshCountBeforeNaN = mixerStatePtr->refreshCount;
     auto const updateCountBeforeNaN = graphUpdateCount;
@@ -361,7 +381,11 @@ namespace ao::audio::backend::test
                                                ++graphUpdateCount;
                                              });
     auto const device = Device{
-      .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:test,0"},
+      .displayName = "Test card",
+      .description = "hw:test,0",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
     auto const refreshCountBeforeMuteRead = mixerStatePtr->refreshCount;
 
@@ -389,11 +413,13 @@ namespace ao::audio::backend::test
     CHECK(graph.nodes.back().hardwareVolumeNotUnity);
     CHECK_FALSE(graph.nodes.back().softwareVolumeNotUnity);
 
-    auto constexpr kHardwareVolumeInfo = PropertyInfo{.canRead = true,
-                                                      .canWrite = true,
-                                                      .isAvailable = true,
-                                                      .emitsChangeNotifications = false,
-                                                      .isHardwareAssisted = true};
+    auto constexpr kHardwareVolumeInfo = PropertyInfo{
+      .canRead = true,
+      .canWrite = true,
+      .isAvailable = true,
+      .emitsChangeNotifications = false,
+      .isHardwareAssisted = true,
+    };
     auto constexpr kSoftwareControlInfo =
       PropertyInfo{.canRead = true, .canWrite = true, .isAvailable = true, .emitsChangeNotifications = false};
     CHECK(backend.queryProperty(PropertyId::Volume) == kHardwareVolumeInfo);
@@ -448,7 +474,11 @@ namespace ao::audio::backend::test
     auto const graphSub =
       registry.subscribe("hw:test,0", [&graph](flow::Graph const& nextGraph) { graph = nextGraph; });
     auto const device = Device{
-      .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:test,0"},
+      .displayName = "Test card",
+      .description = "hw:test,0",
+      .backendId = kBackendAlsa,
+    };
     auto backend = detail::test::AlsaControlBackend{device, registry.publisher(), mixerStatePtr};
     mixerStatePtr->writeSucceeds = false;
 
@@ -510,7 +540,11 @@ namespace ao::audio::backend::test
 
     auto registry = detail::AlsaGraphRegistry{};
     auto const device = Device{
-      .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:test,0"},
+      .displayName = "Test card",
+      .description = "hw:test,0",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
     bool initialGraphIsCurrent = false;
 
@@ -526,10 +560,12 @@ namespace ao::audio::backend::test
 
     SECTION("stale stored graph")
     {
-      registry.publish({.routeAnchor = "hw:test,0",
-                        .volume = 1.0F,
-                        .volumeMode = hardware ? detail::AlsaVolumeControlMode::HardwareMixer
-                                               : detail::AlsaVolumeControlMode::SoftwareGain});
+      registry.publish({
+        .routeAnchor = "hw:test,0",
+        .volume = 1.0F,
+        .volumeMode =
+          hardware ? detail::AlsaVolumeControlMode::HardwareMixer : detail::AlsaVolumeControlMode::SoftwareGain,
+      });
     }
 
     auto graphs = std::vector<flow::Graph>{};
@@ -604,7 +640,11 @@ namespace ao::audio::backend::test
     REQUIRE(trySelectTestMixer(*mixerPtr));
     auto registry = detail::AlsaGraphRegistry{};
     auto const device = Device{
-      .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:test,0"},
+      .displayName = "Test card",
+      .description = "hw:test,0",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
     REQUIRE(backend.property(PropertyId::Volume));
     mixerStatePtr->hardwareElements.clear();
@@ -659,7 +699,11 @@ namespace ao::audio::backend::test
                                                ++graphUpdateCount;
                                              });
     auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:127,0"},
+      .displayName = "Absent card",
+      .description = "hw:127,0",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
 
     REQUIRE(backend.set(props::kVolume, 0.5F));

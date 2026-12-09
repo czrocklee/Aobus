@@ -35,8 +35,10 @@ namespace ao::tui::test
         for (std::size_t index = 0; index < trackCount; ++index)
         {
           ids.push_back(rt::test::addRuntimeTrack(*runtimeOwnerPtr,
-                                                  library::test::TrackSpec{.title = std::format("Track {}", index),
-                                                                           .uri = std::format("row-{}.flac", index)}));
+                                                  library::test::TrackSpec{
+                                                    .title = std::format("Track {}", index),
+                                                    .uri = std::format("row-{}.flac", index),
+                                                  }));
         }
       }
 

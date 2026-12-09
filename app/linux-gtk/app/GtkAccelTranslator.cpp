@@ -28,18 +28,20 @@ namespace ao::gtk
 
     // Neutral tokens whose spelling differs from gdk_keyval_name(), plus media keys.
     // Everything else (Right, Home, F5, letters, digits) round-trips through GDK directly.
-    constexpr auto kAliases = std::array<std::pair<std::string_view, guint>, 10>{{
-      {"Space", GDK_KEY_space},
-      {"Enter", GDK_KEY_Return},
-      {"Backspace", GDK_KEY_BackSpace},
-      {"PageUp", GDK_KEY_Page_Up},
-      {"PageDown", GDK_KEY_Page_Down},
-      {"Media:Play", GDK_KEY_AudioPlay},
-      {"Media:Pause", GDK_KEY_AudioPause},
-      {"Media:Stop", GDK_KEY_AudioStop},
-      {"Media:Next", GDK_KEY_AudioNext},
-      {"Media:Prev", GDK_KEY_AudioPrev},
-    }};
+    constexpr auto kAliases = std::array<std::pair<std::string_view, guint>, 10>{
+      {
+        {"Space", GDK_KEY_space},
+        {"Enter", GDK_KEY_Return},
+        {"Backspace", GDK_KEY_BackSpace},
+        {"PageUp", GDK_KEY_Page_Up},
+        {"PageDown", GDK_KEY_Page_Down},
+        {"Media:Play", GDK_KEY_AudioPlay},
+        {"Media:Pause", GDK_KEY_AudioPause},
+        {"Media:Stop", GDK_KEY_AudioStop},
+        {"Media:Next", GDK_KEY_AudioNext},
+        {"Media:Prev", GDK_KEY_AudioPrev},
+      },
+    };
 
     std::optional<guint> aliasKeyval(std::string_view token)
     {

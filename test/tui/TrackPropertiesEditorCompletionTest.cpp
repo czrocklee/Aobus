@@ -56,22 +56,28 @@ namespace ao::tui::test
       auto storage = rt::test::MusicLibraryFixture{};
       auto changes = rt::test::makeStateOnlyLibraryChanges(storage.library());
       auto commands = rt::test::LibraryCommandsFixture{storage.library(), changes};
-      auto const trackId = commands.addTrack({.title = "Track",
-                                              .album = "Blue",
-                                              .credits = {{"Seed", library::CreditKind::Soloist, "violin"},
-                                                          {"Hidden", library::CreditKind::Soloist, "cello"}},
-                                              .uri = "/music/track.flac"});
+      auto const trackId = commands.addTrack({
+        .title = "Track",
+        .album = "Blue",
+        .credits =
+          {
+            {"Seed", library::CreditKind::Soloist, "violin"},
+            {"Hidden", library::CreditKind::Soloist, "cello"},
+          },
+        .uri = "/music/track.flac",
+      });
       auto const& textCatalog = ao::test::englishMessageCatalog();
       auto form = uimodel::TrackPropertiesFormModel{textCatalog};
       REQUIRE(uimodel::loadTrackPropertiesFormBaseline(
         commands.library().snapshot(), std::array{trackId}, uimodel::buildTrackPropertiesFormSpec(textCatalog), form));
-      return TrackPropertiesEditor{
-        textCatalog,
-        TrackEditorPreparation{
-          .targets = {{.id = trackId, .title = "Track", .path = "/music/track.flac"}}, .baseline = std::move(form)},
-        std::move(completionProvider),
-        TrackEditorMode::Properties,
-        std::move(creditCompletionProvider)};
+      return TrackPropertiesEditor{textCatalog,
+                                   TrackEditorPreparation{
+                                     .targets = {{.id = trackId, .title = "Track", .path = "/music/track.flac"}},
+                                     .baseline = std::move(form),
+                                   },
+                                   std::move(completionProvider),
+                                   TrackEditorMode::Properties,
+                                   std::move(creditCompletionProvider)};
     }
   } // namespace
 
@@ -264,12 +270,14 @@ namespace ao::tui::test
 
   TEST_CASE("TrackPropertiesEditor - caret commands dismiss completion even at a boundary")
   {
-    for (auto const& event : {ftxui::Event::CtrlA,
-                              ftxui::Event::CtrlE,
-                              ftxui::Event::Special("\033b"),
-                              ftxui::Event::Special("\033f"),
-                              ftxui::Event::ArrowLeftCtrl,
-                              ftxui::Event::ArrowRightCtrl})
+    for (auto const& event : {
+           ftxui::Event::CtrlA,
+           ftxui::Event::CtrlE,
+           ftxui::Event::Special("\033b"),
+           ftxui::Event::Special("\033f"),
+           ftxui::Event::ArrowLeftCtrl,
+           ftxui::Event::ArrowRightCtrl,
+         })
     {
       auto editor = makeEditor({{"Track", "Blue"}}, numberedCandidates());
       focusRow(editor, "Album");

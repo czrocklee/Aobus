@@ -191,8 +191,10 @@ namespace ao::rt::test
     {
       auto const name = std::string{entry.name};
       auto const role = std::string{entry.role};
-      auto const entries = std::array{library::CreditView{.name = "Earlier valid"},
-                                      library::CreditView{.name = name, .kind = entry.kind, .role = role}};
+      auto const entries = std::array{
+        library::CreditView{.name = "Earlier valid"},
+        library::CreditView{.name = name, .kind = entry.kind, .role = role},
+      };
       auto builder = library::TrackBuilder::makeEmpty();
       builder.metadata().credits(entries);
       builder.property().uri("invalid.flac");

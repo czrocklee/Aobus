@@ -18,7 +18,7 @@ namespace ao::media::file::mpeg
     Ver25 = 0b00,
     Reserved = 0b01,
     Ver2 = 0b10,
-    Ver1 = 0b11
+    Ver1 = 0b11,
   };
 
   enum class LayerDescription : std::uint8_t
@@ -26,13 +26,13 @@ namespace ao::media::file::mpeg
     Reserved = 0b00,
     LayerIII = 0b01,
     LayerII = 0b10,
-    LayerI = 0b11
+    LayerI = 0b11,
   };
 
   enum class Protection : std::uint8_t
   {
     Protected = 0b0,
-    None = 0b1
+    None = 0b1,
   };
 
   enum class ChannelMode : std::uint8_t
@@ -40,7 +40,7 @@ namespace ao::media::file::mpeg
     Stereo = 0b00,
     JointStereo = 0b01,
     DualChannel = 0b10,
-    SingleChannel = 0b11
+    SingleChannel = 0b11,
   };
 
   struct FrameLayout

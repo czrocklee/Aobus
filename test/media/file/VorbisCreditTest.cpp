@@ -181,9 +181,11 @@ namespace ao::media::file::vorbis::test
 
   TEST_CASE("VorbisComment - nonblank Ensemble discards all Orchestra fallbacks across the whole content")
   {
-    auto const explicitCredits = std::vector<Credit>{{.name = "Group A", .kind = CreditKind::Ensemble},
-                                                     {.name = "Ada", .kind = CreditKind::Performer},
-                                                     {.name = "Group B", .kind = CreditKind::Ensemble}};
+    auto const explicitCredits = std::vector<Credit>{
+      {.name = "Group A", .kind = CreditKind::Ensemble},
+      {.name = "Ada", .kind = CreditKind::Performer},
+      {.name = "Group B", .kind = CreditKind::Ensemble},
+    };
     CHECK(creditsAfterComments({{"ORCHESTRA", "Fallback A"},
                                 {"ENSEMBLE", " Group A "},
                                 {"PERFORMER", "Ada"},
@@ -195,9 +197,11 @@ namespace ao::media::file::vorbis::test
                                 {"PERFORMER", "Ada"},
                                 {"ENSEMBLE", "Group B"},
                                 {"ORCHESTRA", "Fallback B"}}) == explicitCredits);
-    auto const fallbackCredits = std::vector<Credit>{{.name = "Fallback A", .kind = CreditKind::Ensemble},
-                                                     {.name = "Ada", .kind = CreditKind::Performer},
-                                                     {.name = "Fallback B", .kind = CreditKind::Ensemble}};
+    auto const fallbackCredits = std::vector<Credit>{
+      {.name = "Fallback A", .kind = CreditKind::Ensemble},
+      {.name = "Ada", .kind = CreditKind::Performer},
+      {.name = "Fallback B", .kind = CreditKind::Ensemble},
+    };
     CHECK(creditsAfterComments({{"ENSEMBLE", " \t\n\r\f\v"},
                                 {"ORCHESTRA", "Fallback A"},
                                 {"PERFORMER", "Ada"},

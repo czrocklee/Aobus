@@ -398,11 +398,13 @@ namespace ao::gtk::test
     REQUIRE(vinyl != nullptr);
     auto const pictures = collectAll<Gtk::Picture>(widget);
 
-    for (auto const style : {uimodel::CoverArtPlaceholderStyle::Monogram,
-                             uimodel::CoverArtPlaceholderStyle::Note,
-                             uimodel::CoverArtPlaceholderStyle::Vinyl,
-                             uimodel::CoverArtPlaceholderStyle::Equalizer,
-                             uimodel::CoverArtPlaceholderStyle::Soul})
+    for (auto const style : {
+           uimodel::CoverArtPlaceholderStyle::Monogram,
+           uimodel::CoverArtPlaceholderStyle::Note,
+           uimodel::CoverArtPlaceholderStyle::Vinyl,
+           uimodel::CoverArtPlaceholderStyle::Equalizer,
+           uimodel::CoverArtPlaceholderStyle::Soul,
+         })
     {
       widget.showPlaceholder(uimodel::makeCoverArtPlaceholderPresentation(style, identity));
       CHECK(widget.isShowingPlaceholder());

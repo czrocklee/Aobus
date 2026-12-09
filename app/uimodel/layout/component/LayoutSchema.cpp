@@ -22,18 +22,22 @@ namespace ao::uimodel
 {
   namespace
   {
-    constexpr auto kAllActionSlots = std::array{ActionSlot::PrimaryClick,
-                                                ActionSlot::PrimaryLongPress,
-                                                ActionSlot::SecondaryClick,
-                                                ActionSlot::SecondaryLongPress};
+    constexpr auto kAllActionSlots = std::array{
+      ActionSlot::PrimaryClick,
+      ActionSlot::PrimaryLongPress,
+      ActionSlot::SecondaryClick,
+      ActionSlot::SecondaryLongPress,
+    };
     constexpr double kDefaultGlyphScale = 1.0;
 
     PropertySchema stringProperty(std::string_view const name, std::string_view const label)
     {
-      return {.name = std::string{name},
-              .kind = PropertyKind::String,
-              .label = std::string{label},
-              .defaultValue = LayoutValue{std::string{}}};
+      return {
+        .name = std::string{name},
+        .kind = PropertyKind::String,
+        .label = std::string{label},
+        .defaultValue = LayoutValue{std::string{}},
+      };
     }
 
     PropertySchema enumProperty(std::string_view const name,
@@ -41,11 +45,13 @@ namespace ao::uimodel
                                 std::vector<std::string> values,
                                 std::string_view const defaultValue)
     {
-      return {.name = std::string{name},
-              .kind = PropertyKind::Enum,
-              .label = std::string{label},
-              .defaultValue = LayoutValue{std::string{defaultValue}},
-              .enumValues = std::move(values)};
+      return {
+        .name = std::string{name},
+        .kind = PropertyKind::Enum,
+        .label = std::string{label},
+        .defaultValue = LayoutValue{std::string{defaultValue}},
+        .enumValues = std::move(values),
+      };
     }
 
     PropertySchema scalarProperty(std::string_view const name,
@@ -54,7 +60,11 @@ namespace ao::uimodel
                                   LayoutValue defaultValue)
     {
       return {
-        .name = std::string{name}, .kind = kind, .label = std::string{label}, .defaultValue = std::move(defaultValue)};
+        .name = std::string{name},
+        .kind = kind,
+        .label = std::string{label},
+        .defaultValue = std::move(defaultValue),
+      };
     }
 
     PropertySchema orientationProperty()
@@ -68,12 +78,14 @@ namespace ao::uimodel
                          std::vector<PropertySchema> properties = {},
                          ActionSlotMask const actionSlots = 0)
     {
-      return {.id = std::string{id},
-              .displayName = std::string{displayName},
-              .category = category,
-              .properties = std::move(properties),
-              .optMaxChildren = 0,
-              .actionSlots = actionSlots};
+      return {
+        .id = std::string{id},
+        .displayName = std::string{displayName},
+        .category = category,
+        .properties = std::move(properties),
+        .optMaxChildren = 0,
+        .actionSlots = actionSlots,
+      };
     }
 
     PropertySchema const* findProperty(std::span<PropertySchema const> const properties, std::string_view const name)
@@ -124,11 +136,13 @@ namespace ao::uimodel
     {
       auto const inject = [&schema](std::string_view const name, std::string_view const label, ActionSlot const slot)
       {
-        schema.properties.push_back({.name = std::string{name},
-                                     .kind = PropertyKind::Enum,
-                                     .label = std::string{label},
-                                     .defaultValue = LayoutValue{std::string{}},
-                                     .optActionSlot = slot});
+        schema.properties.push_back({
+          .name = std::string{name},
+          .kind = PropertyKind::Enum,
+          .label = std::string{label},
+          .defaultValue = LayoutValue{std::string{}},
+          .optActionSlot = slot,
+        });
       };
 
       if (schema.accepts(ActionSlot::PrimaryClick))
@@ -308,18 +322,25 @@ namespace ao::uimodel
   std::span<ComponentSchema const> sharedComponentSchemas()
   {
     static auto const kSchemas = std::vector<ComponentSchema>{
-      {.id = "box",
-       .displayName = "Box",
-       .category = ComponentCategory::Container,
-       .properties = {orientationProperty(),
-                      scalarProperty(kSpacingProp, "Spacing", PropertyKind::Int, LayoutValue{std::int64_t{0}})}},
-      {.id = "split",
-       .displayName = "Split Pane",
-       .category = ComponentCategory::Container,
-       .properties = {orientationProperty()},
-       .minChildren = 2,
-       .optMaxChildren = 2,
-       .persistentState = true},
+      {
+        .id = "box",
+        .displayName = "Box",
+        .category = ComponentCategory::Container,
+        .properties =
+          {
+            orientationProperty(),
+            scalarProperty(kSpacingProp, "Spacing", PropertyKind::Int, LayoutValue{std::int64_t{0}}),
+          },
+      },
+      {
+        .id = "split",
+        .displayName = "Split Pane",
+        .category = ComponentCategory::Container,
+        .properties = {orientationProperty()},
+        .minChildren = 2,
+        .optMaxChildren = 2,
+        .persistentState = true,
+      },
       leaf("label", "Label", ComponentCategory::Generic, {stringProperty(kTextProp, "Text")}),
       leaf("actionButton",
            "Action Button",
@@ -334,14 +355,16 @@ namespace ao::uimodel
            "Presentation Button",
            ComponentCategory::Track,
            {enumProperty(kVariantProp, "Variant", {"default", "title", "compact"}, "default")}),
-      leaf("track.coverArt",
-           "Cover Art",
-           ComponentCategory::Track,
-           {enumProperty(
-             kPlaceholderStyleProp,
-             "Placeholder Style",
-             coverArtPlaceholderStyleIds(),
-             coverArtPlaceholderStyleId(defaultCoverArtPlaceholderStyle(CoverArtPlaceholderSlot::Inspector)))}),
+      leaf(
+        "track.coverArt",
+        "Cover Art",
+        ComponentCategory::Track,
+        {
+          enumProperty(kPlaceholderStyleProp,
+                       "Placeholder Style",
+                       coverArtPlaceholderStyleIds(),
+                       coverArtPlaceholderStyleId(defaultCoverArtPlaceholderStyle(CoverArtPlaceholderSlot::Inspector))),
+        }),
       leaf(
         "playback.transportButton",
         "Transport Button",
@@ -350,9 +373,11 @@ namespace ao::uimodel
       leaf("playback.soulButton",
            "Soul Button",
            ComponentCategory::Playback,
-           {scalarProperty(
-              kStrokeWidthProp, "Stroke Width", PropertyKind::Double, LayoutValue{kAobusSoulGeometry.baseStrokeWidth}),
-            scalarProperty(kGlyphScaleProp, "Glyph Scale", PropertyKind::Double, LayoutValue{kDefaultGlyphScale})},
+           {
+             scalarProperty(
+               kStrokeWidthProp, "Stroke Width", PropertyKind::Double, LayoutValue{kAobusSoulGeometry.baseStrokeWidth}),
+             scalarProperty(kGlyphScaleProp, "Glyph Scale", PropertyKind::Double, LayoutValue{kDefaultGlyphScale}),
+           },
            actionSlotBit(ActionSlot::PrimaryClick) | actionSlotBit(ActionSlot::PrimaryLongPress) |
              actionSlotBit(ActionSlot::SecondaryClick)),
       leaf("playback.seekSlider", "Seek Slider", ComponentCategory::Playback),

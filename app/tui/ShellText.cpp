@@ -27,15 +27,19 @@ namespace ao::tui
       case MessageId::TuiShellCommandPaletteFooter:
         return requiredFormat(catalog,
                               id,
-                              {MessageArgument{"completeKey", "Tab"},
-                               MessageArgument{"runKey", "Enter"},
-                               MessageArgument{"cancelKey", "Esc"}});
+                              {
+                                MessageArgument{"completeKey", "Tab"},
+                                MessageArgument{"runKey", "Enter"},
+                                MessageArgument{"cancelKey", "Esc"},
+                              });
       case MessageId::TuiShellQuickFilterFooter:
         return requiredFormat(catalog,
                               id,
-                              {MessageArgument{"acceptKey", "Enter"},
-                               MessageArgument{"completeKey", "Tab"},
-                               MessageArgument{"keepKey", "Esc"}});
+                              {
+                                MessageArgument{"acceptKey", "Enter"},
+                                MessageArgument{"completeKey", "Tab"},
+                                MessageArgument{"keepKey", "Esc"},
+                              });
       case MessageId::TuiQuickFilterEmptyFooter:
       case MessageId::TuiQuickFilterLiteralFooter:
         return requiredFormat(catalog, id, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
@@ -48,10 +52,12 @@ namespace ao::tui
   {
     return requiredFormat(catalog,
                           MessageId::TuiShellNotificationFooter,
-                          {MessageArgument{"toggleState", "unbound"},
-                           MessageArgument{"toggleKey", ""},
-                           MessageArgument{"hideKey", "x"},
-                           MessageArgument{"closeKey", "Esc"}});
+                          {
+                            MessageArgument{"toggleState", "unbound"},
+                            MessageArgument{"toggleKey", ""},
+                            MessageArgument{"hideKey", "x"},
+                            MessageArgument{"closeKey", "Esc"},
+                          });
   }
 
   std::string overlayHintText(MessageCatalog const& catalog, MessageId const id)
@@ -61,17 +67,21 @@ namespace ao::tui
       case MessageId::TuiShellHintPipeline:
         return requiredFormat(catalog,
                               id,
-                              {MessageArgument{"toggleState", "unbound"},
-                               MessageArgument{"toggleKey", ""},
-                               MessageArgument{"closeKey", "Esc"}});
+                              {
+                                MessageArgument{"toggleState", "unbound"},
+                                MessageArgument{"toggleKey", ""},
+                                MessageArgument{"closeKey", "Esc"},
+                              });
       case MessageId::TuiShellHintOutput:
       case MessageId::TuiShellHintViews:
         return requiredFormat(catalog,
                               id,
-                              {MessageArgument{"toggleState", "unbound"},
-                               MessageArgument{"toggleKey", ""},
-                               MessageArgument{"selectKey", "Enter"},
-                               MessageArgument{"closeKey", "Esc"}});
+                              {
+                                MessageArgument{"toggleState", "unbound"},
+                                MessageArgument{"toggleKey", ""},
+                                MessageArgument{"selectKey", "Enter"},
+                                MessageArgument{"closeKey", "Esc"},
+                              });
       default: return {};
     }
   }

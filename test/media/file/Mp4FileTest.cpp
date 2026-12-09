@@ -79,10 +79,12 @@ namespace ao::media::file::mp4::test
     // The atom type of an ilst item that names the 1-based mdta key index.
     std::string mdtaItemType(std::uint32_t keyIndex)
     {
-      return std::string{static_cast<char>(keyIndex >> 24U),
-                         static_cast<char>(keyIndex >> 16U),
-                         static_cast<char>(keyIndex >> 8U),
-                         static_cast<char>(keyIndex)};
+      return std::string{
+        static_cast<char>(keyIndex >> 24U),
+        static_cast<char>(keyIndex >> 16U),
+        static_cast<char>(keyIndex >> 8U),
+        static_cast<char>(keyIndex),
+      };
     }
 
     std::vector<std::uint8_t> makeIntegerMetadataAtom(char const* atomType,
@@ -334,7 +336,7 @@ namespace ao::media::file::mp4::test
         0x00, 0x00,                                     // padding
         0x00, 0x02,                                     // disc number
         0x00, 0x05,                                     // total discs
-        0x00, 0x00                                      // padding
+        0x00, 0x00,                                     // padding
       };
 
       return createMinimalM4aWithRawIlstAtom(diskAtom);
@@ -349,7 +351,7 @@ namespace ao::media::file::mp4::test
         0x00, 0x00, 0x00, 0x00,                         // reserved
         0x00, 0x00,                                     // padding
         0x00, 0x02,                                     // track number
-        0x00, 0x04                                      // total tracks
+        0x00, 0x04,                                     // total tracks
       };
 
       return createMinimalM4aWithRawIlstAtom(trackAtom);
@@ -518,9 +520,11 @@ namespace ao::media::file::mp4::test
   {
     auto ilstChildren = std::vector<std::uint8_t>{};
 
-    for (auto const& atom : {makeFreeformTextAtom("conductor", "Lower Conductor"),
-                             makeFreeformTextAtom("EnSeMbLe", "Mixed Ensemble"),
-                             makeFreeformTextAtom("soloist", "Lower Soloist")})
+    for (auto const& atom : {
+           makeFreeformTextAtom("conductor", "Lower Conductor"),
+           makeFreeformTextAtom("EnSeMbLe", "Mixed Ensemble"),
+           makeFreeformTextAtom("soloist", "Lower Soloist"),
+         })
     {
       ilstChildren.insert(ilstChildren.end(), atom.begin(), atom.end());
     }
@@ -701,38 +705,40 @@ namespace ao::media::file::mp4::test
       CAPTURE(dataType);
       auto children = std::vector<std::uint8_t>{};
 
-      for (auto const& atom : {makeMdtaTextAtom(3, "Declared"),
-                               makeTextMetadataAtom("\xA9"
-                                                    "nam",
-                                                    "AB",
-                                                    dataType),
-                               makeTextMetadataAtom("\xA9"
-                                                    "ART",
-                                                    "AB",
-                                                    dataType),
-                               makeTextMetadataAtom("\xA9"
-                                                    "alb",
-                                                    "AB",
-                                                    dataType),
-                               makeTextMetadataAtom("aART", "AB", dataType),
-                               makeTextMetadataAtom("\xA9"
-                                                    "gen",
-                                                    "AB",
-                                                    dataType),
-                               makeTextMetadataAtom("\xA9"
-                                                    "wrk",
-                                                    "AB",
-                                                    dataType),
-                               makeTextMetadataAtom("\xA9"
-                                                    "mvn",
-                                                    "AB",
-                                                    dataType),
-                               makeTextMetadataAtom("\xA9"
-                                                    "day",
-                                                    "1999",
-                                                    dataType),
-                               makeMdtaTextAtom(1, "AB", dataType),
-                               makeMdtaTextAtom(2, "1999", dataType)})
+      for (auto const& atom : {
+             makeMdtaTextAtom(3, "Declared"),
+             makeTextMetadataAtom("\xA9"
+                                  "nam",
+                                  "AB",
+                                  dataType),
+             makeTextMetadataAtom("\xA9"
+                                  "ART",
+                                  "AB",
+                                  dataType),
+             makeTextMetadataAtom("\xA9"
+                                  "alb",
+                                  "AB",
+                                  dataType),
+             makeTextMetadataAtom("aART", "AB", dataType),
+             makeTextMetadataAtom("\xA9"
+                                  "gen",
+                                  "AB",
+                                  dataType),
+             makeTextMetadataAtom("\xA9"
+                                  "wrk",
+                                  "AB",
+                                  dataType),
+             makeTextMetadataAtom("\xA9"
+                                  "mvn",
+                                  "AB",
+                                  dataType),
+             makeTextMetadataAtom("\xA9"
+                                  "day",
+                                  "1999",
+                                  dataType),
+             makeMdtaTextAtom(1, "AB", dataType),
+             makeMdtaTextAtom(2, "1999", dataType),
+           })
       {
         children.insert(children.end(), atom.begin(), atom.end());
       }
@@ -744,13 +750,15 @@ namespace ao::media::file::mp4::test
       // The declared UTF-8 sibling proves rejection is per atom.
       CHECK(content.text(TextField::Title) == "Declared");
 
-      for (auto const field : {TextField::Artist,
-                               TextField::Album,
-                               TextField::AlbumArtist,
-                               TextField::Composer,
-                               TextField::Genre,
-                               TextField::Work,
-                               TextField::Movement})
+      for (auto const field : {
+             TextField::Artist,
+             TextField::Album,
+             TextField::AlbumArtist,
+             TextField::Composer,
+             TextField::Genre,
+             TextField::Work,
+             TextField::Movement,
+           })
       {
         CAPTURE(static_cast<std::uint32_t>(field));
         CHECK(content.text(field).empty());
@@ -825,12 +833,14 @@ namespace ao::media::file::mp4::test
     auto const keys = makeMdtaKeysAtom(std::to_array<std::string_view>({"orchestra", "soloist", "ensemble"}));
     auto children = std::vector<std::uint8_t>{};
 
-    for (auto const& atom : {makeFreeformTextAtom("orchestra", "A"),
-                             makeMdtaTextAtom(2, "Solo"),
-                             makeMdtaTextAtom(1, "B"),
-                             makeFreeformTextAtom("conductor", "Conductor"),
-                             makeMdtaTextAtom(3, " "),
-                             makeFreeformTextAtom("ensemble", "")})
+    for (auto const& atom : {
+           makeFreeformTextAtom("orchestra", "A"),
+           makeMdtaTextAtom(2, "Solo"),
+           makeMdtaTextAtom(1, "B"),
+           makeFreeformTextAtom("conductor", "Conductor"),
+           makeMdtaTextAtom(3, " "),
+           makeFreeformTextAtom("ensemble", ""),
+         })
     {
       children.insert(children.end(), atom.begin(), atom.end());
     }
@@ -852,14 +862,16 @@ namespace ao::media::file::mp4::test
       makeMdtaKeysAtom(std::to_array<std::string_view>({"conductor", "ensemble", "soloist", "orchestra"}));
     auto children = std::vector<std::uint8_t>{};
 
-    for (auto const& atom : {makeFreeformTextAtom("conductor", ""),
-                             makeFreeformTextAtom("ensemble", " \t\n\r\f\v"),
-                             makeFreeformTextAtom("soloist", " "),
-                             makeFreeformTextAtom("orchestra", ""),
-                             makeMdtaTextAtom(1, " "),
-                             makeMdtaTextAtom(2, ""),
-                             makeMdtaTextAtom(3, " \t"),
-                             makeMdtaTextAtom(4, " ")})
+    for (auto const& atom : {
+           makeFreeformTextAtom("conductor", ""),
+           makeFreeformTextAtom("ensemble", " \t\n\r\f\v"),
+           makeFreeformTextAtom("soloist", " "),
+           makeFreeformTextAtom("orchestra", ""),
+           makeMdtaTextAtom(1, " "),
+           makeMdtaTextAtom(2, ""),
+           makeMdtaTextAtom(3, " \t"),
+           makeMdtaTextAtom(4, " "),
+         })
     {
       children.insert(children.end(), atom.begin(), atom.end());
     }
@@ -1520,9 +1532,11 @@ namespace ao::media::file::mp4::test
   {
     auto itemBody = std::vector<std::uint8_t>{};
 
-    for (auto const& child : {ao::test::mp4::makeAtom("data", makeDataChildBody("Kept")),
-                              ao::test::mp4::makeAtom("data", makeDataChildBody("Skipped", 2)),
-                              ao::test::mp4::makeAtom("data", makeDataChildBody("Also Kept"))})
+    for (auto const& child : {
+           ao::test::mp4::makeAtom("data", makeDataChildBody("Kept")),
+           ao::test::mp4::makeAtom("data", makeDataChildBody("Skipped", 2)),
+           ao::test::mp4::makeAtom("data", makeDataChildBody("Also Kept")),
+         })
     {
       itemBody.insert(itemBody.end(), child.begin(), child.end());
     }

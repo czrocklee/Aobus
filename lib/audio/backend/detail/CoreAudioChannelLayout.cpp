@@ -70,8 +70,10 @@ namespace ao::audio::backend::detail
 
     BackendOpenFailure observationFailure(std::string message)
     {
-      return {.error = makeError(Error::Code::InitFailed, std::move(message)).error(),
-              .cause = BackendOpenFailure::Cause::OutputFailure};
+      return {
+        .error = makeError(Error::Code::InitFailed, std::move(message)).error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      };
     }
 
     BackendOpenFailure formatExtentFailure(std::string_view const operation,
@@ -86,15 +88,18 @@ namespace ao::audio::backend::detail
                                        bytes),
                            location)
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      };
     }
 
     BackendOpenFailure roleFailure()
     {
-      return {.error = makeError(Error::Code::FormatRejected,
-                                 "Core Audio observed channel roles cannot carry the canonical source losslessly")
-                         .error(),
-              .cause = BackendOpenFailure::Cause::TrackRouteIncompatible};
+      return {
+        .error = makeError(Error::Code::FormatRejected,
+                           "Core Audio observed channel roles cannot carry the canonical source losslessly")
+                   .error(),
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      };
     }
 
     bool isUnavailable(::OSStatus const status, CoreAudioChannelProperty const property) noexcept
@@ -140,7 +145,8 @@ namespace ao::audio::backend::detail
           .error =
             makeCoreAudioError(status, std::format("size {}", channelPropertyName(property)), Error::Code::InitFailed)
               .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       if (size == 0U || size > kMaximumPropertyBytes)
@@ -168,7 +174,8 @@ namespace ao::audio::backend::detail
           .error =
             makeCoreAudioError(status, std::format("read {}", channelPropertyName(property)), Error::Code::InitFailed)
               .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       if (readSize != size)
@@ -212,7 +219,8 @@ namespace ao::audio::backend::detail
           return std::unexpected{BackendOpenFailure{
             .error =
               makeCoreAudioError(status, "size expanded Core Audio channel layout", Error::Code::InitFailed).error(),
-            .cause = BackendOpenFailure::Cause::OutputFailure}};
+            .cause = BackendOpenFailure::Cause::OutputFailure,
+          }};
         }
 
         if (expandedSize < kLayoutHeaderBytes || expandedSize > kMaximumPropertyBytes)
@@ -228,7 +236,8 @@ namespace ao::audio::backend::detail
         {
           return std::unexpected{BackendOpenFailure{
             .error = makeCoreAudioError(status, "expand Core Audio channel layout", Error::Code::InitFailed).error(),
-            .cause = BackendOpenFailure::Cause::OutputFailure}};
+            .cause = BackendOpenFailure::Cause::OutputFailure,
+          }};
         }
 
         if (expandedSize != allocatedSize)
@@ -398,9 +407,11 @@ namespace ao::audio::backend::detail
         outputRoles = observedRoles(observation.optDeviceLabels, outputChannels);
       }
 
-      plan.outputDelivery = {.isMapped = false,
-                             .nativeSpeakerMask = completeRoleMask(outputRoles),
-                             .hasSharedConversion = plan.delivery.hasSharedConversion};
+      plan.outputDelivery = {
+        .isMapped = false,
+        .nativeSpeakerMask = completeRoleMask(outputRoles),
+        .hasSharedConversion = plan.delivery.hasSharedConversion,
+      };
 
       // A read bijective destination->source map can independently locate opaque
       // client slots. Neither the source request nor channel count supplies roles.
@@ -556,10 +567,12 @@ namespace ao::audio::backend::detail
 
       auto observation = CoreAudioChannelObservation{};
 
-      for (auto const property : {CoreAudioChannelProperty::ClientLayout,
-                                  CoreAudioChannelProperty::OutputLayout,
-                                  CoreAudioChannelProperty::DeviceLayout,
-                                  CoreAudioChannelProperty::OutputMap})
+      for (auto const property : {
+             CoreAudioChannelProperty::ClientLayout,
+             CoreAudioChannelProperty::OutputLayout,
+             CoreAudioChannelProperty::DeviceLayout,
+             CoreAudioChannelProperty::OutputMap,
+           })
       {
         // Current AU output labels are authoritative; preferences never prove
         // actual bus geometry and are dispensable when that authority exists.
@@ -644,7 +657,8 @@ namespace ao::audio::backend::detail
 
         return std::unexpected{BackendOpenFailure{
           .error = makeCoreAudioError(status, "read Core Audio output format", Error::Code::DeviceNotFound).error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       if (bytes != sizeof(output))
@@ -919,10 +933,11 @@ namespace ao::audio::backend::detail
 
   CoreAudioChannelOperations coreAudioChannelOperations(::AudioUnit const unit, ::AudioObjectID const device)
   {
-    auto const deviceLayoutAddress =
-      ::AudioObjectPropertyAddress{.mSelector = ::kAudioDevicePropertyPreferredChannelLayout,
-                                   .mScope = ::kAudioObjectPropertyScopeOutput,
-                                   .mElement = ::kAudioObjectPropertyElementMain};
+    auto const deviceLayoutAddress = ::AudioObjectPropertyAddress{
+      .mSelector = ::kAudioDevicePropertyPreferredChannelLayout,
+      .mScope = ::kAudioObjectPropertyScopeOutput,
+      .mElement = ::kAudioObjectPropertyElementMain,
+    };
     auto const unitPropertyFor = [](CoreAudioChannelProperty const property) -> ::AudioUnitPropertyID
     {
       if (property == CoreAudioChannelProperty::OutputMap)
@@ -967,7 +982,8 @@ namespace ao::audio::backend::detail
       .readInputFormat = [=](::AudioStreamBasicDescription& format, ::UInt32& bytes)
       { return readFormat(::kAudioUnitScope_Input, format, bytes); },
       .readOutputFormat = [=](::AudioStreamBasicDescription& format, ::UInt32& bytes)
-      { return readFormat(::kAudioUnitScope_Output, format, bytes); }};
+      { return readFormat(::kAudioUnitScope_Output, format, bytes); },
+    };
   }
 
   std::expected<CoreAudioChannelObservation, BackendOpenFailure> observeCoreAudioChannels(
@@ -1116,12 +1132,14 @@ namespace ao::audio::backend::detail
           .error = makeCoreAudioError(
                      status, "configure lossless Core Audio output channel relationship", Error::Code::FormatRejected)
                      .error(),
-          .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+          .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+        }};
       }
 
       return std::unexpected{BackendOpenFailure{
         .error = makeCoreAudioError(status, "configure Core Audio output channel map", Error::Code::InitFailed).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     observationRes = observeCoreAudioChannels(operations, client.channels, output.mChannelsPerFrame);
@@ -1189,7 +1207,8 @@ namespace ao::audio::backend::detail
                      "read Core Audio current client format",
                      isCoreAudioDeviceLossStatus(status) ? Error::Code::DeviceNotFound : Error::Code::InitFailed)
                      .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       if (bytes != sizeof(input))

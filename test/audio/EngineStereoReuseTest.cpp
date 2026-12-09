@@ -78,13 +78,14 @@ namespace ao::audio::test
     auto const compressed = ao::test::TempFile{stereoAlacBytes(), ".m4a"};
     auto const identifiedPcm =
       identifiedFlac ? stereoFlacPcm() : std::vector<std::uint8_t>{0x35, 0x36, 0x47, 0x48, 0x59, 0x5A, 0x6B, 0x6C};
-    auto const identifiedBytes = identifiedFlac
-                                   ? stereoFlacBytes()
-                                   : ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                                             .channels = 2,
-                                                             .sampleRate = 48000,
-                                                             .channelMask = 3,
-                                                             .audioData = identifiedPcm});
+    auto const identifiedBytes = identifiedFlac ? stereoFlacBytes()
+                                                : ao::test::wav::makeWav({
+                                                    .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+                                                    .channels = 2,
+                                                    .sampleRate = 48000,
+                                                    .channelMask = 3,
+                                                    .audioData = identifiedPcm,
+                                                  });
     auto const identified = ao::test::TempFile{identifiedBytes, identifiedFlac ? ".flac" : ".wav"};
     auto compressedPcm = std::vector<std::uint8_t>{};
 
@@ -351,22 +352,26 @@ namespace ao::audio::test
     wideFormat.encoding = SampleEncoding::Signed24PackedLe;
     wideFormat.speakerMask = promoteFirst ? 3U : 0U;
     // Scripted sources already supply the requested Signed32Le client bytes.
-    auto const firstData = std::vector{std::byte{0},
-                                       std::byte{0},
-                                       std::byte{0x11},
-                                       std::byte{0x12},
-                                       std::byte{0},
-                                       std::byte{0},
-                                       std::byte{0x23},
-                                       std::byte{0x24}};
-    auto const aliasData = std::vector{std::byte{0},
-                                       std::byte{0},
-                                       std::byte{0x35},
-                                       std::byte{0x36},
-                                       std::byte{0},
-                                       std::byte{0},
-                                       std::byte{0x47},
-                                       std::byte{0x48}};
+    auto const firstData = std::vector{
+      std::byte{0},
+      std::byte{0},
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0},
+      std::byte{0},
+      std::byte{0x23},
+      std::byte{0x24},
+    };
+    auto const aliasData = std::vector{
+      std::byte{0},
+      std::byte{0},
+      std::byte{0x35},
+      std::byte{0x36},
+      std::byte{0},
+      std::byte{0},
+      std::byte{0x47},
+      std::byte{0x48},
+    };
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     backendPtr->setStereoIdentityReuse(true);
     backendPtr->setSelectedEncoding(SampleEncoding::Signed32Le);
@@ -444,9 +449,11 @@ namespace ao::audio::test
                          makeEngineTestDevice(),
                          makePathScriptedDecoderFactory({
                            {.path = "first.flac", .info = makeScriptedStreamInfo(firstFormat), .data = firstData},
-                           {.path = "next.flac",
-                            .info = makeScriptedStreamInfo(nextFormat),
-                            .data = {std::byte{0x35}, std::byte{0x36}, std::byte{0x47}, std::byte{0x48}}},
+                           {
+                             .path = "next.flac",
+                             .info = makeScriptedStreamInfo(nextFormat),
+                             .data = {std::byte{0x35}, std::byte{0x36}, std::byte{0x47}, std::byte{0x48}},
+                           },
                          })};
     engine.setOnTrackAdvanced([&](Engine::TrackAdvanced const&) { advanced.notify(); });
     engine.setOnTrackEnded([&](Engine::TrackEnded const&) { ended.notify(); });

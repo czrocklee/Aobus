@@ -79,19 +79,27 @@ namespace ao::gtk::layout
 
   void registerActionButtonComponent(ComponentRegistry& registry)
   {
-    registry.registerSharedComponent(
-      "actionButton",
-      {.properties = {{.name = "icon", .kind = PropertyKind::String, .label = "Icon (Symbolic)"},
-                      {.name = "size",
-                       .kind = PropertyKind::Enum,
-                       .label = "Size",
-                       .defaultValue = LayoutValue{"normal"},
-                       .enumValues = {"small", "normal", "large"}},
-                      {.name = "style",
-                       .kind = PropertyKind::Enum,
-                       .label = "Style",
-                       .defaultValue = LayoutValue{"flat"},
-                       .enumValues = {"flat", "raised", "circular", "suggested", "destructive"}}}},
-      createActionButton);
+    registry.registerSharedComponent("actionButton",
+                                     {
+                                       .properties =
+                                         {
+                                           {.name = "icon", .kind = PropertyKind::String, .label = "Icon (Symbolic)"},
+                                           {
+                                             .name = "size",
+                                             .kind = PropertyKind::Enum,
+                                             .label = "Size",
+                                             .defaultValue = LayoutValue{"normal"},
+                                             .enumValues = {"small", "normal", "large"},
+                                           },
+                                           {
+                                             .name = "style",
+                                             .kind = PropertyKind::Enum,
+                                             .label = "Style",
+                                             .defaultValue = LayoutValue{"flat"},
+                                             .enumValues = {"flat", "raised", "circular", "suggested", "destructive"},
+                                           },
+                                         },
+                                     },
+                                     createActionButton);
   }
 } // namespace ao::gtk::layout

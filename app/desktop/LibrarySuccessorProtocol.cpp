@@ -159,9 +159,11 @@ namespace ao::desktop
       return makeError(Error::Code::InvalidInput, "A successor process requires an absolute library root");
     }
 
-    auto arguments = std::vector{std::string{kLibrarySuccessorOption},
-                                 std::string{kLibraryRootOption},
-                                 utility::pathToUtf8(request.libraryRoot.lexically_normal())};
+    auto arguments = std::vector{
+      std::string{kLibrarySuccessorOption},
+      std::string{kLibraryRootOption},
+      utility::pathToUtf8(request.libraryRoot.lexically_normal()),
+    };
 
     if (request.scanAfterOpen)
     {

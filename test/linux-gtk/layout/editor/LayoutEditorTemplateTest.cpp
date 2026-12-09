@@ -31,19 +31,21 @@ namespace ao::gtk::layout::editor::test
     SECTION("the default layout carries the exact built-in template inventory")
     {
       auto const templates = makeDefaultLayout().templates;
-      auto const expected = std::set<std::string>{"app.defaultContentShell",
-                                                  "app.defaultLayout",
-                                                  "app.defaultMainPaned",
-                                                  "app.defaultMenuBar",
-                                                  "library.defaultListPane",
-                                                  "playback.compactControls",
-                                                  "playback.defaultBar",
-                                                  "playback.transportGroup",
-                                                  "status.defaultBar",
-                                                  "track.defaultDetailPane",
-                                                  "track.selectionDetailPane",
-                                                  "tracks.defaultControlsBar",
-                                                  "tracks.defaultWorkspace"};
+      auto const expected = std::set<std::string>{
+        "app.defaultContentShell",
+        "app.defaultLayout",
+        "app.defaultMainPaned",
+        "app.defaultMenuBar",
+        "library.defaultListPane",
+        "playback.compactControls",
+        "playback.defaultBar",
+        "playback.transportGroup",
+        "status.defaultBar",
+        "track.defaultDetailPane",
+        "track.selectionDetailPane",
+        "tracks.defaultControlsBar",
+        "tracks.defaultWorkspace",
+      };
       auto actual = std::set<std::string>{};
 
       for (auto const& entry : templates)

@@ -56,33 +56,41 @@ namespace ao::rt::test
 
     SECTION("all four kinds share the maximum capacity")
     {
-      expected.credits = {{.name = "Conductor: second", .kind = CreditKind::Conductor, .role = "Guest; leader"},
-                          {.name = "Conductor: first", .kind = CreditKind::Conductor},
-                          {.name = "Ensemble, A=B", .kind = CreditKind::Ensemble},
-                          {.name = "Soloist", .kind = CreditKind::Soloist, .role = "Piano (solo)"}};
+      expected.credits = {
+        {.name = "Conductor: second", .kind = CreditKind::Conductor, .role = "Guest; leader"},
+        {.name = "Conductor: first", .kind = CreditKind::Conductor},
+        {.name = "Ensemble, A=B", .kind = CreditKind::Ensemble},
+        {.name = "Soloist", .kind = CreditKind::Soloist, .role = "Piano (solo)"},
+      };
     }
 
     SECTION("every kind shares the maximum capacity")
     {
-      expected.credits = {{.name = "Conductor", .kind = CreditKind::Conductor},
-                          {.name = "Ensemble", .kind = CreditKind::Ensemble},
-                          {.name = "Soloist", .kind = CreditKind::Soloist, .role = "Violin"}};
-      trailing = {{.name = "Lyricist", .kind = CreditKind::Lyricist},
-                  {.name = "Arranger", .kind = CreditKind::Arranger, .role = "Strings"},
-                  {.name = "Writer", .kind = CreditKind::Writer},
-                  {.name = "Producer", .kind = CreditKind::Producer},
-                  {.name = "Engineer", .kind = CreditKind::Engineer, .role = "Mastering"},
-                  {.name = "Mixer", .kind = CreditKind::Mixer},
-                  {.name = "DJ-mixer", .kind = CreditKind::DjMixer},
-                  {.name = "Remixer", .kind = CreditKind::Remixer, .role = "Club mix"}};
+      expected.credits = {
+        {.name = "Conductor", .kind = CreditKind::Conductor},
+        {.name = "Ensemble", .kind = CreditKind::Ensemble},
+        {.name = "Soloist", .kind = CreditKind::Soloist, .role = "Violin"},
+      };
+      trailing = {
+        {.name = "Lyricist", .kind = CreditKind::Lyricist},
+        {.name = "Arranger", .kind = CreditKind::Arranger, .role = "Strings"},
+        {.name = "Writer", .kind = CreditKind::Writer},
+        {.name = "Producer", .kind = CreditKind::Producer},
+        {.name = "Engineer", .kind = CreditKind::Engineer, .role = "Mastering"},
+        {.name = "Mixer", .kind = CreditKind::Mixer},
+        {.name = "DJ-mixer", .kind = CreditKind::DjMixer},
+        {.name = "Remixer", .kind = CreditKind::Remixer, .role = "Club mix"},
+      };
     }
 
     // The supported URI x.wav fits 5,457 entries within the whole cold-record bound without Work,
     // custom metadata, or covers. The date uses the existing prefix.
-    auto const performers = std::array{Credit{.name = "José: A=B", .role = "Guitar; voice (guest)"},
-                                       Credit{.name = "Player, second"},
-                                       Credit{.name = "José: A=B", .role = "Guitar; voice (guest)"},
-                                       Credit{.name = "Player [fourth]", .role = "null"}};
+    auto const performers = std::array{
+      Credit{.name = "José: A=B", .role = "Guitar; voice (guest)"},
+      Credit{.name = "Player, second"},
+      Credit{.name = "José: A=B", .role = "Guitar; voice (guest)"},
+      Credit{.name = "Player [fourth]", .role = "null"},
+    };
     expected.credits.reserve(5457);
     std::size_t performerIndex = 0;
 

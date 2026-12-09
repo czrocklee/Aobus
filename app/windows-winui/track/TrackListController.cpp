@@ -194,9 +194,11 @@ namespace ao::winui
   } // namespace
 
   detail::TrackTableRowReader::TrackTableRowReader(std::span<TrackColumnCellSpec const> const columns) noexcept
-    : _pathMode{std::ranges::contains(columns, rt::TrackField::FilePath, &TrackColumnCellSpec::field)
-                  ? rt::TrackRowPathMode::Resolve
-                  : rt::TrackRowPathMode::IfUntitled}
+    : _pathMode{
+        std::ranges::contains(columns, rt::TrackField::FilePath, &TrackColumnCellSpec::field)
+          ? rt::TrackRowPathMode::Resolve
+          : rt::TrackRowPathMode::IfUntitled,
+      }
   {
     // Even without File Path, an untitled row needs its filename for its native name.
   }
@@ -744,8 +746,10 @@ namespace ao::winui
   Result<> TrackListController::navigateTo(ListId const listId)
   {
     return navigateTo(listId,
-                      {.mode = rt::NavigationPresentationMode::NewViewDefault,
-                       .spec = _listPresentations.presentationForList(listId, _library)});
+                      {
+                        .mode = rt::NavigationPresentationMode::NewViewDefault,
+                        .spec = _listPresentations.presentationForList(listId, _library),
+                      });
   }
 
   Result<> TrackListController::navigateTo(ListId const listId, rt::NavigationPresentation presentation)

@@ -49,9 +49,11 @@ namespace ao::tui
     {
       if (!value.empty())
       {
-        lines.push_back({.label = std::string{uimodel::trackFieldLabel(textCatalog, field)},
-                         .value = std::move(value),
-                         .kind = TrackDetailLine::Kind::Technical});
+        lines.push_back({
+          .label = std::string{uimodel::trackFieldLabel(textCatalog, field)},
+          .value = std::move(value),
+          .kind = TrackDetailLine::Kind::Technical,
+        });
       }
     };
 
@@ -96,9 +98,11 @@ namespace ao::tui
     {
       if (!value.empty())
       {
-        lines.push_back({.label = std::string{uimodel::trackFieldLabel(textCatalog, field)},
-                         .value = std::move(value),
-                         .kind = kind});
+        lines.push_back({
+          .label = std::string{uimodel::trackFieldLabel(textCatalog, field)},
+          .value = std::move(value),
+          .kind = kind,
+        });
       }
     };
 
@@ -108,9 +112,11 @@ namespace ao::tui
     {
       if (auto const filename = row.optUriPath->filename(); !filename.empty())
       {
-        lines.push_back({.label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailFileName)},
-                         .value = utility::pathToUtf8(filename),
-                         .kind = Kind::Title});
+        lines.push_back({
+          .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailFileName)},
+          .value = utility::pathToUtf8(filename),
+          .kind = Kind::Title,
+        });
       }
     }
 
@@ -176,15 +182,19 @@ namespace ao::tui
       return lines;
     }
 
-    lines.push_back({.label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)},
-                     .value = {},
-                     .kind = TrackDetailLine::Kind::Metadata});
+    lines.push_back({
+      .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)},
+      .value = {},
+      .kind = TrackDetailLine::Kind::Metadata,
+    });
 
     for (auto const& row : uimodel::formatTrackCreditDisplayRows(textCatalog, credits))
     {
-      lines.push_back({.label = row.kindLabel,
-                       .value = uimodel::formatTrackCreditNameRole(textCatalog, row.name, row.role),
-                       .kind = TrackDetailLine::Kind::Metadata});
+      lines.push_back({
+        .label = row.kindLabel,
+        .value = uimodel::formatTrackCreditNameRole(textCatalog, row.name, row.role),
+        .kind = TrackDetailLine::Kind::Metadata,
+      });
     }
 
     return lines;

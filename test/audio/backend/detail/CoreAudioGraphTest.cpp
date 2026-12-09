@@ -29,17 +29,18 @@ namespace ao::audio::backend::detail::test
 {
   TEST_CASE("CoreAudioGraph - distinguishes the client stream, endpoint signal, and software gain")
   {
-    auto const graph = coreAudioGraph(
-      {.routeAnchor = "device-uid",
-       .deviceName = "Built-in Output",
-       .optClientFormat =
-         PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed24In32Le, .speakerMask = 0x3},
-       .optDeviceFormat =
-         SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 32, .sampleKind = SampleKind::FloatingPoint},
-       .channelDelivery = {.isMapped = false, .nativeSpeakerMask = 0x3},
-       .outputChannelDelivery = {.isMapped = false},
-       .volume = 0.5F,
-       .muted = true});
+    auto const graph = coreAudioGraph({
+      .routeAnchor = "device-uid",
+      .deviceName = "Built-in Output",
+      .optClientFormat =
+        PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed24In32Le, .speakerMask = 0x3},
+      .optDeviceFormat =
+        SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 32, .sampleKind = SampleKind::FloatingPoint},
+      .channelDelivery = {.isMapped = false, .nativeSpeakerMask = 0x3},
+      .outputChannelDelivery = {.isMapped = false},
+      .volume = 0.5F,
+      .muted = true,
+    });
 
     REQUIRE(graph.nodes.size() == 2U);
     CHECK(graph.nodes[0].id == "device-uid:client");
@@ -83,11 +84,13 @@ namespace ao::audio::backend::detail::test
     REQUIRE(planRes);
     auto const signalRes = coreAudioSignalFormat(output);
     REQUIRE_FALSE(signalRes);
-    auto const graph = coreAudioGraph({.routeAnchor = "device-uid",
-                                       .optClientFormat = planRes->nativeClientFormat,
-                                       .optDeviceFormat = signalRes ? std::optional{*signalRes} : std::nullopt,
-                                       .channelDelivery = planRes->delivery,
-                                       .outputChannelDelivery = planRes->outputDelivery});
+    auto const graph = coreAudioGraph({
+      .routeAnchor = "device-uid",
+      .optClientFormat = planRes->nativeClientFormat,
+      .optDeviceFormat = signalRes ? std::optional{*signalRes} : std::nullopt,
+      .channelDelivery = planRes->delivery,
+      .outputChannelDelivery = planRes->outputDelivery,
+    });
     REQUIRE(graph.nodes.size() == 2U);
     CHECK(graph.nodes[0].optFormat ==
           NodeFormat{PcmFormat{
@@ -106,15 +109,20 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("CoreAudioGraph - legacy positioning and independently known mono to stereo conversion coexist")
   {
-    auto const graph = coreAudioGraph(
-      {.routeAnchor = "device-uid",
-       .optClientFormat =
-         PcmFormat{
-           .sampleRate = 48000, .channels = 1, .encoding = SampleEncoding::Signed24PackedLe, .speakerMask = 0x4},
-       .optDeviceFormat =
-         SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 32, .sampleKind = SampleKind::FloatingPoint},
-       .channelDelivery = {.isMapped = false, .nativeSpeakerMask = 0x4, .hasSharedConversion = true},
-       .outputChannelDelivery = {.isMapped = false, .nativeSpeakerMask = 0x3, .hasSharedConversion = true}});
+    auto const graph = coreAudioGraph({
+      .routeAnchor = "device-uid",
+      .optClientFormat =
+        PcmFormat{
+          .sampleRate = 48000,
+          .channels = 1,
+          .encoding = SampleEncoding::Signed24PackedLe,
+          .speakerMask = 0x4,
+        },
+      .optDeviceFormat =
+        SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 32, .sampleKind = SampleKind::FloatingPoint},
+      .channelDelivery = {.isMapped = false, .nativeSpeakerMask = 0x4, .hasSharedConversion = true},
+      .outputChannelDelivery = {.isMapped = false, .nativeSpeakerMask = 0x3, .hasSharedConversion = true},
+    });
     REQUIRE(graph.nodes.size() == 2U);
     CHECK_FALSE(graph.nodes[0].channelDelivery.isMapped);
     CHECK_FALSE(graph.nodes[0].channelDelivery.hasSharedConversion);
@@ -133,9 +141,11 @@ namespace ao::audio::backend::detail::test
     auto const planRes = planCoreAudioChannels(
       client,
       *outputRes,
-      {.optClientLabels = std::vector<::AudioChannelLabel>{::kAudioChannelLabel_Center},
-       .optOutputLabels = std::vector<::AudioChannelLabel>{::kAudioChannelLabel_Left, ::kAudioChannelLabel_Right},
-       .optOutputMap = std::vector<::SInt32>{0, 0}});
+      {
+        .optClientLabels = std::vector<::AudioChannelLabel>{::kAudioChannelLabel_Center},
+        .optOutputLabels = std::vector<::AudioChannelLabel>{::kAudioChannelLabel_Left, ::kAudioChannelLabel_Right},
+        .optOutputMap = std::vector<::SInt32>{0, 0},
+      });
     REQUIRE(planRes);
     CHECK(planRes->sourceSlots == std::vector<std::uint32_t>{0U});
     CHECK(planRes->hasIdentityOrder);
@@ -144,13 +154,14 @@ namespace ao::audio::backend::detail::test
     auto const opened = coreAudioOpenedPcmMode(client, *planRes);
     CHECK(opened.clientFormat == client);
     CHECK(opened.channelDelivery == planRes->delivery);
-    auto graph = coreAudioGraph(
-      {.routeAnchor = "device-uid",
-       .optClientFormat = planRes->nativeClientFormat,
-       .optDeviceFormat =
-         SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24, .sampleKind = SampleKind::Integer},
-       .channelDelivery = planRes->delivery,
-       .outputChannelDelivery = planRes->outputDelivery});
+    auto graph = coreAudioGraph({
+      .routeAnchor = "device-uid",
+      .optClientFormat = planRes->nativeClientFormat,
+      .optDeviceFormat =
+        SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24, .sampleKind = SampleKind::Integer},
+      .channelDelivery = planRes->delivery,
+      .outputChannelDelivery = planRes->outputDelivery,
+    });
     REQUIRE(graph.nodes.size() == 2U);
     CHECK_FALSE(graph.nodes[0].channelDelivery.isMapped);
     CHECK(graph.nodes[0].channelDelivery.nativeSpeakerMask == 0x4U);
@@ -174,10 +185,12 @@ namespace ao::audio::backend::detail::test
     }
 
     graph.nodes.insert(graph.nodes.begin(),
-                       {.id = "ao-source",
-                        .type = flow::NodeType::Source,
-                        .optFormat = source,
-                        .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified}});
+                       {
+                         .id = "ao-source",
+                         .type = flow::NodeType::Source,
+                         .optFormat = source,
+                         .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified},
+                       });
     graph.connections.push_back({.sourceId = "ao-source", .destinationId = "device-uid:client"});
     auto const quality = analyzeAudioQuality(graph);
     CHECK(quality.channelConfidence == ChannelConfidence::Unverified);

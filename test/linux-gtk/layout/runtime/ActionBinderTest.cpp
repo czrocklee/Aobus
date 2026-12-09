@@ -130,7 +130,10 @@ namespace ao::gtk::layout::test
       auto node = LayoutNode{.id = "retired-node", .type = "test.node"};
       node.props[std::string{kPrimaryActionProp}] = LayoutValue{std::string{"test.action"}};
       auto const schema = ComponentSchema{
-        .id = "test.node", .displayName = "Test Node", .actionSlots = actionSlotBit(ActionSlot::PrimaryClick)};
+        .id = "test.node",
+        .displayName = "Test Node",
+        .actionSlots = actionSlotBit(ActionSlot::PrimaryClick),
+      };
       callback = binder.bind(node, schema, ActionSlot::PrimaryClick, anchor);
       REQUIRE(callback);
     }

@@ -77,7 +77,7 @@ namespace ao::gtk::layout
         None,
         Compact,
         Regular,
-        Wide
+        Wide,
       };
 
       void updateClass(std::int32_t width, std::int32_t height)
@@ -157,28 +157,41 @@ namespace ao::gtk::layout
   void registerResponsiveClassComponent(ComponentRegistry& registry)
   {
     registry.registerComponent(
-      {.id = "responsiveClass",
-       .displayName = "Responsive Class",
-       .category = ComponentCategory::Decorator,
-       .properties = {{.name = "axis",
-                       .kind = PropertyKind::Enum,
-                       .label = "Axis",
-                       .defaultValue = LayoutValue{"width"},
-                       .enumValues = {"width", "height"}},
-                      {.name = "compactMax",
-                       .kind = PropertyKind::Int,
-                       .label = "Compact Max",
-                       .defaultValue = LayoutValue{static_cast<std::int64_t>(kDefaultCompactMax)}},
-                      {.name = "regularMax",
-                       .kind = PropertyKind::Int,
-                       .label = "Regular Max",
-                       .defaultValue = LayoutValue{static_cast<std::int64_t>(kDefaultRegularMax)}},
-                      {.name = "classPrefix",
-                       .kind = PropertyKind::String,
-                       .label = "Class Prefix",
-                       .defaultValue = LayoutValue{"ao-width"}}},
-       .minChildren = 1,
-       .optMaxChildren = 1},
+      {
+        .id = "responsiveClass",
+        .displayName = "Responsive Class",
+        .category = ComponentCategory::Decorator,
+        .properties =
+          {
+            {
+              .name = "axis",
+              .kind = PropertyKind::Enum,
+              .label = "Axis",
+              .defaultValue = LayoutValue{"width"},
+              .enumValues = {"width", "height"},
+            },
+            {
+              .name = "compactMax",
+              .kind = PropertyKind::Int,
+              .label = "Compact Max",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(kDefaultCompactMax)},
+            },
+            {
+              .name = "regularMax",
+              .kind = PropertyKind::Int,
+              .label = "Regular Max",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(kDefaultRegularMax)},
+            },
+            {
+              .name = "classPrefix",
+              .kind = PropertyKind::String,
+              .label = "Class Prefix",
+              .defaultValue = LayoutValue{"ao-width"},
+            },
+          },
+        .minChildren = 1,
+        .optMaxChildren = 1,
+      },
       createResponsiveClass);
   }
 } // namespace ao::gtk::layout

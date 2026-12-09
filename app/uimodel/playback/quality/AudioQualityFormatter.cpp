@@ -460,14 +460,18 @@ namespace ao::uimodel
     {
       if (state.overall == audio::Quality::Unknown)
       {
-        return AudioQualityPresentation{.headline = requiredMessage(_catalog, MessageId::AudioQualityUnknownPipeline),
-                                        .category = AudioQualityCategory::Unknown};
+        return AudioQualityPresentation{
+          .headline = requiredMessage(_catalog, MessageId::AudioQualityUnknownPipeline),
+          .category = AudioQualityCategory::Unknown,
+        };
       }
 
       if (hasFinding(state, audio::QualityFindingKind::SoftwareAmplification))
       {
-        return AudioQualityPresentation{.headline = requiredMessage(_catalog, MessageId::AudioQualityClippingRisk),
-                                        .category = AudioQualityCategory::Warning};
+        return AudioQualityPresentation{
+          .headline = requiredMessage(_catalog, MessageId::AudioQualityClippingRisk),
+          .category = AudioQualityCategory::Warning,
+        };
       }
 
       if (hasFinding(state, audio::QualityFindingKind::Muted) ||
@@ -478,15 +482,18 @@ namespace ao::uimodel
           hasFinding(state, audio::QualityFindingKind::MixedSources) ||
           hasFinding(state, audio::QualityFindingKind::ChannelMapping))
       {
-        return AudioQualityPresentation{.headline = qualityConclusion(audio::Quality::LinearIntervention),
-                                        .category = AudioQualityCategory::Diagnostic};
+        return AudioQualityPresentation{
+          .headline = qualityConclusion(audio::Quality::LinearIntervention),
+          .category = AudioQualityCategory::Diagnostic,
+        };
       }
 
       if (!state.fullyVerified)
       {
         return AudioQualityPresentation{
           .headline = requiredMessage(_catalog, MessageId::AudioQualityPartiallyVerifiedPath),
-          .category = AudioQualityCategory::Informational};
+          .category = AudioQualityCategory::Informational,
+        };
       }
 
       if (hasFinding(state, audio::QualityFindingKind::LosslessPadding) ||
@@ -494,14 +501,17 @@ namespace ao::uimodel
           hasFinding(state, audio::QualityFindingKind::LosslessFloat))
       {
         return AudioQualityPresentation{
-          .headline = qualityConclusion(audio::Quality::LosslessFloat), .category = AudioQualityCategory::Positive};
+          .headline = qualityConclusion(audio::Quality::LosslessFloat),
+          .category = AudioQualityCategory::Positive,
+        };
       }
 
       if (state.sourceQuality == audio::Quality::LossySource)
       {
         return AudioQualityPresentation{
           .headline = requiredMessage(_catalog, MessageId::AudioQualityCleanLossyDelivery),
-          .category = AudioQualityCategory::Informational};
+          .category = AudioQualityCategory::Informational,
+        };
       }
 
       // The medal describes numerical PCM evidence at the observed software
@@ -509,11 +519,15 @@ namespace ao::uimodel
       if (state.sourceQuality == audio::Quality::BitwisePerfect && !hasVisibleFinding(state))
       {
         return AudioQualityPresentation{
-          .headline = qualityConclusion(audio::Quality::BitwisePerfect), .category = AudioQualityCategory::Medal};
+          .headline = qualityConclusion(audio::Quality::BitwisePerfect),
+          .category = AudioQualityCategory::Medal,
+        };
       }
 
-      return AudioQualityPresentation{.headline = requiredMessage(_catalog, MessageId::AudioQualityCleanDelivery),
-                                      .category = AudioQualityCategory::Positive};
+      return AudioQualityPresentation{
+        .headline = requiredMessage(_catalog, MessageId::AudioQualityCleanDelivery),
+        .category = AudioQualityCategory::Positive,
+      };
     };
 
     if (state.assessments.empty())

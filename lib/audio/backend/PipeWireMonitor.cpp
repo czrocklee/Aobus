@@ -307,19 +307,20 @@ namespace ao::audio::backend
     utility::ScopedRegistration subscribeSlot(std::shared_ptr<Slot> const& slotPtr, Enroll&& enroll)
     {
       // Construct the unregister action before making the observer reachable.
-      auto registration =
-        utility::ScopedRegistration{[weakStatePtr = weak_from_this(), weakSlotPtr = std::weak_ptr{slotPtr}]
-                                    {
-                                      if (auto const slotPtr = weakSlotPtr.lock(); slotPtr)
-                                      {
-                                        slotPtr->retire();
+      auto registration = utility::ScopedRegistration{
+        [weakStatePtr = weak_from_this(), weakSlotPtr = std::weak_ptr{slotPtr}]
+        {
+          if (auto const slotPtr = weakSlotPtr.lock(); slotPtr)
+          {
+            slotPtr->retire();
 
-                                        if (auto const statePtr = weakStatePtr.lock(); statePtr)
-                                        {
-                                          statePtr->removeSubscription(slotPtr);
-                                        }
-                                      }
-                                    }};
+            if (auto const statePtr = weakStatePtr.lock(); statePtr)
+            {
+              statePtr->removeSubscription(slotPtr);
+            }
+          }
+        },
+      };
       dispatcher.dispatch(std::forward<Enroll>(enroll), shutdownSource.get_token());
 
       if (stopping.load(std::memory_order_acquire))
@@ -368,36 +369,38 @@ namespace ao::audio::backend
         return;
       }
 
-      static ::pw_link_events const kLinkEvents = {.version = PW_VERSION_LINK_EVENTS,
-                                                   .info = [](void* data, ::pw_link_info const* info) noexcept
-                                                   {
-                                                     invokePipeWireCallback(
-                                                       "PipeWire link-info callback",
-                                                       [data, info]
-                                                       {
-                                                         if (!info)
-                                                         {
-                                                           return;
-                                                         }
+      static ::pw_link_events const kLinkEvents = {
+        .version = PW_VERSION_LINK_EVENTS,
+        .info =
+          [](void* data, ::pw_link_info const* info) noexcept
+        {
+          invokePipeWireCallback("PipeWire link-info callback",
+                                 [data, info]
+                                 {
+                                   if (!info)
+                                   {
+                                     return;
+                                   }
 
-                                                         auto* const impl = static_cast<PipeWireMonitor::State*>(data);
+                                   auto* const impl = static_cast<PipeWireMonitor::State*>(data);
 
-                                                         {
-                                                           auto const lock = std::scoped_lock{impl->mutex};
-                                                           auto& link = impl->links[info->id];
+                                   {
+                                     auto const lock = std::scoped_lock{impl->mutex};
+                                     auto& link = impl->links[info->id];
 
-                                                           link.outputNodeId = info->output_node_id;
-                                                           link.inputNodeId = info->input_node_id;
+                                     link.outputNodeId = info->output_node_id;
+                                     link.inputNodeId = info->input_node_id;
 
-                                                           if (info->change_mask & PW_LINK_CHANGE_MASK_STATE)
-                                                           {
-                                                             link.state = info->state;
-                                                           }
-                                                         }
+                                     if (info->change_mask & PW_LINK_CHANGE_MASK_STATE)
+                                     {
+                                       link.state = info->state;
+                                     }
+                                   }
 
-                                                         impl->triggerRefresh();
-                                                       });
-                                                   }};
+                                   impl->triggerRefresh();
+                                 });
+        },
+      };
 
       {
         auto const lock = std::scoped_lock{impl->mutex};
@@ -1001,11 +1004,13 @@ namespace ao::audio::backend
       if (node.optObjectSerial && !node.nodeName.empty() && isSinkMediaClass(node.mediaClass) &&
           nameCounts.at(node.nodeName) == 1)
       {
-        devices.push_back({.id = DeviceId{std::format("{}{}", kPipeWireNodePrefix, node.nodeName)},
-                           .displayName = node.nodeNick.empty() ? node.nodeName : node.nodeNick,
-                           .description = node.nodeNick.empty() ? "" : node.nodeName,
-                           .isDefault = false,
-                           .backendId = kBackendPipeWire});
+        devices.push_back({
+          .id = DeviceId{std::format("{}{}", kPipeWireNodePrefix, node.nodeName)},
+          .displayName = node.nodeNick.empty() ? node.nodeName : node.nodeNick,
+          .description = node.nodeNick.empty() ? "" : node.nodeName,
+          .isDefault = false,
+          .backendId = kBackendPipeWire,
+        });
       }
     }
 
@@ -1265,10 +1270,12 @@ namespace ao::audio::backend
     {
       if (id == streamId)
       {
-        return flow::Node{.id = std::format("{}", id),
-                          .type = flow::NodeType::Stream,
-                          .name = "Aobus Playback",
-                          .optFormat = std::nullopt};
+        return flow::Node{
+          .id = std::format("{}", id),
+          .type = flow::NodeType::Stream,
+          .name = "Aobus Playback",
+          .optFormat = std::nullopt,
+        };
       }
 
       return flow::Node{};
@@ -1350,9 +1357,11 @@ namespace ao::audio::backend
       if (isActiveLink(static_cast<::pw_link_state>(link.state)) &&
           selection.includedNodeIds.contains(link.outputNodeId) && selection.includedNodeIds.contains(link.inputNodeId))
       {
-        graph.connections.push_back({.sourceId = std::format("{}", link.outputNodeId),
-                                     .destinationId = std::format("{}", link.inputNodeId),
-                                     .isActive = true});
+        graph.connections.push_back({
+          .sourceId = std::format("{}", link.outputNodeId),
+          .destinationId = std::format("{}", link.inputNodeId),
+          .isActive = true,
+        });
       }
     }
   }

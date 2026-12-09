@@ -147,7 +147,8 @@ namespace ao::tui
         auto const missing = sessionRes.error().code == Error::Code::NotFound;
         return std::unexpected{PreparationError{
           .messageId = missing ? MessageId::TuiEditorOpenIncomplete : MessageId::TuiEditorOpenUnavailable,
-          .detail = sessionRes.error().message}};
+          .detail = sessionRes.error().message,
+        }};
       }
 
       auto targets = std::vector<TrackEditorTarget>{};
@@ -171,14 +172,16 @@ namespace ao::tui
       auto tagCounts = snapshot.selectionTagCounts(targetIds);
       auto tagSuggestions = selectTagSuggestions(snapshot.allTagsByFrequency(), tagCounts, textOrderingPolicy);
 
-      return PreparedEditor{.preparation =
-                              TrackEditorPreparation{
-                                .targets = std::move(targets),
-                                .baseline = std::move(baseline),
-                                .tagCounts = std::move(tagCounts),
-                                .tagSuggestions = std::move(tagSuggestions),
-                              },
-                            .session = std::move(*sessionRes)};
+      return PreparedEditor{
+        .preparation =
+          TrackEditorPreparation{
+            .targets = std::move(targets),
+            .baseline = std::move(baseline),
+            .tagCounts = std::move(tagCounts),
+            .tagSuggestions = std::move(tagSuggestions),
+          },
+        .session = std::move(*sessionRes),
+      };
     }
 
     std::size_t countDistinctChangedTracks(rt::UpdateTrackPropertiesReply const& reply)
@@ -459,13 +462,15 @@ namespace ao::tui
                                            Outputs outputs,
                                            rt::CompletionService& completionService,
                                            rt::TextOrderingPolicy const* const textOrderingPolicy)
-    : _statePtr{std::make_shared<State>(runtime,
-                                        editing,
-                                        notifications,
-                                        textCatalog,
-                                        std::move(outputs),
-                                        completionService,
-                                        textOrderingPolicy)}
+    : _statePtr{
+        std::make_shared<State>(runtime,
+                                editing,
+                                notifications,
+                                textCatalog,
+                                std::move(outputs),
+                                completionService,
+                                textOrderingPolicy),
+      }
   {
   }
 

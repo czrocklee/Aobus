@@ -33,17 +33,19 @@ namespace ao::tui::test
     auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
 
-    for (auto const* document : {"preferences: [",
-                                 "preferences: {version: 2}",
-                                 "preferences: {version: 1, wheelStep: 0}",
-                                 "preferences: {version: 1, wheelStep: 11}",
-                                 "preferences: {version: 1, seekSeconds: 61}",
-                                 "preferences: {version: 1, volumePercent: 0}",
-                                 "preferences: {version: 1, coverArtMode: invalid}",
-                                 "preferences: {version: 1, panelSeparator: triple}",
-                                 "preferences: {version: 1, terminalTitleFormat: $unknown}",
-                                 "preferences: {version: 1, language: unsupported}",
-                                 "preferences: {version: 1, unknown: true}"})
+    for (auto const* document : {
+           "preferences: [",
+           "preferences: {version: 2}",
+           "preferences: {version: 1, wheelStep: 0}",
+           "preferences: {version: 1, wheelStep: 11}",
+           "preferences: {version: 1, seekSeconds: 61}",
+           "preferences: {version: 1, volumePercent: 0}",
+           "preferences: {version: 1, coverArtMode: invalid}",
+           "preferences: {version: 1, panelSeparator: triple}",
+           "preferences: {version: 1, terminalTitleFormat: $unknown}",
+           "preferences: {version: 1, language: unsupported}",
+           "preferences: {version: 1, unknown: true}",
+         })
     {
       INFO(document);
       std::ofstream{path} << document;
@@ -62,8 +64,10 @@ namespace ao::tui::test
     REQUIRE(loadedRes);
     CHECK(*loadedRes == Preferences{});
 
-    for (auto const& preferences : {Preferences{.wheelStep = 1, .seekSeconds = 1, .volumePercent = 1},
-                                    Preferences{.wheelStep = 10, .seekSeconds = 60, .volumePercent = 10}})
+    for (auto const& preferences : {
+           Preferences{.wheelStep = 1, .seekSeconds = 1, .volumePercent = 1},
+           Preferences{.wheelStep = 10, .seekSeconds = 60, .volumePercent = 10},
+         })
     {
       REQUIRE(savePreferences(store, preferences));
       auto reopened = rt::ConfigStore{path};
@@ -116,17 +120,19 @@ namespace ao::tui::test
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     std::ofstream{path} << "foreign:\n  retained: yes\n";
     auto store = rt::ConfigStore{path};
-    auto preferences = Preferences{.language = "zh-Hant",
-                                   .coverArtMode = "blocks",
-                                   .panelSeparator = "double",
-                                   .revealIndicatorsOnHover = true,
-                                   .dimBackdrop = false,
-                                   .reducedMotion = true,
-                                   .mouseEnabled = false,
-                                   .qualityHover = false,
-                                   .wheelStep = 7,
-                                   .seekSeconds = 30,
-                                   .volumePercent = 1};
+    auto preferences = Preferences{
+      .language = "zh-Hant",
+      .coverArtMode = "blocks",
+      .panelSeparator = "double",
+      .revealIndicatorsOnHover = true,
+      .dimBackdrop = false,
+      .reducedMotion = true,
+      .mouseEnabled = false,
+      .qualityHover = false,
+      .wheelStep = 7,
+      .seekSeconds = 30,
+      .volumePercent = 1,
+    };
     REQUIRE(savePreferences(store, preferences));
     auto keymap = uimodel::KeymapModel{uimodel::defaultKeymap()};
     REQUIRE(keymap.tryBind("foreign.action", *uimodel::KeyChord::parse("F12")));

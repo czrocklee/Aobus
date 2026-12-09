@@ -215,28 +215,42 @@ namespace ao::gtk::layout
     // and how each pane answers a resize.
     registry.registerSharedComponent(
       kSplitComponentType,
-      {.properties =
-         {{.name = "position",
-           .kind = PropertyKind::Int,
-           .label = "Position",
-           .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}},
-          {.name = "initialPositionPercent",
-           .kind = PropertyKind::Double,
-           .label = "Initial Position (%)",
-           .defaultValue = LayoutValue{0.0}},
-          {.name = "resizeStart",
-           .kind = PropertyKind::Bool,
-           .label = "Resize Start",
-           .defaultValue = LayoutValue{true}},
-          {.name = "shrinkStart",
-           .kind = PropertyKind::Bool,
-           .label = "Shrink Start",
-           .defaultValue = LayoutValue{false}},
-          {.name = "resizeEnd", .kind = PropertyKind::Bool, .label = "Resize End", .defaultValue = LayoutValue{true}},
-          {.name = "shrinkEnd",
-           .kind = PropertyKind::Bool,
-           .label = "Shrink End",
-           .defaultValue = LayoutValue{false}}}},
+      {
+        .properties =
+          {
+            {
+              .name = "position",
+              .kind = PropertyKind::Int,
+              .label = "Position",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+            },
+            {
+              .name = "initialPositionPercent",
+              .kind = PropertyKind::Double,
+              .label = "Initial Position (%)",
+              .defaultValue = LayoutValue{0.0},
+            },
+            {
+              .name = "resizeStart",
+              .kind = PropertyKind::Bool,
+              .label = "Resize Start",
+              .defaultValue = LayoutValue{true},
+            },
+            {
+              .name = "shrinkStart",
+              .kind = PropertyKind::Bool,
+              .label = "Shrink Start",
+              .defaultValue = LayoutValue{false},
+            },
+            {.name = "resizeEnd", .kind = PropertyKind::Bool, .label = "Resize End", .defaultValue = LayoutValue{true}},
+            {
+              .name = "shrinkEnd",
+              .kind = PropertyKind::Bool,
+              .label = "Shrink End",
+              .defaultValue = LayoutValue{false},
+            },
+          },
+      },
       createSplit);
   }
 } // namespace ao::gtk::layout

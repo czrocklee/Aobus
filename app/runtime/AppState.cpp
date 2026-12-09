@@ -73,13 +73,15 @@ namespace ao::rt
             Error::Code::NotSupported, std::format("Unsupported application preferences version {}", *versionRes));
         }
 
-        constexpr auto kKeys = std::to_array<std::string_view>({"version",
-                                                                "lastOutputBackendId",
-                                                                "lastOutputProfileId",
-                                                                "lastOutputDeviceId",
-                                                                "lastLayoutPreset",
-                                                                "lastThemePreset",
-                                                                "allowSystemOutputReroute"});
+        constexpr auto kKeys = std::to_array<std::string_view>({
+          "version",
+          "lastOutputBackendId",
+          "lastOutputProfileId",
+          "lastOutputDeviceId",
+          "lastLayoutPreset",
+          "lastThemePreset",
+          "allowSystemOutputReroute",
+        });
 
         auto state = seed;
         auto& selection = state.preferredOutputSelection;

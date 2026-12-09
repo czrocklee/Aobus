@@ -73,10 +73,12 @@ namespace ao::gtk
     _placeholderSurface.set_vexpand(true);
     set_child(_placeholderSurface);
 
-    for (auto* const child : {static_cast<Gtk::Widget*>(&_glyph),
-                              static_cast<Gtk::Widget*>(&_vinylDecoration),
-                              static_cast<Gtk::Widget*>(&_monogram),
-                              static_cast<Gtk::Widget*>(&_image)})
+    for (auto* const child : {
+           static_cast<Gtk::Widget*>(&_glyph),
+           static_cast<Gtk::Widget*>(&_vinylDecoration),
+           static_cast<Gtk::Widget*>(&_monogram),
+           static_cast<Gtk::Widget*>(&_image),
+         })
     {
       child->set_halign(Gtk::Align::FILL);
       child->set_valign(Gtk::Align::FILL);

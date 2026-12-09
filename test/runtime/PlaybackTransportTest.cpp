@@ -136,7 +136,8 @@ namespace ao::rt::test
         .sourceFormat = sourceFormat,
         .outputFormat = audio::pcmFormat(sourceFormat, optOutputEncoding.value_or(format.encoding)),
         .duration = std::chrono::milliseconds{10},
-        .isLossy = false});
+        .isLossy = false,
+      });
       // Nonempty PCM and EOF both fit in preroll, so render progress does not
       // depend on scheduling the background decoder before an iteration limit.
       decoderPtr->setReadScript({{.data = std::vector(20, std::byte{0})}, {.endOfStream = true}});
@@ -181,9 +182,11 @@ namespace ao::rt::test
       REQUIRE(fixture.executor.tryWaitUntilQueuedCount(3, std::chrono::seconds{5}));
       REQUIRE_FALSE(fixture.playbackTransport.canAdvanceFrom(occurrenceId));
       REQUIRE(idleCount == 0);
-      auto const missing = audio::OutputDeviceSelection{.backendId = fixture.status.descriptor.id,
-                                                        .deviceId = audio::DeviceId{"missing"},
-                                                        .profileId = audio::kProfileShared};
+      auto const missing = audio::OutputDeviceSelection{
+        .backendId = fixture.status.descriptor.id,
+        .deviceId = audio::DeviceId{"missing"},
+        .profileId = audio::kProfileShared,
+      };
       fixture.playbackTransport.setOutputDevice(missing);
       fixture.executor.drain();
       CHECK(fixture.playbackTransport.state().output.optPendingOutputSelection == missing);
@@ -324,9 +327,11 @@ namespace ao::rt::test
     REQUIRE(transport.state().nowPlaying.trackId == currentTrack);
     REQUIRE_FALSE(transport.canAdvanceFrom(currentOccurrence));
 
-    auto const dac = audio::OutputDeviceSelection{.backendId = fixture.status.descriptor.id,
-                                                  .deviceId = audio::DeviceId{"studio-dac"},
-                                                  .profileId = audio::kProfileShared};
+    auto const dac = audio::OutputDeviceSelection{
+      .backendId = fixture.status.descriptor.id,
+      .deviceId = audio::DeviceId{"studio-dac"},
+      .profileId = audio::kProfileShared,
+    };
     transport.setOutputDevice(dac);
     fixture.executor.drain();
 
@@ -371,9 +376,11 @@ namespace ao::rt::test
     auto renderMutex = std::mutex{};
     auto fixture = PlaybackTransportFixture<QueuedExecutor>{};
     auto& transport = fixture.playbackTransport;
-    auto replacement = audio::OutputDeviceSelection{.backendId = fixture.status.descriptor.id,
-                                                    .deviceId = audio::DeviceId{"alternate"},
-                                                    .profileId = audio::kProfileShared};
+    auto replacement = audio::OutputDeviceSelection{
+      .backendId = fixture.status.descriptor.id,
+      .deviceId = audio::DeviceId{"alternate"},
+      .profileId = audio::kProfileShared,
+    };
     auto devices = fixture.status.devices;
     devices.push_back(audio::Device{.id = replacement.deviceId, .backendId = replacement.backendId});
     fixture.onDevicesChangedCb(devices);
@@ -602,7 +609,8 @@ namespace ao::rt::test
           // A device held by another application is a genuine output fault, so
           // the refusal keeps the conservative output-failure cause default.
           return std::unexpected{audio::BackendOpenFailure{
-            .error = makeError(Error::Code::ResourceBusy, "Device is in use by another application").error()}};
+            .error = makeError(Error::Code::ResourceBusy, "Device is in use by another application").error(),
+          }};
         });
 
     auto const fixtureUri = fixture.installAudioFixture();

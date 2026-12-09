@@ -101,11 +101,13 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - drain completion requires a pending render drain", "[concurrency]")
   {
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backendRaw = backendPtr.get();
 
@@ -113,11 +115,12 @@ namespace ao::audio::test
     auto const factory = [fmt](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = signalFormat(fmt);
-      auto decPtr = std::make_unique<ScriptedDecoderSession>(
-        DecodedStreamInfo{.sourceFormat = sourceFormat,
-                          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
-                          .duration = std::chrono::milliseconds{0},
-                          .isLossy = false});
+      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
+        .duration = std::chrono::milliseconds{0},
+        .isLossy = false,
+      });
       auto const data = std::vector(20, std::byte{0}); // 10ms
 
       decPtr->setReadScript({{.data = data, .endOfStream = false}, {.endOfStream = true}});
@@ -164,11 +167,12 @@ namespace ao::audio::test
     auto const factory = [format, initialOffset](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = signalFormat(format);
-      auto decoderPtr = std::make_unique<ScriptedDecoderSession>(
-        DecodedStreamInfo{.sourceFormat = sourceFormat,
-                          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(format.encoding)),
-                          .duration = initialOffset,
-                          .isLossy = false});
+      auto decoderPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(format.encoding)),
+        .duration = initialOffset,
+        .isLossy = false,
+      });
 
       if (initialOffset != std::chrono::milliseconds{0})
       {
@@ -311,10 +315,14 @@ namespace ao::audio::test
              device,
              makeRegisteringDecoderFactory(
                {
-                 {.track = {.path = "track.flac", .info = makeScriptedStreamInfo(format), .data = initialData},
-                  .optSeekScript =
-                    std::vector<ScriptedDecoderSession::ReadScriptEntry>{
-                      {.data = seekData, .endOfStream = false}, {.endOfStream = true}}},
+                 {
+                   .track = {.path = "track.flac", .info = makeScriptedStreamInfo(format), .data = initialData},
+                   .optSeekScript =
+                     std::vector<ScriptedDecoderSession::ReadScriptEntry>{
+                       {.data = seekData, .endOfStream = false},
+                       {.endOfStream = true},
+                     },
+                 },
                },
                std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>())};
     auto releaseGuard = utility::ScopedRegistration{[&] { releaseWorker.release(); }};
@@ -409,8 +417,10 @@ namespace ao::audio::test
                          device,
                          makeRegisteringDecoderFactory(
                            {
-                             {.track = {.path = "track.flac", .info = makeScriptedStreamInfo(format), .data = data},
-                              .optSeekScript = std::vector<ScriptedDecoderSession::ReadScriptEntry>{}},
+                             {
+                               .track = {.path = "track.flac", .info = makeScriptedStreamInfo(format), .data = data},
+                               .optSeekScript = std::vector<ScriptedDecoderSession::ReadScriptEntry>{},
+                             },
                            },
                            registryPtr)};
 

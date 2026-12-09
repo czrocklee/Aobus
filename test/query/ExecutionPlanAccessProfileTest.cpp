@@ -148,17 +148,19 @@ namespace ao::query::test
   {
     SECTION("HotOnly")
     {
-      auto const predicates = {"$title = 'Title'",
-                               "$artist = 'Artist'",
-                               "$album = 'Album'",
-                               "$genre = 'Genre'",
-                               "$albumArtist = 'Album Artist'",
-                               "$composer = 'Composer'",
-                               "$year = 0",
-                               "#rock",
-                               "@sampleRate = 0",
-                               "@bitDepth = 0",
-                               "@codec = 0"};
+      auto const predicates = {
+        "$title = 'Title'",
+        "$artist = 'Artist'",
+        "$album = 'Album'",
+        "$genre = 'Genre'",
+        "$albumArtist = 'Album Artist'",
+        "$composer = 'Composer'",
+        "$year = 0",
+        "#rock",
+        "@sampleRate = 0",
+        "@bitDepth = 0",
+        "@codec = 0",
+      };
 
       for (auto const* predicate : predicates)
       {
@@ -179,17 +181,19 @@ namespace ao::query::test
 
     SECTION("ColdOnly")
     {
-      auto const predicates = {"$trackNumber >= 0",
-                               "$trackTotal >= 0",
-                               "$discNumber >= 0",
-                               "$discTotal >= 0",
-                               "$movementNumber >= 0",
-                               "$movementTotal >= 0",
-                               "$coverArt >= 0",
-                               "%isrc >= 'ABC'",
-                               "@duration >= 0",
-                               "@bitrate >= 0",
-                               "@channels >= 0"};
+      auto const predicates = {
+        "$trackNumber >= 0",
+        "$trackTotal >= 0",
+        "$discNumber >= 0",
+        "$discTotal >= 0",
+        "$movementNumber >= 0",
+        "$movementTotal >= 0",
+        "$coverArt >= 0",
+        "%isrc >= 'ABC'",
+        "@duration >= 0",
+        "@bitrate >= 0",
+        "@channels >= 0",
+      };
 
       for (auto const* predicate : predicates)
       {

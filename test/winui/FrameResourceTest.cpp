@@ -200,10 +200,12 @@ namespace ao::winui::test
         {
           if (auto optKey = attribute(*tag, "x:Key"); optKey)
           {
-            resources.push_back(FrameResource{.type = tagName(*tag),
-                                              .key = *std::move(optKey),
-                                              .targetType = attribute(*tag, "TargetType").value_or(std::string{}),
-                                              .setters = {}});
+            resources.push_back(FrameResource{
+              .type = tagName(*tag),
+              .key = *std::move(optKey),
+              .targetType = attribute(*tag, "TargetType").value_or(std::string{}),
+              .setters = {},
+            });
           }
         }
         else if (depth == 1 && tagName(*tag) == "Setter" && !resources.empty())
@@ -313,7 +315,7 @@ namespace ao::winui::test
            "TrackListItemStyle",          // TrackTable, row containers
            "InspectorSectionHeaderStyle", // TrackDetail, section headers
            "NavigationTreeNodeTemplate",  // NavigationPane, tree presentation
-           "InspectorOverlayFillBrush"    // ShellRegistry, revealed inspector overlay
+           "InspectorOverlayFillBrush",   // ShellRegistry, revealed inspector overlay
          })
     {
       INFO("resource " << key);

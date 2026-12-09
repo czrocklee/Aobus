@@ -47,13 +47,15 @@ namespace ao::rt::test
     auto const originalCredits =
       std::vector<library::Credit>{{.name = "Original soloist", .kind = library::CreditKind::Soloist, .role = "Piano"}};
     auto const date = library::RecordingDate{.year = 1999, .month = 2, .day = 3};
-    auto const first = storage.addTrack(library::test::TrackSpec{.title = "Before",
-                                                                 .work = "Original work",
-                                                                 .recordingDate = date,
-                                                                 .credits = originalCredits,
-                                                                 .uri = "first.flac",
-                                                                 .tags = {"Existing tag"},
-                                                                 .customMetadata = {{"mood", "Calm"}}});
+    auto const first = storage.addTrack(library::test::TrackSpec{
+      .title = "Before",
+      .work = "Original work",
+      .recordingDate = date,
+      .credits = originalCredits,
+      .uri = "first.flac",
+      .tags = {"Existing tag"},
+      .customMetadata = {{"mood", "Calm"}},
+    });
     auto const second = storage.addTrack(library::test::TrackSpec{.title = "Second", .uri = "second.flac"});
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes};
@@ -82,8 +84,11 @@ namespace ao::rt::test
           .optArtist = "Unseen artist",
           .optWork = "Must not replace work",
           .optRecordingDate = library::RecordingDate{.year = 2001},
-          .optCredits = CreditReplacement{.kinds = std::bitset<library::kCreditKindCount>{0b1111},
-                                          .entries = {{.name = "Unseen credit", .role = "Unseen role"}}},
+          .optCredits =
+            CreditReplacement{
+              .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+              .entries = {{.name = "Unseen credit", .role = "Unseen role"}},
+            },
           .customUpdates = {{key, "Unseen value"}, {"Unseen valid key", "Unseen valid value"}, {"mood", std::nullopt}},
         };
         auto const res = apply(patch);
@@ -166,8 +171,14 @@ namespace ao::rt::test
     [[maybe_unused]] auto const subscription =
       changes.onChanged([&publications](LibraryChangeSet const&) noexcept { ++publications; });
     auto const patch = MetadataPatch{
-      .customUpdates = {
-        {"credits", std::nullopt}, {"title", std::nullopt}, {"codec", std::nullopt}, {"file-size", std::nullopt}}};
+      .customUpdates =
+        {
+          {"credits", std::nullopt},
+          {"title", std::nullopt},
+          {"codec", std::nullopt},
+          {"file-size", std::nullopt},
+        },
+    };
     bool preview = false;
 
     SECTION("metadata")
@@ -229,7 +240,10 @@ namespace ao::rt::test
     // Core custom storage has no runtime field vocabulary, so its builder can
     // hold a key that the YAML importer refuses.
     auto const id = storage.addTrack(library::test::TrackSpec{
-      .title = "Kept", .uri = "kept.flac", .customMetadata = {{"title", "Shadow"}, {"mood", "Calm"}}});
+      .title = "Kept",
+      .uri = "kept.flac",
+      .customMetadata = {{"title", "Shadow"}, {"mood", "Calm"}},
+    });
     auto const temp = ao::test::TempDir{};
     auto const yamlPath = temp.path() / "library.yaml";
     auto const previous = std::string{"# the backup the user already has\n"};
@@ -298,12 +312,17 @@ namespace ao::rt::test
     auto const id = storage.addTrack("Before");
     auto changes = makeStateOnlyLibraryChanges(storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes};
-    auto const patch = MetadataPatch{.customUpdates = {{"musicians", "Legacy word"},
-                                                       {"Credits", "Capitalized"},
-                                                       {"credit", "Query alias"},
-                                                       {"albumArtist", "Camel case"},
-                                                       {"filePath", "Path alias"},
-                                                       {"Re\u0301sume\u0301", "Cafe\u0301"}}};
+    auto const patch = MetadataPatch{
+      .customUpdates =
+        {
+          {"musicians", "Legacy word"},
+          {"Credits", "Capitalized"},
+          {"credit", "Query alias"},
+          {"albumArtist", "Camel case"},
+          {"filePath", "Path alias"},
+          {"Re\u0301sume\u0301", "Cafe\u0301"},
+        },
+    };
     auto const res = fixture.updateMetadata(std::array{id}, patch);
     REQUIRE(res);
     REQUIRE(res->changes.size() == 1);

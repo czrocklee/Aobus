@@ -87,9 +87,12 @@ namespace ao::media::file::wav::test
   TEST_CASE("WAV credit content - owns decoded embedded credits after the chunk builder and source bytes die")
   {
     constexpr auto kCreditText = std::to_array("piano\0Andr\xE9, Ada\0violin\0Bob");
-    auto const content = contentAfterChunks(
-      {{.id = {'i', 'd', '3', ' '},
-        .payload = makeTextTag({{"TMCL", std::string_view{kCreditText.data(), kCreditText.size() - 1}}})}});
+    auto const content = contentAfterChunks({
+      {
+        .id = {'i', 'd', '3', ' '},
+        .payload = makeTextTag({{"TMCL", std::string_view{kCreditText.data(), kCreditText.size() - 1}}}),
+      },
+    });
 
     CHECK(copiedCredits(content) == std::vector<Credit>{
                                       {.name = "Andr\xC3\xA9", .kind = CreditKind::Performer, .role = "piano"},
@@ -109,10 +112,14 @@ namespace ao::media::file::wav::test
     constexpr auto kFirstCreditText = std::to_array("piano\0Ada\0piano\0Ada");
     constexpr auto kSecondCreditText = std::to_array("\0Bob");
     auto const content = contentAfterChunks({
-      {.id = {'i', 'd', '3', ' '},
-       .payload = makeTextTag({{"TMCL", {kFirstCreditText.data(), kFirstCreditText.size() - 1}}})},
-      {.id = {'I', 'D', '3', ' '},
-       .payload = makeTextTag({{"TMCL", {kSecondCreditText.data(), kSecondCreditText.size() - 1}}})},
+      {
+        .id = {'i', 'd', '3', ' '},
+        .payload = makeTextTag({{"TMCL", {kFirstCreditText.data(), kFirstCreditText.size() - 1}}}),
+      },
+      {
+        .id = {'I', 'D', '3', ' '},
+        .payload = makeTextTag({{"TMCL", {kSecondCreditText.data(), kSecondCreditText.size() - 1}}}),
+      },
     });
     CHECK(copiedCredits(content) == std::vector<Credit>{
                                       {.name = "Ada", .kind = CreditKind::Performer, .role = "piano"},
@@ -124,9 +131,12 @@ namespace ao::media::file::wav::test
   TEST_CASE("WAV credit content - owns text decoded from a frame-unsynchronised TMCL")
   {
     constexpr auto kCreditText = std::to_array("piano\0A\xFF\0\xE0");
-    auto const content =
-      contentAfterChunks({{.id = {'i', 'd', '3', ' '},
-                           .payload = makeTextTag({{"TMCL", {kCreditText.data(), kCreditText.size() - 1}}}, true)}});
+    auto const content = contentAfterChunks({
+      {
+        .id = {'i', 'd', '3', ' '},
+        .payload = makeTextTag({{"TMCL", {kCreditText.data(), kCreditText.size() - 1}}}, true),
+      },
+    });
     CHECK(copiedCredits(content) ==
           std::vector<Credit>{{.name = "A\xC3\xBF\xC3\xA0", .kind = CreditKind::Performer, .role = "piano"}});
     REQUIRE(content.credits.size() == 1);
@@ -136,11 +146,15 @@ namespace ao::media::file::wav::test
 
   TEST_CASE("WAV credit content - resolves nonblank Ensemble over all Orchestra chunks in both orders")
   {
-    auto const fallback = makeTextTag({{"TXXX", std::string_view{"orchestra\0Fallback A", 20}},
-                                       {"TXXX", std::string_view{"orchestra\0Fallback B", 20}}});
-    auto const explicitTag = makeTextTag({{"TXXX", std::string_view{"ensemble\0Group A", 16}},
-                                          {"TXXX", std::string_view{"ensemble\0 \t\n\r\f\v", 15}},
-                                          {"TXXX", std::string_view{"ensemble\0Group B", 16}}});
+    auto const fallback = makeTextTag({
+      {"TXXX", std::string_view{"orchestra\0Fallback A", 20}},
+      {"TXXX", std::string_view{"orchestra\0Fallback B", 20}},
+    });
+    auto const explicitTag = makeTextTag({
+      {"TXXX", std::string_view{"ensemble\0Group A", 16}},
+      {"TXXX", std::string_view{"ensemble\0 \t\n\r\f\v", 15}},
+      {"TXXX", std::string_view{"ensemble\0Group B", 16}},
+    });
 
     for (bool const explicitFirst : {false, true})
     {
@@ -162,9 +176,11 @@ namespace ao::media::file::wav::test
   {
     auto const blank = makeTextTag({{"TXXX", std::string_view{"ensemble\0 \t\n\r\f\v", 15}}});
     auto const first = makeTextTag({{"TXXX", std::string_view{"orchestra\0Andr\xE9", 15}}, {"TPE3", "Conductor"}});
-    auto const second = makeTextTag({{"TXXX", std::string_view{"soloist\0Soloist", 15}},
-                                     {"TXXX", std::string_view{"orchestra\0Fallback B", 20}},
-                                     {"TMCL", std::string_view{"Piano\0Ada", 9}}});
+    auto const second = makeTextTag({
+      {"TXXX", std::string_view{"soloist\0Soloist", 15}},
+      {"TXXX", std::string_view{"orchestra\0Fallback B", 20}},
+      {"TMCL", std::string_view{"Piano\0Ada", 9}},
+    });
 
     for (bool const blankFirst : {false, true})
     {
@@ -172,7 +188,9 @@ namespace ao::media::file::wav::test
       auto const owned = [&]
       {
         auto chunks = std::vector<ao::test::wav::Chunk>{
-          {.id = {'i', 'd', '3', ' '}, .payload = first}, {.id = {'I', 'D', '3', ' '}, .payload = second}};
+          {.id = {'i', 'd', '3', ' '}, .payload = first},
+          {.id = {'I', 'D', '3', ' '}, .payload = second},
+        };
         chunks.insert(blankFirst ? chunks.begin() : chunks.end(), {.id = {'i', 'd', '3', ' '}, .payload = blank});
         auto const content = contentAfterChunks(std::move(chunks));
 

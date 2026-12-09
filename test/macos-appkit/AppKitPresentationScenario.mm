@@ -198,9 +198,11 @@ namespace
 
     auto const updateKey = ao::rt::NotificationReportKey{"appkit.presentation.scenario.live"};
     notifications.createOrUpdate(updateKey,
-                                 ao::rt::NotificationRequest{.severity = ao::rt::NotificationSeverity::Warning,
-                                                             .message = kInitialUpdate,
-                                                             .lifetime = ao::rt::NotificationLifetime::history()});
+                                 ao::rt::NotificationRequest{
+                                   .severity = ao::rt::NotificationSeverity::Warning,
+                                   .message = kInitialUpdate,
+                                   .lifetime = ao::rt::NotificationLifetime::history(),
+                                 });
     ao::appkit::test::requireWaitUntil([&] { return activityFixtureCount(session) == kNotificationCount + 1; },
                                        "activity projection did not publish the scenario notifications");
 
@@ -334,9 +336,11 @@ namespace
     ao::appkit::test::captureView(scroll, stateRoot / "appkit-activity-scroll.png");
 
     notifications.createOrUpdate(updateKey,
-                                 ao::rt::NotificationRequest{.severity = ao::rt::NotificationSeverity::Warning,
-                                                             .message = kFinalUpdate,
-                                                             .lifetime = ao::rt::NotificationLifetime::history()});
+                                 ao::rt::NotificationRequest{
+                                   .severity = ao::rt::NotificationSeverity::Warning,
+                                   .message = kFinalUpdate,
+                                   .lifetime = ao::rt::NotificationLifetime::history(),
+                                 });
     ao::appkit::test::requireWaitUntil(
       [&]
       {
@@ -580,10 +584,14 @@ namespace
       .optCredits =
         ao::rt::CreditReplacement{
           .kinds = ao::uimodel::allTrackCreditKinds(),
-          .entries = {{.name = "Shared leader", .kind = ao::library::CreditKind::Conductor, .role = "direction"},
-                      {.name = "Ada", .role = "piano"},
-                      {.name = "Bob"},
-                      {.name = "Ada", .role = "piano"}}},
+          .entries =
+            {
+              {.name = "Shared leader", .kind = ao::library::CreditKind::Conductor, .role = "direction"},
+              {.name = "Ada", .role = "piano"},
+              {.name = "Bob"},
+              {.name = "Ada", .role = "piano"},
+            },
+        },
     };
     seedPerformanceMetadata(populatedPatch, "the inspector seed full recording date and credits must apply");
     renderFromSnapshot();
@@ -614,8 +622,10 @@ namespace
     AO_INVARIANT(
       owningDetail != nil && owningDetail.editable == 0, "the inspector must own one non-editable detail text view");
     seedPerformanceMetadata(
-      ao::rt::MetadataPatch{.optRecordingDate = ao::library::RecordingDate{},
-                            .optCredits = ao::rt::CreditReplacement{.kinds = ao::uimodel::allTrackCreditKinds()}},
+      ao::rt::MetadataPatch{
+        .optRecordingDate = ao::library::RecordingDate{},
+        .optCredits = ao::rt::CreditReplacement{.kinds = ao::uimodel::allTrackCreditKinds()},
+      },
       "the inspector clear of recording date and credits must apply");
     auto clearedTitle = std::string{};
     auto optClearedRow = std::optional<ao::rt::TrackRow>{};
@@ -721,8 +731,13 @@ namespace
         .optCredits =
           ao::rt::CreditReplacement{
             .kinds = ao::uimodel::allTrackCreditKinds(),
-            .entries = {{.name = "Shared leader", .kind = ao::library::CreditKind::Conductor, .role = "direction"},
-                        {.name = "Different performer", .role = "cello"}}}},
+            .entries =
+              {
+                {.name = "Shared leader", .kind = ao::library::CreditKind::Conductor, .role = "direction"},
+                {.name = "Different performer", .role = "cello"},
+              },
+          },
+      },
       "The second track must supply common and mixed display sections",
       otherId);
     auto const mixedDetail = detailSnapshot({trackId, otherId, missingId});
@@ -734,8 +749,13 @@ namespace
                    !renderedRows().contains("\nAda\n") && !renderedRows().contains("\nDifferent performer\n"),
                  "Mixed native details must retain common kinds and never show a first-target list or union");
     seedPerformanceMetadata(
-      ao::rt::MetadataPatch{.optCredits = ao::rt::CreditReplacement{.kinds = ao::uimodel::allTrackCreditKinds(),
-                                                                    .entries = *optOtherCredits}},
+      ao::rt::MetadataPatch{
+        .optCredits =
+          ao::rt::CreditReplacement{
+            .kinds = ao::uimodel::allTrackCreditKinds(),
+            .entries = *optOtherCredits,
+          },
+      },
       "The second display fixture must restore its original Credits",
       otherId);
 
@@ -1503,10 +1523,12 @@ namespace
       // Hand-authored state through the same retained writer, including an offline deletion.
       auto const seededRes = runtime.workspaceConfigStore().save(
         uimodel::kListPresentationsConfigGroup,
-        uimodel::ListPresentations::Snapshot{{firstId, kUnavailableId},
-                                             {secondId, kCustomId},
-                                             {deletedId, rt::BuiltinPreset::Songs},
-                                             {rt::kAllTracksListId, rt::BuiltinPreset::Songs}},
+        uimodel::ListPresentations::Snapshot{
+          {firstId, kUnavailableId},
+          {secondId, kCustomId},
+          {deletedId, rt::BuiltinPreset::Songs},
+          {rt::kAllTracksListId, rt::BuiltinPreset::Songs},
+        },
         uimodel::ListPresentationPreferenceYamlSchema{runtime.library().snapshot().libraryId()});
       AO_INVARIANT(seededRes);
       session.checkpoint();

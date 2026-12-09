@@ -259,7 +259,12 @@ namespace ao::library::test
     auto context = TrackSerializationFixture{};
 
     for (auto const durationMs : std::array<std::int64_t, 5>{
-           -1, -4294967296LL, 2147483648LL, 4294967295LL, std::numeric_limits<std::int64_t>::max()})
+           -1,
+           -4294967296LL,
+           2147483648LL,
+           4294967295LL,
+           std::numeric_limits<std::int64_t>::max(),
+         })
     {
       CAPTURE(durationMs);
       auto builder = TrackBuilder::makeEmpty();

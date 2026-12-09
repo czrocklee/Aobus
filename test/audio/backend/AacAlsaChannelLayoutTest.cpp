@@ -75,11 +75,12 @@ namespace ao::audio::backend::test
         std::optional<std::vector<unsigned int>> optPositions;
         bool isMapped = false;
       };
-      auto const observations =
-        std::array{Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_FC}, .isMapped = true},
-                   Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_MONO}, .isMapped = false},
-                   Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_UNKNOWN}, .isMapped = false},
-                   Observation{.optPositions = std::nullopt, .isMapped = false}};
+      auto const observations = std::array{
+        Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_FC}, .isMapped = true},
+        Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_MONO}, .isMapped = false},
+        Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_UNKNOWN}, .isMapped = false},
+        Observation{.optPositions = std::nullopt, .isMapped = false},
+      };
 
       for (auto const& observation : observations)
       {

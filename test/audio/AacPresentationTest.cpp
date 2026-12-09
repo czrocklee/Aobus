@@ -85,12 +85,14 @@ namespace ao::audio::test
       std::uint32_t editLength = kProgramFrames;
     };
 
-    constexpr auto kAlternateTiming = SignalTiming{.movieScale = 90000,
-                                                   .mediaScale = 90000,
-                                                   .regularDelta = 1920,
-                                                   .lastDelta = 870,
-                                                   .editStart = 1920,
-                                                   .editLength = 94950};
+    constexpr auto kAlternateTiming = SignalTiming{
+      .movieScale = 90000,
+      .mediaScale = 90000,
+      .regularDelta = 1920,
+      .lastDelta = 870,
+      .editStart = 1920,
+      .editLength = 94950,
+    };
 
     std::vector<std::uint8_t> signalWithTiming(std::filesystem::path const& path, SignalTiming timing)
     {

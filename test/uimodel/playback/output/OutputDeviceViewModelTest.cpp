@@ -44,24 +44,30 @@ namespace ao::uimodel::test
 
     audio::Device alsaDac()
     {
-      return {.id = audio::DeviceId{kAlsaDacId},
-              .displayName = "USB DAC",
-              .description = "hw:4,0",
-              .backendId = audio::kBackendAlsa};
+      return {
+        .id = audio::DeviceId{kAlsaDacId},
+        .displayName = "USB DAC",
+        .description = "hw:4,0",
+        .backendId = audio::kBackendAlsa,
+      };
     }
 
     audio::Device alsaOnboard()
     {
-      return {.id = audio::DeviceId{"alsa:port:v1:6526fdc23dd7845d319a78ee9969e4fca64c48b295da0331094f0a9b85af3571"},
-              .displayName = "Onboard Audio",
-              .description = "hw:2,0",
-              .backendId = audio::kBackendAlsa};
+      return {
+        .id = audio::DeviceId{"alsa:port:v1:6526fdc23dd7845d319a78ee9969e4fca64c48b295da0331094f0a9b85af3571"},
+        .displayName = "Onboard Audio",
+        .description = "hw:2,0",
+        .backendId = audio::kBackendAlsa,
+      };
     }
 
     struct ChangingAlsaCatalog final : audio::BackendProvider
     {
-      Status catalog{.descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
-                     .devices = {alsaDac()}};
+      Status catalog{
+        .descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
+        .devices = {alsaDac()},
+      };
       OnDevicesChangedCallback onDevicesChanged;
       std::unique_ptr<audio::BackendProvider> readyProviderPtr = makeReadyAudioProvider();
 
@@ -202,8 +208,10 @@ namespace ao::uimodel::test
     fixture.commands().setOutputDevice(*optRestore);
     addReadyAudioProvider(
       fixture.playbackTransport,
-      {.descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
-       .devices = {alsaOnboard(), alsaDac()}});
+      {
+        .descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
+        .devices = {alsaOnboard(), alsaDac()},
+      });
 
     auto const& transport = fixture.playback.snapshot().transport;
     CHECK(transport.output.optPendingOutputSelection == legacy);
@@ -572,11 +580,13 @@ namespace ao::uimodel::test
     {
       auto status = makePipeWireOutputStatus();
       status.devices = {
-        audio::Device{.id = audio::DeviceId{},
-                      .displayName = "System Default",
-                      .description = "PipeWire",
-                      .isDefault = true,
-                      .backendId = audio::BackendId{"pipewire"}},
+        audio::Device{
+          .id = audio::DeviceId{},
+          .displayName = "System Default",
+          .description = "PipeWire",
+          .isDefault = true,
+          .backendId = audio::BackendId{"pipewire"},
+        },
       };
 
       addReadyAudioProvider(playbackTransport, std::move(status));

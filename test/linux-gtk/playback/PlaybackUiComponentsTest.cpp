@@ -84,12 +84,13 @@ namespace ao::gtk::test
 
     void startPlayback(rt::AppRuntimeOwner& owner)
     {
-      auto const trackId = addRuntimeTrack(
-        owner,
-        library::test::TrackSpec{.title = "Tick Test",
-                                 .artist = "Artist",
-                                 .uri = audio::test::requireAudioFixture("basic_metadata.flac").string(),
-                                 .duration = std::chrono::seconds{5}});
+      auto const trackId = addRuntimeTrack(owner,
+                                           library::test::TrackSpec{
+                                             .title = "Tick Test",
+                                             .artist = "Artist",
+                                             .uri = audio::test::requireAudioFixture("basic_metadata.flac").string(),
+                                             .duration = std::chrono::seconds{5},
+                                           });
       startPlayback(owner.runtime(), trackId);
     }
 
@@ -106,9 +107,10 @@ namespace ao::gtk::test
     std::vector<std::uint8_t> seekPcmWave(std::size_t const seconds)
     {
       constexpr std::uint32_t kSampleRate = 48000;
-      return ao::test::wav::makeWav(
-        {.sampleRate = kSampleRate,
-         .audioData = std::vector<std::uint8_t>(std::size_t{kSampleRate} * seconds * 2U, 0)});
+      return ao::test::wav::makeWav({
+        .sampleRate = kSampleRate,
+        .audioData = std::vector<std::uint8_t>(std::size_t{kSampleRate} * seconds * 2U, 0),
+      });
     }
 
     void checkFrameAlignedElapsed(std::chrono::milliseconds const actualElapsed,
@@ -748,13 +750,15 @@ namespace ao::gtk::test
         // Give the 50 ms debounce and then a frame a dispatch opportunity.
         // Observe our own tick, not whether the seek thumb snapped back.
         bool passedDebounce = false;
-        auto const checkpoint = sigc::scoped_connection{Glib::signal_timeout().connect(
-          [&]
-          {
-            passedDebounce = true;
-            return false;
-          },
-          75)};
+        auto const checkpoint = sigc::scoped_connection{
+          Glib::signal_timeout().connect(
+            [&]
+            {
+              passedDebounce = true;
+              return false;
+            },
+            75),
+        };
         auto const tickId = scale->add_tick_callback(
           [&](auto const&)
           {

@@ -108,16 +108,18 @@ namespace
                             ao::i18n::MessageCatalog textCatalog)
       : notifications{runtime}
       , timer{std::move(nativeTimer)}
-      , control{{.root = root,
-                 .detailButton = detail,
-                 .spinner = Controls::ProgressRing{},
-                 .statusIcon = Controls::FontIcon{},
-                 .label = label,
-                 .progress = Controls::ProgressBar{},
-                 .dismissButton = Button{},
-                 .textCatalog = std::move(textCatalog),
-                 .clock = [this] { return now; },
-                 .autoDismissTimer = timer},
+      , control{{
+                  .root = root,
+                  .detailButton = detail,
+                  .spinner = Controls::ProgressRing{},
+                  .statusIcon = Controls::FontIcon{},
+                  .label = label,
+                  .progress = Controls::ProgressBar{},
+                  .dismissButton = Button{},
+                  .textCatalog = std::move(textCatalog),
+                  .clock = [this] { return now; },
+                  .autoDismissTimer = timer,
+                },
                 notifications,
                 jobProgress}
     {
@@ -882,8 +884,10 @@ namespace
     void updateBackgroundInfo()
     {
       notifications().createOrUpdate(ao::rt::NotificationReportKey{"probe.background"},
-                                     {.message = std::format("Background update {}", ++_backgroundUpdateCount),
-                                      .lifetime = ao::rt::NotificationLifetime::history()});
+                                     {
+                                       .message = std::format("Background update {}", ++_backgroundUpdateCount),
+                                       .lifetime = ao::rt::NotificationLifetime::history(),
+                                     });
     }
 
     void observeRetainedInfoExpiry()

@@ -158,7 +158,8 @@ namespace ao::uimodel
             .severity = LayoutNodeIdDiagnosticSeverity::Warning,
             .componentId = node.type,
             .componentType = node.type,
-            .message = "Stateful layout component has no id; runtime state will not be persisted"});
+            .message = "Stateful layout component has no id; runtime state will not be persisted",
+          });
           return;
         }
 
@@ -168,7 +169,8 @@ namespace ao::uimodel
             .severity = LayoutNodeIdDiagnosticSeverity::Error,
             .componentId = node.id,
             .componentType = node.type,
-            .message = "Duplicate stateful layout component id also used by type '" + it->second + "'"});
+            .message = "Duplicate stateful layout component id also used by type '" + it->second + "'",
+          });
         }
       });
 

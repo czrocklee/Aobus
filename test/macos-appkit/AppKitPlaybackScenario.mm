@@ -858,12 +858,14 @@ namespace ao::appkit::test
         std::string_view tooltip;
         bool playing = false;
       };
-      auto const cases = std::array{FallbackCase{"idle", "", outputLabel},
-                                    FallbackCase{"note-present", withNote, withNote},
-                                    FallbackCase{"note-absent", withoutNote, withoutNote},
-                                    FallbackCase{"empty", "", outputLabel},
-                                    FallbackCase{"updated", updated, updated, true},
-                                    FallbackCase{"note-restored", withNote, withNote}};
+      auto const cases = std::array{
+        FallbackCase{"idle", "", outputLabel},
+        FallbackCase{"note-present", withNote, withNote},
+        FallbackCase{"note-absent", withoutNote, withoutNote},
+        FallbackCase{"empty", "", outputLabel},
+        FallbackCase{"updated", updated, updated, true},
+        FallbackCase{"note-restored", withNote, withNote},
+      };
       auto* const mirror = [[NSImageView alloc] initWithFrame:NSZeroRect];
       auto* const target = [[AobusQualityPresentationActionTarget alloc] init];
       auto* const playback = [[AobusPlaybackBar alloc] initWithCatalog:catalog
@@ -1035,10 +1037,15 @@ namespace ao::appkit::test
       .sourceQuality = audio::Quality::BitwisePerfect,
       .pipelineQuality = audio::Quality::BitwisePerfect,
       .overall = audio::Quality::BitwisePerfect,
-      .assessments = {
-        {.nodeType = audio::flow::NodeType::Source,
-         .optFormat = audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 16},
-         .findings = {{.kind = audio::QualityFindingKind::BitPerfect, .quality = audio::Quality::BitwisePerfect}}}}};
+      .assessments =
+        {
+          {
+            .nodeType = audio::flow::NodeType::Source,
+            .optFormat = audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 16},
+            .findings = {{.kind = audio::QualityFindingKind::BitPerfect, .quality = audio::Quality::BitwisePerfect}},
+          },
+        },
+    };
     auto const unknownLayoutPresentation = qualityFormatter.presentation(unknownLayoutQuality);
     auto verifiedLayoutQuality = unknownLayoutQuality;
     verifiedLayoutQuality.channelConfidence = audio::ChannelConfidence::Verified;

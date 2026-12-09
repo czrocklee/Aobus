@@ -42,7 +42,7 @@ namespace ao::tui
     {
       None,
       Accept,
-      Cancel
+      Cancel,
     };
 
     explicit TrackCreditsEditor(i18n::MessageCatalog textCatalog, CompletionProvider completionProvider = {});
@@ -64,7 +64,7 @@ namespace ao::tui
       Clear,
       Commit,
       Cancel,
-      Count
+      Count,
     };
     void selectRow(uimodel::TrackCreditsEditorModel& model, std::size_t index);
     void complete(uimodel::TrackCreditsEditorModel const& model);

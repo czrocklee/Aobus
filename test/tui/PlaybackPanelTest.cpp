@@ -338,7 +338,10 @@ namespace ao::tui::test
     auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(96), ftxui::Dimension::Fixed(1));
     ftxui::Render(screen,
                   englishPlaybackBar(PlaybackBarViewState{
-                    .playbackState = &state, .displayElapsed = std::chrono::seconds{50}, .seekRailBox = &seekRailBox}));
+                    .playbackState = &state,
+                    .displayElapsed = std::chrono::seconds{50},
+                    .seekRailBox = &seekRailBox,
+                  }));
 
     CHECK(screen.ToString().contains("0:50"));
     CHECK(seekRailBox.y_min == 0);
@@ -364,11 +367,13 @@ namespace ao::tui::test
 
     auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(120), ftxui::Dimension::Fixed(1));
     ftxui::Render(screen,
-                  englishPlaybackBar(PlaybackBarViewState{.playbackState = &state,
-                                                          .outputView = &output,
-                                                          .outputDeviceBox = &outputDeviceBox,
-                                                          .seekRailBox = &seekRailBox,
-                                                          .terminalColumns = 120}));
+                  englishPlaybackBar(PlaybackBarViewState{
+                    .playbackState = &state,
+                    .outputView = &output,
+                    .outputDeviceBox = &outputDeviceBox,
+                    .seekRailBox = &seekRailBox,
+                    .terminalColumns = 120,
+                  }));
 
     auto const elapsedColumn = cellIndexOf(screen, "0:00");
     REQUIRE(elapsedColumn >= 0);
@@ -390,12 +395,18 @@ namespace ao::tui::test
     auto narrowScreen = ftxui::Screen::Create(ftxui::Dimension::Fixed(120), ftxui::Dimension::Fixed(1));
     ftxui::Render(narrowScreen,
                   englishPlaybackBar(PlaybackBarViewState{
-                    .playbackState = &state, .seekRailBox = &narrowRailBox, .terminalColumns = 72}));
+                    .playbackState = &state,
+                    .seekRailBox = &narrowRailBox,
+                    .terminalColumns = 72,
+                  }));
 
     auto wideScreen = ftxui::Screen::Create(ftxui::Dimension::Fixed(160), ftxui::Dimension::Fixed(1));
     ftxui::Render(wideScreen,
                   englishPlaybackBar(PlaybackBarViewState{
-                    .playbackState = &state, .seekRailBox = &wideRailBox, .terminalColumns = 150}));
+                    .playbackState = &state,
+                    .seekRailBox = &wideRailBox,
+                    .terminalColumns = 150,
+                  }));
 
     REQUIRE_FALSE(narrowRailBox.IsEmpty());
     CHECK(narrowRailBox.x_max - narrowRailBox.x_min + 1 == 24);
@@ -415,7 +426,10 @@ namespace ao::tui::test
     auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(120), ftxui::Dimension::Fixed(1));
     ftxui::Render(screen,
                   englishPlaybackBar(PlaybackBarViewState{
-                    .playbackState = &state, .displayElapsed = std::chrono::seconds{50}, .seekRailBox = &seekRailBox}));
+                    .playbackState = &state,
+                    .displayElapsed = std::chrono::seconds{50},
+                    .seekRailBox = &seekRailBox,
+                  }));
 
     CHECK(playbackBarRows(20) == 1);
     CHECK(playbackBarRows(24) == 1);
@@ -454,10 +468,12 @@ namespace ao::tui::test
 
     auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(96), ftxui::Dimension::Fixed(1));
     ftxui::Render(screen,
-                  englishPlaybackBar(PlaybackBarViewState{.playbackState = &state,
-                                                          .outputView = &output,
-                                                          .outputDeviceBox = &outputDeviceBox,
-                                                          .outputDeviceHovered = true}));
+                  englishPlaybackBar(PlaybackBarViewState{
+                    .playbackState = &state,
+                    .outputView = &output,
+                    .outputDeviceBox = &outputDeviceBox,
+                    .outputDeviceHovered = true,
+                  }));
 
     auto const pixel = screen.PixelAt(outputDeviceBox.x_min, outputDeviceBox.y_min);
     checkInteractiveSurface(pixel);

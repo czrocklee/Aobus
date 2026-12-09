@@ -127,11 +127,13 @@ namespace ao::library::test
       auto payload =
         std::vector<std::byte>(sizeof(CustomMetadataBlockHeader) + (2 * sizeof(CustomMetadataEntry)), std::byte{0});
       auto const valueOffset = static_cast<std::uint16_t>(payload.size());
-      writePod(
-        payload,
-        0,
-        CustomMetadataBlockHeader{
-          .entryCount = 2, .valueOffset = valueOffset, .payloadLength = static_cast<std::uint16_t>(payload.size())});
+      writePod(payload,
+               0,
+               CustomMetadataBlockHeader{
+                 .entryCount = 2,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
       writePod(payload,
                sizeof(CustomMetadataBlockHeader),
                CustomMetadataEntry{.keyId = DictionaryId{2}, .valueOffset = valueOffset});
@@ -316,8 +318,10 @@ namespace ao::library::test
 
   TEST_CASE("TrackView - block-backed proxies are stable across repeated access and copies")
   {
-    auto const data = makeColdRecord({RawColdBlock{.slot = TrackColdBlockSlot::CoverArt, .payload = makeCoverPayload()},
-                                      RawColdBlock{.payload = makeClassicalPayload()}});
+    auto const data = makeColdRecord({
+      RawColdBlock{.slot = TrackColdBlockSlot::CoverArt, .payload = makeCoverPayload()},
+      RawColdBlock{.payload = makeClassicalPayload()},
+    });
     auto const view = TrackView{std::span<std::byte const>{}, data};
 
     CHECK(view.work().workId() == DictionaryId{1});
@@ -379,8 +383,10 @@ namespace ao::library::test
 
     SECTION("present slot offsets are not strictly increasing")
     {
-      auto data = makeColdRecord({RawColdBlock{.slot = TrackColdBlockSlot::CoverArt, .payload = makeCoverPayload()},
-                                  RawColdBlock{.payload = makeClassicalPayload()}});
+      auto data = makeColdRecord({
+        RawColdBlock{.slot = TrackColdBlockSlot::CoverArt, .payload = makeCoverPayload()},
+        RawColdBlock{.payload = makeClassicalPayload()},
+      });
       auto* header = utility::layout::viewMutable<TrackColdHeader>(data);
       header->blockOffsets[trackColdBlockSlotIndex(TrackColdBlockSlot::Work)] =
         header->blockOffsets[trackColdBlockSlotIndex(TrackColdBlockSlot::CoverArt)];
@@ -428,12 +434,14 @@ namespace ao::library::test
     SECTION("custom entry table overruns the payload")
     {
       auto payload = std::vector<std::byte>(sizeof(CustomMetadataBlockHeader), std::byte{0});
-      writePod(payload,
-               0,
-               CustomMetadataBlockHeader{.entryCount = 1,
-                                         .valueOffset = static_cast<std::uint16_t>(sizeof(CustomMetadataBlockHeader) +
-                                                                                   sizeof(CustomMetadataEntry)),
-                                         .payloadLength = static_cast<std::uint16_t>(payload.size())});
+      writePod(
+        payload,
+        0,
+        CustomMetadataBlockHeader{
+          .entryCount = 1,
+          .valueOffset = static_cast<std::uint16_t>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry)),
+          .payloadLength = static_cast<std::uint16_t>(payload.size()),
+        });
 
       auto const data =
         makeColdRecord({RawColdBlock{.slot = TrackColdBlockSlot::CustomMetadata, .payload = std::move(payload)}});
@@ -442,9 +450,10 @@ namespace ao::library::test
 
     SECTION("a later invalid block poisons earlier valid blocks")
     {
-      auto const data = makeColdRecord(
-        {RawColdBlock{.payload = makeClassicalPayload()},
-         RawColdBlock{.slot = TrackColdBlockSlot::CustomMetadata, .payload = std::vector<std::byte>(1, std::byte{0})}});
+      auto const data = makeColdRecord({
+        RawColdBlock{.payload = makeClassicalPayload()},
+        RawColdBlock{.slot = TrackColdBlockSlot::CustomMetadata, .payload = std::vector<std::byte>(1, std::byte{0})},
+      });
       checkColdGateRejects(data);
     }
 
@@ -583,16 +592,20 @@ namespace ao::library::test
       auto const valueOffset = static_cast<std::uint16_t>(payload.size());
       writePod(payload,
                0,
-               CustomMetadataBlockHeader{.entryCount = kEntryCount,
-                                         .valueOffset = valueOffset,
-                                         .payloadLength = static_cast<std::uint16_t>(payload.size())});
+               CustomMetadataBlockHeader{
+                 .entryCount = kEntryCount,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
 
       for (std::uint16_t i = 0; i < kEntryCount; ++i)
       {
         writePod(payload,
                  sizeof(CustomMetadataBlockHeader) + (i * sizeof(CustomMetadataEntry)),
                  CustomMetadataEntry{
-                   .keyId = DictionaryId{static_cast<std::uint32_t>(kEntryCount - i)}, .valueOffset = valueOffset});
+                   .keyId = DictionaryId{static_cast<std::uint32_t>(kEntryCount - i)},
+                   .valueOffset = valueOffset,
+                 });
       }
 
       auto const data =
@@ -630,11 +643,13 @@ namespace ao::library::test
       auto payload =
         std::vector<std::byte>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry), std::byte{0});
       auto const valueOffset = static_cast<std::uint16_t>(payload.size());
-      writePod(
-        payload,
-        0,
-        CustomMetadataBlockHeader{
-          .entryCount = 1, .valueOffset = valueOffset, .payloadLength = static_cast<std::uint16_t>(payload.size())});
+      writePod(payload,
+               0,
+               CustomMetadataBlockHeader{
+                 .entryCount = 1,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
       writePod(payload,
                sizeof(CustomMetadataBlockHeader),
                CustomMetadataEntry{.keyId = DictionaryId{1}, .valueOffset = 255, .valueLength = 1});
@@ -653,8 +668,10 @@ namespace ao::library::test
   {
     SECTION("first present slot leaves a post-header gap")
     {
-      auto data = makeColdRecord({RawColdBlock{.slot = TrackColdBlockSlot::CoverArt, .payload = makeCoverPayload()},
-                                  RawColdBlock{.payload = makeClassicalPayload()}});
+      auto data = makeColdRecord({
+        RawColdBlock{.slot = TrackColdBlockSlot::CoverArt, .payload = makeCoverPayload()},
+        RawColdBlock{.payload = makeClassicalPayload()},
+      });
       auto* header = utility::layout::viewMutable<TrackColdHeader>(data);
       header->blockOffsets[trackColdBlockSlotIndex(TrackColdBlockSlot::CoverArt)] = 0;
       checkVerifierRejects(data);
@@ -710,9 +727,11 @@ namespace ao::library::test
       auto const wrongValueOffset = static_cast<std::uint16_t>(payload.size());
       writePod(payload,
                0,
-               CustomMetadataBlockHeader{.entryCount = 1,
-                                         .valueOffset = wrongValueOffset,
-                                         .payloadLength = static_cast<std::uint16_t>(payload.size())});
+               CustomMetadataBlockHeader{
+                 .entryCount = 1,
+                 .valueOffset = wrongValueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
       writePod(payload,
                sizeof(CustomMetadataBlockHeader),
                CustomMetadataEntry{.keyId = DictionaryId{1}, .valueOffset = wrongValueOffset});
@@ -728,16 +747,20 @@ namespace ao::library::test
         std::vector<std::byte>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry) + 4, std::byte{0});
       auto const valueOffset =
         static_cast<std::uint16_t>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry));
-      writePod(
-        payload,
-        0,
-        CustomMetadataBlockHeader{
-          .entryCount = 1, .valueOffset = valueOffset, .payloadLength = static_cast<std::uint16_t>(payload.size())});
-      writePod(
-        payload,
-        sizeof(CustomMetadataBlockHeader),
-        CustomMetadataEntry{
-          .keyId = DictionaryId{1}, .valueOffset = static_cast<std::uint16_t>(valueOffset - 1), .valueLength = 1});
+      writePod(payload,
+               0,
+               CustomMetadataBlockHeader{
+                 .entryCount = 1,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
+      writePod(payload,
+               sizeof(CustomMetadataBlockHeader),
+               CustomMetadataEntry{
+                 .keyId = DictionaryId{1},
+                 .valueOffset = static_cast<std::uint16_t>(valueOffset - 1),
+                 .valueLength = 1,
+               });
 
       auto const data =
         makeColdRecord({RawColdBlock{.slot = TrackColdBlockSlot::CustomMetadata, .payload = std::move(payload)}});
@@ -749,11 +772,13 @@ namespace ao::library::test
       auto payload =
         std::vector<std::byte>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry), std::byte{0});
       auto const valueOffset = static_cast<std::uint16_t>(payload.size());
-      writePod(
-        payload,
-        0,
-        CustomMetadataBlockHeader{
-          .entryCount = 1, .valueOffset = valueOffset, .payloadLength = static_cast<std::uint16_t>(payload.size())});
+      writePod(payload,
+               0,
+               CustomMetadataBlockHeader{
+                 .entryCount = 1,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
       writePod(payload,
                sizeof(CustomMetadataBlockHeader),
                CustomMetadataEntry{.keyId = DictionaryId{1}, .valueOffset = 255, .valueLength = 1});
@@ -768,11 +793,13 @@ namespace ao::library::test
       auto payload =
         std::vector<std::byte>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry), std::byte{0});
       auto const valueOffset = static_cast<std::uint16_t>(payload.size());
-      writePod(
-        payload,
-        0,
-        CustomMetadataBlockHeader{
-          .entryCount = 1, .valueOffset = valueOffset, .payloadLength = static_cast<std::uint16_t>(payload.size())});
+      writePod(payload,
+               0,
+               CustomMetadataBlockHeader{
+                 .entryCount = 1,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
       writePod(payload,
                sizeof(CustomMetadataBlockHeader),
                CustomMetadataEntry{.keyId = kInvalidDictionaryId, .valueOffset = valueOffset});
@@ -801,9 +828,11 @@ namespace ao::library::test
       auto payload = std::vector<std::byte>(sizeof(CustomMetadataBlockHeader), std::byte{0});
       writePod(payload,
                0,
-               CustomMetadataBlockHeader{.entryCount = 0,
-                                         .valueOffset = static_cast<std::uint16_t>(sizeof(CustomMetadataBlockHeader)),
-                                         .payloadLength = static_cast<std::uint16_t>(payload.size() - 1)});
+               CustomMetadataBlockHeader{
+                 .entryCount = 0,
+                 .valueOffset = static_cast<std::uint16_t>(sizeof(CustomMetadataBlockHeader)),
+                 .payloadLength = static_cast<std::uint16_t>(payload.size() - 1),
+               });
 
       auto const data =
         makeColdRecord({RawColdBlock{.slot = TrackColdBlockSlot::CustomMetadata, .payload = std::move(payload)}});
@@ -816,11 +845,13 @@ namespace ao::library::test
         std::vector<std::byte>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry) + 1, std::byte{0});
       auto const valueOffset =
         static_cast<std::uint16_t>(sizeof(CustomMetadataBlockHeader) + sizeof(CustomMetadataEntry));
-      writePod(
-        payload,
-        0,
-        CustomMetadataBlockHeader{
-          .entryCount = 1, .valueOffset = valueOffset, .payloadLength = static_cast<std::uint16_t>(payload.size())});
+      writePod(payload,
+               0,
+               CustomMetadataBlockHeader{
+                 .entryCount = 1,
+                 .valueOffset = valueOffset,
+                 .payloadLength = static_cast<std::uint16_t>(payload.size()),
+               });
       writePod(payload,
                sizeof(CustomMetadataBlockHeader),
                CustomMetadataEntry{.keyId = DictionaryId{1}, .valueOffset = valueOffset, .valueLength = 1});

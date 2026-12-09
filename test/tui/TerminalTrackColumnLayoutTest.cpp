@@ -55,8 +55,13 @@ namespace ao::tui::test
   TEST_CASE("TerminalTrackColumnLayout - projects a stored show for the suppressed Album column")
   {
     auto const& presentation = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums).spec;
-    auto const stored = std::vector{uimodel::TrackColumnState{
-      .field = rt::TrackField::Album, .weight = 1.75, .visibility = uimodel::TrackColumnVisibility::Show}};
+    auto const stored = std::vector{
+      uimodel::TrackColumnState{
+        .field = rt::TrackField::Album,
+        .weight = 1.75,
+        .visibility = uimodel::TrackColumnVisibility::Show,
+      },
+    };
 
     auto const layout = projectTerminalTrackColumnLayout(presentation, stored, 100);
 
@@ -119,9 +124,15 @@ namespace ao::tui::test
     };
     auto const stored = std::vector{
       uimodel::TrackColumnState{
-        .field = rt::TrackField::Title, .weight = 2.5, .visibility = uimodel::TrackColumnVisibility::Hide},
+        .field = rt::TrackField::Title,
+        .weight = 2.5,
+        .visibility = uimodel::TrackColumnVisibility::Hide,
+      },
       uimodel::TrackColumnState{
-        .field = rt::TrackField::Duration, .width = 12, .visibility = uimodel::TrackColumnVisibility::Hide},
+        .field = rt::TrackField::Duration,
+        .width = 12,
+        .visibility = uimodel::TrackColumnVisibility::Hide,
+      },
     };
 
     CHECK(projectTerminalTrackColumnLayout(presentation, stored, 80).columns.empty());
@@ -134,7 +145,10 @@ namespace ao::tui::test
       .visibleFields = {rt::TrackField::Title, rt::TrackField::Artist, rt::TrackField::Album, rt::TrackField::Duration},
     };
     auto const hiddenAlbum = uimodel::TrackColumnState{
-      .field = rt::TrackField::Album, .weight = 1.75, .visibility = uimodel::TrackColumnVisibility::Hide};
+      .field = rt::TrackField::Album,
+      .weight = 1.75,
+      .visibility = uimodel::TrackColumnVisibility::Hide,
+    };
     auto const stored = std::vector{
       uimodel::TrackColumnState{.field = rt::TrackField::Duration, .width = 11},
       hiddenAlbum,

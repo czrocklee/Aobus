@@ -78,22 +78,30 @@ namespace ao::audio::test
       ChannelLayoutOrigin origin = ChannelLayoutOrigin::Unknown;
     };
 
-    constexpr auto kStereoCase = ModeCase{.mode = Mp3ChannelMode::Stereo,
-                                          .channels = 2,
-                                          .speakerMask = 0x3,
-                                          .origin = ChannelLayoutOrigin::Identified};
-    constexpr auto kJointCase = ModeCase{.mode = Mp3ChannelMode::JointStereo,
-                                         .channels = 2,
-                                         .speakerMask = 0x3,
-                                         .origin = ChannelLayoutOrigin::Identified};
-    constexpr auto kDualCase = ModeCase{.mode = Mp3ChannelMode::DualChannel,
-                                        .channels = 2,
-                                        .speakerMask = 0,
-                                        .origin = ChannelLayoutOrigin::Unknown};
-    constexpr auto kMonoCase = ModeCase{.mode = Mp3ChannelMode::Mono,
-                                        .channels = 1,
-                                        .speakerMask = 0x4,
-                                        .origin = ChannelLayoutOrigin::Identified};
+    constexpr auto kStereoCase = ModeCase{
+      .mode = Mp3ChannelMode::Stereo,
+      .channels = 2,
+      .speakerMask = 0x3,
+      .origin = ChannelLayoutOrigin::Identified,
+    };
+    constexpr auto kJointCase = ModeCase{
+      .mode = Mp3ChannelMode::JointStereo,
+      .channels = 2,
+      .speakerMask = 0x3,
+      .origin = ChannelLayoutOrigin::Identified,
+    };
+    constexpr auto kDualCase = ModeCase{
+      .mode = Mp3ChannelMode::DualChannel,
+      .channels = 2,
+      .speakerMask = 0,
+      .origin = ChannelLayoutOrigin::Unknown,
+    };
+    constexpr auto kMonoCase = ModeCase{
+      .mode = Mp3ChannelMode::Mono,
+      .channels = 1,
+      .speakerMask = 0x4,
+      .origin = ChannelLayoutOrigin::Identified,
+    };
 
     constexpr auto kModeCases = std::to_array<ModeCase>({kStereoCase, kJointCase, kDualCase, kMonoCase});
 
@@ -225,8 +233,10 @@ namespace ao::audio::test
     ConcreteAndFactory openConcreteAndFactory(std::filesystem::path const& path,
                                               std::optional<SampleEncoding> const optEncoding)
     {
-      return ConcreteAndFactory{.concretePtr = ao::test::requireValue(Mp3DecoderSession::open(path, optEncoding)),
-                                .factoryPtr = ao::test::requireValue(openDecoderSession(path, optEncoding))};
+      return ConcreteAndFactory{
+        .concretePtr = ao::test::requireValue(Mp3DecoderSession::open(path, optEncoding)),
+        .factoryPtr = ao::test::requireValue(openDecoderSession(path, optEncoding)),
+      };
     }
 
     void checkModeIdentity(DecodedStreamInfo const& info, ModeCase const& expected, SampleEncoding const encoding)
@@ -386,16 +396,18 @@ namespace ao::audio::test
 
     void decodeLayerTransition(DecoderSession& decoder, DecodedStreamInfo const& expectedInfo)
     {
-      constexpr auto kBlockFrames = std::to_array<std::uint64_t>({kLayerIPcmFrames,
-                                                                  kLayerIPcmFrames,
-                                                                  kLayerIPcmFrames,
-                                                                  kLayerIPcmFrames,
-                                                                  kLayerIPcmFrames,
-                                                                  kLayerIiiPcmFrames,
-                                                                  kLayerIiiPcmFrames,
-                                                                  kLayerIiiPcmFrames,
-                                                                  kLayerIiiPcmFrames,
-                                                                  kLayerIiiPcmFrames});
+      constexpr auto kBlockFrames = std::to_array<std::uint64_t>({
+        kLayerIPcmFrames,
+        kLayerIPcmFrames,
+        kLayerIPcmFrames,
+        kLayerIPcmFrames,
+        kLayerIPcmFrames,
+        kLayerIiiPcmFrames,
+        kLayerIiiPcmFrames,
+        kLayerIiiPcmFrames,
+        kLayerIiiPcmFrames,
+        kLayerIiiPcmFrames,
+      });
       auto const channels = expectedInfo.outputFormat.channels;
       auto const sampleBytes = bytesPerSample(expectedInfo.outputFormat.encoding);
       std::uint64_t totalFrames = 0;
@@ -494,26 +506,38 @@ namespace ao::audio::test
   TEST_CASE("Mp3DecoderSession - accepts stereo and joint drift while keeping the published identity stable")
   {
     auto const driftStreams = std::vector<DriftStream>{
-      {kStereoCase,
-       {Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::JointStereo}},
-      {kJointCase,
-       {Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::Stereo}},
-      {kStereoCase,
-       {Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::Stereo,
-        Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::JointStereo,
-        Mp3ChannelMode::Stereo}},
+      {
+        kStereoCase,
+        {
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::JointStereo,
+        },
+      },
+      {
+        kJointCase,
+        {
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::Stereo,
+        },
+      },
+      {
+        kStereoCase,
+        {
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::Stereo,
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::JointStereo,
+          Mp3ChannelMode::Stereo,
+        },
+      },
     };
 
     for (std::size_t streamIndex = 0; streamIndex < driftStreams.size(); ++streamIndex)
@@ -623,36 +647,56 @@ namespace ao::audio::test
   TEST_CASE("Mp3DecoderSession - channel or rate drift stays unknown and rejects the changed geometry before PCM")
   {
     auto const geometryStreams = std::vector<GeometryStream>{
-      {.channels = 1,
-       .optDuration = std::chrono::milliseconds{156},
-       .frames = {{.mode = Mp3ChannelMode::Mono},
-                  {.mode = Mp3ChannelMode::Mono},
-                  {.mode = Mp3ChannelMode::Mono},
-                  {.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Stereo}}},
-      {.channels = 2,
-       .optDuration = std::chrono::milliseconds{156},
-       .frames = {{.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Mono},
-                  {.mode = Mp3ChannelMode::Mono},
-                  {.mode = Mp3ChannelMode::Mono}}},
+      {
+        .channels = 1,
+        .optDuration = std::chrono::milliseconds{156},
+        .frames =
+          {
+            {.mode = Mp3ChannelMode::Mono},
+            {.mode = Mp3ChannelMode::Mono},
+            {.mode = Mp3ChannelMode::Mono},
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Stereo},
+          },
+      },
+      {
+        .channels = 2,
+        .optDuration = std::chrono::milliseconds{156},
+        .frames =
+          {
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Mono},
+            {.mode = Mp3ChannelMode::Mono},
+            {.mode = Mp3ChannelMode::Mono},
+          },
+      },
       // A final-frame geometry change is refused before any contradictory PCM, even at the end.
-      {.channels = 2,
-       .optDuration = std::chrono::milliseconds{104},
-       .frames = {{.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Stereo},
-                  {.mode = Mp3ChannelMode::Mono}}},
-      {.channels = 2,
-       .frames = {{.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii44100},
-                  {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii44100},
-                  {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii44100},
-                  {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii48000},
-                  {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii48000},
-                  {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii48000}}},
+      {
+        .channels = 2,
+        .optDuration = std::chrono::milliseconds{104},
+        .frames =
+          {
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Stereo},
+            {.mode = Mp3ChannelMode::Mono},
+          },
+      },
+      {
+        .channels = 2,
+        .frames =
+          {
+            {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii44100},
+            {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii44100},
+            {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii44100},
+            {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii48000},
+            {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii48000},
+            {.mode = Mp3ChannelMode::Stereo, .kind = MpegFrameKind::LayerIii48000},
+          },
+      },
     };
 
     for (std::size_t streamIndex = 0; streamIndex < geometryStreams.size(); ++streamIndex)
@@ -690,12 +734,14 @@ namespace ao::audio::test
 
   TEST_CASE("Mp3DecoderSession - a seek beyond transient mono resumes the intact stereo PCM")
   {
-    auto const frames = std::vector<MpegFrameSpec>{{.mode = Mp3ChannelMode::Stereo},
-                                                   {.mode = Mp3ChannelMode::Stereo},
-                                                   {.mode = Mp3ChannelMode::Stereo},
-                                                   {.mode = Mp3ChannelMode::Mono},
-                                                   {.mode = Mp3ChannelMode::Stereo},
-                                                   {.mode = Mp3ChannelMode::Stereo}};
+    auto const frames = std::vector<MpegFrameSpec>{
+      {.mode = Mp3ChannelMode::Stereo},
+      {.mode = Mp3ChannelMode::Stereo},
+      {.mode = Mp3ChannelMode::Stereo},
+      {.mode = Mp3ChannelMode::Mono},
+      {.mode = Mp3ChannelMode::Stereo},
+      {.mode = Mp3ChannelMode::Stereo},
+    };
     auto const temp = ao::test::TempFile{buildFrameStream(frames), ".mp3"};
     auto const opened = openConcreteAndFactory(temp.path, std::nullopt);
     auto& decoder = *opened.concretePtr;

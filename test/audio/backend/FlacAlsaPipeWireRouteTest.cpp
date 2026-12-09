@@ -58,49 +58,75 @@ namespace ao::audio::backend::test
     {
       if (channels == 3U)
       {
-        return {NativeRoute{0x7,
-                            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC},
-                            {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FC}},
-                NativeRoute{0xB,
-                            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_LFE},
-                            {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_LFE}}};
+        return {
+          NativeRoute{
+            0x7,
+            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC},
+            {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FC},
+          },
+          NativeRoute{
+            0xB,
+            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_LFE},
+            {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_LFE},
+          },
+        };
       }
 
       if (channels == 5U)
       {
-        return {NativeRoute{0x37,
-                            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_RL, SND_CHMAP_RR},
-                            {SPA_AUDIO_CHANNEL_FL,
-                             SPA_AUDIO_CHANNEL_FR,
-                             SPA_AUDIO_CHANNEL_FC,
-                             SPA_AUDIO_CHANNEL_RL,
-                             SPA_AUDIO_CHANNEL_RR}},
-                NativeRoute{0x607,
-                            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_SL, SND_CHMAP_SR},
-                            {SPA_AUDIO_CHANNEL_FL,
-                             SPA_AUDIO_CHANNEL_FR,
-                             SPA_AUDIO_CHANNEL_FC,
-                             SPA_AUDIO_CHANNEL_SL,
-                             SPA_AUDIO_CHANNEL_SR}}};
+        return {
+          NativeRoute{
+            0x37,
+            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_RL, SND_CHMAP_RR},
+            {
+              SPA_AUDIO_CHANNEL_FL,
+              SPA_AUDIO_CHANNEL_FR,
+              SPA_AUDIO_CHANNEL_FC,
+              SPA_AUDIO_CHANNEL_RL,
+              SPA_AUDIO_CHANNEL_RR,
+            },
+          },
+          NativeRoute{
+            0x607,
+            {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_SL, SND_CHMAP_SR},
+            {
+              SPA_AUDIO_CHANNEL_FL,
+              SPA_AUDIO_CHANNEL_FR,
+              SPA_AUDIO_CHANNEL_FC,
+              SPA_AUDIO_CHANNEL_SL,
+              SPA_AUDIO_CHANNEL_SR,
+            },
+          },
+        };
       }
 
       REQUIRE(channels == 6U);
-      return {NativeRoute{0x3F,
-                          {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_RL, SND_CHMAP_RR},
-                          {SPA_AUDIO_CHANNEL_FL,
-                           SPA_AUDIO_CHANNEL_FR,
-                           SPA_AUDIO_CHANNEL_FC,
-                           SPA_AUDIO_CHANNEL_LFE,
-                           SPA_AUDIO_CHANNEL_RL,
-                           SPA_AUDIO_CHANNEL_RR}},
-              NativeRoute{0x60F,
-                          {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_SL, SND_CHMAP_SR},
-                          {SPA_AUDIO_CHANNEL_FL,
-                           SPA_AUDIO_CHANNEL_FR,
-                           SPA_AUDIO_CHANNEL_FC,
-                           SPA_AUDIO_CHANNEL_LFE,
-                           SPA_AUDIO_CHANNEL_SL,
-                           SPA_AUDIO_CHANNEL_SR}}};
+      return {
+        NativeRoute{
+          0x3F,
+          {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_RL, SND_CHMAP_RR},
+          {
+            SPA_AUDIO_CHANNEL_FL,
+            SPA_AUDIO_CHANNEL_FR,
+            SPA_AUDIO_CHANNEL_FC,
+            SPA_AUDIO_CHANNEL_LFE,
+            SPA_AUDIO_CHANNEL_RL,
+            SPA_AUDIO_CHANNEL_RR,
+          },
+        },
+        NativeRoute{
+          0x60F,
+          {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_SL, SND_CHMAP_SR},
+          {
+            SPA_AUDIO_CHANNEL_FL,
+            SPA_AUDIO_CHANNEL_FR,
+            SPA_AUDIO_CHANNEL_FC,
+            SPA_AUDIO_CHANNEL_LFE,
+            SPA_AUDIO_CHANNEL_SL,
+            SPA_AUDIO_CHANNEL_SR,
+          },
+        },
+      };
     }
 
     detail::RawStreamFormat parseNativeRoute(std::span<std::uint32_t const> positions)
@@ -194,10 +220,11 @@ namespace ao::audio::backend::test
               std::swap(route.pipeWirePositions[0], route.pipeWirePositions[1]);
             }
 
-            auto const observations =
-              detail::AlsaChannelMapObservations{.query = detail::AlsaChannelMapObservations::Query::ApplicableMap,
-                                                 .supportedMaps = {route.alsaPositions},
-                                                 .optCurrentPositions = route.alsaPositions};
+            auto const observations = detail::AlsaChannelMapObservations{
+              .query = detail::AlsaChannelMapObservations::Query::ApplicableMap,
+              .supportedMaps = {route.alsaPositions},
+              .optCurrentPositions = route.alsaPositions,
+            };
             auto const mapRes = detail::prepareAlsaChannelMap(
               decoded.outputFormat,
               [&] { return std::expected<detail::AlsaChannelMapObservations, BackendOpenFailure>{observations}; });

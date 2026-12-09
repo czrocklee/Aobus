@@ -59,14 +59,16 @@ namespace ao::rt::test
       bool pair;
     };
 
-    for (auto const& sample : {Sample{"Album/x.flac", "album/x.flac", true, true},
-                               Sample{"A/B/x.flac", "a/b/x.flac", true, false},
-                               Sample{"A/B/x.flac", "A/b/x.flac", true, true},
-                               Sample{"A/x.flac", "a/X.flac", false, false},
-                               Sample{"ÉA/x.flac", "Éa/x.flac", true, true},
-                               Sample{"É/x.flac", "é/x.flac", false, false},
-                               Sample{"x.flac", "X.flac", false, false},
-                               Sample{"A/x.flac", "a//x.flac", false, false}})
+    for (auto const& sample : {
+           Sample{"Album/x.flac", "album/x.flac", true, true},
+           Sample{"A/B/x.flac", "a/b/x.flac", true, false},
+           Sample{"A/B/x.flac", "A/b/x.flac", true, true},
+           Sample{"A/x.flac", "a/X.flac", false, false},
+           Sample{"ÉA/x.flac", "Éa/x.flac", true, true},
+           Sample{"É/x.flac", "é/x.flac", false, false},
+           Sample{"x.flac", "X.flac", false, false},
+           Sample{"A/x.flac", "a//x.flac", false, false},
+         })
     {
       CAPTURE(sample.oldUri, sample.newUri);
       CHECK((scanDirectorySpellingKey(sample.oldUri) == scanDirectorySpellingKey(sample.newUri)) == sample.sameKey);
@@ -123,7 +125,9 @@ namespace ao::rt::test
   {
     auto samples = SpellingSamples{};
     auto const files = detail::ScanRegularFilePair{
-      .oldFile = detail::ScanFileIdUnavailable{.optVolume = 23}, .newFile = detail::ScanFileIdUnavailable{}};
+      .oldFile = detail::ScanFileIdUnavailable{.optVolume = 23},
+      .newFile = detail::ScanFileIdUnavailable{},
+    };
     auto const observationRes = samples.observe(files);
     REQUIRE(observationRes);
     CHECK(std::holds_alternative<ScanSpellingNeedsFingerprint>(*observationRes));
@@ -325,7 +329,9 @@ namespace ao::rt::test
     }
 
     auto const observationRes = samples.observe(detail::ScanRegularFilePair{
-      .oldFile = detail::ScanFileIdUnavailable{}, .newFile = detail::ScanFileIdUnavailable{}});
+      .oldFile = detail::ScanFileIdUnavailable{},
+      .newFile = detail::ScanFileIdUnavailable{},
+    });
     REQUIRE_FALSE(observationRes);
     CHECK(observationRes.error().code == Error::Code::Conflict);
   }

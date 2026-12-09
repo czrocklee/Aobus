@@ -36,10 +36,12 @@ namespace ao::uimodel::test
 
       for (std::size_t index = 0; index < trackCount; ++index)
       {
-        trackIds.push_back(library::test::addTrackWithUniqueFixtureUri(
-          musicLibrary,
-          library::test::TrackSpec{
-            .title = index == 0 ? "Old Title" : "Other Title", .uri = "track-" + std::to_string(index) + ".flac"}));
+        trackIds.push_back(
+          library::test::addTrackWithUniqueFixtureUri(musicLibrary,
+                                                      library::test::TrackSpec{
+                                                        .title = index == 0 ? "Old Title" : "Other Title",
+                                                        .uri = "track-" + std::to_string(index) + ".flac",
+                                                      }));
       }
 
       return trackIds;

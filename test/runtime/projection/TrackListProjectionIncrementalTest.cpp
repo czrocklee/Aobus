@@ -95,10 +95,14 @@ namespace ao::rt::test
     checkSourceOrder();
     sourcePtr->insert(second, 1);
     checkSourceOrder();
-    sourcePtr->replaceWithBatch(
-      std::array{second, first, third},
-      delta::RegularTrackEditScript{.edits = {delta::RemoveRange{.start = 0, .trackIds = {third}},
-                                              delta::InsertRange{.start = 2, .trackIds = {third}}}});
+    sourcePtr->replaceWithBatch(std::array{second, first, third},
+                                delta::RegularTrackEditScript{
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 0, .trackIds = {third}},
+                                      delta::InsertRange{.start = 2, .trackIds = {third}},
+                                    },
+                                });
     checkSourceOrder();
     fixture.updateTrack(first, [](auto& track) { track.year = 2019; });
     sourcePtr->update(first);
@@ -225,11 +229,14 @@ namespace ao::rt::test
     auto const theDoorsC = libraryFixture.addTrack(library::test::TrackSpec{.title = "C", .artist = "The Doors"});
     auto const theDoorsD = libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .artist = "The Doors"});
     auto const sourcePtr = makeMutableTrackSource({doorsA, doorsB, theDoorsC, theDoorsD});
-    auto const presentation = TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                                    .sortBy = {
-                                                      TrackSortTerm{.field = TrackSortField::Artist},
-                                                      TrackSortTerm{.field = TrackSortField::Title},
-                                                    }};
+    auto const presentation = TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Artist},
+          TrackSortTerm{.field = TrackSortField::Title},
+        },
+    };
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, libraryFixture.library()};
     projection.setPresentation(presentation);
 

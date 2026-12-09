@@ -598,11 +598,13 @@ namespace ao::query::test
 
   TEST_CASE("Parser - distinguishes malformed scalar lists from complexity limits")
   {
-    for (auto const& expression : {std::string{"$year in [[1]]"},
-                                   std::string{"$year in [1 + 2]"},
-                                   std::string{"$year in [1, 2"},
-                                   std::string{"$year in ["} + std::string(65000, '('),
-                                   std::string{"$year in ["} + std::string(1000, '(') + "]"})
+    for (auto const& expression : {
+           std::string{"$year in [[1]]"},
+           std::string{"$year in [1 + 2]"},
+           std::string{"$year in [1, 2"},
+           std::string{"$year in ["} + std::string(65000, '('),
+           std::string{"$year in ["} + std::string(1000, '(') + "]",
+         })
     {
       auto const res = ::ao::query::parse(expression);
       REQUIRE_FALSE(res);

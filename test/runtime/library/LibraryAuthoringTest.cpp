@@ -126,7 +126,7 @@ namespace ao::rt::test
                                 LibraryWriteLane::WriteTransactionFactory writeTransactionFactory = {})
         : _musicLibrary{library::test::makeTestMusicLibrary(_temp.path(), _temp.path() / "db")}
         , _initialTrackId{optInitialTrack ? library::test::addTrackWithUniqueFixtureUri(_musicLibrary, *optInitialTrack)
-                                          : kInvalidTrackId}
+                                          : kInvalidTrackId,}
         , _asyncRuntime{_executor}
         , _changes{_executor, currentRevision(_musicLibrary), "test-library"}
         , _optWriteLane{std::in_place,

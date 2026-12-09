@@ -424,66 +424,77 @@ namespace ao::gtk
 
     auto submission = _optEditSession->submitMetadataAsync(std::move(patch));
     setInteractionState(InteractionState::Submitting);
-    spawnUiTask(
-      _asyncRuntime,
-      _tasks,
-      *this,
-      "track properties save",
-      std::move(submission),
-      [](TrackPropertiesDialog* owner, Result<uimodel::TrackMetadataSubmitResult> replyRes)
-      {
-        if (!replyRes)
-        {
-          owner->setInteractionState(InteractionState::Editing);
-          AppDialog::presentMessage(*owner,
-                                    gtkText(owner->_textCatalog, MessageId::GtkTrackSaveFailed),
-                                    replyRes.error().message,
-                                    {AppDialogAction{.label = gtkText(owner->_textCatalog, MessageId::CommonClose),
-                                                     .responseId = Gtk::ResponseType::CLOSE,
-                                                     .role = AppDialogActionRole::Cancel}},
-                                    Gtk::ResponseType::CLOSE);
-          return;
-        }
+    spawnUiTask(_asyncRuntime,
+                _tasks,
+                *this,
+                "track properties save",
+                std::move(submission),
+                [](TrackPropertiesDialog* owner, Result<uimodel::TrackMetadataSubmitResult> replyRes)
+                {
+                  if (!replyRes)
+                  {
+                    owner->setInteractionState(InteractionState::Editing);
+                    AppDialog::presentMessage(*owner,
+                                              gtkText(owner->_textCatalog, MessageId::GtkTrackSaveFailed),
+                                              replyRes.error().message,
+                                              {
+                                                AppDialogAction{
+                                                  .label = gtkText(owner->_textCatalog, MessageId::CommonClose),
+                                                  .responseId = Gtk::ResponseType::CLOSE,
+                                                  .role = AppDialogActionRole::Cancel,
+                                                },
+                                              },
+                                              Gtk::ResponseType::CLOSE);
+                    return;
+                  }
 
-        auto const state =
-          uimodel::projectTrackPropertiesCommitState(replyRes->status, owner->_optEditSession->isCurrent());
+                  auto const state =
+                    uimodel::projectTrackPropertiesCommitState(replyRes->status, owner->_optEditSession->isCurrent());
 
-        if (state == uimodel::TrackPropertiesCommitState::Busy)
-        {
-          owner->setInteractionState(InteractionState::Editing);
-          AppDialog::presentMessage(*owner,
-                                    gtkText(owner->_textCatalog, MessageId::GtkTrackSaveFailed),
-                                    gtkText(owner->_textCatalog, MessageId::LibraryBusyTryAgain),
-                                    {AppDialogAction{.label = gtkText(owner->_textCatalog, MessageId::CommonClose),
-                                                     .responseId = Gtk::ResponseType::CLOSE,
-                                                     .role = AppDialogActionRole::Cancel}},
-                                    Gtk::ResponseType::CLOSE);
-          return;
-        }
+                  if (state == uimodel::TrackPropertiesCommitState::Busy)
+                  {
+                    owner->setInteractionState(InteractionState::Editing);
+                    AppDialog::presentMessage(*owner,
+                                              gtkText(owner->_textCatalog, MessageId::GtkTrackSaveFailed),
+                                              gtkText(owner->_textCatalog, MessageId::LibraryBusyTryAgain),
+                                              {
+                                                AppDialogAction{
+                                                  .label = gtkText(owner->_textCatalog, MessageId::CommonClose),
+                                                  .responseId = Gtk::ResponseType::CLOSE,
+                                                  .role = AppDialogActionRole::Cancel,
+                                                },
+                                              },
+                                              Gtk::ResponseType::CLOSE);
+                    return;
+                  }
 
-        if (state != uimodel::TrackPropertiesCommitState::Accepted)
-        {
-          owner->setInteractionState(InteractionState::Editing);
-          auto const message = state == uimodel::TrackPropertiesCommitState::Unavailable
-                                 ? MessageId::TrackEditingUnavailable
-                                 : MessageId::GtkTrackSaveStale;
-          AppDialog::presentMessage(*owner,
-                                    gtkText(owner->_textCatalog, MessageId::GtkTrackSaveStaleTitle),
-                                    gtkText(owner->_textCatalog, message),
-                                    {AppDialogAction{.label = gtkText(owner->_textCatalog, MessageId::CommonClose),
-                                                     .responseId = Gtk::ResponseType::CLOSE,
-                                                     .role = AppDialogActionRole::Cancel}},
-                                    Gtk::ResponseType::CLOSE);
-          return;
-        }
+                  if (state != uimodel::TrackPropertiesCommitState::Accepted)
+                  {
+                    owner->setInteractionState(InteractionState::Editing);
+                    auto const message = state == uimodel::TrackPropertiesCommitState::Unavailable
+                                           ? MessageId::TrackEditingUnavailable
+                                           : MessageId::GtkTrackSaveStale;
+                    AppDialog::presentMessage(*owner,
+                                              gtkText(owner->_textCatalog, MessageId::GtkTrackSaveStaleTitle),
+                                              gtkText(owner->_textCatalog, message),
+                                              {
+                                                AppDialogAction{
+                                                  .label = gtkText(owner->_textCatalog, MessageId::CommonClose),
+                                                  .responseId = Gtk::ResponseType::CLOSE,
+                                                  .role = AppDialogActionRole::Cancel,
+                                                },
+                                              },
+                                              Gtk::ResponseType::CLOSE);
+                    return;
+                  }
 
-        owner->setInteractionState(InteractionState::Closing);
+                  owner->setInteractionState(InteractionState::Closing);
 
-        // Return from the task completion before closing the native window. A
-        // managed toplevel may retire its C++ owner as part of close handling;
-        // the tracked idle therefore owns no unguarded post-close access.
-        Glib::signal_idle().connect_once(sigc::track_object([owner] { owner->close(); }, *owner));
-      });
+                  // Return from the task completion before closing the native window. A
+                  // managed toplevel may retire its C++ owner as part of close handling;
+                  // the tracked idle therefore owns no unguarded post-close access.
+                  Glib::signal_idle().connect_once(sigc::track_object([owner] { owner->close(); }, *owner));
+                });
   }
 
   bool TrackPropertiesDialog::hasUnsavedCredits() const noexcept
@@ -504,12 +515,18 @@ namespace ao::gtk
       AppDialog::presentMessage(*this,
                                 gtkText(_textCatalog, MessageId::GtkTrackCreditsDiscardTitle),
                                 gtkText(_textCatalog, MessageId::GtkTrackCreditsDiscardMessage),
-                                {AppDialogAction{.label = gtkText(_textCatalog, MessageId::CommonKeepEditing),
-                                                 .responseId = Gtk::ResponseType::CANCEL,
-                                                 .role = AppDialogActionRole::Cancel},
-                                 AppDialogAction{.label = gtkText(_textCatalog, MessageId::CommonDiscardChanges),
-                                                 .responseId = Gtk::ResponseType::REJECT,
-                                                 .role = AppDialogActionRole::Primary}},
+                                {
+                                  AppDialogAction{
+                                    .label = gtkText(_textCatalog, MessageId::CommonKeepEditing),
+                                    .responseId = Gtk::ResponseType::CANCEL,
+                                    .role = AppDialogActionRole::Cancel,
+                                  },
+                                  AppDialogAction{
+                                    .label = gtkText(_textCatalog, MessageId::CommonDiscardChanges),
+                                    .responseId = Gtk::ResponseType::REJECT,
+                                    .role = AppDialogActionRole::Primary,
+                                  },
+                                },
                                 Gtk::ResponseType::CANCEL,
                                 _callbackScope.guard(
                                   [this](std::int32_t const responseId)

@@ -236,10 +236,13 @@ namespace ao::library::test
       REQUIRE(declareTxn.commit());
 
       auto observeTxn = writeTransaction(library);
-      auto const observed = ObservedResourceDescriptor{.descriptor = ResourceDescriptor{
-                                                         .digest = digest,
-                                                         .byteLength = static_cast<std::uint32_t>(buffer.size()),
-                                                       }};
+      auto const observed = ObservedResourceDescriptor{
+        .descriptor =
+          ResourceDescriptor{
+            .digest = digest,
+            .byteLength = static_cast<std::uint32_t>(buffer.size()),
+          },
+      };
       auto observedRes = physicalWriter(store, observeTxn).getOrCreate(observed);
       REQUIRE(observedRes);
       CHECK(*observedRes == *declaredRes);

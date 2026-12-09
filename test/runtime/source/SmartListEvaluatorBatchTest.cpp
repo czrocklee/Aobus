@@ -133,8 +133,11 @@ namespace ao::rt::test
 
     sourcePtr->replaceWithBatch(std::array{first, third, hidden, second},
                                 delta::RegularTrackEditScript{
-                                  .edits = {delta::RemoveRange{.start = 1, .trackIds = {hidden, second}},
-                                            delta::InsertRange{.start = 2, .trackIds = {hidden, second}}},
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 1, .trackIds = {hidden, second}},
+                                      delta::InsertRange{.start = 2, .trackIds = {hidden, second}},
+                                    },
                                 });
 
     CHECK(sourceTrackIds(list) == std::vector{first, third, second});

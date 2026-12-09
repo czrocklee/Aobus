@@ -30,10 +30,13 @@ namespace ao::tui::test
         uimodel::ListTreeProjectionRow{.id = rt::kAllTracksListId, .name = "All Tracks", .isSystem = true});
       tree.rowsById.emplace(
         ListId{1}, uimodel::ListTreeProjectionRow{.id = ListId{1}, .name = "Parent", .childIds = {ListId{2}}});
-      tree.rowsById.emplace(
-        ListId{2},
-        uimodel::ListTreeProjectionRow{
-          .id = ListId{2}, .parentId = ListId{1}, .name = std::move(childName), .localExpression = "genre:rock"});
+      tree.rowsById.emplace(ListId{2},
+                            uimodel::ListTreeProjectionRow{
+                              .id = ListId{2},
+                              .parentId = ListId{1},
+                              .name = std::move(childName),
+                              .localExpression = "genre:rock",
+                            });
       return tree;
     }
 
@@ -65,10 +68,16 @@ namespace ao::tui::test
         tree.rootIds.push_back(parentId);
         tree.rowsById.emplace(parentId,
                               uimodel::ListTreeProjectionRow{
-                                .id = parentId, .name = "Group " + std::to_string(index), .childIds = {childId}});
+                                .id = parentId,
+                                .name = "Group " + std::to_string(index),
+                                .childIds = {childId},
+                              });
         tree.rowsById.emplace(childId,
                               uimodel::ListTreeProjectionRow{
-                                .id = childId, .parentId = parentId, .name = "Needle " + std::to_string(index)});
+                                .id = childId,
+                                .parentId = parentId,
+                                .name = "Needle " + std::to_string(index),
+                              });
       }
 
       return tree;
@@ -528,7 +537,8 @@ namespace ao::tui::test
                               .id = ListId{id},
                               .parentId = id == 1 ? kInvalidListId : ListId{id - 1},
                               .name = "n",
-                              .childIds = childId == kInvalidListId ? std::vector<ListId>{} : std::vector{childId}});
+                              .childIds = childId == kInvalidListId ? std::vector<ListId>{} : std::vector{childId},
+                            });
     }
 
     auto model = ListNavigationModel{};

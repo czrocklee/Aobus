@@ -145,9 +145,11 @@ namespace
       startupRes->source == desktop::LibraryStartupRootSource::ExplicitSuccessor
         ? startupRes->scanAfterOpen
         : startupRes->source == desktop::LibraryStartupRootSource::Persisted && !libraryPaths.hasExistingDatabase();
-    return ResolvedLibraryPaths{.musicRoot = std::move(startupRes->libraryRoot),
-                                .databasePath = libraryPaths.databasePath(),
-                                .scanAfterOpen = scanAfterOpen};
+    return ResolvedLibraryPaths{
+      .musicRoot = std::move(startupRes->libraryRoot),
+      .databasePath = libraryPaths.databasePath(),
+      .scanAfterOpen = scanAfterOpen,
+    };
   }
 
   ActivationRequest requestDesktopActivation()
@@ -164,8 +166,10 @@ namespace
     try
     {
       auto token = contextPtr->get_startup_notify_id({}, {});
-      return {.contextPtr = std::move(contextPtr),
-              .optToken = token.empty() ? std::nullopt : std::optional<std::string>{std::move(token)}};
+      return {
+        .contextPtr = std::move(contextPtr),
+        .optToken = token.empty() ? std::nullopt : std::optional<std::string>{std::move(token)},
+      };
     }
     catch (Glib::Error const& e)
     {
@@ -218,7 +222,9 @@ namespace
     }
 
     optRestartRequest = LibraryRestartRequest{
-      .switchRequest = std::move(switchPlanRes->request), .activation = requestDesktopActivation()};
+      .switchRequest = std::move(switchPlanRes->request),
+      .activation = requestDesktopActivation(),
+    };
     appPtr->quit();
   }
 
@@ -281,9 +287,11 @@ namespace
       uninstall();
       _terminationRequested = false;
       _appPtr = appPtr;
-      _registrations = {registerSignal(SIGINT, &ProcessSignalHandlers::handleTermination, this),
-                        registerSignal(SIGTERM, &ProcessSignalHandlers::handleTermination, this),
-                        registerSignal(SIGUSR1, &ProcessSignalHandlers::handleStyleReload, nullptr)};
+      _registrations = {
+        registerSignal(SIGINT, &ProcessSignalHandlers::handleTermination, this),
+        registerSignal(SIGTERM, &ProcessSignalHandlers::handleTermination, this),
+        registerSignal(SIGUSR1, &ProcessSignalHandlers::handleStyleReload, nullptr),
+      };
     }
 
     void uninstall()
@@ -663,7 +671,10 @@ namespace
       }
 
       return {
-        .exitCode = startupPlan.exitCode, .optRestartRequest = std::nullopt, .optDiagnosticMessage = std::nullopt};
+        .exitCode = startupPlan.exitCode,
+        .optRestartRequest = std::nullopt,
+        .optDiagnosticMessage = std::nullopt,
+      };
     }
 
     auto const logDir = utility::pathFromNative(Glib::get_user_cache_dir()) / "aobus" / "logs";
@@ -815,9 +826,11 @@ namespace
       }
     }
 
-    return {.exitCode = optDiagnosticMessage ? EXIT_FAILURE : exitCode,
-            .optRestartRequest = std::move(optRestartRequest),
-            .optDiagnosticMessage = std::move(optDiagnosticMessage)};
+    return {
+      .exitCode = optDiagnosticMessage ? EXIT_FAILURE : exitCode,
+      .optRestartRequest = std::move(optRestartRequest),
+      .optDiagnosticMessage = std::move(optDiagnosticMessage),
+    };
   }
 
   std::int32_t runDiagnosticApp(std::string_view const title,

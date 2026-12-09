@@ -122,9 +122,11 @@ namespace ao::tui::test
       DYNAMIC_SECTION("Name '" << name << "'")
       {
         auto sections = emptySections();
-        sections[0].optValue = std::vector<library::Credit>{{"First", CreditKind::Conductor, "guest"},
-                                                            {"Second", CreditKind::Conductor, "assistant"},
-                                                            {"First", CreditKind::Conductor, "guest"}};
+        sections[0].optValue = std::vector<library::Credit>{
+          {"First", CreditKind::Conductor, "guest"},
+          {"Second", CreditKind::Conductor, "assistant"},
+          {"First", CreditKind::Conductor, "guest"},
+        };
         auto model = uimodel::TrackCreditsEditorModel{};
         REQUIRE(model.begin(sections, uimodel::trackCreditScope(CreditKind::Conductor)));
         model.updateName(1, name);
@@ -159,9 +161,11 @@ namespace ao::tui::test
   {
     using library::CreditKind;
     auto sections = emptySections();
-    sections[2].optValue = std::vector<library::Credit>{{"First", CreditKind::Soloist, "violin"},
-                                                        {"Second", CreditKind::Soloist, "cello"},
-                                                        {"First", CreditKind::Soloist, "violin"}};
+    sections[2].optValue = std::vector<library::Credit>{
+      {"First", CreditKind::Soloist, "violin"},
+      {"Second", CreditKind::Soloist, "cello"},
+      {"First", CreditKind::Soloist, "violin"},
+    };
     auto model = uimodel::TrackCreditsEditorModel{};
     REQUIRE(model.begin(sections, uimodel::trackCreditScope(CreditKind::Soloist)));
     bool role = false;
@@ -344,7 +348,8 @@ namespace ao::tui::test
         return std::optional{rt::CompletionResult{
           .replaceBegin = 0,
           .replaceEnd = text.size(),
-          .items = {{.displayText = role ? "Violin" : "Anne", .insertText = role ? "Violin" : "Anne"}}}};
+          .items = {{.displayText = role ? "Violin" : "Anne", .insertText = role ? "Violin" : "Anne"}},
+        }};
       }};
     editor.reset(model);
     editor.handleEvent(ftxui::Event::CtrlN, model);
@@ -374,32 +379,37 @@ namespace ao::tui::test
         {
           auto sections = emptySections();
           auto const original = library::Credit{
-            std::string(90, 'x') + "NameEnd", library::CreditKind::Soloist, std::string(90, 'y') + "RoleEnd"};
+            std::string(90, 'x') + "NameEnd",
+            library::CreditKind::Soloist,
+            std::string(90, 'y') + "RoleEnd",
+          };
           sections[2].optValue = std::vector{original};
           auto model = uimodel::TrackCreditsEditorModel{};
           REQUIRE(model.begin(sections, uimodel::trackCreditScope(library::CreditKind::Soloist)));
-          auto editor =
-            TrackCreditsEditor{ao::test::englishMessageCatalog(),
-                               [&](library::CreditKind const kind,
-                                   bool const completingRole,
-                                   std::string_view const text,
-                                   std::size_t const cursor)
-                               {
-                                 CHECK(kind == library::CreditKind::Soloist);
-                                 CHECK(completingRole == role);
-                                 CHECK(text == (role ? original.role : original.name));
-                                 CHECK(cursor == text.size());
-                                 auto items = std::vector<rt::CompletionItem>{};
+          auto editor = TrackCreditsEditor{ao::test::englishMessageCatalog(),
+                                           [&](library::CreditKind const kind,
+                                               bool const completingRole,
+                                               std::string_view const text,
+                                               std::size_t const cursor)
+                                           {
+                                             CHECK(kind == library::CreditKind::Soloist);
+                                             CHECK(completingRole == role);
+                                             CHECK(text == (role ? original.role : original.name));
+                                             CHECK(cursor == text.size());
+                                             auto items = std::vector<rt::CompletionItem>{};
 
-                                 for (std::size_t index = 0; index < 15; ++index)
-                                 {
-                                   auto const candidate = std::format("Cand{:02}", index);
-                                   items.push_back({.displayText = candidate, .insertText = candidate});
-                                 }
+                                             for (std::size_t index = 0; index < 15; ++index)
+                                             {
+                                               auto const candidate = std::format("Cand{:02}", index);
+                                               items.push_back({.displayText = candidate, .insertText = candidate});
+                                             }
 
-                                 return std::optional{rt::CompletionResult{
-                                   .replaceBegin = 0, .replaceEnd = text.size(), .items = std::move(items)}};
-                               }};
+                                             return std::optional{rt::CompletionResult{
+                                               .replaceBegin = 0,
+                                               .replaceEnd = text.size(),
+                                               .items = std::move(items),
+                                             }};
+                                           }};
           editor.reset(model);
           tab(editor, model, role ? 1 : 0);
           editor.handleEvent(ftxui::Event::CtrlN, model);

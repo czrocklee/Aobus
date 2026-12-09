@@ -187,42 +187,52 @@ namespace ao::audio::test
     auto const cases = std::array{
       // The zero-WAV conversion has no exact mask key; it identifies FLAC's
       // stereo default, unlike an explicit zero declaration (Unknown).
-      Case{"zero",
-           0,
-           std::span<std::uint8_t const>{kZeroReferenceFlac},
-           3,
-           ChannelLayoutOrigin::Identified,
-           ChannelLayoutOrigin::Inferred},
-      Case{"canonical",
-           3,
-           std::span<std::uint8_t const>{kCanonicalReferenceFlac},
-           3,
-           ChannelLayoutOrigin::Identified,
-           ChannelLayoutOrigin::Identified},
-      Case{"excess",
-           7,
-           std::span<std::uint8_t const>{kExcessReferenceFlac},
-           0,
-           ChannelLayoutOrigin::Unknown,
-           ChannelLayoutOrigin::Identified},
-      Case{"reserved-excess",
-           0x40003,
-           std::span<std::uint8_t const>{kReservedExcessReferenceFlac},
-           0,
-           ChannelLayoutOrigin::Unknown,
-           ChannelLayoutOrigin::Identified},
+      Case{
+        "zero",
+        0,
+        std::span<std::uint8_t const>{kZeroReferenceFlac},
+        3,
+        ChannelLayoutOrigin::Identified,
+        ChannelLayoutOrigin::Inferred,
+      },
+      Case{
+        "canonical",
+        3,
+        std::span<std::uint8_t const>{kCanonicalReferenceFlac},
+        3,
+        ChannelLayoutOrigin::Identified,
+        ChannelLayoutOrigin::Identified,
+      },
+      Case{
+        "excess",
+        7,
+        std::span<std::uint8_t const>{kExcessReferenceFlac},
+        0,
+        ChannelLayoutOrigin::Unknown,
+        ChannelLayoutOrigin::Identified,
+      },
+      Case{
+        "reserved-excess",
+        0x40003,
+        std::span<std::uint8_t const>{kReservedExcessReferenceFlac},
+        0,
+        ChannelLayoutOrigin::Unknown,
+        ChannelLayoutOrigin::Identified,
+      },
     };
 
     for (auto const& testCase : cases)
     {
       CAPTURE(testCase.name, testCase.rawWavMask);
-      auto const wavBytes = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                                    .channels = 2,
-                                                    .sampleRate = 48000,
-                                                    .bitsPerSample = 16,
-                                                    .validBitsPerSample = 16,
-                                                    .channelMask = testCase.rawWavMask,
-                                                    .audioData = expected});
+      auto const wavBytes = ao::test::wav::makeWav({
+        .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+        .channels = 2,
+        .sampleRate = 48000,
+        .bitsPerSample = 16,
+        .validBitsPerSample = 16,
+        .channelMask = testCase.rawWavMask,
+        .audioData = expected,
+      });
       auto const wavTemp = ao::test::TempFile{wavBytes, ".wav"};
       auto const flacTemp = ao::test::TempFile{testCase.referenceBytes, ".flac"};
       auto wavDecoderPtr = ao::test::requireValue(WavDecoderSession::open(wavTemp.path, std::nullopt));

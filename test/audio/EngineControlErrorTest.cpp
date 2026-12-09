@@ -149,12 +149,18 @@ namespace ao::audio::test
     auto* const backend = backendPtr.get();
     auto engine = Engine{std::move(backendPtr),
                          makeEngineTestDevice(),
-                         makePathScriptedDecoderFactory({{.path = item.input.filePath,
-                                                          .info = makeScriptedStreamInfo(format),
-                                                          .data = std::vector<std::byte>(4096, std::byte{0x11})},
-                                                         {.path = replacement.input.filePath,
-                                                          .info = makeScriptedStreamInfo(format),
-                                                          .data = std::vector<std::byte>(4096, std::byte{0x22})}})};
+                         makePathScriptedDecoderFactory({
+                           {
+                             .path = item.input.filePath,
+                             .info = makeScriptedStreamInfo(format),
+                             .data = std::vector<std::byte>(4096, std::byte{0x11}),
+                           },
+                           {
+                             .path = replacement.input.filePath,
+                             .info = makeScriptedStreamInfo(format),
+                             .data = std::vector<std::byte>(4096, std::byte{0x22}),
+                           },
+                         })};
 
     engine.setOnPlaybackFailure([&](Engine::PlaybackFailure const& failure) { failures.push_back(failure); });
     engine.play(item);

@@ -27,10 +27,12 @@ namespace ao::audio::test
                                std::uint32_t sampleRate = 44100,
                                std::uint8_t channels = 2)
     {
-      return {.sampleRate = sampleRate,
-              .channels = channels,
-              .precisionBits = precisionBits,
-              .sampleKind = SampleKind::Integer};
+      return {
+        .sampleRate = sampleRate,
+        .channels = channels,
+        .precisionBits = precisionBits,
+        .sampleKind = SampleKind::Integer,
+      };
     }
 
     PcmFormat pcm(SampleEncoding encoding = SampleEncoding::Signed16Le,
@@ -45,11 +47,13 @@ namespace ao::audio::test
       return flow::Graph{
         .nodes =
           {
-            {.id = "ao-source",
-             .type = flow::NodeType::Source,
-             .name = "Source",
-             .optFormat = integerSignal(),
-             .isLossySource = false},
+            {
+              .id = "ao-source",
+              .type = flow::NodeType::Source,
+              .name = "Source",
+              .optFormat = integerSignal(),
+              .isLossySource = false,
+            },
             {.id = "ao-decoder", .type = flow::NodeType::Decoder, .name = "Decoder", .optFormat = pcm()},
             {.id = "ao-engine", .type = flow::NodeType::Engine, .name = "Engine", .optFormat = pcm()},
             {.id = "ao-stream", .type = flow::NodeType::Stream, .name = "Stream", .optFormat = pcm()},

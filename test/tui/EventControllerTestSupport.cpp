@@ -64,10 +64,12 @@ namespace ao::tui::test
 
   EventControllerFixture::EventControllerFixture(bool const useControlledSleeper)
     : sleeperPtr{useControlledSleeper ? std::make_unique<rt::test::ControlledSleeper>() : nullptr}
-    , runtimeOwnerPtr{rt::test::makeRuntime(tempDir,
-                                            makeQueuedExecutor(executor),
-                                            nullptr,
-                                            sleeperPtr == nullptr ? nullptr : sleeperPtr.get())}
+    , runtimeOwnerPtr{
+        rt::test::makeRuntime(tempDir,
+                              makeQueuedExecutor(executor),
+                              nullptr,
+                              sleeperPtr == nullptr ? nullptr : sleeperPtr.get()),
+      }
   {
     auto const fixturePath = audio::test::requireAudioFixture("basic_metadata.flac").string();
     addTrack(library::test::TrackSpec{.title = "First", .uri = fixturePath});
@@ -152,7 +154,8 @@ namespace ao::tui::test
           }
 
           return *planRes ? std::optional{std::string{"Aobus"}} : std::nullopt;
-        }});
+        },
+      });
     hitRegions.trackTableRevision = library.trackRowsRevision();
     return EventController{shell,
                            library,

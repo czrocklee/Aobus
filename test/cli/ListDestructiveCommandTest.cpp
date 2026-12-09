@@ -169,13 +169,15 @@ namespace ao::cli::test
 
     // A real move that changes the effective order stores one saved position
     // per member, so the root reports a nonzero forgotten count.
-    result = fixture.run({"list",
-                          "order",
-                          "move",
-                          std::to_string(rootId),
-                          std::to_string(third.raw()),
-                          "--before",
-                          std::to_string(first.raw())});
+    result = fixture.run({
+      "list",
+      "order",
+      "move",
+      std::to_string(rootId),
+      std::to_string(third.raw()),
+      "--before",
+      std::to_string(first.raw()),
+    });
     REQUIRE(result.status == 0);
 
     result = fixture.run({"-O", "json", "list", "dump"});
@@ -333,22 +335,26 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     auto const otherId = parseCreatedListId(result.out);
 
-    result = fixture.run({"list",
-                          "order",
-                          "move",
-                          std::to_string(playlistId),
-                          std::to_string(third.raw()),
-                          "--before",
-                          std::to_string(first.raw())});
+    result = fixture.run({
+      "list",
+      "order",
+      "move",
+      std::to_string(playlistId),
+      std::to_string(third.raw()),
+      "--before",
+      std::to_string(first.raw()),
+    });
     REQUIRE(result.status == 0);
 
-    result = fixture.run({"list",
-                          "order",
-                          "move",
-                          std::to_string(otherId),
-                          std::to_string(fifth.raw()),
-                          "--before",
-                          std::to_string(fourth.raw())});
+    result = fixture.run({
+      "list",
+      "order",
+      "move",
+      std::to_string(otherId),
+      std::to_string(fifth.raw()),
+      "--before",
+      std::to_string(fourth.raw()),
+    });
     REQUIRE(result.status == 0);
 
     result = fixture.run({"-O", "json", "list", "dump"});
@@ -419,13 +425,15 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     auto const playlistId = parseCreatedListId(result.out);
 
-    result = fixture.run({"list",
-                          "order",
-                          "move",
-                          std::to_string(playlistId),
-                          std::to_string(gamma.raw()),
-                          "--before",
-                          std::to_string(alpha.raw())});
+    result = fixture.run({
+      "list",
+      "order",
+      "move",
+      std::to_string(playlistId),
+      std::to_string(gamma.raw()),
+      "--before",
+      std::to_string(alpha.raw()),
+    });
     REQUIRE(result.status == 0);
 
     result = fixture.run({"-O", "json", "list", "dump"});
@@ -493,13 +501,15 @@ namespace ao::cli::test
     REQUIRE(result.status == 0);
     auto const playlistId = parseCreatedListId(result.out);
 
-    result = fixture.run({"list",
-                          "order",
-                          "move",
-                          std::to_string(playlistId),
-                          std::to_string(gamma.raw()),
-                          "--before",
-                          std::to_string(alpha.raw())});
+    result = fixture.run({
+      "list",
+      "order",
+      "move",
+      std::to_string(playlistId),
+      std::to_string(gamma.raw()),
+      "--before",
+      std::to_string(alpha.raw()),
+    });
     REQUIRE(result.status == 0);
 
     result = fixture.run({"-O", "json", "list", "dump"});
@@ -528,13 +538,15 @@ namespace ao::cli::test
     // that empty membership would forget every saved position, so each edit
     // is refused.
     auto const storedFilterError = "List " + std::to_string(playlistId) + " stored filter";
-    checkDomainFailure(fixture.run({"list",
-                                    "order",
-                                    "move",
-                                    std::to_string(playlistId),
-                                    std::to_string(alpha.raw()),
-                                    "--before",
-                                    std::to_string(gamma.raw())}),
+    checkDomainFailure(fixture.run({
+                         "list",
+                         "order",
+                         "move",
+                         std::to_string(playlistId),
+                         std::to_string(alpha.raw()),
+                         "--before",
+                         std::to_string(gamma.raw()),
+                       }),
                        storedFilterError);
     checkDomainFailure(fixture.run({"list", "order", "reset", std::to_string(playlistId)}), storedFilterError);
     checkDomainFailure(fixture.run({"list", "order", "forget-hidden", std::to_string(playlistId)}), storedFilterError);

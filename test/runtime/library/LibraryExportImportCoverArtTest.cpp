@@ -687,13 +687,22 @@ library:
     // only visible when they cannot be confused.
     auto const fileBytes = media::file::test::requireSoleEmbeddedPicture(carrierPath);
     auto const fileCover = CoverSnapshot{
-      PictureType::Other, utility::computeSha256(fileBytes), static_cast<std::uint32_t>(fileBytes.size())};
+      PictureType::Other,
+      utility::computeSha256(fileBytes),
+      static_cast<std::uint32_t>(fileBytes.size()),
+    };
     auto const curatedBytes = lmdb::test::createTestData(48);
     auto const curatedCover = CoverSnapshot{
-      PictureType::FrontCover, utility::computeSha256(curatedBytes), static_cast<std::uint32_t>(curatedBytes.size())};
+      PictureType::FrontCover,
+      utility::computeSha256(curatedBytes),
+      static_cast<std::uint32_t>(curatedBytes.size()),
+    };
     auto const documentBytes = lmdb::test::createTestData(64);
     auto const documentCover = CoverSnapshot{
-      PictureType::FrontCover, utility::computeSha256(documentBytes), static_cast<std::uint32_t>(documentBytes.size())};
+      PictureType::FrontCover,
+      utility::computeSha256(documentBytes),
+      static_cast<std::uint32_t>(documentBytes.size()),
+    };
 
     SECTION("a metadata restore leaves the file's current art, whatever the database held")
     {

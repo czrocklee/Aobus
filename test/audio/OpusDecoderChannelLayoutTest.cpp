@@ -222,11 +222,13 @@ namespace ao::audio::test
       auto const appendPage = [&pages, &sequence](
                                 std::vector<std::uint8_t> packet, std::uint8_t headerType, std::int64_t granulePosition)
       {
-        pages.push_back(ao::test::ogg::Page{.headerType = headerType,
-                                            .granulePosition = granulePosition,
-                                            .pageSequence = sequence,
-                                            .lacingValues = ao::test::ogg::lacingFor({packet.size()}),
-                                            .payload = std::move(packet)});
+        pages.push_back(ao::test::ogg::Page{
+          .headerType = headerType,
+          .granulePosition = granulePosition,
+          .pageSequence = sequence,
+          .lacingValues = ao::test::ogg::lacingFor({packet.size()}),
+          .payload = std::move(packet),
+        });
         ++sequence;
       };
 
@@ -299,10 +301,11 @@ namespace ao::audio::test
       auto const fixture = parseOpusFixture("surround.opus");
 
       auto const& mapping = fixture.head.channelMapping;
-      auto const variant =
-        HeadVariant{.channels = 6,
-                    .channelMappingFamily = media::opus::kMappingFamilySurround,
-                    .mappingEntries = {mapping[0], mapping[1], mapping[2], mapping[3], mapping[3], 255}};
+      auto const variant = HeadVariant{
+        .channels = 6,
+        .channelMappingFamily = media::opus::kMappingFamilySurround,
+        .mappingEntries = {mapping[0], mapping[1], mapping[2], mapping[3], mapping[3], 255},
+      };
       return remuxWithHead(fixture, variant);
     }
   } // namespace
@@ -354,74 +357,105 @@ namespace ao::audio::test
     };
 
     auto const rows = std::vector{
-      LayoutRow{.fixture = "mono.opus",
-                .mappingPatterns = {{0}},
-                .wireSpeakers = {{.name = "FC", .bit = 0x4}},
-                .speakerMask = 0x4},
-      LayoutRow{.fixture = "short_pages.opus",
-                .mappingPatterns = {{0, 1}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1}, {.name = "FR", .bit = 0x2}},
-                .speakerMask = 0x3},
-      LayoutRow{.fixture = "surround.opus",
-                .mappingPatterns = {{0, 1, 2}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1}, {.name = "FC", .bit = 0x4}, {.name = "FR", .bit = 0x2}},
-                .speakerMask = 0x7,
-                .frames = kSurroundFrames},
-      LayoutRow{.fixture = "surround.opus",
-                .mappingPatterns = {{0, 1, 2, 3}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1},
-                                 {.name = "FR", .bit = 0x2},
-                                 {.name = "BL", .bit = 0x10},
-                                 {.name = "BR", .bit = 0x20}},
-                .speakerMask = 0x33,
-                .frames = kSurroundFrames},
-      LayoutRow{.fixture = "surround.opus",
-                .mappingPatterns = {{0, 1, 2, 3, 4}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1},
-                                 {.name = "FC", .bit = 0x4},
-                                 {.name = "FR", .bit = 0x2},
-                                 {.name = "BL", .bit = 0x10},
-                                 {.name = "BR", .bit = 0x20}},
-                .speakerMask = 0x37,
-                .frames = kSurroundFrames},
-      LayoutRow{.fixture = "surround.opus",
-                .mappingPatterns = {{0, 1, 2, 3, 4, 5}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1},
-                                 {.name = "FC", .bit = 0x4},
-                                 {.name = "FR", .bit = 0x2},
-                                 {.name = "BL", .bit = 0x10},
-                                 {.name = "BR", .bit = 0x20},
-                                 {.name = "LFE", .bit = 0x8}},
-                .speakerMask = 0x3F,
-                .frames = kSurroundFrames},
-      LayoutRow{.fixture = "surround.opus",
-                // The silent extra slot, then a coded repeat that keeps the
-                // extra slot distinguishable from every coded slot.
-                .mappingPatterns = {{0, 1, 2, 3, 4, 5, 255}, {0, 1, 2, 3, 4, 5, 0}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1},
-                                 {.name = "FC", .bit = 0x4},
-                                 {.name = "FR", .bit = 0x2},
-                                 {.name = "SL", .bit = 0x200},
-                                 {.name = "SR", .bit = 0x400},
-                                 {.name = "BC", .bit = 0x100},
-                                 {.name = "LFE", .bit = 0x8}},
-                .speakerMask = 0x70F,
-                .frames = kSurroundFrames},
-      LayoutRow{.fixture = "surround.opus",
-                // The silent extra slots, then coded repeats that keep the two
-                // extra slots distinguishable from each other, so a
-                // permutation that confuses them cannot pass both patterns.
-                .mappingPatterns = {{0, 1, 2, 3, 4, 5, 255, 255}, {0, 1, 2, 3, 4, 5, 0, 1}},
-                .wireSpeakers = {{.name = "FL", .bit = 0x1},
-                                 {.name = "FC", .bit = 0x4},
-                                 {.name = "FR", .bit = 0x2},
-                                 {.name = "SL", .bit = 0x200},
-                                 {.name = "SR", .bit = 0x400},
-                                 {.name = "BL", .bit = 0x10},
-                                 {.name = "BR", .bit = 0x20},
-                                 {.name = "LFE", .bit = 0x8}},
-                .speakerMask = 0x63F,
-                .frames = kSurroundFrames},
+      LayoutRow{
+        .fixture = "mono.opus",
+        .mappingPatterns = {{0}},
+        .wireSpeakers = {{.name = "FC", .bit = 0x4}},
+        .speakerMask = 0x4,
+      },
+      LayoutRow{
+        .fixture = "short_pages.opus",
+        .mappingPatterns = {{0, 1}},
+        .wireSpeakers = {{.name = "FL", .bit = 0x1}, {.name = "FR", .bit = 0x2}},
+        .speakerMask = 0x3,
+      },
+      LayoutRow{
+        .fixture = "surround.opus",
+        .mappingPatterns = {{0, 1, 2}},
+        .wireSpeakers = {{.name = "FL", .bit = 0x1}, {.name = "FC", .bit = 0x4}, {.name = "FR", .bit = 0x2}},
+        .speakerMask = 0x7,
+        .frames = kSurroundFrames,
+      },
+      LayoutRow{
+        .fixture = "surround.opus",
+        .mappingPatterns = {{0, 1, 2, 3}},
+        .wireSpeakers =
+          {
+            {.name = "FL", .bit = 0x1},
+            {.name = "FR", .bit = 0x2},
+            {.name = "BL", .bit = 0x10},
+            {.name = "BR", .bit = 0x20},
+          },
+        .speakerMask = 0x33,
+        .frames = kSurroundFrames,
+      },
+      LayoutRow{
+        .fixture = "surround.opus",
+        .mappingPatterns = {{0, 1, 2, 3, 4}},
+        .wireSpeakers =
+          {
+            {.name = "FL", .bit = 0x1},
+            {.name = "FC", .bit = 0x4},
+            {.name = "FR", .bit = 0x2},
+            {.name = "BL", .bit = 0x10},
+            {.name = "BR", .bit = 0x20},
+          },
+        .speakerMask = 0x37,
+        .frames = kSurroundFrames,
+      },
+      LayoutRow{
+        .fixture = "surround.opus",
+        .mappingPatterns = {{0, 1, 2, 3, 4, 5}},
+        .wireSpeakers =
+          {
+            {.name = "FL", .bit = 0x1},
+            {.name = "FC", .bit = 0x4},
+            {.name = "FR", .bit = 0x2},
+            {.name = "BL", .bit = 0x10},
+            {.name = "BR", .bit = 0x20},
+            {.name = "LFE", .bit = 0x8},
+          },
+        .speakerMask = 0x3F,
+        .frames = kSurroundFrames,
+      },
+      LayoutRow{
+        .fixture = "surround.opus",
+        // The silent extra slot, then a coded repeat that keeps the
+        // extra slot distinguishable from every coded slot.
+        .mappingPatterns = {{0, 1, 2, 3, 4, 5, 255}, {0, 1, 2, 3, 4, 5, 0}},
+        .wireSpeakers =
+          {
+            {.name = "FL", .bit = 0x1},
+            {.name = "FC", .bit = 0x4},
+            {.name = "FR", .bit = 0x2},
+            {.name = "SL", .bit = 0x200},
+            {.name = "SR", .bit = 0x400},
+            {.name = "BC", .bit = 0x100},
+            {.name = "LFE", .bit = 0x8},
+          },
+        .speakerMask = 0x70F,
+        .frames = kSurroundFrames,
+      },
+      LayoutRow{
+        .fixture = "surround.opus",
+        // The silent extra slots, then coded repeats that keep the two
+        // extra slots distinguishable from each other, so a
+        // permutation that confuses them cannot pass both patterns.
+        .mappingPatterns = {{0, 1, 2, 3, 4, 5, 255, 255}, {0, 1, 2, 3, 4, 5, 0, 1}},
+        .wireSpeakers =
+          {
+            {.name = "FL", .bit = 0x1},
+            {.name = "FC", .bit = 0x4},
+            {.name = "FR", .bit = 0x2},
+            {.name = "SL", .bit = 0x200},
+            {.name = "SR", .bit = 0x400},
+            {.name = "BL", .bit = 0x10},
+            {.name = "BR", .bit = 0x20},
+            {.name = "LFE", .bit = 0x8},
+          },
+        .speakerMask = 0x63F,
+        .frames = kSurroundFrames,
+      },
     };
 
     for (auto const& row : rows)
@@ -461,17 +495,23 @@ namespace ao::audio::test
         // WAVE order, while family 255 assigns no speakers and keeps the
         // head's own slot order, so its bytes are the native ordinal
         // reference for where every coded stream landed.
-        auto const identified = decodeVariant(HeadVariant{.channels = channels,
-                                                          .channelMappingFamily = media::opus::kMappingFamilySurround,
-                                                          .mappingEntries = entries},
-                                              ChannelLayoutOrigin::Identified,
-                                              row.speakerMask);
+        auto const identified = decodeVariant(
+          HeadVariant{
+            .channels = channels,
+            .channelMappingFamily = media::opus::kMappingFamilySurround,
+            .mappingEntries = entries,
+          },
+          ChannelLayoutOrigin::Identified,
+          row.speakerMask);
 
-        auto const ordinal = decodeVariant(HeadVariant{.channels = channels,
-                                                       .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
-                                                       .mappingEntries = entries},
-                                           ChannelLayoutOrigin::Unknown,
-                                           0);
+        auto const ordinal = decodeVariant(
+          HeadVariant{
+            .channels = channels,
+            .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
+            .mappingEntries = entries,
+          },
+          ChannelLayoutOrigin::Unknown,
+          0);
 
         for (std::uint8_t waveChannel = 0; waveChannel < channels; ++waveChannel)
         {
@@ -514,14 +554,20 @@ namespace ao::audio::test
     SECTION("An identity mapping retains the header-defined slot order")
     {
       auto const variant = HeadVariant{
-        .channels = 2, .channelMappingFamily = media::opus::kMappingFamilyDiscrete, .mappingEntries = {0, 1}};
+        .channels = 2,
+        .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
+        .mappingEntries = {0, 1},
+      };
       CHECK(openDiscrete(variant) == original);
     }
 
     SECTION("A duplicate mapping entry repeats one coded index in both slots")
     {
       auto const variant = HeadVariant{
-        .channels = 2, .channelMappingFamily = media::opus::kMappingFamilyDiscrete, .mappingEntries = {0, 0}};
+        .channels = 2,
+        .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
+        .mappingEntries = {0, 0},
+      };
 
       // Both output slots carry the first coded channel, because identities
       // describe output slots, not uniqueness of coded indices.
@@ -540,7 +586,10 @@ namespace ao::audio::test
     SECTION("A silent mapping entry decodes its slot to silence")
     {
       auto const variant = HeadVariant{
-        .channels = 2, .channelMappingFamily = media::opus::kMappingFamilyDiscrete, .mappingEntries = {0, 255}};
+        .channels = 2,
+        .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
+        .mappingEntries = {0, 255},
+      };
       auto const samples = openDiscrete(variant);
       REQUIRE(samples.size() == original.size());
 
@@ -566,10 +615,11 @@ namespace ao::audio::test
     REQUIRE(fixture.head.channels == 6);
 
     auto const& mapping = fixture.head.channelMapping;
-    auto const variant =
-      HeadVariant{.channels = 6,
-                  .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
-                  .mappingEntries = {mapping[0], mapping[1], mapping[2], mapping[3], mapping[4], mapping[5]}};
+    auto const variant = HeadVariant{
+      .channels = 6,
+      .channelMappingFamily = media::opus::kMappingFamilyDiscrete,
+      .mappingEntries = {mapping[0], mapping[1], mapping[2], mapping[3], mapping[4], mapping[5]},
+    };
 
     // The original identifies as 5.1 and publishes WAVE order, so its decoded
     // bytes are the reference the rewrite is compared against.

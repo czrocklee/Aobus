@@ -423,18 +423,24 @@ namespace ao::query::detail::test
   TEST_CASE("CompletionTokenizer - keeps multi-character operators as single tokens")
   {
     checkTokens("! =",
-                {{CompletionTokenKind::PrefixOperator, 0, 1, "!"},
-                 {CompletionTokenKind::Whitespace, 1, 2, " "},
-                 {CompletionTokenKind::RelationalOperator, 2, 3, "="}});
+                {
+                  {CompletionTokenKind::PrefixOperator, 0, 1, "!"},
+                  {CompletionTokenKind::Whitespace, 1, 2, " "},
+                  {CompletionTokenKind::RelationalOperator, 2, 3, "="},
+                });
     checkTokens("& &",
-                {{CompletionTokenKind::Unknown, 0, 1, "&"},
-                 {CompletionTokenKind::Whitespace, 1, 2, " "},
-                 {CompletionTokenKind::Unknown, 2, 3, "&"}});
+                {
+                  {CompletionTokenKind::Unknown, 0, 1, "&"},
+                  {CompletionTokenKind::Whitespace, 1, 2, " "},
+                  {CompletionTokenKind::Unknown, 2, 3, "&"},
+                });
     checkTokens("..", {{CompletionTokenKind::RangeDelimiter, 0, 2, ".."}});
     checkTokens(". .",
-                {{CompletionTokenKind::Unknown, 0, 1, "."},
-                 {CompletionTokenKind::Whitespace, 1, 2, " "},
-                 {CompletionTokenKind::Unknown, 2, 3, "."}});
+                {
+                  {CompletionTokenKind::Unknown, 0, 1, "."},
+                  {CompletionTokenKind::Whitespace, 1, 2, " "},
+                  {CompletionTokenKind::Unknown, 2, 3, "."},
+                });
   }
 
   TEST_CASE("CompletionTokenizer - classifies literal kinds")

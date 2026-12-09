@@ -63,11 +63,13 @@ namespace ao::media::ogg
         return std::nullopt;
       }
 
-      return PageView{.header = header,
-                      .segmentTable = segmentTable,
-                      .payload = pageBytes.subspan(payloadOffset, payloadSize),
-                      .payloadOffset = offset + payloadOffset,
-                      .totalSize = payloadOffset + payloadSize};
+      return PageView{
+        .header = header,
+        .segmentTable = segmentTable,
+        .payload = pageBytes.subspan(payloadOffset, payloadSize),
+        .payloadOffset = offset + payloadOffset,
+        .totalSize = payloadOffset + payloadSize,
+      };
     }
 
     bool isPacketContinuation(std::span<std::byte const> segmentTable) noexcept
@@ -103,16 +105,22 @@ namespace ao::media::ogg
       {
         auto const run = payload.subspan(runOffset, runSize);
         _reassembled.insert(_reassembled.end(), run.begin(), run.end());
-        _packets.push_back(PacketEntry{.offset = optPending->startOffset,
-                                       .size = _reassembled.size() - optPending->startOffset,
-                                       .pageOffset = optPending->pageOffset,
-                                       .isReassembled = true});
+        _packets.push_back(PacketEntry{
+          .offset = optPending->startOffset,
+          .size = _reassembled.size() - optPending->startOffset,
+          .pageOffset = optPending->pageOffset,
+          .isReassembled = true,
+        });
         optPending.reset();
       }
       else
       {
         _packets.push_back(PacketEntry{
-          .offset = payloadOffset + runOffset, .size = runSize, .pageOffset = pageOffset, .isReassembled = false});
+          .offset = payloadOffset + runOffset,
+          .size = runSize,
+          .pageOffset = pageOffset,
+          .isReassembled = false,
+        });
       }
 
       runOffset += runSize;
@@ -220,9 +228,11 @@ namespace ao::media::ogg
           demuxer._granulesOrdered = false;
         }
 
-        demuxer._pageEnds.push_back(PageEnd{.firstPacketIndex = firstPacketIndex,
-                                            .granulePosition = granulePosition,
-                                            .endsOnEndOfStreamPage = isEndOfStream});
+        demuxer._pageEnds.push_back(PageEnd{
+          .firstPacketIndex = firstPacketIndex,
+          .granulePosition = granulePosition,
+          .endsOnEndOfStreamPage = isEndOfStream,
+        });
       }
 
       offset += page.totalSize;
@@ -276,10 +286,12 @@ namespace ao::media::ogg
     AO_EXPECTS(index < _pageEnds.size());
     auto const& entry = _pageEnds[index];
     auto const endPacketIndex = index + 1 < _pageEnds.size() ? _pageEnds[index + 1].firstPacketIndex : _packets.size();
-    return PageGroup{.firstPacketIndex = entry.firstPacketIndex,
-                     .packetCount = endPacketIndex - entry.firstPacketIndex,
-                     .granulePosition = entry.granulePosition,
-                     .endsOnEndOfStreamPage = entry.endsOnEndOfStreamPage};
+    return PageGroup{
+      .firstPacketIndex = entry.firstPacketIndex,
+      .packetCount = endPacketIndex - entry.firstPacketIndex,
+      .granulePosition = entry.granulePosition,
+      .endsOnEndOfStreamPage = entry.endsOnEndOfStreamPage,
+    };
   }
 
   Demuxer::Restart Demuxer::restartAtGranule(std::int64_t granulePosition) const noexcept

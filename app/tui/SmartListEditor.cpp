@@ -89,7 +89,7 @@ namespace ao::tui
               FieldRow{.labelId = MessageId::ListFieldExpression,
                        .input = TextFieldModel{_baseline.expression},
                        .completes = true,
-                       .placeholderId = MessageId::TuiListExpressionPlaceholder}}
+                       .placeholderId = MessageId::TuiListExpressionPlaceholder,},}
     , _completionProvider{std::move(completionProvider)}
   {
   }

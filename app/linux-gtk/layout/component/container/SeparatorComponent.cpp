@@ -49,16 +49,24 @@ namespace ao::gtk::layout
 
   void registerSeparatorComponent(ComponentRegistry& registry)
   {
-    registry.registerComponent({.id = "separator",
-                                .displayName = "Separator",
-                                .category = ComponentCategory::Container,
-                                .properties = {{.name = "orientation",
-                                                .kind = PropertyKind::Enum,
-                                                .label = "Orientation",
-                                                .defaultValue = LayoutValue{"horizontal"},
-                                                .enumValues = {"horizontal", "vertical"}}},
-                                .minChildren = 0,
-                                .optMaxChildren = 0},
-                               createSeparator);
+    registry.registerComponent(
+      {
+        .id = "separator",
+        .displayName = "Separator",
+        .category = ComponentCategory::Container,
+        .properties =
+          {
+            {
+              .name = "orientation",
+              .kind = PropertyKind::Enum,
+              .label = "Orientation",
+              .defaultValue = LayoutValue{"horizontal"},
+              .enumValues = {"horizontal", "vertical"},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
+      createSeparator);
   }
 } // namespace ao::gtk::layout

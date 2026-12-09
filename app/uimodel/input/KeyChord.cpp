@@ -219,11 +219,14 @@ namespace ao::uimodel
 
   std::string KeyChord::toString() const
   {
-    static constexpr auto kOrdered =
-      std::array<std::pair<KeyModifier, std::string_view>, 4>{{{KeyModifier::Ctrl, "Ctrl"},
-                                                               {KeyModifier::Shift, "Shift"},
-                                                               {KeyModifier::Alt, "Alt"},
-                                                               {KeyModifier::Super, "Super"}}};
+    static constexpr auto kOrdered = std::array<std::pair<KeyModifier, std::string_view>, 4>{
+      {
+        {KeyModifier::Ctrl, "Ctrl"},
+        {KeyModifier::Shift, "Shift"},
+        {KeyModifier::Alt, "Alt"},
+        {KeyModifier::Super, "Super"},
+      },
+    };
 
     auto result = std::string{};
 

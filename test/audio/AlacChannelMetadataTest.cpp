@@ -214,7 +214,11 @@ namespace ao::audio::test
   TEST_CASE("AlacDecoderSession - compact configuration supplies decoded geometry independently of sample entry fields")
   {
     auto const options = AlacFrameTestOptions{
-      .channels = 4, .precisionBits = 16, .packetCount = 2, .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004)};
+      .channels = 4,
+      .precisionBits = 16,
+      .packetCount = 2,
+      .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004),
+    };
     auto bytes = buildAlacUncompressedFileBytes(options);
     auto const fileBytes = utility::bytes::view(std::span<std::uint8_t const>{bytes});
     auto const demuxerRes = media::mp4::Demuxer::parse(fileBytes, "alac");
@@ -335,10 +339,12 @@ namespace ao::audio::test
       // MPEG 5.1 C: L C R Ls Rs LFE.
       {6, 0x007B0006, 0x3F, {0x52, 0x51, 0x76, 0x75, 0x64, 0x63, 0xC4, 0xC4, 0xE8, 0xE8, 0x2A, 0x29}},
       // MPEG 7.1 A: L R C LFE Ls Rs Lc Rc.
-      {8,
-       0x007E0008,
-       0xFF,
-       {0x52, 0x51, 0x64, 0x63, 0x76, 0x75, 0xE8, 0xE8, 0x2A, 0x29, 0xC4, 0xC4, 0x4E, 0x4D, 0xA0, 0xA0}},
+      {
+        8,
+        0x007E0008,
+        0xFF,
+        {0x52, 0x51, 0x64, 0x63, 0x76, 0x75, 0xE8, 0xE8, 0x2A, 0x29, 0xC4, 0xC4, 0x4E, 0x4D, 0xA0, 0xA0},
+      },
     };
 
     for (auto const& testCase : cases)
@@ -510,9 +516,11 @@ namespace ao::audio::test
       for (bool const badFirst : {false, true})
       {
         CAPTURE(badFirst);
-        checkMetadata({.channels = channels,
-                       .sampleEntryPrefix = badFirst ? bad : good,
-                       .sampleEntrySuffix = badFirst ? good : bad});
+        checkMetadata({
+          .channels = channels,
+          .sampleEntryPrefix = badFirst ? bad : good,
+          .sampleEntrySuffix = badFirst ? good : bad,
+        });
       }
     }
   }
@@ -619,8 +627,10 @@ namespace ao::audio::test
     }
 
     checkMetadata({.channels = 4, .cookieSuffix = makeAlacChannelLayoutAtom(0x00730004)});
-    checkMetadata({.channels = 4,
-                   .cookieSuffix = ao::test::mp4::makeExtendedFromCompactAtom(makeAlacChannelLayoutAtom(0x00740004))});
+    checkMetadata({
+      .channels = 4,
+      .cookieSuffix = ao::test::mp4::makeExtendedFromCompactAtom(makeAlacChannelLayoutAtom(0x00740004)),
+    });
   }
 
   TEST_CASE("AlacDecoderSession - nonzero reserved cookie layout words cannot be reinterpreted as generic fields")
@@ -670,7 +680,10 @@ namespace ao::audio::test
       {
         CAPTURE(tail.name, insideCookie);
         auto options = AlacFrameTestOptions{
-          .channels = 4, .packetCount = 2, .sampleEntryPrefix = makeAlacChannelLayoutAtom(0x00740004)};
+          .channels = 4,
+          .packetCount = 2,
+          .sampleEntryPrefix = makeAlacChannelLayoutAtom(0x00740004),
+        };
 
         if (insideCookie)
         {
@@ -696,7 +709,10 @@ namespace ao::audio::test
     for (auto const& prefix : std::vector{malformed, zeroSized})
     {
       auto const options = AlacFrameTestOptions{
-        .channels = 4, .sampleEntryPrefix = prefix, .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004)};
+        .channels = 4,
+        .sampleEntryPrefix = prefix,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004),
+      };
       auto const temp = ao::test::TempFile{buildAlacUncompressedFileBytes(options), ".m4a"};
       auto const concreteRes = AlacDecoderSession::open(temp.path, std::nullopt);
       REQUIRE_FALSE(concreteRes);

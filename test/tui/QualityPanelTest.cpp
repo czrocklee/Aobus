@@ -113,8 +113,11 @@ namespace ao::tui::test
       rt::PlaybackTransportSnapshot{
         .output =
           rt::OutputState{
-            .selectedDevice = audio::OutputDeviceSelection{.backendId = audio::BackendId{"mock_backend"},
-                                                           .deviceId = audio::DeviceId{"dac"}},
+            .selectedDevice =
+              audio::OutputDeviceSelection{
+                .backendId = audio::BackendId{"mock_backend"},
+                .deviceId = audio::DeviceId{"dac"},
+              },
             .availableBackends =
               std::vector{
                 audio::OutputCatalogEntry{
@@ -142,7 +145,9 @@ namespace ao::tui::test
                   .findings =
                     std::vector{
                       audio::QualityFinding{
-                        .kind = audio::QualityFindingKind::BitPerfect, .quality = audio::Quality::BitwisePerfect},
+                        .kind = audio::QualityFindingKind::BitPerfect,
+                        .quality = audio::Quality::BitwisePerfect,
+                      },
                     },
                 },
                 audio::NodeQualityAssessment{
@@ -154,9 +159,13 @@ namespace ao::tui::test
                   .findings =
                     std::vector{
                       audio::QualityFinding{
-                        .kind = audio::QualityFindingKind::BitPerfect, .quality = audio::Quality::BitwisePerfect},
-                      audio::QualityFinding{.kind = audio::QualityFindingKind::SoftwareVolumeModification,
-                                            .quality = audio::Quality::LinearIntervention},
+                        .kind = audio::QualityFindingKind::BitPerfect,
+                        .quality = audio::Quality::BitwisePerfect,
+                      },
+                      audio::QualityFinding{
+                        .kind = audio::QualityFindingKind::SoftwareVolumeModification,
+                        .quality = audio::Quality::LinearIntervention,
+                      },
                     },
                 },
               },
@@ -184,10 +193,14 @@ namespace ao::tui::test
           .selectedDevice = {.backendId = audio::kBackendPipeWire, .deviceId = audio::DeviceId{"dac"}},
           .availableBackends =
             {
-              {.descriptor = {.id = audio::kBackendAlsa},
-               .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Other DAC"}}},
-              {.descriptor = {.id = audio::kBackendPipeWire},
-               .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Selected Studio Digital Audio Converter"}}},
+              {
+                .descriptor = {.id = audio::kBackendAlsa},
+                .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Other DAC"}},
+              },
+              {
+                .descriptor = {.id = audio::kBackendPipeWire},
+                .devices = {{.id = audio::DeviceId{"dac"}, .displayName = "Selected Studio Digital Audio Converter"}},
+              },
             },
         },
     };
@@ -221,8 +234,13 @@ namespace ao::tui::test
     auto state = rt::PlaybackTransportSnapshot{
       .output =
         rt::OutputState{
-          .availableBackends = {{.descriptor = {.id = audio::kBackendCoreAudio},
-                                 .devices = {{.displayName = "Other backend default", .isDefault = true}}}},
+          .availableBackends =
+            {
+              {
+                .descriptor = {.id = audio::kBackendCoreAudio},
+                .devices = {{.displayName = "Other backend default", .isDefault = true}},
+              },
+            },
         },
     };
 
@@ -247,33 +265,47 @@ namespace ao::tui::test
   TEST_CASE("QualityPanel - localizes semantic copy and preserves external names")
   {
     auto const textCatalog = ao::test::messageCatalog("de-DE");
-    auto state =
-      rt::PlaybackTransportSnapshot{
-        .output =
-          rt::OutputState{
-            .selectedDevice = audio::OutputDeviceSelection{.backendId = audio::BackendId{"mock_backend"},
-                                                           .deviceId = audio::DeviceId{"dac"}},
-            .availableBackends = {audio::OutputCatalogEntry{
-              .descriptor = {.id = audio::BackendId{"mock_backend"}},
-              .devices = {audio::Device{.id = audio::DeviceId{"dac"}, .displayName = "Dvořák DAC"}},
-            }},
-          },
-        .quality =
-          audio::QualityResult{
-            .sourceQuality = audio::Quality::BitwisePerfect,
-            .pipelineQuality = audio::Quality::LinearIntervention,
-            .overall = audio::Quality::LinearIntervention,
-            .assessments = {audio::NodeQualityAssessment{
-              .nodeName = "誰か",
-              .nodeType = audio::flow::NodeType::Source,
-              .optFormat = cdFormat(),
-              .findings = {audio::QualityFinding{
-                .kind = audio::QualityFindingKind::Resampling,
-                .quality = audio::Quality::LinearIntervention,
-                .optFromFormat = cdFormat(),
-                .optToFormat = audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
-              }},
-            }}},
+    auto
+      state =
+        rt::PlaybackTransportSnapshot{
+          .output =
+            rt::OutputState{
+              .selectedDevice =
+                audio::OutputDeviceSelection{
+                  .backendId = audio::BackendId{"mock_backend"},
+                  .deviceId = audio::DeviceId{"dac"},
+                },
+              .availableBackends =
+                {
+                  audio::OutputCatalogEntry{
+                    .descriptor = {.id = audio::BackendId{"mock_backend"}},
+                    .devices = {audio::Device{.id = audio::DeviceId{"dac"}, .displayName = "Dvořák DAC"}},
+                  },
+                },
+            },
+          .quality =
+            audio::QualityResult{
+              .sourceQuality = audio::Quality::BitwisePerfect,
+              .pipelineQuality = audio::Quality::LinearIntervention,
+              .overall = audio::Quality::LinearIntervention,
+              .assessments =
+                {
+                  audio::NodeQualityAssessment{
+                    .nodeName = "誰か",
+                    .nodeType = audio::flow::NodeType::Source,
+                    .optFormat = cdFormat(),
+                    .findings =
+                      {
+                        audio::QualityFinding{
+                          .kind = audio::QualityFindingKind::Resampling,
+                          .quality = audio::Quality::LinearIntervention,
+                          .optFromFormat = cdFormat(),
+                          .optToFormat = audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
+                        },
+                      },
+                  },
+                },
+            },
     };
 
     auto const text = renderText(qualityPanel(textCatalog, state, defaultKeymapPlan(), 0).elementPtr, 96);
@@ -351,23 +383,31 @@ namespace ao::tui::test
     };
 
     auto const cases = std::vector<Case>{
-      {.locale = "en-US",
-       .confidence = audio::ChannelConfidence::Unknown,
-       .headlineChunks = {"Bit-perfect PCM", "(observed", "software", "path)"},
-       .noteChunks = {"Channel layout", "not", "identified"},
-       .noteWraps = true},
-      {.locale = "en-US",
-       .confidence = audio::ChannelConfidence::Unverified,
-       .headlineChunks = {"Bit-perfect PCM", "(observed", "software", "path)"},
-       .noteChunks = {"Channel delivery", "not", "proved"}},
-      {.locale = "zh-CN",
-       .confidence = audio::ChannelConfidence::Unknown,
-       .headlineChunks = {"Bit-Perfect", "PCM", "（已观测的软件链路）"},
-       .noteChunks = {"声道布局未识别"}},
-      {.locale = "zh-CN",
-       .confidence = audio::ChannelConfidence::Unverified,
-       .headlineChunks = {"Bit-Perfect", "PCM", "（已观测的软件链路）"},
-       .noteChunks = {"声道传递尚未证实"}},
+      {
+        .locale = "en-US",
+        .confidence = audio::ChannelConfidence::Unknown,
+        .headlineChunks = {"Bit-perfect PCM", "(observed", "software", "path)"},
+        .noteChunks = {"Channel layout", "not", "identified"},
+        .noteWraps = true,
+      },
+      {
+        .locale = "en-US",
+        .confidence = audio::ChannelConfidence::Unverified,
+        .headlineChunks = {"Bit-perfect PCM", "(observed", "software", "path)"},
+        .noteChunks = {"Channel delivery", "not", "proved"},
+      },
+      {
+        .locale = "zh-CN",
+        .confidence = audio::ChannelConfidence::Unknown,
+        .headlineChunks = {"Bit-Perfect", "PCM", "（已观测的软件链路）"},
+        .noteChunks = {"声道布局未识别"},
+      },
+      {
+        .locale = "zh-CN",
+        .confidence = audio::ChannelConfidence::Unverified,
+        .headlineChunks = {"Bit-Perfect", "PCM", "（已观测的软件链路）"},
+        .noteChunks = {"声道传递尚未证实"},
+      },
     };
     // A 32-cell constrained popup has room for its border and body gutters.
     // The English Unknown note must wrap; the shorter CJK notes fit in cells,
@@ -380,11 +420,14 @@ namespace ao::tui::test
       CAPTURE(testCase.locale, testCase.confidence);
       auto const catalog = ao::test::messageCatalog(testCase.locale);
       auto const state = rt::PlaybackTransportSnapshot{
-        .quality = {.sourceQuality = audio::Quality::BitwisePerfect,
-                    .pipelineQuality = audio::Quality::BitwisePerfect,
-                    .overall = audio::Quality::BitwisePerfect,
-                    .channelConfidence = testCase.confidence,
-                    .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
+        .quality =
+          {
+            .sourceQuality = audio::Quality::BitwisePerfect,
+            .pipelineQuality = audio::Quality::BitwisePerfect,
+            .overall = audio::Quality::BitwisePerfect,
+            .channelConfidence = testCase.confidence,
+            .assessments = {{.nodeType = audio::flow::NodeType::Source}},
+          },
       };
       auto const presentation = uimodel::AudioQualityFormatter{catalog}.presentation(state.quality);
       auto const wide =

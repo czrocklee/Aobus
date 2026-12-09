@@ -953,10 +953,12 @@ namespace ao::media::mp4
       return std::nullopt;
     }
 
-    return PresentationEdit{.firstTime = optEdit->mediaTime,
-                            .duration = units * numerator,
-                            .regularPacketDuration = regularDelta,
-                            .lastPacketDuration = lastDelta};
+    return PresentationEdit{
+      .firstTime = optEdit->mediaTime,
+      .duration = units * numerator,
+      .regularPacketDuration = regularDelta,
+      .lastPacketDuration = lastDelta,
+    };
   }
 
   Result<> Demuxer::parseTrack(std::string_view targetFormat)

@@ -20,25 +20,11 @@ namespace clang::tidy::aobus
       "Handle|"
       "TempDir|TempFile|Token|Raii|Blocker)$";
 
-    inline constexpr auto kRaiiSuffixes = std::to_array<std::string_view>({"Guard",
-                                                                           "Subscription",
-                                                                           "Registration",
-                                                                           "Scope",
-                                                                           "Session",
-                                                                           "Lock",
-                                                                           "Transaction",
-                                                                           "Timer",
-                                                                           "Writer",
-                                                                           "Reader",
-                                                                           "Changes",
-                                                                           "Tasks",
-                                                                           "Future",
-                                                                           "Handle",
-                                                                           "TempDir",
-                                                                           "TempFile",
-                                                                           "Token",
-                                                                           "Raii",
-                                                                           "Blocker"});
+    inline constexpr auto kRaiiSuffixes = std::to_array<std::string_view>({
+      "Guard",   "Subscription", "Registration", "Scope",   "Session", "Lock",   "Transaction",
+      "Timer",   "Writer",       "Reader",       "Changes", "Tasks",   "Future", "Handle",
+      "TempDir", "TempFile",     "Token",        "Raii",    "Blocker",
+    });
 
     bool isScopedOrRaiiType(QualType type, ASTContext& context);
     bool hasScopedOrRaiiTypeOwnership(QualType type, ASTContext& context);

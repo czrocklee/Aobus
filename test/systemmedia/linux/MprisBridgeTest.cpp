@@ -358,16 +358,18 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisArtUrlCache - exports library cover art resources as file URLs", "[concurrency]")
   {
     constexpr auto kResourceId = ResourceId{77};
-    constexpr auto kPngBytes = std::array{std::byte{0x89},
-                                          std::byte{0x50},
-                                          std::byte{0x4E},
-                                          std::byte{0x47},
-                                          std::byte{0x0D},
-                                          std::byte{0x0A},
-                                          std::byte{0x1A},
-                                          std::byte{0x0A},
-                                          std::byte{0x00},
-                                          std::byte{0x01}};
+    constexpr auto kPngBytes = std::array{
+      std::byte{0x89},
+      std::byte{0x50},
+      std::byte{0x4E},
+      std::byte{0x47},
+      std::byte{0x0D},
+      std::byte{0x0A},
+      std::byte{0x1A},
+      std::byte{0x0A},
+      std::byte{0x00},
+      std::byte{0x01},
+    };
     constexpr auto kUnknownBytes = std::array{std::byte{0x00}, std::byte{0x01}, std::byte{0x02}};
 
     CHECK(MprisArtUrlCache::extensionForBytes(kUnknownBytes) == ".img");
@@ -554,26 +556,30 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisArtUrlCache - independent resource handles retain content-addressed files", "[concurrency]")
   {
     constexpr auto kResourceId = ResourceId{91};
-    auto const pngBytes = std::vector{std::byte{0x89},
-                                      std::byte{0x50},
-                                      std::byte{0x4E},
-                                      std::byte{0x47},
-                                      std::byte{0x0D},
-                                      std::byte{0x0A},
-                                      std::byte{0x1A},
-                                      std::byte{0x0A},
-                                      std::byte{0x00},
-                                      std::byte{0x01}};
-    auto const jpegBytes = std::vector{std::byte{0xFF},
-                                       std::byte{0xD8},
-                                       std::byte{0xFF},
-                                       std::byte{0xDB},
-                                       std::byte{0x00},
-                                       std::byte{0x01},
-                                       std::byte{0x02},
-                                       std::byte{0x03},
-                                       std::byte{0x04},
-                                       std::byte{0x05}};
+    auto const pngBytes = std::vector{
+      std::byte{0x89},
+      std::byte{0x50},
+      std::byte{0x4E},
+      std::byte{0x47},
+      std::byte{0x0D},
+      std::byte{0x0A},
+      std::byte{0x1A},
+      std::byte{0x0A},
+      std::byte{0x00},
+      std::byte{0x01},
+    };
+    auto const jpegBytes = std::vector{
+      std::byte{0xFF},
+      std::byte{0xD8},
+      std::byte{0xFF},
+      std::byte{0xDB},
+      std::byte{0x00},
+      std::byte{0x01},
+      std::byte{0x02},
+      std::byte{0x03},
+      std::byte{0x04},
+      std::byte{0x05},
+    };
     REQUIRE(pngBytes.size() == jpegBytes.size());
 
     auto executor = rt::test::QueuedExecutor{};
@@ -1096,11 +1102,13 @@ namespace ao::systemmedia::test
     rt::test::addReadyAudioProvider(runtime);
     auto const fixturePath = audio::test::requireAudioFixture("basic_metadata.flac").string();
     auto const trackId = addRuntimeTrack(fixture,
-                                         library::test::TrackSpec{.title = "MPRIS Seek",
-                                                                  .artist = "Desktop Artist",
-                                                                  .album = "Desktop Album",
-                                                                  .uri = fixturePath,
-                                                                  .duration = std::chrono::seconds{10}});
+                                         library::test::TrackSpec{
+                                           .title = "MPRIS Seek",
+                                           .artist = "Desktop Artist",
+                                           .album = "Desktop Album",
+                                           .uri = fixturePath,
+                                           .duration = std::chrono::seconds{10},
+                                         });
     auto const nextTrackId =
       addRuntimeTrack(fixture, library::test::TrackSpec{.title = "MPRIS Next", .uri = fixturePath});
 

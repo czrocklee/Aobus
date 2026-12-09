@@ -116,10 +116,12 @@ namespace ao::query::test
 
     SECTION("Treats bare tag variables as complete expressions")
     {
-      auto const cases = std::array{std::string{"#rock "},
-                                    std::string{"  #title "},
-                                    std::string{R"(#"90s Rock" )"},
-                                    std::string{R"(#["90s Rock"] )"}};
+      auto const cases = std::array{
+        std::string{"#rock "},
+        std::string{"  #title "},
+        std::string{R"(#"90s Rock" )"},
+        std::string{R"(#["90s Rock"] )"},
+      };
 
       for (auto const& text : cases)
       {

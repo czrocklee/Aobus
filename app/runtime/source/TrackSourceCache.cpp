@@ -568,8 +568,10 @@ namespace ao::rt
   {
     TrackSourceCacheOperationCounts RuntimeOperationProbe::counts(TrackSourceCache const& cache) noexcept
     {
-      return {.expiredAdHocSourcesPruned = cache._implPtr->_expiredAdHocSourcePruneCount,
-              .partitionedMembershipScans = counts(cache._implPtr->_smartEvaluator).partitionedMembershipScans};
+      return {
+        .expiredAdHocSourcesPruned = cache._implPtr->_expiredAdHocSourcePruneCount,
+        .partitionedMembershipScans = counts(cache._implPtr->_smartEvaluator).partitionedMembershipScans,
+      };
     }
   } // namespace detail
 } // namespace ao::rt

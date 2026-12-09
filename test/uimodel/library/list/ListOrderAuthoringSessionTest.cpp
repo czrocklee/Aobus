@@ -54,7 +54,8 @@ namespace ao::uimodel::test
         , listId{
             ao::test::requireValue(runtime.commandsFixture.runTask(runtime.commands().createListAsync(rt::ListDraft{
               .name = "Ordered",
-            })))}
+            }))),
+          }
       {
       }
 

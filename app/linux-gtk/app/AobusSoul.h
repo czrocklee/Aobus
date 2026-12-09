@@ -35,7 +35,7 @@ namespace ao::gtk
     {
       None,
       Sigil, // Kinetic (Triangle/Play)
-      Seal   // Balanced (Bars/Pause)
+      Seal,  // Balanced (Bars/Pause)
     };
 
     void setMotionMode(uimodel::AobusSoulMotionMode motionMode);

@@ -97,7 +97,8 @@ namespace ao::rt
                 boost::asio::post(executor,
                                   [handler = std::move(handler), value = std::move(value)] mutable
                                   { std::move(handler)(std::move(value)); });
-              }};
+              },
+            };
             auto optReady = std::optional<Value>{};
 
             {
@@ -1624,7 +1625,10 @@ namespace ao::rt
   LibraryAuthoringAvailability LibraryWriteLane::availabilityLocked() const noexcept
   {
     return LibraryAuthoringAvailability{
-      .state = _state, .runtimeInstanceId = _runtimeInstanceId, .libraryRevision = _availableRevision};
+      .state = _state,
+      .runtimeInstanceId = _runtimeInstanceId,
+      .libraryRevision = _availableRevision,
+    };
   }
 
   // NOLINTNEXTLINE(readability-function-cognitive-complexity): Closing mirrors the explicit command-phase teardown.

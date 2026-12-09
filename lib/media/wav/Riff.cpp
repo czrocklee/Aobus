@@ -216,10 +216,12 @@ namespace ao::media::wav
 
     std::array<char, 4> readChunkId(std::span<std::byte const> bytes, std::size_t offset) noexcept
     {
-      return {static_cast<char>(std::to_integer<unsigned char>(bytes[offset])),
-              static_cast<char>(std::to_integer<unsigned char>(bytes[offset + 1])),
-              static_cast<char>(std::to_integer<unsigned char>(bytes[offset + 2])),
-              static_cast<char>(std::to_integer<unsigned char>(bytes[offset + 3]))};
+      return {
+        static_cast<char>(std::to_integer<unsigned char>(bytes[offset])),
+        static_cast<char>(std::to_integer<unsigned char>(bytes[offset + 1])),
+        static_cast<char>(std::to_integer<unsigned char>(bytes[offset + 2])),
+        static_cast<char>(std::to_integer<unsigned char>(bytes[offset + 3])),
+      };
     }
   } // namespace
 

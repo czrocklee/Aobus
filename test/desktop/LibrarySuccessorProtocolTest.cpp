@@ -35,7 +35,13 @@ namespace ao::desktop::test
     auto const root = (fixture.path() / "music" / ".." / "library").lexically_normal();
     auto const rootText = utility::pathToUtf8(root);
     auto const arguments = std::array<std::string_view, 6>{
-      "--display=:7", kLibrarySuccessorOption, kLibraryRootOption, rootText, kScanAfterOpenOption, "--name=Aobus"};
+      "--display=:7",
+      kLibrarySuccessorOption,
+      kLibraryRootOption,
+      rootText,
+      kScanAfterOpenOption,
+      "--name=Aobus",
+    };
 
     auto parsedRes = parseLibrarySuccessorProtocol(arguments);
 
@@ -91,7 +97,12 @@ namespace ao::desktop::test
     SECTION("duplicate root")
     {
       auto const arguments = std::array<std::string_view, 5>{
-        kLibrarySuccessorOption, kLibraryRootOption, rootText, kLibraryRootOption, rootText};
+        kLibrarySuccessorOption,
+        kLibraryRootOption,
+        rootText,
+        kLibraryRootOption,
+        rootText,
+      };
       auto res = parseLibrarySuccessorProtocol(arguments);
 
       REQUIRE_FALSE(res);

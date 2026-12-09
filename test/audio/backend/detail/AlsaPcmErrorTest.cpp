@@ -34,17 +34,19 @@ namespace ao::audio::backend::detail::test
       BackendOpenFailure::Cause cause = BackendOpenFailure::Cause::OutputFailure;
     };
 
-    auto const cases = std::array{CauseCase{-EINVAL, BackendOpenFailure::Cause::TrackRouteIncompatible},
-                                  CauseCase{-ENODEV, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-EBADFD, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-EBADF, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-EIO, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-ENOMEM, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-EBUSY, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-EAGAIN, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-ESTRPIPE, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{-123456, BackendOpenFailure::Cause::OutputFailure},
-                                  CauseCase{0, BackendOpenFailure::Cause::OutputFailure}};
+    auto const cases = std::array{
+      CauseCase{-EINVAL, BackendOpenFailure::Cause::TrackRouteIncompatible},
+      CauseCase{-ENODEV, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-EBADFD, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-EBADF, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-EIO, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-ENOMEM, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-EBUSY, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-EAGAIN, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-ESTRPIPE, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{-123456, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{0, BackendOpenFailure::Cause::OutputFailure},
+    };
 
     for (auto const& [status, expectedCause] : cases)
     {

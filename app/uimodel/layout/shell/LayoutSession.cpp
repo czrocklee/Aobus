@@ -46,7 +46,7 @@ namespace ao::uimodel
     , _baselineHash{componentBaselineHash(node)}
     , _generation{snapshot.generation()}
     , _persistable{!snapshot.isEditMode() && surface == LayoutSurface::Main && !node.id.empty() &&
-                   !snapshot.presetId().empty() && session._componentStateStore != nullptr}
+                   !snapshot.presetId().empty() && session._componentStateStore != nullptr,}
     , _optRestored{resolveComponentState(snapshot.componentState(), _componentId, _type, _baselineHash)}
   {
   }

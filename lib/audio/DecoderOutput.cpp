@@ -14,11 +14,13 @@ namespace ao::audio::detail
 {
   namespace
   {
-    constexpr auto kPreferredOrder = std::to_array<SampleEncoding>({SampleEncoding::Signed16Le,
-                                                                    SampleEncoding::Signed24PackedLe,
-                                                                    SampleEncoding::Signed24In32Le,
-                                                                    SampleEncoding::Signed32Le,
-                                                                    SampleEncoding::Float32Le});
+    constexpr auto kPreferredOrder = std::to_array<SampleEncoding>({
+      SampleEncoding::Signed16Le,
+      SampleEncoding::Signed24PackedLe,
+      SampleEncoding::Signed24In32Le,
+      SampleEncoding::Signed32Le,
+      SampleEncoding::Float32Le,
+    });
   } // namespace
 
   bool isLosslessPcmEncoding(SignalFormat const& sourceFormat, SampleEncoding const encoding) noexcept

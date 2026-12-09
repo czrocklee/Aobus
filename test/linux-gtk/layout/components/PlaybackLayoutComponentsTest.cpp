@@ -335,16 +335,18 @@ namespace ao::gtk::layout::test
   TEST_CASE("PlaybackLayoutComponents - selected playback adapter types register and instantiate")
   {
     auto fixture = LayoutRuntimeFixture{};
-    auto const types = std::to_array<std::string_view>({"playback.transportButton",
-                                                        "playback.volumeControl",
-                                                        "playback.currentTitleLabel",
-                                                        "playback.currentArtistLabel",
-                                                        "playback.seekSlider",
-                                                        "playback.timeLabel",
-                                                        "playback.qualityIndicator",
-                                                        "playback.soulPlayPauseButton",
-                                                        "playback.soulButton",
-                                                        "playback.outputDeviceSelector"});
+    auto const types = std::to_array<std::string_view>({
+      "playback.transportButton",
+      "playback.volumeControl",
+      "playback.currentTitleLabel",
+      "playback.currentArtistLabel",
+      "playback.seekSlider",
+      "playback.timeLabel",
+      "playback.qualityIndicator",
+      "playback.soulPlayPauseButton",
+      "playback.soulButton",
+      "playback.outputDeviceSelector",
+    });
 
     for (auto const type : types)
     {

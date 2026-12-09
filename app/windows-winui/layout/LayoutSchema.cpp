@@ -50,11 +50,13 @@ namespace ao::winui
                             std::vector<std::string> values,
                             std::string_view const defaultValue)
     {
-      return {.name = std::string{name},
-              .kind = PropertyKind::Enum,
-              .label = std::string{label},
-              .defaultValue = LayoutValue{std::string{defaultValue}},
-              .enumValues = std::move(values)};
+      return {
+        .name = std::string{name},
+        .kind = PropertyKind::Enum,
+        .label = std::string{label},
+        .defaultValue = LayoutValue{std::string{defaultValue}},
+        .enumValues = std::move(values),
+      };
     }
 
     PropertySchema scalarProp(std::string_view const name,
@@ -63,7 +65,11 @@ namespace ao::winui
                               LayoutValue defaultValue)
     {
       return {
-        .name = std::string{name}, .kind = kind, .label = std::string{label}, .defaultValue = std::move(defaultValue)};
+        .name = std::string{name},
+        .kind = kind,
+        .label = std::string{label},
+        .defaultValue = std::move(defaultValue),
+      };
     }
 
     PropertySchema summaryVariantProp()
@@ -108,8 +114,13 @@ namespace ao::winui
       addShared(
         schema,
         "split",
-        {.properties = {scalarProp(
-           "initialPositionPercent", "Initial Position", PropertyKind::Double, LayoutValue{kDefaultSplitPosition})}});
+        {
+          .properties =
+            {
+              scalarProp(
+                "initialPositionPercent", "Initial Position", PropertyKind::Double, LayoutValue{kDefaultSplitPosition}),
+            },
+        });
     }
 
     void addShellComponents(LayoutSchema& schema)
@@ -117,25 +128,34 @@ namespace ao::winui
       addComponent(
         schema, {.id = "windows.titleBar", .displayName = "Title Bar", .category = ComponentCategory::Application});
       addComponent(schema,
-                   {.id = std::string{kNavigationPaneType},
-                    .displayName = "Navigation Pane",
-                    .category = ComponentCategory::Library,
-                    .properties = {enumProp(kPresentationProp,
-                                            "Presentation",
-                                            {std::string{kNavigationViewPresentation}, std::string{kTreePresentation}},
-                                            kNavigationViewPresentation)},
-                    .optMaxChildren = 1});
+                   {
+                     .id = std::string{kNavigationPaneType},
+                     .displayName = "Navigation Pane",
+                     .category = ComponentCategory::Library,
+                     .properties =
+                       {
+                         enumProp(kPresentationProp,
+                                  "Presentation",
+                                  {std::string{kNavigationViewPresentation}, std::string{kTreePresentation}},
+                                  kNavigationViewPresentation),
+                       },
+                     .optMaxChildren = 1,
+                   });
       addComponent(schema,
-                   {.id = "windows.inspectorPane",
-                    .displayName = "Inspector Pane",
-                    .category = ComponentCategory::Application,
-                    .minChildren = 1,
-                    .optMaxChildren = 1});
+                   {
+                     .id = "windows.inspectorPane",
+                     .displayName = "Inspector Pane",
+                     .category = ComponentCategory::Application,
+                     .minChildren = 1,
+                     .optMaxChildren = 1,
+                   });
       addComponent(schema,
-                   {.id = "windows.libraryPath",
-                    .displayName = "Library Path",
-                    .category = ComponentCategory::Library,
-                    .optMaxChildren = 0});
+                   {
+                     .id = "windows.libraryPath",
+                     .displayName = "Library Path",
+                     .category = ComponentCategory::Library,
+                     .optMaxChildren = 0,
+                   });
       addShared(schema, "app.menuBar");
       addComponent(
         schema, {.id = "windows.statusBar", .displayName = "Status Bar", .category = ComponentCategory::Application});
@@ -147,10 +167,12 @@ namespace ao::winui
       addShared(schema, "track.quickFilter");
       addShared(schema, "track.presentationButton");
       addComponent(schema,
-                   {.id = "track.detail",
-                    .displayName = "Track Detail",
-                    .category = ComponentCategory::Track,
-                    .optMaxChildren = 0});
+                   {
+                     .id = "track.detail",
+                     .displayName = "Track Detail",
+                     .category = ComponentCategory::Track,
+                     .optMaxChildren = 0,
+                   });
       addShared(schema, "track.coverArt");
     }
 
@@ -159,27 +181,44 @@ namespace ao::winui
       addShared(schema, "playback.transportButton");
       addShared(schema,
                 "playback.soulButton",
-                {.properties = {scalarProp("showGlyph", "Show Glyph", PropertyKind::Bool, LayoutValue{true})},
-                 .defaultActions = {{.slot = ActionSlot::SecondaryClick, .actionId = "shell.showSystemMenu"},
-                                    {.slot = ActionSlot::PrimaryLongPress, .actionId = "shell.showSoul"}}});
+                {
+                  .properties = {scalarProp("showGlyph", "Show Glyph", PropertyKind::Bool, LayoutValue{true})},
+                  .defaultActions =
+                    {
+                      {.slot = ActionSlot::SecondaryClick, .actionId = "shell.showSystemMenu"},
+                      {.slot = ActionSlot::PrimaryLongPress, .actionId = "shell.showSoul"},
+                    },
+                });
       addShared(
         schema,
         "playback.seekSlider",
-        {.properties = {enumProp(
-           kPresentationProp, "Presentation", {"overlay", std::string{kInlinePresentation}}, kInlinePresentation)}});
+        {
+          .properties =
+            {
+              enumProp(
+                kPresentationProp, "Presentation", {"overlay", std::string{kInlinePresentation}}, kInlinePresentation),
+            },
+        });
       addShared(schema, "playback.timeLabel");
       addShared(schema,
                 "playback.volumeControl",
-                {.properties = {enumProp(kPresentationProp,
-                                         "Presentation",
-                                         {std::string{kFlyoutPresentation}, std::string{kInlinePresentation}},
-                                         kFlyoutPresentation)}});
+                {
+                  .properties =
+                    {
+                      enumProp(kPresentationProp,
+                               "Presentation",
+                               {std::string{kFlyoutPresentation}, std::string{kInlinePresentation}},
+                               kFlyoutPresentation),
+                    },
+                });
       addShared(schema, "playback.outputDeviceSelector");
       addComponent(schema,
-                   {.id = "playback.nowPlayingInfo",
-                    .displayName = "Now Playing Info",
-                    .category = ComponentCategory::Playback,
-                    .optMaxChildren = 0});
+                   {
+                     .id = "playback.nowPlayingInfo",
+                     .displayName = "Now Playing Info",
+                     .category = ComponentCategory::Playback,
+                     .optMaxChildren = 0,
+                   });
     }
 
     void addStatusComponents(LayoutSchema& schema)
@@ -208,9 +247,14 @@ namespace ao::winui
                 {.properties = {glyphProp(), textResourceKeyProp()}, .actionSlots = kWindowsBindableActionSlots});
       addShared(schema,
                 "menuButton",
-                {.properties = {enumProp("menuId", "Menu", {"modernOverflow", "nowPlayingOverflow"}, "modernOverflow"),
-                                glyphProp(),
-                                textResourceKeyProp()}});
+                {
+                  .properties =
+                    {
+                      enumProp("menuId", "Menu", {"modernOverflow", "nowPlayingOverflow"}, "modernOverflow"),
+                      glyphProp(),
+                      textResourceKeyProp(),
+                    },
+                });
     }
 
     void addAction(LayoutSchema& schema,
@@ -306,12 +350,14 @@ namespace ao::winui
     }
 
     if (isAnyOf(node,
-                {"track.presentationButton",
-                 "playback.soulButton",
-                 "playback.outputDeviceSelector",
-                 "actionButton",
-                 "menuButton",
-                 "playback.transportButton"}))
+                {
+                  "track.presentationButton",
+                  "playback.soulButton",
+                  "playback.outputDeviceSelector",
+                  "actionButton",
+                  "menuButton",
+                  "playback.transportButton",
+                }))
     {
       return ElementKind::Button;
     }

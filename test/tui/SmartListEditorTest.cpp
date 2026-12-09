@@ -393,10 +393,12 @@ namespace ao::tui::test
     REQUIRE(optExpressionBox);
 
     auto const click = ftxui::Event::Mouse("",
-                                           ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                                        .motion = ftxui::Mouse::Pressed,
-                                                        .x = optExpressionBox->x_min,
-                                                        .y = optExpressionBox->y_min});
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::Left,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optExpressionBox->x_min,
+                                             .y = optExpressionBox->y_min,
+                                           });
 
     // A press no render has armed is consumed without acting on stale geometry.
     editor.tryHandleEvent(ftxui::Event::ArrowDown);
@@ -417,10 +419,12 @@ namespace ao::tui::test
     auto const optCloseBox = findTextCells(dirtyRendered.screen, "×");
     REQUIRE(optCloseBox);
     auto const closeClick = ftxui::Event::Mouse("",
-                                                ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                                             .motion = ftxui::Mouse::Pressed,
-                                                             .x = optCloseBox->x_min,
-                                                             .y = optCloseBox->y_min});
+                                                ftxui::Mouse{
+                                                  .button = ftxui::Mouse::Left,
+                                                  .motion = ftxui::Mouse::Pressed,
+                                                  .x = optCloseBox->x_min,
+                                                  .y = optCloseBox->y_min,
+                                                });
     REQUIRE(editor.tryHandleEvent(closeClick));
     CHECK_FALSE(editor.hasCompletion());
     CHECK_FALSE(editor.isConfirmingDiscard());

@@ -122,10 +122,12 @@ namespace ao::cli
     LibraryMetadataDto toLibraryMetadataDto(library::MusicLibrary const& ml)
     {
       auto const header = ml.metadataHeader();
-      return LibraryMetadataDto{.libraryId = utility::formatUuid(header.libraryId),
-                                .libraryVersion = header.libraryVersion,
-                                .flags = std::format("0x{:x}", header.flags),
-                                .createdTime = formatTimestamp(header.createdTime)};
+      return LibraryMetadataDto{
+        .libraryId = utility::formatUuid(header.libraryId),
+        .libraryVersion = header.libraryVersion,
+        .flags = std::format("0x{:x}", header.flags),
+        .createdTime = formatTimestamp(header.createdTime),
+      };
     }
 
     void printMetadataPlain(library::MusicLibrary const& ml, std::ostream& os)
@@ -172,20 +174,22 @@ namespace ao::cli
         auto const* const targetScope = report.targetScope == rt::ImportTargetScope::Library ? "library" : "lists";
         emitDocument(os,
                      format,
-                     ImportReportDto{.action = "import",
-                                     .path = path,
-                                     .mode = modeStr,
-                                     .payloadVersion = report.payloadVersion,
-                                     .payloadMode = std::string{rt::exportModeName(report.payloadMode)},
-                                     .targetScope = targetScope,
-                                     .dryRun = dryRun,
-                                     .tracksCreated = report.tracksCreated,
-                                     .tracksUpdated = report.tracksUpdated,
-                                     .tracksDeleted = report.tracksDeleted,
-                                     .listsCreated = report.listsCreated,
-                                     .listsDeleted = report.listsDeleted,
-                                     .danglingReferencesIgnored = report.danglingReferencesIgnored,
-                                     .invalidFiltersKept = report.invalidFiltersKept});
+                     ImportReportDto{
+                       .action = "import",
+                       .path = path,
+                       .mode = modeStr,
+                       .payloadVersion = report.payloadVersion,
+                       .payloadMode = std::string{rt::exportModeName(report.payloadMode)},
+                       .targetScope = targetScope,
+                       .dryRun = dryRun,
+                       .tracksCreated = report.tracksCreated,
+                       .tracksUpdated = report.tracksUpdated,
+                       .tracksDeleted = report.tracksDeleted,
+                       .listsCreated = report.listsCreated,
+                       .listsDeleted = report.listsDeleted,
+                       .danglingReferencesIgnored = report.danglingReferencesIgnored,
+                       .invalidFiltersKept = report.invalidFiltersKept,
+                     });
         return;
       }
 
@@ -607,9 +611,11 @@ namespace ao::cli
   {
     VerifyIssueDto toVerifyIssueDto(rt::ScanItem const& item)
     {
-      return VerifyIssueDto{.type = std::string{scanClassificationName(item.classification)},
-                            .uri = item.uri,
-                            .optMessage = item.errorMessage.empty() ? std::nullopt : std::optional{item.errorMessage}};
+      return VerifyIssueDto{
+        .type = std::string{scanClassificationName(item.classification)},
+        .uri = item.uri,
+        .optMessage = item.errorMessage.empty() ? std::nullopt : std::optional{item.errorMessage},
+      };
     }
 
     void printVerifyIssues(std::vector<rt::ScanItem> const& issues, bool failed, OutputFormat format, std::ostream& os)
@@ -775,11 +781,13 @@ namespace ao::cli
 
     RelinkCandidateDto makeRelinkCandidate(rt::ScanItem const& missingItem, std::string newUri)
     {
-      return RelinkCandidateDto{.oldUri = missingItem.uri,
-                                .newUri = std::move(newUri),
-                                .trackId = missingItem.trackId,
-                                .audioPayloadLength = missingItem.audioPayloadLength,
-                                .optTrackIds = carrierMemberIds(missingItem)};
+      return RelinkCandidateDto{
+        .oldUri = missingItem.uri,
+        .newUri = std::move(newUri),
+        .trackId = missingItem.trackId,
+        .audioPayloadLength = missingItem.audioPayloadLength,
+        .optTrackIds = carrierMemberIds(missingItem),
+      };
     }
 
     std::vector<RelinkCandidateDto> relinkCandidates(rt::ScanPlan const& plan)
@@ -931,11 +939,13 @@ namespace ao::cli
       {
         emitDocument(os,
                      format,
-                     RelinkApplyDto{.dryRun = dryRun,
-                                    .oldUri = candidate.oldUri,
-                                    .newUri = candidate.newUri,
-                                    .trackId = candidate.trackId,
-                                    .optTrackIds = candidate.optTrackIds});
+                     RelinkApplyDto{
+                       .dryRun = dryRun,
+                       .oldUri = candidate.oldUri,
+                       .newUri = candidate.newUri,
+                       .trackId = candidate.trackId,
+                       .optTrackIds = candidate.optTrackIds,
+                     });
         return;
       }
 
@@ -1077,11 +1087,13 @@ namespace ao::cli
     {
       if (format != OutputFormat::Plain)
       {
-        emitDocument(
-          os,
-          format,
-          FingerprintReportDto{
-            .completed = result.completedCount, .skipped = result.skippedCount, .failures = result.failureCount});
+        emitDocument(os,
+                     format,
+                     FingerprintReportDto{
+                       .completed = result.completedCount,
+                       .skipped = result.skippedCount,
+                       .failures = result.failureCount,
+                     });
         return;
       }
 
@@ -1132,17 +1144,21 @@ namespace ao::cli
     AudioIdentityDto toAudioIdentityDto(library::AudioIdentity const& identity)
     {
       return AudioIdentityDto{
-        .payloadLength = identity.payloadLength, .signature = utility::hash128Hex(identity.signature)};
+        .payloadLength = identity.payloadLength,
+        .signature = utility::hash128Hex(identity.signature),
+      };
     }
 
     void printFingerprintVerification(rt::AudioFingerprintReport const& report, OutputFormat format, std::ostream& os)
     {
-      auto const dto = FingerprintVerificationDto{.uri = report.uri,
-                                                  .status = std::string{fingerprintStatusName(report.status)},
-                                                  .optStored = report.optStored.transform(toAudioIdentityDto),
-                                                  .observed = toAudioIdentityDto(report.observed),
-                                                  .optConfirmation = report.optConfirmation,
-                                                  .updated = report.updated};
+      auto const dto = FingerprintVerificationDto{
+        .uri = report.uri,
+        .status = std::string{fingerprintStatusName(report.status)},
+        .optStored = report.optStored.transform(toAudioIdentityDto),
+        .observed = toAudioIdentityDto(report.observed),
+        .optConfirmation = report.optConfirmation,
+        .updated = report.updated,
+      };
 
       if (format != OutputFormat::Plain)
       {
@@ -1398,11 +1414,13 @@ namespace ao::cli
 
       for (auto const& [uri, view] : reader)
       {
-        auto record = ManifestRecordDto{.uri = std::string{uri},
-                                        .trackId = view.trackId(),
-                                        .fileSize = view.fileSize(),
-                                        .optMtime = view.mtime(),
-                                        .status = std::string{formatFileStatus(view.status())}};
+        auto record = ManifestRecordDto{
+          .uri = std::string{uri},
+          .trackId = view.trackId(),
+          .fileSize = view.fileSize(),
+          .optMtime = view.mtime(),
+          .status = std::string{formatFileStatus(view.status())},
+        };
 
         if (view.segmentCount() != 0)
         {

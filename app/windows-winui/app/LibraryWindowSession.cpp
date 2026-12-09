@@ -36,8 +36,10 @@ namespace ao::winui
 
     Error hresultError(std::string_view const operation, winrt::hresult_error const& error)
     {
-      return Error{.code = Error::Code::InitFailed,
-                   .message = std::format("{}: {}", operation, winrt::to_string(error.message()))};
+      return Error{
+        .code = Error::Code::InitFailed,
+        .message = std::format("{}: {}", operation, winrt::to_string(error.message())),
+      };
     }
   } // namespace
 

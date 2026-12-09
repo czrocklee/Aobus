@@ -301,8 +301,10 @@ namespace ao::test
       REQUIRE(yaml::resolve(tree, state, exact));
       CHECK(tree.callbacks() == yaml::callbacks());
 
-      for (auto const budget : {yaml::AliasExpansionBudget{.nodes = exact.nodes - 1, .scalarBytes = exact.scalarBytes},
-                                yaml::AliasExpansionBudget{.nodes = exact.nodes, .scalarBytes = exact.scalarBytes - 1}})
+      for (auto const budget : {
+             yaml::AliasExpansionBudget{.nodes = exact.nodes - 1, .scalarBytes = exact.scalarBytes},
+             yaml::AliasExpansionBudget{.nodes = exact.nodes, .scalarBytes = exact.scalarBytes - 1},
+           })
       {
         CAPTURE(budget.nodes, budget.scalarBytes);
         auto fresh = parseYaml(source);

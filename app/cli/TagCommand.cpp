@@ -123,13 +123,15 @@ namespace ao::cli
       {
         bool const singleTrack = trackIds.size() == 1;
 
-        emitDocument(os,
-                     format,
-                     TagSelectionDto{.optTrackId = singleTrack ? std::optional{trackIds[0]} : std::nullopt,
-                                     .optTrackIds = singleTrack ? std::nullopt
-                                                                : std::optional{std::vector<TrackId>{
-                                                                    trackIds.begin(), trackIds.end()}},
-                                     .tags = tagNames});
+        emitDocument(
+          os,
+          format,
+          TagSelectionDto{
+            .optTrackId = singleTrack ? std::optional{trackIds[0]} : std::nullopt,
+            .optTrackIds =
+              singleTrack ? std::nullopt : std::optional{std::vector<TrackId>{trackIds.begin(), trackIds.end()}},
+            .tags = tagNames,
+          });
         return;
       }
 
@@ -178,12 +180,14 @@ namespace ao::cli
 
         emitDocument(os,
                      format,
-                     TagMutationReportDto{.action = std::string{action},
-                                          .tag = tagName,
-                                          .dryRun = dryRun,
-                                          .updated = static_cast<std::uint64_t>(reply.changes.size()),
-                                          .trackIds = std::move(trackIds),
-                                          .changes = reply.changes});
+                     TagMutationReportDto{
+                       .action = std::string{action},
+                       .tag = tagName,
+                       .dryRun = dryRun,
+                       .updated = static_cast<std::uint64_t>(reply.changes.size()),
+                       .trackIds = std::move(trackIds),
+                       .changes = reply.changes,
+                     });
         return;
       }
 

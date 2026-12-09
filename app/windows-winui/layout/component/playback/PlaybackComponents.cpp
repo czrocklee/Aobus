@@ -106,13 +106,14 @@ namespace ao::winui::layout
                                i18n::MessageCatalog const& textCatalog,
                                uimodel::LayoutNode const& node,
                                ResourceDictionary const& resources)
-        : _transport{
-            TransportButtonConfig{.button = _button,
-                                  .textCatalog = textCatalog,
-                                  .command = commandOf(node),
-                                  .engagedIconStyle = lookupResource(resources, kEngagedIconStyleKey).try_as<Style>()},
-            playback,
-            playbackActions}
+        : _transport{TransportButtonConfig{
+                       .button = _button,
+                       .textCatalog = textCatalog,
+                       .command = commandOf(node),
+                       .engagedIconStyle = lookupResource(resources, kEngagedIconStyleKey).try_as<Style>(),
+                     },
+                     playback,
+                     playbackActions}
       {
       }
 

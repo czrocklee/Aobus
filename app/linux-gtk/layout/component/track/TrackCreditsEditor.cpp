@@ -709,8 +709,10 @@ namespace ao::gtk::layout
       auto const text =
         i18n::requiredFormat(_textCatalog,
                              MessageId::TrackCreditKindSummary,
-                             {{"kind", uimodel::trackCreditKindLabel(_textCatalog, kind)},
-                              {"summary", uimodel::formatTrackCreditSectionSummary(_textCatalog, currentSections[i])}});
+                             {
+                               {"kind", uimodel::trackCreditKindLabel(_textCatalog, kind)},
+                               {"summary", uimodel::formatTrackCreditSectionSummary(_textCatalog, currentSections[i])},
+                             });
 
       auto& button = _categoryButtons[i];
       button.set_label(text);

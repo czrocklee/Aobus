@@ -77,12 +77,14 @@ namespace ao::media::opus
       return makeError(Error::Code::CorruptData, "opus identification packet declares no channels");
     }
 
-    auto head = Head{.version = layout->version,
-                     .channels = layout->channels,
-                     .preSkip = layout->preSkip.value(),
-                     .inputSampleRate = layout->inputSampleRate.value(),
-                     .outputGain = layout->outputGain.value(),
-                     .channelMappingFamily = layout->channelMappingFamily};
+    auto head = Head{
+      .version = layout->version,
+      .channels = layout->channels,
+      .preSkip = layout->preSkip.value(),
+      .inputSampleRate = layout->inputSampleRate.value(),
+      .outputGain = layout->outputGain.value(),
+      .channelMappingFamily = layout->channelMappingFamily,
+    };
 
     if (head.channelMappingFamily == kMappingFamilyMonoStereo)
     {

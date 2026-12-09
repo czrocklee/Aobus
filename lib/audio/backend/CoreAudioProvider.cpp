@@ -97,12 +97,18 @@ namespace ao::audio::backend
                             std::shared_ptr<detail::CoreAudioProviderMonitorHooks> hooksPtr)
         : deviceRegistryPtr{std::move(registryPtr)}, monitorHooksPtr{std::move(hooksPtr)}
       {
-        addresses = {::AudioObjectPropertyAddress{.mSelector = ::kAudioHardwarePropertyDevices,
-                                                  .mScope = ::kAudioObjectPropertyScopeGlobal,
-                                                  .mElement = ::kAudioObjectPropertyElementMain},
-                     ::AudioObjectPropertyAddress{.mSelector = ::kAudioHardwarePropertyDefaultOutputDevice,
-                                                  .mScope = ::kAudioObjectPropertyScopeGlobal,
-                                                  .mElement = ::kAudioObjectPropertyElementMain}};
+        addresses = {
+          ::AudioObjectPropertyAddress{
+            .mSelector = ::kAudioHardwarePropertyDevices,
+            .mScope = ::kAudioObjectPropertyScopeGlobal,
+            .mElement = ::kAudioObjectPropertyElementMain,
+          },
+          ::AudioObjectPropertyAddress{
+            .mSelector = ::kAudioHardwarePropertyDefaultOutputDevice,
+            .mScope = ::kAudioObjectPropertyScopeGlobal,
+            .mElement = ::kAudioObjectPropertyElementMain,
+          },
+        };
         deviceRegistryPtr->publish(enumerateDevices());
       }
 
@@ -611,8 +617,10 @@ namespace ao::audio::backend
   BackendProvider::Status CoreAudioProvider::status() const
   {
     auto const controlPtr = _implPtr->controlPtr;
-    return {.descriptor = {.id = kBackendCoreAudio, .supportedProfiles = {{.id = kProfileShared}}},
-            .devices = controlPtr->devices()};
+    return {
+      .descriptor = {.id = kBackendCoreAudio, .supportedProfiles = {{.id = kProfileShared}}},
+      .devices = controlPtr->devices(),
+    };
   }
 
   std::unique_ptr<Backend> CoreAudioProvider::createBackend(Device const& device, ProfileId const& /*profile*/)

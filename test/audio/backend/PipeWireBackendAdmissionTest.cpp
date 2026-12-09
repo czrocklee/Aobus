@@ -42,40 +42,44 @@ namespace ao::audio::backend::test
     // Fixed 16-byte per-slot sentinels. Stereo S16 reads four frames of two
     // slots; quad S16 reads two frames of four slots. The bytes are literals,
     // not a reimplementation of the production permutation.
-    constexpr auto kSlotSentinelBytes = std::to_array<std::byte>({std::byte{0x11},
-                                                                  std::byte{0x10},
-                                                                  std::byte{0x21},
-                                                                  std::byte{0x20},
-                                                                  std::byte{0x12},
-                                                                  std::byte{0x10},
-                                                                  std::byte{0x22},
-                                                                  std::byte{0x20},
-                                                                  std::byte{0x13},
-                                                                  std::byte{0x10},
-                                                                  std::byte{0x23},
-                                                                  std::byte{0x20},
-                                                                  std::byte{0x14},
-                                                                  std::byte{0x10},
-                                                                  std::byte{0x24},
-                                                                  std::byte{0x20}});
+    constexpr auto kSlotSentinelBytes = std::to_array<std::byte>({
+      std::byte{0x11},
+      std::byte{0x10},
+      std::byte{0x21},
+      std::byte{0x20},
+      std::byte{0x12},
+      std::byte{0x10},
+      std::byte{0x22},
+      std::byte{0x20},
+      std::byte{0x13},
+      std::byte{0x10},
+      std::byte{0x23},
+      std::byte{0x20},
+      std::byte{0x14},
+      std::byte{0x10},
+      std::byte{0x24},
+      std::byte{0x20},
+    });
 
     // Per-frame exchange of the two S16 slots for native [FR, FL].
-    constexpr auto kStereoPermutedBytes = std::to_array<std::byte>({std::byte{0x21},
-                                                                    std::byte{0x20},
-                                                                    std::byte{0x11},
-                                                                    std::byte{0x10},
-                                                                    std::byte{0x22},
-                                                                    std::byte{0x20},
-                                                                    std::byte{0x12},
-                                                                    std::byte{0x10},
-                                                                    std::byte{0x23},
-                                                                    std::byte{0x20},
-                                                                    std::byte{0x13},
-                                                                    std::byte{0x10},
-                                                                    std::byte{0x24},
-                                                                    std::byte{0x20},
-                                                                    std::byte{0x14},
-                                                                    std::byte{0x10}});
+    constexpr auto kStereoPermutedBytes = std::to_array<std::byte>({
+      std::byte{0x21},
+      std::byte{0x20},
+      std::byte{0x11},
+      std::byte{0x10},
+      std::byte{0x22},
+      std::byte{0x20},
+      std::byte{0x12},
+      std::byte{0x10},
+      std::byte{0x23},
+      std::byte{0x20},
+      std::byte{0x13},
+      std::byte{0x10},
+      std::byte{0x24},
+      std::byte{0x20},
+      std::byte{0x14},
+      std::byte{0x10},
+    });
 
     constexpr std::size_t kFormatPodBytes = 1024;
     constexpr char const* kNativeErrorMessage = "PipeWire admission test stream error";
@@ -781,19 +785,23 @@ namespace ao::audio::backend::test
 
     SECTION("second mixed WAVE and CUSTOM set")
     {
-      secondPositions = std::to_array<std::uint32_t>({SPA_AUDIO_CHANNEL_FL,
-                                                      SPA_AUDIO_CHANNEL_START_Custom,
-                                                      SPA_AUDIO_CHANNEL_RL,
-                                                      SPA_AUDIO_CHANNEL_START_Custom + 1U});
+      secondPositions = std::to_array<std::uint32_t>({
+        SPA_AUDIO_CHANNEL_FL,
+        SPA_AUDIO_CHANNEL_START_Custom,
+        SPA_AUDIO_CHANNEL_RL,
+        SPA_AUDIO_CHANNEL_START_Custom + 1U,
+      });
       expectedNativeMask = 0x11;
     }
 
     SECTION("second all CUSTOM set")
     {
-      secondPositions = std::to_array<std::uint32_t>({SPA_AUDIO_CHANNEL_START_Custom,
-                                                      SPA_AUDIO_CHANNEL_START_Custom + 1U,
-                                                      SPA_AUDIO_CHANNEL_START_Custom + 2U,
-                                                      SPA_AUDIO_CHANNEL_START_Custom + 3U});
+      secondPositions = std::to_array<std::uint32_t>({
+        SPA_AUDIO_CHANNEL_START_Custom,
+        SPA_AUDIO_CHANNEL_START_Custom + 1U,
+        SPA_AUDIO_CHANNEL_START_Custom + 2U,
+        SPA_AUDIO_CHANNEL_START_Custom + 3U,
+      });
       expectedNativeMask = 0;
       expectedMapped = false;
     }

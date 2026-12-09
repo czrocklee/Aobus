@@ -28,9 +28,13 @@ namespace ao::audio::test
   {
     DecoderFactoryFn makeRefusalDecoderFactory()
     {
-      return makePathScriptedDecoderFactory({{.path = "song.flac",
-                                              .info = makeScriptedStreamInfo(makeEngineTestFormat()),
-                                              .data = std::vector<std::byte>(4096, std::byte{0})}});
+      return makePathScriptedDecoderFactory({
+        {
+          .path = "song.flac",
+          .info = makeScriptedStreamInfo(makeEngineTestFormat()),
+          .data = std::vector<std::byte>(4096, std::byte{0}),
+        },
+      });
     }
 
     std::size_t countEvents(std::vector<FakeCapturingBackend::Event> const& events, std::string_view name)
@@ -146,9 +150,11 @@ namespace ao::audio::test
     auto engine = Engine{std::move(backendPtr),
                          makeEngineTestDevice(),
                          makePathScriptedDecoderFactory({
-                           {.path = "24-bit.flac",
-                            .info = makeScriptedStreamInfo(sourceFormat),
-                            .data = std::vector<std::byte>(4096, std::byte{0})},
+                           {
+                             .path = "24-bit.flac",
+                             .info = makeScriptedStreamInfo(sourceFormat),
+                             .data = std::vector<std::byte>(4096, std::byte{0}),
+                           },
                          })};
     auto failureFuture = captureNextFailure(engine);
 

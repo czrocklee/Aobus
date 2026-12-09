@@ -138,8 +138,10 @@ namespace ao::audio::test
       REQUIRE(packet.size() == 72U);
     }
 
-    auto cookie = std::vector<std::uint8_t>{0,  0,  0,  36, 'a', 'l', 'a', 'c', 0, 0,  0, 0, 0, 0, 0, 16, 0,    16,
-                                            40, 10, 14, 2,  0,   255, 0,   0,   0, 72, 0, 0, 0, 0, 0, 0,  0xBB, 0x80};
+    auto cookie = std::vector<std::uint8_t>{
+      0,  0,  0,  36, 'a', 'l', 'a', 'c', 0, 0,  0, 0, 0, 0, 0, 16, 0,    16,
+      40, 10, 14, 2,  0,   255, 0,   0,   0, 72, 0, 0, 0, 0, 0, 0,  0xBB, 0x80,
+    };
     cookie[17] = options.precisionBits;
     cookie[21] = options.channels;
     cookie.insert(cookie.end(), options.cookieSuffix.begin(), options.cookieSuffix.end());

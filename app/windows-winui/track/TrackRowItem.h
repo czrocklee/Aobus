@@ -117,7 +117,8 @@ namespace winrt::Aobus::implementation
     hstring _groupCountText;
     hstring _coverArtMonogram;
     Windows::Foundation::Collections::IVector<Windows::Foundation::IInspectable> _cells{
-      single_threaded_vector<Windows::Foundation::IInspectable>()};
+      single_threaded_vector<Windows::Foundation::IInspectable>(),
+    };
   };
 } // namespace winrt::Aobus::implementation
 

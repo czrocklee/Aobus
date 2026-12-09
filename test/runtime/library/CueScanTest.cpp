@@ -70,16 +70,18 @@ namespace ao::rt::test
       CueScanFixture()
       {
         writeScanFlacMetadataFixture(musicRoot / "image.flac",
-                                     {"TITLE=Carrier",
-                                      "ARTIST=Carrier artist",
-                                      "ALBUM=Carrier album",
-                                      "ALBUMARTIST=Carrier album artist",
-                                      "COMPOSER=Carrier composer",
-                                      "GENRE=Classical",
-                                      "DATE=1999",
-                                      "DISCNUMBER=2",
-                                      "DISCTOTAL=4",
-                                      "WORK=Carrier work"},
+                                     {
+                                       "TITLE=Carrier",
+                                       "ARTIST=Carrier artist",
+                                       "ALBUM=Carrier album",
+                                       "ALBUMARTIST=Carrier album artist",
+                                       "COMPOSER=Carrier composer",
+                                       "GENRE=Classical",
+                                       "DATE=1999",
+                                       "DISCNUMBER=2",
+                                       "DISCTOTAL=4",
+                                       "WORK=Carrier work",
+                                     },
                                      88200);
         writeSheet(musicRoot / "image.cue");
       }
@@ -815,13 +817,14 @@ namespace ao::rt::test
       rebuilt.insert(rebuilt.end(), packet.begin() + static_cast<std::ptrdiff_t>(countOffset + 4), packet.end());
       appendLe32(static_cast<std::uint32_t>(comment.size()));
       rebuilt.insert(rebuilt.end(), comment.begin(), comment.end());
-      auto const page =
-        ao::test::ogg::makePage(ao::test::ogg::Page{.headerType = headerType,
-                                                    .granulePosition = granule,
-                                                    .serialNumber = serial,
-                                                    .pageSequence = sequence,
-                                                    .lacingValues = ao::test::ogg::lacingFor({rebuilt.size()}),
-                                                    .payload = std::move(rebuilt)});
+      auto const page = ao::test::ogg::makePage(ao::test::ogg::Page{
+        .headerType = headerType,
+        .granulePosition = granule,
+        .serialNumber = serial,
+        .pageSequence = sequence,
+        .lacingValues = ao::test::ogg::lacingFor({rebuilt.size()}),
+        .payload = std::move(rebuilt),
+      });
       auto output = std::vector<std::uint8_t>{};
       output.insert(output.end(), bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(tagsOffset));
       output.insert(output.end(), page.begin(), page.end());

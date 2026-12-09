@@ -33,7 +33,7 @@ namespace ao::uimodel
     TopLeft = 1,
     TopRight = 2,
     BottomLeft = 3,
-    BottomRight = 4
+    BottomRight = 4,
   };
 
   enum class AbsoluteCanvasNudgeDirection : std::uint8_t
@@ -41,7 +41,7 @@ namespace ao::uimodel
     Up = 0,
     Down = 1,
     Left = 2,
-    Right = 3
+    Right = 3,
   };
 
   bool isAbsoluteCanvasBefore(std::int32_t zIndexA,

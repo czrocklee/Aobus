@@ -19,7 +19,8 @@ namespace ao::uimodel::test
     auto items = std::vector<AbsoluteCanvasItem>{
       {.id = "middle", .rect = {.x = 10, .y = 20, .width = 80, .height = 40}, .zIndex = 2, .insertOrder = 1},
       {.id = "front", .rect = {.x = 10, .y = 20, .width = 80, .height = 40}, .zIndex = 5, .insertOrder = 0},
-      {.id = "back", .rect = {.x = 10, .y = 20, .width = 80, .height = 40}, .zIndex = 2, .insertOrder = 0}};
+      {.id = "back", .rect = {.x = 10, .y = 20, .width = 80, .height = 40}, .zIndex = 2, .insertOrder = 0},
+    };
 
     std::ranges::stable_sort(items,
                              [](AbsoluteCanvasItem const& itemA, AbsoluteCanvasItem const& itemB)
@@ -38,7 +39,8 @@ namespace ao::uimodel::test
       auto const items = std::vector<AbsoluteCanvasItem>{
         {.id = "base", .rect = {.x = 10, .y = 20, .width = 100, .height = 70}, .zIndex = 2, .insertOrder = 4},
         {.id = "top", .rect = {.x = 30, .y = 40, .width = 40, .height = 30}, .zIndex = 7, .insertOrder = 1},
-        {.id = "outside", .rect = {.x = 200, .y = 40, .width = 40, .height = 30}, .zIndex = 12, .insertOrder = 2}};
+        {.id = "outside", .rect = {.x = 200, .y = 40, .width = 40, .height = 30}, .zIndex = 12, .insertOrder = 2},
+      };
 
       auto const optHit = hitTestAbsoluteCanvas(items, 35, 45);
 
@@ -51,7 +53,8 @@ namespace ao::uimodel::test
     {
       auto const items = std::vector<AbsoluteCanvasItem>{
         {.id = "first", .rect = {.x = 5, .y = 5, .width = 80, .height = 80}, .zIndex = 3, .insertOrder = 1},
-        {.id = "second", .rect = {.x = 5, .y = 5, .width = 80, .height = 80}, .zIndex = 3, .insertOrder = 2}};
+        {.id = "second", .rect = {.x = 5, .y = 5, .width = 80, .height = 80}, .zIndex = 3, .insertOrder = 2},
+      };
 
       auto const optHit = hitTestAbsoluteCanvas(items, 20, 20);
 

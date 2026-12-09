@@ -259,13 +259,15 @@ namespace ao::async
     }
 
     auto const weakStatePtr = std::weak_ptr<State>{statePtr};
-    return Subscription{[weakStatePtr, id]
-                        {
-                          if (auto const statePtr = weakStatePtr.lock(); statePtr != nullptr)
-                          {
-                            statePtr->disconnect(id);
-                          }
-                        }};
+    return Subscription{
+      [weakStatePtr, id]
+      {
+        if (auto const statePtr = weakStatePtr.lock(); statePtr != nullptr)
+        {
+          statePtr->disconnect(id);
+        }
+      },
+    };
   }
 
   template<typename... Args>

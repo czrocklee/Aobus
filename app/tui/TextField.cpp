@@ -27,9 +27,11 @@ namespace ao::tui
     auto const cursor = field.cursor();
     auto const nextRes = utility::nextUtf8GraphemeBoundary(value, cursor);
     auto const end = nextRes ? *nextRes : cursor;
-    return hbox({text(value.substr(0, cursor)),
-                 text(end > cursor ? value.substr(cursor, end - cursor) : std::string{" "}) | inverted | focus,
-                 text(value.substr(end))}) |
+    return hbox({
+             text(value.substr(0, cursor)),
+             text(end > cursor ? value.substr(cursor, end - cursor) : std::string{" "}) | inverted | focus,
+             text(value.substr(end)),
+           }) |
            (origin == nullptr ? nothing : reflectLayout(*origin)) | xframe;
   }
 } // namespace ao::tui

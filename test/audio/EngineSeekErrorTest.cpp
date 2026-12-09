@@ -60,12 +60,21 @@ namespace ao::audio::test
       Engine{std::move(backendPtr),
              makeEngineTestDevice(),
              makeRegisteringDecoderFactory(
-               {{.track = {.path = item.input.filePath, .info = makeScriptedStreamInfo(format), .data = failedData},
-                 .optSeekScript = {}},
-                {.track = {.path = replacement.input.filePath,
-                           .info = makeScriptedStreamInfo(format),
-                           .data = replacementData},
-                 .optSeekScript = {}}},
+               {
+                 {
+                   .track = {.path = item.input.filePath, .info = makeScriptedStreamInfo(format), .data = failedData},
+                   .optSeekScript = {},
+                 },
+                 {
+                   .track =
+                     {
+                       .path = replacement.input.filePath,
+                       .info = makeScriptedStreamInfo(format),
+                       .data = replacementData,
+                     },
+                   .optSeekScript = {},
+                 },
+               },
                registryPtr)};
     engine.setOnPlaybackFailure([&](Engine::PlaybackFailure const& failure) { failures.push_back(failure); });
     engine.setOnTrackEnded([&](Engine::TrackEnded const& event) { endings.push_back(event); });
@@ -338,14 +347,21 @@ namespace ao::audio::test
     auto const registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backend = backendPtr.get();
-    auto engine =
-      Engine{std::move(backendPtr),
-             makeEngineTestDevice(),
-             makeRegisteringDecoderFactory({{.track = {.path = item.input.filePath,
-                                                       .info = makeScriptedStreamInfo(makeEngineTestFormat()),
-                                                       .data = std::vector(16, std::byte{0x11})},
-                                             .optSeekScript = {}}},
-                                           registryPtr)};
+    auto engine = Engine{std::move(backendPtr),
+                         makeEngineTestDevice(),
+                         makeRegisteringDecoderFactory(
+                           {
+                             {
+                               .track =
+                                 {
+                                   .path = item.input.filePath,
+                                   .info = makeScriptedStreamInfo(makeEngineTestFormat()),
+                                   .data = std::vector(16, std::byte{0x11}),
+                                 },
+                               .optSeekScript = {},
+                             },
+                           },
+                           registryPtr)};
     engine.setOnTrackEnded([&](Engine::TrackEnded const&) { ended.notify(); });
     engine.setOnPlaybackFailure([&](Engine::PlaybackFailure const& failure) { failures.push_back(failure); });
     engine.play(item);

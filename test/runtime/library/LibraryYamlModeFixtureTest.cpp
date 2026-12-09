@@ -126,9 +126,11 @@ namespace ao::rt::test
 
       for (auto const& [listId, view] : listReader)
       {
-        auto shape = ListShape{.name = std::string{view.name()},
-                               .description = std::string{view.description()},
-                               .filter = std::string{view.filter()}};
+        auto shape = ListShape{
+          .name = std::string{view.name()},
+          .description = std::string{view.description()},
+          .filter = std::string{view.filter()},
+        };
 
         if (auto const optParent = listReader.get(view.parentId()); optParent)
         {
@@ -349,8 +351,10 @@ namespace ao::rt::test
       std::uint64_t trackCount = 0;
     };
 
-    for (auto const& fixture : {ModeFixture{.file = "v1-delta.yaml", .mode = ExportMode::Delta, .trackCount = 3},
-                                ModeFixture{.file = "v1-metadata.yaml", .mode = ExportMode::Metadata, .trackCount = 4}})
+    for (auto const& fixture : {
+           ModeFixture{.file = "v1-delta.yaml", .mode = ExportMode::Delta, .trackCount = 3},
+           ModeFixture{.file = "v1-metadata.yaml", .mode = ExportMode::Metadata, .trackCount = 4},
+         })
     {
       DYNAMIC_SECTION(fixture.file)
       {

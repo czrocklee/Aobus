@@ -279,10 +279,13 @@ namespace ao::tui::test
     REQUIRE(optChip);
     CHECK_FALSE(rendered.text.contains(clearChip("Title")));
 
-    editor.tryHandleEvent(ftxui::Event::Mouse(
-      "",
-      ftxui::Mouse{
-        .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optChip->x_min, .y = optChip->y_min}));
+    editor.tryHandleEvent(ftxui::Event::Mouse("",
+                                              ftxui::Mouse{
+                                                .button = ftxui::Mouse::Left,
+                                                .motion = ftxui::Mouse::Pressed,
+                                                .x = optChip->x_min,
+                                                .y = optChip->y_min,
+                                              }));
     CHECK(editor.buildPatch().metadata.optAlbum == "");
     CHECK_FALSE(editor.buildPatch().metadata.optTitle);
 
@@ -636,10 +639,14 @@ namespace ao::tui::test
 
     SECTION("An explicit clear writes the typed absence sentinel")
     {
-      editor = makeEditor({TrackFixture{.title = "So What",
-                                        .album = "Kind of Blue",
-                                        .year = 1959,
-                                        .recordingDate = {.year = 1981, .month = 5, .day = 12}}});
+      editor = makeEditor({
+        TrackFixture{
+          .title = "So What",
+          .album = "Kind of Blue",
+          .year = 1959,
+          .recordingDate = {.year = 1981, .month = 5, .day = 12},
+        },
+      });
       focusRow(editor, "Recording Date");
       editor.tryHandleEvent(clearEvent());
 
@@ -657,10 +664,12 @@ namespace ao::tui::test
   TEST_CASE("TrackPropertiesEditor - a mixed recording date clears and restores without touching year")
   {
     auto editor = makeEditor({
-      TrackFixture{.title = "So What",
-                   .album = "Kind of Blue",
-                   .year = 1959,
-                   .recordingDate = {.year = 1981, .month = 5, .day = 12}},
+      TrackFixture{
+        .title = "So What",
+        .album = "Kind of Blue",
+        .year = 1959,
+        .recordingDate = {.year = 1981, .month = 5, .day = 12},
+      },
       TrackFixture{.title = "Blue in Green", .album = "Kind of Blue", .year = 1959},
     });
     focusRow(editor, "Recording Date");
@@ -719,10 +728,12 @@ namespace ao::tui::test
   TEST_CASE("TrackPropertiesEditor - a stale recording-date draft survives reload confirmation")
   {
     auto editor = makeEditor({
-      TrackFixture{.title = "So What",
-                   .album = "Kind of Blue",
-                   .year = 1959,
-                   .recordingDate = {.year = 1981, .month = 5, .day = 12}},
+      TrackFixture{
+        .title = "So What",
+        .album = "Kind of Blue",
+        .year = 1959,
+        .recordingDate = {.year = 1981, .month = 5, .day = 12},
+      },
       TrackFixture{.title = "Blue in Green", .album = "Kind of Blue", .year = 1959},
     });
     focusRow(editor, "Recording Date");

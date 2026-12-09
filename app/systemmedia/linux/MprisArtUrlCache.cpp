@@ -101,14 +101,16 @@ namespace ao::systemmedia
 
   std::string_view MprisArtUrlCache::extensionForBytes(std::span<std::byte const> bytes) noexcept
   {
-    constexpr auto kPng = std::array{std::byte{0x89},
-                                     std::byte{0x50},
-                                     std::byte{0x4E},
-                                     std::byte{0x47},
-                                     std::byte{0x0D},
-                                     std::byte{0x0A},
-                                     std::byte{0x1A},
-                                     std::byte{0x0A}};
+    constexpr auto kPng = std::array{
+      std::byte{0x89},
+      std::byte{0x50},
+      std::byte{0x4E},
+      std::byte{0x47},
+      std::byte{0x0D},
+      std::byte{0x0A},
+      std::byte{0x1A},
+      std::byte{0x0A},
+    };
     constexpr auto kJpeg = std::array{std::byte{0xFF}, std::byte{0xD8}, std::byte{0xFF}};
     constexpr auto kGif87 =
       std::array{std::byte{0x47}, std::byte{0x49}, std::byte{0x46}, std::byte{0x38}, std::byte{0x37}, std::byte{0x61}};

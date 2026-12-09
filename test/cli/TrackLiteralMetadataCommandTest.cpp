@@ -72,29 +72,31 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("vectors.flac")).raw());
-    auto result = fixture.run({"track",
-                               "update",
-                               trackArg,
-                               "--set",
-                               "[mood]=bracket",
-                               "mood=plain",
-                               "[]=empty-brackets",
-                               "[[aabb]]=double",
-                               "comma,key=comma,value",
-                               "--set=[source=manual]",
-                               "--set",
-                               "order=first",
-                               "order=second",
-                               "--set=order=last",
-                               "--add-tag",
-                               "live",
-                               "[live]",
-                               "[]",
-                               "[[aabb]]",
-                               "a,b",
-                               "--add-tag=[source=manual]",
-                               "--title",
-                               "After"});
+    auto result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--set",
+      "[mood]=bracket",
+      "mood=plain",
+      "[]=empty-brackets",
+      "[[aabb]]=double",
+      "comma,key=comma,value",
+      "--set=[source=manual]",
+      "--set",
+      "order=first",
+      "order=second",
+      "--set=order=last",
+      "--add-tag",
+      "live",
+      "[live]",
+      "[]",
+      "[[aabb]]",
+      "a,b",
+      "--add-tag=[source=manual]",
+      "--title",
+      "After",
+    });
     REQUIRE(result.status == 0);
     auto tree = showLiteralTrack(fixture, trackArg);
     auto custom = tree.rootref()["custom"];
@@ -110,19 +112,21 @@ namespace ao::cli::test
           std::vector<std::string>{"[[aabb]]", "[]", "[live]", "[source=manual]", "a,b", "live"});
 
     // Plain and bracketed identities coexist: deletion must not hit the plain key/tag.
-    result = fixture.run({"track",
-                          "update",
-                          trackArg,
-                          "--unset=[mood]",
-                          "--unset",
-                          "[]",
-                          "[[aabb]]",
-                          "--remove-tag=[live]",
-                          "--remove-tag",
-                          "[]",
-                          "[[aabb]]",
-                          "--title",
-                          "Still after"});
+    result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--unset=[mood]",
+      "--unset",
+      "[]",
+      "[[aabb]]",
+      "--remove-tag=[live]",
+      "--remove-tag",
+      "[]",
+      "[[aabb]]",
+      "--title",
+      "Still after",
+    });
     REQUIRE(result.status == 0);
     tree = showLiteralTrack(fixture, trackArg);
     custom = tree.rootref()["custom"];
@@ -143,11 +147,13 @@ namespace ao::cli::test
       CAPTURE(literal);
       auto const fixture = CliFixture{};
       auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("attached.flac")).raw());
-      auto result = fixture.run({"track",
-                                 "update",
-                                 trackArg,
-                                 std::string{"--add-tag="} + literal,
-                                 std::string{"--set="} + literal + "=" + literal});
+      auto result = fixture.run({
+        "track",
+        "update",
+        trackArg,
+        std::string{"--add-tag="} + literal,
+        std::string{"--set="} + literal + "=" + literal,
+      });
       REQUIRE(result.status == 0);
       auto tree = showLiteralTrack(fixture, trackArg);
       CHECK(literalTags(tree.rootref()) == std::vector<std::string>{literal});
@@ -220,25 +226,28 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Before", .uri = "context.flac"}).raw());
-    auto const result = runArgs({"--add-tag",
-                                 "track",
-                                 "update",
-                                 trackArg,
-                                 "--title",
-                                 "--set",
-                                 "--artist=--unset",
-                                 "--set",
-                                 "context=first",
-                                 "--",
-                                 "--add-tag",
-                                 "-leading",
-                                 "-12",
-                                 "-.5",
-                                 "[live]",
-                                 "-Ojson",
-                                 "--set=context=last",
-                                 "-C" + fixture.root().string()},
-                                fixture.cacheDirectory());
+    auto const result = runArgs(
+      {
+        "--add-tag",
+        "track",
+        "update",
+        trackArg,
+        "--title",
+        "--set",
+        "--artist=--unset",
+        "--set",
+        "context=first",
+        "--",
+        "--add-tag",
+        "-leading",
+        "-12",
+        "-.5",
+        "[live]",
+        "-Ojson",
+        "--set=context=last",
+        "-C" + fixture.root().string(),
+      },
+      fixture.cacheDirectory());
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     auto tree = showLiteralTrack(fixture, trackArg);
@@ -269,17 +278,19 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto const trackArg = std::to_string(fixture.addTrack(library::test::makeEmptyTrackSpec("flags.flac")).raw());
-    auto const result = fixture.run({"track",
-                                     "update",
-                                     trackArg,
-                                     "--credit",
-                                     "performer",
-                                     "Name",
-                                     "--dry-run=",
-                                     "--add-tag",
-                                     "--clear-credits={}",
-                                     "--set",
-                                     "--dry-run={}"});
+    auto const result = fixture.run({
+      "track",
+      "update",
+      trackArg,
+      "--credit",
+      "performer",
+      "Name",
+      "--dry-run=",
+      "--add-tag",
+      "--clear-credits={}",
+      "--set",
+      "--dry-run={}",
+    });
     REQUIRE(result.status == 0);
     auto const tree = showLiteralTrack(fixture, trackArg);
     REQUIRE(tree.rootref()["credits"].num_children() == 1);
@@ -294,11 +305,13 @@ namespace ao::cli::test
     auto const trackArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Dotted", .uri = "dotted.flac"}).raw());
     // Select the leaf command before root-qualified options fall through to native dot rewriting.
-    auto const result = fixture.run({"track",
-                                     "update",
-                                     "--track.update.filter=$title = \"Dotted\"",
-                                     "--track.update.set=source=[]",
-                                     "--track.update.add-tag=[dotted]"});
+    auto const result = fixture.run({
+      "track",
+      "update",
+      "--track.update.filter=$title = \"Dotted\"",
+      "--track.update.set=source=[]",
+      "--track.update.add-tag=[dotted]",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     auto tree = showLiteralTrack(fixture, trackArg);
@@ -320,15 +333,17 @@ namespace ao::cli::test
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "First", .uri = "first.flac"}).raw());
     auto const secondArg =
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Second", .uri = "second.flac"}).raw());
-    auto const result = fixture.run({"-Ojson",
-                                     "track",
-                                     "update",
-                                     firstArg,
-                                     secondArg,
-                                     "--set=source=[first, second]",
-                                     "--add-tag=[live]",
-                                     "--title",
-                                     "After"});
+    auto const result = fixture.run({
+      "-Ojson",
+      "track",
+      "update",
+      firstArg,
+      secondArg,
+      "--set=source=[first, second]",
+      "--add-tag=[live]",
+      "--title",
+      "After",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
 
@@ -367,29 +382,32 @@ namespace ao::cli::test
       }
     }
 
-    for (auto const& suffix :
-         std::vector<std::vector<std::string>>{{"--set", "missing-equals"},
-                                               {"--set", "=value"},
-                                               {"--set", "credits=reserved"},
-                                               {"--set", std::string{"key="} + static_cast<char>(0xff)},
-                                               {"--unset", std::string(1, static_cast<char>(0xff))},
-                                               {"--add-tag", std::string(1, static_cast<char>(0xff))},
-                                               {"--remove-tag", std::string(1, static_cast<char>(0xff))},
-                                               {"--add-tag", "[live]", "--remove-tag", "[live]"},
-                                               {"--add-tag", "[live]", "--dry-run"}})
+    for (auto const& suffix : std::vector<std::vector<std::string>>{
+           {"--set", "missing-equals"},
+           {"--set", "=value"},
+           {"--set", "credits=reserved"},
+           {"--set", std::string{"key="} + static_cast<char>(0xff)},
+           {"--unset", std::string(1, static_cast<char>(0xff))},
+           {"--add-tag", std::string(1, static_cast<char>(0xff))},
+           {"--remove-tag", std::string(1, static_cast<char>(0xff))},
+           {"--add-tag", "[live]", "--remove-tag", "[live]"},
+           {"--add-tag", "[live]", "--dry-run"},
+         })
     {
-      auto args = std::vector<std::string>{"aobus",
-                                           "-C",
-                                           fixture.root().string(),
-                                           "track",
-                                           "update",
-                                           trackArg,
-                                           "--title",
-                                           "Changed",
-                                           "--set",
-                                           "staged=value",
-                                           "--add-tag",
-                                           "staged"};
+      auto args = std::vector<std::string>{
+        "aobus",
+        "-C",
+        fixture.root().string(),
+        "track",
+        "update",
+        trackArg,
+        "--title",
+        "Changed",
+        "--set",
+        "staged=value",
+        "--add-tag",
+        "staged",
+      };
       args.insert(args.end(), suffix.begin(), suffix.end());
       auto const result = runArgs(args, fixture.cacheDirectory());
       CAPTURE(args, result.err);
@@ -415,15 +433,18 @@ namespace ao::cli::test
     for (auto const& [suffix, optExpected] : std::vector<Case>{
            {.suffix = {"--set", "mood=bright", "--", "--unset", "mood"}, .optExpected = std::nullopt},
            {.suffix = {"--unset", "mood", "--", "--set", "mood=bright"}, .optExpected = "bright"},
-           {.suffix = {"--unset=mood", "--set=mood=dark", "--unset=mood", "--set=mood=last"}, .optExpected = "last"}})
+           {.suffix = {"--unset=mood", "--set=mood=dark", "--unset=mood", "--set=mood=last"}, .optExpected = "last"},
+         })
     {
       CAPTURE(suffix);
       auto const fixture = CliFixture{};
-      auto const trackArg =
-        std::to_string(fixture
-                         .addTrack(library::test::TrackSpec{
-                           .title = "Kept", .uri = "ordered-key.flac", .customMetadata = {{"mood", "calm"}}})
-                         .raw());
+      auto const trackArg = std::to_string(fixture
+                                             .addTrack(library::test::TrackSpec{
+                                               .title = "Kept",
+                                               .uri = "ordered-key.flac",
+                                               .customMetadata = {{"mood", "calm"}},
+                                             })
+                                             .raw());
       auto args = std::vector<std::string>{"aobus", "-C", fixture.root().string(), "track", "update", trackArg};
       args.insert(args.end(), suffix.begin(), suffix.end());
       auto const result = runArgs(args, fixture.cacheDirectory());
@@ -478,10 +499,26 @@ namespace ao::cli::test
       std::to_string(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "help.flac"}).raw());
 
     for (auto const& tail : std::vector<std::vector<std::string>>{
-           {"--help"}, {"-hOjson", "--set=after-short=[]"}, {"--help-all"}, {"--unknown"}, {"-z"}, {"++", "--unknown"}})
+           {"--help"},
+           {"-hOjson", "--set=after-short=[]"},
+           {"--help-all"},
+           {"--unknown"},
+           {"-z"},
+           {"++", "--unknown"},
+         })
     {
       auto args = std::vector<std::string>{
-        "aobus", "-C", fixture.root().string(), "track", "update", trackArg, "--set", "key=[]", "--add-tag", "[live]"};
+        "aobus",
+        "-C",
+        fixture.root().string(),
+        "track",
+        "update",
+        trackArg,
+        "--set",
+        "key=[]",
+        "--add-tag",
+        "[live]",
+      };
       args.insert(args.end(), tail.begin(), tail.end());
       auto const result = runArgs(args, fixture.cacheDirectory());
       CAPTURE(args, result.err);

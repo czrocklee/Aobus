@@ -78,10 +78,12 @@ namespace ao::uimodel
       return {};
     }
 
-    return {.action = SeekSliderAction::Commit,
-            .occurrenceId = _pointerOccurrenceId,
-            .elapsed = clampedElapsed,
-            .endsPointerPreview = true};
+    return {
+      .action = SeekSliderAction::Commit,
+      .occurrenceId = _pointerOccurrenceId,
+      .elapsed = clampedElapsed,
+      .endsPointerPreview = true,
+    };
   }
 
   SeekSliderUpdate SeekInteraction::valueChanged(std::chrono::milliseconds elapsed) noexcept
@@ -95,7 +97,10 @@ namespace ao::uimodel
 
       _pendingFinalSeek = true;
       return {
-        .action = SeekSliderAction::Preview, .occurrenceId = _pointerOccurrenceId, .elapsed = clampElapsed(elapsed)};
+        .action = SeekSliderAction::Preview,
+        .occurrenceId = _pointerOccurrenceId,
+        .elapsed = clampElapsed(elapsed),
+      };
     }
 
     if (!_enabled)

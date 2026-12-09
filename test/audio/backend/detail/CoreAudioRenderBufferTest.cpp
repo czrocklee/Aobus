@@ -16,7 +16,9 @@ namespace ao::audio::backend::detail::test
   {
     auto staging = std::array<std::byte, 32>{};
     auto buffers = ::AudioBufferList{
-      .mNumberBuffers = 1U, .mBuffers = {{.mNumberChannels = 2U, .mDataByteSize = 16U, .mData = nullptr}}};
+      .mNumberBuffers = 1U,
+      .mBuffers = {{.mNumberChannels = 2U, .mDataByteSize = 16U, .mData = nullptr}},
+    };
 
     std::uint32_t clientChannels = 2U;
 
@@ -44,7 +46,9 @@ namespace ao::audio::backend::detail::test
     auto staging = std::array<std::byte, 32>{};
     auto native = std::array<std::byte, 16>{};
     auto buffers = ::AudioBufferList{
-      .mNumberBuffers = 1U, .mBuffers = {{.mNumberChannels = 2U, .mDataByteSize = 16U, .mData = native.data()}}};
+      .mNumberBuffers = 1U,
+      .mBuffers = {{.mNumberChannels = 2U, .mDataByteSize = 16U, .mData = native.data()}},
+    };
 
     std::uint32_t clientChannels = 2U;
 
@@ -76,7 +80,9 @@ namespace ao::audio::backend::detail::test
     auto staging = std::array<std::byte, 32>{};
     auto native = std::array<std::byte, 32>{};
     auto buffers = ::AudioBufferList{
-      .mNumberBuffers = 1U, .mBuffers = {{.mNumberChannels = 1U, .mDataByteSize = 24U, .mData = native.data()}}};
+      .mNumberBuffers = 1U,
+      .mBuffers = {{.mNumberChannels = 1U, .mDataByteSize = 24U, .mData = native.data()}},
+    };
     std::uint32_t clientChannels = 2U;
 
     SECTION("wrong native channel count with adequate provided storage")

@@ -93,9 +93,11 @@ namespace ao::library::test
     builder.metadata()
       .work("Symphony No. 9 in D minor, Op. 125")
       .movement("II. Molto vivace")
-      .credits(std::array{CreditView{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
-                          CreditView{.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
-                          CreditView{.name = "Yo-Yo Ma", .kind = CreditKind::Soloist}})
+      .credits(std::array{
+        CreditView{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
+        CreditView{.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
+        CreditView{.name = "Yo-Yo Ma", .kind = CreditKind::Soloist},
+      })
       .movementNumber(2)
       .movementTotal(4);
 

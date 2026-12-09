@@ -53,9 +53,13 @@ namespace ao::audio::backend::test
     hooksPtr->enumerateDevices = [&]
     {
       auto const count = enumerateCount.fetch_add(1U, std::memory_order_relaxed);
-      return std::vector<Device>{{.id = DeviceId{count == 0U ? "uid-before" : "uid-after"},
-                                  .displayName = "Synthetic Output",
-                                  .backendId = kBackendCoreAudio}};
+      return std::vector<Device>{
+        {
+          .id = DeviceId{count == 0U ? "uid-before" : "uid-after"},
+          .displayName = "Synthetic Output",
+          .backendId = kBackendCoreAudio,
+        },
+      };
     };
 
     auto const provider = CoreAudioProvider{hooksPtr};
@@ -95,9 +99,13 @@ namespace ao::audio::backend::test
     hooksPtr->enumerateDevices = [&]
     {
       auto const count = enumerateCount.fetch_add(1U, std::memory_order_relaxed);
-      return std::vector<Device>{{.id = DeviceId{count < 2U ? "uid-a" : "uid-b"},
-                                  .displayName = "Synthetic Output",
-                                  .backendId = kBackendCoreAudio}};
+      return std::vector<Device>{
+        {
+          .id = DeviceId{count < 2U ? "uid-a" : "uid-b"},
+          .displayName = "Synthetic Output",
+          .backendId = kBackendCoreAudio,
+        },
+      };
     };
     hooksPtr->onRefreshComplete = [&] { refreshComplete.release(); };
     auto provider = CoreAudioProvider{hooksPtr};
@@ -128,7 +136,8 @@ namespace ao::audio::backend::test
       hooksPtr->enumerateDevices = []
       {
         return std::vector<Device>{
-          {.id = DeviceId{"uid-a"}, .displayName = "Synthetic Output", .backendId = kBackendCoreAudio}};
+          {.id = DeviceId{"uid-a"}, .displayName = "Synthetic Output", .backendId = kBackendCoreAudio},
+        };
       };
       auto provider = CoreAudioProvider{hooksPtr};
       sub = provider.subscribeDevices([](std::vector<Device> const&) {});
@@ -151,7 +160,8 @@ namespace ao::audio::backend::test
       hooksPtr->enumerateDevices = []
       {
         return std::vector<Device>{
-          {.id = DeviceId{"uid-a"}, .displayName = "Synthetic Output", .backendId = kBackendCoreAudio}};
+          {.id = DeviceId{"uid-a"}, .displayName = "Synthetic Output", .backendId = kBackendCoreAudio},
+        };
       };
       return hooksPtr;
     };

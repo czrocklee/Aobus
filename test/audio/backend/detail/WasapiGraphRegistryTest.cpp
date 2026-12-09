@@ -36,10 +36,12 @@ namespace ao::audio::backend::detail::test
     flow::Graph withDeclaredSource(flow::Graph graph, SignalFormat const& source)
     {
       graph.nodes.insert(graph.nodes.begin(),
-                         flow::Node{.id = "ao-source",
-                                    .type = flow::NodeType::Source,
-                                    .optFormat = source,
-                                    .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified}});
+                         flow::Node{
+                           .id = "ao-source",
+                           .type = flow::NodeType::Source,
+                           .optFormat = source,
+                           .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified},
+                         });
       graph.connections.push_back({.sourceId = "ao-source", .destinationId = "wasapi-stream", .isActive = true});
       return graph;
     }
@@ -85,11 +87,13 @@ namespace ao::audio::backend::detail::test
                                           ++callCount;
                                         });
 
-    registry.publish({.routeAnchor = "endpoint-a",
-                      .optInputFormat = inputFormat,
-                      .mixObservation = {.sampleRate = 48000, .channels = 2, .optFormat = mixFormat},
-                      .volume = 0.25F,
-                      .muted = true});
+    registry.publish({
+      .routeAnchor = "endpoint-a",
+      .optInputFormat = inputFormat,
+      .mixObservation = {.sampleRate = 48000, .channels = 2, .optFormat = mixFormat},
+      .volume = 0.25F,
+      .muted = true,
+    });
 
     CHECK(callCount == 2);
     REQUIRE(received.nodes.size() == 2);
@@ -406,10 +410,12 @@ namespace ao::audio::backend::detail::test
     auto received = std::vector<flow::Graph>{};
     auto const subscription =
       registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
-    registry.publish({.routeAnchor = "endpoint-a",
-                      .optInputFormat = clientRes->optFormat,
-                      .mixObservation = *mixRes,
-                      .channelDelivery = evidence});
+    registry.publish({
+      .routeAnchor = "endpoint-a",
+      .optInputFormat = clientRes->optFormat,
+      .mixObservation = *mixRes,
+      .channelDelivery = evidence,
+    });
     REQUIRE(received.size() == 2U);
     REQUIRE(received.back().nodes.size() == 2U);
     auto const& stream = received.back().nodes[0];
@@ -485,10 +491,12 @@ namespace ao::audio::backend::detail::test
     auto received = std::vector<flow::Graph>{};
     auto const subscription =
       registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
-    registry.publish({.routeAnchor = "endpoint-a",
-                      .optInputFormat = clientRes->optFormat,
-                      .mixObservation = *mixRes,
-                      .channelDelivery = evidence});
+    registry.publish({
+      .routeAnchor = "endpoint-a",
+      .optInputFormat = clientRes->optFormat,
+      .mixObservation = *mixRes,
+      .channelDelivery = evidence,
+    });
     REQUIRE(received.size() == 2U);
     REQUIRE(received.back().nodes.size() == 2U);
     auto const& stream = received.back().nodes[0];
@@ -680,10 +688,12 @@ namespace ao::audio::backend::detail::test
     auto received = std::vector<flow::Graph>{};
     auto const subscription =
       registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
-    registry.publish({.routeAnchor = "endpoint-a",
-                      .optInputFormat = clientRes->optFormat,
-                      .mixObservation = *observationRes,
-                      .channelDelivery = evidence});
+    registry.publish({
+      .routeAnchor = "endpoint-a",
+      .optInputFormat = clientRes->optFormat,
+      .mixObservation = *observationRes,
+      .channelDelivery = evidence,
+    });
 
     REQUIRE(received.size() == 2U);
     REQUIRE(received.back().nodes.size() == 2U);
@@ -750,14 +760,17 @@ namespace ao::audio::backend::detail::test
     for (auto const mask : {std::uint32_t{0}, std::uint32_t{1}})
     {
       CAPTURE(mask);
-      registry.publish(
-        {.routeAnchor = "endpoint-a",
-         .mixObservation = {.sampleRate = 48000,
-                            .channels = 2,
-                            .speakerMask = mask,
-                            .optFormat =
-                              PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Float32Le}},
-         .channelDelivery = {.hasSharedConversion = true}});
+      registry.publish({
+        .routeAnchor = "endpoint-a",
+        .mixObservation =
+          {
+            .sampleRate = 48000,
+            .channels = 2,
+            .speakerMask = mask,
+            .optFormat = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Float32Le},
+          },
+        .channelDelivery = {.hasSharedConversion = true},
+      });
       REQUIRE(received.back().nodes.size() == 2U);
       auto const& sink = received.back().nodes[1];
       CHECK_FALSE(sink.channelDelivery.isMapped);
@@ -840,10 +853,12 @@ namespace ao::audio::backend::detail::test
     auto received = std::vector<flow::Graph>{};
     auto const subscription =
       registry.subscribe("endpoint-a", [&](flow::Graph const& graph) { received.push_back(graph); });
-    registry.publish({.routeAnchor = "endpoint-a",
-                      .optInputFormat = clientRes->optFormat,
-                      .mixObservation = *mixRes,
-                      .channelDelivery = evidence});
+    registry.publish({
+      .routeAnchor = "endpoint-a",
+      .optInputFormat = clientRes->optFormat,
+      .mixObservation = *mixRes,
+      .channelDelivery = evidence,
+    });
 
     REQUIRE(received.size() == 2U);
     REQUIRE(received.back().nodes.size() == 2U);

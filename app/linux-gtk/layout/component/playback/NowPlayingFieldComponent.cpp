@@ -72,16 +72,23 @@ namespace ao::gtk::layout
                                         i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "playback.currentTitleLabel",
-       .displayName = "Current Title Label",
-       .category = ComponentCategory::Playback,
-       .properties = {{.name = "action",
-                       .kind = PropertyKind::Enum,
-                       .label = "Action",
-                       .defaultValue = LayoutValue{"none"},
-                       .enumValues = {"none", "reveal", "playPause", "filterByField"}}},
-       .minChildren = 0,
-       .optMaxChildren = 0},
+      {
+        .id = "playback.currentTitleLabel",
+        .displayName = "Current Title Label",
+        .category = ComponentCategory::Playback,
+        .properties =
+          {
+            {
+              .name = "action",
+              .kind = PropertyKind::Enum,
+              .label = "Action",
+              .defaultValue = LayoutValue{"none"},
+              .enumValues = {"none", "reveal", "playPause", "filterByField"},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
       [&playback, &workspace, playbackActions, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
       {
         return std::make_unique<NowPlayingFieldComponent>(
@@ -89,16 +96,23 @@ namespace ao::gtk::layout
       });
 
     registry.registerComponent(
-      {.id = "playback.currentArtistLabel",
-       .displayName = "Current Artist Label",
-       .category = ComponentCategory::Playback,
-       .properties = {{.name = "action",
-                       .kind = PropertyKind::Enum,
-                       .label = "Action",
-                       .defaultValue = LayoutValue{"none"},
-                       .enumValues = {"none", "reveal", "playPause", "filterByField"}}},
-       .minChildren = 0,
-       .optMaxChildren = 0},
+      {
+        .id = "playback.currentArtistLabel",
+        .displayName = "Current Artist Label",
+        .category = ComponentCategory::Playback,
+        .properties =
+          {
+            {
+              .name = "action",
+              .kind = PropertyKind::Enum,
+              .label = "Action",
+              .defaultValue = LayoutValue{"none"},
+              .enumValues = {"none", "reveal", "playPause", "filterByField"},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
       [&playback, &workspace, playbackActions, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
       {
         return std::make_unique<NowPlayingFieldComponent>(

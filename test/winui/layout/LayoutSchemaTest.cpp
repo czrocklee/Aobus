@@ -148,9 +148,11 @@ namespace ao::winui::test
     auto const optButton = schema.component("actionButton");
     REQUIRE(optButton);
 
-    for (auto const slot : {uimodel::ActionSlot::PrimaryClick,
-                            uimodel::ActionSlot::PrimaryLongPress,
-                            uimodel::ActionSlot::SecondaryClick})
+    for (auto const slot : {
+           uimodel::ActionSlot::PrimaryClick,
+           uimodel::ActionSlot::PrimaryLongPress,
+           uimodel::ActionSlot::SecondaryClick,
+         })
     {
       INFO("slot " << static_cast<int>(slot));
       CHECK(optButton->accepts(slot));
@@ -286,7 +288,9 @@ namespace ao::winui::test
     auto const paneWith = [](std::string presentation)
     {
       return LayoutNode{
-        .type = "windows.navigationPane", .props = {{"presentation", LayoutValue{std::move(presentation)}}}};
+        .type = "windows.navigationPane",
+        .props = {{"presentation", LayoutValue{std::move(presentation)}}},
+      };
     };
 
     CHECK(componentElementKind(paneWith("navigationView")) == ElementKind::NavigationView);

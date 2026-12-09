@@ -119,104 +119,108 @@ namespace ao::audio::backend::detail::test
 
       CoreAudioChannelOperations operations()
       {
-        return {.size = [this](Property const property, ::UInt32& size) -> ::OSStatus
-                {
-                  queries.push_back(property);
-                  auto const& value = reply(property);
+        return {
+          .size = [this](Property const property, ::UInt32& size) -> ::OSStatus
+          {
+            queries.push_back(property);
+            auto const& value = reply(property);
 
-                  if (value.sizeStatus != ::noErr)
-                  {
-                    return value.sizeStatus;
-                  }
+            if (value.sizeStatus != ::noErr)
+            {
+              return value.sizeStatus;
+            }
 
-                  if (!value.optBytes)
-                  {
-                    if (property == Property::DeviceLayout)
-                    {
-                      return ::kAudioHardwareUnknownPropertyError;
-                    }
+            if (!value.optBytes)
+            {
+              if (property == Property::DeviceLayout)
+              {
+                return ::kAudioHardwareUnknownPropertyError;
+              }
 
-                    return ::kAudioUnitErr_PropertyNotInUse;
-                  }
+              return ::kAudioUnitErr_PropertyNotInUse;
+            }
 
-                  size = static_cast<::UInt32>(value.optBytes->size());
-                  return ::noErr;
-                },
-                .read = [this](Property const property, ::UInt32& size, void* const output) -> ::OSStatus
-                {
-                  ++reads;
-                  auto const& value = reply(property);
-                  std::memcpy(output, value.optBytes->data(), value.optBytes->size());
+            size = static_cast<::UInt32>(value.optBytes->size());
+            return ::noErr;
+          },
+          .read = [this](Property const property, ::UInt32& size, void* const output) -> ::OSStatus
+          {
+            ++reads;
+            auto const& value = reply(property);
+            std::memcpy(output, value.optBytes->data(), value.optBytes->size());
 
-                  if (value.shortRead)
-                  {
-                    --size;
-                  }
+            if (value.shortRead)
+            {
+              --size;
+            }
 
-                  if (afterRead)
-                  {
-                    afterRead();
-                  }
+            if (afterRead)
+            {
+              afterRead();
+            }
 
-                  return value.readStatus;
-                },
-                .set = [this](Property const property, std::span<std::byte const> const bytes) -> ::OSStatus
-                {
-                  ++sets;
+            return value.readStatus;
+          },
+          .set = [this](Property const property, std::span<std::byte const> const bytes) -> ::OSStatus
+          {
+            ++sets;
 
-                  if (setStatus == ::noErr && !ignoreSet)
-                  {
-                    reply(property).optBytes = std::vector<std::byte>{bytes.begin(), bytes.end()};
-                  }
+            if (setStatus == ::noErr && !ignoreSet)
+            {
+              reply(property).optBytes = std::vector<std::byte>{bytes.begin(), bytes.end()};
+            }
 
-                  return setStatus;
-                },
-                .expandLayoutInfo = expandLayoutInfo,
-                .expandLayout = expandLayout,
-                .readInputFormat =
-                  [this](::AudioStreamBasicDescription& format, ::UInt32& bytes)
-                {
-                  ++inputFormatReads;
-                  inputFormatCapacity = bytes;
-                  format = inputFormat;
-                  bytes = inputFormatBytes;
+            return setStatus;
+          },
+          .expandLayoutInfo = expandLayoutInfo,
+          .expandLayout = expandLayout,
+          .readInputFormat =
+            [this](::AudioStreamBasicDescription& format, ::UInt32& bytes)
+          {
+            ++inputFormatReads;
+            inputFormatCapacity = bytes;
+            format = inputFormat;
+            bytes = inputFormatBytes;
 
-                  if (afterInputRead)
-                  {
-                    afterInputRead();
-                  }
+            if (afterInputRead)
+            {
+              afterInputRead();
+            }
 
-                  return inputStatus;
-                },
-                .readOutputFormat =
-                  [this](::AudioStreamBasicDescription& format, ::UInt32& bytes)
-                {
-                  ++outputFormatReads;
-                  outputFormatCapacity = bytes;
-                  format = downstreamFormat;
-                  bytes = outputFormatBytes;
+            return inputStatus;
+          },
+          .readOutputFormat =
+            [this](::AudioStreamBasicDescription& format, ::UInt32& bytes)
+          {
+            ++outputFormatReads;
+            outputFormatCapacity = bytes;
+            format = downstreamFormat;
+            bytes = outputFormatBytes;
 
-                  if (afterOutputRead)
-                  {
-                    afterOutputRead();
-                  }
+            if (afterOutputRead)
+            {
+              afterOutputRead();
+            }
 
-                  return outputStatus;
-                }};
+            return outputStatus;
+          },
+        };
       }
     };
 
     ::AudioStreamBasicDescription outputFormat(::UInt32 const channels)
     {
-      return {.mSampleRate = 48000.0,
-              .mFormatID = ::kAudioFormatLinearPCM,
-              .mFormatFlags = ::kAudioFormatFlagIsSignedInteger | ::kAudioFormatFlagIsPacked,
-              .mBytesPerPacket = channels * 3U,
-              .mFramesPerPacket = 1U,
-              .mBytesPerFrame = channels * 3U,
-              .mChannelsPerFrame = channels,
-              .mBitsPerChannel = 24U,
-              .mReserved = 0U};
+      return {
+        .mSampleRate = 48000.0,
+        .mFormatID = ::kAudioFormatLinearPCM,
+        .mFormatFlags = ::kAudioFormatFlagIsSignedInteger | ::kAudioFormatFlagIsPacked,
+        .mBytesPerPacket = channels * 3U,
+        .mFramesPerPacket = 1U,
+        .mBytesPerFrame = channels * 3U,
+        .mChannelsPerFrame = channels,
+        .mBitsPerChannel = 24U,
+        .mReserved = 0U,
+      };
     }
 
     constexpr auto kStereoClient =
@@ -341,12 +345,16 @@ namespace ao::audio::backend::detail::test
     std::array<ExpansionRepresentation, 2> expansionRepresentations()
     {
       return {
-        ExpansionRepresentation{.layout = layoutHeader(kStereoChannelLayoutTag),
-                                .property = ::kAudioFormatProperty_ChannelLayoutForTag,
-                                .specifier = kStereoChannelLayoutTag},
-        ExpansionRepresentation{.layout = layoutHeader(kUseChannelBitmapTag, kStereoChannelBitmap),
-                                .property = ::kAudioFormatProperty_ChannelLayoutForBitmap,
-                                .specifier = kStereoChannelBitmap},
+        ExpansionRepresentation{
+          .layout = layoutHeader(kStereoChannelLayoutTag),
+          .property = ::kAudioFormatProperty_ChannelLayoutForTag,
+          .specifier = kStereoChannelLayoutTag,
+        },
+        ExpansionRepresentation{
+          .layout = layoutHeader(kUseChannelBitmapTag, kStereoChannelBitmap),
+          .property = ::kAudioFormatProperty_ChannelLayoutForBitmap,
+          .specifier = kStereoChannelBitmap,
+        },
       };
     }
 
@@ -824,13 +832,15 @@ namespace ao::audio::backend::detail::test
     {
       for (auto const property : {Property::ClientLayout, Property::OutputLayout})
       {
-        for (auto const mode : {ExpansionFaultMode::InfoStatus,
-                                ExpansionFaultMode::GetStatus,
-                                ExpansionFaultMode::TooSmallSize,
-                                ExpansionFaultMode::OverboundSize,
-                                ExpansionFaultMode::ChangedExtent,
-                                ExpansionFaultMode::WrongExpandedTag,
-                                ExpansionFaultMode::ZeroExpandedCount})
+        for (auto const mode : {
+               ExpansionFaultMode::InfoStatus,
+               ExpansionFaultMode::GetStatus,
+               ExpansionFaultMode::TooSmallSize,
+               ExpansionFaultMode::OverboundSize,
+               ExpansionFaultMode::ChangedExtent,
+               ExpansionFaultMode::WrongExpandedTag,
+               ExpansionFaultMode::ZeroExpandedCount,
+             })
         {
           CAPTURE(property, mode, representation.specifier);
           auto fake = ChannelObservationFake{};
@@ -885,13 +895,15 @@ namespace ao::audio::backend::detail::test
   {
     for (auto const& representation : expansionRepresentations())
     {
-      for (auto const mode : {ExpansionFaultMode::InfoStatus,
-                              ExpansionFaultMode::GetStatus,
-                              ExpansionFaultMode::TooSmallSize,
-                              ExpansionFaultMode::OverboundSize,
-                              ExpansionFaultMode::ChangedExtent,
-                              ExpansionFaultMode::WrongExpandedTag,
-                              ExpansionFaultMode::ZeroExpandedCount})
+      for (auto const mode : {
+             ExpansionFaultMode::InfoStatus,
+             ExpansionFaultMode::GetStatus,
+             ExpansionFaultMode::TooSmallSize,
+             ExpansionFaultMode::OverboundSize,
+             ExpansionFaultMode::ChangedExtent,
+             ExpansionFaultMode::WrongExpandedTag,
+             ExpansionFaultMode::ZeroExpandedCount,
+           })
       {
         CAPTURE(mode, representation.specifier);
         auto fake = ChannelObservationFake{};
@@ -1318,27 +1330,37 @@ namespace ao::audio::backend::detail::test
       std::vector<std::byte> native;
     };
     auto const cases = std::array{
-      MarkerCase{SampleEncoding::Signed16Le,
-                 2U,
-                 markers({0x11, 0x12, 0x21, 0x22, 0x31, 0x32, 0x41, 0x42}),
-                 markers({0x21, 0x22, 0x11, 0x12, 0x41, 0x42, 0x31, 0x32})},
-      MarkerCase{SampleEncoding::Signed24PackedLe,
-                 3U,
-                 markers({0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x31, 0x32, 0x33, 0x41, 0x42, 0x43}),
-                 markers({0x21, 0x22, 0x23, 0x11, 0x12, 0x13, 0x41, 0x42, 0x43, 0x31, 0x32, 0x33})},
-      MarkerCase{SampleEncoding::Signed24In32Le,
-                 4U,
-                 markers({0x11, 0x12, 0x13, 0x80, 0x21, 0x22, 0x23, 0xFF, 0x31, 0x32, 0x33, 0, 0x41, 0x42, 0x43, 0}),
-                 markers({0x21, 0x22, 0x23, 0xFF, 0x11, 0x12, 0x13, 0x80, 0x41, 0x42, 0x43, 0, 0x31, 0x32, 0x33, 0})},
+      MarkerCase{
+        SampleEncoding::Signed16Le,
+        2U,
+        markers({0x11, 0x12, 0x21, 0x22, 0x31, 0x32, 0x41, 0x42}),
+        markers({0x21, 0x22, 0x11, 0x12, 0x41, 0x42, 0x31, 0x32}),
+      },
+      MarkerCase{
+        SampleEncoding::Signed24PackedLe,
+        3U,
+        markers({0x11, 0x12, 0x13, 0x21, 0x22, 0x23, 0x31, 0x32, 0x33, 0x41, 0x42, 0x43}),
+        markers({0x21, 0x22, 0x23, 0x11, 0x12, 0x13, 0x41, 0x42, 0x43, 0x31, 0x32, 0x33}),
+      },
+      MarkerCase{
+        SampleEncoding::Signed24In32Le,
+        4U,
+        markers({0x11, 0x12, 0x13, 0x80, 0x21, 0x22, 0x23, 0xFF, 0x31, 0x32, 0x33, 0, 0x41, 0x42, 0x43, 0}),
+        markers({0x21, 0x22, 0x23, 0xFF, 0x11, 0x12, 0x13, 0x80, 0x41, 0x42, 0x43, 0, 0x31, 0x32, 0x33, 0}),
+      },
       MarkerCase{
         SampleEncoding::Signed32Le,
         4U,
         markers({0x11, 0x12, 0x13, 0x14, 0x21, 0x22, 0x23, 0x24, 0x31, 0x32, 0x33, 0x34, 0x41, 0x42, 0x43, 0x44}),
-        markers({0x21, 0x22, 0x23, 0x24, 0x11, 0x12, 0x13, 0x14, 0x41, 0x42, 0x43, 0x44, 0x31, 0x32, 0x33, 0x34})},
-      MarkerCase{SampleEncoding::Float32Le,
-                 4U,
-                 markers({0, 0, 0x80, 0x3F, 0, 0, 0, 0xBF, 0, 0, 0x80, 0x3E, 0, 0, 0, 0xBE}),
-                 markers({0, 0, 0, 0xBF, 0, 0, 0x80, 0x3F, 0, 0, 0, 0xBE, 0, 0, 0x80, 0x3E})}};
+        markers({0x21, 0x22, 0x23, 0x24, 0x11, 0x12, 0x13, 0x14, 0x41, 0x42, 0x43, 0x44, 0x31, 0x32, 0x33, 0x34}),
+      },
+      MarkerCase{
+        SampleEncoding::Float32Le,
+        4U,
+        markers({0, 0, 0x80, 0x3F, 0, 0, 0, 0xBF, 0, 0, 0x80, 0x3E, 0, 0, 0, 0xBE}),
+        markers({0, 0, 0, 0xBF, 0, 0, 0x80, 0x3F, 0, 0, 0, 0xBE, 0, 0, 0x80, 0x3E}),
+      },
+    };
     auto fake = ChannelObservationFake{};
     bool isSwap = true;
 
@@ -1420,7 +1442,9 @@ namespace ao::audio::backend::detail::test
     auto native = std::vector<std::byte>(planRes->hasIdentityOrder ? 0U : staging.size());
     auto const fallback = planRes->hasIdentityOrder ? std::span<std::byte>{staging} : std::span{native};
     auto buffers = ::AudioBufferList{
-      .mNumberBuffers = 1U, .mBuffers = {{.mNumberChannels = 2U, .mDataByteSize = 12U, .mData = nullptr}}};
+      .mNumberBuffers = 1U,
+      .mBuffers = {{.mNumberChannels = 2U, .mDataByteSize = 12U, .mData = nullptr}},
+    };
     auto const bound = bindCoreAudioRenderBuffer(&buffers, fallback, 12U, planRes->nativeClientFormat.channels);
     REQUIRE(bound.valid);
     CHECK(bound.output.size() == 12U);
@@ -1447,10 +1471,12 @@ namespace ao::audio::backend::detail::test
     CHECK_FALSE(opened.optEndpoint);
     CHECK(opened.channelDelivery.nativeSpeakerMask == 0x3U);
     CHECK_FALSE(opened.channelDelivery.isMapped);
-    auto const graph = coreAudioGraph({.routeAnchor = "native-swap",
-                                       .optClientFormat = planRes->nativeClientFormat,
-                                       .channelDelivery = planRes->delivery,
-                                       .outputChannelDelivery = planRes->outputDelivery});
+    auto const graph = coreAudioGraph({
+      .routeAnchor = "native-swap",
+      .optClientFormat = planRes->nativeClientFormat,
+      .channelDelivery = planRes->delivery,
+      .outputChannelDelivery = planRes->outputDelivery,
+    });
     REQUIRE(graph.nodes.size() == 2U);
     CHECK(graph.nodes[0].optFormat ==
           NodeFormat{PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed24PackedLe}});
@@ -2540,10 +2566,12 @@ namespace ao::audio::backend::detail::test
     CHECK(refreshedPlan.nativeClientFormat.speakerMask == 0U);
     CHECK(refreshedPlan.delivery.nativeSpeakerMask == 0U);
     CHECK(refreshedPlan.outputDelivery.nativeSpeakerMask == 0U);
-    auto const graph = coreAudioGraph({.routeAnchor = "refreshed",
-                                       .optClientFormat = refreshedPlan.nativeClientFormat,
-                                       .channelDelivery = refreshedPlan.delivery,
-                                       .outputChannelDelivery = refreshedPlan.outputDelivery});
+    auto const graph = coreAudioGraph({
+      .routeAnchor = "refreshed",
+      .optClientFormat = refreshedPlan.nativeClientFormat,
+      .channelDelivery = refreshedPlan.delivery,
+      .outputChannelDelivery = refreshedPlan.outputDelivery,
+    });
     REQUIRE(graph.nodes.size() == 2U);
     CHECK(graph.nodes[0].channelDelivery.nativeSpeakerMask == 0U);
     CHECK(graph.nodes[1].channelDelivery.nativeSpeakerMask == 0U);

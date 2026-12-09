@@ -53,12 +53,14 @@ namespace ao::rt::test
 
   TEST_CASE("PlaybackTransport - final end seek completes every codec without a decoder EOF")
   {
-    for (auto const fileName : std::to_array<std::string_view>({"basic_metadata.flac",
-                                                                "basic_metadata.wav",
-                                                                "basic_metadata.mp3",
-                                                                "basic_metadata.m4a",
-                                                                "alac16.m4a",
-                                                                "basic_metadata.opus"}))
+    for (auto const fileName : std::to_array<std::string_view>({
+           "basic_metadata.flac",
+           "basic_metadata.wav",
+           "basic_metadata.mp3",
+           "basic_metadata.m4a",
+           "alac16.m4a",
+           "basic_metadata.opus",
+         }))
     {
       for (bool const paused : {false, true})
       {
@@ -136,7 +138,8 @@ namespace ao::rt::test
         .sourceFormat = sourceFormat,
         .outputFormat = audio::pcmFormat(sourceFormat, optOutputEncoding.value_or(format.encoding)),
         .duration = std::chrono::milliseconds{0},
-        .isLossy = false});
+        .isLossy = false,
+      });
       auto const data = std::vector<std::byte>(20000, std::byte{0});
       decoderPtr->setReadScript({{.data = data}, {.data = data}, {.endOfStream = true}});
       decoderPtr->setSeekObserver([seekOffsetPtr](std::chrono::milliseconds const offset)

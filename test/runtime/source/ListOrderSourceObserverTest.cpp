@@ -82,8 +82,11 @@ namespace ao::rt::test
     auto quickFilterSpy = TrackSourceBatchSpy{quickFilter};
 
     orderPtr->applyOrderEditScript(delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 2, .trackIds = {third}},
-                delta::InsertRange{.start = 0, .trackIds = {third}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 2, .trackIds = {third}},
+          delta::InsertRange{.start = 0, .trackIds = {third}},
+        },
     });
 
     CHECK(sourceTrackIds(*orderPtr) == std::vector{third, second, hidden, first});
@@ -109,8 +112,11 @@ namespace ao::rt::test
 
     parentPtr->replaceWithBatch(std::vector{TrackId{3}, TrackId{1}, TrackId{2}},
                                 delta::RegularTrackEditScript{
-                                  .edits = {delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
-                                            delta::InsertRange{.start = 0, .trackIds = {TrackId{3}}}},
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 2, .trackIds = {TrackId{3}}},
+                                      delta::InsertRange{.start = 0, .trackIds = {TrackId{3}}},
+                                    },
                                 });
 
     auto const expected = std::vector{TrackId{1}, TrackId{2}, TrackId{3}};
@@ -127,9 +133,12 @@ namespace ao::rt::test
     [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
     auto const parentScript = delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
-                delta::InsertRange{.start = 1, .trackIds = {TrackId{4}}},
-                delta::UpdateRange{.start = 0, .trackIds = {TrackId{2}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
+          delta::InsertRange{.start = 1, .trackIds = {TrackId{4}}},
+          delta::UpdateRange{.start = 0, .trackIds = {TrackId{2}}},
+        },
     };
 
     parentPtr->replaceWithBatch(std::vector{TrackId{2}, TrackId{4}, TrackId{3}}, parentScript);
@@ -151,8 +160,11 @@ namespace ao::rt::test
 
     parentPtr->replaceWithBatch(std::vector{TrackId{1}, TrackId{3}, TrackId{4}},
                                 delta::RegularTrackEditScript{
-                                  .edits = {delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}}},
-                                            delta::InsertRange{.start = 2, .trackIds = {TrackId{4}}}},
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 1, .trackIds = {TrackId{2}}},
+                                      delta::InsertRange{.start = 2, .trackIds = {TrackId{4}}},
+                                    },
                                 });
 
     auto const expected = std::vector{TrackId{1}, TrackId{3}, TrackId{4}};
@@ -177,10 +189,13 @@ namespace ao::rt::test
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->publishBatch(delta::RegularTrackEditScript{
-      .edits = {delta::UpdateRange{
-        .start = 0,
-        .trackIds = {TrackId{1}, TrackId{2}, TrackId{3}},
-      }},
+      .edits =
+        {
+          delta::UpdateRange{
+            .start = 0,
+            .trackIds = {TrackId{1}, TrackId{2}, TrackId{3}},
+          },
+        },
     });
 
     REQUIRE(batches.size() == 1);

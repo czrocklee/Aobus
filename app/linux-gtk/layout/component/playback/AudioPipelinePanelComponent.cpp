@@ -69,18 +69,25 @@ namespace ao::gtk::layout
                                            i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "playback.audioPipelinePanel",
-       .displayName = "Audio Pipeline Panel",
-       .category = ComponentCategory::Playback,
-       .properties = {{.name = "variant",
-                       .kind = PropertyKind::Enum,
-                       .label = "Variant",
-                       .defaultValue = LayoutValue{""},
-                       .enumValues = {"inline", "compact", "tooltip"}}},
-       .minChildren = 0,
-       .optMaxChildren = 0,
-       .surfaces = static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Main) |
-                   static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Tooltip)},
+      {
+        .id = "playback.audioPipelinePanel",
+        .displayName = "Audio Pipeline Panel",
+        .category = ComponentCategory::Playback,
+        .properties =
+          {
+            {
+              .name = "variant",
+              .kind = PropertyKind::Enum,
+              .label = "Variant",
+              .defaultValue = LayoutValue{""},
+              .enumValues = {"inline", "compact", "tooltip"},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = 0,
+        .surfaces = static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Main) |
+                    static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Tooltip),
+      },
       [&playback, textCatalog](LayoutBuildContext const& ctx, LayoutNode const& node)
       { return std::make_unique<AudioPipelinePanelComponent>(playback, textCatalog, ctx, node); });
   }

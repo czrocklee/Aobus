@@ -115,10 +115,12 @@ namespace ao::cli
 
     ScanItemDto toScanItemDto(rt::ScanItem const& item)
     {
-      return ScanItemDto{.type = std::string{scanClassificationName(item.classification)},
-                         .uri = itemLabel(item),
-                         .optOldUri = hasRelinkSource(item) ? std::optional{item.oldUri} : std::nullopt,
-                         .optMessage = item.errorMessage.empty() ? std::nullopt : std::optional{item.errorMessage}};
+      return ScanItemDto{
+        .type = std::string{scanClassificationName(item.classification)},
+        .uri = itemLabel(item),
+        .optOldUri = hasRelinkSource(item) ? std::optional{item.oldUri} : std::nullopt,
+        .optMessage = item.errorMessage.empty() ? std::nullopt : std::optional{item.errorMessage},
+      };
     }
 
     void printScanResult(rt::ScanPlan const& plan, bool dryRun, OutputFormat format, std::ostream& os)
@@ -135,16 +137,18 @@ namespace ao::cli
 
       if (format != OutputFormat::Plain)
       {
-        auto report = ScanReportDto{.dryRun = dryRun,
-                                    .newCount = static_cast<std::uint64_t>(newCount),
-                                    .changed = static_cast<std::uint64_t>(changedCount),
-                                    .missingSegments = static_cast<std::uint64_t>(missingSegmentsCount),
-                                    .moved = static_cast<std::uint64_t>(movedCount),
-                                    .missing = static_cast<std::uint64_t>(missingCount),
-                                    .unchanged = static_cast<std::uint64_t>(unchangedCount),
-                                    .errors = static_cast<std::uint64_t>(errorCount),
-                                    .warnings = static_cast<std::uint64_t>(warningCount),
-                                    .spellingChanged = static_cast<std::uint64_t>(spellingChangedCount)};
+        auto report = ScanReportDto{
+          .dryRun = dryRun,
+          .newCount = static_cast<std::uint64_t>(newCount),
+          .changed = static_cast<std::uint64_t>(changedCount),
+          .missingSegments = static_cast<std::uint64_t>(missingSegmentsCount),
+          .moved = static_cast<std::uint64_t>(movedCount),
+          .missing = static_cast<std::uint64_t>(missingCount),
+          .unchanged = static_cast<std::uint64_t>(unchangedCount),
+          .errors = static_cast<std::uint64_t>(errorCount),
+          .warnings = static_cast<std::uint64_t>(warningCount),
+          .spellingChanged = static_cast<std::uint64_t>(spellingChangedCount),
+        };
 
         if (dryRun)
         {

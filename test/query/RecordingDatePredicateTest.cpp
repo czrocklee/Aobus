@@ -103,13 +103,15 @@ namespace ao::query::test
     CHECK(matchesDate("$recordingDate != 1981", fixture));
     CHECK_FALSE(matchesDate("$recordingDate? and $recordingDate != 1981", fixture));
 
-    for (auto const* const expression : {"$recordingDate = 1981",
-                                         "$recordingDate < 1981",
-                                         "$recordingDate <= 1981",
-                                         "$recordingDate > 1981",
-                                         "$recordingDate >= 1981",
-                                         "$recordingDate in [1955, 1981]",
-                                         "$recordingDate in 1950..1990"})
+    for (auto const* const expression : {
+           "$recordingDate = 1981",
+           "$recordingDate < 1981",
+           "$recordingDate <= 1981",
+           "$recordingDate > 1981",
+           "$recordingDate >= 1981",
+           "$recordingDate in [1955, 1981]",
+           "$recordingDate in 1950..1990",
+         })
     {
       INFO(expression);
       CHECK_FALSE(matchesDate(expression, fixture));
@@ -118,30 +120,32 @@ namespace ao::query::test
 
   TEST_CASE("RecordingDatePredicate - rejects noncanonical literals and scalar conversions")
   {
-    for (auto const* const expression : {"$recordingDate = 0",
-                                         "$recordingDate = -1",
-                                         "$recordingDate = 10000",
-                                         "$recordingDate = true",
-                                         "$recordingDate = 1981ms",
-                                         "$recordingDate = ''",
-                                         "$recordingDate = '0000'",
-                                         "$recordingDate = '1981-5'",
-                                         "$recordingDate = '1981-00'",
-                                         "$recordingDate = '1981-13'",
-                                         "$recordingDate = '1900-02-29'",
-                                         "$recordingDate = '1981-04-31'",
-                                         "$recordingDate = ' 1981'",
-                                         "$recordingDate = '1981 '",
-                                         "$recordingDate = '１９８１'",
-                                         "$recordingDate = '1981-05-12T00:00:00'",
-                                         "$recordingDate ~ '1981'",
-                                         "$recordingDate = $year",
-                                         "$recordingDate = $recordingDate",
-                                         "$year = $recordingDate",
-                                         "1981 = $recordingDate",
-                                         "$recordingDate in [1981, false]",
-                                         "$recordingDate in 0..1981",
-                                         "$recordingDate"})
+    for (auto const* const expression : {
+           "$recordingDate = 0",
+           "$recordingDate = -1",
+           "$recordingDate = 10000",
+           "$recordingDate = true",
+           "$recordingDate = 1981ms",
+           "$recordingDate = ''",
+           "$recordingDate = '0000'",
+           "$recordingDate = '1981-5'",
+           "$recordingDate = '1981-00'",
+           "$recordingDate = '1981-13'",
+           "$recordingDate = '1900-02-29'",
+           "$recordingDate = '1981-04-31'",
+           "$recordingDate = ' 1981'",
+           "$recordingDate = '1981 '",
+           "$recordingDate = '１９８１'",
+           "$recordingDate = '1981-05-12T00:00:00'",
+           "$recordingDate ~ '1981'",
+           "$recordingDate = $year",
+           "$recordingDate = $recordingDate",
+           "$year = $recordingDate",
+           "1981 = $recordingDate",
+           "$recordingDate in [1981, false]",
+           "$recordingDate in 0..1981",
+           "$recordingDate",
+         })
     {
       INFO(expression);
       auto const error = compileError(parseOk(expression));
@@ -222,10 +226,12 @@ namespace ao::query::test
       std::string_view expected;
     };
 
-    for (auto const& value : {Case{.date = {}, .expected = "[]"},
-                              Case{.date = {.year = 1981}, .expected = "[1981]"},
-                              Case{.date = {.year = 1981, .month = 5}, .expected = "[1981-05]"},
-                              Case{.date = {.year = 1981, .month = 5, .day = 12}, .expected = "[1981-05-12]"}})
+    for (auto const& value : {
+           Case{.date = {}, .expected = "[]"},
+           Case{.date = {.year = 1981}, .expected = "[1981]"},
+           Case{.date = {.year = 1981, .month = 5}, .expected = "[1981-05]"},
+           Case{.date = {.year = 1981, .month = 5, .day = 12}, .expected = "[1981-05-12]"},
+         })
     {
       auto const fixture = TrackFixture{TrackSpec{.recordingDate = value.date}};
       evaluator.evaluate(binding, fixture.coldOnlyView(), output);

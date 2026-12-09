@@ -99,7 +99,7 @@ namespace ao::gtk::layout
       enum class Action : std::uint8_t
       {
         None,
-        JumpToAlbum
+        JumpToAlbum,
       };
 
       PlaybackImageComponent(rt::PlaybackService& playback,
@@ -303,7 +303,8 @@ namespace ao::gtk::layout
       bool _tooltipSurface = false;
       bool _authoredVisible = true;
       uimodel::CoverArtPlaceholderStyle _placeholderStyle{
-        uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::NowPlaying)};
+        uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::NowPlaying),
+      };
       uimodel::CoverArtPlaceholderIdentity _currentIdentity{};
       async::Subscription _snapshotSub;
     };
@@ -316,32 +317,45 @@ namespace ao::gtk::layout
                                       i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "playback.image",
-       .displayName = "Playback Cover Art",
-       .category = ComponentCategory::Playback,
-       .properties = {{.name = "targetSize",
-                       .kind = PropertyKind::Int,
-                       .label = "Target Size",
-                       .defaultValue = LayoutValue{static_cast<std::int64_t>(kThumbnailSize)}},
-                      {.name = "forceSquare",
-                       .kind = PropertyKind::Bool,
-                       .label = "Force Square",
-                       .defaultValue = LayoutValue{false}},
-                      {.name = "action",
-                       .kind = PropertyKind::Enum,
-                       .label = "Action",
-                       .defaultValue = LayoutValue{"none"},
-                       .enumValues = {"none", "jumpToAlbum"}},
-                      {.name = "placeholderStyle",
-                       .kind = PropertyKind::Enum,
-                       .label = "Placeholder Style",
-                       .defaultValue = LayoutValue{"equalizer"},
-                       .enumValues = coverArtPlaceholderStyleIds()}},
-       .minChildren = 0,
-       .optMaxChildren = 0,
-       .surfaces = static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Main) |
-                   static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Tooltip),
-       .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress)},
+      {
+        .id = "playback.image",
+        .displayName = "Playback Cover Art",
+        .category = ComponentCategory::Playback,
+        .properties =
+          {
+            {
+              .name = "targetSize",
+              .kind = PropertyKind::Int,
+              .label = "Target Size",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(kThumbnailSize)},
+            },
+            {
+              .name = "forceSquare",
+              .kind = PropertyKind::Bool,
+              .label = "Force Square",
+              .defaultValue = LayoutValue{false},
+            },
+            {
+              .name = "action",
+              .kind = PropertyKind::Enum,
+              .label = "Action",
+              .defaultValue = LayoutValue{"none"},
+              .enumValues = {"none", "jumpToAlbum"},
+            },
+            {
+              .name = "placeholderStyle",
+              .kind = PropertyKind::Enum,
+              .label = "Placeholder Style",
+              .defaultValue = LayoutValue{"equalizer"},
+              .enumValues = coverArtPlaceholderStyleIds(),
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = 0,
+        .surfaces = static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Main) |
+                    static_cast<uimodel::LayoutSurfaceCapabilityMask>(uimodel::LayoutSurfaceCapability::Tooltip),
+        .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress),
+      },
       [&playback, jumpToAlbum = std::move(jumpToAlbum), imageLoader, textCatalog](
         LayoutBuildContext const& ctx, LayoutNode const& node)
       { return std::make_unique<PlaybackImageComponent>(playback, jumpToAlbum, imageLoader, textCatalog, ctx, node); });

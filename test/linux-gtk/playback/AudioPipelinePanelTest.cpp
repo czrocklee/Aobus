@@ -136,16 +136,24 @@ namespace ao::gtk::test
       .pipelineQuality = audio::Quality::BitwisePerfect,
       .overall = audio::Quality::BitwisePerfect,
       .channelConfidence = audio::ChannelConfidence::Verified,
-      .assessments = {
-        audio::NodeQualityAssessment{
-          .nodeId = "ao-source",
-          .nodeName = "Source",
-          .nodeType = audio::flow::NodeType::Source,
-          .optFormat = audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
-          .findings = {audio::QualityFinding{
-            .kind = audio::QualityFindingKind::BitPerfect, .quality = audio::Quality::BitwisePerfect}},
+      .assessments =
+        {
+          audio::NodeQualityAssessment{
+            .nodeId = "ao-source",
+            .nodeName = "Source",
+            .nodeType = audio::flow::NodeType::Source,
+            .optFormat =
+              audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
+            .findings =
+              {
+                audio::QualityFinding{
+                  .kind = audio::QualityFindingKind::BitPerfect,
+                  .quality = audio::Quality::BitwisePerfect,
+                },
+              },
+          },
         },
-      }};
+    };
 
     widget.apply(view);
 
@@ -186,19 +194,28 @@ namespace ao::gtk::test
       auto widget = AudioPipelinePanel{catalog};
       auto const inspector = AudioPipelinePanelInspector{widget};
       auto view = uimodel::AudioPipelineViewState{
-        .quality = {.sourceQuality = audio::Quality::BitwisePerfect,
-                    .pipelineQuality = audio::Quality::BitwisePerfect,
-                    .overall = audio::Quality::BitwisePerfect,
-                    .assessments = {{.nodeType = audio::flow::NodeType::Source,
-                                     .optFormat =
-                                       audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 16}}}},
+        .quality =
+          {
+            .sourceQuality = audio::Quality::BitwisePerfect,
+            .pipelineQuality = audio::Quality::BitwisePerfect,
+            .overall = audio::Quality::BitwisePerfect,
+            .assessments =
+              {
+                {
+                  .nodeType = audio::flow::NodeType::Source,
+                  .optFormat = audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 16},
+                },
+              },
+          },
       };
       auto previousNote = std::string{};
 
-      for (auto const confidence : {audio::ChannelConfidence::Unknown,
-                                    audio::ChannelConfidence::Verified,
-                                    audio::ChannelConfidence::Unverified,
-                                    audio::ChannelConfidence::Unknown})
+      for (auto const confidence : {
+             audio::ChannelConfidence::Unknown,
+             audio::ChannelConfidence::Verified,
+             audio::ChannelConfidence::Unverified,
+             audio::ChannelConfidence::Unknown,
+           })
       {
         CAPTURE(confidence);
         view.quality.channelConfidence = confidence;
@@ -251,10 +268,13 @@ namespace ao::gtk::test
     auto const catalog = ao::test::messageCatalog("en-US");
     auto const formatter = uimodel::AudioQualityFormatter{catalog};
     auto view = uimodel::AudioPipelineViewState{
-      .quality = {.sourceQuality = audio::Quality::BitwisePerfect,
-                  .pipelineQuality = audio::Quality::BitwisePerfect,
-                  .overall = audio::Quality::BitwisePerfect,
-                  .assessments = {{.nodeType = audio::flow::NodeType::Source}}},
+      .quality =
+        {
+          .sourceQuality = audio::Quality::BitwisePerfect,
+          .pipelineQuality = audio::Quality::BitwisePerfect,
+          .overall = audio::Quality::BitwisePerfect,
+          .assessments = {{.nodeType = audio::flow::NodeType::Source}},
+        },
     };
 
     struct RealizedNote final
@@ -288,10 +308,12 @@ namespace ao::gtk::test
 
       auto previousNote = std::string{};
 
-      for (auto const confidence : {audio::ChannelConfidence::Unknown,
-                                    audio::ChannelConfidence::Unverified,
-                                    audio::ChannelConfidence::Inferred,
-                                    audio::ChannelConfidence::Verified})
+      for (auto const confidence : {
+             audio::ChannelConfidence::Unknown,
+             audio::ChannelConfidence::Unverified,
+             audio::ChannelConfidence::Inferred,
+             audio::ChannelConfidence::Verified,
+           })
       {
         CAPTURE(confidence);
         view.quality.channelConfidence = confidence;
@@ -411,14 +433,20 @@ namespace ao::gtk::test
           .pipelineQuality = audio::Quality::BitwisePerfect,
           .overall = audio::Quality::BitwisePerfect,
           .channelConfidence = audio::ChannelConfidence::Verified,
-          .assessments = {audio::NodeQualityAssessment{
-            .nodeName = "Dvořák DAC",
-            .nodeType = audio::flow::NodeType::Source,
-            .findings = {audio::QualityFinding{
-              .kind = audio::QualityFindingKind::BitPerfect,
-              .quality = audio::Quality::BitwisePerfect,
-            }},
-          }},
+          .assessments =
+            {
+              audio::NodeQualityAssessment{
+                .nodeName = "Dvořák DAC",
+                .nodeType = audio::flow::NodeType::Source,
+                .findings =
+                  {
+                    audio::QualityFinding{
+                      .kind = audio::QualityFindingKind::BitPerfect,
+                      .quality = audio::Quality::BitwisePerfect,
+                    },
+                  },
+              },
+            },
         },
     };
 

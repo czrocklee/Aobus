@@ -623,7 +623,9 @@ namespace ao::rt
       if (names != NameMatch::BothExact && oldDirectoryRes->isPresent())
       {
         return DirectDirectoryPair{
-          .oldDirectory = std::move(*oldDirectoryRes), .newDirectory = std::move(*newDirectoryRes)};
+          .oldDirectory = std::move(*oldDirectoryRes),
+          .newDirectory = std::move(*newDirectoryRes),
+        };
       }
 
       // Structural distinction is enough for planning, but final peer

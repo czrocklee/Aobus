@@ -51,11 +51,13 @@ namespace ao::cli::test
 
         REQUIRE(track.has_child("segment"));
         auto const segment = track["segment"];
-        segments.push_back(ShownSegment{.id = std::string{yaml::scalarView(track["id"])},
-                                        .ordinal = std::string{yaml::scalarView(segment["ordinal"])},
-                                        .startFrame = std::string{yaml::scalarView(segment["startFrame"])},
-                                        .frameCount = std::string{yaml::scalarView(segment["frameCount"])},
-                                        .endFrame = std::string{yaml::scalarView(segment["endFrame"])}});
+        segments.push_back(ShownSegment{
+          .id = std::string{yaml::scalarView(track["id"])},
+          .ordinal = std::string{yaml::scalarView(segment["ordinal"])},
+          .startFrame = std::string{yaml::scalarView(segment["startFrame"])},
+          .frameCount = std::string{yaml::scalarView(segment["frameCount"])},
+          .endFrame = std::string{yaml::scalarView(segment["endFrame"])},
+        });
       }
 
       std::ranges::sort(segments,

@@ -157,8 +157,10 @@ namespace ao::tui
     _renderedQuery = _query.value();
     _hintBox = kEmptyMouseBox;
     _renderedCursor = _query.cursor();
-    return hbox({text("/ "),
-                 textFieldValue(_query, interactive ? &_inputOrigin : nullptr, focused) | flex |
-                   (interactive ? reflect(_inputBox) : nothing)});
+    return hbox({
+      text("/ "),
+      textFieldValue(_query, interactive ? &_inputOrigin : nullptr, focused) | flex |
+        (interactive ? reflect(_inputBox) : nothing),
+    });
   }
 } // namespace ao::tui

@@ -131,7 +131,11 @@ namespace ao::audio::test
     auto const twoChannel = [&](std::uint32_t const speakerMask)
     {
       return PcmFormat{
-        .sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = speakerMask};
+        .sampleRate = 48000,
+        .channels = 2,
+        .encoding = SampleEncoding::Signed16Le,
+        .speakerMask = speakerMask,
+      };
     };
 
     // Unassigned, matching, partial, and extra speaker populations all describe
@@ -151,9 +155,11 @@ namespace ao::audio::test
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
 
     auto const unexamined = DecodedStreamInfo{.sourceFormat = sourceFormat, .outputFormat = outputFormat};
-    auto const identified = DecodedStreamInfo{.sourceFormat = sourceFormat,
-                                              .outputFormat = outputFormat,
-                                              .sourceChannelLayout = {ChannelLayoutOrigin::Identified}};
+    auto const identified = DecodedStreamInfo{
+      .sourceFormat = sourceFormat,
+      .outputFormat = outputFormat,
+      .sourceChannelLayout = {ChannelLayoutOrigin::Identified},
+    };
 
     CHECK(unexamined.sourceFormat == identified.sourceFormat);
     CHECK(unexamined.outputFormat == identified.outputFormat);
@@ -170,18 +176,22 @@ namespace ao::audio::test
 
   // A speaker mask is copied identity, never stride; a nonzero mask never turns
   // a two-channel S16 mode into a different byte geometry.
-  static_assert(signalFormat(PcmFormat{.sampleRate = 48000,
-                                       .channels = 2,
-                                       .encoding = SampleEncoding::Signed16Le,
-                                       .speakerMask = 0x3})
+  static_assert(signalFormat(PcmFormat{
+                               .sampleRate = 48000,
+                               .channels = 2,
+                               .encoding = SampleEncoding::Signed16Le,
+                               .speakerMask = 0x3,
+                             })
                   .speakerMask == 0x3U);
   static_assert(pcmFormat(SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
                           SampleEncoding::Signed16Le)
                   .speakerMask == 0x3U);
-  static_assert(frameBytes(PcmFormat{.sampleRate = 48000,
-                                     .channels = 2,
-                                     .encoding = SampleEncoding::Signed16Le,
-                                     .speakerMask = 0x7}) == 4U);
+  static_assert(frameBytes(PcmFormat{
+                  .sampleRate = 48000,
+                  .channels = 2,
+                  .encoding = SampleEncoding::Signed16Le,
+                  .speakerMask = 0x7,
+                }) == 4U);
   static_assert(!isSamePcmMode(
     PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le},
     PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3}));

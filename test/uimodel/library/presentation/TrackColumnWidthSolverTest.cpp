@@ -26,13 +26,23 @@ namespace ao::uimodel::test
                                   std::int32_t minimumWidth = 20)
     {
       return TrackColumnSolveSpec{
-        .field = field, .weight = weight, .fixedWidth = -1, .defaultWidth = defaultWidth, .minimumWidth = minimumWidth};
+        .field = field,
+        .weight = weight,
+        .fixedWidth = -1,
+        .defaultWidth = defaultWidth,
+        .minimumWidth = minimumWidth,
+      };
     }
 
     TrackColumnSolveSpec fixed(rt::TrackField field, std::int32_t defaultWidth, std::int32_t minimumWidth = 40)
     {
       return TrackColumnSolveSpec{
-        .field = field, .weight = -1.0, .fixedWidth = -1, .defaultWidth = defaultWidth, .minimumWidth = minimumWidth};
+        .field = field,
+        .weight = -1.0,
+        .fixedWidth = -1,
+        .defaultWidth = defaultWidth,
+        .minimumWidth = minimumWidth,
+      };
     }
 
     std::int32_t totalWidth(std::vector<std::int32_t> const& widths)

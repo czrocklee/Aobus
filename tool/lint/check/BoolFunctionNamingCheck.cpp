@@ -128,20 +128,22 @@ namespace clang::tidy::readability
 
     bool hasBoolFunctionVocabulary(StringRef name)
     {
-      static constexpr auto kPrefixes = std::to_array<StringRef>({"is",
-                                                                  "was",
-                                                                  "has",
-                                                                  "can",
-                                                                  "should",
-                                                                  "supports",
-                                                                  "needs",
-                                                                  "matches",
-                                                                  "accepts",
-                                                                  "covers",
-                                                                  "try",
-                                                                  "contains",
-                                                                  "startsWith",
-                                                                  "endsWith"});
+      static constexpr auto kPrefixes = std::to_array<StringRef>({
+        "is",
+        "was",
+        "has",
+        "can",
+        "should",
+        "supports",
+        "needs",
+        "matches",
+        "accepts",
+        "covers",
+        "try",
+        "contains",
+        "startsWith",
+        "endsWith",
+      });
 
       return std::ranges::any_of(kPrefixes, [&name](StringRef prefix) { return hasWordPrefix(name, prefix); }) ||
              name == "empty" || name == "compare_exchange_strong" || name == "compare_exchange_weak" ||

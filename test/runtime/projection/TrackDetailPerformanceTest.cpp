@@ -149,7 +149,10 @@ namespace ao::rt::test
     SECTION("Multiplicity")
     {
       differing = {
-        {.name = "Glenn Gould", .role = "Piano"}, {.name = "Jane Smith"}, {.name = "Glenn Gould", .role = "Piano"}};
+        {.name = "Glenn Gould", .role = "Piano"},
+        {.name = "Jane Smith"},
+        {.name = "Glenn Gould", .role = "Piano"},
+      };
     }
 
     SECTION("Empty versus nonempty")
@@ -171,10 +174,11 @@ namespace ao::rt::test
   TEST_CASE("TrackDetailPerformance - common complete conductors remain available with mixed performers")
   {
     auto env = TrackDetailPerformanceFixture{};
-    auto const conductors =
-      std::vector<library::Credit>{{.name = "First", .kind = library::CreditKind::Conductor, .role = "Guest"},
-                                   {.name = "Second", .kind = library::CreditKind::Conductor},
-                                   {.name = "First", .kind = library::CreditKind::Conductor, .role = "Guest"}};
+    auto const conductors = std::vector<library::Credit>{
+      {.name = "First", .kind = library::CreditKind::Conductor, .role = "Guest"},
+      {.name = "Second", .kind = library::CreditKind::Conductor},
+      {.name = "First", .kind = library::CreditKind::Conductor, .role = "Guest"},
+    };
     auto first = conductors;
     first.push_back({.name = "Ada"});
     auto second = conductors;

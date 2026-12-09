@@ -327,7 +327,12 @@ namespace ao::uimodel::test
   {
     auto fixture = TrackFilterFixture{};
     auto track = library::test::TrackSpec{
-      .title = "abcd", .artist = "efgh", .album = "ijkl", .work = "mn", .tags = {"o", "p", "q"}};
+      .title = "abcd",
+      .artist = "efgh",
+      .album = "ijkl",
+      .work = "mn",
+      .tags = {"o", "p", "q"},
+    };
     auto const matchingId = fixture.libraryFixture.addTrack(track);
     track.tags = {"p", "q"};
     fixture.libraryFixture.addTrack(track);

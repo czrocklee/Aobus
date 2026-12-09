@@ -81,7 +81,9 @@ namespace ao::library::detail
       }
 
       return FileTimestamp{
-        .seconds = static_cast<std::int64_t>(unixSeconds), .nanoseconds = static_cast<std::uint32_t>(fractionNs)};
+        .seconds = static_cast<std::int64_t>(unixSeconds),
+        .nanoseconds = static_cast<std::uint32_t>(fractionNs),
+      };
     }
     catch (std::runtime_error const& error)
     {

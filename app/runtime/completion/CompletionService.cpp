@@ -174,15 +174,17 @@ namespace ao::rt
     , _textOrderingPolicy{textOrderingPolicy}
     , _completionAliasPolicy{completionAliasPolicy}
     , _ownerThread{std::this_thread::get_id()}
-    , _libraryChangeSubscription{changes.onChanged(
-        [this](LibraryChangeSet const& changeSet)
-        {
-          if (changeSet.libraryReset || !changeSet.tracksInserted.empty() || !changeSet.tracksDeleted.empty() ||
-              !changeSet.tracksMutated.empty())
+    , _libraryChangeSubscription{
+        changes.onChanged(
+          [this](LibraryChangeSet const& changeSet)
           {
-            invalidate();
-          }
-        })}
+            if (changeSet.libraryReset || !changeSet.tracksInserted.empty() || !changeSet.tracksDeleted.empty() ||
+                !changeSet.tracksMutated.empty())
+            {
+              invalidate();
+            }
+          }),
+      }
   {
     for (auto const& definition : trackFieldDefinitions())
     {

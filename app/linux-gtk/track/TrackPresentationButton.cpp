@@ -233,14 +233,17 @@ namespace ao::gtk
       return;
     }
 
-    auto* const dialog =
-      AppDialog::presentMessage(*parentWindow,
-                                gtkText(_textCatalog, MessageId::GtkPresentationUnableToChange),
-                                std::string{message},
-                                {AppDialogAction{.label = gtkText(_textCatalog, MessageId::CommonClose),
-                                                 .responseId = Gtk::ResponseType::CLOSE,
-                                                 .role = AppDialogActionRole::Cancel}},
-                                Gtk::ResponseType::CLOSE);
+    auto* const dialog = AppDialog::presentMessage(*parentWindow,
+                                                   gtkText(_textCatalog, MessageId::GtkPresentationUnableToChange),
+                                                   std::string{message},
+                                                   {
+                                                     AppDialogAction{
+                                                       .label = gtkText(_textCatalog, MessageId::CommonClose),
+                                                       .responseId = Gtk::ResponseType::CLOSE,
+                                                       .role = AppDialogActionRole::Cancel,
+                                                     },
+                                                   },
+                                                   Gtk::ResponseType::CLOSE);
 
     if (_themeCoordinator != nullptr)
     {

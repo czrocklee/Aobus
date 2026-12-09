@@ -422,10 +422,12 @@ namespace ao::tui
     }
 
     return selectableList(std::move(rows),
-                          SelectableListOptions{.focusRow = static_cast<std::int32_t>(_readonlyRow),
-                                                .horizontalScroll = false,
-                                                .flex = true,
-                                                .viewportBox = &_propertiesViewport});
+                          SelectableListOptions{
+                            .focusRow = static_cast<std::int32_t>(_readonlyRow),
+                            .horizontalScroll = false,
+                            .flex = true,
+                            .viewportBox = &_propertiesViewport,
+                          });
   }
 
   void TrackMetadataEditor::handleMetadataMouse(ftxui::Mouse const& mouse)
@@ -652,14 +654,21 @@ namespace ao::tui
       rows.push_back(SelectableListRow{.elementPtr = std::move(rowElementPtr)});
     }
 
-    rows.push_back({.elementPtr = hbox({text(_focusedMetadataRow == _metadataRows.size() ? "> " : "  "),
-                                        text(_spec.creditsLabel),
-                                        text(" [Enter / Ctrl-O]") | dim}) |
-                                  ftxui::reflect(_rowBoxes.back())});
+    rows.push_back({
+      .elementPtr = hbox({
+                      text(_focusedMetadataRow == _metadataRows.size() ? "> " : "  "),
+                      text(_spec.creditsLabel),
+                      text(" [Enter / Ctrl-O]") | dim,
+                    }) |
+                    ftxui::reflect(_rowBoxes.back()),
+    });
 
-    return selectableList(
-      std::move(rows),
-      SelectableListOptions{
-        .focusRow = focusLine, .horizontalScroll = false, .flex = true, .viewportBox = &_metadataViewport});
+    return selectableList(std::move(rows),
+                          SelectableListOptions{
+                            .focusRow = focusLine,
+                            .horizontalScroll = false,
+                            .flex = true,
+                            .viewportBox = &_metadataViewport,
+                          });
   }
 } // namespace ao::tui

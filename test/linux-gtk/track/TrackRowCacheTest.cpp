@@ -136,9 +136,11 @@ namespace ao::gtk::test
                                        utf8Spec.albumArtist = "Sigur Rós";
                                        utf8Spec.genre = "Électronique";
                                        utf8Spec.composer = "久石譲";
-                                       utf8Spec.credits = {{"指揮者", library::CreditKind::Conductor, ""},
-                                                           {"東京交響楽団", library::CreditKind::Ensemble, ""},
-                                                           {"独奏者", library::CreditKind::Soloist, ""}};
+                                       utf8Spec.credits = {
+                                         {"指揮者", library::CreditKind::Conductor, ""},
+                                         {"東京交響楽団", library::CreditKind::Ensemble, ""},
+                                         {"独奏者", library::CreditKind::Soloist, ""},
+                                       };
                                        utf8Spec.work = "作品一";
                                        utf8Spec.movement = "第一楽章";
                                        utf8Spec.uri = "utf8.flac";
@@ -439,9 +441,14 @@ namespace ao::gtk::test
                                      {
                                        id = library::test::addTrackWithUniqueFixtureUri(
                                          storage,
-                                         {.credits = {{"First", library::CreditKind::Conductor, "Lead"},
-                                                      {"First", library::CreditKind::Conductor, "Lead"},
-                                                      {"Second", library::CreditKind::Conductor, "Guest"}}});
+                                         {
+                                           .credits =
+                                             {
+                                               {"First", library::CreditKind::Conductor, "Lead"},
+                                               {"First", library::CreditKind::Conductor, "Lead"},
+                                               {"Second", library::CreditKind::Conductor, "Guest"},
+                                             },
+                                         });
                                      }};
     auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
     auto rowPtr = cache.trackRow(id);

@@ -177,8 +177,10 @@ namespace ao::query::test
     auto const cases = std::array{
       PredicateCase{.expression = R"($artist ~ "Bach")", .missingArtistMatches = false},
       PredicateCase{.expression = R"($artist < "K")", .missingArtistMatches = true},
-      PredicateCase{.expression = R"($artist in ["Johann Sebastian Bach", "George Frideric Handel"])",
-                    .missingArtistMatches = false},
+      PredicateCase{
+        .expression = R"($artist in ["Johann Sebastian Bach", "George Frideric Handel"])",
+        .missingArtistMatches = false,
+      },
     };
 
     SECTION("An absent artist matches the empty substring")
@@ -215,9 +217,11 @@ namespace ao::query::test
     spec.album = "Test Album";
     spec.genre = "Test Genre";
     spec.albumArtist = "Test Album Artist";
-    spec.credits = {{.name = "Test Conductor", .kind = CreditKind::Conductor},
-                    {.name = "Test Ensemble", .kind = CreditKind::Ensemble},
-                    {.name = "Test Soloist", .kind = CreditKind::Soloist}};
+    spec.credits = {
+      {.name = "Test Conductor", .kind = CreditKind::Conductor},
+      {.name = "Test Ensemble", .kind = CreditKind::Ensemble},
+      {.name = "Test Soloist", .kind = CreditKind::Soloist},
+    };
     auto track = TestTrack{spec};
 
     auto const& dictionary = track.dictionary();

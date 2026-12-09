@@ -97,14 +97,16 @@ namespace ao::audio::detail::test
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed24PackedLe, .speakerMask = 0x3});
 
     // One native S32 stereo frame carrying 16-bit samples L = 0x1234, R = 0x5678.
-    auto const nativeBytes = std::array{std::byte{0x00},
-                                        std::byte{0x00},
-                                        std::byte{0x34},
-                                        std::byte{0x12},
-                                        std::byte{0x00},
-                                        std::byte{0x00},
-                                        std::byte{0x78},
-                                        std::byte{0x56}};
+    auto const nativeBytes = std::array{
+      std::byte{0x00},
+      std::byte{0x00},
+      std::byte{0x34},
+      std::byte{0x12},
+      std::byte{0x00},
+      std::byte{0x00},
+      std::byte{0x78},
+      std::byte{0x56},
+    };
 
     auto const convertedRes = adapter.convert(nativeBytes);
 

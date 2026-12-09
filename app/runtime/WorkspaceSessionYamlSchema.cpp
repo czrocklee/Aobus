@@ -62,7 +62,9 @@ namespace ao::rt::detail
       auto const field = trackSortFieldId(term.field);
       AO_EXPECTS(!field.empty(), "Cannot serialize an invalid sort field");
       return StoredTrackSortTerm{
-        .field = std::string{field}, .direction = std::string{term.ascending ? kAscending : kDescending}};
+        .field = std::string{field},
+        .direction = std::string{term.ascending ? kAscending : kDescending},
+      };
     }
 
     StoredTrackPresentationSpec toStoredPresentation(TrackPresentationSpec const& spec)
@@ -85,9 +87,10 @@ namespace ao::rt::detail
       {
         auto const& sort = *normalized.optColumnSort;
         AO_EXPECTS(trackSortFieldForColumn(sort.column), "Cannot serialize an unsortable column");
-        stored.optColumnSort =
-          StoredTrackColumnSort{.column = std::string{trackFieldId(sort.column)},
-                                .direction = std::string{sort.ascending ? kAscending : kDescending}};
+        stored.optColumnSort = StoredTrackColumnSort{
+          .column = std::string{trackFieldId(sort.column)},
+          .direction = std::string{sort.ascending ? kAscending : kDescending},
+        };
       }
 
       stored.visibleFields = toStoredFields(normalized.visibleFields);

@@ -961,7 +961,10 @@ namespace ao::query
     }
 
     auto comparison = Instruction{
-      .op = opcode, .field = static_cast<std::uint8_t>(leftField), .dictionarySymbol = left.dictionarySymbol};
+      .op = opcode,
+      .field = static_cast<std::uint8_t>(leftField),
+      .dictionarySymbol = left.dictionarySymbol,
+    };
     std::uint32_t rightReg = 0;
 
     if (literal != nullptr)

@@ -45,21 +45,28 @@ namespace ao::rt::test
                          std::string_view fixtureName = kAudioFixture)
     {
       auto const path = root / audio::test::installAudioFixture(root, fixtureName, uri);
-      return {.uri = std::string{uri},
-              .fullPath = path,
-              .classification = ScanClassification::New,
-              .fileSize = std::filesystem::file_size(path)};
+      return {
+        .uri = std::string{uri},
+        .fullPath = path,
+        .classification = ScanClassification::New,
+        .fileSize = std::filesystem::file_size(path),
+      };
     }
 
     ScanItem makeMissingItem(std::string_view uri, library::AudioIdentity const& identity, TrackId trackId)
     {
-      return {.uri = std::string{uri},
-              .classification = ScanClassification::Missing,
-              .audioPayloadLength = identity.payloadLength,
-              .audioSignature = identity.signature,
-              .trackId = trackId,
-              .optManifestEvidence = ScanManifestEvidence{
-                .audioPayloadLength = identity.payloadLength, .audioSignature = identity.signature}};
+      return {
+        .uri = std::string{uri},
+        .classification = ScanClassification::Missing,
+        .audioPayloadLength = identity.payloadLength,
+        .audioSignature = identity.signature,
+        .trackId = trackId,
+        .optManifestEvidence =
+          ScanManifestEvidence{
+            .audioPayloadLength = identity.payloadLength,
+            .audioSignature = identity.signature,
+          },
+      };
     }
 
     ScanItem const& requireEntry(std::vector<ScanItem> const& items, std::string_view uri)
@@ -103,10 +110,12 @@ namespace ao::rt::test
     auto const identity = readFixtureIdentity(kAudioFixture);
     constexpr auto kOrdinaryOldUri = "old.flac";
     constexpr auto kOrdinaryNewUri = "renamed.flac";
-    auto items = std::vector{makeNewItem(temp.path(), kNewUri),
-                             makeMissingItem(kOrdinaryOldUri, readFixtureIdentity(kOtherAudioFixture), kOtherTrackId),
-                             makeNewItem(temp.path(), kOrdinaryNewUri, kOtherAudioFixture),
-                             makeMissingItem(kOldUri, identity, kTrackId)};
+    auto items = std::vector{
+      makeNewItem(temp.path(), kNewUri),
+      makeMissingItem(kOrdinaryOldUri, readFixtureIdentity(kOtherAudioFixture), kOtherTrackId),
+      makeNewItem(temp.path(), kOrdinaryNewUri, kOtherAudioFixture),
+      makeMissingItem(kOldUri, identity, kTrackId),
+    };
 
     // A supplied fallback pair represents already verified regular-file topology, independent of the host filesystem.
     auto const sources = classifyMovedEntries(items, {{kOldUri, kNewUri}}, {});
@@ -155,9 +164,11 @@ namespace ao::rt::test
     }
 
     constexpr auto kIndependentUri = "independent.flac";
-    auto items = std::vector{destination,
-                             makeMissingItem(kOldUri, identity, kTrackId),
-                             makeNewItem(temp.path(), kIndependentUri, kOtherAudioFixture)};
+    auto items = std::vector{
+      destination,
+      makeMissingItem(kOldUri, identity, kTrackId),
+      makeNewItem(temp.path(), kIndependentUri, kOtherAudioFixture),
+    };
 
     CHECK(classifyMovedEntries(items, {{kOldUri, kNewUri}}, {}).empty());
 
@@ -198,10 +209,12 @@ namespace ao::rt::test
     constexpr auto kCopyUri = "unrelated-copy.flac";
     constexpr auto kOtherOldUri = "unrelated-old.flac";
     // Each payload has exactly one Missing source and one New destination, but neither match is the designated pair.
-    auto items = std::vector{makeMissingItem(kOldUri, readFixtureIdentity(kAudioFixture), kTrackId),
-                             makeNewItem(temp.path(), kNewUri, kOtherAudioFixture),
-                             makeNewItem(temp.path(), kCopyUri),
-                             makeMissingItem(kOtherOldUri, readFixtureIdentity(kOtherAudioFixture), kOtherTrackId)};
+    auto items = std::vector{
+      makeMissingItem(kOldUri, readFixtureIdentity(kAudioFixture), kTrackId),
+      makeNewItem(temp.path(), kNewUri, kOtherAudioFixture),
+      makeNewItem(temp.path(), kCopyUri),
+      makeMissingItem(kOtherOldUri, readFixtureIdentity(kOtherAudioFixture), kOtherTrackId),
+    };
 
     CHECK(classifyMovedEntries(items, {{kOldUri, kNewUri}}, {}).empty());
 
@@ -218,10 +231,12 @@ namespace ao::rt::test
     auto const temp = ao::test::TempDir{};
     constexpr auto kOtherOldUri = "Disc.flac";
     constexpr auto kOtherNewUri = "disc.flac";
-    auto items = std::vector{makeMissingItem(kOldUri, readFixtureIdentity(kAudioFixture), kTrackId),
-                             makeNewItem(temp.path(), kNewUri, kOtherAudioFixture),
-                             makeMissingItem(kOtherOldUri, readFixtureIdentity(kOtherAudioFixture), kOtherTrackId),
-                             makeNewItem(temp.path(), kOtherNewUri)};
+    auto items = std::vector{
+      makeMissingItem(kOldUri, readFixtureIdentity(kAudioFixture), kTrackId),
+      makeNewItem(temp.path(), kNewUri, kOtherAudioFixture),
+      makeMissingItem(kOtherOldUri, readFixtureIdentity(kOtherAudioFixture), kOtherTrackId),
+      makeNewItem(temp.path(), kOtherNewUri),
+    };
 
     CHECK(classifyMovedEntries(items, {{kOldUri, kNewUri}, {kOtherOldUri, kOtherNewUri}}, {}).empty());
 
@@ -240,7 +255,8 @@ namespace ao::rt::test
     source.optManifestEvidence->totalFrames = 88'200;
     source.optManifestEvidence->members = {
       {.trackId = kTrackId, .segment = {.frameCount = 44'100, .ordinal = 1}},
-      {.trackId = kOtherTrackId, .segment = {.startFrame = 44'100, .frameCount = 44'100, .ordinal = 2}}};
+      {.trackId = kOtherTrackId, .segment = {.startFrame = 44'100, .frameCount = 44'100, .ordinal = 2}},
+    };
     auto items = std::vector{makeNewItem(temp.path(), kNewUri), source};
 
     CHECK(classifyMovedEntries(items, {{kOldUri, kNewUri}}, {}).empty());

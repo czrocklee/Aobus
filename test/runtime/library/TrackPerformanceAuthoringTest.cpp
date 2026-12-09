@@ -51,8 +51,10 @@ namespace ao::rt::test
 
       for (auto const& entry : optView->performance().credits(library::CreditKind::Performer))
       {
-        credits.push_back(library::Credit{.name = std::string{storage.dictionary().get(entry.nameId)},
-                                          .role = std::string{storage.dictionary().getOrDefault(entry.roleId)}});
+        credits.push_back(library::Credit{
+          .name = std::string{storage.dictionary().get(entry.nameId)},
+          .role = std::string{storage.dictionary().getOrDefault(entry.roleId)},
+        });
       }
 
       return credits;
@@ -84,9 +86,12 @@ namespace ao::rt::test
       return library::test::TrackSpec{
         .title = "Before",
         .recordingDate = library::RecordingDate{.year = 1981},
-        .credits = {{.name = "Old soloist", .kind = library::CreditKind::Soloist},
-                    {.name = "Glenn Gould", .role = "Piano"},
-                    {.name = "Jane Smith"}},
+        .credits =
+          {
+            {.name = "Old soloist", .kind = library::CreditKind::Soloist},
+            {.name = "Glenn Gould", .role = "Piano"},
+            {.name = "Jane Smith"},
+          },
       };
     }
 
@@ -110,7 +115,9 @@ namespace ao::rt::test
     auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
       std::move(targets),
       MetadataPatch{
-        .optTrackNumber = 3, .optRecordingDate = library::RecordingDate{.year = 1981, .month = 5, .day = 12}}));
+        .optTrackNumber = 3,
+        .optRecordingDate = library::RecordingDate{.year = 1981, .month = 5, .day = 12},
+      }));
 
     REQUIRE(res);
     CHECK(res->status == AuthoringStatus::Applied);
@@ -273,8 +280,10 @@ namespace ao::rt::test
 
       auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
         std::move(targets),
-        MetadataPatch{.optCredits = performerReplacement(
-                        {{.name = "Bob", .role = "Violin"}, {.name = "Bob", .role = "Viola"}, {.name = "Doe"}})}));
+        MetadataPatch{
+          .optCredits = performerReplacement(
+            {{.name = "Bob", .role = "Violin"}, {.name = "Bob", .role = "Viola"}, {.name = "Doe"}}),
+        }));
 
       REQUIRE(res);
       CHECK(res->status == AuthoringStatus::Applied);
@@ -341,8 +350,9 @@ namespace ao::rt::test
 
       auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
         std::move(targets),
-        MetadataPatch{.optCredits =
-                        performerReplacement({{.name = "Glenn Gould", .role = "Piano"}, {.name = "Jane Smith"}})}));
+        MetadataPatch{
+          .optCredits = performerReplacement({{.name = "Glenn Gould", .role = "Piano"}, {.name = "Jane Smith"}}),
+        }));
 
       REQUIRE(res);
       CHECK(res->status == AuthoringStatus::NoOp);
@@ -356,8 +366,9 @@ namespace ao::rt::test
 
       auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
         std::move(targets),
-        MetadataPatch{.optCredits =
-                        performerReplacement({{.name = "Jane Smith"}, {.name = "Glenn Gould", .role = "Piano"}})}));
+        MetadataPatch{
+          .optCredits = performerReplacement({{.name = "Jane Smith"}, {.name = "Glenn Gould", .role = "Piano"}}),
+        }));
 
       REQUIRE(res);
       CHECK(res->status == AuthoringStatus::Applied);
@@ -372,8 +383,10 @@ namespace ao::rt::test
 
       auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
         std::move(targets),
-        MetadataPatch{.optCredits = performerReplacement(
-                        {{.name = "Jane Smith", .role = "Cello"}, {.name = "Glenn Gould", .role = "Piano"}})}));
+        MetadataPatch{
+          .optCredits =
+            performerReplacement({{.name = "Jane Smith", .role = "Cello"}, {.name = "Glenn Gould", .role = "Piano"}}),
+        }));
 
       REQUIRE(res);
       CHECK(res->status == AuthoringStatus::Applied);
@@ -405,9 +418,12 @@ namespace ao::rt::test
     // role admit to the exact stored ordered list without interning any text.
     auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
       targets,
-      MetadataPatch{.optCredits =
-                      performerReplacement({{.name = " \tRene\xCC\x81 \r\n", .role = " \tFlu\xCC\x82te \v\f"},
-                                            {.name = "\vRene\xCC\x81\f", .role = "\t\r\n "}})}));
+      MetadataPatch{
+        .optCredits = performerReplacement({
+          {.name = " \tRene\xCC\x81 \r\n", .role = " \tFlu\xCC\x82te \v\f"},
+          {.name = "\vRene\xCC\x81\f", .role = "\t\r\n "},
+        }),
+      }));
 
     REQUIRE(res);
     CHECK(res->status == AuthoringStatus::NoOp);
@@ -530,10 +546,12 @@ namespace ao::rt::test
     // An intervening library commit invalidates the retained binding's stamp.
     REQUIRE(commandsFixture.updateMetadata(std::array{trackId}, MetadataPatch{.optTitle = "Intervening"}));
 
-    auto const res = commandsFixture.runTask(commandsFixture.commands().updateMetadataAsync(
-      std::move(staleTargets),
-      MetadataPatch{.optRecordingDate = library::RecordingDate{.year = 1955},
-                    .optCredits = performerReplacement({{.name = "Ada"}})}));
+    auto const res = commandsFixture.runTask(
+      commandsFixture.commands().updateMetadataAsync(std::move(staleTargets),
+                                                     MetadataPatch{
+                                                       .optRecordingDate = library::RecordingDate{.year = 1955},
+                                                       .optCredits = performerReplacement({{.name = "Ada"}}),
+                                                     }));
 
     REQUIRE(res);
     CHECK(res->status == AuthoringStatus::Stale);
@@ -577,7 +595,8 @@ namespace ao::rt::test
     {
       replacement = {
         .kinds = std::bitset<library::kCreditKindCount>{0b0001},
-        .entries = {{.name = "New conductor", .kind = library::CreditKind::Conductor, .role = "Principal"}}};
+        .entries = {{.name = "New conductor", .kind = library::CreditKind::Conductor, .role = "Principal"}},
+      };
       firstExpected = {replacement.entries[0], firstCredits[1], firstCredits[2], firstCredits[3]};
       secondExpected = {replacement.entries[0], secondCredits[1], secondCredits[2], secondCredits[3]};
       firstReport = "conductor: New conductor (Principal)\nensemble: First ensemble\nsoloist: First soloist "
@@ -588,8 +607,10 @@ namespace ao::rt::test
 
     SECTION("multiple selected kinds clear an omitted selected segment")
     {
-      replacement = {.kinds = std::bitset<library::kCreditKindCount>{0b0011},
-                     .entries = {{.name = "New conductor", .kind = library::CreditKind::Conductor}}};
+      replacement = {
+        .kinds = std::bitset<library::kCreditKindCount>{0b0011},
+        .entries = {{.name = "New conductor", .kind = library::CreditKind::Conductor}},
+      };
       firstExpected = {replacement.entries[0], firstCredits[2], firstCredits[3]};
       secondExpected = {replacement.entries[0], secondCredits[2], secondCredits[3]};
       firstReport = "conductor: New conductor\nsoloist: First soloist (Violin)\nperformer: First performer (Cello)";
@@ -598,17 +619,24 @@ namespace ao::rt::test
 
     SECTION("all kinds replace the whole list in canonical stable order")
     {
-      replacement = {.kinds = std::bitset<library::kCreditKindCount>{0b1111},
-                     .entries = {{.name = "Performer", .role = "Cello"},
-                                 {.name = "Soloist", .kind = library::CreditKind::Soloist, .role = "Violin"},
-                                 {.name = "Conductor", .kind = library::CreditKind::Conductor},
-                                 {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
-                                 {.name = "Performer", .role = "Cello"}}};
-      firstExpected = {replacement.entries[2],
-                       replacement.entries[3],
-                       replacement.entries[1],
-                       replacement.entries[0],
-                       replacement.entries[4]};
+      replacement = {
+        .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+        .entries =
+          {
+            {.name = "Performer", .role = "Cello"},
+            {.name = "Soloist", .kind = library::CreditKind::Soloist, .role = "Violin"},
+            {.name = "Conductor", .kind = library::CreditKind::Conductor},
+            {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
+            {.name = "Performer", .role = "Cello"},
+          },
+      };
+      firstExpected = {
+        replacement.entries[2],
+        replacement.entries[3],
+        replacement.entries[1],
+        replacement.entries[0],
+        replacement.entries[4],
+      };
       secondExpected = firstExpected;
       firstReport = "conductor: Conductor\nensemble: Ensemble\nsoloist: Soloist (Violin)\nperformer: Performer "
                     "(Cello)\nperformer: Performer (Cello)";
@@ -681,15 +709,20 @@ namespace ao::rt::test
     [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto const patch = MetadataPatch{
-      .optCredits = CreditReplacement{
-        .kinds = std::bitset<library::kCreditKindCount>{0b1111},
-        .entries = {{.name = " \tRene\u0301 \r\n", .role = "\t\r\n "},
-                    {.name = " Soloist\v", .kind = library::CreditKind::Soloist},
-                    {.name = "\fRene\u0301\t", .kind = library::CreditKind::Conductor, .role = " Flu\u0302te "},
-                    {.name = " Ensemble ", .kind = library::CreditKind::Ensemble},
-                    {.name = "René"},
-                    {.name = "\u00a0Name\u00a0", .role = "\u00a0Role\u00a0"}},
-      }};
+      .optCredits =
+        CreditReplacement{
+          .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+          .entries =
+            {
+              {.name = " \tRene\u0301 \r\n", .role = "\t\r\n "},
+              {.name = " Soloist\v", .kind = library::CreditKind::Soloist},
+              {.name = "\fRene\u0301\t", .kind = library::CreditKind::Conductor, .role = " Flu\u0302te "},
+              {.name = " Ensemble ", .kind = library::CreditKind::Ensemble},
+              {.name = "René"},
+              {.name = "\u00a0Name\u00a0", .role = "\u00a0Role\u00a0"},
+            },
+        },
+    };
 
     auto const res = fixture.runTask(fixture.commands().updateMetadataAsync(targets, patch));
 
@@ -733,10 +766,15 @@ namespace ao::rt::test
     }
 
     auto const targets = fixture.bind(std::array{trackId});
-    auto const res = fixture.runTask(fixture.commands().updateMetadataAsync(
-      targets,
-      MetadataPatch{.optCredits = CreditReplacement{
-                      .kinds = std::bitset<library::kCreditKindCount>{0b1111}, .entries = replacement}}));
+    auto const res = fixture.runTask(
+      fixture.commands().updateMetadataAsync(targets,
+                                             MetadataPatch{
+                                               .optCredits =
+                                                 CreditReplacement{
+                                                   .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+                                                   .entries = replacement,
+                                                 },
+                                             }));
 
     REQUIRE(res);
     CHECK(res->status == AuthoringStatus::Applied);
@@ -779,16 +817,20 @@ namespace ao::rt::test
 
     SECTION("invalid kind before indexing an all-kind mask")
     {
-      replacement = {.kinds = std::bitset<library::kCreditKindCount>{0b1111},
-                     .entries = {{.name = "Unseen name", .kind = static_cast<library::CreditKind>(255)}}};
+      replacement = {
+        .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+        .entries = {{.name = "Unseen name", .kind = static_cast<library::CreditKind>(255)}},
+      };
     }
 
-    auto const res = fixture.runTask(
-      fixture.commands().updateMetadataAsync(targets,
-                                             MetadataPatch{.optTitle = "Must roll back",
-                                                           .optRecordingDate = library::RecordingDate{.year = 1955},
-                                                           .optCredits = replacement,
-                                                           .customUpdates = {{"Unseen key", "Unseen value"}}}));
+    auto const res =
+      fixture.runTask(fixture.commands().updateMetadataAsync(targets,
+                                                             MetadataPatch{
+                                                               .optTitle = "Must roll back",
+                                                               .optRecordingDate = library::RecordingDate{.year = 1955},
+                                                               .optCredits = replacement,
+                                                               .customUpdates = {{"Unseen key", "Unseen value"}},
+                                                             }));
 
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::InvalidInput);
@@ -829,10 +871,12 @@ namespace ao::rt::test
         24, library::Credit{.name = "Unseen conductor", .kind = library::CreditKind::Conductor, .role = "Unseen role"}),
     };
 
-    auto const patch = MetadataPatch{.optTitle = "Must roll back",
-                                     .optArtist = "Unseen artist",
-                                     .optCredits = replacement,
-                                     .customUpdates = {{"Unseen key", "Unseen value"}}};
+    auto const patch = MetadataPatch{
+      .optTitle = "Must roll back",
+      .optArtist = "Unseen artist",
+      .optCredits = replacement,
+      .customUpdates = {{"Unseen key", "Unseen value"}},
+    };
 
     SECTION("metadata command")
     {

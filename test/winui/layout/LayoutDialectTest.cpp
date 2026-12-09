@@ -28,10 +28,12 @@ namespace ao::winui::test
   {
     LayoutNode shellRoot(std::vector<LayoutNode> children)
     {
-      return LayoutNode{.id = "windows-root",
-                        .type = "box",
-                        .props = {{"orientation", LayoutValue{std::string{"vertical"}}}},
-                        .children = std::move(children)};
+      return LayoutNode{
+        .id = "windows-root",
+        .type = "box",
+        .props = {{"orientation", LayoutValue{std::string{"vertical"}}}},
+        .children = std::move(children),
+      };
     }
 
     LayoutNode trackTable()
@@ -57,10 +59,11 @@ namespace ao::winui::test
 
   TEST_CASE("validateLayout under the Windows dialect - a document using only registered components is accepted")
   {
-    auto root = shellRoot(
-      {trackTable(),
-       LayoutNode{.id = "status", .type = "windows.statusBar"},
-       LayoutNode{.type = "playback.transportButton", .props = {{"command", LayoutValue{std::string{"stop"}}}}}});
+    auto root = shellRoot({
+      trackTable(),
+      LayoutNode{.id = "status", .type = "windows.statusBar"},
+      LayoutNode{.type = "playback.transportButton", .props = {{"command", LayoutValue{std::string{"stop"}}}}},
+    });
 
     auto const optRejection = validate(std::move(root));
     CHECK_FALSE(optRejection);
@@ -78,8 +81,13 @@ namespace ao::winui::test
   TEST_CASE(
     "validateLayout under the Windows dialect - a failed template expansion is rejected as an unknown component")
   {
-    auto root = shellRoot({LayoutNode{
-      .id = "missing-template", .type = "template", .props = {{"templateId", LayoutValue{std::string{"absent"}}}}}});
+    auto root = shellRoot({
+      LayoutNode{
+        .id = "missing-template",
+        .type = "template",
+        .props = {{"templateId", LayoutValue{std::string{"absent"}}}},
+      },
+    });
 
     auto const optRejection = validate(std::move(root));
     REQUIRE(optRejection);
@@ -99,8 +107,13 @@ namespace ao::winui::test
   {
     SECTION("a slot the shell does not paint")
     {
-      auto const rejection = rejectionOf(shellRoot({LayoutNode{
-        .id = "surfaced", .type = "box", .layout = {{"surface", LayoutValue{std::string{"modern.nowhere"}}}}}}));
+      auto const rejection = rejectionOf(shellRoot({
+        LayoutNode{
+          .id = "surfaced",
+          .type = "box",
+          .layout = {{"surface", LayoutValue{std::string{"modern.nowhere"}}}},
+        },
+      }));
 
       CHECK(rejection.reason == uimodel::LayoutRejectionReason::InvalidLayoutFieldValue);
       CHECK(rejection.detail == "surface");
@@ -108,8 +121,13 @@ namespace ao::winui::test
 
     SECTION("an element that owns no background")
     {
-      auto const rejection = rejectionOf(shellRoot({LayoutNode{
-        .id = "surfaced", .type = "label", .layout = {{"surface", LayoutValue{std::string{"modern.inspector"}}}}}}));
+      auto const rejection = rejectionOf(shellRoot({
+        LayoutNode{
+          .id = "surfaced",
+          .type = "label",
+          .layout = {{"surface", LayoutValue{std::string{"modern.inspector"}}}},
+        },
+      }));
 
       CHECK(rejection.reason == uimodel::LayoutRejectionReason::UnsupportedLayoutField);
       CHECK(rejection.detail == "surface");
@@ -220,10 +238,13 @@ namespace ao::winui::test
   {
     SECTION("the navigation view presentation requires a content child")
     {
-      auto const rejection =
-        rejectionOf(shellRoot({LayoutNode{.id = "navigation",
-                                          .type = "windows.navigationPane",
-                                          .props = {{"presentation", LayoutValue{std::string{"navigationView"}}}}}}));
+      auto const rejection = rejectionOf(shellRoot({
+        LayoutNode{
+          .id = "navigation",
+          .type = "windows.navigationPane",
+          .props = {{"presentation", LayoutValue{std::string{"navigationView"}}}},
+        },
+      }));
 
       CHECK(rejection.reason == uimodel::LayoutRejectionReason::ChildCountBelowMinimum);
       CHECK(rejection.nodeId == "navigation");
@@ -231,11 +252,14 @@ namespace ao::winui::test
 
     SECTION("the tree presentation is a sibling column and hosts nothing")
     {
-      auto const rejection =
-        rejectionOf(shellRoot({LayoutNode{.id = "navigation",
-                                          .type = "windows.navigationPane",
-                                          .props = {{"presentation", LayoutValue{std::string{"tree"}}}},
-                                          .children = {trackTable()}}}));
+      auto const rejection = rejectionOf(shellRoot({
+        LayoutNode{
+          .id = "navigation",
+          .type = "windows.navigationPane",
+          .props = {{"presentation", LayoutValue{std::string{"tree"}}}},
+          .children = {trackTable()},
+        },
+      }));
 
       CHECK(rejection.reason == uimodel::LayoutRejectionReason::ChildCountAboveMaximum);
       CHECK(rejection.nodeId == "navigation");
@@ -243,10 +267,14 @@ namespace ao::winui::test
 
     SECTION("both presentations are accepted when their child count matches")
     {
-      auto root = shellRoot({LayoutNode{.id = "navigation",
-                                        .type = "windows.navigationPane",
-                                        .props = {{"presentation", LayoutValue{std::string{"navigationView"}}}},
-                                        .children = {trackTable()}}});
+      auto root = shellRoot({
+        LayoutNode{
+          .id = "navigation",
+          .type = "windows.navigationPane",
+          .props = {{"presentation", LayoutValue{std::string{"navigationView"}}}},
+          .children = {trackTable()},
+        },
+      });
 
       auto const optRejection = validate(std::move(root));
       CHECK_FALSE(optRejection);
@@ -281,8 +309,13 @@ namespace ao::winui::test
   {
     SECTION("a component without an action policy rejects a bound slot")
     {
-      auto const rejection = rejectionOf(shellRoot({LayoutNode{
-        .id = "caption", .type = "label", .props = {{"primaryAction", LayoutValue{std::string{"library.open"}}}}}}));
+      auto const rejection = rejectionOf(shellRoot({
+        LayoutNode{
+          .id = "caption",
+          .type = "label",
+          .props = {{"primaryAction", LayoutValue{std::string{"library.open"}}}},
+        },
+      }));
 
       CHECK(rejection.reason == uimodel::LayoutRejectionReason::UnsupportedActionSlot);
       CHECK(rejection.detail == "primaryAction");
@@ -290,10 +323,13 @@ namespace ao::winui::test
 
     SECTION("an unregistered action id rejects the candidate")
     {
-      auto const rejection =
-        rejectionOf(shellRoot({LayoutNode{.id = "command",
-                                          .type = "actionButton",
-                                          .props = {{"primaryAction", LayoutValue{std::string{"library.destroy"}}}}}}));
+      auto const rejection = rejectionOf(shellRoot({
+        LayoutNode{
+          .id = "command",
+          .type = "actionButton",
+          .props = {{"primaryAction", LayoutValue{std::string{"library.destroy"}}}},
+        },
+      }));
 
       CHECK(rejection.reason == uimodel::LayoutRejectionReason::UnknownAction);
       CHECK(rejection.detail == "library.destroy");
@@ -301,8 +337,13 @@ namespace ao::winui::test
 
     SECTION("an explicitly unbound slot is accepted")
     {
-      auto root = shellRoot({LayoutNode{
-        .id = "command", .type = "actionButton", .props = {{"primaryAction", LayoutValue{std::string{"none"}}}}}});
+      auto root = shellRoot({
+        LayoutNode{
+          .id = "command",
+          .type = "actionButton",
+          .props = {{"primaryAction", LayoutValue{std::string{"none"}}}},
+        },
+      });
 
       auto const optRejection = validate(std::move(root));
       CHECK_FALSE(optRejection);

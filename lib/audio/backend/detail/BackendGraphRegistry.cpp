@@ -258,7 +258,10 @@ namespace ao::audio::backend::detail
       [&]
       {
         auto delivery = State::Delivery{
-          .routeAnchor = anchor, .recipients = {slotPtr}, .context = "audio backend initial graph observer"};
+          .routeAnchor = anchor,
+          .recipients = {slotPtr},
+          .context = "audio backend initial graph observer",
+        };
         {
           auto const lock = std::scoped_lock{statePtr->mutex};
 

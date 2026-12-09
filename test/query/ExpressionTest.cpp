@@ -158,7 +158,9 @@ namespace ao::query::test
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
-      .op = Operator::Add, .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"}};
+      .op = Operator::Add,
+      .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"},
+    };
 
     auto rootPtr = std::make_unique<BinaryExpression>();
     rootPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};
@@ -175,7 +177,9 @@ namespace ao::query::test
     auto innermostPtr = std::make_unique<BinaryExpression>();
     innermostPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "c"};
     innermostPtr->optOperation = BinaryExpression::Operation{
-      .op = Operator::Add, .operand = VariableExpression{.type = VariableType::Metadata, .name = "d"}};
+      .op = Operator::Add,
+      .operand = VariableExpression{.type = VariableType::Metadata, .name = "d"},
+    };
 
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
@@ -196,7 +200,9 @@ namespace ao::query::test
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
-      .op = Operator::And, .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"}};
+      .op = Operator::And,
+      .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"},
+    };
 
     auto rootPtr = std::make_unique<BinaryExpression>();
     rootPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};
@@ -226,7 +232,9 @@ namespace ao::query::test
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
-      .op = Operator::And, .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"}};
+      .op = Operator::And,
+      .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"},
+    };
 
     auto rootPtr = std::make_unique<BinaryExpression>();
     rootPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};
@@ -243,7 +251,9 @@ namespace ao::query::test
     auto innerPtr = std::make_unique<BinaryExpression>();
     innerPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "b"};
     innerPtr->optOperation = BinaryExpression::Operation{
-      .op = Operator::Add, .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"}};
+      .op = Operator::Add,
+      .operand = VariableExpression{.type = VariableType::Metadata, .name = "c"},
+    };
 
     auto binaryPtr = std::make_unique<BinaryExpression>();
     binaryPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};

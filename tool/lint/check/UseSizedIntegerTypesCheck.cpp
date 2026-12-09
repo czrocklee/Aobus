@@ -306,10 +306,12 @@ namespace clang::tidy::readability
           contextDecl = functionDecl;
         }
 
-        return BuiltinTypeMatch{.loc = builtinLoc.getBeginLoc(),
-                                .type = builtinLoc.getTypePtr(),
-                                .contextDecl = contextDecl,
-                                .isCast = false};
+        return BuiltinTypeMatch{
+          .loc = builtinLoc.getBeginLoc(),
+          .type = builtinLoc.getTypePtr(),
+          .contextDecl = contextDecl,
+          .isCast = false,
+        };
       }
 
       if (auto const* expr = result.Nodes.getNodeAs<ExplicitCastExpr>("cast"); expr != nullptr)
@@ -321,7 +323,11 @@ namespace clang::tidy::readability
           if (!builtinLoc.isNull())
           {
             return BuiltinTypeMatch{
-              .loc = builtinLoc.getBeginLoc(), .type = builtinLoc.getTypePtr(), .contextDecl = nullptr, .isCast = true};
+              .loc = builtinLoc.getBeginLoc(),
+              .type = builtinLoc.getTypePtr(),
+              .contextDecl = nullptr,
+              .isCast = true,
+            };
           }
         }
       }

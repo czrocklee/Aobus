@@ -59,10 +59,12 @@ namespace ao::audio::backend::detail
   std::string coreAudioStatusText(::OSStatus const status)
   {
     auto const raw = static_cast<std::uint32_t>(status);
-    auto const bytes = std::array<char, 4>{static_cast<char>((raw >> 24U) & 0xffU),
-                                           static_cast<char>((raw >> 16U) & 0xffU),
-                                           static_cast<char>((raw >> 8U) & 0xffU),
-                                           static_cast<char>(raw & 0xffU)};
+    auto const bytes = std::array<char, 4>{
+      static_cast<char>((raw >> 24U) & 0xffU),
+      static_cast<char>((raw >> 16U) & 0xffU),
+      static_cast<char>((raw >> 8U) & 0xffU),
+      static_cast<char>(raw & 0xffU),
+    };
     auto const printable =
       std::ranges::all_of(bytes, [](char const byte) { return std::isprint(static_cast<unsigned char>(byte)) != 0; });
 

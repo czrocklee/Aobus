@@ -140,9 +140,10 @@ namespace ao::winui::test
     // The shell registers for system media control, which already runs the
     // command. An accelerator on the same key would run it twice while the
     // window has focus.
-    auto const keymap =
-      KeymapModel{KeymapBindings{{"playback.playPause", {chord("Media:Play"), chord("Media:Pause"), chord("Ctrl+P")}},
-                                 {"playback.stop", {chord("Media:Stop")}}}};
+    auto const keymap = KeymapModel{KeymapBindings{
+      {"playback.playPause", {chord("Media:Play"), chord("Media:Pause"), chord("Ctrl+P")}},
+      {"playback.stop", {chord("Media:Stop")}},
+    }};
 
     auto const plans = planKeymapAccelerators(keymap, LayoutSchema{}, kEverythingOffered);
 
@@ -200,11 +201,13 @@ namespace ao::winui::test
     auto const planned = [&plans](std::string_view const id)
     { return std::ranges::any_of(plans, [id](auto const& plan) { return plan.actionId == id; }); };
 
-    for (auto const command : {uimodel::PlaybackCommand::PlayPause,
-                               uimodel::PlaybackCommand::Next,
-                               uimodel::PlaybackCommand::Previous,
-                               uimodel::PlaybackCommand::ToggleShuffle,
-                               uimodel::PlaybackCommand::CycleRepeat})
+    for (auto const command : {
+           uimodel::PlaybackCommand::PlayPause,
+           uimodel::PlaybackCommand::Next,
+           uimodel::PlaybackCommand::Previous,
+           uimodel::PlaybackCommand::ToggleShuffle,
+           uimodel::PlaybackCommand::CycleRepeat,
+         })
     {
       auto const actionId = uimodel::playbackCommandActionId(command);
       INFO(actionId);

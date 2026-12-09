@@ -85,18 +85,20 @@ namespace ao::library::test
 
   TrackSpec makeEmptyTrackSpec(std::string_view uri)
   {
-    return TrackSpec{.title = "",
-                     .artist = "",
-                     .album = "",
-                     .uri = std::string{uri},
-                     .year = 0,
-                     .discNumber = 0,
-                     .trackNumber = 0,
-                     .duration = std::chrono::milliseconds{0},
-                     .bitrate = Bitrate{},
-                     .sampleRate = SampleRate{},
-                     .channels = Channels{},
-                     .bitDepth = BitDepth{}};
+    return TrackSpec{
+      .title = "",
+      .artist = "",
+      .album = "",
+      .uri = std::string{uri},
+      .year = 0,
+      .discNumber = 0,
+      .trackNumber = 0,
+      .duration = std::chrono::milliseconds{0},
+      .bitrate = Bitrate{},
+      .sampleRate = SampleRate{},
+      .channels = Channels{},
+      .bitDepth = BitDepth{},
+    };
   }
 
   void applyTrackSpec(TrackBuilder& builder, TrackSpec const& spec)
@@ -152,30 +154,31 @@ namespace ao::library::test
 
   TrackSpec trackSpecFromView(MusicLibrary const& library, TrackView const& view)
   {
-    auto spec =
-      TrackSpec{.title = std::string{view.metadata().title()},
-                .artist = std::string{library.dictionary().getOrDefault(view.metadata().artistId())},
-                .album = std::string{library.dictionary().getOrDefault(view.metadata().albumId())},
-                .albumArtist = std::string{library.dictionary().getOrDefault(view.metadata().albumArtistId())},
-                .genre = std::string{library.dictionary().getOrDefault(view.metadata().genreId())},
-                .composer = std::string{library.dictionary().getOrDefault(view.metadata().composerId())},
-                .work = std::string{library.dictionary().getOrDefault(view.work().workId())},
-                .movement = std::string{library.dictionary().getOrDefault(view.work().movementId())},
-                .recordingDate = view.performance().recordingDate(),
-                .uri = std::string{view.property().uri()},
-                .year = view.metadata().year(),
-                .discNumber = view.metadata().discNumber(),
-                .discTotal = view.metadata().discTotal(),
-                .trackNumber = view.metadata().trackNumber(),
-                .trackTotal = view.metadata().trackTotal(),
-                .movementNumber = view.work().movementNumber(),
-                .movementTotal = view.work().movementTotal(),
-                .duration = view.property().duration(),
-                .bitrate = view.property().bitrate(),
-                .sampleRate = view.property().sampleRate(),
-                .channels = view.property().channels(),
-                .bitDepth = view.property().bitDepth(),
-                .codec = view.property().codec()};
+    auto spec = TrackSpec{
+      .title = std::string{view.metadata().title()},
+      .artist = std::string{library.dictionary().getOrDefault(view.metadata().artistId())},
+      .album = std::string{library.dictionary().getOrDefault(view.metadata().albumId())},
+      .albumArtist = std::string{library.dictionary().getOrDefault(view.metadata().albumArtistId())},
+      .genre = std::string{library.dictionary().getOrDefault(view.metadata().genreId())},
+      .composer = std::string{library.dictionary().getOrDefault(view.metadata().composerId())},
+      .work = std::string{library.dictionary().getOrDefault(view.work().workId())},
+      .movement = std::string{library.dictionary().getOrDefault(view.work().movementId())},
+      .recordingDate = view.performance().recordingDate(),
+      .uri = std::string{view.property().uri()},
+      .year = view.metadata().year(),
+      .discNumber = view.metadata().discNumber(),
+      .discTotal = view.metadata().discTotal(),
+      .trackNumber = view.metadata().trackNumber(),
+      .trackTotal = view.metadata().trackTotal(),
+      .movementNumber = view.work().movementNumber(),
+      .movementTotal = view.work().movementTotal(),
+      .duration = view.property().duration(),
+      .bitrate = view.property().bitrate(),
+      .sampleRate = view.property().sampleRate(),
+      .channels = view.property().channels(),
+      .bitDepth = view.property().bitDepth(),
+      .codec = view.property().codec(),
+    };
 
     for (std::size_t index = 0; index < kCreditKindCount; ++index)
     {
@@ -183,9 +186,11 @@ namespace ao::library::test
 
       for (auto const& entry : view.performance().credits(kind))
       {
-        spec.credits.push_back({.name = std::string{library.dictionary().get(entry.nameId)},
-                                .kind = kind,
-                                .role = std::string{library.dictionary().getOrDefault(entry.roleId)}});
+        spec.credits.push_back({
+          .name = std::string{library.dictionary().get(entry.nameId)},
+          .kind = kind,
+          .role = std::string{library.dictionary().getOrDefault(entry.roleId)},
+        });
       }
     }
 

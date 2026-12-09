@@ -98,40 +98,49 @@ namespace ao::audio::backend::detail::test
       UdevNode pciRoot{.sysname = "pci0000:00"}; // The PCI root directory has no libudev subsystem.
       UdevNode platformController{.subsystem = "platform", .sysname = "soc-audio-usb"};
       UdevNode enclosingBus{.subsystem = "platform", .sysname = "soc-pcie"};
-      UdevNode rootHub{.parent = &controller,
-                       .subsystem = "usb",
-                       .devtype = "usb_device",
-                       .sysname = "usb1",
-                       .attributes = {{"devpath", "0"}}};
-      UdevNode hub{.parent = &rootHub,
-                   .subsystem = "usb",
-                   .devtype = "usb_device",
-                   .sysname = "1-2",
-                   .attributes = {{"devpath", "2"}}};
+      UdevNode rootHub{
+        .parent = &controller,
+        .subsystem = "usb",
+        .devtype = "usb_device",
+        .sysname = "usb1",
+        .attributes = {{"devpath", "0"}},
+      };
+      UdevNode hub{
+        .parent = &rootHub,
+        .subsystem = "usb",
+        .devtype = "usb_device",
+        .sysname = "1-2",
+        .attributes = {{"devpath", "2"}},
+      };
       UdevNode device{
         .parent = &hub,
         .subsystem = "usb",
         .devtype = "usb_device",
         .sysname = "1-2.4",
-        .attributes = {{"devpath", "2.4"}, {"idVendor", "0644"}, {"idProduct", "8020"}, {"serial", "TASCAM-32042"}}};
-      UdevNode interface{.parent = &device,
-                         .subsystem = "usb",
-                         .devtype = "usb_interface",
-                         .sysname = "1-2.4:1.0",
-                         .attributes = {{"bInterfaceNumber", "00"}}};
+        .attributes = {{"devpath", "2.4"}, {"idVendor", "0644"}, {"idProduct", "8020"}, {"serial", "TASCAM-32042"}},
+      };
+      UdevNode interface{
+        .parent = &device,
+        .subsystem = "usb",
+        .devtype = "usb_interface",
+        .sysname = "1-2.4:1.0",
+        .attributes = {{"bInterfaceNumber", "00"}},
+      };
       UdevNode card{.parent = &device, .subsystem = "sound", .sysname = "card2"};
       UdevNode control{.parent = &card, .subsystem = "sound", .sysname = "controlC2"};
-      std::array<UdevNode*, 11> nodes{&controller,
-                                      &pciBridge,
-                                      &pciRoot,
-                                      &platformController,
-                                      &enclosingBus,
-                                      &rootHub,
-                                      &hub,
-                                      &device,
-                                      &interface,
-                                      &card,
-                                      &control};
+      std::array<UdevNode*, 11> nodes{
+        &controller,
+        &pciBridge,
+        &pciRoot,
+        &platformController,
+        &enclosingBus,
+        &rootHub,
+        &hub,
+        &device,
+        &interface,
+        &card,
+        &control,
+      };
       UdevScript script{nodes};
     };
 
@@ -160,13 +169,18 @@ namespace ao::audio::backend::detail::test
 
       UdevNode enclosingBus{.subsystem = "platform", .sysname = "soc-pcie"};
       UdevNode pciRoot{.sysname = "pci0000:00"};
-      UdevNode pci{.parent = &pciRoot,
-                   .subsystem = "pci",
-                   .sysname = "0000:00:1b.0",
-                   .attributes = {{"vendor", "0x8086"},
-                                  {"device", "0x8c20"},
-                                  {"subsystem_vendor", "0x1028"},
-                                  {"subsystem_device", "0x05a4"}}};
+      UdevNode pci{
+        .parent = &pciRoot,
+        .subsystem = "pci",
+        .sysname = "0000:00:1b.0",
+        .attributes =
+          {
+            {"vendor", "0x8086"},
+            {"device", "0x8c20"},
+            {"subsystem_vendor", "0x1028"},
+            {"subsystem_device", "0x05a4"},
+          },
+      };
       UdevNode card{.parent = &pci, .subsystem = "sound", .sysname = "card2"};
       UdevNode control{.parent = &card, .subsystem = "sound", .sysname = "controlC2", .idPath = "pci-0000:00:1b.0"};
       std::array<UdevNode*, 5> nodes{&enclosingBus, &pciRoot, &pci, &card, &control};
@@ -508,9 +522,10 @@ namespace ao::audio::backend::detail::test
     CHECK(optInterface->reportedSerial == optDevice->reportedSerial);
     CHECK(optInterface->usbInterface == "00");
 
-    auto const endpoints =
-      std::array{AlsaPlaybackEndpoint{.card = 2, .device = 0, .pcmId = "USB Audio", .cardIdentity = *optDevice},
-                 AlsaPlaybackEndpoint{.card = 3, .device = 0, .pcmId = "USB Audio", .cardIdentity = *optInterface}};
+    auto const endpoints = std::array{
+      AlsaPlaybackEndpoint{.card = 2, .device = 0, .pcmId = "USB Audio", .cardIdentity = *optDevice},
+      AlsaPlaybackEndpoint{.card = 3, .device = 0, .pcmId = "USB Audio", .cardIdentity = *optInterface},
+    };
     auto const published = describeAlsaPlaybackEndpoints(endpoints);
     REQUIRE(published.size() == 2U);
     CHECK(published[0].id != published[1].id);
@@ -771,10 +786,12 @@ namespace ao::audio::backend::detail::test
   {
     auto platformRoot = UdevNode{.sysname = "platform"};
     auto soc = UdevNode{.parent = &platformRoot, .subsystem = "platform", .sysname = "soc"};
-    auto platform = UdevNode{.parent = &soc,
-                             .subsystem = "platform",
-                             .sysname = "fe00b840.hdmi",
-                             .attributes = {{"modalias", "of:NhdmiT(null)Cbrcm,bcm2711-hdmi0"}}};
+    auto platform = UdevNode{
+      .parent = &soc,
+      .subsystem = "platform",
+      .sysname = "fe00b840.hdmi",
+      .attributes = {{"modalias", "of:NhdmiT(null)Cbrcm,bcm2711-hdmi0"}},
+    };
     auto card = UdevNode{.parent = &platform, .subsystem = "sound", .sysname = "card2"};
     auto control = UdevNode{.parent = &card, .subsystem = "sound", .sysname = "controlC2"};
     auto const nodes = std::array{&platformRoot, &soc, &platform, &card, &control};
@@ -866,10 +883,20 @@ namespace ao::audio::backend::detail::test
     auto pci = UdevNode{
       .subsystem = "pci",
       .sysname = "0000:00:1f.3",
-      .attributes = {
-        {"vendor", "0x8086"}, {"device", "0x7e28"}, {"subsystem_vendor", "0x1028"}, {"subsystem_device", "0x0b0c"}}};
+      .attributes =
+        {
+          {"vendor", "0x8086"},
+          {"device", "0x7e28"},
+          {"subsystem_vendor", "0x1028"},
+          {"subsystem_device", "0x0b0c"},
+        },
+    };
     auto machine = UdevNode{
-      .parent = &pci, .subsystem = "platform", .sysname = "sof_sdw", .attributes = {{"modalias", "platform:sof_sdw"}}};
+      .parent = &pci,
+      .subsystem = "platform",
+      .sysname = "sof_sdw",
+      .attributes = {{"modalias", "platform:sof_sdw"}},
+    };
     auto card = UdevNode{.parent = &machine, .subsystem = "sound", .sysname = "card2"};
     auto control = UdevNode{.parent = &card, .subsystem = "sound", .sysname = "controlC2"};
     auto const nodes = std::array{&pci, &machine, &card, &control};

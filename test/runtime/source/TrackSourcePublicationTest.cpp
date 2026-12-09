@@ -117,7 +117,8 @@ namespace ao::rt::test
             storage, write, library::test::TrackSpec{.title = "B", .duration = std::chrono::minutes{4}});
           return Changed<TrackId>{
             .value = b,
-            .changeSet = LibraryChangeSet{.tracksInserted = {b}, .tracksDeleted = {c}, .tracksMutated = {a}}};
+            .changeSet = LibraryChangeSet{.tracksInserted = {b}, .tracksDeleted = {c}, .tracksMutated = {a}},
+          };
         }));
     phases.emplace_back("completed");
 

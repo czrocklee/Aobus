@@ -227,10 +227,12 @@ namespace ao::rt::test
     REQUIRE(index < _implPtr->entries.size());
     auto const& entryValue = _implPtr->entries[index];
     REQUIRE(entryValue.published);
-    return {.delay = entryValue.delay,
-            .cancelled = entryValue.cancelled,
-            .startedOn = entryValue.startedOn,
-            .cancelledOn = entryValue.cancelledOn};
+    return {
+      .delay = entryValue.delay,
+      .cancelled = entryValue.cancelled,
+      .startedOn = entryValue.startedOn,
+      .cancelledOn = entryValue.cancelledOn,
+    };
   }
 
   bool ControlledSleeper::tryWaitForCancellation(std::size_t const index, std::chrono::milliseconds const timeout) const

@@ -43,11 +43,13 @@ namespace ao::gtk::layout::editor::test
     auto const actionRegistry = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = ao::gtk::layout::test::activateBuildSnapshot(session);
-    auto ctx = LayoutBuildContext{.registry = registry,
-                                  .actionRegistry = actionRegistry,
-                                  .parentWindow = window,
-                                  .session = session,
-                                  .buildSnapshot = std::move(buildSnapshot)};
+    auto ctx = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actionRegistry,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
 
     SECTION("absoluteCanvas schema entry is registered as container")
     {
@@ -119,11 +121,13 @@ namespace ao::gtk::layout::editor::test
     auto const actionRegistry = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = ao::gtk::layout::test::activateBuildSnapshot(session);
-    auto ctx = LayoutBuildContext{.registry = registry,
-                                  .actionRegistry = actionRegistry,
-                                  .parentWindow = window,
-                                  .session = session,
-                                  .buildSnapshot = std::move(buildSnapshot)};
+    auto ctx = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actionRegistry,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
 
     auto const buildCanvas = [&](std::vector<LayoutNode> children)
     {
@@ -137,12 +141,17 @@ namespace ao::gtk::layout::editor::test
       return buildLayoutTree(ctx, *preparedRes);
     };
 
-    auto const ordinaryChild = LayoutNode{.id = "position-spacer",
-                                          .type = "spacer",
-                                          .layout = {{"x", LayoutValue{std::int64_t{50}}},
-                                                     {"y", LayoutValue{std::int64_t{100}}},
-                                                     {"width", LayoutValue{std::int64_t{200}}},
-                                                     {"height", LayoutValue{std::int64_t{50}}}}};
+    auto const ordinaryChild = LayoutNode{
+      .id = "position-spacer",
+      .type = "spacer",
+      .layout =
+        {
+          {"x", LayoutValue{std::int64_t{50}}},
+          {"y", LayoutValue{std::int64_t{100}}},
+          {"width", LayoutValue{std::int64_t{200}}},
+          {"height", LayoutValue{std::int64_t{50}}},
+        },
+    };
 
     SECTION("child measurement and allocation use the configured bounds")
     {
@@ -174,12 +183,17 @@ namespace ao::gtk::layout::editor::test
     SECTION("extreme child geometry composes with box margins and siblings")
     {
       constexpr auto kHuge = std::numeric_limits<std::int64_t>::max();
-      auto const extremeChild = LayoutNode{.id = "extent-spacer",
-                                           .type = "spacer",
-                                           .layout = {{"x", LayoutValue{kHuge}},
-                                                      {"y", LayoutValue{std::int64_t{20}}},
-                                                      {"width", LayoutValue{std::int64_t{40}}},
-                                                      {"height", LayoutValue{kHuge}}}};
+      auto const extremeChild = LayoutNode{
+        .id = "extent-spacer",
+        .type = "spacer",
+        .layout =
+          {
+            {"x", LayoutValue{kHuge}},
+            {"y", LayoutValue{std::int64_t{20}}},
+            {"width", LayoutValue{std::int64_t{40}}},
+            {"height", LayoutValue{kHuge}},
+          },
+      };
       auto const compPtr = buildCanvas({ordinaryChild, extremeChild});
       REQUIRE(compPtr != nullptr);
 

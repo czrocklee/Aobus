@@ -18,7 +18,7 @@ namespace ao::tui
     , _divider{divider}
     , _initialColumns{divider == PanelDivider::Detail ? geometry.detailColumns : geometry.columns}
     , _minimumColumns{std::min(_initialColumns,
-                               divider == PanelDivider::Detail ? kMinimumDetailColumns : kMinimumNavigationColumns)}
+                               divider == PanelDivider::Detail ? kMinimumDetailColumns : kMinimumNavigationColumns),}
     , _maximumColumns{_initialColumns + std::max(0, geometry.trackColumns - kMinimumTrackColumns)}
   {
   }

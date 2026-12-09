@@ -62,7 +62,9 @@ namespace ao::rt::test
     auto const oldPolicyPtr = std::weak_ptr<TextOrderingPolicy const>{germanPtr};
     env.service.setTextOrderingPolicy(germanPtr);
     auto const presentation = TrackPresentationSpec{
-      .groupBy = TrackGroupKey::None, .sortBy = {{.field = TrackSortField::Title, .ascending = true}}};
+      .groupBy = TrackGroupKey::None,
+      .sortBy = {{.field = TrackSortField::Title, .ascending = true}},
+    };
     auto const viewId = env.requireView({.optPresentation = presentation});
     auto const browsePtr = env.requireProjection(viewId);
     CHECK(::ao::rt::detail::RuntimeOperationProbe::counts(*browsePtr).fullProjectionRebuilds == 1);
@@ -157,12 +159,14 @@ namespace ao::rt::test
     auto const snap = service.trackListState(result);
 
     CHECK(snap.presentation.groupBy == TrackGroupKey::Artist);
-    auto const expected = std::vector<TrackSortTerm>{{TrackSortField::Artist, true},
-                                                     {TrackSortField::Year, true},
-                                                     {TrackSortField::Album, true},
-                                                     {TrackSortField::DiscNumber, true},
-                                                     {TrackSortField::TrackNumber, true},
-                                                     {TrackSortField::Title, true}};
+    auto const expected = std::vector<TrackSortTerm>{
+      {TrackSortField::Artist, true},
+      {TrackSortField::Year, true},
+      {TrackSortField::Album, true},
+      {TrackSortField::DiscNumber, true},
+      {TrackSortField::TrackNumber, true},
+      {TrackSortField::Title, true},
+    };
     CHECK(snap.presentation.effectiveSortBy() == expected);
   }
 
@@ -187,11 +191,13 @@ namespace ao::rt::test
     auto const snap = service.trackListState(result);
 
     CHECK(snap.presentation.groupBy == TrackGroupKey::Album);
-    auto const expected = std::vector<TrackSortTerm>{{TrackSortField::AlbumArtist, true},
-                                                     {TrackSortField::Album, true},
-                                                     {TrackSortField::DiscNumber, true},
-                                                     {TrackSortField::TrackNumber, true},
-                                                     {TrackSortField::Title, true}};
+    auto const expected = std::vector<TrackSortTerm>{
+      {TrackSortField::AlbumArtist, true},
+      {TrackSortField::Album, true},
+      {TrackSortField::DiscNumber, true},
+      {TrackSortField::TrackNumber, true},
+      {TrackSortField::Title, true},
+    };
     CHECK(snap.presentation.effectiveSortBy() == expected);
   }
 
@@ -406,7 +412,11 @@ namespace ao::rt::test
     auto const title = TrackSortTerm{TrackSortField::Title, true};
     auto const album = TrackSortTerm{TrackSortField::Album, true};
     auto const durationOrder = std::vector{
-      TrackSortTerm{TrackSortField::Duration, true}, title, TrackSortTerm{TrackSortField::Artist, true}, album};
+      TrackSortTerm{TrackSortField::Duration, true},
+      title,
+      TrackSortTerm{TrackSortField::Artist, true},
+      album,
+    };
 
     REQUIRE(env.service.setColumnSort(viewId, duration));
     CHECK(env.service.trackListState(viewId).presentation.effectiveSortBy() == durationOrder);
@@ -491,9 +501,19 @@ namespace ao::rt::test
   {
     auto env = ViewServiceFixture{};
     auto const later = env.addTrack(library::test::TrackSpec{
-      .title = "Alpha", .movement = "Alpha", .discNumber = 2, .trackNumber = 1, .movementNumber = 2});
+      .title = "Alpha",
+      .movement = "Alpha",
+      .discNumber = 2,
+      .trackNumber = 1,
+      .movementNumber = 2,
+    });
     auto const earlier = env.addTrack(library::test::TrackSpec{
-      .title = "Zulu", .movement = "Zulu", .discNumber = 1, .trackNumber = 2, .movementNumber = 1});
+      .title = "Zulu",
+      .movement = "Zulu",
+      .discNumber = 1,
+      .trackNumber = 2,
+      .movementNumber = 1,
+    });
     env.cachePtr->reloadAllTracks();
     auto firstColumn = TrackField::TrackNumber;
     auto siblingColumn = TrackField::DisplayTrackNumber;

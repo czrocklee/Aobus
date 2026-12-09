@@ -86,12 +86,18 @@ namespace ao::gtk
         gtkText(_textCatalog, MessageId::GtkShortcutConflictTitle),
         i18n::requiredFormat(
           _textCatalog, MessageId::GtkShortcutConflictMessage, {{"chord", chordText}, {"owner", ownerLabel}}),
-        {AppDialogAction{.label = gtkText(_textCatalog, MessageId::CommonCancel),
-                         .responseId = Gtk::ResponseType::CANCEL,
-                         .role = AppDialogActionRole::Cancel},
-         AppDialogAction{.label = gtkText(_textCatalog, MessageId::GtkShortcutReassign),
-                         .responseId = Gtk::ResponseType::OK,
-                         .role = AppDialogActionRole::Primary}},
+        {
+          AppDialogAction{
+            .label = gtkText(_textCatalog, MessageId::CommonCancel),
+            .responseId = Gtk::ResponseType::CANCEL,
+            .role = AppDialogActionRole::Cancel,
+          },
+          AppDialogAction{
+            .label = gtkText(_textCatalog, MessageId::GtkShortcutReassign),
+            .responseId = Gtk::ResponseType::OK,
+            .role = AppDialogActionRole::Primary,
+          },
+        },
         Gtk::ResponseType::OK,
         [respond = std::move(respond)](std::int32_t const responseId)
         { respond(responseId == Gtk::ResponseType::OK); });
@@ -104,11 +110,12 @@ namespace ao::gtk
         continue;
       }
 
-      _actions.push_back({.id = actionSchema.id,
-                          .label = actionSchema.label.empty() ? actionSchema.id : actionSchema.label,
-                          .category = actionSchema.category.empty()
-                                        ? gtkText(_textCatalog, MessageId::GtkShortcutOtherCategory)
-                                        : actionSchema.category});
+      _actions.push_back({
+        .id = actionSchema.id,
+        .label = actionSchema.label.empty() ? actionSchema.id : actionSchema.label,
+        .category = actionSchema.category.empty() ? gtkText(_textCatalog, MessageId::GtkShortcutOtherCategory)
+                                                  : actionSchema.category,
+      });
       _editableActionIds.push_back(actionSchema.id);
     }
 

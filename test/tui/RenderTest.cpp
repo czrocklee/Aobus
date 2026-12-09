@@ -148,27 +148,29 @@ namespace ao::tui::test
 
     rt::TrackRow fullyPopulatedRow()
     {
-      return rt::TrackRow{.id = TrackId{2},
-                          .title = "A very long title that would widen any pane sized from its own selection",
-                          .artist = "An equally long artist credit that keeps going well past the pane",
-                          .album = "Album",
-                          .albumArtist = "Album Artist",
-                          .genre = "Genre",
-                          .composer = "Composer",
-                          .conductor = "Conductor",
-                          .ensemble = "Ensemble",
-                          .soloist = "Soloist",
-                          .tags = {"one", "two", "three"},
-                          .duration = std::chrono::seconds{299},
-                          .conductorCount = 1,
-                          .ensembleCount = 1,
-                          .soloistCount = 1,
-                          .year = 2014,
-                          .trackNumber = 7,
-                          .trackTotal = 12,
-                          .sampleRate = 44100,
-                          .bitDepth = 16,
-                          .codec = AudioCodec::Flac};
+      return rt::TrackRow{
+        .id = TrackId{2},
+        .title = "A very long title that would widen any pane sized from its own selection",
+        .artist = "An equally long artist credit that keeps going well past the pane",
+        .album = "Album",
+        .albumArtist = "Album Artist",
+        .genre = "Genre",
+        .composer = "Composer",
+        .conductor = "Conductor",
+        .ensemble = "Ensemble",
+        .soloist = "Soloist",
+        .tags = {"one", "two", "three"},
+        .duration = std::chrono::seconds{299},
+        .conductorCount = 1,
+        .ensembleCount = 1,
+        .soloistCount = 1,
+        .year = 2014,
+        .trackNumber = 7,
+        .trackTotal = 12,
+        .sampleRate = 44100,
+        .bitDepth = 16,
+        .codec = AudioCodec::Flac,
+      };
     }
 
     CoverArtRows solidPreview(std::int32_t const columns = kCoverArtDefaultColumns)
@@ -319,9 +321,11 @@ namespace ao::tui::test
         auto const renderHelp = [&](std::int32_t const scrollRow)
         {
           return renderElement(
-            dbox({filler() | reflect(workspaceBox),
-                  centerPopover(helpPane(catalog, defaultKeymapPlan(), columns - 4, &regions, scrollRow) |
-                                size(HEIGHT, LESS_THAN, 16))}),
+            dbox({
+              filler() | reflect(workspaceBox),
+              centerPopover(helpPane(catalog, defaultKeymapPlan(), columns - 4, &regions, scrollRow) |
+                            size(HEIGHT, LESS_THAN, 16)),
+            }),
             columns,
             20);
         };
@@ -839,7 +843,8 @@ namespace ao::tui::test
                       style::PanelOptions{
                         .leftFooter = style::PanelEdgeButton{.label = "list", .value = "All Tracks", .box = &listBox},
                         .leftFooterRight = style::PanelEdgeButton{.label = "view", .value = "albums", .box = &viewBox},
-                        .rightFooter = "3 / 8 tracks"}),
+                        .rightFooter = "3 / 8 tracks",
+                      }),
                     64,
                     5);
 
@@ -900,7 +905,8 @@ namespace ao::tui::test
                       ftxui::text("Body"),
                       style::PanelOptions{
                         .leftFooter = style::PanelEdgeButton{.label = "list", .value = "All Tracks", .hovered = true},
-                        .leftFooterRight = style::PanelEdgeButton{.label = "view", .value = "albums"}}),
+                        .leftFooterRight = style::PanelEdgeButton{.label = "view", .value = "albums"},
+                      }),
                     64,
                     5);
 
@@ -1002,12 +1008,15 @@ namespace ao::tui::test
         INFO(columns);
         auto box = ftxui::Box{};
         auto const activity = uimodel::ActivityStatusViewState{
-          .compact = {.kind = uimodel::ActivityStatusKind::Warning, .text = std::string(200, 'w')}};
+          .compact = {.kind = uimodel::ActivityStatusKind::Warning, .text = std::string(200, 'w')},
+        };
         auto const rendered = renderElement(statusBar(catalog,
-                                                      StatusBarViewState{.activityStatus = &activity,
-                                                                         .terminalColumns = columns,
-                                                                         .filterDraft = std::string(200, 'f'),
-                                                                         .settingsButtonBox = &box},
+                                                      StatusBarViewState{
+                                                        .activityStatus = &activity,
+                                                        .terminalColumns = columns,
+                                                        .filterDraft = std::string(200, 'f'),
+                                                        .settingsButtonBox = &box,
+                                                      },
                                                       defaultKeymapPlan()),
                                             columns,
                                             1);
@@ -1091,11 +1100,14 @@ namespace ao::tui::test
       {.overlay = Overlay::Help, .label = "Help", .hint = "Esc close"},
       {.overlay = Overlay::ListChooser, .label = "Lists", .hint = "L sidebar  Enter open  Esc close"},
     };
-    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                             .kind = uimodel::ActivityStatusKind::Warning,
-                                                             .text = "Partial import",
-                                                             .dismissible = true,
-                                                           }};
+    auto const activity = uimodel::ActivityStatusViewState{
+      .compact =
+        uimodel::ActivityCompactState{
+          .kind = uimodel::ActivityStatusKind::Warning,
+          .text = "Partial import",
+          .dismissible = true,
+        },
+    };
 
     for (auto const& item : cases)
     {
@@ -1113,11 +1125,14 @@ namespace ao::tui::test
 
   TEST_CASE("Render - overlay activity leaves empty status cells non-interactive")
   {
-    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                             .kind = uimodel::ActivityStatusKind::Warning,
-                                                             .text = "Partial import",
-                                                             .hasDetails = true,
-                                                           }};
+    auto const activity = uimodel::ActivityStatusViewState{
+      .compact =
+        uimodel::ActivityCompactState{
+          .kind = uimodel::ActivityStatusKind::Warning,
+          .text = "Partial import",
+          .hasDetails = true,
+        },
+    };
 
     for (auto const overlay : {Overlay::QualityPanel, Overlay::Help, Overlay::Notifications})
     {
@@ -1127,13 +1142,14 @@ namespace ao::tui::test
       for (std::int32_t const columns : {48, 100, 180})
       {
         auto hitRegions = HitRegions{};
-        auto const rendered =
-          renderElement(statusBar(StatusBarViewState{.activityStatus = &activity,
-                                                     .terminalColumns = columns,
-                                                     .shell = &shell,
-                                                     .activityStatusBox = &hitRegions.activityStatusBox}),
-                        columns,
-                        1);
+        auto const rendered = renderElement(statusBar(StatusBarViewState{
+                                              .activityStatus = &activity,
+                                              .terminalColumns = columns,
+                                              .shell = &shell,
+                                              .activityStatusBox = &hitRegions.activityStatusBox,
+                                            }),
+                                            columns,
+                                            1);
         CAPTURE(overlay, columns);
         CHECK(rendered.text.contains("Partial import"));
         CHECK(hasHitArea(hitRegions.activityStatusBox));
@@ -1159,11 +1175,14 @@ namespace ao::tui::test
     auto const& keymapPlan = defaultKeymapPlan();
     auto shell = ShellInteractionModel{};
     shell.openOverlay(Overlay::QualityPanel);
-    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                             .kind = uimodel::ActivityStatusKind::Warning,
-                                                             .text = "Partial import",
-                                                             .dismissible = true,
-                                                           }};
+    auto const activity = uimodel::ActivityStatusViewState{
+      .compact =
+        uimodel::ActivityCompactState{
+          .kind = uimodel::ActivityStatusKind::Warning,
+          .text = "Partial import",
+          .dismissible = true,
+        },
+    };
 
     for (auto const& item : cases)
     {
@@ -1172,11 +1191,12 @@ namespace ao::tui::test
       for (std::int32_t const columns : {100, 48})
       {
         auto const rendered = renderElement(
-          ftxui::vbox(
-            {qualityPanel(textCatalog, rt::PlaybackTransportSnapshot{}, keymapPlan, columns).elementPtr,
-             statusBar(textCatalog,
-                       StatusBarViewState{.activityStatus = &activity, .terminalColumns = columns, .shell = &shell},
-                       keymapPlan)}),
+          ftxui::vbox({
+            qualityPanel(textCatalog, rt::PlaybackTransportSnapshot{}, keymapPlan, columns).elementPtr,
+            statusBar(textCatalog,
+                      StatusBarViewState{.activityStatus = &activity, .terminalColumns = columns, .shell = &shell},
+                      keymapPlan),
+          }),
           columns,
           20);
         CAPTURE(item.locale, columns);
@@ -1226,11 +1246,12 @@ namespace ao::tui::test
         {
           auto const panelColumns = notificationCenterPanelColumns(textCatalog, activity, columns);
           auto const rendered = renderElement(
-            ftxui::vbox(
-              {notificationCenterPanel(textCatalog, activity, nullptr, panelColumns),
-               statusBar(textCatalog,
-                         StatusBarViewState{.activityStatus = &activity, .terminalColumns = columns, .shell = &shell},
-                         keymapPlan)}),
+            ftxui::vbox({
+              notificationCenterPanel(textCatalog, activity, nullptr, panelColumns),
+              statusBar(textCatalog,
+                        StatusBarViewState{.activityStatus = &activity, .terminalColumns = columns, .shell = &shell},
+                        keymapPlan),
+            }),
             columns,
             20);
           CAPTURE(item.locale, columns, hasActivity);
@@ -1338,12 +1359,15 @@ namespace ao::tui::test
   TEST_CASE("Render - status slot shows activity compact state")
   {
     auto const shell = ShellInteractionModel{};
-    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                             .kind = uimodel::ActivityStatusKind::Warning,
-                                                             .text = "Partial import",
-                                                             .dismissible = true,
-                                                             .hasDetails = true,
-                                                           }};
+    auto const activity = uimodel::ActivityStatusViewState{
+      .compact =
+        uimodel::ActivityCompactState{
+          .kind = uimodel::ActivityStatusKind::Warning,
+          .text = "Partial import",
+          .dismissible = true,
+          .hasDetails = true,
+        },
+    };
     auto activityBox = ftxui::Box{};
 
     auto const rendered = renderElement(
@@ -1368,11 +1392,14 @@ namespace ao::tui::test
   TEST_CASE("Render - idle status bar clears stale activity hit box")
   {
     auto const shell = ShellInteractionModel{};
-    auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                       .kind = uimodel::ActivityStatusKind::Info,
-                                                       .text = "Ready",
-                                                       .dismissible = true,
-                                                     }};
+    auto activity = uimodel::ActivityStatusViewState{
+      .compact =
+        uimodel::ActivityCompactState{
+          .kind = uimodel::ActivityStatusKind::Info,
+          .text = "Ready",
+          .dismissible = true,
+        },
+    };
     auto activityBox = ftxui::Box{};
 
     renderElement(
@@ -1393,12 +1420,15 @@ namespace ao::tui::test
   TEST_CASE("Render - hovered status slot uses a readable interactive surface")
   {
     auto const shell = ShellInteractionModel{};
-    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                             .kind = uimodel::ActivityStatusKind::Warning,
-                                                             .text = "Partial import",
-                                                             .dismissible = true,
-                                                             .hasDetails = true,
-                                                           }};
+    auto const activity = uimodel::ActivityStatusViewState{
+      .compact =
+        uimodel::ActivityCompactState{
+          .kind = uimodel::ActivityStatusKind::Warning,
+          .text = "Partial import",
+          .dismissible = true,
+          .hasDetails = true,
+        },
+    };
 
     auto const rendered = renderElement(
       statusBar(StatusBarViewState{.activityStatus = &activity, .shell = &shell, .activityStatusHovered = true}),
@@ -1421,12 +1451,19 @@ namespace ao::tui::test
           .dismissible = true,
           .hasDetails = true,
         },
-      .detail = uimodel::ActivityDetailState{
-        .items = {uimodel::ActivityDetailItem{.id = rt::NotificationId{9},
-                                              .severity = rt::NotificationSeverity::Error,
-                                              .message = "Permission denied",
-                                              .dismissible = true}},
-      }};
+      .detail =
+        uimodel::ActivityDetailState{
+          .items =
+            {
+              uimodel::ActivityDetailItem{
+                .id = rt::NotificationId{9},
+                .severity = rt::NotificationSeverity::Error,
+                .message = "Permission denied",
+                .dismissible = true,
+              },
+            },
+        },
+    };
     auto rowHitRegions = std::vector<NotificationDetailRowHitRegion>{};
 
     auto const rendered = renderElement(notificationCenterPanel(state, &rowHitRegions), 64, 12);
@@ -1446,12 +1483,19 @@ namespace ao::tui::test
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto const message = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiConfigNewerSettings)};
     auto const state = uimodel::ActivityStatusViewState{
-      .detail = uimodel::ActivityDetailState{
-        .items = {uimodel::ActivityDetailItem{.id = rt::NotificationId{3},
-                                              .severity = rt::NotificationSeverity::Warning,
-                                              .message = message,
-                                              .dismissible = true}},
-      }};
+      .detail =
+        uimodel::ActivityDetailState{
+          .items =
+            {
+              uimodel::ActivityDetailItem{
+                .id = rt::NotificationId{3},
+                .severity = rt::NotificationSeverity::Warning,
+                .message = message,
+                .dismissible = true,
+              },
+            },
+        },
+    };
     auto rowHitRegions = std::vector<NotificationDetailRowHitRegion>{};
     auto const columns = GENERATE(std::int32_t{80}, std::int32_t{40});
 
@@ -1493,8 +1537,14 @@ namespace ao::tui::test
       auto const state = uimodel::ActivityStatusViewState{
         .detail =
           uimodel::ActivityDetailState{
-            .items = {uimodel::ActivityDetailItem{
-              .severity = rt::NotificationSeverity::Error, .message = message, .dismissible = true}},
+            .items =
+              {
+                uimodel::ActivityDetailItem{
+                  .severity = rt::NotificationSeverity::Error,
+                  .message = message,
+                  .dismissible = true,
+                },
+              },
           },
       };
       CHECK(notificationCenterPanelColumns(textCatalog, state, 0) == 76);
@@ -1537,10 +1587,15 @@ namespace ao::tui::test
     shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
       .replaceBegin = 0,
       .replaceEnd = 1,
-      .items = {rt::CompletionItem{.displayText = "a very long completion label that should not resize the panel",
-                                   .insertText = "a very long completion label that should not resize the panel",
-                                   .detail = rt::CompletionDetail::makeResolvedText(
-                                     "a long detail that should also stay inside the fixed ratio frame")}},
+      .items =
+        {
+          rt::CompletionItem{
+            .displayText = "a very long completion label that should not resize the panel",
+            .insertText = "a very long completion label that should not resize the panel",
+            .detail = rt::CompletionDetail::makeResolvedText(
+              "a long detail that should also stay inside the fixed ratio frame"),
+          },
+        },
     }));
 
     auto populatedBox = ftxui::Box{};
@@ -1560,7 +1615,10 @@ namespace ao::tui::test
     {
       auto const value = std::format("Option {}", index);
       items.push_back(rt::CompletionItem{
-        .displayText = value, .insertText = value, .detail = rt::CompletionDetail::makeResolvedText("item")});
+        .displayText = value,
+        .insertText = value,
+        .detail = rt::CompletionDetail::makeResolvedText("item"),
+      });
     }
 
     shell.beginInput(ShellInputMode::Command, "o");
@@ -1586,8 +1644,14 @@ namespace ao::tui::test
     shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
       .replaceBegin = 0,
       .replaceEnd = 1,
-      .items = {rt::CompletionItem{
-        .displayText = "Aimer", .insertText = "Aimer", .detail = rt::CompletionDetail::makeResolvedText("artist")}},
+      .items =
+        {
+          rt::CompletionItem{
+            .displayText = "Aimer",
+            .insertText = "Aimer",
+            .detail = rt::CompletionDetail::makeResolvedText("artist"),
+          },
+        },
     }));
 
     auto const status = renderText(statusBar(StatusBarViewState{.shell = &shell}));
@@ -1702,8 +1766,14 @@ namespace ao::tui::test
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command);
     shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .items = {rt::CompletionItem{
-        .displayText = "Aimer", .insertText = "Aimer", .detail = rt::CompletionDetail::makeResolvedText("artist")}},
+      .items =
+        {
+          rt::CompletionItem{
+            .displayText = "Aimer",
+            .insertText = "Aimer",
+            .detail = rt::CompletionDetail::makeResolvedText("artist"),
+          },
+        },
     }));
 
     auto const rendered = renderElement(commandPalettePanel(shell, 48), 48, 9);
@@ -1755,8 +1825,14 @@ namespace ao::tui::test
     shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
       .replaceBegin = replaceBegin,
       .replaceEnd = replaceEnd,
-      .items = {rt::CompletionItem{
-        .displayText = label, .insertText = "lists", .detail = rt::CompletionDetail::makeResolvedText(genericDetail)}},
+      .items =
+        {
+          rt::CompletionItem{
+            .displayText = label,
+            .insertText = "lists",
+            .detail = rt::CompletionDetail::makeResolvedText(genericDetail),
+          },
+        },
     }));
 
     auto const generic = renderElement(commandPalettePanel(catalog, shell, keymapPlan, 72), 72, 9);
@@ -1814,9 +1890,11 @@ namespace ao::tui::test
   TEST_CASE("Render - presentation panel width follows content and terminal bounds")
   {
     auto const items = std::vector<TrackPresentationNavEntry>{
-      {.id = rt::BuiltinPreset::Albums,
-       .label = "Wide View",
-       .detail = "Detailed description long enough to widen the picker beyond the default."},
+      {
+        .id = rt::BuiltinPreset::Albums,
+        .label = "Wide View",
+        .detail = "Detailed description long enough to widen the picker beyond the default.",
+      },
     };
 
     auto const wideColumns = presentationPanelColumns(items, rt::BuiltinPreset::Albums, 120);
@@ -1858,7 +1936,8 @@ namespace ao::tui::test
   TEST_CASE("Render - empty presentation panel clears stale row hit regions")
   {
     auto rowHitRegions = std::vector{
-      PresentationRowHitRegion{.rowIndex = 7, .box = ftxui::Box{.x_min = 2, .x_max = 8, .y_min = 3, .y_max = 3}}};
+      PresentationRowHitRegion{.rowIndex = 7, .box = ftxui::Box{.x_min = 2, .x_max = 8, .y_min = 3, .y_max = 3}},
+    };
     auto const emptyRendered =
       renderElement(presentationPanel({}, rt::BuiltinPreset::Library, 99, &rowHitRegions), 48, 16);
 

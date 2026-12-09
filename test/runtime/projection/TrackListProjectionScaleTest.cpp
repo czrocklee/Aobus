@@ -241,7 +241,9 @@ namespace ao::rt::test
     callbackSizes.clear();
 
     projection.setPresentation(TrackPresentationSpec{
-      .groupBy = TrackGroupKey::Artist, .sortBy = {TrackSortTerm{.field = TrackSortField::Artist}}});
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy = {TrackSortTerm{.field = TrackSortField::Artist}},
+    });
 
     REQUIRE(batches.size() == 1);
     REQUIRE(batches.front().deltas.size() == 1);

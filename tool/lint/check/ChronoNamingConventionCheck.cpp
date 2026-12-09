@@ -82,25 +82,10 @@ namespace clang::tidy::readability
     StringRef redundantStem(StringRef name)
     {
       static constexpr auto kGenericSuffixes = std::to_array<StringRef>({"time", "duration", "timestamp", "instant"});
-      static constexpr auto kStrongStems = std::to_array<StringRef>({"elapsed",
-                                                                     "now",
-                                                                     "deadline",
-                                                                     "timeout",
-                                                                     "interval",
-                                                                     "delay",
-                                                                     "period",
-                                                                     "remaining",
-                                                                     "latency",
-                                                                     "epoch",
-                                                                     "expiry",
-                                                                     "age",
-                                                                     "span",
-                                                                     "budget",
-                                                                     "delta",
-                                                                     "position",
-                                                                     "threshold",
-                                                                     "offset",
-                                                                     "length"});
+      static constexpr auto kStrongStems = std::to_array<StringRef>({
+        "elapsed", "now", "deadline", "timeout", "interval", "delay",    "period",    "remaining", "latency", "epoch",
+        "expiry",  "age", "span",     "budget",  "delta",    "position", "threshold", "offset",    "length",
+      });
 
       for (StringRef const suffix : kGenericSuffixes)
       {
@@ -135,23 +120,25 @@ namespace clang::tidy::readability
 
     bool isApprovedDurationName(StringRef name)
     {
-      static constexpr auto kApprovedNouns = std::to_array<StringRef>({"duration",
-                                                                       "interval",
-                                                                       "timeout",
-                                                                       "delay",
-                                                                       "period",
-                                                                       "time",
-                                                                       "offset",
-                                                                       "position",
-                                                                       "threshold",
-                                                                       "elapsed",
-                                                                       "length",
-                                                                       "latency",
-                                                                       "remaining",
-                                                                       "budget",
-                                                                       "span",
-                                                                       "age",
-                                                                       "delta"});
+      static constexpr auto kApprovedNouns = std::to_array<StringRef>({
+        "duration",
+        "interval",
+        "timeout",
+        "delay",
+        "period",
+        "time",
+        "offset",
+        "position",
+        "threshold",
+        "elapsed",
+        "length",
+        "latency",
+        "remaining",
+        "budget",
+        "span",
+        "age",
+        "delta",
+      });
 
       return endsWithApprovedNoun(name, kApprovedNouns);
     }
@@ -178,18 +165,20 @@ namespace clang::tidy::readability
         return true;
       }
 
-      static constexpr auto kApprovedNouns = std::to_array<StringRef>({"time",
-                                                                       "timestamp",
-                                                                       "instant",
-                                                                       "deadline",
-                                                                       "point",
-                                                                       "epoch",
-                                                                       "mark",
-                                                                       "start",
-                                                                       "end",
-                                                                       "expiry",
-                                                                       "origin",
-                                                                       "now"});
+      static constexpr auto kApprovedNouns = std::to_array<StringRef>({
+        "time",
+        "timestamp",
+        "instant",
+        "deadline",
+        "point",
+        "epoch",
+        "mark",
+        "start",
+        "end",
+        "expiry",
+        "origin",
+        "now",
+      });
 
       return endsWithApprovedNoun(name, kApprovedNouns);
     }

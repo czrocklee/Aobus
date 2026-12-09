@@ -220,10 +220,12 @@ namespace ao::audio::test
   TEST_CASE("WavDecoderSession - rejects float-to-integer output")
   {
     auto const samples = std::vector<float>{-1.0F, 0.0F, 1.0F, 0.5F};
-    auto data = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::IeeeFloat,
-                                        .bitsPerSample = 32,
-                                        .validBitsPerSample = 32,
-                                        .audioData = floatSamples(std::span<float const>{samples})});
+    auto data = ao::test::wav::makeWav({
+      .sampleFormat = ao::test::wav::SampleFormat::IeeeFloat,
+      .bitsPerSample = 32,
+      .validBitsPerSample = 32,
+      .audioData = floatSamples(std::span<float const>{samples}),
+    });
     auto const temp = ao::test::TempFile{data, ".wav"};
     auto const res = WavDecoderSession::open(temp.path, SampleEncoding::Signed16Le);
     REQUIRE_FALSE(res);

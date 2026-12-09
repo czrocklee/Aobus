@@ -29,9 +29,11 @@ namespace ao::tui
                                          KeymapPlan const& keymapPlan,
                                          std::int32_t const terminalColumns)
   {
-    auto contentColumns = std::max({cellWidth(overlayLabel(textCatalog, Overlay::ListChooser)),
-                                    cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryNoListsFound)),
-                                    cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::ListChooser))});
+    auto contentColumns = std::max({
+      cellWidth(overlayLabel(textCatalog, Overlay::ListChooser)),
+      cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryNoListsFound)),
+      cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::ListChooser)),
+    });
 
     for (auto const& label : labels)
     {
@@ -100,7 +102,8 @@ namespace ao::tui
                    .scrollIndicator = !labels.empty(),
                    .flex = !labels.empty(),
                    .centerEmpty = labels.empty(),
-                   .viewportBox = &viewportBox})),
+                   .viewportBox = &viewportBox,
+                 })),
                style::panelBody(separator()),
                style::panelBody(style::panelFooterHint(
                  search.isActive() ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)}

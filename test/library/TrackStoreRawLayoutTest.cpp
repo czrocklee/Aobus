@@ -273,10 +273,12 @@ namespace ao::library::test
     for (std::int32_t i = 0; i < 5; ++i)
     {
       ids.push_back(addCommittedTrack(fixture.library,
-                                      TrackSpec{.artist = std::format("Artist {}", i),
-                                                .uri = std::format("track_{}.flac", i),
-                                                .trackNumber = static_cast<std::uint16_t>(i + 1),
-                                                .duration = std::chrono::seconds{180 + (i * 10)}}));
+                                      TrackSpec{
+                                        .artist = std::format("Artist {}", i),
+                                        .uri = std::format("track_{}.flac", i),
+                                        .trackNumber = static_cast<std::uint16_t>(i + 1),
+                                        .duration = std::chrono::seconds{180 + (i * 10)},
+                                      }));
     }
 
     auto const rtxn = fixture.library.readTransaction();

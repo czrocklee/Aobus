@@ -269,9 +269,13 @@ namespace ao::uimodel::test
     form.setFieldInput(rt::TrackField::Title, std::string{"Draft title"});
     auto otherRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds());
     REQUIRE(otherRes);
-    auto const otherSubmitRes = fixture.runTask(otherRes->submitMetadataAsync(
-      rt::MetadataPatch{.optCredits = rt::CreditReplacement{
-                          .kinds = trackCreditScope(K::Performer), .entries = {{"Newer", K::Performer, "Piano"}}}}));
+    auto const otherSubmitRes = fixture.runTask(otherRes->submitMetadataAsync(rt::MetadataPatch{
+      .optCredits =
+        rt::CreditReplacement{
+          .kinds = trackCreditScope(K::Performer),
+          .entries = {{"Newer", K::Performer, "Piano"}},
+        },
+    }));
     REQUIRE(otherSubmitRes);
     REQUIRE(otherSubmitRes->status == rt::AuthoringStatus::Applied);
     CHECK_FALSE(session.isCurrent());

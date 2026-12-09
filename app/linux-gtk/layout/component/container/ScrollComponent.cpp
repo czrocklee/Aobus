@@ -90,37 +90,55 @@ namespace ao::gtk::layout
 
   void registerScrollComponent(ComponentRegistry& registry)
   {
-    registry.registerComponent({.id = "scroll",
-                                .displayName = "Scroll Window",
-                                .category = ComponentCategory::Container,
-                                .properties = {{.name = "hscrollPolicy",
-                                                .kind = PropertyKind::Enum,
-                                                .label = "H. Scroll Policy",
-                                                .defaultValue = LayoutValue{"automatic"},
-                                                .enumValues = {"automatic", "always", "never"}},
-                                               {.name = "vscrollPolicy",
-                                                .kind = PropertyKind::Enum,
-                                                .label = "V. Scroll Policy",
-                                                .defaultValue = LayoutValue{"automatic"},
-                                                .enumValues = {"automatic", "always", "never"}},
-                                               {.name = "minContentWidth",
-                                                .kind = PropertyKind::Int,
-                                                .label = "Min Content Width",
-                                                .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}},
-                                               {.name = "minContentHeight",
-                                                .kind = PropertyKind::Int,
-                                                .label = "Min Content Height",
-                                                .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}},
-                                               {.name = "propagateNaturalWidth",
-                                                .kind = PropertyKind::Bool,
-                                                .label = "Propagate Nat. Width",
-                                                .defaultValue = LayoutValue{false}},
-                                               {.name = "propagateNaturalHeight",
-                                                .kind = PropertyKind::Bool,
-                                                .label = "Propagate Nat. Height",
-                                                .defaultValue = LayoutValue{false}}},
-                                .minChildren = 1,
-                                .optMaxChildren = 1},
-                               createScroll);
+    registry.registerComponent(
+      {
+        .id = "scroll",
+        .displayName = "Scroll Window",
+        .category = ComponentCategory::Container,
+        .properties =
+          {
+            {
+              .name = "hscrollPolicy",
+              .kind = PropertyKind::Enum,
+              .label = "H. Scroll Policy",
+              .defaultValue = LayoutValue{"automatic"},
+              .enumValues = {"automatic", "always", "never"},
+            },
+            {
+              .name = "vscrollPolicy",
+              .kind = PropertyKind::Enum,
+              .label = "V. Scroll Policy",
+              .defaultValue = LayoutValue{"automatic"},
+              .enumValues = {"automatic", "always", "never"},
+            },
+            {
+              .name = "minContentWidth",
+              .kind = PropertyKind::Int,
+              .label = "Min Content Width",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+            },
+            {
+              .name = "minContentHeight",
+              .kind = PropertyKind::Int,
+              .label = "Min Content Height",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+            },
+            {
+              .name = "propagateNaturalWidth",
+              .kind = PropertyKind::Bool,
+              .label = "Propagate Nat. Width",
+              .defaultValue = LayoutValue{false},
+            },
+            {
+              .name = "propagateNaturalHeight",
+              .kind = PropertyKind::Bool,
+              .label = "Propagate Nat. Height",
+              .defaultValue = LayoutValue{false},
+            },
+          },
+        .minChildren = 1,
+        .optMaxChildren = 1,
+      },
+      createScroll);
   }
 } // namespace ao::gtk::layout

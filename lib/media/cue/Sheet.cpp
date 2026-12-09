@@ -194,15 +194,17 @@ namespace ao::media::cue
         return TrackType::Audio;
       }
 
-      for (auto const* const type : {"CDG",
-                                     "MODE1/2048",
-                                     "MODE1/2352",
-                                     "MODE2/2048",
-                                     "MODE2/2324",
-                                     "MODE2/2336",
-                                     "MODE2/2352",
-                                     "CDI/2336",
-                                     "CDI/2352"})
+      for (auto const* const type : {
+             "CDG",
+             "MODE1/2048",
+             "MODE1/2352",
+             "MODE2/2048",
+             "MODE2/2324",
+             "MODE2/2336",
+             "MODE2/2352",
+             "CDI/2336",
+             "CDI/2352",
+           })
       {
         if (isEqualAscii(token, type))
         {

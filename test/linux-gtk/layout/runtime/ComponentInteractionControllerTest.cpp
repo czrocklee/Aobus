@@ -54,11 +54,13 @@ namespace ao::gtk::layout::test
 
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = activateBuildSnapshot(session);
-    auto ctx = LayoutBuildContext{.registry = compRegistry,
-                                  .actionRegistry = registry,
-                                  .parentWindow = window,
-                                  .session = session,
-                                  .buildSnapshot = std::move(buildSnapshot)};
+    auto ctx = LayoutBuildContext{
+      .registry = compRegistry,
+      .actionRegistry = registry,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
     constexpr auto kAllSlots = actionSlotBit(ActionSlot::PrimaryClick) | actionSlotBit(ActionSlot::PrimaryLongPress) |
                                actionSlotBit(ActionSlot::SecondaryClick) |
                                actionSlotBit(ActionSlot::SecondaryLongPress);
@@ -83,12 +85,15 @@ namespace ao::gtk::layout::test
       auto button = Gtk::Button{};
       auto const node = uimodel::LayoutNode{.type = "btn"};
 
-      auto const schema = ComponentSchema{.id = "primary",
-                                          .displayName = "Primary",
-                                          .actionSlots = actionSlotBit(ActionSlot::PrimaryClick),
-                                          .defaultActions = {
-                                            {.slot = ActionSlot::PrimaryClick, .actionId = "primary"},
-                                          }};
+      auto const schema = ComponentSchema{
+        .id = "primary",
+        .displayName = "Primary",
+        .actionSlots = actionSlotBit(ActionSlot::PrimaryClick),
+        .defaultActions =
+          {
+            {.slot = ActionSlot::PrimaryClick, .actionId = "primary"},
+          },
+      };
 
       auto controller = ComponentInteractionController{};
       controller.attach(ctx, node, button, schema);

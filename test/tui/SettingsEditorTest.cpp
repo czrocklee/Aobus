@@ -86,7 +86,8 @@ namespace ao::tui::test
             }
 
             return *planRes ? std::optional{playingTitle} : std::nullopt;
-          }}};
+          },
+        }};
 
       SettingsFixture()
       {
@@ -575,7 +576,11 @@ namespace ao::tui::test
       fixture.editor.open();
 
       for (auto const page : std::array{
-             SettingsPage::General, SettingsPage::Appearance, SettingsPage::Interaction, SettingsPage::Keyboard})
+             SettingsPage::General,
+             SettingsPage::Appearance,
+             SettingsPage::Interaction,
+             SettingsPage::Keyboard,
+           })
       {
         CHECK(fixture.editor.page() == page);
         auto const rendered = fixture.render(columns, 24);
@@ -669,10 +674,13 @@ namespace ao::tui::test
     auto const chord = *uimodel::KeyChord::parse("F12");
     REQUIRE_FALSE(std::ranges::contains(fixture.keymap.chordsFor(expectedAction), chord));
     auto const before = fixture.keymap.toOverrides();
-    auto const wheel = ftxui::Event::Mouse(
-      "",
-      ftxui::Mouse{
-        .button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+    auto const wheel = ftxui::Event::Mouse("",
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::WheelDown,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optBox->x_min,
+                                             .y = optBox->y_min,
+                                           });
     REQUIRE(fixture.editor.tryHandleEvent(wheel));
     REQUIRE(fixture.editor.tryHandleEvent(wheel));
     CHECK(fixture.keymap.toOverrides() == before);

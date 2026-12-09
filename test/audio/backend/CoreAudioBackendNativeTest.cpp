@@ -351,7 +351,8 @@ namespace ao::audio::backend::test
 
     constexpr auto kSourceFormats = std::array{
       SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 24, .sampleKind = SampleKind::Integer},
-      SignalFormat{.sampleRate = 96000, .channels = 2, .precisionBits = 24, .sampleKind = SampleKind::Integer}};
+      SignalFormat{.sampleRate = 96000, .channels = 2, .precisionBits = 24, .sampleKind = SampleKind::Integer},
+    };
     auto target = ao::audio::test::NoopRenderTarget{};
     auto backend = CoreAudioBackend{device, kProfileShared};
 
@@ -1190,7 +1191,7 @@ namespace ao::audio::backend::test
       RouteReadyStart,
       RouteReadyStop,
       FormatChangedStart,
-      FormatChangedStop
+      FormatChangedStop,
     };
     auto reentryControl = ReentryControl::None;
     auto routeAnchors = std::vector<std::string>{};

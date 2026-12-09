@@ -65,9 +65,13 @@ namespace ao::audio::test
   {
     DecoderFactoryFn makeRoutedTrackDecoderFactory()
     {
-      return makePathScriptedDecoderFactory({{.path = "routed.flac",
-                                              .info = makeScriptedStreamInfo(makeEngineTestFormat()),
-                                              .data = std::vector(400, std::byte{0})}});
+      return makePathScriptedDecoderFactory({
+        {
+          .path = "routed.flac",
+          .info = makeScriptedStreamInfo(makeEngineTestFormat()),
+          .data = std::vector(400, std::byte{0}),
+        },
+      });
     }
 
     bool hasFlowNode(Player const& player, std::string_view const nodeId)
@@ -255,7 +259,9 @@ namespace ao::audio::test
       Status status() const override
       {
         return {
-          .descriptor = {.id = kBarrierBackend, .supportedProfiles = {{.id = kProfileShared}}}, .devices = devices()};
+          .descriptor = {.id = kBarrierBackend, .supportedProfiles = {{.id = kProfileShared}}},
+          .devices = devices(),
+        };
       }
 
       std::unique_ptr<Backend> createBackend(Device const& /*device*/, ProfileId const& /*profile*/) override
@@ -272,11 +278,15 @@ namespace ao::audio::test
     private:
       static std::vector<Device> devices()
       {
-        return {{.id = DeviceId{"barrier-device"},
-                 .displayName = "Barrier Device",
-                 .description = "Controlled test output",
-                 .isDefault = true,
-                 .backendId = kBarrierBackend}};
+        return {
+          {
+            .id = DeviceId{"barrier-device"},
+            .displayName = "Barrier Device",
+            .description = "Controlled test output",
+            .isDefault = true,
+            .backendId = kBarrierBackend,
+          },
+        };
       }
 
       std::shared_ptr<BarrierBackendProbe> _probePtr;
@@ -286,18 +296,23 @@ namespace ao::audio::test
 
     Device pipeWireDevice(std::string displayName = "System Default")
     {
-      return Device{.id = DeviceId{},
-                    .displayName = std::move(displayName),
-                    .description = "PipeWire",
-                    .isDefault = true,
-                    .backendId = kBackendPipeWire};
+      return Device{
+        .id = DeviceId{},
+        .displayName = std::move(displayName),
+        .description = "PipeWire",
+        .isDefault = true,
+        .backendId = kBackendPipeWire,
+      };
     }
 
     BackendProvider::Status pipeWireStatus()
     {
-      return BackendProvider::Status{.descriptor = {
-                                       .id = kBackendPipeWire,
-                                     }};
+      return BackendProvider::Status{
+        .descriptor =
+          {
+            .id = kBackendPipeWire,
+          },
+      };
     }
 
     inline auto const& kSynchronousGraphBackend = kBackendAlsa;
@@ -406,8 +421,10 @@ namespace ao::audio::test
 
       Status status() const override
       {
-        return {.descriptor = {.id = kSynchronousGraphBackend, .supportedProfiles = {{.id = kProfileShared}}},
-                .devices = devices()};
+        return {
+          .descriptor = {.id = kSynchronousGraphBackend, .supportedProfiles = {{.id = kProfileShared}}},
+          .devices = devices(),
+        };
       }
 
       std::unique_ptr<Backend> createBackend(Device const& device, ProfileId const& /*profile*/) override
@@ -449,15 +466,21 @@ namespace ao::audio::test
     private:
       static std::vector<Device> devices()
       {
-        return {{.id = DeviceId{"route-a"},
-                 .displayName = "Route A",
-                 .description = "Test",
-                 .isDefault = true,
-                 .backendId = kSynchronousGraphBackend},
-                {.id = DeviceId{"route-b"},
-                 .displayName = "Route B",
-                 .description = "Test",
-                 .backendId = kSynchronousGraphBackend}};
+        return {
+          {
+            .id = DeviceId{"route-a"},
+            .displayName = "Route A",
+            .description = "Test",
+            .isDefault = true,
+            .backendId = kSynchronousGraphBackend,
+          },
+          {
+            .id = DeviceId{"route-b"},
+            .displayName = "Route B",
+            .description = "Test",
+            .backendId = kSynchronousGraphBackend,
+          },
+        };
       }
 
       std::shared_ptr<SynchronousGraphProbe> _probePtr;
@@ -475,11 +498,15 @@ namespace ao::audio::test
         {
           if (cb)
           {
-            cb(std::vector{Device{.id = DeviceId{"mock-sink"},
-                                  .displayName = "Mock Sink",
-                                  .description = "Mock",
-                                  .isDefault = true,
-                                  .backendId = kBackendPipeWire}});
+            cb(std::vector{
+              Device{
+                .id = DeviceId{"mock-sink"},
+                .displayName = "Mock Sink",
+                .description = "Mock",
+                .isDefault = true,
+                .backendId = kBackendPipeWire,
+              },
+            });
           }
 
           return utility::ScopedRegistration{};
@@ -559,15 +586,17 @@ namespace ao::audio::test
     {
       playRoutedTrack(player, *targetPtr, executor, onGraphChanged);
 
-      onGraphChanged(
-        flow::Graph{.nodes =
-                      {
-                        flow::Node{.id = "sys-stream", .type = flow::NodeType::Stream, .name = "PipeWire Stream"},
-                        flow::Node{.id = "sys-sink", .type = flow::NodeType::Sink, .name = "Speakers"},
-                      },
-                    .connections = {
-                      flow::Connection{.sourceId = "sys-stream", .destinationId = "sys-sink", .isActive = true},
-                    }});
+      onGraphChanged(flow::Graph{
+        .nodes =
+          {
+            flow::Node{.id = "sys-stream", .type = flow::NodeType::Stream, .name = "PipeWire Stream"},
+            flow::Node{.id = "sys-sink", .type = flow::NodeType::Sink, .name = "Speakers"},
+          },
+        .connections =
+          {
+            flow::Connection{.sourceId = "sys-stream", .destinationId = "sys-sink", .isActive = true},
+          },
+      });
       REQUIRE(executor.tryDrainUntil(
         [&]
         {
@@ -620,9 +649,12 @@ namespace ao::audio::test
     When(Method(mockProvider, createBackend))
       .AlwaysDo([&](Device const& dev, ProfileId const& p) { return std::make_unique<FakeBackend>(dev.backendId, p); });
     When(Method(mockProvider, status))
-      .AlwaysReturn(BackendProvider::Status{.descriptor = {
-                                              .id = kBackendPipeWire,
-                                            }});
+      .AlwaysReturn(BackendProvider::Status{
+        .descriptor =
+          {
+            .id = kBackendPipeWire,
+          },
+      });
 
     auto executor = rt::test::InlineExecutor{};
     auto player = Player{executor};
@@ -722,7 +754,9 @@ namespace ao::audio::test
     auto const dac = Device{.id = DeviceId{"studio-dac"}, .backendId = kBarrierBackend};
     REQUIRE(player.setOutputDevice(kBarrierBackend, speakers.id, kProfileShared));
     auto const item = Engine::PlaybackItem{
-      .id = Engine::PlaybackItemId{1}, .input = {.filePath = requireAudioFixture("basic_metadata.flac")}};
+      .id = Engine::PlaybackItemId{1},
+      .input = {.filePath = requireAudioFixture("basic_metadata.flac")},
+    };
     REQUIRE(player.play(item));
     REQUIRE(player.transport() == Transport::Playing);
     REQUIRE(probePtr->target() != nullptr);
@@ -763,12 +797,18 @@ namespace ao::audio::test
     player.addProvider(std::make_unique<BarrierProvider>(probePtr));
     executor.drain();
     auto const speakers = OutputDeviceSelection{
-      .backendId = kBarrierBackend, .deviceId = DeviceId{"barrier-device"}, .profileId = kProfileShared};
+      .backendId = kBarrierBackend,
+      .deviceId = DeviceId{"barrier-device"},
+      .profileId = kProfileShared,
+    };
     REQUIRE(player.setOutputDevice(speakers));
     REQUIRE(player.isReady());
 
     auto const dac = OutputDeviceSelection{
-      .backendId = kBarrierBackend, .deviceId = DeviceId{"studio-dac"}, .profileId = kProfileShared};
+      .backendId = kBarrierBackend,
+      .deviceId = DeviceId{"studio-dac"},
+      .profileId = kProfileShared,
+    };
     REQUIRE(player.setOutputDevice(dac));
     REQUIRE(player.status().optPendingOutputSelection == dac);
     probePtr->emitDevices({});
@@ -802,10 +842,12 @@ namespace ao::audio::test
     auto executor = rt::test::InlineExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<MockProviderProxy>(mock.get()));
-    auto const request = OutputDeviceSelection{.backendId = kBackendPipeWire,
-                                               .deviceId = DeviceId{"node:studio-dac"},
-                                               .profileId = kProfileShared,
-                                               .routingPolicy = OutputRoutingPolicy::AllowSystemReroute};
+    auto const request = OutputDeviceSelection{
+      .backendId = kBackendPipeWire,
+      .deviceId = DeviceId{"node:studio-dac"},
+      .profileId = kProfileShared,
+      .routingPolicy = OutputRoutingPolicy::AllowSystemReroute,
+    };
     auto const res = player.setOutputDevice(request);
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::NotSupported);
@@ -834,10 +876,12 @@ namespace ao::audio::test
     auto executor = rt::test::InlineExecutor{};
     auto player = Player{executor};
     player.addProvider(std::make_unique<MockProviderProxy>(mock.get()));
-    auto selection = OutputDeviceSelection{.backendId = kBackendPipeWire,
-                                           .deviceId = DeviceId{"node:absent-dac"},
-                                           .profileId = kProfileShared,
-                                           .routingPolicy = OutputRoutingPolicy::AllowSystemReroute};
+    auto selection = OutputDeviceSelection{
+      .backendId = kBackendPipeWire,
+      .deviceId = DeviceId{"node:absent-dac"},
+      .profileId = kProfileShared,
+      .routingPolicy = OutputRoutingPolicy::AllowSystemReroute,
+    };
     REQUIRE(player.setOutputDevice(selection));
     REQUIRE(player.isReady());
     REQUIRE(player.play(
@@ -1067,11 +1111,15 @@ namespace ao::audio::test
 
       utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
       {
-        callback({Device{.id = DeviceId{"reentrant-device"},
-                         .displayName = "Reentrant Device",
-                         .description = "Test",
-                         .isDefault = true,
-                         .backendId = BackendId{"reentrant"}}});
+        callback({
+          Device{
+            .id = DeviceId{"reentrant-device"},
+            .displayName = "Reentrant Device",
+            .description = "Test",
+            .isDefault = true,
+            .backendId = BackendId{"reentrant"},
+          },
+        });
         return {};
       }
 
@@ -1378,7 +1426,9 @@ namespace ao::audio::test
     REQUIRE(preparedNextRes->generation == audioGeneration);
 
     auto candidateRes = player.stagePlayback(Engine::PlaybackItem{
-      .id = Engine::PlaybackItemId{3}, .input = PlaybackInput{.filePath = "/missing/staged.flac"}});
+      .id = Engine::PlaybackItemId{3},
+      .input = PlaybackInput{.filePath = "/missing/staged.flac"},
+    });
     REQUIRE_FALSE(candidateRes);
     CHECK(player.audioPlaybackGeneration() == audioGeneration);
     CHECK(player.clearPreparedNext() == nextItem.id);
@@ -1843,11 +1893,13 @@ namespace ao::audio::test
       [] { return true; },
       [&](Result<Engine::PreparedPlaybackStart> prepared) { optCompletion.emplace(std::move(prepared)); }));
     REQUIRE(gatePtr->tryWaitForEntry());
-    auto device = Device{.id = DeviceId{"barrier-device"},
-                         .displayName = "Barrier Device",
-                         .description = "Controlled test output",
-                         .isDefault = true,
-                         .backendId = kBarrierBackend};
+    auto device = Device{
+      .id = DeviceId{"barrier-device"},
+      .displayName = "Barrier Device",
+      .description = "Controlled test output",
+      .isDefault = true,
+      .backendId = kBarrierBackend,
+    };
 
     if (GENERATE(false, true))
     {
@@ -2295,10 +2347,13 @@ namespace ao::audio::test
 
       if (auto data = std::vector<std::byte>(100000, std::byte{0}); path == "prepared-failure.flac")
       {
-        decoderPtr->setReadScript(
-          {{.data = data, .endOfStream = false},
-           {.endOfStream = false,
-            .res = std::unexpected{Error{.code = Error::Code::IoError, .message = "prepared decode failed"}}}});
+        decoderPtr->setReadScript({
+          {.data = data, .endOfStream = false},
+          {
+            .endOfStream = false,
+            .res = std::unexpected{Error{.code = Error::Code::IoError, .message = "prepared decode failed"}},
+          },
+        });
       }
       else
       {
@@ -2320,7 +2375,9 @@ namespace ao::audio::test
     auto failures = std::vector<Engine::PlaybackFailure>{};
     player.setOnPlaybackFailure([&](Engine::PlaybackFailure const& failure) { failures.push_back(failure); });
     auto const preparedItem = Engine::PlaybackItem{
-      .id = Engine::PlaybackItemId{21}, .input = PlaybackInput{.filePath = "prepared-failure.flac"}};
+      .id = Engine::PlaybackItemId{21},
+      .input = PlaybackInput{.filePath = "prepared-failure.flac"},
+    };
     auto const preparedRes = player.prepareNext(preparedItem);
     REQUIRE(preparedRes);
     REQUIRE(executor.tryDrainUntil([&] { return !failures.empty(); }, std::chrono::seconds{5}));
@@ -2440,20 +2497,31 @@ namespace ao::audio::test
 
       utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
       {
-        callback({Device{.id = DeviceId{"alsa-device"},
-                         .displayName = "ALSA Device",
-                         .description = "ALSA",
-                         .backendId = kBackendAlsa}});
+        callback({
+          Device{
+            .id = DeviceId{"alsa-device"},
+            .displayName = "ALSA Device",
+            .description = "ALSA",
+            .backendId = kBackendAlsa,
+          },
+        });
         return {};
       }
 
       Status status() const override
       {
-        return {.descriptor = {.id = kBackendAlsa, .supportedProfiles = {{.id = kProfileExclusive}}},
-                .devices = {Device{.id = DeviceId{"alsa-device"},
-                                   .displayName = "ALSA Device",
-                                   .description = "ALSA",
-                                   .backendId = kBackendAlsa}}};
+        return {
+          .descriptor = {.id = kBackendAlsa, .supportedProfiles = {{.id = kProfileExclusive}}},
+          .devices =
+            {
+              Device{
+                .id = DeviceId{"alsa-device"},
+                .displayName = "ALSA Device",
+                .description = "ALSA",
+                .backendId = kBackendAlsa,
+              },
+            },
+        };
       }
 
       std::unique_ptr<Backend> createBackend(Device const& /*device*/, ProfileId const& /*profile*/) override

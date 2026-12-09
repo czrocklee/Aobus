@@ -32,18 +32,22 @@ namespace ao::rt::test
                             std::span<std::string const> tags,
                             std::span<std::pair<std::string, std::string> const> custom)
     {
-      library::test::addTrackWithUniqueFixtureUri(
-        libraryFixture.library(),
-        library::test::TrackSpec{.title = "Completion Track",
-                                 .artist = "Artist",
-                                 .album = "Album",
-                                 .credits = {{.name = "Conductor", .kind = library::CreditKind::Conductor},
-                                             {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
-                                             {.name = "Soloist", .kind = library::CreditKind::Soloist}},
-                                 .uri = "query-completion.flac",
-                                 .tags = {tags.begin(), tags.end()},
-                                 .customMetadata = {custom.begin(), custom.end()},
-                                 .duration = std::chrono::seconds{120}});
+      library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
+                                                  library::test::TrackSpec{
+                                                    .title = "Completion Track",
+                                                    .artist = "Artist",
+                                                    .album = "Album",
+                                                    .credits =
+                                                      {
+                                                        {.name = "Conductor", .kind = library::CreditKind::Conductor},
+                                                        {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
+                                                        {.name = "Soloist", .kind = library::CreditKind::Soloist},
+                                                      },
+                                                    .uri = "query-completion.flac",
+                                                    .tags = {tags.begin(), tags.end()},
+                                                    .customMetadata = {custom.begin(), custom.end()},
+                                                    .duration = std::chrono::seconds{120},
+                                                  });
     }
 
     QueryExpressionCompleter makeCompleter(MusicLibraryFixture& libraryFixture,

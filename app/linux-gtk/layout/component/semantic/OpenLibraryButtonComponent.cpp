@@ -53,11 +53,13 @@ namespace ao::gtk::layout
                                           i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "library.openLibraryButton",
-       .displayName = "Open Library Button",
-       .category = ComponentCategory::Library,
-       .minChildren = 0,
-       .optMaxChildren = 0},
+      {
+        .id = "library.openLibraryButton",
+        .displayName = "Open Library Button",
+        .category = ComponentCategory::Library,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
       [importExportActions, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& /*node*/)
       { return std::make_unique<OpenLibraryButton>(importExportActions, textCatalog); });
   }

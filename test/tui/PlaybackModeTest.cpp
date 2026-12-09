@@ -48,7 +48,8 @@ namespace ao::tui::test
                std::pair{PlaybackModeChoice{.shuffle = rt::ShuffleMode::On}, "SHF-"},
                std::pair{PlaybackModeChoice{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All}, "SHF*"},
                std::pair{PlaybackModeChoice{.repeat = rt::RepeatMode::One}, "SEQ1"},
-               std::pair{PlaybackModeChoice{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One}, "SHF1"}})
+               std::pair{PlaybackModeChoice{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One}, "SHF1"},
+             })
         {
           CAPTURE(locale, width, code);
           auto const succession = rt::PlaybackSuccessionSnapshot{.shuffle = choice.shuffle, .repeat = choice.repeat};
@@ -56,11 +57,13 @@ namespace ao::tui::test
           auto const output =
             uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
           auto outputBox = kEmptyMouseBox;
-          auto view = PlaybackBarViewState{.succession = &succession,
-                                           .outputView = &output,
-                                           .outputDeviceBox = &outputBox,
-                                           .playbackModeBox = &box,
-                                           .terminalColumns = width};
+          auto view = PlaybackBarViewState{
+            .succession = &succession,
+            .outputView = &output,
+            .outputDeviceBox = &outputBox,
+            .playbackModeBox = &box,
+            .terminalColumns = width,
+          };
           auto const normal = renderElement(playbackBar(catalog, view), width, 1);
           auto const normalBox = box;
           view.playbackModeHovered = true;
@@ -146,12 +149,14 @@ namespace ao::tui::test
         auto const output = uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
         auto modeBox = kEmptyMouseBox;
         auto outputBox = kEmptyMouseBox;
-        auto view = PlaybackBarViewState{.playbackState = &state,
-                                         .displayElapsed = elapsed,
-                                         .outputView = &output,
-                                         .outputDeviceBox = &outputBox,
-                                         .playbackModeBox = &modeBox,
-                                         .terminalColumns = width};
+        auto view = PlaybackBarViewState{
+          .playbackState = &state,
+          .displayElapsed = elapsed,
+          .outputView = &output,
+          .outputDeviceBox = &outputBox,
+          .playbackModeBox = &modeBox,
+          .terminalColumns = width,
+        };
         auto const before = renderElement(playbackBar(catalog, view), width, 1);
         auto const beforeMode = modeBox;
         auto const beforeOutput = outputBox;
@@ -199,12 +204,14 @@ namespace ao::tui::test
     auto const output = uimodel::OutputDeviceViewState{.outputBackendSummary = "PW", .hasActiveOutputDevice = true};
     auto modeBox = kEmptyMouseBox;
     auto outputBox = kEmptyMouseBox;
-    auto view = PlaybackBarViewState{.playbackState = &state,
-                                     .displayElapsed = std::chrono::seconds{599},
-                                     .outputView = &output,
-                                     .outputDeviceBox = &outputBox,
-                                     .playbackModeBox = &modeBox,
-                                     .terminalColumns = kColumns};
+    auto view = PlaybackBarViewState{
+      .playbackState = &state,
+      .displayElapsed = std::chrono::seconds{599},
+      .outputView = &output,
+      .outputDeviceBox = &outputBox,
+      .playbackModeBox = &modeBox,
+      .terminalColumns = kColumns,
+    };
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const before = renderElement(playbackBar(catalog, view), kColumns, 1);
     CHECK(before.text.contains("9:59"));
@@ -213,10 +220,12 @@ namespace ao::tui::test
     auto const firstModeBox = modeBox;
     auto const firstOutputBox = outputBox;
 
-    for (auto const& [elapsed, label] : std::array{std::pair{std::chrono::seconds{600}, "10:00"},
-                                                   std::pair{std::chrono::seconds{3599}, "59:59"},
-                                                   std::pair{std::chrono::seconds{3600}, "1:00:00"},
-                                                   std::pair{std::chrono::seconds{359999}, "99:59:59"}})
+    for (auto const& [elapsed, label] : std::array{
+           std::pair{std::chrono::seconds{600}, "10:00"},
+           std::pair{std::chrono::seconds{3599}, "59:59"},
+           std::pair{std::chrono::seconds{3600}, "1:00:00"},
+           std::pair{std::chrono::seconds{359999}, "99:59:59"},
+         })
     {
       CAPTURE(label);
       view.displayElapsed = elapsed;
@@ -234,7 +243,9 @@ namespace ao::tui::test
     auto const catalog = ao::test::messageCatalog("de");
 
     for (auto const& [width, mutedLabel] : std::array{
-           std::pair<int, char const*>{48, "Stummgescha…"}, std::pair<int, char const*>{140, "Stummgeschaltet"}})
+           std::pair<int, char const*>{48, "Stummgescha…"},
+           std::pair<int, char const*>{140, "Stummgeschaltet"},
+         })
     {
       CAPTURE(width);
       auto state = rt::PlaybackTransportSnapshot{.nowPlaying = {.title = "Sample song"}};
@@ -265,7 +276,8 @@ namespace ao::tui::test
                      "Shuffle and repeat · Click for Repeat one"},
            std::pair{PlaybackModeChoice{.repeat = rt::RepeatMode::One}, "Repeat one · Click for In order"},
            std::pair{PlaybackModeChoice{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One},
-                     "Shuffle and repeat one · Click for In order"}})
+                     "Shuffle and repeat one · Click for In order"},
+         })
     {
       CAPTURE(hint);
       auto const mode = rt::PlaybackSuccessionSnapshot{.shuffle = choice.shuffle, .repeat = choice.repeat};
@@ -282,13 +294,15 @@ namespace ao::tui::test
   {
     auto const mode = rt::PlaybackSuccessionSnapshot{.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::One};
 
-    for (auto const& [locale, label] : std::array{std::pair{"en", "Shuffle and repeat one"},
-                                                  std::pair{"zh-Hans", "随机播放与单曲循环"},
-                                                  std::pair{"zh-Hant", "隨機播放與單曲循環"},
-                                                  std::pair{"ja", "シャッフル・1曲リピート"},
-                                                  std::pair{"de", "Zufallswiedergabe mit Titelwiederholung"},
-                                                  std::pair{"es", "Aleatorio con repetición de una pista"},
-                                                  std::pair{"fr", "Lecture aléatoire avec répétition d’un morceau"}})
+    for (auto const& [locale, label] : std::array{
+           std::pair{"en", "Shuffle and repeat one"},
+           std::pair{"zh-Hans", "随机播放与单曲循环"},
+           std::pair{"zh-Hant", "隨機播放與單曲循環"},
+           std::pair{"ja", "シャッフル・1曲リピート"},
+           std::pair{"de", "Zufallswiedergabe mit Titelwiederholung"},
+           std::pair{"es", "Aleatorio con repetición de una pista"},
+           std::pair{"fr", "Lecture aléatoire avec répétition d’un morceau"},
+         })
     {
       auto const catalog = ao::test::messageCatalog(locale);
 
@@ -323,19 +337,30 @@ namespace ao::tui::test
            Expected{"zh-Hans", "随机循环", "单曲循环", "随机循环 · 点击切换为「单曲循环」"},
            Expected{"zh-Hant", "隨機循環", "單曲循環", "隨機循環 · 點擊切換為「單曲循環」"},
            Expected{
-             "ja", "シャッフルリピート", "1曲リピート", "シャッフルリピート · クリックで「1曲リピート」に切り替え"},
-           Expected{"de",
-                    "Zufallswiedergabe mit Wiederholung",
-                    "Einen Titel wiederholen",
-                    "Zufallswiedergabe mit Wiederholung · Klicken für „Einen Titel wiederholen“"},
-           Expected{"es",
-                    "Aleatorio con repetición",
-                    "Repetir una pista",
-                    "Aleatorio con repetición · Clic para cambiar a «Repetir una pista»"},
-           Expected{"fr",
-                    "Lecture aléatoire en boucle",
-                    "Répéter un morceau",
-                    "Lecture aléatoire en boucle · Cliquer pour passer à « Répéter un morceau »"}})
+             "ja",
+             "シャッフルリピート",
+             "1曲リピート",
+             "シャッフルリピート · クリックで「1曲リピート」に切り替え",
+           },
+           Expected{
+             "de",
+             "Zufallswiedergabe mit Wiederholung",
+             "Einen Titel wiederholen",
+             "Zufallswiedergabe mit Wiederholung · Klicken für „Einen Titel wiederholen“",
+           },
+           Expected{
+             "es",
+             "Aleatorio con repetición",
+             "Repetir una pista",
+             "Aleatorio con repetición · Clic para cambiar a «Repetir una pista»",
+           },
+           Expected{
+             "fr",
+             "Lecture aléatoire en boucle",
+             "Répéter un morceau",
+             "Lecture aléatoire en boucle · Cliquer pour passer à « Répéter un morceau »",
+           },
+         })
     {
       auto const catalog = ao::test::messageCatalog(expected.locale);
 
@@ -343,10 +368,12 @@ namespace ao::tui::test
       {
         CAPTURE(expected.locale, width);
         auto const rendered = renderElement(statusBar(catalog,
-                                                      {.activityStatus = &activity,
-                                                       .terminalColumns = width,
-                                                       .activityStatusBox = &activityBox,
-                                                       .hoveredPlaybackMode = &mode},
+                                                      {
+                                                        .activityStatus = &activity,
+                                                        .terminalColumns = width,
+                                                        .activityStatusBox = &activityBox,
+                                                        .hoveredPlaybackMode = &mode,
+                                                      },
                                                       defaultKeymapPlan()),
                                             width,
                                             1);
@@ -381,10 +408,12 @@ namespace ao::tui::test
     for (auto const columns : {26, 24, 25})
     {
       auto const rendered = renderElement(statusBar(catalog,
-                                                    {.activityStatus = &activity,
-                                                     .terminalColumns = columns,
-                                                     .activityStatusBox = &box,
-                                                     .hoveredPlaybackMode = &mode},
+                                                    {
+                                                      .activityStatus = &activity,
+                                                      .terminalColumns = columns,
+                                                      .activityStatusBox = &box,
+                                                      .hoveredPlaybackMode = &mode,
+                                                    },
                                                     defaultKeymapPlan()),
                                           columns,
                                           1);
@@ -413,7 +442,11 @@ namespace ao::tui::test
     auto settingsBox = kEmptyMouseBox;
     auto actions = std::list<StatusActionHitRegion>{};
     auto state = StatusBarViewState{
-      .terminalColumns = 120, .shell = &shell, .settingsButtonBox = &settingsBox, .actionHitRegions = &actions};
+      .terminalColumns = 120,
+      .shell = &shell,
+      .settingsButtonBox = &settingsBox,
+      .actionHitRegions = &actions,
+    };
     auto const render = [&] { return renderElement(statusBar(catalog, state, defaultKeymapPlan()), 120, 1).text; };
     CHECK(render().contains("Settings"));
     REQUIRE_FALSE(settingsBox.IsEmpty());
@@ -456,7 +489,11 @@ namespace ao::tui::test
     shell.focusNavigation();
     auto const mode = rt::PlaybackSuccessionSnapshot{};
     auto state = StatusBarViewState{
-      .terminalColumns = 120, .navigationSearching = true, .shell = &shell, .hoveredPlaybackMode = &mode};
+      .terminalColumns = 120,
+      .navigationSearching = true,
+      .shell = &shell,
+      .hoveredPlaybackMode = &mode,
+    };
     auto const render = [&] { return renderElement(statusBar(catalog, state, defaultKeymapPlan()), 120, 1).text; };
     auto const searching = render();
     CHECK(searching.contains("Tab tracks"));
@@ -474,10 +511,12 @@ namespace ao::tui::test
     auto const mode = rt::PlaybackSuccessionSnapshot{};
     auto cancelBox = kEmptyMouseBox;
     auto const rendered = renderElement(statusBar(ao::test::englishMessageCatalog(),
-                                                  {.terminalColumns = 120,
-                                                   .visualSelectionActive = true,
-                                                   .cancelSelectionBox = &cancelBox,
-                                                   .hoveredPlaybackMode = &mode},
+                                                  {
+                                                    .terminalColumns = 120,
+                                                    .visualSelectionActive = true,
+                                                    .cancelSelectionBox = &cancelBox,
+                                                    .hoveredPlaybackMode = &mode,
+                                                  },
                                                   defaultKeymapPlan()),
                                         120,
                                         1);

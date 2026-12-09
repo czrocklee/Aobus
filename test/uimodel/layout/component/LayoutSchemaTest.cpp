@@ -19,12 +19,14 @@ namespace ao::uimodel::test
   {
     ComponentSchema buttonSchema()
     {
-      return {.id = "test.button",
-              .displayName = "Test Button",
-              .category = ComponentCategory::Generic,
-              .optMaxChildren = 0,
-              .actionSlots = actionSlotBit(ActionSlot::PrimaryClick) | actionSlotBit(ActionSlot::SecondaryClick),
-              .defaultActions = {{ActionSlot::PrimaryClick, "valid.action"}}};
+      return {
+        .id = "test.button",
+        .displayName = "Test Button",
+        .category = ComponentCategory::Generic,
+        .optMaxChildren = 0,
+        .actionSlots = actionSlotBit(ActionSlot::PrimaryClick) | actionSlotBit(ActionSlot::SecondaryClick),
+        .defaultActions = {{ActionSlot::PrimaryClick, "valid.action"}},
+      };
     }
 
     PropertySchema const* property(ComponentSchema const& schema, std::string_view const name)

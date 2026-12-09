@@ -237,11 +237,13 @@ namespace ao
 
       fatalEntryActive = true;
 
-      auto const diagnostic = FatalDiagnostic{.category = category,
-                                              .condition = condition,
-                                              .context = context,
-                                              .location = location,
-                                              .contextTruncated = contextTruncated};
+      auto const diagnostic = FatalDiagnostic{
+        .category = category,
+        .condition = condition,
+        .context = context,
+        .location = location,
+        .contextTruncated = contextTruncated,
+      };
       writeEmergencyDiagnostic(diagnostic);
 
       if (fatalInProgress.test_and_set(std::memory_order_acq_rel))

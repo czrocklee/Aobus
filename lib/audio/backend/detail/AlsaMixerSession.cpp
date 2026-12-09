@@ -133,10 +133,12 @@ namespace ao::audio::backend::detail
         volume = normalizedLevel(*optRange, element.decibelLevels.front());
       }
 
-      return {.volume = volume,
-              .applicationMuted = applicationMuted,
-              .effectiveMuted = applicationMuted || element.optHardwareMuted.value_or(false),
-              .volumeMode = AlsaVolumeControlMode::HardwareMixer};
+      return {
+        .volume = volume,
+        .applicationMuted = applicationMuted,
+        .effectiveMuted = applicationMuted || element.optHardwareMuted.value_or(false),
+        .volumeMode = AlsaVolumeControlMode::HardwareMixer,
+      };
     }
 
     struct AlsaMixerDeleter final
@@ -280,12 +282,14 @@ namespace ao::audio::backend::detail
           optHardwareMuted = anyMuted;
         }
 
-        return AlsaMixerElementSnapshot{.id = id,
-                                        .rawRange = {.min = rawMin, .max = rawMax},
-                                        .rawLevels = std::move(rawLevels),
-                                        .optDecibelRange = optDecibelRange,
-                                        .decibelLevels = std::move(decibelLevels),
-                                        .optHardwareMuted = optHardwareMuted};
+        return AlsaMixerElementSnapshot{
+          .id = id,
+          .rawRange = {.min = rawMin, .max = rawMax},
+          .rawLevels = std::move(rawLevels),
+          .optDecibelRange = optDecibelRange,
+          .decibelLevels = std::move(decibelLevels),
+          .optHardwareMuted = optHardwareMuted,
+        };
       }
 
       bool trySetRawVolume(AlsaMixerElementId const& id, long level) override
@@ -560,10 +564,12 @@ namespace ao::audio::backend::detail
       }
     }
 
-    return {.volume = _softwareVolume,
-            .applicationMuted = _applicationMuted,
-            .effectiveMuted = _applicationMuted,
-            .volumeMode = _volumeMode.load()};
+    return {
+      .volume = _softwareVolume,
+      .applicationMuted = _applicationMuted,
+      .effectiveMuted = _applicationMuted,
+      .volumeMode = _volumeMode.load(),
+    };
   }
 
   void AlsaMixerSession::useSoftwareGainAfterHardwareUncertainty() noexcept

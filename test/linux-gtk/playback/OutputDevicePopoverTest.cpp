@@ -456,9 +456,11 @@ namespace ao::gtk::test
     {
       oldToggle.set_active(true);
       REQUIRE(selections.empty());
-      auto const replacementRequest = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                                   .deviceId = audio::DeviceId{"node:other-dac"},
-                                                                   .profileId = audio::kProfileExclusive};
+      auto const replacementRequest = audio::OutputDeviceSelection{
+        .backendId = audio::kBackendPipeWire,
+        .deviceId = audio::DeviceId{"node:other-dac"},
+        .profileId = audio::kProfileExclusive,
+      };
       playback.commands().setOutputDevice(replacementRequest);
       executor->runUntilIdle();
       REQUIRE(playback.snapshot().transport.output.optPendingOutputSelection == replacementRequest);

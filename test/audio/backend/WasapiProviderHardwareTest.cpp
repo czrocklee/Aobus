@@ -67,10 +67,12 @@ namespace ao::audio::backend::test
 
         _renderedFrames += frames;
 
-        return {.bytesWritten = static_cast<std::size_t>(frames) * frameSize,
-                .positionFrameOffset = 0,
-                .positionFrames = frames,
-                .drained = (_renderedFrames == _totalFrames)};
+        return {
+          .bytesWritten = static_cast<std::size_t>(frames) * frameSize,
+          .positionFrameOffset = 0,
+          .positionFrames = frames,
+          .drained = (_renderedFrames == _totalFrames),
+        };
       }
 
       void handleUnderrun() noexcept override {}

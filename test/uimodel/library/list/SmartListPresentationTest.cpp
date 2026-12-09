@@ -13,8 +13,10 @@ namespace ao::uimodel::test
 {
   TEST_CASE("SmartListPresentation - maps builtin options in the supplied order after Auto")
   {
-    auto const presets = std::array{rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums),
-                                    rt::builtinTrackPresentationPreset(rt::BuiltinPreset::ListOrder)};
+    auto const presets = std::array{
+      rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums),
+      rt::builtinTrackPresentationPreset(rt::BuiltinPreset::ListOrder),
+    };
     auto const albumsId = rt::TrackPresetId{rt::BuiltinPreset::Albums};
     auto const listOrderId = rt::TrackPresetId{rt::BuiltinPreset::ListOrder};
 

@@ -65,17 +65,19 @@ namespace ao::rt::test
     auto const musicRoot = std::filesystem::path{temp.path()} / "music";
     std::filesystem::create_directories(musicRoot);
     writeScanFlacMetadataFixture(musicRoot / "song.flac",
-                                 {"TITLE=Scan Title",
-                                  "REMIXER=Rex",
-                                  "PERFORMER=Ada (Piano)",
-                                  "LYRICIST=Lee",
-                                  "ARRANGER=Ann",
-                                  "WRITER=Wes",
-                                  "PRODUCER=Pat",
-                                  "ENGINEER=Eve",
-                                  "MIXER=Max",
-                                  "DJMIXER=Dee",
-                                  "COMPOSER=Carl"});
+                                 {
+                                   "TITLE=Scan Title",
+                                   "REMIXER=Rex",
+                                   "PERFORMER=Ada (Piano)",
+                                   "LYRICIST=Lee",
+                                   "ARRANGER=Ann",
+                                   "WRITER=Wes",
+                                   "PRODUCER=Pat",
+                                   "ENGINEER=Eve",
+                                   "MIXER=Max",
+                                   "DJMIXER=Dee",
+                                   "COMPOSER=Carl",
+                                 });
 
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
     auto const trackId = importOne(ml);
@@ -129,32 +131,40 @@ namespace ao::rt::test
     SECTION("explicit entries precede fallback")
     {
       comments = {"ENSEMBLE= Band ", "ENSEMBLE=Band", "ORCHESTRA=Fallback"};
-      expectedEnsembles = {{.name = "Band", .kind = library::CreditKind::Ensemble},
-                           {.name = "Band", .kind = library::CreditKind::Ensemble}};
+      expectedEnsembles = {
+        {.name = "Band", .kind = library::CreditKind::Ensemble},
+        {.name = "Band", .kind = library::CreditKind::Ensemble},
+      };
     }
 
     SECTION("fallback precedes explicit entries")
     {
       comments = {"ORCHESTRA=Fallback", "ENSEMBLE= Band ", "ENSEMBLE=Band"};
-      expectedEnsembles = {{.name = "Band", .kind = library::CreditKind::Ensemble},
-                           {.name = "Band", .kind = library::CreditKind::Ensemble}};
+      expectedEnsembles = {
+        {.name = "Band", .kind = library::CreditKind::Ensemble},
+        {.name = "Band", .kind = library::CreditKind::Ensemble},
+      };
     }
 
     SECTION("blank explicit entries do not suppress fallback")
     {
       comments = {"ENSEMBLE= \t", "ORCHESTRA=Fallback", "ORCHESTRA=Other fallback"};
-      expectedEnsembles = {{.name = "Fallback", .kind = library::CreditKind::Ensemble},
-                           {.name = "Other fallback", .kind = library::CreditKind::Ensemble}};
+      expectedEnsembles = {
+        {.name = "Fallback", .kind = library::CreditKind::Ensemble},
+        {.name = "Other fallback", .kind = library::CreditKind::Ensemble},
+      };
     }
 
     comments.insert(comments.end(),
-                    {"TITLE=Scan Title",
-                     "PERFORMER=Ada (Piano)",
-                     "CONDUCTOR=First",
-                     "SOLOIST=Anne",
-                     "CONDUCTOR=Second",
-                     "SOLOIST=Anne",
-                     "PERFORMER=Ada (Piano)"});
+                    {
+                      "TITLE=Scan Title",
+                      "PERFORMER=Ada (Piano)",
+                      "CONDUCTOR=First",
+                      "SOLOIST=Anne",
+                      "CONDUCTOR=Second",
+                      "SOLOIST=Anne",
+                      "PERFORMER=Ada (Piano)",
+                    });
     auto const temp = ao::test::TempDir{};
     auto const musicRoot = std::filesystem::path{temp.path()} / "music";
     std::filesystem::create_directories(musicRoot);
@@ -293,11 +303,12 @@ namespace ao::rt::test
         writeScanFlacMetadataFixture(originalFile, {"TITLE=Original", "PERFORMER=Imported (Piano)"});
         auto ml = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
         auto const trackId = importOne(ml);
-        auto const curatedCredits =
-          std::vector<library::Credit>{{.name = "Curated", .kind = library::CreditKind::Conductor, .role = "Leader"},
-                                       {.name = "Solo", .kind = library::CreditKind::Soloist},
-                                       {.name = "Ada", .role = "Piano"},
-                                       {.name = "Ada", .role = "Piano"}};
+        auto const curatedCredits = std::vector<library::Credit>{
+          {.name = "Curated", .kind = library::CreditKind::Conductor, .role = "Leader"},
+          {.name = "Solo", .kind = library::CreditKind::Soloist},
+          {.name = "Ada", .role = "Piano"},
+          {.name = "Ada", .role = "Piano"},
+        };
         updateTrackSpec(ml,
                         trackId,
                         [&](TrackSpec& spec)
@@ -560,7 +571,12 @@ namespace ao::rt::test
                       spec.credits = curatedCredits;
                     });
     auto const retagComments = std::vector<std::string>{
-      "TITLE=Retagged Title", "DATE=1999", "SOLOIST=File Soloist", "PERFORMER=Bob (Violin)", "PERFORMER=Cara"};
+      "TITLE=Retagged Title",
+      "DATE=1999",
+      "SOLOIST=File Soloist",
+      "PERFORMER=Bob (Violin)",
+      "PERFORMER=Cara",
+    };
     auto const expectCurated = [&](std::filesystem::path const& filePath, std::string_view expectedUri)
     {
       auto const spec = storedTrackSpec(ml, trackId);

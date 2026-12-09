@@ -197,14 +197,17 @@ namespace ao::rt
                       TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
                       TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
                     },
-                  .visibleFields = {F::Work,
-                                    F::Movement,
-                                    F::Artist,
-                                    F::Album,
-                                    F::Year,
-                                    F::Duration,
-                                    F::DisplayTrackNumber,
-                                    F::RecordingDate},
+                  .visibleFields =
+                    {
+                      F::Work,
+                      F::Movement,
+                      F::Artist,
+                      F::Album,
+                      F::Year,
+                      F::Duration,
+                      F::DisplayTrackNumber,
+                      F::RecordingDate,
+                    },
                   .redundantFields = {F::Composer},
                 },
             },
@@ -226,15 +229,18 @@ namespace ao::rt
                       TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
                       TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
                     },
-                  .visibleFields = {F::Work,
-                                    F::Movement,
-                                    F::Composer,
-                                    F::Conductor,
-                                    F::Ensemble,
-                                    F::Album,
-                                    F::Year,
-                                    F::Duration,
-                                    F::RecordingDate},
+                  .visibleFields =
+                    {
+                      F::Work,
+                      F::Movement,
+                      F::Composer,
+                      F::Conductor,
+                      F::Ensemble,
+                      F::Album,
+                      F::Year,
+                      F::Duration,
+                      F::RecordingDate,
+                    },
                 },
             },
             TrackPresentationPreset{
@@ -273,15 +279,18 @@ namespace ao::rt
                       TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
                       TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
                     },
-                  .visibleFields = {F::DiscNumber,
-                                    F::TrackNumber,
-                                    F::Title,
-                                    F::Artist,
-                                    F::Album,
-                                    F::Genre,
-                                    F::Year,
-                                    F::Duration,
-                                    F::Tags},
+                  .visibleFields =
+                    {
+                      F::DiscNumber,
+                      F::TrackNumber,
+                      F::Title,
+                      F::Artist,
+                      F::Album,
+                      F::Genre,
+                      F::Year,
+                      F::Duration,
+                      F::Tags,
+                    },
                 },
             },
             TrackPresentationPreset{
@@ -319,7 +328,9 @@ namespace ao::rt
   TrackColumnSort TrackPresentationSpec::nextColumnSort(TrackField const column) const noexcept
   {
     return {
-      .column = column, .ascending = !optColumnSort || optColumnSort->column != column || !optColumnSort->ascending};
+      .column = column,
+      .ascending = !optColumnSort || optColumnSort->column != column || !optColumnSort->ascending,
+    };
   }
 
   std::vector<TrackSortTerm> TrackPresentationSpec::effectiveSortBy() const

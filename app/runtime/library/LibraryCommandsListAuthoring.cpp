@@ -138,7 +138,10 @@ namespace ao::rt
       }
 
       changes.push_back(ListFieldChange{
-        .field = std::string{field}, .oldValue = std::string{oldValue}, .newValue = std::string{newValue}});
+        .field = std::string{field},
+        .oldValue = std::string{oldValue},
+        .newValue = std::string{newValue},
+      });
     }
 
     UpdateListReply diffListUpdate(library::ListView const& existing, ListDraft const& draft)
@@ -451,10 +454,13 @@ namespace ao::rt
       }
 
       auto script = delta::diff(oldOrderTrackIds, nextOrderTrackIds, {}, selectedTrackIds);
-      return LibraryChangeSet{.listsUpserted = {order.listId()},
-                              .listOrderChanges = {
-                                ListOrderChange{.listId = order.listId(), .operation = std::move(script)},
-                              }};
+      return LibraryChangeSet{
+        .listsUpserted = {order.listId()},
+        .listOrderChanges =
+          {
+            ListOrderChange{.listId = order.listId(), .operation = std::move(script)},
+          },
+      };
     }
 
     Result<detail::ChangedWork<DeleteListReply>> applyDeleteListInTransaction(library::MusicLibrary const& library,
@@ -844,11 +850,14 @@ namespace ao::rt
 
         return Changed<ResetListOrderReply>{
           .value = std::move(reply),
-          .changeSet = LibraryChangeSet{.listsUpserted = {order.listId()},
-                                        .listOrderChanges =
-                                          {
-                                            ListOrderChange{.listId = order.listId(), .operation = ListOrderReset{}},
-                                          }},
+          .changeSet =
+            LibraryChangeSet{
+              .listsUpserted = {order.listId()},
+              .listOrderChanges =
+                {
+                  ListOrderChange{.listId = order.listId(), .operation = ListOrderReset{}},
+                },
+            },
         };
       });
   }
@@ -904,11 +913,14 @@ namespace ao::rt
         auto script = delta::diff(oldOrderTrackIds, nextOrderTrackIds);
         return Changed<ForgetHiddenListOrderReply>{
           .value = std::move(reply),
-          .changeSet = LibraryChangeSet{.listsUpserted = {order.listId()},
-                                        .listOrderChanges =
-                                          {
-                                            ListOrderChange{.listId = order.listId(), .operation = std::move(script)},
-                                          }},
+          .changeSet =
+            LibraryChangeSet{
+              .listsUpserted = {order.listId()},
+              .listOrderChanges =
+                {
+                  ListOrderChange{.listId = order.listId(), .operation = std::move(script)},
+                },
+            },
         };
       });
   }

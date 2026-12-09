@@ -161,7 +161,8 @@ namespace ao::rt::test
       cueRecord(2, 0, 44100, 132300, 44100, "      file-size: 1\n") +
         cueRecord(7, 44100, 44100, 132300, 44100, "      file-size: 2\n"),
       cueRecord(2, 0, 44100, 132300, 44100, "      mtime: null\n") +
-        cueRecord(7, 44100, 44100, 132300, 44100, "      mtime: {seconds: 0, nanoseconds: 0}\n")};
+        cueRecord(7, 44100, 44100, 132300, 44100, "      mtime: {seconds: 0, nanoseconds: 0}\n"),
+    };
 
     for (auto const& records : invalidRecords)
     {
@@ -295,13 +296,14 @@ namespace ao::rt::test
       importCue(library, path, cueDocument(cueRecord(2, 0, 44100) + "    - uri: kept.flac\n      title: Kept\n")));
     auto const ids = carrierIds(library);
     auto const revision = library.libraryRevision(library.readTransaction());
-    auto const invalid =
-      std::vector<std::string>{cueRecord(7, 44100, 44100, 176400), // No ordinal matches; extent still must agree.
-                               cueRecord(7, 44100, 44100, 132300, 48000),
-                               cueRecord(7, 22050, 44100), // Payload alone is valid but overlaps a retained member.
-                               cueRecord(2, 1, 44100),
-                               "    - uri: disc.flac\n      title: Cannot become whole\n",
-                               cueRecord(7, 44100, 44100, 132300, 44100, "", "kept.flac")};
+    auto const invalid = std::vector<std::string>{
+      cueRecord(7, 44100, 44100, 176400), // No ordinal matches; extent still must agree.
+      cueRecord(7, 44100, 44100, 132300, 48000),
+      cueRecord(7, 22050, 44100), // Payload alone is valid but overlaps a retained member.
+      cueRecord(2, 1, 44100),
+      "    - uri: disc.flac\n      title: Cannot become whole\n",
+      cueRecord(7, 44100, 44100, 132300, 44100, "", "kept.flac"),
+    };
 
     for (auto const& records : invalid)
     {
@@ -387,13 +389,15 @@ namespace ao::rt::test
     auto const keptId = library::test::addTrack(library, library::test::makeEmptyTrackSpec("kept.flac"));
     auto const path = temp.path() / "document.yaml";
 
-    for (auto const* reference : {"{id: 1, ordinal: 2}",
-                                  "{ordinal: 2}",
-                                  "{uri: disc.flac, ordinal: 0}",
-                                  "{uri: disc.flac, ordinal: 100}",
-                                  "{uri: disc.flac, ordinal: nope}",
-                                  "{uri: disc.flac, ordinal: [2]}",
-                                  "{uri: disc.flac, ordinal: 2, ordinal: 7}"})
+    for (auto const* reference : {
+           "{id: 1, ordinal: 2}",
+           "{ordinal: 2}",
+           "{uri: disc.flac, ordinal: 0}",
+           "{uri: disc.flac, ordinal: 100}",
+           "{uri: disc.flac, ordinal: nope}",
+           "{uri: disc.flac, ordinal: [2]}",
+           "{uri: disc.flac, ordinal: 2, ordinal: 7}",
+         })
     {
       CAPTURE(reference);
       auto const document = std::format("version: {}\nexport-mode: list-only\nlibrary:\n  lists:\n"

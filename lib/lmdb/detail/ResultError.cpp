@@ -34,7 +34,10 @@ namespace ao::lmdb
   Error lmdbError(char const* origin, std::int32_t const code, std::source_location const location)
   {
     return Error{
-      .code = errorCodeFor(code), .message = std::format("{}: {}", origin, ::mdb_strerror(code)), .location = location};
+      .code = errorCodeFor(code),
+      .message = std::format("{}: {}", origin, ::mdb_strerror(code)),
+      .location = location,
+    };
   }
 
   Result<> resultFromCode(char const* origin, std::int32_t code, std::source_location location)

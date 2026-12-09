@@ -334,18 +334,25 @@ namespace ao::gtk::portal
   {
     auto const presentation = uimodel::libraryRestorePresentation(_textCatalog, report);
 
-    auto* const dialog = AppDialog::presentMessage(
-      _parent,
-      presentation.title,
-      presentation.message,
-      {AppDialogAction{.label = gtkText(_textCatalog, i18n::MessageId::CommonCancel),
-                       .responseId = Gtk::ResponseType::CANCEL,
-                       .role = AppDialogActionRole::Cancel},
-       AppDialogAction{
-         .label = presentation.action, .responseId = Gtk::ResponseType::OK, .role = AppDialogActionRole::Primary}},
-      Gtk::ResponseType::CANCEL,
-      _callbackScope.guard([completion = std::move(completion)](std::int32_t const responseId)
-                           { completion(responseId == Gtk::ResponseType::OK); }));
+    auto* const dialog =
+      AppDialog::presentMessage(_parent,
+                                presentation.title,
+                                presentation.message,
+                                {
+                                  AppDialogAction{
+                                    .label = gtkText(_textCatalog, i18n::MessageId::CommonCancel),
+                                    .responseId = Gtk::ResponseType::CANCEL,
+                                    .role = AppDialogActionRole::Cancel,
+                                  },
+                                  AppDialogAction{
+                                    .label = presentation.action,
+                                    .responseId = Gtk::ResponseType::OK,
+                                    .role = AppDialogActionRole::Primary,
+                                  },
+                                },
+                                Gtk::ResponseType::CANCEL,
+                                _callbackScope.guard([completion = std::move(completion)](std::int32_t const responseId)
+                                                     { completion(responseId == Gtk::ResponseType::OK); }));
     auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
   }
@@ -381,9 +388,13 @@ namespace ao::gtk::portal
       AppDialog::presentMessage(_parent,
                                 gtkText(_textCatalog, i18n::MessageId::GtkLibraryFileSelectionFailed),
                                 fileSelectionError(_textCatalog, operation, message),
-                                {AppDialogAction{.label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
-                                                 .responseId = Gtk::ResponseType::CLOSE,
-                                                 .role = AppDialogActionRole::Cancel}},
+                                {
+                                  AppDialogAction{
+                                    .label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
+                                    .responseId = Gtk::ResponseType::CLOSE,
+                                    .role = AppDialogActionRole::Cancel,
+                                  },
+                                },
                                 Gtk::ResponseType::CLOSE);
     auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });

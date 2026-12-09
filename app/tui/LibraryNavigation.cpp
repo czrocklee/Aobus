@@ -35,7 +35,10 @@ namespace ao::tui
       if (row.id == rt::kAllTracksListId)
       {
         items.push_back(LibraryNavEntry{
-          .id = row.id, .label = row.name, .detail = chromeText(textCatalog, i18n::MessageId::TuiLibraryDetail)});
+          .id = row.id,
+          .label = row.name,
+          .detail = chromeText(textCatalog, i18n::MessageId::TuiLibraryDetail),
+        });
         return;
       }
 

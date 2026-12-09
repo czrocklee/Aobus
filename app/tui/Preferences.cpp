@@ -105,20 +105,22 @@ namespace ao::tui
             Error::Code::NotSupported, std::format("Unsupported TUI preferences version {}", *versionRes));
         }
 
-        constexpr auto kKeys = std::to_array<std::string_view>({"version",
-                                                                "language",
-                                                                "coverArtMode",
-                                                                "panelSeparator",
-                                                                "terminalTitleFormat",
-                                                                "terminalTitleSoul",
-                                                                "revealIndicatorsOnHover",
-                                                                "dimBackdrop",
-                                                                "reducedMotion",
-                                                                "mouseEnabled",
-                                                                "qualityHover",
-                                                                "wheelStep",
-                                                                "seekSeconds",
-                                                                "volumePercent"});
+        constexpr auto kKeys = std::to_array<std::string_view>({
+          "version",
+          "language",
+          "coverArtMode",
+          "panelSeparator",
+          "terminalTitleFormat",
+          "terminalTitleSoul",
+          "revealIndicatorsOnHover",
+          "dimBackdrop",
+          "reducedMotion",
+          "mouseEnabled",
+          "qualityHover",
+          "wheelStep",
+          "seekSeconds",
+          "volumePercent",
+        });
         auto value = Preferences{};
         auto reader = yaml::MapReader{node, kKeys, kContext};
         reader.optionalScalar("language", value.language)

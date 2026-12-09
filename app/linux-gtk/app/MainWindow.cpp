@@ -151,7 +151,8 @@ namespace ao::gtk
                                      }
                                    },
                                    .listPresentationCallback = [this](ListId listId)
-                                   { return listPresentations.presentationIdForList(listId); }},
+                                   { return listPresentations.presentationIdForList(listId); },
+                                 },
                                  themeCoordinator}
       , trackPageHost{
           stack,
@@ -180,7 +181,8 @@ namespace ao::gtk
                                 textCatalog,
                                 portal::ImportExportCallbacks{
                                   .onOpenNewLibrary = [](std::filesystem::path const&, bool) {},
-                                  .onTitleChanged = [&window](std::string const& title) { window.set_title(title); }},
+                                  .onTitleChanged = [&window](std::string const& title) { window.set_title(title); },
+                                },
                                 themeCoordinator}
     {
       playbackActions.bindFocusedSelection(runtime.workspace(), runtime.views());
@@ -259,7 +261,7 @@ namespace ao::gtk
                                       _runtime,
                                       uimodel::LibraryEditing{runtimeOwner.libraryCommands()},
                                       runtimeOwner.libraryJobs(),
-                                      _textCatalog)}
+                                      _textCatalog),}
     , _menuControllerPtr{std::make_unique<MenuController>(_textCatalog)}
     , _shellLayout{_runtime,
                    uimodel::LibraryEditing{runtimeOwner.libraryCommands()},
@@ -333,12 +335,18 @@ namespace ao::gtk
           *this,
           gtkText(_textCatalog, i18n::MessageId::GtkShellSavePanelSizesAsLayoutDefaults),
           i18n::requiredFormat(_textCatalog, i18n::MessageId::GtkSaveLayoutDefaultsMessage, {{"preset", presetId}}),
-          {AppDialogAction{.label = gtkText(_textCatalog, i18n::MessageId::GtkCommonNo),
-                           .responseId = Gtk::ResponseType::NO,
-                           .role = AppDialogActionRole::Cancel},
-           AppDialogAction{.label = gtkText(_textCatalog, i18n::MessageId::GtkCommonYes),
-                           .responseId = Gtk::ResponseType::YES,
-                           .role = AppDialogActionRole::Primary}},
+          {
+            AppDialogAction{
+              .label = gtkText(_textCatalog, i18n::MessageId::GtkCommonNo),
+              .responseId = Gtk::ResponseType::NO,
+              .role = AppDialogActionRole::Cancel,
+            },
+            AppDialogAction{
+              .label = gtkText(_textCatalog, i18n::MessageId::GtkCommonYes),
+              .responseId = Gtk::ResponseType::YES,
+              .role = AppDialogActionRole::Primary,
+            },
+          },
           Gtk::ResponseType::NO,
           [answer = std::move(answer)](std::int32_t const responseId) mutable
           { answer(responseId == Gtk::ResponseType::YES); });
@@ -429,14 +437,17 @@ namespace ao::gtk
     if (auto discardedRes = _runtime.retirePlaybackSessionForLibrarySwitch(); !discardedRes)
     {
       APP_LOG_ERROR("Failed to retire active library for process restart: {}", discardedRes.error().message);
-      auto* const dialog =
-        AppDialog::presentMessage(*this,
-                                  gtkText(_textCatalog, i18n::MessageId::GtkUnableSwitchLibraries),
-                                  discardedRes.error().message,
-                                  {AppDialogAction{.label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
-                                                   .responseId = Gtk::ResponseType::CLOSE,
-                                                   .role = AppDialogActionRole::Cancel}},
-                                  Gtk::ResponseType::CLOSE);
+      auto* const dialog = AppDialog::presentMessage(*this,
+                                                     gtkText(_textCatalog, i18n::MessageId::GtkUnableSwitchLibraries),
+                                                     discardedRes.error().message,
+                                                     {
+                                                       AppDialogAction{
+                                                         .label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
+                                                         .responseId = Gtk::ResponseType::CLOSE,
+                                                         .role = AppDialogActionRole::Cancel,
+                                                       },
+                                                     },
+                                                     Gtk::ResponseType::CLOSE);
 
       auto const tokenPtr =
         std::make_shared<ThemeRegistrationToken>(_implPtr->themeCoordinator.registerToplevel(*dialog));

@@ -237,8 +237,10 @@ namespace ao::library::test
                             probe.admissionObserved.release();
                           }
 
-                          return ReadObservation{.revision = library.libraryRevision(read),
-                                                 .dictionary = observeDictionary(dictionary, symbols)};
+                          return ReadObservation{
+                            .revision = library.libraryRevision(read),
+                            .dictionary = observeDictionary(dictionary, symbols),
+                          };
                         });
 
     // The gated writer and this reader are the only participants in admission.

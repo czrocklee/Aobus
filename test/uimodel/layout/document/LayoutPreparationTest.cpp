@@ -187,9 +187,11 @@ namespace ao::uimodel::test
     SECTION("property and layout keys with scalar strings")
     {
       auto document = LayoutDocument{};
-      document.root = LayoutNode{.type = "x",
-                                 .props = {{"p", LayoutValue{std::string{"vv"}}}},
-                                 .layout = {{"l", LayoutValue{std::string{"www"}}}}};
+      document.root = LayoutNode{
+        .type = "x",
+        .props = {{"p", LayoutValue{std::string{"vv"}}}},
+        .layout = {{"l", LayoutValue{std::string{"www"}}}},
+      };
       requireValueByteBoundary(document, 8);
     }
 

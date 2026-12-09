@@ -62,7 +62,7 @@ namespace ao::lmdb
     enum class ReadFailureMode : std::uint8_t
     {
       Fatal,
-      Transaction
+      Transaction,
     };
 
     ReadTransaction(TxnPtr txnPtr, ReadFailureMode failureMode)

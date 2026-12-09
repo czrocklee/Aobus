@@ -227,13 +227,17 @@ namespace ao::gtk::test
         uimodel::TrackColumnState{.field = rt::TrackField::Year, .visibility = uimodel::TrackColumnVisibility::Show};
       REQUIRE_FALSE(yearOverride.hasPosition());
       auto const hiddenAlbum = uimodel::TrackColumnState{
-        .field = rt::TrackField::Album, .weight = 1.75, .visibility = uimodel::TrackColumnVisibility::Hide};
+        .field = rt::TrackField::Album,
+        .weight = 1.75,
+        .visibility = uimodel::TrackColumnVisibility::Hide,
+      };
       auto const seeded = std::vector{yearOverride, hiddenAlbum};
       columnLayouts.restore({{rt::kAllTracksListId, seeded}}, {});
       std::int32_t changeCount = 0;
       auto const subscription = columnLayouts.signalChanged().connect([&changeCount](ListId) { ++changeCount; });
       auto const presentation = rt::TrackPresentationSpec{
-        .visibleFields = {rt::TrackField::Title, rt::TrackField::Duration, rt::TrackField::Year}};
+        .visibleFields = {rt::TrackField::Title, rt::TrackField::Duration, rt::TrackField::Year},
+      };
       auto const fields = uimodel::visibleTrackFieldsInStoredLayout(presentation, seeded);
       controller.configureColumns([](rt::TrackField) { return Gtk::SignalListItemFactory::create(); });
       controller.applyColumnLayout(fields);
@@ -281,7 +285,10 @@ namespace ao::gtk::test
     SECTION("a native fixed-width resize writes pixels without moving or resizing a hidden column")
     {
       auto const hiddenAlbum = uimodel::TrackColumnState{
-        .field = rt::TrackField::Album, .weight = 1.75, .visibility = uimodel::TrackColumnVisibility::Hide};
+        .field = rt::TrackField::Album,
+        .weight = 1.75,
+        .visibility = uimodel::TrackColumnVisibility::Hide,
+      };
       auto const seeded = std::vector{
         uimodel::TrackColumnState{.field = rt::TrackField::Title, .weight = 3.0},
         hiddenAlbum,

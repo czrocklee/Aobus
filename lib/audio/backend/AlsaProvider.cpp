@@ -648,8 +648,10 @@ namespace ao::audio::backend
   BackendProvider::Status AlsaProvider::status() const
   {
     auto const controlPtr = _implPtr->controlPtr;
-    return {.descriptor = {.id = kBackendAlsa, .supportedProfiles = {{.id = kProfileExclusive}}},
-            .devices = controlPtr->devices()};
+    return {
+      .descriptor = {.id = kBackendAlsa, .supportedProfiles = {{.id = kProfileExclusive}}},
+      .devices = controlPtr->devices(),
+    };
   }
 
   std::unique_ptr<Backend> AlsaProvider::createBackend(Device const& device, ProfileId const& /*profile*/)

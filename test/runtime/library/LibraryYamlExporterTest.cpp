@@ -190,10 +190,12 @@ namespace ao::rt::test
       CHECK(emptyExport.contains("credits: []") == (mode == ExportMode::Full || mode == ExportMode::Metadata));
     }
 
-    auto const credits = std::vector<Credit>{{.name = "Performer", .role = "role"},
-                                             {.name = "Soloist", .kind = CreditKind::Soloist},
-                                             {.name = "Conductor", .kind = CreditKind::Conductor},
-                                             {.name = "Ensemble", .kind = CreditKind::Ensemble}};
+    auto const credits = std::vector<Credit>{
+      {.name = "Performer", .role = "role"},
+      {.name = "Soloist", .kind = CreditKind::Soloist},
+      {.name = "Conductor", .kind = CreditKind::Conductor},
+      {.name = "Ensemble", .kind = CreditKind::Ensemble},
+    };
     library::test::mutateTrack(ml, trackId, [&](TrackBuilder& builder) { builder.metadata().credits(credits); });
 
     for (auto const mode : {ExportMode::Full, ExportMode::Metadata, ExportMode::Delta, ExportMode::ListOnly})
@@ -218,10 +220,12 @@ namespace ao::rt::test
       temp.path() / "song.flac",
       {"PERFORMER=  Jose\xcc\x81 ( Guitar )  ", "CONDUCTOR= Leader ", "PERFORMER=Second", "PERFORMER=Second"});
     auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path() / "db");
-    auto const canonical = std::vector<Credit>{{.name = "Leader", .kind = CreditKind::Conductor},
-                                               {.name = "Jos\xc3\xa9", .role = "Guitar"},
-                                               {.name = "Second"},
-                                               {.name = "Second"}};
+    auto const canonical = std::vector<Credit>{
+      {.name = "Leader", .kind = CreditKind::Conductor},
+      {.name = "Jos\xc3\xa9", .role = "Guitar"},
+      {.name = "Second"},
+      {.name = "Second"},
+    };
     auto const trackId =
       library::test::addTrack(ml, library::test::TrackSpec{.credits = canonical, .uri = "song.flac"});
     CHECK_FALSE(exportDeltaText(ml).contains("credits:"));

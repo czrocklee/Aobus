@@ -24,20 +24,26 @@ namespace ao::audio::detail
           // decoder node carries the PCM it emits. Keeping them separate makes any
           // container padding (source -> decoder bit-depth change) a first-class
           // transition rather than a hidden property of a single conflated node.
-          flow::Node{.id = "ao-source",
-                     .type = flow::NodeType::Source,
-                     .name = std::move(sourceName),
-                     .optFormat = route.sourceFormat,
-                     .isLossySource = route.isLossySource,
-                     .sourceChannelLayout = route.sourceChannelLayout},
-          flow::Node{.id = "ao-decoder",
-                     .type = flow::NodeType::Decoder,
-                     .name = "Decoded PCM",
-                     .optFormat = route.decoderOutputFormat},
-          flow::Node{.id = "ao-engine",
-                     .type = flow::NodeType::Engine,
-                     .name = "Aobus Engine",
-                     .optFormat = route.engineOutputFormat},
+          flow::Node{
+            .id = "ao-source",
+            .type = flow::NodeType::Source,
+            .name = std::move(sourceName),
+            .optFormat = route.sourceFormat,
+            .isLossySource = route.isLossySource,
+            .sourceChannelLayout = route.sourceChannelLayout,
+          },
+          flow::Node{
+            .id = "ao-decoder",
+            .type = flow::NodeType::Decoder,
+            .name = "Decoded PCM",
+            .optFormat = route.decoderOutputFormat,
+          },
+          flow::Node{
+            .id = "ao-engine",
+            .type = flow::NodeType::Engine,
+            .name = "Aobus Engine",
+            .optFormat = route.engineOutputFormat,
+          },
         },
       .connections =
         {

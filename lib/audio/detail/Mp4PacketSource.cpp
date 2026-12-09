@@ -172,8 +172,10 @@ namespace ao::audio::detail
 
     // The media interval is bounded by stts, now proven to span at most
     // sampleCount() * framesPerPacket native frames (a product of two u32s).
-    return PresentationFrames{.firstFrame = (optEdit->firstTime / denominator) * numerator,
-                              .frameCount = (optEdit->duration / denominator) * numerator};
+    return PresentationFrames{
+      .firstFrame = (optEdit->firstTime / denominator) * numerator,
+      .frameCount = (optEdit->duration / denominator) * numerator,
+    };
   }
 
   std::uint64_t Mp4PacketSource::firstFrameIndex(std::uint32_t sampleRate,

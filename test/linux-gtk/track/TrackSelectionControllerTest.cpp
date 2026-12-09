@@ -204,8 +204,11 @@ namespace ao::gtk::test
       {
         projectionPtr->setPresentation(rt::TrackPresentationSpec{
           .groupBy = rt::TrackGroupKey::Album,
-          .sortBy = {rt::TrackSortTerm{.field = rt::TrackSortField::Album},
-                     rt::TrackSortTerm{.field = rt::TrackSortField::Title}},
+          .sortBy =
+            {
+              rt::TrackSortTerm{.field = rt::TrackSortField::Album},
+              rt::TrackSortTerm{.field = rt::TrackSortField::Title},
+            },
         });
         drainGtkEvents();
 

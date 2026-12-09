@@ -94,12 +94,14 @@ namespace ao::gtk::layout::test
                                                runtime,
                                                runtimeFixture.editing(),
                                                ao::test::englishMessageCatalog(),
-                                               {.onListSelected =
-                                                  [&](ListId)
-                                                {
-                                                  selectionRequested = true;
-                                                  return true;
-                                                }},
+                                               {
+                                                 .onListSelected =
+                                                   [&](ListId)
+                                                 {
+                                                   selectionRequested = true;
+                                                   return true;
+                                                 },
+                                               },
                                                themeCoordinator};
     navigation.rebuildTree(rowCache);
     auto& panel = dynamic_cast<Gtk::ScrolledWindow&>(navigation.widget());
@@ -115,11 +117,13 @@ namespace ao::gtk::layout::test
 
     auto const actions = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
-    auto context = LayoutBuildContext{.registry = registry,
-                                      .actionRegistry = actions,
-                                      .parentWindow = window,
-                                      .session = session,
-                                      .buildSnapshot = session.buildSnapshot().value()};
+    auto context = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actions,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = session.buildSnapshot().value(),
+    };
     auto host = LayoutHost{};
     auto document = uimodel::LayoutDocument{};
     document.root.type = "library.listTree";
@@ -238,12 +242,22 @@ namespace ao::gtk::layout::test
       auto nested = uimodel::LayoutDocument{};
       nested.root.type = "box";
       nested.root.children = {
-        uimodel::LayoutNode{.type = "library.listTree",
-                            .layout = {{"heightRequest", uimodel::LayoutValue{std::int64_t{70}}},
-                                       {"vexpand", uimodel::LayoutValue{listExpands}}}},
-        uimodel::LayoutNode{.type = "spacer",
-                            .layout = {{"heightRequest", uimodel::LayoutValue{std::int64_t{30}}},
-                                       {"vexpand", uimodel::LayoutValue{!listExpands}}}},
+        uimodel::LayoutNode{
+          .type = "library.listTree",
+          .layout =
+            {
+              {"heightRequest", uimodel::LayoutValue{std::int64_t{70}}},
+              {"vexpand", uimodel::LayoutValue{listExpands}},
+            },
+        },
+        uimodel::LayoutNode{
+          .type = "spacer",
+          .layout =
+            {
+              {"heightRequest", uimodel::LayoutValue{std::int64_t{30}}},
+              {"vexpand", uimodel::LayoutValue{!listExpands}},
+            },
+        },
       };
       auto const replacement = ao::test::requireValue(uimodel::prepareLayout(nested));
       auto pending = ao::test::requireValue(host.prepare(context, replacement));
@@ -303,10 +317,15 @@ namespace ao::gtk::layout::test
       replacement.root.type = "centerBox";
       replacement.root.children = {
         uimodel::LayoutNode{
-          .type = "box", .layout = {{"slot", uimodel::LayoutValue{"start"}}}, .children = {document.root}},
-        uimodel::LayoutNode{.type = "label",
-                            .props = {{"text", uimodel::LayoutValue{"Replacement"}}},
-                            .layout = {{"slot", uimodel::LayoutValue{"start"}}}},
+          .type = "box",
+          .layout = {{"slot", uimodel::LayoutValue{"start"}}},
+          .children = {document.root},
+        },
+        uimodel::LayoutNode{
+          .type = "label",
+          .props = {{"text", uimodel::LayoutValue{"Replacement"}}},
+          .layout = {{"slot", uimodel::LayoutValue{"start"}}},
+        },
       };
 
       if (retainList)

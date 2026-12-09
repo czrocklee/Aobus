@@ -34,10 +34,12 @@ namespace ao::winui::layout
     using winrt::Microsoft::UI::Xaml::Input::TappedRoutedEventArgs;
     using winrt::Windows::Foundation::IInspectable;
 
-    constexpr auto kSlots = std::array{uimodel::ActionSlot::PrimaryClick,
-                                       uimodel::ActionSlot::PrimaryLongPress,
-                                       uimodel::ActionSlot::SecondaryClick,
-                                       uimodel::ActionSlot::SecondaryLongPress};
+    constexpr auto kSlots = std::array{
+      uimodel::ActionSlot::PrimaryClick,
+      uimodel::ActionSlot::PrimaryLongPress,
+      uimodel::ActionSlot::SecondaryClick,
+      uimodel::ActionSlot::SecondaryLongPress,
+    };
 
     /// One bound slot, reduced to what a native event handler needs to run it.
     struct BoundAction final

@@ -173,18 +173,22 @@ namespace ao::appkit
           Error{.code = Error::Code::InvalidInput, .message = "This saved list is no longer available."}};
       }
 
-      draft = {.parentId = optList->parentId,
-               .listId = listId,
-               .name = optList->name,
-               .description = optList->description,
-               .expression = optList->expression};
+      draft = {
+        .parentId = optList->parentId,
+        .listId = listId,
+        .name = optList->name,
+        .description = optList->description,
+        .expression = optList->expression,
+      };
     }
 
-    _state = {.kind = LibraryEditorKind::List,
-              .title = listId == kInvalidListId
-                         ? std::string{i18n::requiredText(_catalog, i18n::MessageId::ListEditorNewTitle)}
-                         : std::string{i18n::requiredText(_catalog, i18n::MessageId::ListEditorEditTitle)},
-              .list = std::move(draft)};
+    _state = {
+      .kind = LibraryEditorKind::List,
+      .title = listId == kInvalidListId
+                 ? std::string{i18n::requiredText(_catalog, i18n::MessageId::ListEditorNewTitle)}
+                 : std::string{i18n::requiredText(_catalog, i18n::MessageId::ListEditorEditTitle)},
+      .list = std::move(draft),
+    };
     publishChange();
     return {};
   }
@@ -196,9 +200,11 @@ namespace ao::appkit
       return res;
     }
 
-    _state = {.kind = LibraryEditorKind::DeleteList,
-              .title = std::string{i18n::requiredText(_catalog, i18n::MessageId::AppKitDeleteList)},
-              .busy = true};
+    _state = {
+      .kind = LibraryEditorKind::DeleteList,
+      .title = std::string{i18n::requiredText(_catalog, i18n::MessageId::AppKitDeleteList)},
+      .busy = true,
+    };
     publishChange();
     _asyncRuntime.spawnLogged(deleteListAsync(this, listId, true), "AppKit list deletion preview");
     return {};
@@ -218,11 +224,13 @@ namespace ao::appkit
       return std::unexpected{sessionRes.error()};
     }
 
-    _state = {.kind = LibraryEditorKind::Membership,
-              .title = std::string{i18n::requiredText(
-                _catalog, remove ? i18n::MessageId::AppKitRemoveFromList : i18n::MessageId::ListAddToPlaylist)},
-              .membershipTargetCount = sessionRes->targetIds().size(),
-              .busy = true};
+    _state = {
+      .kind = LibraryEditorKind::Membership,
+      .title = std::string{i18n::requiredText(
+        _catalog, remove ? i18n::MessageId::AppKitRemoveFromList : i18n::MessageId::ListAddToPlaylist)},
+      .membershipTargetCount = sessionRes->targetIds().size(),
+      .busy = true,
+    };
     publishChange();
     _asyncRuntime.spawnLogged(
       membershipAsync(this, std::move(*sessionRes), listId, remove), "AppKit list membership edit");
@@ -526,9 +534,11 @@ namespace ao::appkit
     }
 
     auto changes = uimodel::diffCommonTags(_originalTags, _state.tags);
-    auto patch = rt::TrackPropertiesPatch{.metadata = _form.buildPatch(),
-                                          .tagsToAdd = std::move(changes.tagsToAdd),
-                                          .tagsToRemove = std::move(changes.tagsToRemove)};
+    auto patch = rt::TrackPropertiesPatch{
+      .metadata = _form.buildPatch(),
+      .tagsToAdd = std::move(changes.tagsToAdd),
+      .tagsToRemove = std::move(changes.tagsToRemove),
+    };
 
     // The busy callback can retire the editor and release its session.
     auto submission = _optTrackSession->submitPropertiesAsync(std::move(patch));

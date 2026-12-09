@@ -215,17 +215,19 @@ namespace ao::rt::test
 
     SECTION("noncanonical dates reject the payload")
     {
-      constexpr auto kRejectedDates = std::to_array<std::string_view>({"1981-5",
-                                                                       "1981-05-1",
-                                                                       " 1981",
-                                                                       "1981 ",
-                                                                       "0000",
-                                                                       "1981-13",
-                                                                       "1981-00",
-                                                                       "1981-05-00",
-                                                                       "1981-02-30",
-                                                                       "1981-05-12T00:00",
-                                                                       "1981/05/12"});
+      constexpr auto kRejectedDates = std::to_array<std::string_view>({
+        "1981-5",
+        "1981-05-1",
+        " 1981",
+        "1981 ",
+        "0000",
+        "1981-13",
+        "1981-00",
+        "1981-05-00",
+        "1981-02-30",
+        "1981-05-12T00:00",
+        "1981/05/12",
+      });
 
       // Each scalar is single-quoted so its literal text, including the
       // leading and trailing whitespace cases, reaches the strict parser:
@@ -347,10 +349,12 @@ namespace ao::rt::test
   {
     auto const temp = ao::test::TempDir{};
     auto library = library::test::makeTestMusicLibrary(temp.path(), temp.path());
-    auto const trackId = library::test::addTrack(
-      library,
-      library::test::TrackSpec{
-        .title = "Kept", .credits = {{.name = "Original", .role = "Piano"}}, .uri = "kept.flac"});
+    auto const trackId = library::test::addTrack(library,
+                                                 library::test::TrackSpec{
+                                                   .title = "Kept",
+                                                   .credits = {{.name = "Original", .role = "Piano"}},
+                                                   .uri = "kept.flac",
+                                                 });
     auto const yamlPath = temp.path() / "invalid.yaml";
     auto const revision = library.libraryRevision(library.readTransaction());
     auto const generation = library.dictionary().generation();
@@ -358,11 +362,12 @@ namespace ao::rt::test
 
     for (auto const mode : {ImportMode::Restore, ImportMode::Merge})
     {
-      for (auto const& invalid :
-           {std::string{"{name: ' ', kind: soloist}"},
-            std::string{"{name: Invalid, kind: unknown}"},
-            std::string{"{name: '"} + static_cast<char>(0xff) + "', kind: performer}",
-            std::string{"{name: Invalid, kind: performer, role: '"} + static_cast<char>(0xff) + "'}"})
+      for (auto const& invalid : {
+             std::string{"{name: ' ', kind: soloist}"},
+             std::string{"{name: Invalid, kind: unknown}"},
+             std::string{"{name: '"} + static_cast<char>(0xff) + "', kind: performer}",
+             std::string{"{name: Invalid, kind: performer, role: '"} + static_cast<char>(0xff) + "'}",
+           })
       {
         {
           auto output = std::ofstream{yamlPath, std::ios::binary};

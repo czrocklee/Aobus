@@ -32,9 +32,11 @@ namespace ao::audio::backend::test
       SKIP("Set AOBUS_TEST_ALSA_DEVICE_ID to the persistent catalog ID of an idle FL/FR endpoint, not hw:C,D");
     }
 
-    auto const device = Device{.id = DeviceId{std::string{deviceId}},
-                               .displayName = "Selected native stereo observation endpoint",
-                               .backendId = kBackendAlsa};
+    auto const device = Device{
+      .id = DeviceId{std::string{deviceId}},
+      .displayName = "Selected native stereo observation endpoint",
+      .backendId = kBackendAlsa,
+    };
     auto target = audio::test::NoopRenderTarget{};
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
     auto source = SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3};

@@ -354,10 +354,11 @@ namespace ao::tui
       {
         auto const candidateLine =
           1 + static_cast<std::int32_t>(_completionSelection.selectedCandidate() - _completionSelection.windowStart());
-        rowPtr = vbox(
-          {std::make_shared<CompletionFocusNode>(std::move(rowPtr), std::nullopt),
-           std::make_shared<CompletionFocusNode>(
-             renderCompletionPopup(_optCompletion->items, _completionSelection, 2, _candidateBoxes), candidateLine)});
+        rowPtr = vbox({
+          std::make_shared<CompletionFocusNode>(std::move(rowPtr), std::nullopt),
+          std::make_shared<CompletionFocusNode>(
+            renderCompletionPopup(_optCompletion->items, _completionSelection, 2, _candidateBoxes), candidateLine),
+        });
       }
       else if (_control == control)
       {
@@ -370,12 +371,16 @@ namespace ao::tui
     // Without a row the inputs accept no text, so they never show an active caret.
     bool const hasRow = model.canEdit() && rowIndex < model.entries().size();
     append(Control::Name,
-           vbox({paragraph(label(MessageId::TrackCreditName)),
-                 textFieldValue(_name, nullptr, _control == Control::Name && hasRow)}) |
+           vbox({
+             paragraph(label(MessageId::TrackCreditName)),
+             textFieldValue(_name, nullptr, _control == Control::Name && hasRow),
+           }) |
              (hasRow ? nothing : dim));
     append(Control::Role,
-           vbox({paragraph(label(MessageId::TrackCreditRole)),
-                 textFieldValue(_role, nullptr, _control == Control::Role && hasRow)}) |
+           vbox({
+             paragraph(label(MessageId::TrackCreditRole)),
+             textFieldValue(_role, nullptr, _control == Control::Role && hasRow),
+           }) |
              (hasRow ? nothing : dim));
     append(
       Control::Kind,
@@ -383,15 +388,16 @@ namespace ao::tui
                                      MessageId::TrackCreditKindValue,
                                      {{"kind", uimodel::trackCreditKindLabel(_textCatalog, selectedKind(model))}})) |
         (model.scope().all() ? nothing : dim));
-    constexpr auto kActions =
-      std::to_array<std::pair<Control, MessageId>>({{Control::Add, MessageId::TrackCreditsAdd},
-                                                    {Control::Delete, MessageId::TrackCreditDelete},
-                                                    {Control::MoveUp, MessageId::TrackCreditMoveUp},
-                                                    {Control::MoveDown, MessageId::TrackCreditMoveDown},
-                                                    {Control::Replace, MessageId::TrackCreditsReplaceScope},
-                                                    {Control::Clear, MessageId::TrackCreditsClear},
-                                                    {Control::Commit, MessageId::TrackCreditsCommit},
-                                                    {Control::Cancel, MessageId::CommonCancel}});
+    constexpr auto kActions = std::to_array<std::pair<Control, MessageId>>({
+      {Control::Add, MessageId::TrackCreditsAdd},
+      {Control::Delete, MessageId::TrackCreditDelete},
+      {Control::MoveUp, MessageId::TrackCreditMoveUp},
+      {Control::MoveDown, MessageId::TrackCreditMoveDown},
+      {Control::Replace, MessageId::TrackCreditsReplaceScope},
+      {Control::Clear, MessageId::TrackCreditsClear},
+      {Control::Commit, MessageId::TrackCreditsCommit},
+      {Control::Cancel, MessageId::CommonCancel},
+    });
 
     for (auto const& [control, id] : kActions)
     {

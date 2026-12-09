@@ -151,10 +151,12 @@ namespace ao::audio::backend::detail
         return std::nullopt;
       }
 
-      return AlsaCardIdentity{.topology = std::string{path},
-                              .model = std::format("usb:{}:{}", vendor, product),
-                              .usbInterface = std::string{interfaceNumber},
-                              .reportedSerial = std::string{sysattr(device, "serial")}};
+      return AlsaCardIdentity{
+        .topology = std::string{path},
+        .model = std::format("usb:{}:{}", vendor, product),
+        .usbInterface = std::string{interfaceNumber},
+        .reportedSerial = std::string{sysattr(device, "serial")},
+      };
     }
 
     std::optional<AlsaCardIdentity> usbInterfaceIdentity(::udev_device& interface, std::string_view const path)
@@ -202,7 +204,9 @@ namespace ao::audio::backend::detail
       }
 
       return AlsaCardIdentity{
-        .topology = topology, .model = std::format("pci:{}:{}:{}:{}", vendor, device, subVendor, subDevice)};
+        .topology = topology,
+        .model = std::format("pci:{}:{}:{}:{}", vendor, device, subVendor, subDevice),
+      };
     }
 
     void noteIssue(std::vector<std::string>* const issues,
@@ -295,11 +299,13 @@ namespace ao::audio::backend::detail
 
           if (auto const status = ::snd_ctl_pcm_info(ctlPtr.get(), pcmInfo); status == 0)
           {
-            endpoints.push_back({.card = card,
-                                 .device = device,
-                                 .displayName = std::string{displayName},
-                                 .pcmId = std::string{view(::snd_pcm_info_get_id(pcmInfo))},
-                                 .cardIdentity = *identity});
+            endpoints.push_back({
+              .card = card,
+              .device = device,
+              .displayName = std::string{displayName},
+              .pcmId = std::string{view(::snd_pcm_info_get_id(pcmInfo))},
+              .cardIdentity = *identity,
+            });
           }
           else if (issues != nullptr)
           {
@@ -465,11 +471,13 @@ namespace ao::audio::backend::detail
       {
         auto const hwAddress = pcmAddress(endpoint);
         ++counts[*optId];
-        devices.push_back({.id = std::move(*optId),
-                           .displayName = endpoint.displayName.empty() ? hwAddress : endpoint.displayName,
-                           .description = hwAddress,
-                           .isDefault = false,
-                           .backendId = kBackendAlsa});
+        devices.push_back({
+          .id = std::move(*optId),
+          .displayName = endpoint.displayName.empty() ? hwAddress : endpoint.displayName,
+          .description = hwAddress,
+          .isDefault = false,
+          .backendId = kBackendAlsa,
+        });
       }
       else if (issues != nullptr)
       {

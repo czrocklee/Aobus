@@ -57,10 +57,12 @@ namespace ao::test::id3v2
     header.majorVersion = majorVersion;
     header.flags = flags;
     auto const size = static_cast<std::uint32_t>(bodySize);
-    header.size.data = {static_cast<std::uint8_t>((size >> 21) & 0x7FU),
-                        static_cast<std::uint8_t>((size >> 14) & 0x7FU),
-                        static_cast<std::uint8_t>((size >> 7) & 0x7FU),
-                        static_cast<std::uint8_t>(size & 0x7FU)};
+    header.size.data = {
+      static_cast<std::uint8_t>((size >> 21) & 0x7FU),
+      static_cast<std::uint8_t>((size >> 14) & 0x7FU),
+      static_cast<std::uint8_t>((size >> 7) & 0x7FU),
+      static_cast<std::uint8_t>(size & 0x7FU),
+    };
     return header;
   }
 

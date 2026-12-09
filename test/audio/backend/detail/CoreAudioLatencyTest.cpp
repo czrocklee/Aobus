@@ -14,13 +14,15 @@ namespace ao::audio::backend::detail::test
 {
   TEST_CASE("CoreAudioLatency - converts the complete device and AudioUnit tail to client frames")
   {
-    auto const res = coreAudioPresentationTailFrames({.ioBufferFrames = 480,
-                                                      .safetyOffsetFrames = 48,
-                                                      .deviceLatencyFrames = 24,
-                                                      .streamLatencyFrames = 8,
-                                                      .audioUnitLatencySeconds = 0.001,
-                                                      .deviceSampleRate = 48000.0,
-                                                      .clientSampleRate = 44100});
+    auto const res = coreAudioPresentationTailFrames({
+      .ioBufferFrames = 480,
+      .safetyOffsetFrames = 48,
+      .deviceLatencyFrames = 24,
+      .streamLatencyFrames = 8,
+      .audioUnitLatencySeconds = 0.001,
+      .deviceSampleRate = 48000.0,
+      .clientSampleRate = 44100,
+    });
     REQUIRE(res);
     CHECK(*res == 559U);
   }
@@ -40,13 +42,14 @@ namespace ao::audio::backend::detail::test
     CHECK(invalidRes.error().code == Error::Code::InvalidInput);
 
     auto const maximum = std::numeric_limits<std::uint64_t>::max();
-    auto const saturatedRes =
-      coreAudioPresentationTailFrames({.ioBufferFrames = maximum,
-                                       .safetyOffsetFrames = maximum,
-                                       .deviceLatencyFrames = maximum,
-                                       .streamLatencyFrames = maximum,
-                                       .deviceSampleRate = 1.0,
-                                       .clientSampleRate = std::numeric_limits<std::uint32_t>::max()});
+    auto const saturatedRes = coreAudioPresentationTailFrames({
+      .ioBufferFrames = maximum,
+      .safetyOffsetFrames = maximum,
+      .deviceLatencyFrames = maximum,
+      .streamLatencyFrames = maximum,
+      .deviceSampleRate = 1.0,
+      .clientSampleRate = std::numeric_limits<std::uint32_t>::max(),
+    });
     REQUIRE(saturatedRes);
     CHECK(*saturatedRes == maximum);
   }

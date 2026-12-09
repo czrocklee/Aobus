@@ -33,9 +33,11 @@ namespace ao::tui::test
     auto const tempDir = ao::test::TempDir{};
     auto runtimeOwnerPtr = rt::test::makeRuntime(tempDir, std::make_unique<async::LoopExecutor>());
     auto& runtime = runtimeOwnerPtr->runtime();
-    auto const expected = std::vector<library::Credit>{{"A", library::CreditKind::Performer, "Piano"},
-                                                       {"A", library::CreditKind::Performer, "Voice"},
-                                                       {"A", library::CreditKind::Performer, "Piano"}};
+    auto const expected = std::vector<library::Credit>{
+      {"A", library::CreditKind::Performer, "Piano"},
+      {"A", library::CreditKind::Performer, "Voice"},
+      {"A", library::CreditKind::Performer, "Piano"},
+    };
     auto const credited = rt::test::addRuntimeTrack(*runtimeOwnerPtr, {.title = "A", .credits = expected});
     auto const empty = rt::test::addRuntimeTrack(*runtimeOwnerPtr, {.title = "B"});
     auto catalog = uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};

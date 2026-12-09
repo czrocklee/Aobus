@@ -313,9 +313,11 @@ namespace ao::appkit
           [route isKindOfClass:NSDictionary.class] != 0 && [route[@"backend"] isKindOfClass:NSString.class] != 0 &&
           [route[@"device"] isKindOfClass:NSString.class] != 0 && [route[@"profile"] isKindOfClass:NSString.class] != 0)
       {
-        _sessionPtr->selectOutput({.backendId = ao::audio::BackendId{utf8(route[@"backend"])},
-                                   .deviceId = ao::audio::DeviceId{utf8(route[@"device"])},
-                                   .profileId = ao::audio::ProfileId{utf8(route[@"profile"])}});
+        _sessionPtr->selectOutput({
+          .backendId = ao::audio::BackendId{utf8(route[@"backend"])},
+          .deviceId = ao::audio::DeviceId{utf8(route[@"device"])},
+          .profileId = ao::audio::ProfileId{utf8(route[@"profile"])},
+        });
       }
 
       _modern = static_cast<BOOL>([_settings[@"mode"] isEqual:@"classic"] == 0);
@@ -877,9 +879,11 @@ namespace ao::appkit
   auto const& optPreference = _sessionPtr->state().optListPresentationId;
   auto entries = std::vector{
     Entry{.kind = Entry::Kind::Current, .title = picker.label, .enabled = false},
-    Entry{.kind = Entry::Kind::Automatic,
-          .title = utf8([self text:MessageId::TrackPresentationAuto]),
-          .checked = !optPreference},
+    Entry{
+      .kind = Entry::Kind::Automatic,
+      .title = utf8([self text:MessageId::TrackPresentationAuto]),
+      .checked = !optPreference,
+    },
     Entry{.kind = Entry::Kind::Separator},
   };
   bool preferenceAvailable = !optPreference;
@@ -907,20 +911,24 @@ namespace ao::appkit
 
     auto const checked = item.optId == optPreference;
     preferenceAvailable = preferenceAvailable || checked;
-    entries.push_back(Entry{.title = item.label,
-                            .optPresetId = item.optId,
-                            .toolTip = item.disabledReason,
-                            .enabled = item.enabled,
-                            .checked = checked});
+    entries.push_back(Entry{
+      .title = item.label,
+      .optPresetId = item.optId,
+      .toolTip = item.disabledReason,
+      .enabled = item.enabled,
+      .checked = checked,
+    });
   }
 
   if (optPreference && !preferenceAvailable)
   {
     auto const key = ao::rt::trackPresetKey(*optPreference);
-    entries.push_back(Entry{.title = utf8(ao::appkit::catalogFormat(
-                              _sessionPtr->catalog(), MessageId::TrackPresentationUnavailable, {{"id", key}})),
-                            .enabled = false,
-                            .checked = true});
+    entries.push_back(Entry{
+      .title =
+        utf8(ao::appkit::catalogFormat(_sessionPtr->catalog(), MessageId::TrackPresentationUnavailable, {{"id", key}})),
+      .enabled = false,
+      .checked = true,
+    });
   }
 
   if (entries != _presentationEntries)
@@ -976,13 +984,17 @@ namespace ao::appkit
   {
     statusText.clear();
 
-    for (auto const& part : {state.nowPlaying.streamInfo,
-                             state.nowPlaying.combinedStatus,
-                             status,
-                             ao::i18n::requiredFormat(_sessionPtr->catalog(),
-                                                      MessageId::AppKitSelectionTotal,
-                                                      {{"selected", _inspectorSelection.size()},
-                                                       {"total", _sessionPtr->displayIndex().rowCount()}})})
+    for (auto const& part : {
+           state.nowPlaying.streamInfo,
+           state.nowPlaying.combinedStatus,
+           status,
+           ao::i18n::requiredFormat(_sessionPtr->catalog(),
+                                    MessageId::AppKitSelectionTotal,
+                                    {
+                                      {"selected", _inspectorSelection.size()},
+                                      {"total", _sessionPtr->displayIndex().rowCount()},
+                                    }),
+         })
     {
       if (!part.empty())
       {
@@ -1172,9 +1184,11 @@ namespace ao::appkit
       [&]
       {
         NSDictionary* const route = sender.representedObject;
-        _sessionPtr->selectOutput({.backendId = ao::audio::BackendId{utf8(route[@"backend"])},
-                                   .deviceId = ao::audio::DeviceId{utf8(route[@"device"])},
-                                   .profileId = ao::audio::ProfileId{utf8(route[@"profile"])}});
+        _sessionPtr->selectOutput({
+          .backendId = ao::audio::BackendId{utf8(route[@"backend"])},
+          .deviceId = ao::audio::DeviceId{utf8(route[@"device"])},
+          .profileId = ao::audio::ProfileId{utf8(route[@"profile"])},
+        });
         _settings[@"output"] = route;
         [self saveSettings];
       });
@@ -1317,14 +1331,17 @@ namespace ao::appkit
     _settings[@"recentLibraries"] = recent;
     [self saveSettings];
     [self refreshRecentLibrariesMenu];
-    showError(
-      _window,
-      [self text:MessageId::AppKitOperationFailed],
-      ao::appkit::catalogFormat(
-        _sessionPtr->catalog(),
-        MessageId::AppKitRecentUnavailable,
-        {{"path",
-          utf8([path isKindOfClass:NSString.class] != NO ? path : [self text:MessageId::AppKitUnknownFolder])}}));
+    showError(_window,
+              [self text:MessageId::AppKitOperationFailed],
+              ao::appkit::catalogFormat(
+                _sessionPtr->catalog(),
+                MessageId::AppKitRecentUnavailable,
+                {
+                  {
+                    "path",
+                    utf8([path isKindOfClass:NSString.class] != NO ? path : [self text:MessageId::AppKitUnknownFolder]),
+                  },
+                }));
     return;
   }
 

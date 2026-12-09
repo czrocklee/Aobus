@@ -48,11 +48,13 @@ namespace ao::audio::test
   {
     auto spy = SpyBackend<>{};
     auto& mockBackend = spy.mock();
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
 
     auto engine = Engine{spy.makeProxy(), device};
 
@@ -78,20 +80,24 @@ namespace ao::audio::test
     When(Method(mockBackend2, profileId)).AlwaysReturn(kProfileExclusive);
 
     auto engine = Engine{spy1.makeProxy(),
-                         {.id = DeviceId{"dev1"},
-                          .displayName = "D1",
-                          .description = "D1",
-                          .isDefault = false,
-                          .backendId = kBackendNone}};
+                         {
+                           .id = DeviceId{"dev1"},
+                           .displayName = "D1",
+                           .description = "D1",
+                           .isDefault = false,
+                           .backendId = kBackendNone,
+                         }};
 
     SECTION("Switching backend while idle")
     {
       engine.setBackend(spy2.makeProxy(),
-                        {.id = DeviceId{"dev2"},
-                         .displayName = "D2",
-                         .description = "D2",
-                         .isDefault = false,
-                         .backendId = kBackendAlsa});
+                        {
+                          .id = DeviceId{"dev2"},
+                          .displayName = "D2",
+                          .description = "D2",
+                          .isDefault = false,
+                          .backendId = kBackendAlsa,
+                        });
 
       Verify(Method(mockBackend1, stop)).Never();
       Verify(Method(mockBackend1, close)).Never();
@@ -107,11 +113,13 @@ namespace ao::audio::test
     auto const testFile = requireAudioFixture("basic_metadata.flac");
 
     auto spy = SpyBackend<>{};
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
 
     auto engine = Engine{spy.makeProxy(), device};
 
@@ -148,11 +156,13 @@ namespace ao::audio::test
 
     auto spy = SpyBackend<>{};
     auto& mockBackend = spy.mock();
-    auto const device = Device{.id = DeviceId{"pipewire-shared"},
-                               .displayName = "PipeWire",
-                               .description = "PipeWire Shared",
-                               .isDefault = false,
-                               .backendId = kBackendPipeWire};
+    auto const device = Device{
+      .id = DeviceId{"pipewire-shared"},
+      .displayName = "PipeWire",
+      .description = "PipeWire Shared",
+      .isDefault = false,
+      .backendId = kBackendPipeWire,
+    };
 
     auto openedSignals = std::vector<SignalFormat>{};
 
@@ -183,11 +193,13 @@ namespace ao::audio::test
   TEST_CASE("Engine - backend result selects the decoder PCM output")
   {
     auto const nativeFormat = PcmFormat{.sampleRate = 96000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
-    auto const device = Device{.id = DeviceId{"wasapi-shared"},
-                               .displayName = "WASAPI",
-                               .description = "WASAPI Shared",
-                               .isDefault = false,
-                               .backendId = kBackendWasapi};
+    auto const device = Device{
+      .id = DeviceId{"wasapi-shared"},
+      .displayName = "WASAPI",
+      .description = "WASAPI Shared",
+      .isDefault = false,
+      .backendId = kBackendWasapi,
+    };
     auto openedSignals = std::vector<SignalFormat>{};
     auto decoderRequests = std::vector<std::optional<SampleEncoding>>{};
     auto spy = SpyBackend<>{};
@@ -427,11 +439,13 @@ namespace ao::audio::test
 
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backendRaw = backendPtr.get();
-    auto const device = Device{.id = DeviceId{"alsa-exclusive"},
-                               .displayName = "ALSA",
-                               .description = "ALSA Exclusive",
-                               .isDefault = false,
-                               .backendId = kBackendAlsa};
+    auto const device = Device{
+      .id = DeviceId{"alsa-exclusive"},
+      .displayName = "ALSA",
+      .description = "ALSA Exclusive",
+      .isDefault = false,
+      .backendId = kBackendAlsa,
+    };
     backendRaw->setSelectedEncoding(SampleEncoding::Signed32Le);
 
     auto engine = Engine{std::move(backendPtr), device};
@@ -468,11 +482,13 @@ namespace ao::audio::test
 
     auto spy = SpyBackend<>{};
     auto& mockBackend = spy.mock();
-    auto const device = Device{.id = DeviceId{"alsa-exclusive"},
-                               .displayName = "ALSA",
-                               .description = "ALSA Exclusive",
-                               .isDefault = false,
-                               .backendId = kBackendAlsa};
+    auto const device = Device{
+      .id = DeviceId{"alsa-exclusive"},
+      .displayName = "ALSA",
+      .description = "ALSA Exclusive",
+      .isDefault = false,
+      .backendId = kBackendAlsa,
+    };
 
     auto openedSignals = std::vector<SignalFormat>{};
 
@@ -504,11 +520,13 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - pause and resume update backend transport")
   {
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backendRaw = backendPtr.get();
 
@@ -516,11 +534,12 @@ namespace ao::audio::test
     auto const factory = [fmt](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = signalFormat(fmt);
-      auto decPtr = std::make_unique<ScriptedDecoderSession>(
-        DecodedStreamInfo{.sourceFormat = sourceFormat,
-                          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
-                          .duration = std::chrono::milliseconds{0},
-                          .isLossy = false});
+      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
+        .duration = std::chrono::milliseconds{0},
+        .isLossy = false,
+      });
 
       auto const data = std::vector(100, std::byte{0});
 
@@ -553,11 +572,13 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - seek updates elapsed time only after playback starts")
   {
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
 
     auto const fmt =
@@ -565,11 +586,12 @@ namespace ao::audio::test
     auto const factory = [fmt](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = signalFormat(fmt);
-      auto decPtr = std::make_unique<ScriptedDecoderSession>(
-        DecodedStreamInfo{.sourceFormat = sourceFormat,
-                          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
-                          .duration = std::chrono::milliseconds{0},
-                          .isLossy = false});
+      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
+        .duration = std::chrono::milliseconds{0},
+        .isLossy = false,
+      });
       auto const data = std::vector(200, std::byte{0}); // 100ms
 
       decPtr->setReadScript(

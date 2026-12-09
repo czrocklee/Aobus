@@ -24,10 +24,11 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("selectAlsaMode - a 24-bit capable device keeps the source precision")
   {
-    auto const evidence =
-      std::array{AlsaModeEvidence{.encoding = SampleEncoding::Signed16Le, .optSignificantBits = 16},
-                 AlsaModeEvidence{.encoding = SampleEncoding::Signed24PackedLe, .optSignificantBits = 24},
-                 AlsaModeEvidence{.encoding = SampleEncoding::Signed32Le, .optSignificantBits = 32}};
+    auto const evidence = std::array{
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed16Le, .optSignificantBits = 16},
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed24PackedLe, .optSignificantBits = 24},
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed32Le, .optSignificantBits = 32},
+    };
 
     auto const selectedRes = selectAlsaMode(integerSignal(24), evidence);
 
@@ -54,9 +55,10 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("selectAlsaMode - documented lossless order chooses the native container first")
   {
-    auto const evidence =
-      std::array{AlsaModeEvidence{.encoding = SampleEncoding::Signed24In32Le, .optSignificantBits = 24},
-                 AlsaModeEvidence{.encoding = SampleEncoding::Signed24PackedLe, .optSignificantBits = 24}};
+    auto const evidence = std::array{
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed24In32Le, .optSignificantBits = 24},
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed24PackedLe, .optSignificantBits = 24},
+    };
 
     auto const selectedRes = selectAlsaMode(integerSignal(24), evidence);
 
@@ -179,8 +181,10 @@ namespace ao::audio::backend::detail::test
     // The confirmed S16_LE reading cannot carry a 24-bit signal, but the
     // unconfirmed S32_LE container might: the refusal must not claim the track
     // is incompatible with this output.
-    auto const evidence = std::array{AlsaModeEvidence{.encoding = SampleEncoding::Signed16Le, .optSignificantBits = 16},
-                                     AlsaModeEvidence{.encoding = SampleEncoding::Signed32Le}};
+    auto const evidence = std::array{
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed16Le, .optSignificantBits = 16},
+      AlsaModeEvidence{.encoding = SampleEncoding::Signed32Le},
+    };
 
     auto const selectedRes = selectAlsaMode(integerSignal(24), evidence);
 

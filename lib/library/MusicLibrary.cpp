@@ -176,12 +176,14 @@ namespace ao::library
         return std::unexpected{libraryIdRes.error()};
       }
 
-      return MetadataHeader{.magic = kMetadataMagic,
-                            .libraryVersion = kLibraryVersion,
-                            .flags = 0,
-                            .reserved = 0,
-                            .createdTime = timestamp,
-                            .libraryId = *libraryIdRes};
+      return MetadataHeader{
+        .magic = kMetadataMagic,
+        .libraryVersion = kLibraryVersion,
+        .flags = 0,
+        .reserved = 0,
+        .createdTime = timestamp,
+        .libraryId = *libraryIdRes,
+      };
     }
 
     constexpr auto kCurrentDatabaseNames = std::to_array<std::string_view>(
@@ -396,13 +398,15 @@ namespace ao::library
         return std::unexpected{manifestRes.error()};
       }
 
-      return SchemaDatabases{.metadata = std::move(metadata),
-                             .tracksHot = std::move(*tracksHotRes),
-                             .tracksCold = std::move(*tracksColdRes),
-                             .lists = std::move(*listsRes),
-                             .resources = std::move(*resourcesRes),
-                             .dictionary = std::move(*dictionaryRes),
-                             .manifest = std::move(*manifestRes)};
+      return SchemaDatabases{
+        .metadata = std::move(metadata),
+        .tracksHot = std::move(*tracksHotRes),
+        .tracksCold = std::move(*tracksColdRes),
+        .lists = std::move(*listsRes),
+        .resources = std::move(*resourcesRes),
+        .dictionary = std::move(*dictionaryRes),
+        .manifest = std::move(*manifestRes),
+      };
     }
 
     Result<SchemaDatabases> openSchema(lmdb::WriteTransaction& transaction, bool const create)
@@ -1037,7 +1041,7 @@ namespace ao::library
       {
         White,
         Gray,
-        Black
+        Black,
       };
       struct Node final
       {
@@ -1185,14 +1189,16 @@ namespace ao::library
         }
       }
 
-      auto envRes = lmdb::Environment::open(
-        databasePath,
-        lmdb::Environment::Options{.flags = environmentFlagsFor(options),
-                                   .mode = kLmdbFileMode,
-                                   .maxDatabases = kLmdbMaxDatabases,
-                                   .maxReaders = options.maxReaders,
-                                   .pinnedMapBytes = options.pinnedMapBytes,
-                                   .capacity = {.minimumMapBytes = kLmdbMapFloor, .maximumMapBytes = kLmdbMapCeiling}});
+      auto envRes =
+        lmdb::Environment::open(databasePath,
+                                lmdb::Environment::Options{
+                                  .flags = environmentFlagsFor(options),
+                                  .mode = kLmdbFileMode,
+                                  .maxDatabases = kLmdbMaxDatabases,
+                                  .maxReaders = options.maxReaders,
+                                  .pinnedMapBytes = options.pinnedMapBytes,
+                                  .capacity = {.minimumMapBytes = kLmdbMapFloor, .maximumMapBytes = kLmdbMapCeiling},
+                                });
 
       if (!envRes)
       {

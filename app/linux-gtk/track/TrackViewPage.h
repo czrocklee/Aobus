@@ -166,7 +166,8 @@ namespace ao::gtk
     Glib::RefPtr<Gtk::SignalListItemFactory> _sectionHeaderFactoryPtr;
     TrackId _playingTrackId{kInvalidTrackId};
     uimodel::CoverArtPlaceholderStyle _groupCoverPlaceholderStyle{
-      uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::GroupHeading)};
+      uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::GroupHeading),
+    };
 
     std::unique_ptr<TrackColumnViewHost> _viewHostPtr;
     std::unique_ptr<TrackOrderDragController> _orderDragControllerPtr;

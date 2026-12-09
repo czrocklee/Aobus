@@ -180,10 +180,12 @@ namespace ao::audio::test
     {
       explicit GraphObservationFixture(bool returnsRegistration = true,
                                        DecodedStreamInfo info = makeScriptedStreamInfo(makeEngineTestFormat()))
-        : playerPtr{std::make_unique<Player>(
-            executor,
-            makePathScriptedDecoderFactory(
-              {{.path = "observed.flac", .info = std::move(info), .data = std::vector(400, std::byte{0})}}))}
+        : playerPtr{
+            std::make_unique<Player>(
+              executor,
+              makePathScriptedDecoderFactory(
+                {{.path = "observed.flac", .info = std::move(info), .data = std::vector(400, std::byte{0})}})),
+          }
       {
         auto providerPtr = std::make_unique<GraphObservationProvider>(returnsRegistration);
         provider = providerPtr.get();
@@ -230,8 +232,11 @@ namespace ao::audio::test
     auto native = canonical;
     native.speakerMask = 0;
     auto graph = flow::Graph{
-      .nodes = {flow::Node{.id = "native-stream", .type = flow::NodeType::Stream, .optFormat = native},
-                flow::Node{.id = "native-sink", .type = flow::NodeType::Sink, .optFormat = native}},
+      .nodes =
+        {
+          flow::Node{.id = "native-stream", .type = flow::NodeType::Stream, .optFormat = native},
+          flow::Node{.id = "native-sink", .type = flow::NodeType::Sink, .optFormat = native},
+        },
       .connections = {{.sourceId = "native-stream", .destinationId = "native-sink"}},
     };
     fixture.provider->callback()(graph);

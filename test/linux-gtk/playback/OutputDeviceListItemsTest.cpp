@@ -16,11 +16,15 @@ namespace ao::gtk::test
   TEST_CASE("OutputDeviceRowItem - retains the rendered request when the view changes")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto const fixed = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                    .deviceId = audio::DeviceId{"node:device1"},
-                                                    .profileId = audio::kProfileShared};
+    auto const fixed = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{"node:device1"},
+      .profileId = audio::kProfileShared,
+    };
     auto row = uimodel::OutputDeviceRow{
-      .kind = uimodel::OutputDeviceRow::Kind::RoutingPolicy, .optRoutingPolicySelection = fixed};
+      .kind = uimodel::OutputDeviceRow::Kind::RoutingPolicy,
+      .optRoutingPolicySelection = fixed,
+    };
     auto const itemPtr = OutputDeviceRowItem::create(row);
     row.optRoutingPolicySelection->routingPolicy = audio::OutputRoutingPolicy::AllowSystemReroute;
 

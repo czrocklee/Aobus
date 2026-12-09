@@ -139,10 +139,12 @@ namespace ao::uimodel::test
     auto workflow = applied(rt::ScanApplyResult{});
     workflow->summary.newCount = 1;
     workflow->summary.noticeCount = 1;
-    workflow->issues.push_back({.uri = "image.cue",
-                                .message = "No supported audio file is named by this sheet",
-                                .cueDiagnostic = rt::ScanCueDiagnostic::NoMatchingAudio,
-                                .isNotice = true});
+    workflow->issues.push_back({
+      .uri = "image.cue",
+      .message = "No supported audio file is named by this sheet",
+      .cueDiagnostic = rt::ScanCueDiagnostic::NoMatchingAudio,
+      .isNotice = true,
+    });
 
     auto const outcome = decideLibraryScanOutcome(workflow);
 
@@ -236,10 +238,12 @@ namespace ao::uimodel::test
     auto workflow = LibraryScanWorkflowResult{};
     workflow.disposition = LibraryScanPlanDisposition::UpToDate;
     workflow.summary.noticeCount = 1;
-    workflow.issues.push_back({.uri = "音乐/image.flac",
-                               .message = "English runtime wording must not choose a translation",
-                               .cueDiagnostic = rt::ScanCueDiagnostic::WholeFileAlreadyImported,
-                               .isNotice = true});
+    workflow.issues.push_back({
+      .uri = "音乐/image.flac",
+      .message = "English runtime wording must not choose a translation",
+      .cueDiagnostic = rt::ScanCueDiagnostic::WholeFileAlreadyImported,
+      .isNotice = true,
+    });
     auto const outcome = decideLibraryScanOutcome(ScanResult{workflow});
     REQUIRE(outcome.issues == workflow.issues);
     CHECK(outcome.verdict == LibraryScanVerdict::NeedsReview);
@@ -307,16 +311,22 @@ namespace ao::uimodel::test
   {
     auto outcome = LibraryScanOutcome{.verdict = LibraryScanVerdict::Unreadable};
     outcome.issues = {
-      {.uri = "broken.cue",
-       .message = "line 7: missing INDEX 01",
-       .cueDiagnostic = rt::ScanCueDiagnostic::SheetUnreadableOrMalformed},
-      {.uri = "image.flac",
-       .message = "Competing CUE sheets:",
-       .cueDiagnostic = rt::ScanCueDiagnostic::AmbiguousSheets,
-       .detail = "image.flac.cue, image.FLAC.cue"},
-      {.uri = "carrier.flac",
-       .message = "Carrier extent is unknown",
-       .cueDiagnostic = rt::ScanCueDiagnostic::CarrierFactsMismatch},
+      {
+        .uri = "broken.cue",
+        .message = "line 7: missing INDEX 01",
+        .cueDiagnostic = rt::ScanCueDiagnostic::SheetUnreadableOrMalformed,
+      },
+      {
+        .uri = "image.flac",
+        .message = "Competing CUE sheets:",
+        .cueDiagnostic = rt::ScanCueDiagnostic::AmbiguousSheets,
+        .detail = "image.flac.cue, image.FLAC.cue",
+      },
+      {
+        .uri = "carrier.flac",
+        .message = "Carrier extent is unknown",
+        .cueDiagnostic = rt::ScanCueDiagnostic::CarrierFactsMismatch,
+      },
       {.uri = "raw.flac", .message = "not a CUE diagnostic"},
     };
     auto const message = formatLibraryScanMessage(ao::test::englishMessageCatalog(), outcome);
@@ -345,10 +355,12 @@ namespace ao::uimodel::test
     auto outcome = LibraryScanOutcome{
       .verdict = isNotice ? LibraryScanVerdict::NeedsReview : LibraryScanVerdict::Unreadable,
     };
-    outcome.issues.push_back({.uri = "image.flac",
-                              .message = "CUE TRACK 2 has an empty, overlapping, or out-of-extent range",
-                              .cueDiagnostic = rt::ScanCueDiagnostic::LayoutMismatch,
-                              .isNotice = isNotice});
+    outcome.issues.push_back({
+      .uri = "image.flac",
+      .message = "CUE TRACK 2 has an empty, overlapping, or out-of-extent range",
+      .cueDiagnostic = rt::ScanCueDiagnostic::LayoutMismatch,
+      .isNotice = isNotice,
+    });
 
     auto const message = formatLibraryScanMessage(ao::test::englishMessageCatalog(), outcome);
     CHECK(message.contains("The CUE layout is invalid or differs from imported ranges"));
@@ -419,9 +431,11 @@ namespace ao::uimodel::test
 
   TEST_CASE("LibraryScanOutcome - oversized CUE values are omitted whole within every locale budget")
   {
-    auto issue = LibraryScanIssue{.uri = "broken.cue",
-                                  .message = "parser detail",
-                                  .cueDiagnostic = rt::ScanCueDiagnostic::SheetUnreadableOrMalformed};
+    auto issue = LibraryScanIssue{
+      .uri = "broken.cue",
+      .message = "parser detail",
+      .cueDiagnostic = rt::ScanCueDiagnostic::SheetUnreadableOrMalformed,
+    };
 
     SECTION("A long UTF-8 path cannot discard the notification")
     {
@@ -437,9 +451,11 @@ namespace ao::uimodel::test
     }
 
     auto outcome = LibraryScanOutcome{.verdict = LibraryScanVerdict::Unreadable, .failureCount = 2};
-    outcome.issues = {issue,
-                      {.uri = "next.cue", .cueDiagnostic = rt::ScanCueDiagnostic::NoMatchingAudio},
-                      {.uri = "alias.flac", .message = "Two library records refer to the same file", .isNotice = true}};
+    outcome.issues = {
+      issue,
+      {.uri = "next.cue", .cueDiagnostic = rt::ScanCueDiagnostic::NoMatchingAudio},
+      {.uri = "alias.flac", .message = "Two library records refer to the same file", .isNotice = true},
+    };
 
     for (auto const* locale : {"en", "de", "es", "fr", "ja", "zh-Hans", "zh-Hant"})
     {
@@ -501,12 +517,14 @@ namespace ao::uimodel::test
   TEST_CASE("LibraryScanOutcome - every verdict is said out loud")
   {
     // A verdict with no sentence would reach a notification as empty text.
-    for (auto const verdict : {LibraryScanVerdict::UpToDate,
-                               LibraryScanVerdict::Complete,
-                               LibraryScanVerdict::NeedsReview,
-                               LibraryScanVerdict::CompletedWithErrors,
-                               LibraryScanVerdict::Unreadable,
-                               LibraryScanVerdict::Failed})
+    for (auto const verdict : {
+           LibraryScanVerdict::UpToDate,
+           LibraryScanVerdict::Complete,
+           LibraryScanVerdict::NeedsReview,
+           LibraryScanVerdict::CompletedWithErrors,
+           LibraryScanVerdict::Unreadable,
+           LibraryScanVerdict::Failed,
+         })
     {
       CHECK_FALSE(formatLibraryScanMessage(ao::test::englishMessageCatalog(), {.verdict = verdict}).empty());
     }

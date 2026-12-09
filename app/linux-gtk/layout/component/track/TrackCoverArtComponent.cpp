@@ -238,7 +238,8 @@ namespace ao::gtk::layout
       CoverArtSlot _slot;
       Gtk::Label* _error = nullptr;
       uimodel::CoverArtPlaceholderStyle _placeholderStyle{
-        uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::Inspector)};
+        uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::Inspector),
+      };
       sigc::scoped_connection _scopeConn;
     };
   } // namespace
@@ -249,17 +250,29 @@ namespace ao::gtk::layout
   {
     registry.registerSharedComponent(
       "track.coverArt",
-      {.properties = {{.name = "targetSize",
-                       .kind = PropertyKind::Int,
-                       .label = "Target Size",
-                       .defaultValue = LayoutValue{static_cast<std::int64_t>(kDefaultCoverArtTargetSize)}},
-                      {.name = "forceSquare",
-                       .kind = PropertyKind::Bool,
-                       .label = "Force Square",
-                       .defaultValue = LayoutValue{true}}},
-       .layoutProperties = {{.name = "widthRequest", .kind = PropertyKind::Int, .label = "Width Request"},
-                            {.name = "heightRequest", .kind = PropertyKind::Int, .label = "Height Request"},
-                            {.name = "cssClasses", .kind = PropertyKind::String, .label = "CSS Classes"}}},
+      {
+        .properties =
+          {
+            {
+              .name = "targetSize",
+              .kind = PropertyKind::Int,
+              .label = "Target Size",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(kDefaultCoverArtTargetSize)},
+            },
+            {
+              .name = "forceSquare",
+              .kind = PropertyKind::Bool,
+              .label = "Force Square",
+              .defaultValue = LayoutValue{true},
+            },
+          },
+        .layoutProperties =
+          {
+            {.name = "widthRequest", .kind = PropertyKind::Int, .label = "Width Request"},
+            {.name = "heightRequest", .kind = PropertyKind::Int, .label = "Height Request"},
+            {.name = "cssClasses", .kind = PropertyKind::String, .label = "CSS Classes"},
+          },
+      },
       [imageLoader, textCatalog](LayoutBuildContext const& ctx, LayoutNode const& node)
       { return std::make_unique<TrackCoverArtComponent>(imageLoader, textCatalog, ctx, node); });
   }

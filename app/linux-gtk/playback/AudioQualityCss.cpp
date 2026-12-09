@@ -35,12 +35,14 @@ namespace ao::gtk
 
   void clearQualityCssClasses(Gtk::Widget& widget)
   {
-    for (auto const& cls : {"ao-quality-medal",
-                            "ao-quality-positive",
-                            "ao-quality-diagnostic",
-                            "ao-quality-warning",
-                            "ao-quality-informational",
-                            "ao-quality-clipped"})
+    for (auto const& cls : {
+           "ao-quality-medal",
+           "ao-quality-positive",
+           "ao-quality-diagnostic",
+           "ao-quality-warning",
+           "ao-quality-informational",
+           "ao-quality-clipped",
+         })
     {
       widget.remove_css_class(cls);
     }

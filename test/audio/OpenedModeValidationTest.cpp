@@ -33,8 +33,10 @@ namespace ao::audio::detail::test
 
     OpenedPcmMode openedMode(SampleEncoding const encoding, std::uint8_t const endpointBits)
     {
-      return OpenedPcmMode{.clientFormat = PcmFormat{.sampleRate = kRate, .channels = 2, .encoding = encoding},
-                           .optEndpoint = ConfirmedEndpoint{.signalFormat = integerSignal(endpointBits)}};
+      return OpenedPcmMode{
+        .clientFormat = PcmFormat{.sampleRate = kRate, .channels = 2, .encoding = encoding},
+        .optEndpoint = ConfirmedEndpoint{.signalFormat = integerSignal(endpointBits)},
+      };
     }
 
     OpenedPcmMode unconfirmedMode(SampleEncoding const encoding)
@@ -53,7 +55,9 @@ namespace ao::audio::detail::test
       clientFormat.speakerMask = clientMask;
 
       return OpenedPcmMode{
-        .clientFormat = clientFormat, .optEndpoint = ConfirmedEndpoint{.signalFormat = maskedSignal(endpointMask)}};
+        .clientFormat = clientFormat,
+        .optEndpoint = ConfirmedEndpoint{.signalFormat = maskedSignal(endpointMask)},
+      };
     }
   } // namespace
 

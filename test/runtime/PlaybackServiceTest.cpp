@@ -431,13 +431,18 @@ namespace ao::rt::test
     auto const format =
       audio::PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = audio::SampleEncoding::Signed16Le};
     auto graph = audio::flow::Graph{
-      .nodes = {{.id = "system-stream",
-                 .type = audio::flow::NodeType::Stream,
-                 .optFormat = format,
-                 .softwareVolumeNotUnity = true,
-                 .maxSoftwareGain = 0.5F,
-                 .minSoftwareGain = 0.5F},
-                {.id = "system-sink", .type = audio::flow::NodeType::Sink, .optFormat = format}},
+      .nodes =
+        {
+          {
+            .id = "system-stream",
+            .type = audio::flow::NodeType::Stream,
+            .optFormat = format,
+            .softwareVolumeNotUnity = true,
+            .maxSoftwareGain = 0.5F,
+            .minSoftwareGain = 0.5F,
+          },
+          {.id = "system-sink", .type = audio::flow::NodeType::Sink, .optFormat = format},
+        },
       .connections = {{.sourceId = "system-stream", .destinationId = "system-sink"}},
     };
     fixture.onGraphChangedCb(graph);

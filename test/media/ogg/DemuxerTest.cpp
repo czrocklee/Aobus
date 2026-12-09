@@ -65,8 +65,14 @@ namespace ao::media::ogg::test
 
     SECTION("An unsupported bitstream version is corrupt")
     {
-      auto const pages = std::array{Page{
-        .headerType = kBeginOfStreamFlag, .version = 1, .lacingValues = lacingFor({4}), .payload = payloadFor({4})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .version = 1,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const res = Demuxer::parse(stream);
       REQUIRE_FALSE(res);
@@ -85,15 +91,21 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - a page cut short by the end of the file ends the bitstream")
   {
-    auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                       .granulePosition = 480,
-                                       .lacingValues = lacingFor({4}),
-                                       .payload = payloadFor({4})},
-                                  Page{.headerType = kEndOfStreamFlag,
-                                       .granulePosition = 960,
-                                       .pageSequence = 1,
-                                       .lacingValues = lacingFor({64}),
-                                       .payload = payloadFor({64}, 2)}};
+    auto const pages = std::array{
+      Page{
+        .headerType = kBeginOfStreamFlag,
+        .granulePosition = 480,
+        .lacingValues = lacingFor({4}),
+        .payload = payloadFor({4}),
+      },
+      Page{
+        .headerType = kEndOfStreamFlag,
+        .granulePosition = 960,
+        .pageSequence = 1,
+        .lacingValues = lacingFor({64}),
+        .payload = payloadFor({64}, 2),
+      },
+    };
     auto const stream = makeStream(pages);
 
     // Cutting into the second page's payload must keep the first page's packet
@@ -112,12 +124,15 @@ namespace ao::media::ogg::test
   {
     SECTION("A continuation without an open packet is corrupt")
     {
-      auto const pages =
-        std::array{Page{.headerType = kBeginOfStreamFlag, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
-                   Page{.headerType = kContinuedPacketFlag,
-                        .pageSequence = 1,
-                        .lacingValues = lacingFor({4}),
-                        .payload = payloadFor({4})}};
+      auto const pages = std::array{
+        Page{.headerType = kBeginOfStreamFlag, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
+        Page{
+          .headerType = kContinuedPacketFlag,
+          .pageSequence = 1,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const res = Demuxer::parse(stream);
       REQUIRE_FALSE(res);
@@ -128,7 +143,8 @@ namespace ao::media::ogg::test
     {
       auto const pages = std::array{
         Page{.headerType = kBeginOfStreamFlag, .lacingValues = {255}, .payload = std::vector<std::uint8_t>(255, 1)},
-        Page{.pageSequence = 1, .lacingValues = lacingFor({4}), .payload = payloadFor({4})}};
+        Page{.pageSequence = 1, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
+      };
       auto const stream = makeStream(pages);
       auto const res = Demuxer::parse(stream);
       REQUIRE_FALSE(res);
@@ -138,13 +154,16 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - rejects begin-of-stream on a later selected page")
   {
-    auto const pages =
-      std::array{Page{.headerType = kBeginOfStreamFlag, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
-                 Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                      .granulePosition = 960,
-                      .pageSequence = 1,
-                      .lacingValues = lacingFor({5}),
-                      .payload = payloadFor({5})}};
+    auto const pages = std::array{
+      Page{.headerType = kBeginOfStreamFlag, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
+      Page{
+        .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+        .granulePosition = 960,
+        .pageSequence = 1,
+        .lacingValues = lacingFor({5}),
+        .payload = payloadFor({5}),
+      },
+    };
 
     auto const stream = makeStream(pages);
     auto const res = Demuxer::parse(stream);
@@ -155,10 +174,14 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - recovers the packets of a single page")
   {
-    auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                                       .granulePosition = 960,
-                                       .lacingValues = lacingFor({4, 8, 2}),
-                                       .payload = payloadFor({4, 8, 2})}};
+    auto const pages = std::array{
+      Page{
+        .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+        .granulePosition = 960,
+        .lacingValues = lacingFor({4, 8, 2}),
+        .payload = payloadFor({4, 8, 2}),
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -183,10 +206,14 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - preserves a zero-length packet")
   {
-    auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                                       .granulePosition = 480,
-                                       .lacingValues = lacingFor({4, 0, 4}),
-                                       .payload = payloadFor({4, 0, 4})}};
+    auto const pages = std::array{
+      Page{
+        .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+        .granulePosition = 480,
+        .lacingValues = lacingFor({4, 0, 4}),
+        .payload = payloadFor({4, 0, 4}),
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -198,10 +225,14 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - terminates a packet whose size is a multiple of the lacing limit")
   {
-    auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                                       .granulePosition = 480,
-                                       .lacingValues = lacingFor({255}),
-                                       .payload = payloadFor({255})}};
+    auto const pages = std::array{
+      Page{
+        .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+        .granulePosition = 480,
+        .lacingValues = lacingFor({255}),
+        .payload = payloadFor({255}),
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -217,11 +248,14 @@ namespace ao::media::ogg::test
     {
       auto const pages = std::array{
         Page{.headerType = kBeginOfStreamFlag, .lacingValues = {255}, .payload = std::vector<std::uint8_t>(255, 7)},
-        Page{.headerType = kContinuedPacketFlag | kEndOfStreamFlag,
-             .granulePosition = 960,
-             .pageSequence = 1,
-             .lacingValues = lacingFor({10}),
-             .payload = std::vector<std::uint8_t>(10, 7)}};
+        Page{
+          .headerType = kContinuedPacketFlag | kEndOfStreamFlag,
+          .granulePosition = 960,
+          .pageSequence = 1,
+          .lacingValues = lacingFor({10}),
+          .payload = std::vector<std::uint8_t>(10, 7),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -239,11 +273,14 @@ namespace ao::media::ogg::test
       auto const pages = std::array{
         Page{.headerType = kBeginOfStreamFlag, .lacingValues = {255}, .payload = std::vector<std::uint8_t>(255, 7)},
         Page{.headerType = kContinuedPacketFlag, .pageSequence = 1},
-        Page{.headerType = kContinuedPacketFlag | kEndOfStreamFlag,
-             .granulePosition = 960,
-             .pageSequence = 2,
-             .lacingValues = lacingFor({5}),
-             .payload = std::vector<std::uint8_t>(5, 7)}};
+        Page{
+          .headerType = kContinuedPacketFlag | kEndOfStreamFlag,
+          .granulePosition = 960,
+          .pageSequence = 2,
+          .lacingValues = lacingFor({5}),
+          .payload = std::vector<std::uint8_t>(5, 7),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -260,13 +297,16 @@ namespace ao::media::ogg::test
       auto openingPayload = payloadFor({4});
       openingPayload.insert(openingPayload.end(), 255, 9);
 
-      auto const pages =
-        std::array{Page{.headerType = kBeginOfStreamFlag, .lacingValues = openingLacing, .payload = openingPayload},
-                   Page{.headerType = kContinuedPacketFlag | kEndOfStreamFlag,
-                        .granulePosition = 960,
-                        .pageSequence = 1,
-                        .lacingValues = lacingFor({6, 3}),
-                        .payload = payloadFor({6, 3}, 9)}};
+      auto const pages = std::array{
+        Page{.headerType = kBeginOfStreamFlag, .lacingValues = openingLacing, .payload = openingPayload},
+        Page{
+          .headerType = kContinuedPacketFlag | kEndOfStreamFlag,
+          .granulePosition = 960,
+          .pageSequence = 1,
+          .lacingValues = lacingFor({6, 3}),
+          .payload = payloadFor({6, 3}, 9),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -288,15 +328,21 @@ namespace ao::media::ogg::test
   {
     SECTION("A missing page between two complete packets is corrupt")
     {
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .lacingValues = lacingFor({4}),
-                                         .payload = payloadFor({4})},
-                                    Page{.headerType = kEndOfStreamFlag,
-                                         .granulePosition = 1440,
-                                         .pageSequence = 2,
-                                         .lacingValues = lacingFor({5}),
-                                         .payload = payloadFor({5})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .granulePosition = 480,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+        Page{
+          .headerType = kEndOfStreamFlag,
+          .granulePosition = 1440,
+          .pageSequence = 2,
+          .lacingValues = lacingFor({5}),
+          .payload = payloadFor({5}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE_FALSE(demuxerRes);
@@ -305,13 +351,16 @@ namespace ao::media::ogg::test
 
     SECTION("A missing page inside a spanning packet is corrupt")
     {
-      auto const pages =
-        std::array{Page{.headerType = kBeginOfStreamFlag, .lacingValues = {255}, .payload = payloadFor({255})},
-                   Page{.headerType = kContinuedPacketFlag | kEndOfStreamFlag,
-                        .granulePosition = 480,
-                        .pageSequence = 3,
-                        .lacingValues = lacingFor({6}),
-                        .payload = payloadFor({6})}};
+      auto const pages = std::array{
+        Page{.headerType = kBeginOfStreamFlag, .lacingValues = {255}, .payload = payloadFor({255})},
+        Page{
+          .headerType = kContinuedPacketFlag | kEndOfStreamFlag,
+          .granulePosition = 480,
+          .pageSequence = 3,
+          .lacingValues = lacingFor({6}),
+          .payload = payloadFor({6}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE_FALSE(demuxerRes);
@@ -320,16 +369,22 @@ namespace ao::media::ogg::test
 
     SECTION("A sequence wrapping past the 32-bit maximum is continuous")
     {
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .pageSequence = 0xFFFFFFFFU,
-                                         .lacingValues = lacingFor({4}),
-                                         .payload = payloadFor({4})},
-                                    Page{.headerType = kEndOfStreamFlag,
-                                         .granulePosition = 960,
-                                         .pageSequence = 0,
-                                         .lacingValues = lacingFor({5}),
-                                         .payload = payloadFor({5})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .granulePosition = 480,
+          .pageSequence = 0xFFFFFFFFU,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+        Page{
+          .headerType = kEndOfStreamFlag,
+          .granulePosition = 960,
+          .pageSequence = 0,
+          .lacingValues = lacingFor({5}),
+          .payload = payloadFor({5}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -338,20 +393,28 @@ namespace ao::media::ogg::test
 
     SECTION("An interleaved foreign serial does not break continuity")
     {
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .lacingValues = lacingFor({4}),
-                                         .payload = payloadFor({4})},
-                                    Page{.headerType = kBeginOfStreamFlag,
-                                         .serialNumber = 2,
-                                         .pageSequence = 7,
-                                         .lacingValues = lacingFor({6}),
-                                         .payload = payloadFor({6})},
-                                    Page{.headerType = kEndOfStreamFlag,
-                                         .granulePosition = 960,
-                                         .pageSequence = 1,
-                                         .lacingValues = lacingFor({5}),
-                                         .payload = payloadFor({5})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .granulePosition = 480,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .serialNumber = 2,
+          .pageSequence = 7,
+          .lacingValues = lacingFor({6}),
+          .payload = payloadFor({6}),
+        },
+        Page{
+          .headerType = kEndOfStreamFlag,
+          .granulePosition = 960,
+          .pageSequence = 1,
+          .lacingValues = lacingFor({5}),
+          .payload = payloadFor({5}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -361,15 +424,21 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - groups the packets completing on each page")
   {
-    auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                       .granulePosition = 960,
-                                       .lacingValues = lacingFor({4, 5}),
-                                       .payload = payloadFor({4, 5})},
-                                  Page{.headerType = kEndOfStreamFlag,
-                                       .granulePosition = 1920,
-                                       .pageSequence = 1,
-                                       .lacingValues = lacingFor({6}),
-                                       .payload = payloadFor({6})}};
+    auto const pages = std::array{
+      Page{
+        .headerType = kBeginOfStreamFlag,
+        .granulePosition = 960,
+        .lacingValues = lacingFor({4, 5}),
+        .payload = payloadFor({4, 5}),
+      },
+      Page{
+        .headerType = kEndOfStreamFlag,
+        .granulePosition = 1920,
+        .pageSequence = 1,
+        .lacingValues = lacingFor({6}),
+        .payload = payloadFor({6}),
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -393,17 +462,22 @@ namespace ao::media::ogg::test
   {
     SECTION("Pages of a multiplexed serial are skipped")
     {
-      auto const pages =
-        std::array{Page{.headerType = kBeginOfStreamFlag, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
-                   Page{.headerType = kBeginOfStreamFlag,
-                        .serialNumber = 2,
-                        .lacingValues = lacingFor({6}),
-                        .payload = payloadFor({6})},
-                   Page{.headerType = kEndOfStreamFlag,
-                        .granulePosition = 480,
-                        .pageSequence = 1,
-                        .lacingValues = lacingFor({5}),
-                        .payload = payloadFor({5})}};
+      auto const pages = std::array{
+        Page{.headerType = kBeginOfStreamFlag, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .serialNumber = 2,
+          .lacingValues = lacingFor({6}),
+          .payload = payloadFor({6}),
+        },
+        Page{
+          .headerType = kEndOfStreamFlag,
+          .granulePosition = 480,
+          .pageSequence = 1,
+          .lacingValues = lacingFor({5}),
+          .payload = payloadFor({5}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -416,15 +490,21 @@ namespace ao::media::ogg::test
 
     SECTION("A chained second link is not demuxed")
     {
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .lacingValues = lacingFor({4}),
-                                         .payload = payloadFor({4})},
-                                    Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .serialNumber = 2,
-                                         .lacingValues = lacingFor({6}),
-                                         .payload = payloadFor({6})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+          .granulePosition = 480,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+        Page{
+          .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+          .granulePosition = 480,
+          .serialNumber = 2,
+          .lacingValues = lacingFor({6}),
+          .payload = payloadFor({6}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -439,10 +519,14 @@ namespace ao::media::ogg::test
   {
     SECTION("A stream without an end-of-stream page is incomplete")
     {
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .lacingValues = lacingFor({4}),
-                                         .payload = payloadFor({4})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .granulePosition = 480,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -458,10 +542,14 @@ namespace ao::media::ogg::test
       auto trailingPayload = payloadFor({4});
       trailingPayload.insert(trailingPayload.end(), 255, 9);
 
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .lacingValues = trailingLacing,
-                                         .payload = trailingPayload}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag | kEndOfStreamFlag,
+          .granulePosition = 480,
+          .lacingValues = trailingLacing,
+          .payload = trailingPayload,
+        },
+      };
       auto const stream = makeStream(pages);
       auto const demuxerRes = Demuxer::parse(stream);
       REQUIRE(demuxerRes);
@@ -473,10 +561,14 @@ namespace ao::media::ogg::test
 
     SECTION("Trailing bytes that do not begin a page end demuxing cleanly")
     {
-      auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                         .granulePosition = 480,
-                                         .lacingValues = lacingFor({4}),
-                                         .payload = payloadFor({4})}};
+      auto const pages = std::array{
+        Page{
+          .headerType = kBeginOfStreamFlag,
+          .granulePosition = 480,
+          .lacingValues = lacingFor({4}),
+          .payload = payloadFor({4}),
+        },
+      };
       auto stream = makeStream(pages);
       auto const tag = ao::test::ogg::toBytes(std::vector<std::uint8_t>(32, 0x54));
       stream.insert(stream.end(), tag.begin(), tag.end());
@@ -492,16 +584,22 @@ namespace ao::media::ogg::test
     // The middle page completes a packet while declaring no granule position,
     // which the Ogg specification does not allow. The restart position must
     // still come from the last page that did declare one.
-    auto const pages = std::array{Page{.headerType = kBeginOfStreamFlag,
-                                       .granulePosition = 1000,
-                                       .lacingValues = lacingFor({4, 4}),
-                                       .payload = payloadFor({4, 4})},
-                                  Page{.pageSequence = 1, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
-                                  Page{.headerType = kEndOfStreamFlag,
-                                       .granulePosition = 3000,
-                                       .pageSequence = 2,
-                                       .lacingValues = lacingFor({4}),
-                                       .payload = payloadFor({4})}};
+    auto const pages = std::array{
+      Page{
+        .headerType = kBeginOfStreamFlag,
+        .granulePosition = 1000,
+        .lacingValues = lacingFor({4, 4}),
+        .payload = payloadFor({4, 4}),
+      },
+      Page{.pageSequence = 1, .lacingValues = lacingFor({4}), .payload = payloadFor({4})},
+      Page{
+        .headerType = kEndOfStreamFlag,
+        .granulePosition = 3000,
+        .pageSequence = 2,
+        .lacingValues = lacingFor({4}),
+        .payload = payloadFor({4}),
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -516,14 +614,17 @@ namespace ao::media::ogg::test
 
   TEST_CASE("Ogg Demuxer - starts from the first page when granules are equal")
   {
-    auto const pages =
-      std::array{Page{.headerType = kBeginOfStreamFlag, .granulePosition = 0, .lacingValues = {1}, .payload = {1}},
-                 Page{.granulePosition = 0, .pageSequence = 1, .lacingValues = {1}, .payload = {2}},
-                 Page{.headerType = kEndOfStreamFlag,
-                      .granulePosition = 480,
-                      .pageSequence = 2,
-                      .lacingValues = {1},
-                      .payload = {3}}};
+    auto const pages = std::array{
+      Page{.headerType = kBeginOfStreamFlag, .granulePosition = 0, .lacingValues = {1}, .payload = {1}},
+      Page{.granulePosition = 0, .pageSequence = 1, .lacingValues = {1}, .payload = {2}},
+      Page{
+        .headerType = kEndOfStreamFlag,
+        .granulePosition = 480,
+        .pageSequence = 2,
+        .lacingValues = {1},
+        .payload = {3},
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -541,11 +642,14 @@ namespace ao::media::ogg::test
       Page{.headerType = kBeginOfStreamFlag, .granulePosition = 1000, .lacingValues = {1, 1}, .payload = {1, 2}},
       Page{.granulePosition = 4000, .pageSequence = 1, .lacingValues = {1}, .payload = {3}},
       Page{.granulePosition = 2000, .pageSequence = 2, .lacingValues = {1}, .payload = {4}},
-      Page{.headerType = kEndOfStreamFlag,
-           .granulePosition = 3000,
-           .pageSequence = 3,
-           .lacingValues = {1},
-           .payload = {5}}};
+      Page{
+        .headerType = kEndOfStreamFlag,
+        .granulePosition = 3000,
+        .pageSequence = 3,
+        .lacingValues = {1},
+        .payload = {5},
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -583,17 +687,26 @@ namespace ao::media::ogg::test
   TEST_CASE("Ogg Demuxer - maps a granule position to its page restart point")
   {
     auto const pages = std::array{
-      Page{.headerType = kBeginOfStreamFlag,
-           .granulePosition = 1000,
-           .lacingValues = lacingFor({4, 4, 4}),
-           .payload = payloadFor({4, 4, 4})},
       Page{
-        .granulePosition = 2000, .pageSequence = 1, .lacingValues = lacingFor({4, 4}), .payload = payloadFor({4, 4})},
-      Page{.headerType = kEndOfStreamFlag,
-           .granulePosition = 3000,
-           .pageSequence = 2,
-           .lacingValues = lacingFor({4}),
-           .payload = payloadFor({4})}};
+        .headerType = kBeginOfStreamFlag,
+        .granulePosition = 1000,
+        .lacingValues = lacingFor({4, 4, 4}),
+        .payload = payloadFor({4, 4, 4}),
+      },
+      Page{
+        .granulePosition = 2000,
+        .pageSequence = 1,
+        .lacingValues = lacingFor({4, 4}),
+        .payload = payloadFor({4, 4}),
+      },
+      Page{
+        .headerType = kEndOfStreamFlag,
+        .granulePosition = 3000,
+        .pageSequence = 2,
+        .lacingValues = lacingFor({4}),
+        .payload = payloadFor({4}),
+      },
+    };
     auto const stream = makeStream(pages);
     auto const demuxerRes = Demuxer::parse(stream);
     REQUIRE(demuxerRes);
@@ -609,12 +722,14 @@ namespace ao::media::ogg::test
       std::int64_t resumesFrom = 0;
     };
 
-    auto const expectations = std::array{Expectation{.requested = 0, .packetIndex = 0, .resumesFrom = 0},
-                                         Expectation{.requested = 1000, .packetIndex = 0, .resumesFrom = 0},
-                                         Expectation{.requested = 1001, .packetIndex = 3, .resumesFrom = 1000},
-                                         Expectation{.requested = 2000, .packetIndex = 3, .resumesFrom = 1000},
-                                         Expectation{.requested = 2001, .packetIndex = 5, .resumesFrom = 2000},
-                                         Expectation{.requested = 3000, .packetIndex = 5, .resumesFrom = 2000}};
+    auto const expectations = std::array{
+      Expectation{.requested = 0, .packetIndex = 0, .resumesFrom = 0},
+      Expectation{.requested = 1000, .packetIndex = 0, .resumesFrom = 0},
+      Expectation{.requested = 1001, .packetIndex = 3, .resumesFrom = 1000},
+      Expectation{.requested = 2000, .packetIndex = 3, .resumesFrom = 1000},
+      Expectation{.requested = 2001, .packetIndex = 5, .resumesFrom = 2000},
+      Expectation{.requested = 3000, .packetIndex = 5, .resumesFrom = 2000},
+    };
 
     for (auto const& expectation : expectations)
     {

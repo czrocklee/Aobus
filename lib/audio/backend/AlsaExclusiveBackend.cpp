@@ -147,7 +147,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::DeviceNotFound, "ALSA playback endpoint changed during open").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     bool isConfiguredFormat(PcmFormat const& format) noexcept
@@ -556,12 +557,14 @@ namespace ao::audio::backend
       optMode = optOpenedMode;
     }
 
-    graphPublisher.publish({.routeAnchor = deviceId.raw(),
-                            .displayName = openedDisplayName,
-                            .optMode = optMode,
-                            .volume = mixerState.volume,
-                            .muted = mixerState.effectiveMuted,
-                            .volumeMode = mixerState.volumeMode});
+    graphPublisher.publish({
+      .routeAnchor = deviceId.raw(),
+      .displayName = openedDisplayName,
+      .optMode = optMode,
+      .volume = mixerState.volume,
+      .muted = mixerState.effectiveMuted,
+      .volumeMode = mixerState.volumeMode,
+    });
   }
 
   void AlsaExclusiveBackend::Impl::closeMixerAndClearGraph()
@@ -605,16 +608,18 @@ namespace ao::audio::backend
 
     if (::snd_pcm_hw_params_any(pcm, base) < 0)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = makeError(Error::Code::InitFailed, "Failed to init ALSA hw params").error(),
-                           .cause = BackendOpenFailure::Cause::OutputFailure}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::InitFailed, "Failed to init ALSA hw params").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     if (::snd_pcm_hw_params_set_access(pcm, base, SND_PCM_ACCESS_MMAP_INTERLEAVED) < 0)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = makeError(Error::Code::FormatRejected, "No MMAP interleaved support").error(),
-                           .cause = BackendOpenFailure::Cause::OutputFailure}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::FormatRejected, "No MMAP interleaved support").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     // Exact rate, never rate_near: the admissible format set is a joint
@@ -631,7 +636,8 @@ namespace ao::audio::backend
                                        address,
                                        sourceFormat.sampleRate))
                    .error(),
-        .cause = detail::alsaHwConstraintFailureCause(status)}};
+        .cause = detail::alsaHwConstraintFailureCause(status),
+      }};
     }
 
     if (auto const status = ::snd_pcm_hw_params_set_channels(pcm, base, sourceFormat.channels); status < 0)
@@ -643,7 +649,8 @@ namespace ao::audio::backend
                                 address,
                                 static_cast<std::uint32_t>(sourceFormat.channels)))
             .error(),
-        .cause = detail::alsaHwConstraintFailureCause(status)}};
+        .cause = detail::alsaHwConstraintFailureCause(status),
+      }};
     }
 
     ::snd_pcm_format_mask_t* mask = nullptr;
@@ -681,20 +688,23 @@ namespace ao::audio::backend
           continue;
         }
 
-        return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::InitFailed,
-                                                                     std::format("Failed to probe ALSA {} format: {}",
-                                                                                 sampleEncodingName(encoding),
-                                                                                 ::snd_strerror(status)))
-                                                             .error(),
-                                                  .cause = BackendOpenFailure::Cause::OutputFailure}};
+        return std::unexpected{BackendOpenFailure{
+          .error =
+            makeError(
+              Error::Code::InitFailed,
+              std::format("Failed to probe ALSA {} format: {}", sampleEncodingName(encoding), ::snd_strerror(status)))
+              .error(),
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       auto const sbits = ::snd_pcm_hw_params_get_sbits(trial);
-      evidence.push_back({.encoding = encoding,
-                          .optSignificantBits = sbits > 0
-                                                  ? std::optional<std::uint8_t>{static_cast<std::uint8_t>(std::min(
-                                                      sbits, static_cast<std::int32_t>(encodingNominalBits(encoding))))}
-                                                  : std::nullopt});
+      evidence.push_back({
+        .encoding = encoding,
+        .optSignificantBits = sbits > 0 ? std::optional<std::uint8_t>{static_cast<std::uint8_t>(
+                                            std::min(sbits, static_cast<std::int32_t>(encodingNominalBits(encoding))))}
+                                        : std::nullopt,
+      });
     }
 
     auto const selectedRes = detail::selectAlsaMode(sourceFormat, evidence);
@@ -719,7 +729,8 @@ namespace ao::audio::backend
           makeError(Error::Code::InitFailed,
                     std::format("ALSA rejected {} after admitting it", sampleEncodingName(selectedRes->encoding)))
             .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     std::uint32_t periods = 4;
@@ -730,18 +741,20 @@ namespace ao::audio::backend
 
     if (::snd_pcm_hw_params(pcm, applied) < 0)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = makeError(Error::Code::InitFailed, "Failed to apply hw params").error(),
-                           .cause = BackendOpenFailure::Cause::OutputFailure}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::InitFailed, "Failed to apply hw params").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto const optCurrentFormat = readCurrentHwFormat(pcm);
 
     if (!optCurrentFormat)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = makeError(Error::Code::InitFailed, "Failed to read ALSA current hw params").error(),
-                           .cause = BackendOpenFailure::Cause::OutputFailure}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::InitFailed, "Failed to read ALSA current hw params").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     canPause = (::snd_pcm_hw_params_can_pause(applied) == 1);
@@ -753,7 +766,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected, "ALSA applied a different PCM mode than requested").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     // Take the endpoint width from the configuration that was actually
@@ -766,7 +780,8 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected, "ALSA could not confirm significant bits for the applied mode")
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto const endpointBits = static_cast<std::uint8_t>(
@@ -783,7 +798,8 @@ namespace ao::audio::backend
                                        static_cast<std::uint32_t>(endpointBits),
                                        static_cast<std::uint32_t>(sourceFormat.precisionBits)))
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     // The local handle has not escaped open or started a worker. Map NULLs
@@ -801,13 +817,19 @@ namespace ao::audio::backend
       .channels = clientFormat.channels,
       .precisionBits = endpointBits,
       .sampleKind = isFloatEncoding(selectedRes->encoding) ? SampleKind::FloatingPoint : SampleKind::Integer,
-      .speakerMask = channelMapRes->delivery.nativeSpeakerMask};
+      .speakerMask = channelMapRes->delivery.nativeSpeakerMask,
+    };
 
-    return NegotiatedMode{.mode = OpenedPcmMode{.clientFormat = clientFormat,
-                                                .optEndpoint = ConfirmedEndpoint{.signalFormat = endpointSignal},
-                                                .channelDelivery = channelMapRes->delivery},
-                          .channelMap = std::move(*channelMapRes),
-                          .periodSize = periodSize};
+    return NegotiatedMode{
+      .mode =
+        OpenedPcmMode{
+          .clientFormat = clientFormat,
+          .optEndpoint = ConfirmedEndpoint{.signalFormat = endpointSignal},
+          .channelDelivery = channelMapRes->delivery,
+        },
+      .channelMap = std::move(*channelMapRes),
+      .periodSize = periodSize,
+    };
   }
 
   Result<> AlsaExclusiveBackend::Impl::configureSwParams(::snd_pcm_t* pcm, ::snd_pcm_uframes_t periodSize)
@@ -922,14 +944,16 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InvalidInput, "ALSA PCM formats require a sample rate and channels").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     if (!::ao::audio::detail::preferredLosslessPcmEncoding(sourceFormat))
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::NotSupported, "No lossless PCM encoding is available for ALSA").error(),
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     close();
@@ -942,7 +966,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::DeviceNotFound, "Selected ALSA playback endpoint is unavailable").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     ::snd_pcm_t* pcm = nullptr;
@@ -955,7 +980,8 @@ namespace ao::audio::backend
         .error = makeError(detail::alsaPcmOpenErrorCode(openStatus),
                            std::format("Failed to open ALSA device '{}': {}", address, ::snd_strerror(openStatus)))
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto safePcmPtr = Impl::AlsaPcmPtr{pcm};
@@ -966,7 +992,8 @@ namespace ao::audio::backend
         .error = makeError(Error::Code::FormatRejected,
                            std::format("ALSA exclusive output requires a direct hardware PCM: {}", address))
                    .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     // The card number may have been recycled during open. Check fresh identity first,
@@ -1149,11 +1176,13 @@ namespace ao::audio::backend
     }
 
     auto const mode = _implPtr->mixerPtr->volumeMode();
-    return {.canRead = true,
-            .canWrite = true,
-            .isAvailable = mode != detail::AlsaVolumeControlMode::Unavailable,
-            .emitsChangeNotifications = false,
-            .isHardwareAssisted = id == PropertyId::Volume && mode == detail::AlsaVolumeControlMode::HardwareMixer};
+    return {
+      .canRead = true,
+      .canWrite = true,
+      .isAvailable = mode != detail::AlsaVolumeControlMode::Unavailable,
+      .emitsChangeNotifications = false,
+      .isHardwareAssisted = id == PropertyId::Volume && mode == detail::AlsaVolumeControlMode::HardwareMixer,
+    };
   }
 
   BackendId AlsaExclusiveBackend::backendId() const

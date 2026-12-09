@@ -280,12 +280,21 @@ namespace ao::rt::test
             .composer = std::format("Composer {:04}", index % (kTrackCount / 20)),
             .work = std::format("Work {:05}", index % (kTrackCount / 2)),
             .movement = std::format("Movement {:05}", index % (kTrackCount / 5)),
-            .credits = {{.name = std::format("Conductor {:03}", index % (kTrackCount / 100)),
-                         .kind = library::CreditKind::Conductor},
-                        {.name = std::format("Ensemble {:04}", index % (kTrackCount / 50)),
-                         .kind = library::CreditKind::Ensemble},
-                        {.name = std::format("Soloist {:05}", index % (kTrackCount / 10)),
-                         .kind = library::CreditKind::Soloist}},
+            .credits =
+              {
+                {
+                  .name = std::format("Conductor {:03}", index % (kTrackCount / 100)),
+                  .kind = library::CreditKind::Conductor,
+                },
+                {
+                  .name = std::format("Ensemble {:04}", index % (kTrackCount / 50)),
+                  .kind = library::CreditKind::Ensemble,
+                },
+                {
+                  .name = std::format("Soloist {:05}", index % (kTrackCount / 10)),
+                  .kind = library::CreditKind::Soloist,
+                },
+              },
             .uri = std::format("completion-baseline/{:06}.flac", index),
             .tags =
               {

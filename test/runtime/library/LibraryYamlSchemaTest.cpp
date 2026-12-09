@@ -92,8 +92,9 @@ namespace ao::rt::test
   TEST_CASE("LibraryYaml - version 1 rejects ambiguous or forward-unknown records")
   {
     constexpr auto kRejectedPayloads = std::to_array<RejectedPayload>({
-      {.label = "retired library id field",
-       .yaml = R"(version: 1
+      {
+        .label = "retired library id field",
+        .yaml = R"(version: 1
 libraryId: 123e4567-e89b-12d3-a456-426614174000
 export-mode: full
 library:
@@ -101,9 +102,11 @@ library:
   tracks: []
   lists: []
 )",
-       .error = "YAML root contains unknown field 'libraryId'"},
-      {.label = "library field",
-       .yaml = R"(version: 1
+        .error = "YAML root contains unknown field 'libraryId'",
+      },
+      {
+        .label = "library field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -111,9 +114,11 @@ library:
   tracks: []
   lists: []
 )",
-       .error = "library contains unknown field 'future'"},
-      {.label = "track field",
-       .yaml = R"(version: 1
+        .error = "library contains unknown field 'future'",
+      },
+      {
+        .label = "track field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -122,9 +127,11 @@ library:
       future: true
   lists: []
 )",
-       .error = "Track record contains unknown field 'future'"},
-      {.label = "duplicate track field",
-       .yaml = R"(version: 1
+        .error = "Track record contains unknown field 'future'",
+      },
+      {
+        .label = "duplicate track field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -133,9 +140,11 @@ library:
       uri: second.flac
   lists: []
 )",
-       .error = "Track record contains duplicate field 'uri'"},
-      {.label = "cover field",
-       .yaml = R"(version: 1
+        .error = "Track record contains duplicate field 'uri'",
+      },
+      {
+        .label = "cover field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -147,9 +156,11 @@ library:
           future: true
   lists: []
 )",
-       .error = "Track cover contains unknown field 'future'"},
-      {.label = "cover payload",
-       .yaml = R"(version: 1
+        .error = "Track cover contains unknown field 'future'",
+      },
+      {
+        .label = "cover payload",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -160,9 +171,11 @@ library:
           data: YQ==
   lists: []
 )",
-       .error = "Track cover contains unknown field 'data'"},
-      {.label = "list field",
-       .yaml = R"(version: 1
+        .error = "Track cover contains unknown field 'data'",
+      },
+      {
+        .label = "list field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -172,9 +185,11 @@ library:
       name: List
       type: manual
 )",
-       .error = "List record contains unknown field 'type'"},
-      {.label = "list-reference field",
-       .yaml = R"(version: 1
+        .error = "List record contains unknown field 'type'",
+      },
+      {
+        .label = "list-reference field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -188,9 +203,11 @@ library:
         - id: 1
           future: true
 )",
-       .error = "List order reference contains unknown field 'future'"},
-      {.label = "ambiguous list reference",
-       .yaml = R"(version: 1
+        .error = "List order reference contains unknown field 'future'",
+      },
+      {
+        .label = "ambiguous list reference",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -204,9 +221,11 @@ library:
         - id: 1
           uri: song.flac
 )",
-       .error = "exactly one of 'id' or 'uri'"},
-      {.label = "unknown codec",
-       .yaml = R"(version: 1
+        .error = "exactly one of 'id' or 'uri'",
+      },
+      {
+        .label = "unknown codec",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -215,9 +234,11 @@ library:
       codec: VORBIS
   lists: []
 )",
-       .error = "Unknown codec 'VORBIS'"},
-      {.label = "unknown cover type",
-       .yaml = R"(version: 1
+        .error = "Unknown codec 'VORBIS'",
+      },
+      {
+        .label = "unknown cover type",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources:
@@ -230,7 +251,8 @@ library:
           resource: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
   lists: []
 )",
-       .error = "Unknown cover type 21"},
+        .error = "Unknown cover type 21",
+      },
     });
 
     for (auto const& payload : kRejectedPayloads)
@@ -242,46 +264,57 @@ library:
   TEST_CASE("LibraryYaml - version 1 requires explicit scope and root-contained URIs")
   {
     constexpr auto kRejectedPayloads = std::to_array<RejectedPayload>({
-      {.label = "missing export mode",
-       .yaml = R"(version: 1
+      {
+        .label = "missing export mode",
+        .yaml = R"(version: 1
 library:
   resources: []
   tracks: []
   lists: []
 )",
-       .error = "missing required 'export-mode'"},
-      {.label = "missing tracks",
-       .yaml = R"(version: 1
+        .error = "missing required 'export-mode'",
+      },
+      {
+        .label = "missing tracks",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
   lists: []
 )",
-       .error = "missing required 'tracks'"},
-      {.label = "missing lists",
-       .yaml = R"(version: 1
+        .error = "missing required 'tracks'",
+      },
+      {
+        .label = "missing lists",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
   tracks: []
 )",
-       .error = "missing required 'lists'"},
-      {.label = "tracks in list-only payload",
-       .yaml = R"(version: 1
+        .error = "missing required 'lists'",
+      },
+      {
+        .label = "tracks in list-only payload",
+        .yaml = R"(version: 1
 export-mode: list-only
 library:
   tracks: []
   lists: []
 )",
-       .error = "library.tracks is forbidden"},
-      {.label = "missing list-only lists",
-       .yaml = R"(version: 1
+        .error = "library.tracks is forbidden",
+      },
+      {
+        .label = "missing list-only lists",
+        .yaml = R"(version: 1
 export-mode: list-only
 library: {}
 )",
-       .error = "missing required 'lists'"},
-      {.label = "absolute track URI",
-       .yaml = R"(version: 1
+        .error = "missing required 'lists'",
+      },
+      {
+        .label = "absolute track URI",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -289,9 +322,11 @@ library:
     - uri: /outside.flac
   lists: []
 )",
-       .error = "must be root-relative"},
-      {.label = "parent traversal",
-       .yaml = R"(version: 1
+        .error = "must be root-relative",
+      },
+      {
+        .label = "parent traversal",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -299,9 +334,11 @@ library:
     - uri: ../outside.flac
   lists: []
 )",
-       .error = "escapes the library root"},
-      {.label = "absolute list URI",
-       .yaml = R"(version: 1
+        .error = "escapes the library root",
+      },
+      {
+        .label = "absolute list URI",
+        .yaml = R"(version: 1
 export-mode: list-only
 library:
   lists:
@@ -310,7 +347,8 @@ library:
       order:
         - uri: C:/outside.flac
 )",
-       .error = "must be root-relative"},
+        .error = "must be root-relative",
+      },
     });
 
     for (auto const& payload : kRejectedPayloads)
@@ -604,8 +642,9 @@ library:
   TEST_CASE("LibraryYaml - version 1 rejects duplicate semantic keys")
   {
     constexpr auto kRejectedPayloads = std::to_array<RejectedPayload>({
-      {.label = "canonical track URI",
-       .yaml = R"(version: 1
+      {
+        .label = "canonical track URI",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -614,9 +653,11 @@ library:
     - uri: albums/song.flac
   lists: []
 )",
-       .error = "Duplicate canonical track URI 'albums/song.flac'"},
-      {.label = "custom metadata key",
-       .yaml = R"(version: 1
+        .error = "Duplicate canonical track URI 'albums/song.flac'",
+      },
+      {
+        .label = "custom metadata key",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -627,7 +668,8 @@ library:
         mood: loud
   lists: []
 )",
-       .error = "custom contains duplicate field 'mood'"},
+        .error = "custom contains duplicate field 'mood'",
+      },
     });
 
     for (auto const& payload : kRejectedPayloads)
@@ -639,8 +681,9 @@ library:
   TEST_CASE("LibraryYaml - version 1 rejects invalid list semantics")
   {
     constexpr auto kRejectedPayloads = std::to_array<RejectedPayload>({
-      {.label = "parent cycle",
-       .yaml = R"(version: 1
+      {
+        .label = "parent cycle",
+        .yaml = R"(version: 1
 export-mode: list-only
 library:
   lists:
@@ -651,7 +694,8 @@ library:
       parent-id: 1
       name: Second
 )",
-       .error = "parent graph contains a cycle"},
+        .error = "parent graph contains a cycle",
+      },
     });
 
     for (auto const& payload : kRejectedPayloads)
@@ -772,8 +816,9 @@ library:
     });
 
     constexpr auto kRejectedResourceRows = std::to_array<RejectedPayload>({
-      {.label = "resource row without a length",
-       .yaml = R"(version: 1
+      {
+        .label = "resource row without a length",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources:
@@ -781,9 +826,11 @@ library:
   tracks: []
   lists: []
 )",
-       .error = "Resource record missing required 'length' field"},
-      {.label = "resource row without a digest",
-       .yaml = R"(version: 1
+        .error = "Resource record missing required 'length' field",
+      },
+      {
+        .label = "resource row without a digest",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources:
@@ -791,9 +838,11 @@ library:
   tracks: []
   lists: []
 )",
-       .error = "Resource record missing required 'digest' field"},
-      {.label = "non-numeric length",
-       .yaml = R"(version: 1
+        .error = "Resource record missing required 'digest' field",
+      },
+      {
+        .label = "non-numeric length",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources:
@@ -802,9 +851,11 @@ library:
   tracks: []
   lists: []
 )",
-       .error = "Resource record.length must be a valid scalar"},
-      {.label = "negative length",
-       .yaml = R"(version: 1
+        .error = "Resource record.length must be a valid scalar",
+      },
+      {
+        .label = "negative length",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources:
@@ -813,7 +864,8 @@ library:
   tracks: []
   lists: []
 )",
-       .error = "Resource record.length must be a valid scalar"},
+        .error = "Resource record.length must be a valid scalar",
+      },
     });
 
     for (auto const& payload : kRejectedResourceRows)
@@ -843,8 +895,9 @@ library:
   TEST_CASE("LibraryYaml - version 1 rejects malformed mtime instants")
   {
     constexpr auto kRejectedPayloads = std::to_array<RejectedPayload>({
-      {.label = "nanoseconds beyond one second",
-       .yaml = R"(version: 1
+      {
+        .label = "nanoseconds beyond one second",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -855,9 +908,11 @@ library:
         nanoseconds: 1000000000
   lists: []
 )",
-       .error = "mtime.nanoseconds must be below 1000000000"},
-      {.label = "negative nanoseconds",
-       .yaml = R"(version: 1
+        .error = "mtime.nanoseconds must be below 1000000000",
+      },
+      {
+        .label = "negative nanoseconds",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -868,9 +923,11 @@ library:
         nanoseconds: -1
   lists: []
 )",
-       .error = "mtime.nanoseconds must be a valid scalar"},
-      {.label = "missing seconds",
-       .yaml = R"(version: 1
+        .error = "mtime.nanoseconds must be a valid scalar",
+      },
+      {
+        .label = "missing seconds",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -880,9 +937,11 @@ library:
         nanoseconds: 500000000
   lists: []
 )",
-       .error = "mtime missing required 'seconds' field"},
-      {.label = "missing nanoseconds",
-       .yaml = R"(version: 1
+        .error = "mtime missing required 'seconds' field",
+      },
+      {
+        .label = "missing nanoseconds",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -892,9 +951,11 @@ library:
         seconds: 1719835259
   lists: []
 )",
-       .error = "mtime missing required 'nanoseconds' field"},
-      {.label = "unknown mtime field",
-       .yaml = R"(version: 1
+        .error = "mtime missing required 'nanoseconds' field",
+      },
+      {
+        .label = "unknown mtime field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -906,9 +967,11 @@ library:
         epoch: unix
   lists: []
 )",
-       .error = "mtime contains unknown field 'epoch'"},
-      {.label = "duplicate mtime field",
-       .yaml = R"(version: 1
+        .error = "mtime contains unknown field 'epoch'",
+      },
+      {
+        .label = "duplicate mtime field",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -920,9 +983,11 @@ library:
         nanoseconds: 500000000
   lists: []
 )",
-       .error = "mtime contains duplicate field 'seconds'"},
-      {.label = "scalar mtime",
-       .yaml = R"(version: 1
+        .error = "mtime contains duplicate field 'seconds'",
+      },
+      {
+        .label = "scalar mtime",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -931,9 +996,11 @@ library:
       mtime: 1719835259500000000
   lists: []
 )",
-       .error = "mtime must be a map or null"},
-      {.label = "quoted null string",
-       .yaml = R"(version: 1
+        .error = "mtime must be a map or null",
+      },
+      {
+        .label = "quoted null string",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -942,9 +1009,11 @@ library:
       mtime: "null"
   lists: []
 )",
-       .error = "mtime must be a map or null"},
-      {.label = "seconds beyond the signed width",
-       .yaml = R"(version: 1
+        .error = "mtime must be a map or null",
+      },
+      {
+        .label = "seconds beyond the signed width",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -955,9 +1024,11 @@ library:
         nanoseconds: 0
   lists: []
 )",
-       .error = "mtime.seconds must be a valid scalar"},
-      {.label = "nanoseconds beyond the unsigned width",
-       .yaml = R"(version: 1
+        .error = "mtime.seconds must be a valid scalar",
+      },
+      {
+        .label = "nanoseconds beyond the unsigned width",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -968,9 +1039,11 @@ library:
         nanoseconds: 4294967296
   lists: []
 )",
-       .error = "mtime.nanoseconds must be a valid scalar"},
-      {.label = "non-numeric seconds",
-       .yaml = R"(version: 1
+        .error = "mtime.nanoseconds must be a valid scalar",
+      },
+      {
+        .label = "non-numeric seconds",
+        .yaml = R"(version: 1
 export-mode: full
 library:
   resources: []
@@ -981,7 +1054,8 @@ library:
         nanoseconds: 0
   lists: []
 )",
-       .error = "mtime.seconds must be a valid scalar"},
+        .error = "mtime.seconds must be a valid scalar",
+      },
     });
 
     for (auto const& payload : kRejectedPayloads)

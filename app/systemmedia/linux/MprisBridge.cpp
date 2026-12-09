@@ -896,12 +896,14 @@ namespace ao::systemmedia
                            Callbacks callbacks,
                            PlaybackSource playbackSource,
                            MprisBridgeOptions options)
-    : _implPtr{std::make_unique<Impl>(executor,
-                                      playback,
-                                      actions,
-                                      std::move(callbacks),
-                                      std::move(playbackSource),
-                                      std::move(options))}
+    : _implPtr{
+        std::make_unique<Impl>(executor,
+                               playback,
+                               actions,
+                               std::move(callbacks),
+                               std::move(playbackSource),
+                               std::move(options)),
+      }
   {
   }
 
@@ -1042,11 +1044,13 @@ namespace ao::systemmedia
       return {};
     }
 
-    return {.trackObjectPath = trackObjectPath(state.nowPlaying.trackId, state.occurrenceId),
-            .title = state.nowPlaying.title,
-            .artist = state.nowPlaying.artist,
-            .album = state.nowPlaying.album,
-            .artUrl = std::move(artUrl),
-            .lengthUs = microsecondsFromMilliseconds(state.duration)};
+    return {
+      .trackObjectPath = trackObjectPath(state.nowPlaying.trackId, state.occurrenceId),
+      .title = state.nowPlaying.title,
+      .artist = state.nowPlaying.artist,
+      .album = state.nowPlaying.album,
+      .artUrl = std::move(artUrl),
+      .lengthUs = microsecondsFromMilliseconds(state.duration),
+    };
   }
 } // namespace ao::systemmedia

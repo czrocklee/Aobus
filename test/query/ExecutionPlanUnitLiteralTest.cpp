@@ -67,10 +67,12 @@ namespace ao::query::test
         std::string unit;
         std::int64_t expected;
       };
-      auto const cases = {Case{.unit = "1ms", .expected = 1},
-                          Case{.unit = "1s", .expected = 1000},
-                          Case{.unit = "1m", .expected = 60000},
-                          Case{.unit = "1h", .expected = 3600000}};
+      auto const cases = {
+        Case{.unit = "1ms", .expected = 1},
+        Case{.unit = "1s", .expected = 1000},
+        Case{.unit = "1m", .expected = 60000},
+        Case{.unit = "1h", .expected = 3600000},
+      };
 
       for (auto const& c : cases)
       {
@@ -127,7 +129,9 @@ namespace ao::query::test
       auto comparisonPtr = std::make_unique<BinaryExpression>();
       comparisonPtr->operand = VariableExpression{.type = VariableType::Property, .name = "duration"};
       comparisonPtr->optOperation = BinaryExpression::Operation{
-        .op = Operator::Equal, .operand = ConstantExpression{UnitConstantExpression{lexeme}}};
+        .op = Operator::Equal,
+        .operand = ConstantExpression{UnitConstantExpression{lexeme}},
+      };
 
       std::ignore = compileError(Expression{std::move(comparisonPtr)});
     }

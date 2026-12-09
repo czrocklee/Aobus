@@ -324,9 +324,11 @@ namespace ao::audio
           otherAppNames.erase(first, last);
 
           addFinding(targetAssessment,
-                     QualityFinding{.kind = QualityFindingKind::MixedSources,
-                                    .quality = Quality::LinearIntervention,
-                                    .sharedApps = std::move(otherAppNames)});
+                     QualityFinding{
+                       .kind = QualityFindingKind::MixedSources,
+                       .quality = Quality::LinearIntervention,
+                       .sharedApps = std::move(otherAppNames),
+                     });
         }
       }
     }
@@ -343,17 +345,21 @@ namespace ao::audio
       {
         auto const isAmplification = node.maxSoftwareGain > 1.0F + kGainEpsilon;
         addFinding(assessment,
-                   QualityFinding{.kind = isAmplification ? QualityFindingKind::SoftwareAmplification
-                                                          : QualityFindingKind::SoftwareVolumeModification,
-                                  .quality = Quality::LinearIntervention,
-                                  .gain = representativeGain(node.maxSoftwareGain, node.minSoftwareGain)});
+                   QualityFinding{
+                     .kind = isAmplification ? QualityFindingKind::SoftwareAmplification
+                                             : QualityFindingKind::SoftwareVolumeModification,
+                     .quality = Quality::LinearIntervention,
+                     .gain = representativeGain(node.maxSoftwareGain, node.minSoftwareGain),
+                   });
       }
       else if (node.maxSoftwareGain > 1.0F + kGainEpsilon)
       {
         addFinding(assessment,
-                   QualityFinding{.kind = QualityFindingKind::SoftwareAmplification,
-                                  .quality = Quality::LinearIntervention,
-                                  .gain = node.maxSoftwareGain});
+                   QualityFinding{
+                     .kind = QualityFindingKind::SoftwareAmplification,
+                     .quality = Quality::LinearIntervention,
+                     .gain = node.maxSoftwareGain,
+                   });
       }
 
       if (node.hardwareVolumeNotUnity)
@@ -368,9 +374,11 @@ namespace ao::audio
         // A factor above unity keeps this kind: the provenance is unknown, so the backend evidence
         // does not support asserting software amplification or its clipping risk.
         addFinding(assessment,
-                   QualityFinding{.kind = QualityFindingKind::UnclassifiedVolumeModification,
-                                  .quality = Quality::LinearIntervention,
-                                  .gain = representativeGain(node.maxUnclassifiedGain, node.minUnclassifiedGain)});
+                   QualityFinding{
+                     .kind = QualityFindingKind::UnclassifiedVolumeModification,
+                     .quality = Quality::LinearIntervention,
+                     .gain = representativeGain(node.maxUnclassifiedGain, node.minUnclassifiedGain),
+                   });
       }
 
       if (node.isMuted)
@@ -397,12 +405,14 @@ namespace ao::audio
       auto const* fromNode = describeLocalSource ? &currentNode : changedFrom;
       auto const fromMask = describeLocalSource ? format.speakerMask : knownIdentity.speakerMask;
       auto const toMask = hasLocalRoleConflict ? nativeMask : channelSpeakerMask(currentNode);
-      return {.kind = QualityFindingKind::ChannelMapping,
-              .quality = Quality::LinearIntervention,
-              .optFromFormat = fromNode != nullptr ? fromNode->optFormat : std::nullopt,
-              .optToFormat = currentNode.optFormat,
-              .optFromSpeakerMask = channelFindingSpeakerMask(fromNode, fromMask),
-              .optToSpeakerMask = channelFindingSpeakerMask(&currentNode, toMask)};
+      return {
+        .kind = QualityFindingKind::ChannelMapping,
+        .quality = Quality::LinearIntervention,
+        .optFromFormat = fromNode != nullptr ? fromNode->optFormat : std::nullopt,
+        .optToFormat = currentNode.optFormat,
+        .optFromSpeakerMask = channelFindingSpeakerMask(fromNode, fromMask),
+        .optToSpeakerMask = channelFindingSpeakerMask(&currentNode, toMask),
+      };
     }
 
     void assessChannelTransition(flow::Node const* previousNode,
@@ -504,10 +514,12 @@ namespace ao::audio
       if (s1.sampleRate != s2.sampleRate)
       {
         addFinding(targetAssessment,
-                   QualityFinding{.kind = QualityFindingKind::Resampling,
-                                  .quality = Quality::LinearIntervention,
-                                  .optFromFormat = f1,
-                                  .optToFormat = f2});
+                   QualityFinding{
+                     .kind = QualityFindingKind::Resampling,
+                     .quality = Quality::LinearIntervention,
+                     .optFromFormat = f1,
+                     .optToFormat = f2,
+                   });
         optProvenPrecision.reset();
       }
 
@@ -517,10 +529,12 @@ namespace ao::audio
             optProvenPrecision.value_or(UINT8_MAX) <= s2.precisionBits)
         {
           addFinding(targetAssessment,
-                     QualityFinding{.kind = QualityFindingKind::LosslessRoundTrip,
-                                    .quality = Quality::LosslessFloat,
-                                    .optFromFormat = f1,
-                                    .optToFormat = f2});
+                     QualityFinding{
+                       .kind = QualityFindingKind::LosslessRoundTrip,
+                       .quality = Quality::LosslessFloat,
+                       .optFromFormat = f1,
+                       .optToFormat = f2,
+                     });
         }
         else if (isLosslessBitDepthChange(f1, f2))
         {
@@ -531,7 +545,8 @@ namespace ao::audio
                                                                  : QualityFindingKind::LosslessPadding,
               .quality = s2.sampleKind == SampleKind::FloatingPoint ? Quality::LosslessFloat : Quality::LosslessPadded,
               .optFromFormat = f1,
-              .optToFormat = f2});
+              .optToFormat = f2,
+            });
         }
         else if (s1.sampleKind == SampleKind::Integer && s2.sampleKind == SampleKind::Integer &&
                  optProvenPrecision.value_or(UINT8_MAX) <= s2.precisionBits)
@@ -543,18 +558,22 @@ namespace ao::audio
           // story. Any earlier truncation, gain, or mix clears the proven
           // precision, and this narrowing is then reported as truncation.
           addFinding(targetAssessment,
-                     QualityFinding{.kind = QualityFindingKind::LosslessRoundTrip,
-                                    .quality = Quality::LosslessPadded,
-                                    .optFromFormat = f1,
-                                    .optToFormat = f2});
+                     QualityFinding{
+                       .kind = QualityFindingKind::LosslessRoundTrip,
+                       .quality = Quality::LosslessPadded,
+                       .optFromFormat = f1,
+                       .optToFormat = f2,
+                     });
         }
         else
         {
           addFinding(targetAssessment,
-                     QualityFinding{.kind = QualityFindingKind::Truncation,
-                                    .quality = Quality::LinearIntervention,
-                                    .optFromFormat = f1,
-                                    .optToFormat = f2});
+                     QualityFinding{
+                       .kind = QualityFindingKind::Truncation,
+                       .quality = Quality::LinearIntervention,
+                       .optFromFormat = f1,
+                       .optToFormat = f2,
+                     });
         }
       }
     }

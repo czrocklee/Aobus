@@ -52,13 +52,15 @@ namespace ao::library::test
   {
     auto fixture = TrackStoreFixture{};
     auto const id = addCommittedTrack(fixture.library,
-                                      TrackSpec{.title = "First track",
-                                                .artist = "First artist",
-                                                .album = "First album",
-                                                .year = 2024,
-                                                .trackNumber = 2,
-                                                .trackTotal = 11,
-                                                .duration = std::chrono::minutes{3}});
+                                      TrackSpec{
+                                        .title = "First track",
+                                        .artist = "First artist",
+                                        .album = "First album",
+                                        .year = 2024,
+                                        .trackNumber = 2,
+                                        .trackTotal = 11,
+                                        .duration = std::chrono::minutes{3},
+                                      });
 
     auto const rtxn = fixture.library.readTransaction();
     auto const reader = fixture.store.reader(rtxn);
@@ -83,11 +85,13 @@ namespace ao::library::test
   {
     auto fixture = TrackStoreFixture{};
     auto const id = addCommittedTrack(fixture.library,
-                                      TrackSpec{.title = "Lookup track",
-                                                .artist = "Lookup artist",
-                                                .year = 1999,
-                                                .trackNumber = 5,
-                                                .duration = std::chrono::minutes{4}});
+                                      TrackSpec{
+                                        .title = "Lookup track",
+                                        .artist = "Lookup artist",
+                                        .year = 1999,
+                                        .trackNumber = 5,
+                                        .duration = std::chrono::minutes{4},
+                                      });
 
     auto const rtxn = fixture.library.readTransaction();
     auto optFound = fixture.store.reader(rtxn).get(id);
@@ -186,10 +190,12 @@ namespace ao::library::test
     {
       auto const artist = std::format("Artist {}", 10 + i);
       expectedArtists.push_back(artist);
-      ids.push_back(addCommittedTrack(
-        fixture.library,
-        TrackSpec{
-          .artist = artist, .uri = std::format("track_{}.flac", i), .trackNumber = static_cast<std::uint16_t>(i + 1)}));
+      ids.push_back(addCommittedTrack(fixture.library,
+                                      TrackSpec{
+                                        .artist = artist,
+                                        .uri = std::format("track_{}.flac", i),
+                                        .trackNumber = static_cast<std::uint16_t>(i + 1),
+                                      }));
     }
 
     auto const rtxn = fixture.library.readTransaction();

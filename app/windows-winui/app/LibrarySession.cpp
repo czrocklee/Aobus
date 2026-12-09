@@ -278,11 +278,13 @@ namespace ao::winui
                                  i18n::MessageCatalog textCatalog,
                                  rt::TextOrderingPolicy const& textOrderingPolicy,
                                  rt::CompletionAliasPolicy const& completionAliasPolicy)
-    : _storagePtr{std::make_unique<Storage>(std::move(stateRoot),
-                                            std::move(dispatcher),
-                                            std::move(textCatalog),
-                                            textOrderingPolicy,
-                                            completionAliasPolicy)}
+    : _storagePtr{
+        std::make_unique<Storage>(std::move(stateRoot),
+                                  std::move(dispatcher),
+                                  std::move(textCatalog),
+                                  textOrderingPolicy,
+                                  completionAliasPolicy),
+      }
   {
   }
 

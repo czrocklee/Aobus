@@ -170,10 +170,13 @@ namespace ao::uimodel::test
     auto const& catalog = ao::test::messageCatalog("en-US");
     auto const notificationFor = [&catalog](rt::AuthoringStatus const status)
     {
-      return listMembershipEditNotification(
-        catalog,
-        ListMembershipEditResult{
-          .status = status, .operation = ListMembershipOperation::Add, .listName = "Road", .tag = "road"});
+      return listMembershipEditNotification(catalog,
+                                            ListMembershipEditResult{
+                                              .status = status,
+                                              .operation = ListMembershipOperation::Add,
+                                              .listName = "Road",
+                                              .tag = "road",
+                                            });
     };
 
     SECTION("an applied or no-op edit informs briefly")

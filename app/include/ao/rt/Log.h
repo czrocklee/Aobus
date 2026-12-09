@@ -25,13 +25,13 @@ namespace ao::rt
     Warn = 3,
     Error = 4,
     Critical = 5,
-    Off = 6
+    Off = 6,
   };
 
   enum class LogConsoleMode : std::uint8_t
   {
     Enabled,
-    Disabled
+    Disabled,
   };
 
   class Log final

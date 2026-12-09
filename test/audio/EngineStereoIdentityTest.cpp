@@ -18,11 +18,13 @@ namespace ao::audio::test
   {
     auto const first = ao::test::TempFile{
       ao::test::wav::makeWav({.channels = 2, .sampleRate = 48000, .audioData = {0x11, 0x12, 0x23, 0x24}}), ".wav"};
-    auto nextSpec = ao::test::wav::Spec{.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                        .channels = 2,
-                                        .sampleRate = 48000,
-                                        .channelMask = 0x30,
-                                        .audioData = {0x35, 0x36, 0x47, 0x48}};
+    auto nextSpec = ao::test::wav::Spec{
+      .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+      .channels = 2,
+      .sampleRate = 48000,
+      .channelMask = 0x30,
+      .audioData = {0x35, 0x36, 0x47, 0x48},
+    };
 
     SECTION("known alternate roles")
     {

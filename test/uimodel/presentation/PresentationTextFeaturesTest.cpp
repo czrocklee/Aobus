@@ -106,14 +106,16 @@ namespace ao::uimodel::test
       CHECK_FALSE(trackGroupKeyLabel(catalog, key).empty());
     }
 
-    for (auto const kind : {rt::MissingTrackValueKind::Artist,
-                            rt::MissingTrackValueKind::Album,
-                            rt::MissingTrackValueKind::Year,
-                            rt::MissingTrackValueKind::Genre,
-                            rt::MissingTrackValueKind::Composer,
-                            rt::MissingTrackValueKind::Conductor,
-                            rt::MissingTrackValueKind::Ensemble,
-                            rt::MissingTrackValueKind::Work})
+    for (auto const kind : {
+           rt::MissingTrackValueKind::Artist,
+           rt::MissingTrackValueKind::Album,
+           rt::MissingTrackValueKind::Year,
+           rt::MissingTrackValueKind::Genre,
+           rt::MissingTrackValueKind::Composer,
+           rt::MissingTrackValueKind::Conductor,
+           rt::MissingTrackValueKind::Ensemble,
+           rt::MissingTrackValueKind::Work,
+         })
     {
       CHECK_FALSE(missingTrackValueLabel(catalog, kind).empty());
     }
@@ -486,15 +488,24 @@ namespace ao::uimodel::test
     static constexpr auto kExpected = std::array{
       ExpectedStatuses{
         .locale = "de-DE",
-        .filtered = {"Alle Treffer werden angezeigt: 1",
-                     "Alle Treffer werden angezeigt: 2",
-                     "Alle Treffer werden angezeigt: 10"},
-        .library = {"Alle Titel werden angezeigt: 1",
-                    "Alle Titel werden angezeigt: 2",
-                    "Alle Titel werden angezeigt: 10"},
-        .source = {"Alle Titel aus der Quelle werden angezeigt: 1",
-                   "Alle Titel aus der Quelle werden angezeigt: 2",
-                   "Alle Titel aus der Quelle werden angezeigt: 10"},
+        .filtered =
+          {
+            "Alle Treffer werden angezeigt: 1",
+            "Alle Treffer werden angezeigt: 2",
+            "Alle Treffer werden angezeigt: 10",
+          },
+        .library =
+          {
+            "Alle Titel werden angezeigt: 1",
+            "Alle Titel werden angezeigt: 2",
+            "Alle Titel werden angezeigt: 10",
+          },
+        .source =
+          {
+            "Alle Titel aus der Quelle werden angezeigt: 1",
+            "Alle Titel aus der Quelle werden angezeigt: 2",
+            "Alle Titel aus der Quelle werden angezeigt: 10",
+          },
         .partialFiltered = "Vorschau: 3 von 11 Treffern",
         .partialLibrary = "Vorschau: 3 von 11 Titeln aus der Bibliothek",
         .partialSource = "Vorschau: 3 von 11 Titeln aus der Quelle",
@@ -508,15 +519,24 @@ namespace ao::uimodel::test
       },
       ExpectedStatuses{
         .locale = "fr-FR",
-        .filtered = {"Affichage de toutes les correspondances : 1",
-                     "Affichage de toutes les correspondances : 2",
-                     "Affichage de toutes les correspondances : 10"},
-        .library = {"Affichage de tous les morceaux : 1",
-                    "Affichage de tous les morceaux : 2",
-                    "Affichage de tous les morceaux : 10"},
-        .source = {"Affichage de tous les morceaux de la source : 1",
-                   "Affichage de tous les morceaux de la source : 2",
-                   "Affichage de tous les morceaux de la source : 10"},
+        .filtered =
+          {
+            "Affichage de toutes les correspondances : 1",
+            "Affichage de toutes les correspondances : 2",
+            "Affichage de toutes les correspondances : 10",
+          },
+        .library =
+          {
+            "Affichage de tous les morceaux : 1",
+            "Affichage de tous les morceaux : 2",
+            "Affichage de tous les morceaux : 10",
+          },
+        .source =
+          {
+            "Affichage de tous les morceaux de la source : 1",
+            "Affichage de tous les morceaux de la source : 2",
+            "Affichage de tous les morceaux de la source : 10",
+          },
         .partialFiltered = "Aperçu : 3 sur 11 correspondances",
         .partialLibrary = "Aperçu : 3 sur 11 morceaux de la bibliothèque",
         .partialSource = "Aperçu : 3 sur 11 morceaux de la source",
@@ -530,13 +550,19 @@ namespace ao::uimodel::test
       },
       ExpectedStatuses{
         .locale = "es-ES",
-        .filtered = {"Mostrando todas las coincidencias: 1",
-                     "Mostrando todas las coincidencias: 2",
-                     "Mostrando todas las coincidencias: 10"},
+        .filtered =
+          {
+            "Mostrando todas las coincidencias: 1",
+            "Mostrando todas las coincidencias: 2",
+            "Mostrando todas las coincidencias: 10",
+          },
         .library = {"Mostrando todas las pistas: 1", "Mostrando todas las pistas: 2", "Mostrando todas las pistas: 10"},
-        .source = {"Mostrando todas las pistas del origen: 1",
-                   "Mostrando todas las pistas del origen: 2",
-                   "Mostrando todas las pistas del origen: 10"},
+        .source =
+          {
+            "Mostrando todas las pistas del origen: 1",
+            "Mostrando todas las pistas del origen: 2",
+            "Mostrando todas las pistas del origen: 10",
+          },
         .partialFiltered = "Vista previa: 3 de 11 coincidencias",
         .partialLibrary = "Vista previa: 3 de 11 pistas de la biblioteca",
         .partialSource = "Vista previa: 3 de 11 pistas del origen",
@@ -639,20 +665,26 @@ namespace ao::uimodel::test
     };
 
     static constexpr auto kExpected = std::array{
-      ExpectedRestoreSentence{.locale = "de-DE",
-                              .library = "Diese Wiederherstellung ersetzt Folgendes: "
-                                         "Bibliothekstitel und Listen.",
-                              .lists = "Diese Wiederherstellung ersetzt Folgendes: Listen."},
-      ExpectedRestoreSentence{.locale = "fr-FR",
-                              .library = "Cette restauration remplacera le contenu actuel du périmètre "
-                                         "suivant : morceaux et listes de la bibliothèque.",
-                              .lists = "Cette restauration remplacera le contenu actuel du "
-                                       "périmètre suivant : listes."},
-      ExpectedRestoreSentence{.locale = "es-ES",
-                              .library = "Esta restauración reemplazará el contenido actual de "
-                                         "este ámbito: pistas y listas de la biblioteca.",
-                              .lists = "Esta restauración reemplazará el contenido actual de "
-                                       "este ámbito: listas."},
+      ExpectedRestoreSentence{
+        .locale = "de-DE",
+        .library = "Diese Wiederherstellung ersetzt Folgendes: "
+                   "Bibliothekstitel und Listen.",
+        .lists = "Diese Wiederherstellung ersetzt Folgendes: Listen.",
+      },
+      ExpectedRestoreSentence{
+        .locale = "fr-FR",
+        .library = "Cette restauration remplacera le contenu actuel du périmètre "
+                   "suivant : morceaux et listes de la bibliothèque.",
+        .lists = "Cette restauration remplacera le contenu actuel du "
+                 "périmètre suivant : listes.",
+      },
+      ExpectedRestoreSentence{
+        .locale = "es-ES",
+        .library = "Esta restauración reemplazará el contenido actual de "
+                   "este ámbito: pistas y listas de la biblioteca.",
+        .lists = "Esta restauración reemplazará el contenido actual de "
+                 "este ámbito: listas.",
+      },
     };
 
     for (auto const& expected : kExpected)
@@ -662,16 +694,18 @@ namespace ao::uimodel::test
       {
         return i18n::requiredFormat(catalog,
                                     MessageId::LibraryRestoreConfirmation,
-                                    {{"scope", i18n::requiredText(catalog, scopeId)},
-                                     {"version", 2},
-                                     {"mode", "Full"},
-                                     {"tracksCreated", 1},
-                                     {"tracksUpdated", 2},
-                                     {"tracksDeleted", 3},
-                                     {"listsCreated", 4},
-                                     {"listsDeleted", 5},
-                                     {"dangling", 6},
-                                     {"invalidFilters", 7}});
+                                    {
+                                      {"scope", i18n::requiredText(catalog, scopeId)},
+                                      {"version", 2},
+                                      {"mode", "Full"},
+                                      {"tracksCreated", 1},
+                                      {"tracksUpdated", 2},
+                                      {"tracksDeleted", 3},
+                                      {"listsCreated", 4},
+                                      {"listsDeleted", 5},
+                                      {"dangling", 6},
+                                      {"invalidFilters", 7},
+                                    });
       };
 
       INFO("locale: " << expected.locale);
@@ -692,16 +726,18 @@ namespace ao::uimodel::test
       auto const message =
         i18n::requiredFormat(catalog,
                              MessageId::LibraryRestoreConfirmation,
-                             {{"scope", i18n::requiredText(catalog, MessageId::LibraryRestoreScopeLists)},
-                              {"version", 2},
-                              {"mode", "Full"},
-                              {"tracksCreated", 11},
-                              {"tracksUpdated", 12},
-                              {"tracksDeleted", 13},
-                              {"listsCreated", 14},
-                              {"listsDeleted", 15},
-                              {"dangling", 16},
-                              {"invalidFilters", 17}});
+                             {
+                               {"scope", i18n::requiredText(catalog, MessageId::LibraryRestoreScopeLists)},
+                               {"version", 2},
+                               {"mode", "Full"},
+                               {"tracksCreated", 11},
+                               {"tracksUpdated", 12},
+                               {"tracksDeleted", 13},
+                               {"listsCreated", 14},
+                               {"listsDeleted", 15},
+                               {"dangling", 16},
+                               {"invalidFilters", 17},
+                             });
 
       INFO("locale: " << locale);
 

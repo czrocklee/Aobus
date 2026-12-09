@@ -258,7 +258,9 @@ namespace ao::media::file::mp4
       constexpr std::size_t kTotalOffset = 4;
 
       return NumberPair{
-        .number = readBigEndianU16(*optData, kNumberOffset), .total = readBigEndianU16(*optData, kTotalOffset)};
+        .number = readBigEndianU16(*optData, kNumberOffset),
+        .total = readBigEndianU16(*optData, kTotalOffset),
+      };
     }
 
     void handleTrackNumbers(detail::ContentBuilder& builder, AtomView const& view)

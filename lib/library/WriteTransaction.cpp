@@ -91,8 +91,10 @@ namespace ao::library
     // space always satisfies the admission rule that it covers every row.
     IdSpace candidateIdSpace(WriteTransaction const& owner) const
     {
-      auto idSpace = IdSpace{.lastTrackId = candidateLastTrackId(owner),
-                             .lastListId = std::max(committedIdSpace.lastListId, lists->lastStoredId(owner))};
+      auto idSpace = IdSpace{
+        .lastTrackId = candidateLastTrackId(owner),
+        .lastListId = std::max(committedIdSpace.lastListId, lists->lastStoredId(owner)),
+      };
 
       if (optListWriter)
       {

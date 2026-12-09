@@ -131,10 +131,12 @@ namespace ao::media::file::opus
     // Identity starts at the first audio page. Retagging preserves it unless a
     // changed header-page count renumbers the audio pages retained here.
     auto const payloadOffset = demuxerRes->packetPageOffset(kFirstAudioPacketIndex);
-    return Index{.demuxer = std::move(*demuxerRes),
-                 .head = *headRes,
-                 .timeline = *timelineRes,
-                 .payload = payloadRange(payloadOffset, bytes().size() - payloadOffset)};
+    return Index{
+      .demuxer = std::move(*demuxerRes),
+      .head = *headRes,
+      .timeline = *timelineRes,
+      .payload = payloadRange(payloadOffset, bytes().size() - payloadOffset),
+    };
   }
 
   Result<File::Index> const& File::index() const

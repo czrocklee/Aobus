@@ -258,9 +258,11 @@ namespace ao::audio::test
     auto engine = Engine{std::move(backendPtr),
                          makeEngineTestDevice(),
                          makePathScriptedDecoderFactory({
-                           {.path = item.input.filePath,
-                            .info = makeScriptedStreamInfo(sourceFormat),
-                            .data = std::vector<std::byte>(4096, std::byte{0})},
+                           {
+                             .path = item.input.filePath,
+                             .info = makeScriptedStreamInfo(sourceFormat),
+                             .data = std::vector<std::byte>(4096, std::byte{0}),
+                           },
                          })};
     auto failureFuture = captureNextFailure(engine);
 
@@ -282,27 +284,32 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - source decode error transitions to Error and ends track")
   {
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
 
     auto const fmt = makeEngineTestFormat();
     auto const factory = [fmt](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = signalFormat(fmt);
-      auto decPtr = std::make_unique<ScriptedDecoderSession>(
-        DecodedStreamInfo{.sourceFormat = sourceFormat,
-                          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
-                          .duration = std::chrono::seconds{1},
-                          .isLossy = false});
+      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
+        .duration = std::chrono::seconds{1},
+        .isLossy = false,
+      });
 
       // First block succeeds (preroll), second block fails
       // 100,000 bytes at 44.1kHz stereo 16-bit is ~566ms, satisfying the 500ms preroll
-      decPtr->setReadScript({{.data = std::vector<std::byte>(100000, std::byte{0}), .endOfStream = false},
-                             {.endOfStream = false, .res = std::unexpected(Error{.message = "decode failed"})}});
+      decPtr->setReadScript({
+        {.data = std::vector<std::byte>(100000, std::byte{0}), .endOfStream = false},
+        {.endOfStream = false, .res = std::unexpected(Error{.message = "decode failed"})},
+      });
       return decPtr;
     };
 

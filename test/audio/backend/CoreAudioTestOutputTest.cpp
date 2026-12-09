@@ -49,29 +49,39 @@ namespace ao::audio::backend::test
 
   TEST_CASE("resolveCoreAudioTestOutput returns the owning non-default exact Core Audio device")
   {
-    auto devices = std::vector<Device>{{.id = DeviceId{"builtin-uid"},
-                                        .displayName = "Built-in Output",
-                                        .description = "Apple",
-                                        .isDefault = true,
-                                        .backendId = kBackendCoreAudio},
-                                       {.id = DeviceId{"BlackHole2ch_UID"},
-                                        .displayName = "BlackHole 2ch",
-                                        .description = "PipeWire virtual",
-                                        .backendId = kBackendPipeWire},
-                                       {.id = DeviceId{"BlackHole2ch_UID"},
-                                        .displayName = "BlackHole 2ch",
-                                        .description = "Existential Audio",
-                                        .isDefault = false,
-                                        .backendId = kBackendCoreAudio}};
+    auto devices = std::vector<Device>{
+      {
+        .id = DeviceId{"builtin-uid"},
+        .displayName = "Built-in Output",
+        .description = "Apple",
+        .isDefault = true,
+        .backendId = kBackendCoreAudio,
+      },
+      {
+        .id = DeviceId{"BlackHole2ch_UID"},
+        .displayName = "BlackHole 2ch",
+        .description = "PipeWire virtual",
+        .backendId = kBackendPipeWire,
+      },
+      {
+        .id = DeviceId{"BlackHole2ch_UID"},
+        .displayName = "BlackHole 2ch",
+        .description = "Existential Audio",
+        .isDefault = false,
+        .backendId = kBackendCoreAudio,
+      },
+    };
 
     auto const selectedRes = audio::test::resolveCoreAudioTestOutput(devices, "BlackHole2ch_UID");
 
     REQUIRE(selectedRes);
-    devices[2] = Device{.id = DeviceId{"replacement-uid"},
-                        .displayName = "Replacement",
-                        .description = "Changed source",
-                        .isDefault = true,
-                        .backendId = kBackendPipeWire};
+    devices[2] = Device{
+      .id = DeviceId{"replacement-uid"},
+      .displayName = "Replacement",
+      .description = "Changed source",
+      .isDefault = true,
+      .backendId = kBackendPipeWire,
+    };
     CHECK(selectedRes->id == "BlackHole2ch_UID");
     CHECK(selectedRes->displayName == "BlackHole 2ch");
     CHECK(selectedRes->description == "Existential Audio");
@@ -81,11 +91,15 @@ namespace ao::audio::backend::test
 
   TEST_CASE("resolveCoreAudioTestOutput rejects an empty UID without selecting a device")
   {
-    auto const devices = std::vector<Device>{{.id = DeviceId{"builtin-uid"},
-                                              .displayName = "Built-in Output",
-                                              .description = "Apple",
-                                              .isDefault = true,
-                                              .backendId = kBackendCoreAudio}};
+    auto const devices = std::vector<Device>{
+      {
+        .id = DeviceId{"builtin-uid"},
+        .displayName = "Built-in Output",
+        .description = "Apple",
+        .isDefault = true,
+        .backendId = kBackendCoreAudio,
+      },
+    };
 
     auto const selectedRes = audio::test::resolveCoreAudioTestOutput(devices, "");
 
@@ -95,16 +109,22 @@ namespace ao::audio::backend::test
 
   TEST_CASE("resolveCoreAudioTestOutput does not fall back from a non-exact UID")
   {
-    auto const devices = std::vector<Device>{{.id = DeviceId{"builtin-uid"},
-                                              .displayName = "Built-in Output",
-                                              .description = "Apple",
-                                              .isDefault = true,
-                                              .backendId = kBackendCoreAudio},
-                                             {.id = DeviceId{"BlackHole2ch_UID"},
-                                              .displayName = "BlackHole 2ch",
-                                              .description = "Existential Audio",
-                                              .isDefault = false,
-                                              .backendId = kBackendCoreAudio}};
+    auto const devices = std::vector<Device>{
+      {
+        .id = DeviceId{"builtin-uid"},
+        .displayName = "Built-in Output",
+        .description = "Apple",
+        .isDefault = true,
+        .backendId = kBackendCoreAudio,
+      },
+      {
+        .id = DeviceId{"BlackHole2ch_UID"},
+        .displayName = "BlackHole 2ch",
+        .description = "Existential Audio",
+        .isDefault = false,
+        .backendId = kBackendCoreAudio,
+      },
+    };
     auto requestedUid = std::string_view{};
 
     SECTION("missing UID")
@@ -145,21 +165,29 @@ namespace ao::audio::backend::test
 
   TEST_CASE("resolveCoreAudioTestOutput rejects a duplicate Core Audio UID instead of selecting the first")
   {
-    auto const devices = std::vector<Device>{{.id = DeviceId{"BlackHole2ch_UID"},
-                                              .displayName = "BlackHole 2ch",
-                                              .description = "first",
-                                              .isDefault = true,
-                                              .backendId = kBackendCoreAudio},
-                                             {.id = DeviceId{"BlackHole2ch_UID"},
-                                              .displayName = "BlackHole 2ch copy",
-                                              .description = "second",
-                                              .isDefault = false,
-                                              .backendId = kBackendCoreAudio},
-                                             {.id = DeviceId{"builtin-uid"},
-                                              .displayName = "Built-in Output",
-                                              .description = "Apple",
-                                              .isDefault = false,
-                                              .backendId = kBackendCoreAudio}};
+    auto const devices = std::vector<Device>{
+      {
+        .id = DeviceId{"BlackHole2ch_UID"},
+        .displayName = "BlackHole 2ch",
+        .description = "first",
+        .isDefault = true,
+        .backendId = kBackendCoreAudio,
+      },
+      {
+        .id = DeviceId{"BlackHole2ch_UID"},
+        .displayName = "BlackHole 2ch copy",
+        .description = "second",
+        .isDefault = false,
+        .backendId = kBackendCoreAudio,
+      },
+      {
+        .id = DeviceId{"builtin-uid"},
+        .displayName = "Built-in Output",
+        .description = "Apple",
+        .isDefault = false,
+        .backendId = kBackendCoreAudio,
+      },
+    };
 
     auto const selectedRes = audio::test::resolveCoreAudioTestOutput(devices, "BlackHole2ch_UID");
 
@@ -169,16 +197,22 @@ namespace ao::audio::backend::test
 
   TEST_CASE("resolveCoreAudioTestOutput does not accept another backend's matching UID")
   {
-    auto const devices = std::vector<Device>{{.id = DeviceId{"builtin-uid"},
-                                              .displayName = "Built-in Output",
-                                              .description = "Apple",
-                                              .isDefault = true,
-                                              .backendId = kBackendCoreAudio},
-                                             {.id = DeviceId{"BlackHole2ch_UID"},
-                                              .displayName = "BlackHole 2ch",
-                                              .description = "PipeWire virtual",
-                                              .isDefault = false,
-                                              .backendId = kBackendPipeWire}};
+    auto const devices = std::vector<Device>{
+      {
+        .id = DeviceId{"builtin-uid"},
+        .displayName = "Built-in Output",
+        .description = "Apple",
+        .isDefault = true,
+        .backendId = kBackendCoreAudio,
+      },
+      {
+        .id = DeviceId{"BlackHole2ch_UID"},
+        .displayName = "BlackHole 2ch",
+        .description = "PipeWire virtual",
+        .isDefault = false,
+        .backendId = kBackendPipeWire,
+      },
+    };
 
     auto const selectedRes = audio::test::resolveCoreAudioTestOutput(devices, "BlackHole2ch_UID");
 

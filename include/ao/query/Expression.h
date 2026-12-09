@@ -20,7 +20,7 @@ namespace ao::query
     Metadata,
     Property,
     Tag,
-    Custom
+    Custom,
   };
 
   struct VariableExpression
@@ -68,7 +68,7 @@ namespace ao::query
     GreaterEqual,
     In,
     Add,
-    Exists
+    Exists,
   };
 
   struct BinaryExpression

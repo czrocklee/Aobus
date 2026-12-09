@@ -496,9 +496,10 @@ namespace ao::winui
       return;
     }
 
-    auto presentation =
-      rt::NavigationPresentation{.mode = rt::NavigationPresentationMode::Override,
-                                 .spec = resolveListAuthoringPresentation(_listPresentations, *res, expression)};
+    auto presentation = rt::NavigationPresentation{
+      .mode = rt::NavigationPresentationMode::Override,
+      .spec = resolveListAuthoringPresentation(_listPresentations, *res, expression),
+    };
 
     auto const navigatedRes = _trackList.navigateTo(*res, std::move(presentation));
 

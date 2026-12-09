@@ -188,10 +188,12 @@ namespace ao::winui::test
     {
       if (auto const optComponent = schema.component(node.type); optComponent)
       {
-        for (auto const slot : {uimodel::ActionSlot::PrimaryClick,
-                                uimodel::ActionSlot::PrimaryLongPress,
-                                uimodel::ActionSlot::SecondaryClick,
-                                uimodel::ActionSlot::SecondaryLongPress})
+        for (auto const slot : {
+               uimodel::ActionSlot::PrimaryClick,
+               uimodel::ActionSlot::PrimaryLongPress,
+               uimodel::ActionSlot::SecondaryClick,
+               uimodel::ActionSlot::SecondaryLongPress,
+             })
         {
           auto const optActionId = optComponent->actionId(node, slot);
 
@@ -348,16 +350,22 @@ namespace ao::winui::test
   {
     // A theme section that no node claims is a colour the user can set and
     // never see, so each preset must reach every slot its own half names.
-    for (auto const& [preset, expected] : {std::pair{ShellPreset::Modern,
-                                                     std::vector{ThemeSurface::Surface,
-                                                                 ThemeSurface::ModernNavigation,
-                                                                 ThemeSurface::ModernInspector,
-                                                                 ThemeSurface::ModernNowPlaying}},
-                                           std::pair{ShellPreset::Classic,
-                                                     std::vector{ThemeSurface::Surface,
-                                                                 ThemeSurface::ClassicToolbar,
-                                                                 ThemeSurface::ClassicTree,
-                                                                 ThemeSurface::ClassicStatusBar}}})
+    for (auto const& [preset, expected] : {
+           std::pair{ShellPreset::Modern,
+                     std::vector{
+                       ThemeSurface::Surface,
+                       ThemeSurface::ModernNavigation,
+                       ThemeSurface::ModernInspector,
+                       ThemeSurface::ModernNowPlaying,
+                     }},
+           std::pair{ShellPreset::Classic,
+                     std::vector{
+                       ThemeSurface::Surface,
+                       ThemeSurface::ClassicToolbar,
+                       ThemeSurface::ClassicTree,
+                       ThemeSurface::ClassicStatusBar,
+                     }},
+         })
     {
       auto const resource = shellPresetResource(preset);
       INFO("preset " << resource);

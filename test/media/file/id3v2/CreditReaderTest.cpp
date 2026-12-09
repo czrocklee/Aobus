@@ -113,22 +113,34 @@ namespace ao::media::file::mpeg::id3v2::test
     };
     auto const examples = std::array{
       Example{nulJoined({"Guitar", "Keith"}), {{.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"}}},
-      Example{nulJoined({"Guitar", "", "Piano", "Keith"}),
-              {{.name = "Keith", .kind = CreditKind::Performer, .role = "Piano"}}},
+      Example{
+        nulJoined({"Guitar", "", "Piano", "Keith"}),
+        {{.name = "Keith", .kind = CreditKind::Performer, .role = "Piano"}},
+      },
       Example{nulJoined({"Guitar", "Keith", ""}), {{.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"}}},
       Example{nulJoined({"", "Keith"}), {{.name = "Keith", .kind = CreditKind::Performer}}},
       Example{nulJoined({"Guitar", " \t"}), {}},
       Example{
-        nulJoined({"Guitar", "Keith", "Violin"}), {{.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"}}},
+        nulJoined({"Guitar", "Keith", "Violin"}),
+        {{.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"}},
+      },
       Example{"", {}},
       Example{std::string(512, '\0'), {}},
-      Example{nulJoined({"\xEF\xBB\xBF", "Anne", "Violin", "Bob"}),
-              {{.name = "Anne", .kind = CreditKind::Performer},
-               {.name = "Bob", .kind = CreditKind::Performer, .role = "Violin"}}},
-      Example{nulJoined({"Piano", "\xEF\xBB\xBF", "Violin", "Bob"}),
-              {{.name = "Bob", .kind = CreditKind::Performer, .role = "Violin"}}},
-      Example{nulJoined({"Piano\xED\xA0\x80", "Anne\xED\xA0\x80"}),
-              {{.name = "Anne\xED\xA0\x80", .kind = CreditKind::Performer, .role = "Piano\xED\xA0\x80"}}},
+      Example{
+        nulJoined({"\xEF\xBB\xBF", "Anne", "Violin", "Bob"}),
+        {
+          {.name = "Anne", .kind = CreditKind::Performer},
+          {.name = "Bob", .kind = CreditKind::Performer, .role = "Violin"},
+        },
+      },
+      Example{
+        nulJoined({"Piano", "\xEF\xBB\xBF", "Violin", "Bob"}),
+        {{.name = "Bob", .kind = CreditKind::Performer, .role = "Violin"}},
+      },
+      Example{
+        nulJoined({"Piano\xED\xA0\x80", "Anne\xED\xA0\x80"}),
+        {{.name = "Anne\xED\xA0\x80", .kind = CreditKind::Performer, .role = "Piano\xED\xA0\x80"}},
+      },
     };
 
     for (auto const& example : examples)
@@ -164,30 +176,52 @@ namespace ao::media::file::mpeg::id3v2::test
       std::vector<Credit> expected;
     };
     auto const examples = std::array{
-      Example{"Guitar",
-              "Keith, Don",
-              {{.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"},
-               {.name = "Don", .kind = CreditKind::Performer, .role = "Guitar"}}},
-      Example{"Guitar",
-              "A,, B , ,C",
-              {{.name = "A", .kind = CreditKind::Performer, .role = "Guitar"},
-               {.name = "B", .kind = CreditKind::Performer, .role = "Guitar"},
-               {.name = "C", .kind = CreditKind::Performer, .role = "Guitar"}}},
+      Example{
+        "Guitar",
+        "Keith, Don",
+        {
+          {.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"},
+          {.name = "Don", .kind = CreditKind::Performer, .role = "Guitar"},
+        },
+      },
+      Example{
+        "Guitar",
+        "A,, B , ,C",
+        {
+          {.name = "A", .kind = CreditKind::Performer, .role = "Guitar"},
+          {.name = "B", .kind = CreditKind::Performer, .role = "Guitar"},
+          {.name = "C", .kind = CreditKind::Performer, .role = "Guitar"},
+        },
+      },
       Example{"Guitar", "Keith,", {{.name = "Keith", .kind = CreditKind::Performer, .role = "Guitar"}}},
       Example{
-        "Piano, Organ", "Anne; Bob", {{.name = "Anne; Bob", .kind = CreditKind::Performer, .role = "Piano, Organ"}}},
+        "Piano, Organ",
+        "Anne; Bob",
+        {{.name = "Anne; Bob", .kind = CreditKind::Performer, .role = "Piano, Organ"}},
+      },
       Example{"Guitar", ", ,", {}},
-      Example{" Guitar \t",
-              "  Anne ,  Bob  ",
-              {{.name = "Anne", .kind = CreditKind::Performer, .role = "Guitar"},
-               {.name = "Bob", .kind = CreditKind::Performer, .role = "Guitar"}}},
       Example{
-        " \t\n\r\f\vGuitar \t\n\r\f\v", "Anne", {{.name = "Anne", .kind = CreditKind::Performer, .role = "Guitar"}}},
+        " Guitar \t",
+        "  Anne ,  Bob  ",
+        {
+          {.name = "Anne", .kind = CreditKind::Performer, .role = "Guitar"},
+          {.name = "Bob", .kind = CreditKind::Performer, .role = "Guitar"},
+        },
+      },
+      Example{
+        " \t\n\r\f\vGuitar \t\n\r\f\v",
+        "Anne",
+        {{.name = "Anne", .kind = CreditKind::Performer, .role = "Guitar"}},
+      },
       // The source syntax cannot distinguish a surname comma from an artist separator.
-      Example{"Violin",
-              "Smith, John",
-              {{.name = "Smith", .kind = CreditKind::Performer, .role = "Violin"},
-               {.name = "John", .kind = CreditKind::Performer, .role = "Violin"}}},
+      Example{
+        "Violin",
+        "Smith, John",
+        {
+          {.name = "Smith", .kind = CreditKind::Performer, .role = "Violin"},
+          {.name = "John", .kind = CreditKind::Performer, .role = "Violin"},
+        },
+      },
     };
 
     for (auto const& example : examples)
@@ -203,24 +237,30 @@ namespace ao::media::file::mpeg::id3v2::test
   {
     auto const inputs = std::array{
       textContent(Encoding::Latin1,
-                  nulJoined({"Guitar",
-                             std::string_view{"Ren\xE9"
-                                              "e",
-                                              5}})),
+                  nulJoined({
+                    "Guitar",
+                    std::string_view{"Ren\xE9"
+                                     "e",
+                                     5},
+                  })),
       utf16Content(Encoding::Utf16Be, false, {"Piano", "Anne"}),
       utf16Content(Encoding::Ucs2, true, {"Piano", "Anne"}),
       utf16Content(Encoding::Ucs2, true, {"Piano", "", "Violin", "Bob"}),
       textContent(Encoding::Utf8,
-                  nulJoined({"Guitar",
-                             std::string_view{"\xEF\xBB\xBF"
-                                              "Anne",
-                                              7}})),
+                  nulJoined({
+                    "Guitar",
+                    std::string_view{"\xEF\xBB\xBF"
+                                     "Anne",
+                                     7},
+                  })),
     };
     auto const expected = std::array{
-      Credit{.name = "Ren\xC3\xA9"
-                     "e",
-             .kind = CreditKind::Performer,
-             .role = "Guitar"},
+      Credit{
+        .name = "Ren\xC3\xA9"
+                "e",
+        .kind = CreditKind::Performer,
+        .role = "Guitar",
+      },
       Credit{.name = "Anne", .kind = CreditKind::Performer, .role = "Piano"},
       Credit{.name = "Anne", .kind = CreditKind::Performer, .role = "Piano"},
       Credit{.name = "Bob", .kind = CreditKind::Performer, .role = "Violin"},
@@ -240,7 +280,18 @@ namespace ao::media::file::mpeg::id3v2::test
     "ID3v2 TMCL - shared decoding preserves empty positions comma pairing and trailing values in every encoding")
   {
     auto const values = std::initializer_list<std::string_view>{
-      "", "Anne", "Piano", "", "Guitar, Bass", "Bob, Cara", "Violin", "Dan", "Odd role", "", ""};
+      "",
+      "Anne",
+      "Piano",
+      "",
+      "Guitar, Bass",
+      "Bob, Cara",
+      "Violin",
+      "Dan",
+      "Odd role",
+      "",
+      "",
+    };
     auto const text = nulJoined(values);
     auto const inputs = std::array{
       textContent(Encoding::Latin1, text),
@@ -294,21 +345,23 @@ namespace ao::media::file::mpeg::id3v2::test
   {
     // Matching ignores ASCII case and surrounding whitespace. Other involvements,
     // empty names, and an odd final involvement contribute nothing.
-    auto const text = nulJoined({"arranger",
-                                 "Ann",
-                                 " Producer ",
-                                 "Smith, John",
-                                 "composer",
-                                 "Carl",
-                                 "engineer",
-                                 "",
-                                 "ENGINEER",
-                                 "Eve",
-                                 "mix",
-                                 "Max",
-                                 "DJ-mix",
-                                 "Dee",
-                                 "producer"});
+    auto const text = nulJoined({
+      "arranger",
+      "Ann",
+      " Producer ",
+      "Smith, John",
+      "composer",
+      "Carl",
+      "engineer",
+      "",
+      "ENGINEER",
+      "Eve",
+      "mix",
+      "Max",
+      "DJ-mix",
+      "Dee",
+      "producer",
+    });
     auto const expected = std::vector<Credit>{
       {.name = "Ann", .kind = CreditKind::Arranger},
       {.name = "Smith, John", .kind = CreditKind::Producer},
@@ -456,29 +509,45 @@ namespace ao::media::file::mpeg::id3v2::test
       std::vector<Credit> expected;
     };
     auto const examples = std::array{
-      Example{"TPE3",
-              textContent(Encoding::Latin1,
-                          nulJoined({std::string_view{"Ren\xE9"
-                                                      "e",
-                                                      5},
-                                     "Bob"})),
-              {{.name = "Ren\xC3\xA9"
-                        "e",
-                .kind = CreditKind::Conductor},
-               {.name = "Bob", .kind = CreditKind::Conductor}}},
-      Example{"TPE3",
-              utf16Content(Encoding::Utf16Be, false, {"A", "B"}),
-              {{.name = "A", .kind = CreditKind::Conductor}, {.name = "B", .kind = CreditKind::Conductor}}},
-      Example{"TXXX",
-              utf16Content(Encoding::Ucs2, true, {"soloist", "Anne", "Bob"}),
-              {{.name = "Anne", .kind = CreditKind::Soloist}, {.name = "Bob", .kind = CreditKind::Soloist}}},
-      Example{"TXXX",
-              textContent(Encoding::Utf8,
-                          nulJoined({"conductor",
-                                     "A",
-                                     "\xEF\xBB\xBF"
-                                     "B"})),
-              {{.name = "A", .kind = CreditKind::Conductor}, {.name = "B", .kind = CreditKind::Conductor}}},
+      Example{
+        "TPE3",
+        textContent(Encoding::Latin1,
+                    nulJoined({
+                      std::string_view{"Ren\xE9"
+                                       "e",
+                                       5},
+                      "Bob",
+                    })),
+        {
+          {
+            .name = "Ren\xC3\xA9"
+                    "e",
+            .kind = CreditKind::Conductor,
+          },
+          {.name = "Bob", .kind = CreditKind::Conductor},
+        },
+      },
+      Example{
+        "TPE3",
+        utf16Content(Encoding::Utf16Be, false, {"A", "B"}),
+        {{.name = "A", .kind = CreditKind::Conductor}, {.name = "B", .kind = CreditKind::Conductor}},
+      },
+      Example{
+        "TXXX",
+        utf16Content(Encoding::Ucs2, true, {"soloist", "Anne", "Bob"}),
+        {{.name = "Anne", .kind = CreditKind::Soloist}, {.name = "Bob", .kind = CreditKind::Soloist}},
+      },
+      Example{
+        "TXXX",
+        textContent(Encoding::Utf8,
+                    nulJoined({
+                      "conductor",
+                      "A",
+                      "\xEF\xBB\xBF"
+                      "B",
+                    })),
+        {{.name = "A", .kind = CreditKind::Conductor}, {.name = "B", .kind = CreditKind::Conductor}},
+      },
     };
 
     for (auto const& example : examples)

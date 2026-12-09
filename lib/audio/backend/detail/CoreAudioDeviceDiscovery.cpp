@@ -30,12 +30,16 @@ namespace ao::audio::backend::detail
 {
   namespace
   {
-    constexpr auto kGlobalMain = ::AudioObjectPropertyAddress{.mSelector = 0U,
-                                                              .mScope = ::kAudioObjectPropertyScopeGlobal,
-                                                              .mElement = ::kAudioObjectPropertyElementMain};
-    constexpr auto kOutputMain = ::AudioObjectPropertyAddress{.mSelector = 0U,
-                                                              .mScope = ::kAudioObjectPropertyScopeOutput,
-                                                              .mElement = ::kAudioObjectPropertyElementMain};
+    constexpr auto kGlobalMain = ::AudioObjectPropertyAddress{
+      .mSelector = 0U,
+      .mScope = ::kAudioObjectPropertyScopeGlobal,
+      .mElement = ::kAudioObjectPropertyElementMain,
+    };
+    constexpr auto kOutputMain = ::AudioObjectPropertyAddress{
+      .mSelector = 0U,
+      .mScope = ::kAudioObjectPropertyScopeOutput,
+      .mElement = ::kAudioObjectPropertyElementMain,
+    };
 
     template<typename Value>
     bool tryReadScalar(::AudioObjectID const object, ::AudioObjectPropertyAddress address, Value& value) noexcept
@@ -203,10 +207,12 @@ namespace ao::audio::backend::detail
         name = uid;
       }
 
-      devices.push_back({.id = DeviceId{std::move(uid)},
-                         .displayName = std::move(name),
-                         .description = readString(deviceId, ::kAudioObjectPropertyManufacturer),
-                         .backendId = kBackendCoreAudio});
+      devices.push_back({
+        .id = DeviceId{std::move(uid)},
+        .displayName = std::move(name),
+        .description = readString(deviceId, ::kAudioObjectPropertyManufacturer),
+        .backendId = kBackendCoreAudio,
+      });
     }
 
     return orderCoreAudioDevices(std::move(devices), defaultUid);

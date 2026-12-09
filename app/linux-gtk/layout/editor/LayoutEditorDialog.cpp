@@ -910,10 +910,12 @@ namespace ao::gtk::layout::editor
           presentErrorDialog(gtkText(_textCatalog, MessageId::GtkLayoutInvalidComponentIds),
                              i18n::requiredFormat(_textCatalog,
                                                   MessageId::GtkLayoutValidationComponent,
-                                                  {{"preset", presetId},
-                                                   {"component", firstError.componentId},
-                                                   {"type", firstError.componentType},
-                                                   {"detail", firstError.message}}));
+                                                  {
+                                                    {"preset", presetId},
+                                                    {"component", firstError.componentId},
+                                                    {"type", firstError.componentType},
+                                                    {"detail", firstError.message},
+                                                  }));
           return false;
         }
 
@@ -939,9 +941,13 @@ namespace ao::gtk::layout::editor
     AppDialog::presentMessage(*this,
                               title,
                               message,
-                              {AppDialogAction{.label = gtkText(_textCatalog, MessageId::GtkCommonOk),
-                                               .responseId = Gtk::ResponseType::OK,
-                                               .role = AppDialogActionRole::Primary}},
+                              {
+                                AppDialogAction{
+                                  .label = gtkText(_textCatalog, MessageId::GtkCommonOk),
+                                  .responseId = Gtk::ResponseType::OK,
+                                  .role = AppDialogActionRole::Primary,
+                                },
+                              },
                               Gtk::ResponseType::OK);
   }
 
@@ -1318,52 +1324,74 @@ namespace ao::gtk::layout::editor
         }
       };
 
-      addCommon({.name = "hexpand",
-                 .kind = PropertyKind::Bool,
-                 .label = "Expand Horizontal",
-                 .defaultValue = LayoutValue{false}});
-      addCommon({.name = "vexpand",
-                 .kind = PropertyKind::Bool,
-                 .label = "Expand Vertical",
-                 .defaultValue = LayoutValue{false}});
-      addCommon({.name = "halign",
-                 .kind = PropertyKind::Enum,
-                 .label = "Horizontal Align",
-                 .defaultValue = LayoutValue{std::string{"fill"}},
-                 .enumValues = {"fill", "start", "end", "center"}});
-      addCommon({.name = "valign",
-                 .kind = PropertyKind::Enum,
-                 .label = "Vertical Align",
-                 .defaultValue = LayoutValue{std::string{"fill"}},
-                 .enumValues = {"fill", "start", "end", "center"}});
-      addCommon({.name = "widthRequest",
-                 .kind = PropertyKind::Int,
-                 .label = "Width Request",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}});
-      addCommon({.name = "heightRequest",
-                 .kind = PropertyKind::Int,
-                 .label = "Height Request",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}});
-      addCommon({.name = "x",
-                 .kind = PropertyKind::Int,
-                 .label = "X",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(0)}});
-      addCommon({.name = "y",
-                 .kind = PropertyKind::Int,
-                 .label = "Y",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(0)}});
-      addCommon({.name = "width",
-                 .kind = PropertyKind::Int,
-                 .label = "Width",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}});
-      addCommon({.name = "height",
-                 .kind = PropertyKind::Int,
-                 .label = "Height",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)}});
-      addCommon({.name = "zIndex",
-                 .kind = PropertyKind::Int,
-                 .label = "Z-Index",
-                 .defaultValue = LayoutValue{static_cast<std::int64_t>(0)}});
+      addCommon({
+        .name = "hexpand",
+        .kind = PropertyKind::Bool,
+        .label = "Expand Horizontal",
+        .defaultValue = LayoutValue{false},
+      });
+      addCommon({
+        .name = "vexpand",
+        .kind = PropertyKind::Bool,
+        .label = "Expand Vertical",
+        .defaultValue = LayoutValue{false},
+      });
+      addCommon({
+        .name = "halign",
+        .kind = PropertyKind::Enum,
+        .label = "Horizontal Align",
+        .defaultValue = LayoutValue{std::string{"fill"}},
+        .enumValues = {"fill", "start", "end", "center"},
+      });
+      addCommon({
+        .name = "valign",
+        .kind = PropertyKind::Enum,
+        .label = "Vertical Align",
+        .defaultValue = LayoutValue{std::string{"fill"}},
+        .enumValues = {"fill", "start", "end", "center"},
+      });
+      addCommon({
+        .name = "widthRequest",
+        .kind = PropertyKind::Int,
+        .label = "Width Request",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+      });
+      addCommon({
+        .name = "heightRequest",
+        .kind = PropertyKind::Int,
+        .label = "Height Request",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+      });
+      addCommon({
+        .name = "x",
+        .kind = PropertyKind::Int,
+        .label = "X",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
+      });
+      addCommon({
+        .name = "y",
+        .kind = PropertyKind::Int,
+        .label = "Y",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
+      });
+      addCommon({
+        .name = "width",
+        .kind = PropertyKind::Int,
+        .label = "Width",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+      });
+      addCommon({
+        .name = "height",
+        .kind = PropertyKind::Int,
+        .label = "Height",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(-1)},
+      });
+      addCommon({
+        .name = "zIndex",
+        .kind = PropertyKind::Int,
+        .label = "Z-Index",
+        .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
+      });
 
       if (!layoutProps.empty())
       {

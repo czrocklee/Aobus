@@ -923,10 +923,12 @@ namespace ao::rt::test
       static constexpr std::uint64_t kPinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024;
 
       ao::test::TempDir tempDir;
-      library::MusicLibrary musicLibrary{ao::test::requireValue(
-        library::MusicLibrary::open(tempDir.path(),
-                                    tempDir.path(),
-                                    library::MusicLibrary::Options{.pinnedMapBytes = kPinnedMapBytes}))};
+      library::MusicLibrary musicLibrary{
+        ao::test::requireValue(
+          library::MusicLibrary::open(tempDir.path(),
+                                      tempDir.path(),
+                                      library::MusicLibrary::Options{.pinnedMapBytes = kPinnedMapBytes})),
+      };
       std::vector<TrackId> ids;
     };
 
@@ -1381,8 +1383,11 @@ namespace ao::rt::test
         auto const insertionIndex = _trackIds.size();
         _trackIds.append_range(moved);
         auto script = delta::RegularTrackEditScript{
-          .edits = {delta::RemoveRange{.start = start, .trackIds = moved},
-                    delta::InsertRange{.start = insertionIndex, .trackIds = std::move(moved)}},
+          .edits =
+            {
+              delta::RemoveRange{.start = start, .trackIds = moved},
+              delta::InsertRange{.start = insertionIndex, .trackIds = std::move(moved)},
+            },
         };
         auto const published = tryPublishDelta(std::move(script), previousSize);
         REQUIRE(published);

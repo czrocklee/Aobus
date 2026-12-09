@@ -30,15 +30,18 @@ namespace ao::audio
       .channels = format.channels,
       .precisionBits = encodingNominalBits(format.encoding),
       .sampleKind = isFloatEncoding(format.encoding) ? SampleKind::FloatingPoint : SampleKind::Integer,
-      .speakerMask = format.speakerMask};
+      .speakerMask = format.speakerMask,
+    };
   }
 
   constexpr PcmFormat pcmFormat(SignalFormat const& signal, SampleEncoding const encoding) noexcept
   {
-    return PcmFormat{.sampleRate = signal.sampleRate,
-                     .channels = signal.channels,
-                     .encoding = encoding,
-                     .speakerMask = signal.speakerMask};
+    return PcmFormat{
+      .sampleRate = signal.sampleRate,
+      .channels = signal.channels,
+      .encoding = encoding,
+      .speakerMask = signal.speakerMask,
+    };
   }
 
   constexpr std::size_t frameBytes(PcmFormat const& format) noexcept

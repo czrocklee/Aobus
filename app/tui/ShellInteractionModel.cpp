@@ -142,19 +142,23 @@ namespace ao::tui
       case Overlay::Help: return {};
       case Overlay::ListChooser:
       {
-        auto const unavailable = std::to_array({ftxui::Event::Return,
-                                                ftxui::Event::Character("j"),
-                                                ftxui::Event::Character("k"),
-                                                ftxui::Event::Character("/")});
+        auto const unavailable = std::to_array({
+          ftxui::Event::Return,
+          ftxui::Event::Character("j"),
+          ftxui::Event::Character("k"),
+          ftxui::Event::Character("/"),
+        });
         auto const pinKey = keymapPlan.shortcutFor(KeyAction::TogglePinnedLists, unavailable);
         return i18n::requiredFormat(textCatalog,
                                     i18n::MessageId::TuiShellHintLists,
-                                    {{"toggleState", "unbound"},
-                                     {"toggleKey", ""},
-                                     {"pinState", pinKey.empty() ? "unbound" : "bound"},
-                                     {"pinKey", pinKey},
-                                     {"openKey", "Enter"},
-                                     {"closeKey", "Esc"}});
+                                    {
+                                      {"toggleState", "unbound"},
+                                      {"toggleKey", ""},
+                                      {"pinState", pinKey.empty() ? "unbound" : "bound"},
+                                      {"pinKey", pinKey},
+                                      {"openKey", "Enter"},
+                                      {"closeKey", "Esc"},
+                                    });
       }
       case Overlay::QualityPanel: return overlayHintText(textCatalog, i18n::MessageId::TuiShellHintPipeline);
       case Overlay::OutputDevices: return overlayHintText(textCatalog, i18n::MessageId::TuiShellHintOutput);

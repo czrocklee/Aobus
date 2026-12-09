@@ -866,10 +866,12 @@ library:
     REQUIRE(fixture.run({"lib", "export", exportPath, "--mode", "list-only"}).status == 0);
     REQUIRE(fixture.run({"list", "create", "--name", "Target only"}).status == 0);
 
-    for (auto const* spelling : {"--confirm-destructive-restore=",
-                                 "--confirm-destructive-restore={}",
-                                 "--lib.import.confirm-destructive-restore=",
-                                 "-h-confirm-destructive-restore={}"})
+    for (auto const* spelling : {
+           "--confirm-destructive-restore=",
+           "--confirm-destructive-restore={}",
+           "--lib.import.confirm-destructive-restore=",
+           "-h-confirm-destructive-restore={}",
+         })
     {
       CAPTURE(spelling);
       auto const result = fixture.run({"lib", "import", exportPath, "--mode", "restore", spelling});
@@ -877,13 +879,15 @@ library:
       CHECK(result.out.empty());
     }
 
-    auto result = fixture.run({"lib",
-                               "import",
-                               exportPath,
-                               "--mode",
-                               "restore",
-                               "--confirm-destructive-restore",
-                               "-h-lib.import.confirm-destructive-restore=true"});
+    auto result = fixture.run({
+      "lib",
+      "import",
+      exportPath,
+      "--mode",
+      "restore",
+      "--confirm-destructive-restore",
+      "-h-lib.import.confirm-destructive-restore=true",
+    });
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, "OPTIONS:"));
 

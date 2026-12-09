@@ -63,10 +63,12 @@ namespace ao::rt::test
   namespace
   {
     constexpr std::size_t kTrackCount = 10000;
-    constexpr auto kKinds = std::to_array({library::CreditKind::Conductor,
-                                           library::CreditKind::Ensemble,
-                                           library::CreditKind::Soloist,
-                                           library::CreditKind::Performer});
+    constexpr auto kKinds = std::to_array({
+      library::CreditKind::Conductor,
+      library::CreditKind::Ensemble,
+      library::CreditKind::Soloist,
+      library::CreditKind::Performer,
+    });
 
     enum class CreditShape : std::uint8_t
     {
@@ -119,9 +121,11 @@ namespace ao::rt::test
       {
         for (std::size_t index = 2; index < 32; ++index)
         {
-          entries.push_back({.name = std::format("Conductor member {:02}", index),
-                             .kind = library::CreditKind::Conductor,
-                             .role = std::format("Instrument role {:02}", index % 8)});
+          entries.push_back({
+            .name = std::format("Conductor member {:02}", index),
+            .kind = library::CreditKind::Conductor,
+            .role = std::format("Instrument role {:02}", index % 8),
+          });
         }
       }
       else if (shape == CreditShape::AllKinds)
@@ -140,7 +144,8 @@ namespace ao::rt::test
       library::MusicLibrary storage{
         ao::test::requireValue(library::MusicLibrary::open(tempDir.path(),
                                                            tempDir.path(),
-                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024}))};
+                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024})),
+      };
       std::vector<TrackId> ids;
     };
 
@@ -257,10 +262,12 @@ namespace ao::rt::test
       std::size_t visited = 0;
       measure(
         measurements,
-        {.capability = "credits-primary",
-         .scenario = "physical-first-id-and-count",
-         .dataset = dataset,
-         .inputCount = fixture.ids.size()},
+        {
+          .capability = "credits-primary",
+          .scenario = "physical-first-id-and-count",
+          .dataset = dataset,
+          .inputCount = fixture.ids.size(),
+        },
         warmups,
         samples,
         [&] { visited = 0; },
@@ -296,10 +303,12 @@ namespace ao::rt::test
       auto rows = std::vector<TrackRow>{};
       measure(
         measurements,
-        {.capability = "credits-primary",
-         .scenario = "compact-row-materialization",
-         .dataset = dataset,
-         .inputCount = fixture.ids.size()},
+        {
+          .capability = "credits-primary",
+          .scenario = "compact-row-materialization",
+          .dataset = dataset,
+          .inputCount = fixture.ids.size(),
+        },
         warmups,
         samples,
         [&] { rows = {}; },
@@ -376,10 +385,12 @@ namespace ao::rt::test
         auto const expected = query.matches ? reversed : std::vector<TrackId>{};
         measure(
           measurements,
-          {.capability = "credits-query",
-           .scenario = std::string{query.scenario},
-           .dataset = dataset,
-           .inputCount = fixture.ids.size()},
+          {
+            .capability = "credits-query",
+            .scenario = std::string{query.scenario},
+            .dataset = dataset,
+            .inputCount = fixture.ids.size(),
+          },
           warmups,
           samples,
           [] {},
@@ -398,10 +409,12 @@ namespace ao::rt::test
       auto projectionPtr = std::unique_ptr<TrackListProjection>{};
       measure(
         measurements,
-        {.capability = "credits-primary",
-         .scenario = "conductor-title-sort-fresh-cache",
-         .dataset = dataset,
-         .inputCount = fixture.ids.size()},
+        {
+          .capability = "credits-primary",
+          .scenario = "conductor-title-sort-fresh-cache",
+          .dataset = dataset,
+          .inputCount = fixture.ids.size(),
+        },
         warmups,
         samples,
         [] {},
@@ -501,10 +514,12 @@ namespace ao::rt::test
       };
       measure(
         measurements,
-        {.capability = "credits-completion",
-         .scenario = "fresh-snapshot-all-vocabularies",
-         .dataset = dataset,
-         .inputCount = fixture.ids.size()},
+        {
+          .capability = "credits-completion",
+          .scenario = "fresh-snapshot-all-vocabularies",
+          .dataset = dataset,
+          .inputCount = fixture.ids.size(),
+        },
         warmups,
         samples,
         [&]
@@ -516,10 +531,12 @@ namespace ao::rt::test
         validate);
       measure(
         measurements,
-        {.capability = "credits-completion",
-         .scenario = "cached-all-vocabularies",
-         .dataset = dataset,
-         .inputCount = fixture.ids.size()},
+        {
+          .capability = "credits-completion",
+          .scenario = "cached-all-vocabularies",
+          .dataset = dataset,
+          .inputCount = fixture.ids.size(),
+        },
         warmups,
         samples,
         [] {},
@@ -565,17 +582,25 @@ namespace ao::rt::test
 
         if (!ensemble.empty())
         {
-          auto updateRes = commands.updateMetadata(
-            targets.subspan(index, 1),
-            MetadataPatch{.optCredits = CreditReplacement{
-                            .kinds = std::bitset<library::kCreditKindCount>{0b0010}, .entries = std::move(ensemble)}});
+          auto updateRes = commands.updateMetadata(targets.subspan(index, 1),
+                                                   MetadataPatch{
+                                                     .optCredits =
+                                                       CreditReplacement{
+                                                         .kinds = std::bitset<library::kCreditKindCount>{0b0010},
+                                                         .entries = std::move(ensemble),
+                                                       },
+                                                   });
           REQUIRE(updateRes);
         }
       }
 
-      auto const restore =
-        MetadataPatch{.optCredits = CreditReplacement{
-                        .kinds = std::bitset<library::kCreditKindCount>{0b0001}, .entries = originalConductors}};
+      auto const restore = MetadataPatch{
+        .optCredits =
+          CreditReplacement{
+            .kinds = std::bitset<library::kCreditKindCount>{0b0001},
+            .entries = originalConductors,
+          },
+      };
       struct Edit final
       {
         std::string_view scenario;
@@ -583,7 +608,8 @@ namespace ao::rt::test
         std::vector<library::Credit> expected;
       };
       auto const replacement = std::vector<library::Credit>{
-        {.name = "Replacement conductor", .kind = library::CreditKind::Conductor, .role = "Replacement role"}};
+        {.name = "Replacement conductor", .kind = library::CreditKind::Conductor, .role = "Replacement role"},
+      };
       auto edits = std::vector<Edit>{
         {"scoped-conductor-replace-binding-through-reply", replacement, replacement},
         {"scoped-conductor-clear-binding-through-reply", {}, {}},
@@ -611,18 +637,24 @@ namespace ao::rt::test
         auto expected = edit.expected;
         expected.append_range(retained);
         bool const isChanged = expected != baseline;
-        auto const patch =
-          MetadataPatch{.optCredits = CreditReplacement{
-                          .kinds = std::bitset<library::kCreditKindCount>{0b0001}, .entries = edit.authored}};
+        auto const patch = MetadataPatch{
+          .optCredits =
+            CreditReplacement{
+              .kinds = std::bitset<library::kCreditKindCount>{0b0001},
+              .entries = edit.authored,
+            },
+        };
         auto replyRes = Result<UpdateTrackMetadataReply>{};
         std::uint64_t revision = 0;
         std::size_t beforePublications = 0;
         measure(
           measurements,
-          {.capability = "credits-edit",
-           .scenario = std::string{edit.scenario},
-           .dataset = dataset + "/targets=32",
-           .inputCount = targets.size()},
+          {
+            .capability = "credits-edit",
+            .scenario = std::string{edit.scenario},
+            .dataset = dataset + "/targets=32",
+            .inputCount = targets.size(),
+          },
           warmups,
           samples,
           [&]
@@ -667,12 +699,13 @@ namespace ao::rt::test
     auto const samples = configuredCount("AOBUS_PERF_SAMPLES", 20, 1);
     auto const warmups = configuredCount("AOBUS_PERF_WARMUPS", 1, 0);
     auto measurements = std::vector<Measurement>{};
-    measurements.push_back(
-      {.capability = "credits-size",
-       .scenario = "compact-track-row-sizeof",
-       .dataset = "abi-structure-only/not-heap-or-rss",
-       .inputCount = 1,
-       .optByteMetric = Measurement::ByteMetric{.kind = "sizeof-track-row", .count = sizeof(TrackRow)}});
+    measurements.push_back({
+      .capability = "credits-size",
+      .scenario = "compact-track-row-sizeof",
+      .dataset = "abi-structure-only/not-heap-or-rss",
+      .inputCount = 1,
+      .optByteMetric = Measurement::ByteMetric{.kind = "sizeof-track-row", .count = sizeof(TrackRow)},
+    });
 
     auto const sizes = rt::detail::RuntimeOperationProbe::projectionStorageSizes();
 
@@ -684,12 +717,13 @@ namespace ao::rt::test
          }))
     {
       REQUIRE(bytes > 0);
-      measurements.push_back(
-        {.capability = "credits-size",
-         .scenario = std::string{scenario},
-         .dataset = "abi-structure-only/excludes-arena-payload-map-buckets-heap-rss",
-         .inputCount = 1,
-         .optByteMetric = Measurement::ByteMetric{.kind = "sizeof-actual-projection-type", .count = bytes}});
+      measurements.push_back({
+        .capability = "credits-size",
+        .scenario = std::string{scenario},
+        .dataset = "abi-structure-only/excludes-arena-payload-map-buckets-heap-rss",
+        .inputCount = 1,
+        .optByteMetric = Measurement::ByteMetric{.kind = "sizeof-actual-projection-type", .count = bytes},
+      });
     }
 
     for (auto const& [shape, label] : kShapes)

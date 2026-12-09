@@ -174,9 +174,12 @@ namespace ao::rt::test
     CAPTURE(repeatMode);
     std::size_t committedStarts = 0;
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
-      .finalOpenFailureFileNames = {"transport-playable-0.flac",
-                                    "transport-playable-1.flac",
-                                    "transport-playable-2.flac"},
+      .finalOpenFailureFileNames =
+        {
+          "transport-playable-0.flac",
+          "transport-playable-1.flac",
+          "transport-playable-2.flac",
+        },
     }};
     fixture.buildFourTrackManualView();
     countCommittedStarts(fixture, committedStarts);
@@ -644,18 +647,23 @@ namespace ao::rt::test
     std::size_t committedStarts = 0;
     auto failureGate = audio::test::StagedFailureGate{};
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
-      .finalOpenFailureFileNames = {"transport-playable-0.flac",
-                                    "transport-playable-1.flac",
-                                    "transport-playable-3.flac"},
+      .finalOpenFailureFileNames =
+        {
+          "transport-playable-0.flac",
+          "transport-playable-1.flac",
+          "transport-playable-3.flac",
+        },
       .stagedFailureFileNames = {"transport-playable-2.flac"},
       .stagedFailureGate = &failureGate,
     }};
     auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
-    auto const tracks = std::array{fixture.addPlayableTrack("First failure"),
-                                   fixture.addPlayableTrack("Second failure"),
-                                   fixture.addPlayableTrack("First recovery"),
-                                   fixture.addPlayableTrack("Final setup failure after recovery"),
-                                   fixture.addPlayableTrack("Second recovery")};
+    auto const tracks = std::array{
+      fixture.addPlayableTrack("First failure"),
+      fixture.addPlayableTrack("Second failure"),
+      fixture.addPlayableTrack("First recovery"),
+      fixture.addPlayableTrack("Final setup failure after recovery"),
+      fixture.addPlayableTrack("Second recovery"),
+    };
     fixture.openManualView(tracks);
     countCommittedStarts(fixture, committedStarts);
     std::size_t nowPlayingEvents = 0;
@@ -1058,11 +1066,13 @@ namespace ao::rt::test
       .stagedFailureGate = &failureGate,
     }};
     auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
-    auto const tracks = std::array{fixture.addPlayableTrack("First refusal"),
-                                   fixture.addPlayableTrack("Second refusal"),
-                                   fixture.addPlayableTrack("Started route"),
-                                   fixture.addPlayableTrack("Third refusal"),
-                                   fixture.addPlayableTrack("Second start")};
+    auto const tracks = std::array{
+      fixture.addPlayableTrack("First refusal"),
+      fixture.addPlayableTrack("Second refusal"),
+      fixture.addPlayableTrack("Started route"),
+      fixture.addPlayableTrack("Third refusal"),
+      fixture.addPlayableTrack("Second start"),
+    };
     fixture.openManualView(tracks);
     scriptBackendOpens(fixture, script);
     bool settled = false;

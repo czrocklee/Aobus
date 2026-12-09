@@ -212,10 +212,12 @@ namespace ao::media::wav::test
 
     SECTION("extensible valid bits narrower than the container")
     {
-      auto data = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                          .bitsPerSample = 32,
-                                          .validBitsPerSample = 24,
-                                          .audioData = {0, 0, 0, 0}});
+      auto data = ao::test::wav::makeWav({
+        .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+        .bitsPerSample = 32,
+        .validBitsPerSample = 24,
+        .audioData = {0, 0, 0, 0},
+      });
       auto res = parseWave(utility::bytes::view(data.data(), data.size()));
 
       REQUIRE_FALSE(res);

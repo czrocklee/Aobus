@@ -500,9 +500,11 @@ namespace ao::library::test
         {
           auto members = std::array{TrackBuilder::makeEmpty()};
           auto& track = members.front();
-          auto const credits = std::array{CreditView{.name = "Leader", .kind = CreditKind::Conductor},
-                                          CreditView{.name = "Guest", .role = "Piano"},
-                                          CreditView{.name = "Guest", .role = "Organ"}};
+          auto const credits = std::array{
+            CreditView{.name = "Leader", .kind = CreditKind::Conductor},
+            CreditView{.name = "Guest", .role = "Piano"},
+            CreditView{.name = "Guest", .role = "Organ"},
+          };
           track.metadata()
             .clearTitleExplicitly()
             .artist("Ensemble")

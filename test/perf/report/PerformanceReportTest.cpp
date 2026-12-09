@@ -26,7 +26,8 @@ namespace ao::rt::test
     {
       return {
         BaselineRecord{.benchmark = "phase \"one\"\n", .metrics = {{"elapsed\\path", 7, "us"}, {"count", 0, "item"}}},
-        BaselineRecord{.benchmark = "phase two", .metrics = {{"memory\tchange", -3, "KiB"}}}};
+        BaselineRecord{.benchmark = "phase two", .metrics = {{"memory\tchange", -3, "KiB"}}},
+      };
     }
 
     constexpr auto kExpectedBaseline = R"({

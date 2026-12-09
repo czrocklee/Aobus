@@ -180,7 +180,11 @@ namespace ao::winui::layout
         message.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackNoVisibleColumns)));
         message.TextWrapping(winrt::Microsoft::UI::Xaml::TextWrapping::Wrap);
         _columnsRecovery.Margin(Thickness{
-          .Left = kRecoveryMargin, .Top = kRecoveryMargin, .Right = kRecoveryMargin, .Bottom = kRecoveryMargin});
+          .Left = kRecoveryMargin,
+          .Top = kRecoveryMargin,
+          .Right = kRecoveryMargin,
+          .Bottom = kRecoveryMargin,
+        });
         _columnsRecovery.Spacing(kRecoverySpacing);
         _columnsRecovery.Children().Append(message);
 
@@ -272,7 +276,7 @@ namespace ao::winui::layout
         Stale,
         Updating,
         UpdateRequested,
-        Ready
+        Ready,
       };
 
       bool acceptsRowInput() const

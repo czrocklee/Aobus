@@ -1055,7 +1055,8 @@ namespace ao::tui
     {
       return std::unexpected{PresentationSelectionError{
         .message = chromeText(_textCatalog, i18n::MessageId::TuiLibraryPresentationViewChanged),
-        .severity = rt::NotificationSeverity::Warning}};
+        .severity = rt::NotificationSeverity::Warning,
+      }};
     }
 
     if (auto eligibility = uimodel::trackPresentationEligibility(_textCatalog, _currentListId, id);
@@ -1078,7 +1079,8 @@ namespace ao::tui
       APP_LOG_WARN("TUI could not apply presentation '{}': {}", key, res.error().message);
       return std::unexpected{PresentationSelectionError{
         .message = chromeText(_textCatalog, i18n::MessageId::TuiLibraryPresentationApplyFailed),
-        .severity = rt::NotificationSeverity::Warning}};
+        .severity = rt::NotificationSeverity::Warning,
+      }};
     }
 
     auto snapshotRes = materializeView(_activeViewId);

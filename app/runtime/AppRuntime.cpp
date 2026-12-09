@@ -75,7 +75,7 @@ namespace ao::rt
       , playback{playbackBootstrap.createPlaybackService(core.async().callbackExecutor(),
                                                          playbackSuccession,
                                                          core.musicLibrary(),
-                                                         core.library().changes())}
+                                                         core.library().changes()),}
       , workspaceService{core.async().callbackExecutor(), viewService, core.musicLibrary(), core.library().changes()}
       , workspaceConfigStorePtr{std::move(workspaceConfigPtr)}
       , playbackSessionPersistence{playbackSessionConfigStoreValue != nullptr ? *playbackSessionConfigStoreValue

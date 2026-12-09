@@ -336,23 +336,27 @@ namespace ao::uimodel
 
     if (after.ready != before.ready)
     {
-      mark({PlaybackCommand::Play,
-            PlaybackCommand::Pause,
-            PlaybackCommand::PlayPause,
-            PlaybackCommand::Next,
-            PlaybackCommand::Previous,
-            PlaybackCommand::ToggleShuffle,
-            PlaybackCommand::CycleRepeat});
+      mark({
+        PlaybackCommand::Play,
+        PlaybackCommand::Pause,
+        PlaybackCommand::PlayPause,
+        PlaybackCommand::Next,
+        PlaybackCommand::Previous,
+        PlaybackCommand::ToggleShuffle,
+        PlaybackCommand::CycleRepeat,
+      });
     }
 
     if (after.nowPlayingTrackId != before.nowPlayingTrackId)
     {
-      mark({PlaybackCommand::Play,
-            PlaybackCommand::Pause,
-            PlaybackCommand::PlayPause,
-            PlaybackCommand::Stop,
-            PlaybackCommand::Next,
-            PlaybackCommand::Previous});
+      mark({
+        PlaybackCommand::Play,
+        PlaybackCommand::Pause,
+        PlaybackCommand::PlayPause,
+        PlaybackCommand::Stop,
+        PlaybackCommand::Next,
+        PlaybackCommand::Previous,
+      });
     }
 
     if (after.hasDeferredResume != before.hasDeferredResume ||

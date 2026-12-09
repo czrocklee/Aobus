@@ -25,7 +25,7 @@ namespace ao::uimodel
   enum class LibraryScanMode : std::uint8_t
   {
     Eager,
-    FastBootstrap
+    FastBootstrap,
   };
 
   struct LibraryScanIssue final

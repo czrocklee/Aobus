@@ -40,9 +40,11 @@ namespace ao::audio::detail
       return static_cast<std::uint32_t>(std::min<std::size_t>(frames, std::numeric_limits<std::uint32_t>::max()));
     };
 
-    return {.bytesWritten = bytesWritten,
-            .positionFrameOffset = frameCount(positionStartBytes),
-            .positionFrames = frameCount(positionBytes),
-            .drained = drained};
+    return {
+      .bytesWritten = bytesWritten,
+      .positionFrameOffset = frameCount(positionStartBytes),
+      .positionFrames = frameCount(positionBytes),
+      .drained = drained,
+    };
   }
 } // namespace ao::audio::detail

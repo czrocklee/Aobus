@@ -49,31 +49,36 @@ namespace ao::query::test
 
     TrackSpec formatTrackSpec()
     {
-      return TrackSpec{.title = "Cello Suite",
-                       .artist = "Johann Sebastian Bach",
-                       .album = "Solo Works",
-                       .albumArtist = "Bach",
-                       .composer = "Bach",
-                       .work = "BWV 1007",
-                       .movement = "Prelude",
-                       .genre = "Classical",
-                       .year = 1720,
-                       .trackNumber = 3,
-                       .trackTotal = 6,
-                       .discNumber = 1,
-                       .discTotal = 2,
-                       .movementNumber = 1,
-                       .movementTotal = 6,
-                       .duration = std::chrono::seconds{143},
-                       .bitrate = 912000,
-                       .sampleRate = 96000,
-                       .channels = 2,
-                       .bitDepth = 24,
-                       .codec = AudioCodec::Flac,
-                       .customPairs = {{"catalog", "Archiv 123"}},
-                       .credits = {{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
-                                   {.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
-                                   {.name = "Yo-Yo Ma", .kind = CreditKind::Soloist}}};
+      return TrackSpec{
+        .title = "Cello Suite",
+        .artist = "Johann Sebastian Bach",
+        .album = "Solo Works",
+        .albumArtist = "Bach",
+        .composer = "Bach",
+        .work = "BWV 1007",
+        .movement = "Prelude",
+        .genre = "Classical",
+        .year = 1720,
+        .trackNumber = 3,
+        .trackTotal = 6,
+        .discNumber = 1,
+        .discTotal = 2,
+        .movementNumber = 1,
+        .movementTotal = 6,
+        .duration = std::chrono::seconds{143},
+        .bitrate = 912000,
+        .sampleRate = 96000,
+        .channels = 2,
+        .bitDepth = 24,
+        .codec = AudioCodec::Flac,
+        .customPairs = {{"catalog", "Archiv 123"}},
+        .credits =
+          {
+            {.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
+            {.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
+            {.name = "Yo-Yo Ma", .kind = CreditKind::Soloist},
+          },
+      };
     }
 
     std::string evaluate(std::string_view expression, TrackFixture& fixture)
@@ -151,14 +156,17 @@ namespace ao::query::test
 
   TEST_CASE("FormatExpression - joins selected credit names preserving duplicates and kind order")
   {
-    auto fixture = TrackFixture{TrackSpec{.credits = {
-                                            {.name = "Player; literal", .kind = CreditKind::Performer, .role = "Piano"},
-                                            {.name = "Second", .kind = CreditKind::Conductor},
-                                            {.name = "Orchestra", .kind = CreditKind::Ensemble},
-                                            {.name = "First", .kind = CreditKind::Conductor},
-                                            {.name = "First", .kind = CreditKind::Conductor, .role = "Other role"},
-                                            {.name = "Solo", .kind = CreditKind::Soloist},
-                                          }}};
+    auto fixture = TrackFixture{TrackSpec{
+      .credits =
+        {
+          {.name = "Player; literal", .kind = CreditKind::Performer, .role = "Piano"},
+          {.name = "Second", .kind = CreditKind::Conductor},
+          {.name = "Orchestra", .kind = CreditKind::Ensemble},
+          {.name = "First", .kind = CreditKind::Conductor},
+          {.name = "First", .kind = CreditKind::Conductor, .role = "Other role"},
+          {.name = "Solo", .kind = CreditKind::Soloist},
+        },
+    }};
 
     CHECK(evaluate("$conductor", fixture) == "Second; First; First");
     CHECK(evaluate("$ensemble", fixture) == "Orchestra");

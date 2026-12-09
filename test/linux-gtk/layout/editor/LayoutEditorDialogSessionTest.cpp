@@ -53,12 +53,13 @@ namespace ao::gtk::layout::editor::test
     {
       DialogSessionFixture()
       {
-        registerStandardComponents(
-          registry,
-          ownerPtr->runtime(),
-          uimodel::LibraryEditing{ownerPtr->libraryCommands()},
-          ShellLayoutCollaborators{
-            .textCatalog = textCatalog, .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
+        registerStandardComponents(registry,
+                                   ownerPtr->runtime(),
+                                   uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                                   ShellLayoutCollaborators{
+                                     .textCatalog = textCatalog,
+                                     .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                                   });
         actionRegistry.tryRegisterAction(
           {.id = "playback.showOutputDeviceSelector", .label = "Output Device", .category = "Playback"}, {});
         actionRegistry.tryRegisterAction(

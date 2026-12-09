@@ -85,20 +85,25 @@ namespace ao::uimodel::test
   TEST_CASE("TrackFilterCompleter - completes every live Quick-filter value kind")
   {
     auto libraryFixture = rt::test::MusicLibraryFixture{};
-    auto const trackId = library::test::addTrackWithUniqueFixtureUri(
-      libraryFixture.library(),
-      library::test::TrackSpec{.title = "Title Match",
-                               .artist = "Artist Match",
-                               .album = "Album Match",
-                               .albumArtist = "Album Artist Match",
-                               .genre = "Genre Match",
-                               .composer = "Composer Match",
-                               .work = "Work Match",
-                               .movement = "Movement Match",
-                               .credits = {{"Conductor Match", library::CreditKind::Conductor, ""},
-                                           {"Ensemble Match", library::CreditKind::Ensemble, ""},
-                                           {"Soloist Match", library::CreditKind::Soloist, ""}},
-                               .tags = {"Tag Match"}});
+    auto const trackId =
+      library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
+                                                  library::test::TrackSpec{
+                                                    .title = "Title Match",
+                                                    .artist = "Artist Match",
+                                                    .album = "Album Match",
+                                                    .albumArtist = "Album Artist Match",
+                                                    .genre = "Genre Match",
+                                                    .composer = "Composer Match",
+                                                    .work = "Work Match",
+                                                    .movement = "Movement Match",
+                                                    .credits =
+                                                      {
+                                                        {"Conductor Match", library::CreditKind::Conductor, ""},
+                                                        {"Ensemble Match", library::CreditKind::Ensemble, ""},
+                                                        {"Soloist Match", library::CreditKind::Soloist, ""},
+                                                      },
+                                                    .tags = {"Tag Match"},
+                                                  });
     auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
@@ -304,15 +309,17 @@ namespace ao::uimodel::test
 
     auto const add = [&](std::string_view prefix, std::string_view title)
     { return Selection{prefix, title, libraryFixture.addTrack(title)}; };
-    auto const selections = std::array{add("Nul", std::string_view{"Nul\0Song", 8}),
-                                       add("Nul", R"(Nul\x00Song)"),
-                                       add("Page", "Page\fBreak"),
-                                       add("Page", R"(Page\x0CBreak)"),
-                                       add("DEL", "DEL\x7FSong"),
-                                       add("DEL", R"(DEL\x7FSong)"),
-                                       add("NEL", "NEL\u0085Song"),
-                                       add("NEL", R"(NEL\x85Song)"),
-                                       add("Line", "Line\nBreak")};
+    auto const selections = std::array{
+      add("Nul", std::string_view{"Nul\0Song", 8}),
+      add("Nul", R"(Nul\x00Song)"),
+      add("Page", "Page\fBreak"),
+      add("Page", R"(Page\x0CBreak)"),
+      add("DEL", "DEL\x7FSong"),
+      add("DEL", R"(DEL\x7FSong)"),
+      add("NEL", "NEL\u0085Song"),
+      add("NEL", R"(NEL\x85Song)"),
+      add("Line", "Line\nBreak"),
+    };
     auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};

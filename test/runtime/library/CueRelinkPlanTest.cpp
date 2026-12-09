@@ -267,26 +267,32 @@ namespace ao::rt::test
 
   TEST_CASE("CUE relink plan - Error admission requires a typed binding failure and observed carrier facts")
   {
-    auto source = ScanItem{.uri = "old.wav",
-                           .classification = ScanClassification::Missing,
-                           .audioPayloadLength = 17,
-                           .audioSignature = {},
-                           .trackId = TrackId{1}};
+    auto source = ScanItem{
+      .uri = "old.wav",
+      .classification = ScanClassification::Missing,
+      .audioPayloadLength = 17,
+      .audioSignature = {},
+      .trackId = TrackId{1},
+    };
     source.audioSignature.bytes.front() = std::byte{1};
-    auto destination = ScanItem{.uri = "new.wav",
-                                .fullPath = "/new.wav",
-                                .classification = ScanClassification::Error,
-                                .optMtime = FileTimestamp{},
-                                .audioPayloadLength = source.audioPayloadLength,
-                                .audioSignature = source.audioSignature};
+    auto destination = ScanItem{
+      .uri = "new.wav",
+      .fullPath = "/new.wav",
+      .classification = ScanClassification::Error,
+      .optMtime = FileTimestamp{},
+      .audioPayloadLength = source.audioPayloadLength,
+      .audioSignature = source.audioSignature,
+    };
     CHECK_FALSE(isRelinkDestination(destination));
     CHECK_FALSE(canRelinkItems(source, destination));
 
-    for (auto const diagnostic : {ScanCueDiagnostic::InvalidEncoding,
-                                  ScanCueDiagnostic::SheetUnreadableOrMalformed,
-                                  ScanCueDiagnostic::AmbiguousSheets,
-                                  ScanCueDiagnostic::UnsupportedCarrier,
-                                  ScanCueDiagnostic::LayoutMismatch})
+    for (auto const diagnostic : {
+           ScanCueDiagnostic::InvalidEncoding,
+           ScanCueDiagnostic::SheetUnreadableOrMalformed,
+           ScanCueDiagnostic::AmbiguousSheets,
+           ScanCueDiagnostic::UnsupportedCarrier,
+           ScanCueDiagnostic::LayoutMismatch,
+         })
     {
       destination.cueDiagnostic = diagnostic;
       CHECK(isRelinkDestination(destination));

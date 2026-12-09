@@ -237,10 +237,12 @@ namespace ao::tui::test
   {
     auto libraryFixture = rt::test::MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
-                                                library::test::TrackSpec{.title = "Expression Track",
-                                                                         .artist = "Aimer",
-                                                                         .uri = "tui-expression-completion.flac",
-                                                                         .duration = std::chrono::seconds{120}});
+                                                library::test::TrackSpec{
+                                                  .title = "Expression Track",
+                                                  .artist = "Aimer",
+                                                  .uri = "tui-expression-completion.flac",
+                                                  .duration = std::chrono::seconds{120},
+                                                });
     auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = uimodel::TrackFilterCompleter{service};
@@ -270,20 +272,24 @@ namespace ao::tui::test
   TEST_CASE("CommandCompletion - translates an interior filter range into shell offsets")
   {
     std::size_t calls = 0;
-    auto const optCompletion = completeCommandDraft(
-      ao::test::englishMessageCatalog(),
-      "filter $ar = Aimer",
-      10,
-      CommandCompletionContext{.filterCompleter = [&calls](std::string_view text, std::size_t cursor, std::size_t)
-                               {
-                                 ++calls;
-                                 CHECK(text == "$ar = Aimer");
-                                 CHECK(cursor == 3);
-                                 return rt::CompletionResult{
-                                   .replaceBegin = 0,
-                                   .replaceEnd = 3,
-                                   .items = {rt::CompletionItem{.displayText = "$artist", .insertText = "$artist"}}};
-                               }});
+    auto const optCompletion =
+      completeCommandDraft(ao::test::englishMessageCatalog(),
+                           "filter $ar = Aimer",
+                           10,
+                           CommandCompletionContext{
+                             .filterCompleter =
+                               [&calls](std::string_view text, std::size_t cursor, std::size_t)
+                             {
+                               ++calls;
+                               CHECK(text == "$ar = Aimer");
+                               CHECK(cursor == 3);
+                               return rt::CompletionResult{
+                                 .replaceBegin = 0,
+                                 .replaceEnd = 3,
+                                 .items = {rt::CompletionItem{.displayText = "$artist", .insertText = "$artist"}},
+                               };
+                             },
+                           });
     REQUIRE(optCompletion);
     CHECK(calls == 1);
     CHECK(optCompletion->replaceBegin == 7);
@@ -320,7 +326,8 @@ namespace ao::tui::test
   TEST_CASE("CommandCompletion - custom presentation uses its id and label")
   {
     auto const custom = std::vector<rt::CustomTrackPresentationPreset>{
-      {.label = "My listening view", .spec = {.presetId = rt::CustomPresetId{0xabcdef}}}};
+      {.label = "My listening view", .spec = {.presetId = rt::CustomPresetId{0xabcdef}}},
+    };
     auto const optResult = completeDraft(
       ao::test::englishMessageCatalog(), "view 0000", CommandCompletionContext{.customPresentations = custom});
     REQUIRE(optResult);
@@ -341,7 +348,8 @@ namespace ao::tui::test
       {
         ++calls;
         return std::nullopt;
-      }};
+      },
+    };
     auto const& catalog = ao::test::englishMessageCatalog();
     CHECK_FALSE(completeCommandDraft(catalog, "filter A", 9, context));
     CHECK_FALSE(completeCommandDraft(catalog, "ou", 3, context));
@@ -362,15 +370,17 @@ namespace ao::tui::test
       ao::test::englishMessageCatalog(),
       "filter two  words",
       11,
-      CommandCompletionContext{.filterCompleter = [&calls](std::string_view text, std::size_t cursor, std::size_t limit)
-                                 -> std::optional<rt::CompletionResult>
-                               {
-                                 ++calls;
-                                 CHECK(text == "two  words");
-                                 CHECK(cursor == 4);
-                                 CHECK(limit == 3);
-                                 return std::nullopt;
-                               }},
+      CommandCompletionContext{
+        .filterCompleter =
+          [&calls](std::string_view text, std::size_t cursor, std::size_t limit) -> std::optional<rt::CompletionResult>
+        {
+          ++calls;
+          CHECK(text == "two  words");
+          CHECK(cursor == 4);
+          CHECK(limit == 3);
+          return std::nullopt;
+        },
+      },
       3);
     CHECK_FALSE(optResult);
     CHECK(calls == 1);

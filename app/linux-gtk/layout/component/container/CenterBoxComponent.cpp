@@ -84,21 +84,34 @@ namespace ao::gtk::layout
   void registerCenterBoxComponent(ComponentRegistry& registry)
   {
     constexpr std::size_t kCenterBoxMaxChildren = 3;
-    registry.registerComponent({.id = "centerBox",
-                                .displayName = "Center Box",
-                                .category = ComponentCategory::Container,
-                                .properties = {{.name = "orientation",
-                                                .kind = PropertyKind::Enum,
-                                                .label = "Orientation",
-                                                .defaultValue = LayoutValue{"horizontal"},
-                                                .enumValues = {"horizontal", "vertical"}}},
-                                .layoutProperties = {{.name = "slot",
-                                                      .kind = PropertyKind::Enum,
-                                                      .label = "Slot",
-                                                      .defaultValue = LayoutValue{""},
-                                                      .enumValues = {"", "start", "center", "end"}}},
-                                .minChildren = 0,
-                                .optMaxChildren = kCenterBoxMaxChildren},
-                               createCenterBox);
+    registry.registerComponent(
+      {
+        .id = "centerBox",
+        .displayName = "Center Box",
+        .category = ComponentCategory::Container,
+        .properties =
+          {
+            {
+              .name = "orientation",
+              .kind = PropertyKind::Enum,
+              .label = "Orientation",
+              .defaultValue = LayoutValue{"horizontal"},
+              .enumValues = {"horizontal", "vertical"},
+            },
+          },
+        .layoutProperties =
+          {
+            {
+              .name = "slot",
+              .kind = PropertyKind::Enum,
+              .label = "Slot",
+              .defaultValue = LayoutValue{""},
+              .enumValues = {"", "start", "center", "end"},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = kCenterBoxMaxChildren,
+      },
+      createCenterBox);
   }
 } // namespace ao::gtk::layout

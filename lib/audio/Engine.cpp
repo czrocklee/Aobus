@@ -190,10 +190,12 @@ namespace ao::audio
 
       ~EngineEventQueue()
       {
-        detail::verifyEngineEventQueueDestruction({.workerJoinable = _eventThread.joinable(),
-                                                   .running = _running.load(std::memory_order_acquire),
-                                                   .playbackEventsEmpty = _playbackEvents.empty(),
-                                                   .rtSignalCount = _rtSignalRing.readAvailable()});
+        detail::verifyEngineEventQueueDestruction({
+          .workerJoinable = _eventThread.joinable(),
+          .running = _running.load(std::memory_order_acquire),
+          .playbackEventsEmpty = _playbackEvents.empty(),
+          .rtSignalCount = _rtSignalRing.readAvailable(),
+        });
       }
 
       EngineEventQueue(EngineEventQueue const&) = delete;
@@ -821,9 +823,11 @@ namespace ao::audio
 
     BackendControlObservation observeBackendControls() const
     {
-      return {.volumeRes = backendPtr->get(props::kVolume),
-              .mutedRes = backendPtr->get(props::kMuted),
-              .volumeProperty = backendPtr->queryProperty(PropertyId::Volume)};
+      return {
+        .volumeRes = backendPtr->get(props::kVolume),
+        .mutedRes = backendPtr->get(props::kMuted),
+        .volumeProperty = backendPtr->queryProperty(PropertyId::Volume),
+      };
     }
 
     void applyBackendIdentity(BackendIdentity const& identity)
@@ -891,16 +895,20 @@ namespace ao::audio
           if (signal.kind == RtSignalKind::Drained)
           {
             AO_INVARIANT(signal.splicedNode == nullptr, "Drained RT signals must not carry a splice node");
-            enqueuePlaybackEvent(DrainCompleteEvent{.generation = signal.generation,
-                                                    .drainEpoch = signal.drainEpoch,
-                                                    .playbackGeneration = signal.playbackGeneration});
+            enqueuePlaybackEvent(DrainCompleteEvent{
+              .generation = signal.generation,
+              .drainEpoch = signal.drainEpoch,
+              .playbackGeneration = signal.playbackGeneration,
+            });
             return;
           }
 
           if (auto notifications = processRtSignal(signal); !notifications.empty())
           {
-            enqueuePlaybackEvent(DeferredNotifications{.notifications = std::move(notifications),
-                                                       .spliceSourceGeneration = signal.splicedNode->sourceGeneration});
+            enqueuePlaybackEvent(DeferredNotifications{
+              .notifications = std::move(notifications),
+              .spliceSourceGeneration = signal.splicedNode->sourceGeneration,
+            });
           }
         });
     }
@@ -976,10 +984,12 @@ namespace ao::audio
           return;
         }
 
-        owner.enqueueRtSignal(RtSignal{.kind = RtSignalKind::Drained,
-                                       .generation = generation,
-                                       .drainEpoch = signalDrainEpoch,
-                                       .playbackGeneration = playbackGeneration});
+        owner.enqueueRtSignal(RtSignal{
+          .kind = RtSignalKind::Drained,
+          .generation = generation,
+          .drainEpoch = signalDrainEpoch,
+          .playbackGeneration = playbackGeneration,
+        });
       }
 
       void handleRouteReady(std::string_view routeAnchor) noexcept override
@@ -992,10 +1002,12 @@ namespace ao::audio
                        return;
                      }
 
-                     owner.enqueuePlaybackEvent(RouteReadyEvent{.generation = generation,
-                                                                .backendId = backendId,
-                                                                .routeAnchor = std::string{routeAnchor},
-                                                                .playbackGeneration = playbackGeneration});
+                     owner.enqueuePlaybackEvent(RouteReadyEvent{
+                       .generation = generation,
+                       .backendId = backendId,
+                       .routeAnchor = std::string{routeAnchor},
+                       .playbackGeneration = playbackGeneration,
+                     });
                    });
       }
 
@@ -1007,41 +1019,48 @@ namespace ao::audio
                      if (owner.isActiveRenderTarget(generation))
                      {
                        owner.enqueuePlaybackEvent(FormatChangedEvent{
-                         .generation = generation, .format = format, .playbackGeneration = playbackGeneration});
+                         .generation = generation,
+                         .format = format,
+                         .playbackGeneration = playbackGeneration,
+                       });
                      }
                    });
       }
 
       void handlePropertyChanged(PropertySnapshot snapshot) noexcept override
       {
-        runOrAbort(
-          "audio backend property-change callback",
-          [&]
-          {
-            if (!owner.isActiveRenderTarget(generation))
-            {
-              return;
-            }
+        runOrAbort("audio backend property-change callback",
+                   [&]
+                   {
+                     if (!owner.isActiveRenderTarget(generation))
+                     {
+                       return;
+                     }
 
-            owner.enqueuePlaybackEvent(PropertyChangedEvent{
-              .generation = generation, .snapshot = std::move(snapshot), .playbackGeneration = playbackGeneration});
-          });
+                     owner.enqueuePlaybackEvent(PropertyChangedEvent{
+                       .generation = generation,
+                       .snapshot = std::move(snapshot),
+                       .playbackGeneration = playbackGeneration,
+                     });
+                   });
       }
 
       void handleBackendError(std::string_view message) noexcept override
       {
-        runOrAbort(
-          "audio backend error callback",
-          [&]
-          {
-            if (!owner.isActiveRenderTarget(generation))
-            {
-              return;
-            }
+        runOrAbort("audio backend error callback",
+                   [&]
+                   {
+                     if (!owner.isActiveRenderTarget(generation))
+                     {
+                       return;
+                     }
 
-            owner.enqueuePlaybackEvent(BackendErrorEvent{
-              .generation = generation, .message = std::string{message}, .playbackGeneration = playbackGeneration});
-          });
+                     owner.enqueuePlaybackEvent(BackendErrorEvent{
+                       .generation = generation,
+                       .message = std::string{message},
+                       .playbackGeneration = playbackGeneration,
+                     });
+                   });
       }
 
       Impl& owner;
@@ -1142,8 +1161,13 @@ namespace ao::audio
       return PendingRouteNotifications{
         .stateChanged = onStateChanged,
         .routeChanged = onRouteChanged,
-        .routeSnapshot = RouteStatus{
-          .state = routeTracker.state(), .optAnchor = routeTracker.anchor(), .generation = playbackGeneration}};
+        .routeSnapshot =
+          RouteStatus{
+            .state = routeTracker.state(),
+            .optAnchor = routeTracker.anchor(),
+            .generation = playbackGeneration,
+          },
+      };
     }
 
     Notifications completeCurrentPlayback(std::uint64_t playbackGeneration, bool const endedWithoutPcm = false)
@@ -1375,7 +1399,10 @@ namespace ao::audio
         stateChanged = onStateChanged;
         routeChanged = onRouteChanged;
         routeSnapshot = RouteStatus{
-          .state = routeTracker.state(), .optAnchor = routeTracker.anchor(), .generation = session->playbackGeneration};
+          .state = routeTracker.state(),
+          .optAnchor = routeTracker.anchor(),
+          .generation = session->playbackGeneration,
+        };
       }
 
       // Refresh the current-track format so the next armed successor is gated
@@ -1389,11 +1416,13 @@ namespace ao::audio
       // when `retiredPtr` leaves scope, after all locks are released.
       auto const retiredPtr = timeline.promoteSplicedLookahead(session);
 
-      appendTrackAdvancedNotification(
-        notifications,
-        std::move(trackAdvanced),
-        TrackAdvanced{
-          .itemId = session->item.id, .input = session->item.input, .generation = session->playbackGeneration});
+      appendTrackAdvancedNotification(notifications,
+                                      std::move(trackAdvanced),
+                                      TrackAdvanced{
+                                        .itemId = session->item.id,
+                                        .input = session->item.input,
+                                        .generation = session->playbackGeneration,
+                                      });
       appendStateChangedNotification(notifications, std::move(stateChanged));
       appendRouteNotification(notifications, std::move(routeChanged), std::move(routeSnapshot));
       return notifications;
@@ -1649,16 +1678,20 @@ namespace ao::audio
         std::move(prepared),
         [this, sourceGeneration, playbackGeneration](Error const& error, std::stop_token attempt)
         {
-          enqueuePlaybackEvent(SourceErrorEvent{.sourceGeneration = sourceGeneration,
-                                                .playbackGeneration = playbackGeneration,
-                                                .decodeAttempt = std::move(attempt),
-                                                .error = error});
+          enqueuePlaybackEvent(SourceErrorEvent{
+            .sourceGeneration = sourceGeneration,
+            .playbackGeneration = playbackGeneration,
+            .decodeAttempt = std::move(attempt),
+            .error = error,
+          });
         },
         [this, sourceGeneration, playbackGeneration](std::stop_token attempt)
         {
-          enqueuePlaybackEvent(SourceReadyEvent{.sourceGeneration = sourceGeneration,
-                                                .playbackGeneration = playbackGeneration,
-                                                .decodeAttempt = std::move(attempt)});
+          enqueuePlaybackEvent(SourceReadyEvent{
+            .sourceGeneration = sourceGeneration,
+            .playbackGeneration = playbackGeneration,
+            .decodeAttempt = std::move(attempt),
+          });
         });
     }
 
@@ -1667,11 +1700,13 @@ namespace ao::audio
                                    std::uint64_t const sourceGeneration,
                                    std::uint64_t const playbackGeneration)
     {
-      return TrackNode{.item = item,
-                       .sourcePtr = std::move(session.sourcePtr),
-                       .info = session.info,
-                       .sourceGeneration = sourceGeneration,
-                       .playbackGeneration = playbackGeneration};
+      return TrackNode{
+        .item = item,
+        .sourcePtr = std::move(session.sourcePtr),
+        .info = session.info,
+        .sourceGeneration = sourceGeneration,
+        .playbackGeneration = playbackGeneration,
+      };
     }
 
     Result<TrackNode> prepareTrackSession(PlaybackItem const& item,
@@ -2522,9 +2557,11 @@ namespace ao::audio
   Engine::RouteStatus Engine::routeStatus() const
   {
     auto const lock = std::scoped_lock{_implPtr->stateMutex};
-    return RouteStatus{.state = _implPtr->routeTracker.state(),
-                       .optAnchor = _implPtr->routeTracker.anchor(),
-                       .generation = _implPtr->currentPlaybackGeneration.load(std::memory_order_acquire)};
+    return RouteStatus{
+      .state = _implPtr->routeTracker.state(),
+      .optAnchor = _implPtr->routeTracker.anchor(),
+      .generation = _implPtr->currentPlaybackGeneration.load(std::memory_order_acquire),
+    };
   }
 
   Result<detail::TrackPreparation> detail::TrackPreparation::capture(Engine& engine,
@@ -2659,7 +2696,9 @@ namespace ao::audio
     {
       auto const& preparedTrack = *preparationImpl->optPreparedTrack;
       auto const nextMode = OpenedPcmMode{
-        .clientFormat = preparedTrack.info.outputFormat, .optEndpoint = preparationImpl->optCurrentEndpoint};
+        .clientFormat = preparedTrack.info.outputFormat,
+        .optEndpoint = preparationImpl->optCurrentEndpoint,
+      };
       // Successful zero-offset preroll has no render consumer yet. Drained means clean EOF with no PCM to splice;
       // leave it to the ordinary boundary start instead of announcing a gapless winner.
       capable = !preparedTrack.sourcePtr->isDrained() && Engine::Impl::isGaplessCapable(preparedTrack.info) &&
@@ -2686,14 +2725,18 @@ namespace ao::audio
 
     if (!capable)
     {
-      return Engine::PreparedNextResult{.itemId = preparationImpl->item.id,
-                                        .transition = Engine::PreparedTransitionMode::DrainFallback,
-                                        .generation = currentGeneration};
+      return Engine::PreparedNextResult{
+        .itemId = preparationImpl->item.id,
+        .transition = Engine::PreparedTransitionMode::DrainFallback,
+        .generation = currentGeneration,
+      };
     }
 
-    return Engine::PreparedNextResult{.itemId = preparationImpl->item.id,
-                                      .transition = Engine::PreparedTransitionMode::Gapless,
-                                      .generation = currentGeneration};
+    return Engine::PreparedNextResult{
+      .itemId = preparationImpl->item.id,
+      .transition = Engine::PreparedTransitionMode::Gapless,
+      .generation = currentGeneration,
+    };
   }
 
   Result<Engine::PreparedPlaybackStart> Engine::stagePlayback(PlaybackItem const& item,

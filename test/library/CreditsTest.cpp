@@ -29,9 +29,11 @@ namespace ao::library::test
   TEST_CASE("Credits - builder copies descriptors but borrows unadmitted owning text")
   {
     auto const malformed = std::string{"\xC0\xAF", 2};
-    auto const entries = std::vector<Credit>{{.name = " Cafe\u0301 ", .role = "\t "},
-                                             {.name = " ", .role = malformed},
-                                             {.name = " Cafe\u0301 ", .role = "\t "}};
+    auto const entries = std::vector<Credit>{
+      {.name = " Cafe\u0301 ", .role = "\t "},
+      {.name = " ", .role = malformed},
+      {.name = " Cafe\u0301 ", .role = "\t "},
+    };
     auto builder = TrackBuilder::makeEmpty();
     builder.metadata().credits(entries);
     auto const views = builder.metadata().credits();
@@ -56,9 +58,11 @@ namespace ao::library::test
   {
     auto const res = []
     {
-      auto const entries = std::vector<Credit>{{.name = " Cafe\u0301 ", .role = " Pianoforte\u0301 "},
-                                               {.name = "Other", .role = " \t\r\n\f\v"},
-                                               {.name = " Cafe\u0301 ", .role = " Pianoforte\u0301 "}};
+      auto const entries = std::vector<Credit>{
+        {.name = " Cafe\u0301 ", .role = " Pianoforte\u0301 "},
+        {.name = "Other", .role = " \t\r\n\f\v"},
+        {.name = " Cafe\u0301 ", .role = " Pianoforte\u0301 "},
+      };
       return normalizeCredits(entries);
     }();
     REQUIRE(res);
@@ -68,10 +72,11 @@ namespace ao::library::test
 
   TEST_CASE("Credits - trims six ASCII whitespace characters but not NBSP")
   {
-    auto const res =
-      normalizeList({{.name = " \t\n\r\f\v Glenn Gould \v\f\r\n\t ", .role = " \t\n\r\f\v Piano \v\f\r\n\t "},
-                     {.name = "\u00A0Gould\u00A0", .role = "\u00A0Piano\u00A0"},
-                     {.name = "\u00A0", .role = "\u00A0"}});
+    auto const res = normalizeList({
+      {.name = " \t\n\r\f\v Glenn Gould \v\f\r\n\t ", .role = " \t\n\r\f\v Piano \v\f\r\n\t "},
+      {.name = "\u00A0Gould\u00A0", .role = "\u00A0Piano\u00A0"},
+      {.name = "\u00A0", .role = "\u00A0"},
+    });
     REQUIRE(res);
     CHECK(*res == std::vector<Credit>{{.name = "Glenn Gould", .role = "Piano"},
                                       {.name = "\u00A0Gould\u00A0", .role = "\u00A0Piano\u00A0"},
@@ -91,7 +96,13 @@ namespace ao::library::test
   TEST_CASE("Credits - malformed scalar UTF-8 rejects the whole list")
   {
     auto const malformed = std::vector<std::string>{
-      "\xC0\xAF", "\xED\xA0\x80", "\xE2\x82", "\x80", "\xF4\x90\x80\x80", "\xF8\x88\x80\x80\x80"};
+      "\xC0\xAF",
+      "\xED\xA0\x80",
+      "\xE2\x82",
+      "\x80",
+      "\xF4\x90\x80\x80",
+      "\xF8\x88\x80\x80\x80",
+    };
 
     for (auto const& text : malformed)
     {
@@ -123,11 +134,13 @@ namespace ao::library::test
 
   TEST_CASE("Credits - blank roles mean absence and delimiters remain literal")
   {
-    auto const res = normalizeList({{.name = "Glenn Gould", .role = ""},
-                                    {.name = "Jane Smith", .role = " "},
-                                    {.name = "Doe", .role = " \t\n\r\f\v "},
-                                    {.name = "John Smith (Piano)", .role = "Piano; Violin"},
-                                    {.name = "Duo A, Duo B", .role = "(Ensemble)"}});
+    auto const res = normalizeList({
+      {.name = "Glenn Gould", .role = ""},
+      {.name = "Jane Smith", .role = " "},
+      {.name = "Doe", .role = " \t\n\r\f\v "},
+      {.name = "John Smith (Piano)", .role = "Piano; Violin"},
+      {.name = "Duo A, Duo B", .role = "(Ensemble)"},
+    });
     REQUIRE(res);
     CHECK(*res == std::vector<Credit>{{.name = "Glenn Gould"},
                                       {.name = "Jane Smith"},
@@ -138,13 +151,15 @@ namespace ao::library::test
 
   TEST_CASE("Credits - stable fixed-kind grouping preserves multiplicity and within-kind order")
   {
-    auto const res = normalizeList({{.name = "P", .role = "soloist"},
-                                    {.name = "S", .kind = CreditKind::Soloist},
-                                    {.name = "C2", .kind = CreditKind::Conductor},
-                                    {.name = "E", .kind = CreditKind::Ensemble},
-                                    {.name = "C1", .kind = CreditKind::Conductor},
-                                    {.name = "C2", .kind = CreditKind::Conductor},
-                                    {.name = "P", .role = "soloist"}});
+    auto const res = normalizeList({
+      {.name = "P", .role = "soloist"},
+      {.name = "S", .kind = CreditKind::Soloist},
+      {.name = "C2", .kind = CreditKind::Conductor},
+      {.name = "E", .kind = CreditKind::Ensemble},
+      {.name = "C1", .kind = CreditKind::Conductor},
+      {.name = "C2", .kind = CreditKind::Conductor},
+      {.name = "P", .role = "soloist"},
+    });
     REQUIRE(res);
     CHECK(*res == std::vector<Credit>{{.name = "C2", .kind = CreditKind::Conductor},
                                       {.name = "C1", .kind = CreditKind::Conductor},
@@ -172,18 +187,20 @@ namespace ao::library::test
 
   TEST_CASE("Credits - fixed kind tokens reject unknown enum values and spellings")
   {
-    auto const tokens = std::array{"conductor",
-                                   "ensemble",
-                                   "soloist",
-                                   "performer",
-                                   "lyricist",
-                                   "arranger",
-                                   "writer",
-                                   "producer",
-                                   "engineer",
-                                   "mixer",
-                                   "dj-mixer",
-                                   "remixer"};
+    auto const tokens = std::array{
+      "conductor",
+      "ensemble",
+      "soloist",
+      "performer",
+      "lyricist",
+      "arranger",
+      "writer",
+      "producer",
+      "engineer",
+      "mixer",
+      "dj-mixer",
+      "remixer",
+    };
     static_assert(tokens.size() == kCreditKindCount);
 
     for (std::size_t index = 0; index < tokens.size(); ++index)

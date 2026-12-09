@@ -54,11 +54,13 @@ namespace ao::gtk::layout::test
     auto& registry = fixture.components();
     auto actionRegistry = ActionRegistry{registry.schema()};
     auto buildSnapshot = activateBuildSnapshot(fixture.session());
-    auto actionCtx = LayoutBuildContext{.registry = registry,
-                                        .actionRegistry = actionRegistry,
-                                        .parentWindow = fixture.window(),
-                                        .session = fixture.session(),
-                                        .buildSnapshot = std::move(buildSnapshot)};
+    auto actionCtx = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actionRegistry,
+      .parentWindow = fixture.window(),
+      .session = fixture.session(),
+      .buildSnapshot = std::move(buildSnapshot),
+    };
     auto const* const yaml = R"(
       type: actionButton
       props:

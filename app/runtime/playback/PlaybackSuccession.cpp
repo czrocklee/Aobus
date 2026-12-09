@@ -399,22 +399,27 @@ namespace ao::rt
         optSkipReportKey.emplace(std::format("playback-sequence.skipped-tracks.{}", nextSkipReportKey));
       }
 
-      notifications.createOrUpdate(
-        *optSkipReportKey,
-        NotificationRequest{
-          .severity = NotificationSeverity::Warning,
-          .message = NotificationReport{.templateId = NotificationReportTemplate::PlaybackTracksSkipped,
-                                        .count = skippedFailureCount},
-          .lifetime = NotificationLifetime::history(),
-        });
+      notifications.createOrUpdate(*optSkipReportKey,
+                                   NotificationRequest{
+                                     .severity = NotificationSeverity::Warning,
+                                     .message =
+                                       NotificationReport{
+                                         .templateId = NotificationReportTemplate::PlaybackTracksSkipped,
+                                         .count = skippedFailureCount,
+                                       },
+                                     .lifetime = NotificationLifetime::history(),
+                                   });
     }
 
     void reportFailureLimit()
     {
       notifications.post(NotificationRequest{
         .severity = NotificationSeverity::Error,
-        .message = NotificationReport{.templateId = NotificationReportTemplate::PlaybackStoppedAfterFailures,
-                                      .count = kMaxConsecutivePlaybackFailures},
+        .message =
+          NotificationReport{
+            .templateId = NotificationReportTemplate::PlaybackStoppedAfterFailures,
+            .count = kMaxConsecutivePlaybackFailures,
+          },
         .lifetime = NotificationLifetime::pinned(),
       });
     }
@@ -423,10 +428,13 @@ namespace ao::rt
     {
       notifications.post(NotificationRequest{
         .severity = NotificationSeverity::Error,
-        .message = NotificationReport{.templateId = NotificationReportTemplate::PlaybackStoppedForTrack,
-                                      .trackId = failure.trackId,
-                                      .subject = failure.title,
-                                      .detail = failure.error.message},
+        .message =
+          NotificationReport{
+            .templateId = NotificationReportTemplate::PlaybackStoppedForTrack,
+            .trackId = failure.trackId,
+            .subject = failure.title,
+            .detail = failure.error.message,
+          },
         .lifetime = NotificationLifetime::pinned(),
       });
     }
@@ -705,11 +713,14 @@ namespace ao::rt
         disarmLookahead();
       }
 
-      return tryPrepareLookahead(PendingLookahead{.trackId = successor,
-                                                  .sourceListId = session.cursor().launchSpec().sourceListId,
-                                                  .occurrenceId = occurrenceId,
-                                                  .failedPreparationTrackIds = {}},
-                                 std::move(requestRes));
+      return tryPrepareLookahead(
+        PendingLookahead{
+          .trackId = successor,
+          .sourceListId = session.cursor().launchSpec().sourceListId,
+          .occurrenceId = occurrenceId,
+          .failedPreparationTrackIds = {},
+        },
+        std::move(requestRes));
     }
 
     Result<> startTrack(TrackId const trackId, ShuffleHistory::TransitionOrigin const origin)
@@ -1366,14 +1377,16 @@ namespace ao::rt
                                          NotificationService& notifications,
                                          async::Runtime& asyncRuntime,
                                          ShuffleChooserFactory shuffleChooserFactory)
-    : _implPtr{std::make_unique<Impl>(executor,
-                                      views,
-                                      sources,
-                                      library,
-                                      transport,
-                                      notifications,
-                                      asyncRuntime,
-                                      std::move(shuffleChooserFactory))}
+    : _implPtr{
+        std::make_unique<Impl>(executor,
+                               views,
+                               sources,
+                               library,
+                               transport,
+                               notifications,
+                               asyncRuntime,
+                               std::move(shuffleChooserFactory)),
+      }
   {
     _implPtr->start();
   }

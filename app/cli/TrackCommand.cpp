@@ -348,11 +348,13 @@ namespace ao::cli
 
       if (format != OutputFormat::Plain)
       {
-        auto report = TrackUpdateReportDto{.dryRun = dryRun,
-                                           .matched = matched,
-                                           .updated = updated,
-                                           .trackIds = std::move(trackIds),
-                                           .changes = reply.changes};
+        auto report = TrackUpdateReportDto{
+          .dryRun = dryRun,
+          .matched = matched,
+          .updated = updated,
+          .trackIds = std::move(trackIds),
+          .changes = reply.changes,
+        };
 
         if (tagsReply != nullptr)
         {
@@ -391,13 +393,15 @@ namespace ao::cli
       {
         emitDocument(os,
                      format,
-                     TrackCreateReportDto{.action = "create",
-                                          .dryRun = dryRun,
-                                          .optTrackId = optTrackId,
-                                          .trackIds = trackIds,
-                                          .uri = uri,
-                                          .title = title,
-                                          .artist = artist});
+                     TrackCreateReportDto{
+                       .action = "create",
+                       .dryRun = dryRun,
+                       .optTrackId = optTrackId,
+                       .trackIds = trackIds,
+                       .uri = uri,
+                       .title = title,
+                       .artist = artist,
+                     });
         return;
       }
 
@@ -420,12 +424,14 @@ namespace ao::cli
       {
         emitDocument(os,
                      format,
-                     TrackDeleteReportDto{.action = "delete",
-                                          .dryRun = dryRun,
-                                          .trackId = reply.trackId,
-                                          .uri = reply.uri,
-                                          .title = reply.title,
-                                          .removedFromListIds = reply.removedFromListIds});
+                     TrackDeleteReportDto{
+                       .action = "delete",
+                       .dryRun = dryRun,
+                       .trackId = reply.trackId,
+                       .uri = reply.uri,
+                       .title = reply.title,
+                       .removedFromListIds = reply.removedFromListIds,
+                     });
         return;
       }
 
@@ -836,9 +842,11 @@ namespace ao::cli
 
           for (auto const& entry : performance.credits(kind))
           {
-            dto.credits.push_back(TrackCreditRecordDto{.name = std::string{dictionaryText(dictionary, entry.nameId)},
-                                                       .kind = std::string{library::creditKindToken(kind)},
-                                                       .optRole = dictionaryNameWhenPresent(dictionary, entry.roleId)});
+            dto.credits.push_back(TrackCreditRecordDto{
+              .name = std::string{dictionaryText(dictionary, entry.nameId)},
+              .kind = std::string{library::creditKindToken(kind)},
+              .optRole = dictionaryNameWhenPresent(dictionary, entry.roleId),
+            });
           }
         }
 

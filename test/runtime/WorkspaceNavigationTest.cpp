@@ -152,8 +152,10 @@ namespace ao::rt::test
     auto const previousPresentation = presetSpec(BuiltinPreset::Artists);
     auto const sourceViewId =
       requireNavigation(runtime,
-                        NavigationRequest{.target = ids.sourceListId,
-                                          .optPresentation = NavigationPresentation{.spec = existingPresentation}});
+                        NavigationRequest{
+                          .target = ids.sourceListId,
+                          .optPresentation = NavigationPresentation{.spec = existingPresentation},
+                        });
     REQUIRE(hasVisibleTrack(runtime, sourceViewId, ids.trackId));
     auto const previousViewId = requireNavigation(
       runtime,
@@ -279,10 +281,11 @@ namespace ao::rt::test
     requireNavigation(
       runtime, FilteredListTarget{.listId = kAllTracksListId, .filterExpression = kMatchingTrackFilter});
     auto const presentation = presetSpec(BuiltinPreset::Songs);
-    auto const allTracksViewId =
-      requireNavigation(runtime,
-                        NavigationRequest{.target = GlobalViewKind::AllTracks,
-                                          .optPresentation = NavigationPresentation{.spec = presentation}});
+    auto const allTracksViewId = requireNavigation(runtime,
+                                                   NavigationRequest{
+                                                     .target = GlobalViewKind::AllTracks,
+                                                     .optPresentation = NavigationPresentation{.spec = presentation},
+                                                   });
     auto const departureViewId = requireNavigation(runtime, ids.otherListId);
     REQUIRE(hasVisibleTrack(runtime, departureViewId, ids.trackId));
     auto const before = workspace.snapshot();

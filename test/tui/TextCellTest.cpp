@@ -137,9 +137,11 @@ namespace ao::tui::test
       {"\u0301a", 4},
       {"a\tb", 5},
       {"\u0085x", 4},
-      {"a\x7F"
-       "b",
-       4},
+      {
+        "a\x7F"
+        "b",
+        4,
+      },
       {"", 5},
       {"x", 1},
       {std::string{kWomanTechnologist} + "abc", 4},

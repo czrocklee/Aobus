@@ -327,11 +327,13 @@ namespace ao::gtk
 
   void ActivityStatusWidget::clearKindClasses()
   {
-    constexpr auto kKinds = std::array{uimodel::ActivityStatusKind::Idle,
-                                       uimodel::ActivityStatusKind::Processing,
-                                       uimodel::ActivityStatusKind::Info,
-                                       uimodel::ActivityStatusKind::Warning,
-                                       uimodel::ActivityStatusKind::Error};
+    constexpr auto kKinds = std::array{
+      uimodel::ActivityStatusKind::Idle,
+      uimodel::ActivityStatusKind::Processing,
+      uimodel::ActivityStatusKind::Info,
+      uimodel::ActivityStatusKind::Warning,
+      uimodel::ActivityStatusKind::Error,
+    };
 
     for (auto const kind : kKinds)
     {

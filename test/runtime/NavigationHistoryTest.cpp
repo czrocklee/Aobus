@@ -24,7 +24,10 @@ namespace ao::rt::test
                    TrackPresentationSpec presentation = {.presetId = BuiltinPreset::Songs})
     {
       return NavigationPoint{
-        .listId = listId, .filterExpression = std::move(filterExpression), .presentation = std::move(presentation)};
+        .listId = listId,
+        .filterExpression = std::move(filterExpression),
+        .presentation = std::move(presentation),
+      };
     }
   } // namespace
 

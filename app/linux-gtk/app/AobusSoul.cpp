@@ -404,7 +404,9 @@ namespace ao::gtk
       static constexpr float kRefBoundsW = kUnitRadius * 4.5F;
       static constexpr float kRefBoundsH = kUnitRadius * 4.0F;
       auto const aBounds = ::graphene_rect_t{
-        .origin = {.x = kRefBoundsX, .y = kRefBoundsY}, .size = {.width = kRefBoundsW, .height = kRefBoundsH}};
+        .origin = {.x = kRefBoundsX, .y = kRefBoundsY},
+        .size = {.width = kRefBoundsW, .height = kRefBoundsH},
+      };
 
       ::gtk_snapshot_append_color(snapshotPtr->gobj(), _implPtr->amber.gobj(), &aBounds);
       ::gtk_snapshot_pop(snapshotPtr->gobj());
@@ -449,8 +451,10 @@ namespace ao::gtk
 
     float const normalizedStrokeWidth = currentStrokeBase / kRefHeight;
     float const outerRadius = kUnitRadius + normalizedStrokeWidth;
-    auto const gradientBounds = ::graphene_rect_t{.origin = {.x = -outerRadius, .y = -outerRadius},
-                                                  .size = {.width = outerRadius * 2.0F, .height = outerRadius * 2.0F}};
+    auto const gradientBounds = ::graphene_rect_t{
+      .origin = {.x = -outerRadius, .y = -outerRadius},
+      .size = {.width = outerRadius * 2.0F, .height = outerRadius * 2.0F},
+    };
     auto const startPoint = ::graphene_point_t{.x = kUnitRadius, .y = kUnitRadius};
     auto const endPoint = ::graphene_point_t{.x = -kUnitRadius, .y = -kUnitRadius};
 

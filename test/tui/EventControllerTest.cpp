@@ -113,11 +113,12 @@ namespace ao::tui::test
 {
   namespace
   {
-    constexpr auto kTitleResizeHandle =
-      TrackColumnResizeHandle{.field = rt::TrackField::Title,
-                              .box = ftxui::Box{.x_min = 8, .x_max = 20, .y_min = 2, .y_max = 2},
-                              .columns = 20,
-                              .availableColumns = 100};
+    constexpr auto kTitleResizeHandle = TrackColumnResizeHandle{
+      .field = rt::TrackField::Title,
+      .box = ftxui::Box{.x_min = 8, .x_max = 20, .y_min = 2, .y_max = 2},
+      .columns = 20,
+      .availableColumns = 100,
+    };
 
     rt::PlaybackSnapshot currentPlayback(EventControllerFixture& fixture)
     {
@@ -561,10 +562,13 @@ namespace ao::tui::test
     auto const rendered = renderElement(editor->renderModal(80, 24), 80, 24);
     auto const optBox = findTextCells(rendered.screen, "Tags");
     REQUIRE(optBox);
-    auto const click = ftxui::Event::Mouse(
-      "",
-      ftxui::Mouse{
-        .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+    auto const click = ftxui::Event::Mouse("",
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::Left,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optBox->x_min,
+                                             .y = optBox->y_min,
+                                           });
     fixture.preferences.mouseEnabled = false;
     REQUIRE(controller.tryHandleEvent(click));
     CHECK(editor->tab() == TrackEditorTab::Metadata);
@@ -1093,12 +1097,16 @@ namespace ao::tui::test
                              .replaceEnd = 2,
                              .items =
                                {
-                                 rt::CompletionItem{.displayText = ":detail",
-                                                    .insertText = "detail",
-                                                    .detail = rt::CompletionDetail::makeResolvedText("track detail")},
-                                 rt::CompletionItem{.displayText = ":devices",
-                                                    .insertText = "devices",
-                                                    .detail = rt::CompletionDetail::makeResolvedText("output devices")},
+                                 rt::CompletionItem{
+                                   .displayText = ":detail",
+                                   .insertText = "detail",
+                                   .detail = rt::CompletionDetail::makeResolvedText("track detail"),
+                                 },
+                                 rt::CompletionItem{
+                                   .displayText = ":devices",
+                                   .insertText = "devices",
+                                   .detail = rt::CompletionDetail::makeResolvedText("output devices"),
+                                 },
                                },
                            });
                          });
@@ -1272,7 +1280,11 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Grouped", .artist = "Artist", .album = "Grouped Album", .albumArtist = "Artist"});
+      .title = "Grouped",
+      .artist = "Artist",
+      .album = "Grouped Album",
+      .albumArtist = "Artist",
+    });
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(library.sections().size() >= 2);
@@ -1456,10 +1468,23 @@ namespace ao::tui::test
     auto const& catalog = library.textCatalog();
     auto const& keymap = defaultKeymapPlan();
     auto const state = rt::PlaybackTransportSnapshot{
-      .quality = {.overall = audio::Quality::LinearIntervention,
-                  .assessments = {{.findings = {{.kind = audio::QualityFindingKind::MixedSources,
-                                                 .quality = audio::Quality::LinearIntervention,
-                                                 .sharedApps = {"Studio Monitor Recorder"}}}}}},
+      .quality =
+        {
+          .overall = audio::Quality::LinearIntervention,
+          .assessments =
+            {
+              {
+                .findings =
+                  {
+                    {
+                      .kind = audio::QualityFindingKind::MixedSources,
+                      .quality = audio::Quality::LinearIntervention,
+                      .sharedApps = {"Studio Monitor Recorder"},
+                    },
+                  },
+              },
+            },
+        },
     };
     auto& regions = fixture.hitRegions;
     auto const renderFrame = [&](std::int32_t const columns)
@@ -2095,12 +2120,15 @@ namespace ao::tui::test
     auto& hitRegions = fixture.hitRegions;
     hitRegions.outputDeviceButtonBox = ftxui::Box{.x_min = 4, .x_max = 9, .y_min = 0, .y_max = 0};
     hitRegions.outputDeviceRows = {
-      OutputDeviceRowHitRegion{.rowIndex = 1,
-                               .kind = outputRow.kind,
-                               .backendId = outputRow.backendId,
-                               .deviceId = outputRow.deviceId,
-                               .profileId = outputRow.profileId,
-                               .box = ftxui::Box{.x_min = 2, .x_max = 30, .y_min = 3, .y_max = 3}}};
+      OutputDeviceRowHitRegion{
+        .rowIndex = 1,
+        .kind = outputRow.kind,
+        .backendId = outputRow.backendId,
+        .deviceId = outputRow.deviceId,
+        .profileId = outputRow.profileId,
+        .box = ftxui::Box{.x_min = 2, .x_max = 30, .y_min = 3, .y_max = 3},
+      },
+    };
     auto controller = fixture.makeEvents(library);
 
     auto const clickBadge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 6, .y = 0};
@@ -2134,12 +2162,15 @@ namespace ao::tui::test
     outputDevices.refresh();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.outputDeviceRows = {
-      OutputDeviceRowHitRegion{.rowIndex = 1,
-                               .kind = uimodel::OutputDeviceRow::Kind::DeviceProfile,
-                               .backendId = audio::BackendId{"stale_backend"},
-                               .deviceId = audio::DeviceId{"stale_device"},
-                               .profileId = audio::kProfileShared,
-                               .box = ftxui::Box{.x_min = 2, .x_max = 30, .y_min = 3, .y_max = 3}}};
+      OutputDeviceRowHitRegion{
+        .rowIndex = 1,
+        .kind = uimodel::OutputDeviceRow::Kind::DeviceProfile,
+        .backendId = audio::BackendId{"stale_backend"},
+        .deviceId = audio::DeviceId{"stale_device"},
+        .profileId = audio::kProfileShared,
+        .box = ftxui::Box{.x_min = 2, .x_max = 30, .y_min = 3, .y_max = 3},
+      },
+    };
     auto controller = fixture.makeEvents(library);
 
     fixture.shell.openOverlay(Overlay::OutputDevices);
@@ -2184,7 +2215,10 @@ namespace ao::tui::test
     auto const* const missingId = GENERATE("node:missing", "");
     CAPTURE(missingId);
     auto const missing = audio::OutputDeviceSelection{
-      .backendId = audio::kBackendPipeWire, .deviceId = audio::DeviceId{missingId}, .profileId = audio::kProfileShared};
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{missingId},
+      .profileId = audio::kProfileShared,
+    };
     fixture.runtime.playback().commands().setOutputDevice(missing);
     fixture.executor->drain();
     REQUIRE(currentPlayback(fixture).transport.output.optPendingOutputSelection == missing);
@@ -2216,9 +2250,11 @@ namespace ao::tui::test
     status.devices.insert(
       status.devices.begin(), audio::Device{.isDefault = true, .backendId = audio::kBackendPipeWire});
     fixture.addReadyAudioProvider(std::move(status));
-    auto const fixed = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                    .deviceId = audio::DeviceId{"node:device1"},
-                                                    .profileId = audio::kProfileShared};
+    auto const fixed = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{"node:device1"},
+      .profileId = audio::kProfileShared,
+    };
     auto allowed = fixed;
     allowed.routingPolicy = audio::OutputRoutingPolicy::AllowSystemReroute;
     auto const systemDefault =
@@ -2295,9 +2331,11 @@ namespace ao::tui::test
     auto const playbackSnapshot = currentPlayback(fixture);
     ftxui::Render(renderScreen,
                   playbackBar(ao::test::englishMessageCatalog(),
-                              PlaybackBarViewState{.playbackState = &playbackSnapshot.transport,
-                                                   .soulButtonBox = &hitRegions.soulButtonBox,
-                                                   .terminalColumns = 80}));
+                              PlaybackBarViewState{
+                                .playbackState = &playbackSnapshot.transport,
+                                .soulButtonBox = &hitRegions.soulButtonBox,
+                                .terminalColumns = 80,
+                              }));
     auto controller = fixture.makeEvents(library);
 
     REQUIRE(hitRegions.soulButtonBox.x_min == 0);
@@ -2430,17 +2468,21 @@ namespace ao::tui::test
     auto const playbackSnapshot = currentPlayback(fixture);
     ftxui::Render(renderScreen,
                   playbackBar(ao::test::englishMessageCatalog(),
-                              PlaybackBarViewState{.playbackState = &playbackSnapshot.transport,
-                                                   .soulButtonBox = &hitRegions.soulButtonBox,
-                                                   .terminalColumns = 80}));
+                              PlaybackBarViewState{
+                                .playbackState = &playbackSnapshot.transport,
+                                .soulButtonBox = &hitRegions.soulButtonBox,
+                                .terminalColumns = 80,
+                              }));
     auto controller = fixture.makeEvents(library);
 
     REQUIRE(hitRegions.soulButtonBox.x_min < hitRegions.soulButtonBox.x_max);
 
-    auto const clickSoulButton = ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                              .motion = ftxui::Mouse::Pressed,
-                                              .x = hitRegions.soulButtonBox.x_min,
-                                              .y = hitRegions.soulButtonBox.y_min};
+    auto const clickSoulButton = ftxui::Mouse{
+      .button = ftxui::Mouse::Left,
+      .motion = ftxui::Mouse::Pressed,
+      .x = hitRegions.soulButtonBox.x_min,
+      .y = hitRegions.soulButtonBox.y_min,
+    };
     REQUIRE(library.selectedTrack() == 0);
     REQUIRE(library.selectedTrackRow() != nullptr);
     auto const initialTrack = library.selectedTrackRow()->id;
@@ -2497,7 +2539,11 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     fixture.addReadyAudioProvider();
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Grouped", .artist = "Artist", .album = "Grouped Album", .albumArtist = "Artist"});
+      .title = "Grouped",
+      .artist = "Artist",
+      .album = "Grouped Album",
+      .albumArtist = "Artist",
+    });
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(library.sections().size() == 2);
@@ -2678,11 +2724,13 @@ namespace ao::tui::test
     auto const albumsIndex = presentationIndex(library, rt::BuiltinPreset::Albums);
     REQUIRE(albumsIndex >= 0);
     hitRegions.presentationButtonBox = ftxui::Box{.x_min = 20, .x_max = 29, .y_min = 23, .y_max = 23};
-    hitRegions.presentationRows = {PresentationRowHitRegion{
-      .rowIndex = albumsIndex,
-      .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12},
-      .presentationId = rt::BuiltinPreset::Albums,
-    }};
+    hitRegions.presentationRows = {
+      PresentationRowHitRegion{
+        .rowIndex = albumsIndex,
+        .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12},
+        .presentationId = rt::BuiltinPreset::Albums,
+      },
+    };
     auto controller = fixture.makeEvents(library);
 
     auto const clickView =
@@ -2793,8 +2841,13 @@ namespace ao::tui::test
     auto const notificationId = feed.entries.front().id;
     auto& hitRegions = fixture.hitRegions;
     hitRegions.activityStatusBox = ftxui::Box{.x_min = 0, .x_max = 24, .y_min = 23, .y_max = 23};
-    hitRegions.notificationDetailRows = {NotificationDetailRowHitRegion{
-      .id = notificationId, .dismissible = true, .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12}}};
+    hitRegions.notificationDetailRows = {
+      NotificationDetailRowHitRegion{
+        .id = notificationId,
+        .dismissible = true,
+        .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12},
+      },
+    };
     auto controller = fixture.makeEvents(library);
 
     auto const clickActivity =
@@ -2916,9 +2969,11 @@ namespace ao::tui::test
                                                library.selectedTrack(),
                                                kInvalidTrackId,
                                                library.activePresentation(),
-                                               {.resizeHandles = &hitRegions.trackColumnResizeHandles,
-                                                .tableBox = &hitRegions.trackTableBox,
-                                                .availableColumns = 90}),
+                                               {
+                                                 .resizeHandles = &hitRegions.trackColumnResizeHandles,
+                                                 .tableBox = &hitRegions.trackTableBox,
+                                                 .availableColumns = 90,
+                                               }),
                                 90,
                                 8);
     auto const title =
@@ -2970,9 +3025,11 @@ namespace ao::tui::test
                                           library.selectedTrack(),
                                           kInvalidTrackId,
                                           library.activePresentation(),
-                                          {.resizeHandles = &hitRegions.trackColumnResizeHandles,
-                                           .tableBox = &hitRegions.trackTableBox,
-                                           .availableColumns = 80}),
+                                          {
+                                            .resizeHandles = &hitRegions.trackColumnResizeHandles,
+                                            .tableBox = &hitRegions.trackTableBox,
+                                            .availableColumns = 80,
+                                          }),
                            80,
                            8);
     };
@@ -3187,10 +3244,13 @@ namespace ao::tui::test
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
 
     hitRegions.trackColumnResizeHandles = {
-      TrackColumnResizeHandle{.field = rt::TrackField::Title,
-                              .box = ftxui::Box{.x_min = 8, .x_max = 26, .y_min = 2, .y_max = 2},
-                              .columns = 26,
-                              .availableColumns = 130}};
+      TrackColumnResizeHandle{
+        .field = rt::TrackField::Title,
+        .box = ftxui::Box{.x_min = 8, .x_max = 26, .y_min = 2, .y_max = 2},
+        .columns = 26,
+        .availableColumns = 130,
+      },
+    };
     auto const move = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 25, .y = 2};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", move)));
     auto const preview = projectTerminalTrackColumnLayout(
@@ -3442,7 +3502,11 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Grouped", .artist = "Artist", .album = "Grouped Album", .albumArtist = "Artist"});
+      .title = "Grouped",
+      .artist = "Artist",
+      .album = "Grouped Album",
+      .albumArtist = "Artist",
+    });
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(library.sections().size() >= 2);
@@ -3460,7 +3524,11 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Grouped", .artist = "Artist", .album = "Grouped Album", .albumArtist = "Artist"});
+      .title = "Grouped",
+      .artist = "Artist",
+      .album = "Grouped Album",
+      .albumArtist = "Artist",
+    });
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(library.sections().size() >= 2);
@@ -3475,14 +3543,19 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Grouped", .artist = "Artist", .album = "Grouped Album", .albumArtist = "Artist"});
+      .title = "Grouped",
+      .artist = "Artist",
+      .album = "Grouped Album",
+      .albumArtist = "Artist",
+    });
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(library.sections().size() >= 2);
     auto const expected = library.sections()[1];
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackSectionRows = {
-      TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}}};
+      TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}},
+    };
     auto controller = fixture.makeEvents(library);
 
     auto const clickSection =
@@ -3499,7 +3572,8 @@ namespace ao::tui::test
     REQUIRE(library.sections().empty());
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackSectionRows = {
-      TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}}};
+      TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}},
+    };
     auto controller = fixture.makeEvents(library);
 
     auto const clickSection =
@@ -3732,7 +3806,8 @@ namespace ao::tui::test
     hit.seekRailBox = {.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     hit.trackTableBox = {.x_min = 0, .x_max = 79, .y_min = 2, .y_max = 22};
     hit.trackRows = {
-      {.id = library.tracks()[1].id, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}}};
+      {.id = library.tracks()[1].id, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}},
+    };
     auto controller = fixture.makeEvents(library);
     REQUIRE(library.selectedTrack() == 0);
 
@@ -3941,7 +4016,11 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     fixture.addReadyAudioProvider();
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Grouped", .artist = "Artist", .album = "Grouped Album", .albumArtist = "Artist"});
+      .title = "Grouped",
+      .artist = "Artist",
+      .album = "Grouped Album",
+      .albumArtist = "Artist",
+    });
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
     REQUIRE(library.sections().size() >= 2);
@@ -3951,7 +4030,8 @@ namespace ao::tui::test
     hitRegions.trackTableBox = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 1, .y_max = 22};
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
     hitRegions.trackSectionRows = {
-      TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}}};
+      TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}},
+    };
     auto const& columnLayouts = fixture.trackColumnLayouts;
     auto const& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
@@ -4051,7 +4131,8 @@ namespace ao::tui::test
     auto const second = library.tracks()[1].id;
     fixture.hitRegions.trackRows = {
       TrackRowHitRegion{.id = first, .rowIndex = 0, .box = {.x_min = 3, .x_max = 40, .y_min = 4, .y_max = 4}},
-      TrackRowHitRegion{.id = second, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}}};
+      TrackRowHitRegion{.id = second, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}},
+    };
     auto mouse =
       ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .control = true, .x = 10, .y = 5};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", mouse)));
@@ -4081,7 +4162,8 @@ namespace ao::tui::test
     auto controller = fixture.makeEvents(library);
     auto const target = library.tracks()[1].id;
     fixture.hitRegions.trackRows = {
-      TrackRowHitRegion{.id = target, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}}};
+      TrackRowHitRegion{.id = target, .rowIndex = 1, .box = {.x_min = 3, .x_max = 40, .y_min = 5, .y_max = 5}},
+    };
     auto const click = ftxui::Event::Mouse(
       "", ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5});
     REQUIRE(controller.tryHandleEvent(click));
@@ -4110,10 +4192,13 @@ namespace ao::tui::test
                     15);
     auto const optBox = findTextCells(rendered.screen, "Mouse List");
     REQUIRE(optBox);
-    auto const click = ftxui::Event::Mouse(
-      "",
-      ftxui::Mouse{
-        .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+    auto const click = ftxui::Event::Mouse("",
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::Left,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optBox->x_min,
+                                             .y = optBox->y_min,
+                                           });
     REQUIRE(controller.tryHandleEvent(click));
     CHECK(library.currentListId() == listId);
     CHECK(fixture.shell.overlay() == Overlay::None);
@@ -4124,14 +4209,15 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
-    auto const rendered =
-      renderElement(statusBar(ao::test::englishMessageCatalog(),
-                              StatusBarViewState{.terminalColumns = 120,
-                                                 .shell = &fixture.shell,
-                                                 .actionHitRegions = &fixture.hitRegions.statusActions},
-                              defaultKeymapPlan()),
-                    120,
-                    1);
+    auto const rendered = renderElement(statusBar(ao::test::englishMessageCatalog(),
+                                                  StatusBarViewState{
+                                                    .terminalColumns = 120,
+                                                    .shell = &fixture.shell,
+                                                    .actionHitRegions = &fixture.hitRegions.statusActions,
+                                                  },
+                                                  defaultKeymapPlan()),
+                                        120,
+                                        1);
     auto const optBox = findTextCells(rendered.screen, "lists");
     REQUIRE(optBox);
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse(
@@ -4375,8 +4461,10 @@ namespace ao::tui::test
     auto& playback = fixture.runtime.playback();
     REQUIRE(playback.snapshot().transport.ready);
 
-    for (auto const choice : {PlaybackModeChoice{.shuffle = static_cast<rt::ShuffleMode>(2)},
-                              PlaybackModeChoice{.repeat = static_cast<rt::RepeatMode>(3)}})
+    for (auto const choice : {
+           PlaybackModeChoice{.shuffle = static_cast<rt::ShuffleMode>(2)},
+           PlaybackModeChoice{.repeat = static_cast<rt::RepeatMode>(3)},
+         })
     {
       playback.commands().setPlaybackMode(choice.shuffle, choice.repeat);
       auto const before = playback.snapshot();
@@ -4455,10 +4543,13 @@ namespace ao::tui::test
     auto const rendered = renderElement(fixture.settingsPtr->renderModal(80, 24), 80, 24);
     auto const optBox = findTextCells(rendered.screen, "Appearance");
     REQUIRE(optBox);
-    auto const click = ftxui::Event::Mouse(
-      "",
-      ftxui::Mouse{
-        .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+    auto const click = ftxui::Event::Mouse("",
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::Left,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optBox->x_min,
+                                             .y = optBox->y_min,
+                                           });
     fixture.preferences.mouseEnabled = false;
     REQUIRE(controller.tryHandleEvent(click));
     CHECK(fixture.settingsPtr->page() == SettingsPage::General);
@@ -4471,18 +4562,20 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto controller =
-      fixture.makeEvents(library,
-                         defaultKeymapPlan(),
-                         [](std::string_view draft, std::size_t)
-                         {
-                           return toCommandCompletion(rt::CompletionResult{
-                             .replaceBegin = 0,
-                             .replaceEnd = draft.size(),
-                             .items = {rt::CompletionItem{.displayText = "output", .insertText = "output"},
-                                       rt::CompletionItem{.displayText = "detail", .insertText = "detail"}},
-                           });
-                         });
+    auto controller = fixture.makeEvents(library,
+                                         defaultKeymapPlan(),
+                                         [](std::string_view draft, std::size_t)
+                                         {
+                                           return toCommandCompletion(rt::CompletionResult{
+                                             .replaceBegin = 0,
+                                             .replaceEnd = draft.size(),
+                                             .items =
+                                               {
+                                                 rt::CompletionItem{.displayText = "output", .insertText = "output"},
+                                                 rt::CompletionItem{.displayText = "detail", .insertText = "detail"},
+                                               },
+                                           });
+                                         });
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(":")));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("detail")));
 
@@ -4577,17 +4670,24 @@ namespace ao::tui::test
     auto controller = fixture.makeEvents(library);
     fixture.hitRegions.overlayPanel.box = {.x_min = 20, .x_max = 50, .y_min = 5, .y_max = 15};
     fixture.hitRegions.trackTableBox = {.x_min = 0, .x_max = 79, .y_min = 2, .y_max = 20};
-    fixture.hitRegions.trackRows = {TrackRowHitRegion{
-      .id = library.tracks()[1].id, .rowIndex = 1, .box = {.x_min = 0, .x_max = 19, .y_min = 4, .y_max = 4}}};
+    fixture.hitRegions.trackRows = {
+      TrackRowHitRegion{
+        .id = library.tracks()[1].id,
+        .rowIndex = 1,
+        .box = {.x_min = 0, .x_max = 19, .y_min = 4, .y_max = 4},
+      },
+    };
     fixture.hitRegions.soulButtonBox = {.x_min = 0, .x_max = 19, .y_min = 4, .y_max = 4};
     auto const click = ftxui::Event::Mouse(
       "", ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 4});
 
-    for (auto const overlay : {Overlay::QualityPanel,
-                               Overlay::OutputDevices,
-                               Overlay::PresentationPanel,
-                               Overlay::Notifications,
-                               Overlay::Help})
+    for (auto const overlay : {
+           Overlay::QualityPanel,
+           Overlay::OutputDevices,
+           Overlay::PresentationPanel,
+           Overlay::Notifications,
+           Overlay::Help,
+         })
     {
       REQUIRE(controller.tryHandleEvent(
         ftxui::Event::Mouse("", ftxui::Mouse{.motion = ftxui::Mouse::Moved, .x = 10, .y = 4})));
@@ -4730,11 +4830,13 @@ namespace ao::tui::test
     prepareSeekablePlayback(fixture, library);
     auto const track = currentPlayback(fixture).transport.nowPlaying.trackId;
 
-    for (auto const overlay : {Overlay::QualityPanel,
-                               Overlay::Help,
-                               Overlay::OutputDevices,
-                               Overlay::PresentationPanel,
-                               Overlay::Notifications})
+    for (auto const overlay : {
+           Overlay::QualityPanel,
+           Overlay::Help,
+           Overlay::OutputDevices,
+           Overlay::PresentationPanel,
+           Overlay::Notifications,
+         })
     {
       fixture.shell.openOverlay(overlay);
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(" ")));
@@ -4884,7 +4986,8 @@ namespace ao::tui::test
     fixture.hitRegions.overlayPanel.box = {.x_min = 0, .x_max = 25, .y_min = 2, .y_max = 20};
     fixture.hitRegions.trackTableBox = {.x_min = 0, .x_max = 79, .y_min = 2, .y_max = 20};
     fixture.hitRegions.trackRows = {
-      {.id = library.tracks()[1].id, .rowIndex = 1, .box = {.x_min = 26, .x_max = 70, .y_min = 5, .y_max = 5}}};
+      {.id = library.tracks()[1].id, .rowIndex = 1, .box = {.x_min = 26, .x_max = 70, .y_min = 5, .y_max = 5}},
+    };
     auto const click =
       ftxui::Event::Mouse("", {.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 40, .y = 5});
     REQUIRE(controller.tryHandleEvent(click));
@@ -4940,7 +5043,8 @@ namespace ao::tui::test
     controller.cancelTransientInteractions();
     fixture.shell.focusNavigation();
     fixture.hitRegions.trackColumnResizeHandles = {
-      {.field = rt::TrackField::Title, .box = {.x_min = 26, .x_max = 56, .y_min = 2, .y_max = 2}, .columns = 30}};
+      {.field = rt::TrackField::Title, .box = {.x_min = 26, .x_max = 56, .y_min = 2, .y_max = 2}, .columns = 30},
+    };
     REQUIRE(controller.tryHandleEvent(
       ftxui::Event::Mouse("", {.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 56, .y = 2})));
     CHECK_FALSE(fixture.shell.isNavigationFocused());

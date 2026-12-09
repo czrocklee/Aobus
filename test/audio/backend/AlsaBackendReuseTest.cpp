@@ -19,7 +19,11 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaExclusiveBackend - unopened reuse keeps exact equality but refuses stereo aliases")
   {
     auto const device = Device{
-      .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:127,0"},
+      .displayName = "Absent card",
+      .description = "hw:127,0",
+      .backendId = kBackendAlsa,
+    };
     auto const backend = AlsaExclusiveBackend{device, kProfileExclusive};
     Backend const& dispatch = backend;
     auto const unidentified = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};

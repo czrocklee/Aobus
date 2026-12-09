@@ -94,20 +94,22 @@ namespace ao::gtk::test
     auto const executable = ao::test::currentProbeExecutablePath();
     REQUIRE_FALSE(executable.empty());
 
-    for (auto const* const scenario : {"frame-warning-other-message",
-                                       "frame-warning-other-domain",
-                                       "frame-warning-critical",
-                                       "frame-warning-error",
-                                       "frame-warning-explicit-fatal",
-                                       "frame-warning-trailing-byte",
-                                       "frame-warning-legacy",
-                                       "frame-warning-unowned-display",
-                                       "frame-warning-unowned-bus",
-                                       "frame-warning-no-display",
-                                       "frame-warning-wayland",
-                                       "frame-warning-renderer",
-                                       "frame-warning-duplicate-domain",
-                                       "frame-warning-missing-domain"})
+    for (auto const* const scenario : {
+           "frame-warning-other-message",
+           "frame-warning-other-domain",
+           "frame-warning-critical",
+           "frame-warning-error",
+           "frame-warning-explicit-fatal",
+           "frame-warning-trailing-byte",
+           "frame-warning-legacy",
+           "frame-warning-unowned-display",
+           "frame-warning-unowned-bus",
+           "frame-warning-no-display",
+           "frame-warning-wayland",
+           "frame-warning-renderer",
+           "frame-warning-duplicate-domain",
+           "frame-warning-missing-domain",
+         })
     {
       INFO(scenario);
       auto const result = ao::test::runProbeProcess(executable, scenario, std::chrono::seconds{10});

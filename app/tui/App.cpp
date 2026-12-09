@@ -575,10 +575,12 @@ namespace ao::tui
 
         if (!std::exchange(reportedFailure, true))
         {
-          notifications.post({.severity = rt::NotificationSeverity::Warning,
-                              .message = i18n::requiredFormat(
-                                textCatalog, i18n::MessageId::TuiLayoutSaveFailed, {{"detail", res.error().message}}),
-                              .lifetime = rt::NotificationLifetime::history()});
+          notifications.post({
+            .severity = rt::NotificationSeverity::Warning,
+            .message = i18n::requiredFormat(
+              textCatalog, i18n::MessageId::TuiLayoutSaveFailed, {{"detail", res.error().message}}),
+            .lifetime = rt::NotificationLifetime::history(),
+          });
         }
 
         return;
@@ -732,18 +734,22 @@ namespace ao::tui
                                                      columns,
                                                      &hitRegions.detailPanel,
                                                      shell.detailScroll(),
-                                                     {.sections = shell.detailSections(),
-                                                      .headerBoxes = &hitRegions.detailSectionBoxes,
-                                                      .credits = &credits,
-                                                      .focused = shell.isDetailFocused() && !suspended}),
+                                                     {
+                                                       .sections = shell.detailSections(),
+                                                       .headerBoxes = &hitRegions.detailSectionBoxes,
+                                                       .credits = &credits,
+                                                       .focused = shell.isDetailFocused() && !suspended,
+                                                     }),
                                           columns,
                                           suspended ? nullptr : &hitRegions.detailToggleBox,
                                           events.hoveredButton() == HoveredButton::DetailToggle ||
                                             events.isPanelResizing(HoveredButton::DetailToggle),
-                                          {.separateBorders = preferences.panelSeparator == "double",
-                                           .hoverBox = suspended ? nullptr : &hitRegions.detailDividerBox,
-                                           .revealOnHover = preferences.revealIndicatorsOnHover,
-                                           .dragging = events.isPanelResizing(HoveredButton::DetailToggle)});
+                                          {
+                                            .separateBorders = preferences.panelSeparator == "double",
+                                            .hoverBox = suspended ? nullptr : &hitRegions.detailDividerBox,
+                                            .revealOnHover = preferences.revealIndicatorsOnHover,
+                                            .dragging = events.isPanelResizing(HoveredButton::DetailToggle),
+                                          });
         }
         else if (!suspended)
         {
@@ -763,9 +769,11 @@ namespace ao::tui
           auto navigationPtr = navigationPanel(textCatalog,
                                                library.navigation(),
                                                library.currentListId(),
-                                               {.columns = layout.columns,
-                                                .focused = shell.isNavigationFocused() && !navigationSuspended,
-                                                .regions = navigationSuspended ? nullptr : &hitRegions.navigation});
+                                               {
+                                                 .columns = layout.columns,
+                                                 .focused = shell.isNavigationFocused() && !navigationSuspended,
+                                                 .regions = navigationSuspended ? nullptr : &hitRegions.navigation,
+                                               });
           mainContentPtr =
             dockNavigationPanel(std::move(navigationPtr),
                                 std::move(mainContentPtr),
@@ -773,10 +781,12 @@ namespace ao::tui
                                 navigationSuspended ? nullptr : &hitRegions.navigationPinBox,
                                 events.hoveredButton() == HoveredButton::NavigationToggle ||
                                   events.isPanelResizing(HoveredButton::NavigationToggle),
-                                {.separateBorders = preferences.panelSeparator == "double",
-                                 .hoverBox = navigationSuspended ? nullptr : &hitRegions.navigationDividerBox,
-                                 .revealOnHover = preferences.revealIndicatorsOnHover,
-                                 .dragging = events.isPanelResizing(HoveredButton::NavigationToggle)});
+                                {
+                                  .separateBorders = preferences.panelSeparator == "double",
+                                  .hoverBox = navigationSuspended ? nullptr : &hitRegions.navigationDividerBox,
+                                  .revealOnHover = preferences.revealIndicatorsOnHover,
+                                  .dragging = events.isPanelResizing(HoveredButton::NavigationToggle),
+                                });
         }
         else if (layout.canDock && !navigationSuspended)
         {
@@ -819,19 +829,25 @@ namespace ao::tui
         auto const listColumns = std::min(cellWidth(listTitle), listTitleLimit);
         auto const visibleListTitle = ellipsizeToCellWidth(listTitle, listColumns);
         auto const viewTitle = ellipsizeToCellWidth(presentationTitle, titleColumns - listColumns);
-        auto panelOptions =
-          style::PanelOptions{.leftFooter = {.label = viewLabel,
-                                             .value = viewTitle,
-                                             .box = &hitRegions.presentationButtonBox,
-                                             .hovered = hoveredButton == HoveredButton::Presentation}};
+        auto panelOptions = style::PanelOptions{
+          .leftFooter =
+            {
+              .label = viewLabel,
+              .value = viewTitle,
+              .box = &hitRegions.presentationButtonBox,
+              .hovered = hoveredButton == HoveredButton::Presentation,
+            },
+        };
 
         if (showList)
         {
           panelOptions.leftFooterRight = panelOptions.leftFooter;
-          panelOptions.leftFooter = {.label = listLabel,
-                                     .value = visibleListTitle,
-                                     .box = &hitRegions.libraryButtonBox,
-                                     .hovered = hoveredButton == HoveredButton::Library};
+          panelOptions.leftFooter = {
+            .label = listLabel,
+            .value = visibleListTitle,
+            .box = &hitRegions.libraryButtonBox,
+            .hovered = hoveredButton == HoveredButton::Library,
+          };
         }
 
         panelOptions.rightFooter = summary;
@@ -846,31 +862,33 @@ namespace ao::tui
         return exitController.isWaitingForSubmittedWrite()
                  ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | bold |
                      style::warning()
-                 : statusBar(textCatalog,
-                             StatusBarViewState{.activityStatus = &activityStatusViewModel.viewState(),
-                                                .terminalColumns = terminalColumns,
-                                                .filterDraft = library.filterDraft(),
-                                                .filterInvalid = !library.filterError().empty(),
-                                                .hasTrackSelection = !library.tracks().empty(),
-                                                .visualSelectionActive = library.isVisualSelectionActive(),
-                                                .navigationSearching = library.navigation().search().isActive(),
-                                                .navigationDocked = hitRegions.navigationLayout.docked,
-                                                .optResizingDivider = events.keyboardResizeDivider(),
-                                                .shell = &shell,
-                                                .activityStatusBox = &hitRegions.activityStatusBox,
-                                                .cancelSelectionBox = &hitRegions.cancelSelectionBox,
-                                                .navigationSearchBox = &hitRegions.navigationSearchBox,
-                                                .activityStatusHovered = hoveredButton == HoveredButton::ActivityStatus,
-                                                .settingsButtonBox = &hitRegions.settingsButtonBox,
-                                                .settingsHovered = hoveredButton == HoveredButton::Settings,
-                                                .hoveredPlaybackMode = hoveredButton == HoveredButton::PlaybackMode
-                                                                         ? &playback.snapshot().succession
-                                                                         : nullptr,
-                                                .actionHitRegions = &hitRegions.statusActions,
-                                                .inputHitRegions = &hitRegions.completion,
-                                                .goToState = goToState,
-                                                .goToHitRegions = &hitRegions.goToStatus},
-                             keymapPlan);
+                 : statusBar(
+                     textCatalog,
+                     StatusBarViewState{
+                       .activityStatus = &activityStatusViewModel.viewState(),
+                       .terminalColumns = terminalColumns,
+                       .filterDraft = library.filterDraft(),
+                       .filterInvalid = !library.filterError().empty(),
+                       .hasTrackSelection = !library.tracks().empty(),
+                       .visualSelectionActive = library.isVisualSelectionActive(),
+                       .navigationSearching = library.navigation().search().isActive(),
+                       .navigationDocked = hitRegions.navigationLayout.docked,
+                       .optResizingDivider = events.keyboardResizeDivider(),
+                       .shell = &shell,
+                       .activityStatusBox = &hitRegions.activityStatusBox,
+                       .cancelSelectionBox = &hitRegions.cancelSelectionBox,
+                       .navigationSearchBox = &hitRegions.navigationSearchBox,
+                       .activityStatusHovered = hoveredButton == HoveredButton::ActivityStatus,
+                       .settingsButtonBox = &hitRegions.settingsButtonBox,
+                       .settingsHovered = hoveredButton == HoveredButton::Settings,
+                       .hoveredPlaybackMode =
+                         hoveredButton == HoveredButton::PlaybackMode ? &playback.snapshot().succession : nullptr,
+                       .actionHitRegions = &hitRegions.statusActions,
+                       .inputHitRegions = &hitRegions.completion,
+                       .goToState = goToState,
+                       .goToHitRegions = &hitRegions.goToStatus,
+                     },
+                     keymapPlan);
       }
 
       ftxui::Element operator()()
@@ -942,7 +960,8 @@ namespace ao::tui
             .markedTrackIds = &library.markedIds(),
             .optRowTextCache = TrackTableRowCacheBinding{trackRowTextCache, hitRegions.trackTableRevision},
             .emptyText = library.emptyStateText(),
-            .focused = shell.isTracksFocused()});
+            .focused = shell.isTracksFocused(),
+          });
 
         // Read after the table prepared its window, which holds the focused row.
         auto const* const selectedTrack = library.selectedTrackRow();
@@ -1048,24 +1067,26 @@ namespace ao::tui
         auto statusPtr = renderStatusBar(terminalColumns, hoveredButton, goToState);
         auto rootPtr = vbox({
           playbackBar(textCatalog,
-                      PlaybackBarViewState{.playbackState = &state,
-                                           .succession = &playback.snapshot().succession,
-                                           .displayElapsed = displayElapsed,
-                                           .animationElapsed = animationElapsed,
-                                           .soulVisual = soulClock.animation().visualFrame(),
-                                           .outputView = &outputDevices.viewState(),
-                                           .outputDeviceBox = &hitRegions.outputDeviceButtonBox,
-                                           .soulButtonBox = &hitRegions.soulButtonBox,
-                                           .seekRailBox = &hitRegions.seekRailBox,
-                                           .volumeBox = &hitRegions.volumeBox,
-                                           .playbackModeBox = &hitRegions.playbackModeBox,
-                                           .metadataHitRegions = &hitRegions.playbackMetadata,
-                                           .outputDeviceHovered = hoveredButton == HoveredButton::OutputDevice,
-                                           .playbackModeHovered = hoveredButton == HoveredButton::PlaybackMode,
-                                           .titleHovered = hoveredButton == HoveredButton::PlaybackTitle,
-                                           .artistHovered = hoveredButton == HoveredButton::PlaybackArtist,
-                                           .albumHovered = hoveredButton == HoveredButton::PlaybackAlbum,
-                                           .terminalColumns = terminalColumns}),
+                      PlaybackBarViewState{
+                        .playbackState = &state,
+                        .succession = &playback.snapshot().succession,
+                        .displayElapsed = displayElapsed,
+                        .animationElapsed = animationElapsed,
+                        .soulVisual = soulClock.animation().visualFrame(),
+                        .outputView = &outputDevices.viewState(),
+                        .outputDeviceBox = &hitRegions.outputDeviceButtonBox,
+                        .soulButtonBox = &hitRegions.soulButtonBox,
+                        .seekRailBox = &hitRegions.seekRailBox,
+                        .volumeBox = &hitRegions.volumeBox,
+                        .playbackModeBox = &hitRegions.playbackModeBox,
+                        .metadataHitRegions = &hitRegions.playbackMetadata,
+                        .outputDeviceHovered = hoveredButton == HoveredButton::OutputDevice,
+                        .playbackModeHovered = hoveredButton == HoveredButton::PlaybackMode,
+                        .titleHovered = hoveredButton == HoveredButton::PlaybackTitle,
+                        .artistHovered = hoveredButton == HoveredButton::PlaybackArtist,
+                        .albumHovered = hoveredButton == HoveredButton::PlaybackAlbum,
+                        .terminalColumns = terminalColumns,
+                      }),
           std::move(mainLayerPtr) | flex,
           goToActive ? text("") : statusPtr,
         });

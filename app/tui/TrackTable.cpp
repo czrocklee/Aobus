@@ -284,7 +284,11 @@ namespace ao::tui
     if (viewportRows <= 0)
     {
       return TrackTableWindow{
-        .startVisualRow = 0, .endVisualRow = totalVisualRows, .topSpacerRows = 0, .bottomSpacerRows = 0};
+        .startVisualRow = 0,
+        .endVisualRow = totalVisualRows,
+        .topSpacerRows = 0,
+        .bottomSpacerRows = 0,
+      };
     }
 
     // frame keeps the focused row inside the viewport, so the visible area is
@@ -299,7 +303,11 @@ namespace ao::tui
     auto const end = static_cast<std::int32_t>(std::clamp<std::int64_t>(anchor + half + 1, 0, total));
 
     return TrackTableWindow{
-      .startVisualRow = start, .endVisualRow = end, .topSpacerRows = start, .bottomSpacerRows = totalVisualRows - end};
+      .startVisualRow = start,
+      .endVisualRow = end,
+      .topSpacerRows = start,
+      .bottomSpacerRows = totalVisualRows - end,
+    };
   }
 
   std::vector<TrackTableRowRef> enumerateTrackTableRows(std::span<TrackSection const> const sections,

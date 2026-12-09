@@ -277,7 +277,8 @@ namespace ao::gtk
     , _thumbnailLoader{thumbnailLoader}
     , _selectionModelPtr{Gtk::MultiSelection::create(_modelPtr)}
     , _viewHostPtr{
-        std::make_unique<TrackColumnViewHost>(_modelPtr, _columnLayouts, _textCatalog, _selectionModelPtr, listId)}
+        std::make_unique<TrackColumnViewHost>(_modelPtr, _columnLayouts, _textCatalog, _selectionModelPtr, listId),
+      }
   {
     _viewHostPtr->configureSelectionActivation();
 

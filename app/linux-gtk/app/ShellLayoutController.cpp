@@ -185,12 +185,14 @@ namespace ao::gtk
                         : componentStateStore->load(selection.presetId)
                             .value_or(uimodel::LayoutSession::emptyComponentState(selection.presetId));
 
-      return {.presetId = selection.presetId,
-              .document = std::move(doc),
-              .preparedLayout = std::move(*preparedRes),
-              .componentState = std::move(stateDoc),
-              .newerCustomLayout = newerCustomLayout,
-              .usingCustomLayout = usingCustomLayout};
+      return {
+        .presetId = selection.presetId,
+        .document = std::move(doc),
+        .preparedLayout = std::move(*preparedRes),
+        .componentState = std::move(stateDoc),
+        .newerCustomLayout = newerCustomLayout,
+        .usingCustomLayout = usingCustomLayout,
+      };
     }
 
     uimodel::PlaybackActions& requirePlaybackActions(ShellLayoutCollaborators const& collaborators)
@@ -247,7 +249,11 @@ namespace ao::gtk
     {
       _actionRegistry.tryRegisterAction(
         uimodel::ActionSchema{
-          .id = std::string{id}, .label = std::string{label}, .category = std::string{category}, .capabilities = caps},
+          .id = std::string{id},
+          .label = std::string{label},
+          .category = std::string{category},
+          .capabilities = caps,
+        },
         std::move(handler),
         std::move(stateProvider));
     };
@@ -255,7 +261,9 @@ namespace ao::gtk
     auto const hasActiveSequence = [this](layout::ActionActivationContext const&) -> layout::ActionAvailability
     {
       return layout::ActionAvailability{
-        .enabled = _runtime.playback().snapshot().succession.currentTrackId != kInvalidTrackId, .disabledReason = ""};
+        .enabled = _runtime.playback().snapshot().succession.currentTrackId != kInvalidTrackId,
+        .disabledReason = "",
+      };
     };
 
     registerPlaybackActions(registerAction);
@@ -546,7 +554,9 @@ namespace ao::gtk
           if (_trackPageHost == nullptr)
           {
             return {
-              .enabled = false, .disabledReason = gtkText(_textCatalog, i18n::MessageId::GtkNoTrackViewAvailable)};
+              .enabled = false,
+              .disabledReason = gtkText(_textCatalog, i18n::MessageId::GtkNoTrackViewAvailable),
+            };
           }
 
           auto const* const entry = _trackPageHost->currentVisible();
@@ -554,7 +564,9 @@ namespace ao::gtk
           if (entry == nullptr || entry->pagePtr == nullptr)
           {
             return {
-              .enabled = false, .disabledReason = gtkText(_textCatalog, i18n::MessageId::GtkNoTrackViewAvailable)};
+              .enabled = false,
+              .disabledReason = gtkText(_textCatalog, i18n::MessageId::GtkNoTrackViewAvailable),
+            };
           }
 
           auto const capabilities = entry->pagePtr->orderCapabilities();
@@ -633,11 +645,13 @@ namespace ao::gtk
     uimodel::PreparedLayout const& preparedLayout,
     uimodel::LayoutBuildSnapshot buildSnapshot)
   {
-    auto const ctx = layout::LayoutBuildContext{.registry = _registry,
-                                                .actionRegistry = _actionRegistry,
-                                                .parentWindow = _parentWindow,
-                                                .session = _session,
-                                                .buildSnapshot = std::move(buildSnapshot)};
+    auto const ctx = layout::LayoutBuildContext{
+      .registry = _registry,
+      .actionRegistry = _actionRegistry,
+      .parentWindow = _parentWindow,
+      .session = _session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
     return _host.prepare(ctx, preparedLayout);
   }
 
@@ -1231,7 +1245,10 @@ namespace ao::gtk
   layout::ActionActivationContext ShellLayoutController::actionContext(std::string_view componentId)
   {
     return layout::ActionActivationContext{
-      .parentWindow = _parentWindow, .anchorWidget = _parentWindow, .componentId = std::string{componentId}};
+      .parentWindow = _parentWindow,
+      .anchorWidget = _parentWindow,
+      .componentId = std::string{componentId},
+    };
   }
 
   bool ShellLayoutController::canProvideSafeAnchor(uimodel::ActionSchema const& actionSchema) const

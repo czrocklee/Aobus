@@ -13,7 +13,7 @@ namespace ao::gtk::layout
   enum class LayoutPresetId : std::uint8_t
   {
     Classic,
-    Modern
+    Modern,
   };
 
   LayoutPresetId presetIdFromString(std::string_view presetId);

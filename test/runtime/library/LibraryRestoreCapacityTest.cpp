@@ -40,10 +40,12 @@ namespace ao::rt::test
       RestoreTarget(std::filesystem::path const& directory,
                     std::uint64_t mapBytes,
                     library::LibrarySchemaPolicy schemaPolicy = library::LibrarySchemaPolicy::InitializeIfEmpty)
-        : storage{ao::test::requireValue(library::MusicLibrary::open(
-            directory,
-            directory / "db",
-            {.pinnedMapBytes = mapBytes, .flushCommits = false, .schemaPolicy = schemaPolicy}))}
+        : storage{
+            ao::test::requireValue(library::MusicLibrary::open(
+              directory,
+              directory / "db",
+              {.pinnedMapBytes = mapBytes, .flushCommits = false, .schemaPolicy = schemaPolicy})),
+          }
       {
       }
 
@@ -78,12 +80,14 @@ namespace ao::rt::test
     {
       REQUIRE(LibraryYamlExporter{storage}.exportToYaml(exportPath));
       auto const read = storage.readTransaction();
-      auto state = RestoreState{.libraryId = storage.metadataHeader(read).libraryId,
-                                .revision = storage.libraryRevision(read),
-                                .yaml = ao::test::readFile(exportPath),
-                                .dictionaryEntries = storage.dictionary().size(),
-                                .resources = 0,
-                                .manifests = {}};
+      auto state = RestoreState{
+        .libraryId = storage.metadataHeader(read).libraryId,
+        .revision = storage.libraryRevision(read),
+        .yaml = ao::test::readFile(exportPath),
+        .dictionaryEntries = storage.dictionary().size(),
+        .resources = 0,
+        .manifests = {},
+      };
 
       for (auto const& [uri, view] : storage.manifest().reader(read))
       {

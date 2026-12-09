@@ -32,11 +32,12 @@ namespace ao::audio::test
       ao::test::TempFile{ao::test::wav::makeWav({.channels = 2, .audioData = {0x11, 0x12, 0x23, 0x24}}), ".wav"};
     auto const nextBits = GENERATE(std::uint16_t{16}, std::uint16_t{24});
     auto const next = ao::test::TempFile{
-      ao::test::wav::makeWav({.channels = 2,
-                              .bitsPerSample = nextBits,
-                              .audioData = nextBits == 16U
-                                             ? std::vector<std::uint8_t>{0x35, 0x36, 0x47, 0x48, 0x59, 0x5A, 0x6B, 0x6C}
-                                             : std::vector<std::uint8_t>{0x35, 0x36, 0x37, 0x47, 0x48, 0x49}}),
+      ao::test::wav::makeWav({
+        .channels = 2,
+        .bitsPerSample = nextBits,
+        .audioData = nextBits == 16U ? std::vector<std::uint8_t>{0x35, 0x36, 0x47, 0x48, 0x59, 0x5A, 0x6B, 0x6C}
+                                     : std::vector<std::uint8_t>{0x35, 0x36, 0x37, 0x47, 0x48, 0x49},
+      }),
       ".wav"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     backendPtr->setSelectedEncoding(SampleEncoding::Signed32Le);
@@ -64,7 +65,23 @@ namespace ao::audio::test
       REQUIRE(advanced.tryWaitForCount(1));
       REQUIRE(engine.status().transport == Transport::Playing);
       auto const expected = std::array<std::uint8_t, 16>{
-        0x00, 0x00, 0x11, 0x12, 0x00, 0x00, 0x23, 0x24, 0x00, 0x00, 0x35, 0x36, 0x00, 0x00, 0x47, 0x48};
+        0x00,
+        0x00,
+        0x11,
+        0x12,
+        0x00,
+        0x00,
+        0x23,
+        0x24,
+        0x00,
+        0x00,
+        0x35,
+        0x36,
+        0x00,
+        0x00,
+        0x47,
+        0x48,
+      };
       CHECK(std::ranges::equal(output, utility::bytes::view(expected)));
       CHECK(std::ranges::count(backend->events(), std::string{"open"}, &FakeCapturingBackend::Event::name) == 1);
       auto const third = ao::test::TempFile{

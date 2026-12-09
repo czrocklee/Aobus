@@ -171,7 +171,8 @@ namespace ao::compat::detail
           {
             std::default_delete<Callable>{}(target<Callable>(storage));
           }
-        }};
+        },
+      };
       return &kOperations;
     }
 

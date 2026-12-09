@@ -152,11 +152,13 @@ namespace ao::gtk::layout
   void registerTrackDetailScopeComponent(ComponentRegistry& registry, rt::WorkspaceService& workspace)
   {
     registry.registerComponent(
-      {.id = "track.detailScope",
-       .displayName = "Detail Scope",
-       .category = ComponentCategory::Track,
-       .layoutProperties = {{.name = "cssClasses", .kind = PropertyKind::String, .label = "CSS Classes"}},
-       .minChildren = 1},
+      {
+        .id = "track.detailScope",
+        .displayName = "Detail Scope",
+        .category = ComponentCategory::Track,
+        .layoutProperties = {{.name = "cssClasses", .kind = PropertyKind::String, .label = "CSS Classes"}},
+        .minChildren = 1,
+      },
       [&workspace](LayoutBuildContext& ctx, LayoutNode const& node)
       { return std::make_unique<TrackDetailScopeComponent>(workspace, ctx, node); });
   }

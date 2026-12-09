@@ -36,9 +36,11 @@ namespace ao::library::test
   TEST_CASE("TrackBuilder - metadata builder fluent setters update fields")
   {
     auto builder = TrackBuilder::makeEmpty();
-    auto const entries = std::array{CreditView{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
-                                    CreditView{.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
-                                    CreditView{.name = "Yo-Yo Ma", .kind = CreditKind::Soloist}};
+    auto const entries = std::array{
+      CreditView{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
+      CreditView{.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
+      CreditView{.name = "Yo-Yo Ma", .kind = CreditKind::Soloist},
+    };
     builder.metadata()
       .title("Test Title")
       .artist("Test Artist")

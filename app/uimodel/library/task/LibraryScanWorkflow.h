@@ -25,13 +25,13 @@ namespace ao::uimodel
   {
     UpToDate,
     ErrorsOnly,
-    Actionable
+    Actionable,
   };
 
   enum class LibraryScanWorkflowStage : std::uint8_t
   {
     Planning,
-    Applying
+    Applying,
   };
 
   struct LibraryScanWorkflowResult final

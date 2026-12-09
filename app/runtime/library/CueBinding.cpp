@@ -87,7 +87,8 @@ namespace ao::rt
     CueSheetSnapshot readSheet(std::filesystem::path const& root, std::filesystem::path const& path, std::string name)
     {
       auto snapshot = CueSheetSnapshot{
-        .evidence = {.name = std::move(name), .cueDiagnostic = ScanCueDiagnostic::SheetUnreadableOrMalformed}};
+        .evidence = {.name = std::move(name), .cueDiagnostic = ScanCueDiagnostic::SheetUnreadableOrMalformed},
+      };
       auto uriRes = library::LibraryUri::parse(utility::pathToGenericUtf8(path.lexically_relative(root)));
 
       if (!uriRes)
@@ -422,7 +423,10 @@ namespace ao::rt
     for (auto const& segment : *layoutRes)
     {
       binding.layout.push_back(library::TrackSegment{
-        .startFrame = segment.startFrame, .frameCount = segment.frameCount, .ordinal = segment.ordinal});
+        .startFrame = segment.startFrame,
+        .frameCount = segment.frameCount,
+        .ordinal = segment.ordinal,
+      });
     }
 
     binding.state = CueBindingState::Bound;
@@ -432,10 +436,12 @@ namespace ao::rt
   CueBinding bindCueSheet(std::string_view audioName, MediaTrack const& media, std::span<CueSheetSnapshot const> sheets)
   {
     return bindCueSheet(audioName,
-                        CueMediaFacts{.codec = media.builder().property().codec(),
-                                      .sampleRate = media.builder().property().sampleRate().raw(),
-                                      .optTotalFrames = media.optTotalFrames(),
-                                      .embeddedSheets = media.cueSheets()},
+                        CueMediaFacts{
+                          .codec = media.builder().property().codec(),
+                          .sampleRate = media.builder().property().sampleRate().raw(),
+                          .optTotalFrames = media.optTotalFrames(),
+                          .embeddedSheets = media.cueSheets(),
+                        },
                         sheets);
   }
 

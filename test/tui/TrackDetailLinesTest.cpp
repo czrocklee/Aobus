@@ -28,29 +28,31 @@ namespace ao::tui::test
   {
     rt::TrackRow fullyPopulatedRow()
     {
-      return rt::TrackRow{.id = TrackId{9},
-                          .title = "Seven",
-                          .artist = "Aimer",
-                          .album = "Midnight Sun",
-                          .albumArtist = "Various",
-                          .genre = "Rock",
-                          .composer = "Composer",
-                          .conductor = "Conductor",
-                          .ensemble = "Ensemble",
-                          .work = "Piano Concerto",
-                          .movement = "Adagio",
-                          .soloist = "Soloist",
-                          .tags = {"favourite"},
-                          .duration = std::chrono::seconds{299},
-                          .conductorCount = 1,
-                          .ensembleCount = 1,
-                          .soloistCount = 1,
-                          .year = 2014,
-                          .trackNumber = 7,
-                          .trackTotal = 12,
-                          .sampleRate = 44100,
-                          .bitDepth = 16,
-                          .codec = AudioCodec::Flac};
+      return rt::TrackRow{
+        .id = TrackId{9},
+        .title = "Seven",
+        .artist = "Aimer",
+        .album = "Midnight Sun",
+        .albumArtist = "Various",
+        .genre = "Rock",
+        .composer = "Composer",
+        .conductor = "Conductor",
+        .ensemble = "Ensemble",
+        .work = "Piano Concerto",
+        .movement = "Adagio",
+        .soloist = "Soloist",
+        .tags = {"favourite"},
+        .duration = std::chrono::seconds{299},
+        .conductorCount = 1,
+        .ensembleCount = 1,
+        .soloistCount = 1,
+        .year = 2014,
+        .trackNumber = 7,
+        .trackTotal = 12,
+        .sampleRate = 44100,
+        .bitDepth = 16,
+        .codec = AudioCodec::Flac,
+      };
     }
 
     bool hasLabel(std::vector<TrackDetailLine> const& lines, std::string_view const label)
@@ -279,9 +281,11 @@ namespace ao::tui::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto sections = uimodel::TrackCreditSections{};
-    sections[3].optValue = std::vector<library::Credit>{{"Gould", library::CreditKind::Performer, "Piano"},
-                                                        {"Gould", library::CreditKind::Performer, ""},
-                                                        {"Gould", library::CreditKind::Performer, "Piano"}};
+    sections[3].optValue = std::vector<library::Credit>{
+      {"Gould", library::CreditKind::Performer, "Piano"},
+      {"Gould", library::CreditKind::Performer, ""},
+      {"Gould", library::CreditKind::Performer, "Piano"},
+    };
     auto const lines = trackCreditDetailLines(catalog, sections);
     REQUIRE(lines.size() == 4);
     CHECK(lines[0].label == "Credits");

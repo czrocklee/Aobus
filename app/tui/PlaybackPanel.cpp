@@ -223,9 +223,11 @@ namespace ao::tui
       case rt::RepeatMode::Off:
         if (shuffle == rt::ShuffleMode::On)
         {
-          return PlaybackModePreset{.code = "SHF-",
-                                    .labelSelector = "shuffle",
-                                    .next = {.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All}};
+          return PlaybackModePreset{
+            .code = "SHF-",
+            .labelSelector = "shuffle",
+            .next = {.shuffle = rt::ShuffleMode::On, .repeat = rt::RepeatMode::All},
+          };
         }
 
         return PlaybackModePreset{.code = "SEQ-", .labelSelector = "order", .next = {.repeat = rt::RepeatMode::All}};
@@ -233,7 +235,10 @@ namespace ao::tui
         if (shuffle == rt::ShuffleMode::On)
         {
           return PlaybackModePreset{
-            .code = "SHF*", .labelSelector = "shuffle_all", .next = {.repeat = rt::RepeatMode::One}};
+            .code = "SHF*",
+            .labelSelector = "shuffle_all",
+            .next = {.repeat = rt::RepeatMode::One},
+          };
         }
 
         return PlaybackModePreset{.code = "SEQ*", .labelSelector = "all", .next = {.shuffle = rt::ShuffleMode::On}};

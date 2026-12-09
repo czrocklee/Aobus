@@ -130,10 +130,12 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaMixerSession - explicit decibel volume writes use the readable decibel scale")
   {
     auto fixture = MixerFixture{};
-    fixture.addElement({.id = {.name = "PCM", .index = 0U},
-                        .rawLevels = {80L},
-                        .optDecibelRange = AlsaMixerLevelRange{.min = -6000L, .max = 0L},
-                        .decibelLevels = {-1200L}});
+    fixture.addElement({
+      .id = {.name = "PCM", .index = 0U},
+      .rawLevels = {80L},
+      .optDecibelRange = AlsaMixerLevelRange{.min = -6000L, .max = 0L},
+      .decibelLevels = {-1200L},
+    });
     fixture.initialize();
 
     REQUIRE(fixture.session.setVolume(0.0F));
@@ -153,11 +155,13 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaMixerSession - mute-sentinel decibel ranges use the raw scale for reads and writes")
   {
     auto fixture = MixerFixture{};
-    fixture.addElement({.id = {.name = "PCM", .index = 0U},
-                        .rawRange = {.min = 0L, .max = 100L},
-                        .rawLevels = {25L},
-                        .optDecibelRange = AlsaMixerLevelRange{.min = SND_CTL_TLV_DB_GAIN_MUTE, .max = 0L},
-                        .decibelLevels = {-1200L}});
+    fixture.addElement({
+      .id = {.name = "PCM", .index = 0U},
+      .rawRange = {.min = 0L, .max = 100L},
+      .rawLevels = {25L},
+      .optDecibelRange = AlsaMixerLevelRange{.min = SND_CTL_TLV_DB_GAIN_MUTE, .max = 0L},
+      .decibelLevels = {-1200L},
+    });
     fixture.initialize();
 
     CHECK(fixture.session.stateSnapshot().volume == 0.25F);
@@ -176,9 +180,11 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaMixerSession - NaN volume is rejected before refresh and preserves hardware state")
   {
     auto fixture = MixerFixture{};
-    fixture.addElement({.id = {.name = "PCM", .index = 0U},
-                        .rawRange = {.min = std::numeric_limits<long>::min(), .max = std::numeric_limits<long>::max()},
-                        .rawLevels = {0L}});
+    fixture.addElement({
+      .id = {.name = "PCM", .index = 0U},
+      .rawRange = {.min = std::numeric_limits<long>::min(), .max = std::numeric_limits<long>::max()},
+      .rawLevels = {0L},
+    });
     fixture.initialize();
 
     CHECK(fixture.session.stateSnapshot().volume == 0.5F);
@@ -204,9 +210,11 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaMixerSession - infinite inputs and midpoint map across the full raw range")
   {
     auto fixture = MixerFixture{};
-    fixture.addElement({.id = {.name = "PCM", .index = 0U},
-                        .rawRange = {.min = std::numeric_limits<long>::min(), .max = std::numeric_limits<long>::max()},
-                        .rawLevels = {0L}});
+    fixture.addElement({
+      .id = {.name = "PCM", .index = 0U},
+      .rawRange = {.min = std::numeric_limits<long>::min(), .max = std::numeric_limits<long>::max()},
+      .rawLevels = {0L},
+    });
     fixture.initialize();
 
     CHECK(fixture.session.stateSnapshot().volume == 0.5F);
@@ -222,7 +230,8 @@ namespace ao::audio::backend::detail::test
   {
     for (auto const range : std::array{
            AlsaMixerLevelRange{.min = std::numeric_limits<long>::max() - 2L, .max = std::numeric_limits<long>::max()},
-           AlsaMixerLevelRange{.min = std::numeric_limits<long>::min(), .max = std::numeric_limits<long>::min() + 2L}})
+           AlsaMixerLevelRange{.min = std::numeric_limits<long>::min(), .max = std::numeric_limits<long>::min() + 2L},
+         })
     {
       for (bool const decibels : std::to_array<bool>({false, true}))
       {
@@ -343,10 +352,12 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaMixerSession - failed decibel write reports possible partial hardware effects")
   {
     auto fixture = MixerFixture{};
-    fixture.addElement({.id = {.name = "PCM", .index = 0U},
-                        .rawLevels = {90L, 80L},
-                        .optDecibelRange = AlsaMixerLevelRange{.min = -6000L, .max = 0L},
-                        .decibelLevels = {-1200L, -1800L}});
+    fixture.addElement({
+      .id = {.name = "PCM", .index = 0U},
+      .rawLevels = {90L, 80L},
+      .optDecibelRange = AlsaMixerLevelRange{.min = -6000L, .max = 0L},
+      .decibelLevels = {-1200L, -1800L},
+    });
     fixture.initialize();
     fixture.statePtr->writeSucceeds = false;
     fixture.statePtr->applyFirstChannelBeforeWriteFailure = true;

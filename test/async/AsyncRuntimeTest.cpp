@@ -682,10 +682,12 @@ namespace ao::rt::test
       std::size_t threads;
     };
 
-    for (auto const [items, minChunk, threads] : {Case{.items = 5, .minChunk = 1, .threads = 4},
-                                                  Case{.items = 130, .minChunk = 4, .threads = 32},
-                                                  Case{.items = 24'577, .minChunk = 128, .threads = 192},
-                                                  Case{.items = 16'641, .minChunk = 128, .threads = 130}})
+    for (auto const [items, minChunk, threads] : {
+           Case{.items = 5, .minChunk = 1, .threads = 4},
+           Case{.items = 130, .minChunk = 4, .threads = 32},
+           Case{.items = 24'577, .minChunk = 128, .threads = 192},
+           Case{.items = 16'641, .minChunk = 128, .threads = 130},
+         })
     {
       auto const plan = planChunkSplit(items, minChunk, threads, kUnbounded);
       CHECK(plan.count >= 2);
