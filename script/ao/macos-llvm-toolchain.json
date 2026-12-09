@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "version": "23.1.7",
+  "revision": 1,
+  "sourceSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+  "deploymentTarget": "15.0"
+}
