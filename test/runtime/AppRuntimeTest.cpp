@@ -211,7 +211,7 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntime - missing workspace config store is rejected")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     auto const runtimeRes = AppRuntimeOwner::open(AppRuntimeDependencies{
       .executorPtr = std::make_unique<InlineExecutor>(),
@@ -257,7 +257,7 @@ namespace ao::rt::test
 
   TEST_CASE("CoreRuntime - move construction preserves service identity after the source retires")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto optRuntime = std::optional<CoreRuntime>{};
     auto const* libraryAddress = static_cast<void const*>(nullptr);
     auto const* asyncAddress = static_cast<void const*>(nullptr);
@@ -300,7 +300,7 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntimeOwner - move construction preserves interactive service identity after the source retires")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto optOwner = std::optional<AppRuntimeOwner>{};
     AppRuntime* runtimeAddress = nullptr;
     Library const* libraryAddress = nullptr;
@@ -362,14 +362,14 @@ namespace ao::rt::test
       .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
       .workspaceConfigStorePtr = std::make_unique<ConfigStore>(tempDir.path() / "workspace.yaml"),
     }));
-    auto allTracks = ao::test::requireValue(owner.runtime().sources().acquire(kAllTracksListId));
+    auto const allTracks = ao::test::requireValue(owner.runtime().sources().acquire(kAllTracksListId));
 
     CHECK(allTracks->size() == 1);
   }
 
   TEST_CASE("AppRuntime - playback discard mutates only the selected store")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto overrideStore = ConfigStore{tempDir.path() / "playback.yaml"};
     auto const sentinel = PlaybackSessionState{.sourceListId = kAllTracksListId,
                                                .currentTrackId = TrackId{7},
@@ -406,7 +406,7 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntime - dependencies expose services and empty selection is safe")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const databasePath = LibraryPaths{tempDir.path()}.databasePath();
 
     auto owner = ao::test::requireValue(AppRuntimeOwner::open(AppRuntimeDependencies{
@@ -458,7 +458,7 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntime - playSelectionInFocusedView rejects hidden selection before playback admission")
   {
-    auto tempDir = TempDir{};
+    auto const tempDir = TempDir{};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -495,7 +495,7 @@ namespace ao::rt::test
 
   TEST_CASE("CoreRuntime - shutdown retires a queued library publication", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     std::size_t publications = 0;
@@ -505,7 +505,7 @@ namespace ao::rt::test
                                                               tempDir.path() / "cache",
                                                               library::test::kTestMusicLibraryMapBytes));
 
-    auto subscription =
+    auto const subscription =
       runtime.library().changes().onChanged([&publications](LibraryChangeSet const&) { ++publications; });
     REQUIRE(runQueuedTask(
       runtime.async(), *executor, runtime.libraryCommands().createListAsync(ListDraft{.name = "Live publication"})));
@@ -513,12 +513,12 @@ namespace ao::rt::test
     publications = 0;
     auto const revisionBefore = runtime.library().snapshot().revision();
 
-    [[maybe_unused]] auto future =
+    [[maybe_unused]] auto const future =
       runtime.async().spawn(runtime.libraryCommands().createListAsync(ListDraft{.name = "Committed before close"}));
     REQUIRE(executor->tryWaitUntilQueued());
     REQUIRE(executor->queuedCount() == 1);
     {
-      auto snapshot = runtime.library().snapshot();
+      auto const snapshot = runtime.library().snapshot();
       REQUIRE(snapshot.revision() == revisionBefore + 1);
       REQUIRE(std::ranges::any_of(
         snapshot.lists(), [](ListNode const& node) { return node.name == "Committed before close"; }));
@@ -532,8 +532,8 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntime - teardown after playback callback settlement shuts down the provider", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
-    auto audioStatePtr = std::make_shared<AppRuntimeAudioState>();
+    auto const tempDir = ao::test::TempDir{};
+    auto const audioStatePtr = std::make_shared<AppRuntimeAudioState>();
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr =

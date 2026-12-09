@@ -78,7 +78,7 @@ namespace ao::gtk
       _responseCallbacks.guard([this, wasInProgress] { _responseInProgress = wasInProgress; })};
     _responseInProgress = true;
     // A response may destroy the C++ owner while the native window remains referenced.
-    auto signal = _signalResponse;
+    auto const signal = _signalResponse;
     signal.emit(id);
   }
 

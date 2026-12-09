@@ -193,7 +193,7 @@ namespace winrt::Aobus::implementation
       auto const queued = _dispatcher.TryEnqueue(
         [weak, request = std::move(switchPlanRes->request)] mutable
         {
-          if (auto self = weak.get(); self)
+          if (auto const self = weak.get(); self)
           {
             self->performLibraryRestart(std::move(request));
           }
@@ -302,7 +302,7 @@ namespace winrt::Aobus::implementation
         std::move(*startupRequestRes),
         [weak](std::filesystem::path root) -> ao::Result<>
         {
-          if (auto self = weak.get(); self)
+          if (auto const self = weak.get(); self)
           {
             return self->requestLibraryRestart(std::move(root));
           }
@@ -311,7 +311,7 @@ namespace winrt::Aobus::implementation
         },
         [weak] noexcept
         {
-          if (auto self = weak.get(); self)
+          if (auto const self = weak.get(); self)
           {
             self->handleWindowClosed();
           }
@@ -345,7 +345,7 @@ namespace winrt::Aobus::implementation
     }
     catch (...)
     {
-      auto exceptionPtr = std::current_exception();
+      auto const exceptionPtr = std::current_exception();
       _processPhase = ProcessPhase::Exiting;
 
       if (_windowSessionPtr)
@@ -354,7 +354,7 @@ namespace winrt::Aobus::implementation
         _windowSessionPtr.reset();
       }
 
-      AO_FATAL_EXCEPTION(std::move(exceptionPtr), "WinUI launch root");
+      AO_FATAL_EXCEPTION(exceptionPtr, "WinUI launch root");
     }
   }
 } // namespace winrt::Aobus::implementation

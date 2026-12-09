@@ -38,12 +38,12 @@ namespace ao::query::test
     auto trackWithWork = TrackFixture{TrackSpec{.work = "Symphony No. 5"}};
     // Intern the query literal even on the row whose Work value differs.
     auto trackWithOtherWork = TrackFixture{TrackSpec{.artist = "Symphony No. 5", .work = "Piano Concerto"}};
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
     SECTION("$work Equality")
     {
-      auto expr = parseOk("$work = 'Symphony No. 5'");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$work = 'Symphony No. 5'");
+      auto const plan = compileOk(expr);
       REQUIRE(trackWithOtherWork.dictionary().findId("Symphony No. 5"));
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithWork.view(), trackWithWork.dictionary()));
       CHECK_FALSE(
@@ -52,15 +52,15 @@ namespace ao::query::test
 
     SECTION("$w Equality (shorthand)")
     {
-      auto expr = parseOk("$w = 'Symphony No. 5'");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$w = 'Symphony No. 5'");
+      auto const plan = compileOk(expr);
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithWork.view(), trackWithWork.dictionary()) == true);
     }
 
     SECTION("$work LIKE")
     {
-      auto expr = parseOk("$work ~ Symphony");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$work ~ Symphony");
+      auto const plan = compileOk(expr);
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithWork.view(), trackWithWork.dictionary()));
       CHECK_FALSE(
         matchesFullPlanWithDictionary(evaluator, plan, trackWithOtherWork.view(), trackWithOtherWork.dictionary()));
@@ -73,12 +73,12 @@ namespace ao::query::test
     // The name resolves in this dictionary but is not the stored Movement.
     auto trackWithOtherMovement = TrackFixture{TrackSpec{.artist = "Finale", .movement = "Adagio"}};
 
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
     SECTION("$movement Equality")
     {
-      auto expr = parseOk("$movement = Finale");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$movement = Finale");
+      auto const plan = compileOk(expr);
       REQUIRE(trackWithOtherMovement.dictionary().findId("Finale"));
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithMovement.view(), trackWithMovement.dictionary()));
       CHECK_FALSE(matchesFullPlanWithDictionary(
@@ -87,16 +87,16 @@ namespace ao::query::test
 
     SECTION("$m LIKE")
     {
-      auto expr = parseOk("$m ~ Fin");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$m ~ Fin");
+      auto const plan = compileOk(expr);
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithMovement.view(), trackWithMovement.dictionary()) ==
             true);
     }
 
     SECTION("Movement number existence")
     {
-      auto expr = parseOk("$movementNumber? and $movementTotal?");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$movementNumber? and $movementTotal?");
+      auto const plan = compileOk(expr);
       CHECK(evaluator.matchesFullPlan(plan, trackWithMovement.view()) == true);
       CHECK(evaluator.matchesFullPlan(plan, trackWithOtherMovement.view()) == false);
     }
@@ -105,20 +105,20 @@ namespace ao::query::test
   TEST_CASE("PlanEvaluator - matches composer metadata equality and LIKE expressions")
   {
     auto trackWithComposer = TrackFixture{TrackSpec{.composer = "Beethoven"}};
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
     SECTION("$composer Equality")
     {
-      auto expr = parseOk("$composer = Beethoven");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$composer = Beethoven");
+      auto const plan = compileOk(expr);
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithComposer.view(), trackWithComposer.dictionary()) ==
             true);
     }
 
     SECTION("$composer LIKE")
     {
-      auto expr = parseOk("$composer ~ Beet");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$composer ~ Beet");
+      auto const plan = compileOk(expr);
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, trackWithComposer.view(), trackWithComposer.dictionary()) ==
             true);
     }
@@ -129,7 +129,7 @@ namespace ao::query::test
     auto spec = TrackSpec{};
     spec.artist = "Die Ärzte";
     auto track = TestTrack{spec};
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
     auto const matchingPlan = compileOk(parseOk(R"($artist ~ "DIE ÄRZTE")"));
     auto const accentDistinctPlan = compileOk(parseOk(R"($artist ~ "ARZTE")"));
@@ -152,19 +152,19 @@ namespace ao::query::test
   {
     auto dictionaryFixture = DictionaryFixture{};
     auto transaction = dictionaryFixture.writeTransaction();
-    auto bachId = ao::test::requireValue(physicalDictionary(transaction).intern("Johann Sebastian Bach"));
-    auto mozartId = ao::test::requireValue(physicalDictionary(transaction).intern("Wolfgang Amadeus Mozart"));
+    auto const bachId = ao::test::requireValue(physicalDictionary(transaction).intern("Johann Sebastian Bach"));
+    auto const mozartId = ao::test::requireValue(physicalDictionary(transaction).intern("Wolfgang Amadeus Mozart"));
     REQUIRE(transaction.commit());
     auto const& dictionary = dictionaryFixture.dictionary();
 
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
     auto matchingHotData = makeHotOnlyTrack(bachId);
-    auto matchingTrack = library::TrackView{matchingHotData, std::span<std::byte const>{}};
+    auto const matchingTrack = library::TrackView{matchingHotData, std::span<std::byte const>{}};
     auto nonMatchingHotData = makeHotOnlyTrack(mozartId);
-    auto nonMatchingTrack = library::TrackView{nonMatchingHotData, std::span<std::byte const>{}};
+    auto const nonMatchingTrack = library::TrackView{nonMatchingHotData, std::span<std::byte const>{}};
     auto missingArtistHotData = makeHotOnlyTrack();
-    auto missingArtistTrack = library::TrackView{missingArtistHotData, std::span<std::byte const>{}};
+    auto const missingArtistTrack = library::TrackView{missingArtistHotData, std::span<std::byte const>{}};
 
     auto const dictionaryContext = library::DictionaryReadContext{dictionary};
 
@@ -221,32 +221,32 @@ namespace ao::query::test
     auto track = TestTrack{spec};
 
     auto const& dictionary = track.dictionary();
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
     SECTION("Album")
     {
-      auto plan = compileOk(parseOk("$album = 'Test Album'"));
+      auto const plan = compileOk(parseOk("$album = 'Test Album'"));
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, track.view(), dictionary) == true);
 
-      auto planLike = compileOk(parseOk("$album ~ 'Test'"));
+      auto const planLike = compileOk(parseOk("$album ~ 'Test'"));
       CHECK(matchesFullPlanWithDictionary(evaluator, planLike, track.view(), dictionary) == true);
     }
 
     SECTION("Genre")
     {
-      auto plan = compileOk(parseOk("$genre = 'Test Genre'"));
+      auto const plan = compileOk(parseOk("$genre = 'Test Genre'"));
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, track.view(), dictionary) == true);
 
-      auto planLike = compileOk(parseOk("$genre ~ 'Genre'"));
+      auto const planLike = compileOk(parseOk("$genre ~ 'Genre'"));
       CHECK(matchesFullPlanWithDictionary(evaluator, planLike, track.view(), dictionary) == true);
     }
 
     SECTION("AlbumArtist")
     {
-      auto plan = compileOk(parseOk("$albumArtist = 'Test Album Artist'"));
+      auto const plan = compileOk(parseOk("$albumArtist = 'Test Album Artist'"));
       CHECK(matchesFullPlanWithDictionary(evaluator, plan, track.view(), dictionary) == true);
 
-      auto planLike = compileOk(parseOk("$albumArtist ~ 'Album Artist'"));
+      auto const planLike = compileOk(parseOk("$albumArtist ~ 'Album Artist'"));
       CHECK(matchesFullPlanWithDictionary(evaluator, planLike, track.view(), dictionary) == true);
     }
 
@@ -273,19 +273,19 @@ namespace ao::query::test
 
     SECTION("Channels")
     {
-      auto plan = compileOk(parseOk("@channels = 2"));
+      auto const plan = compileOk(parseOk("@channels = 2"));
       CHECK(evaluator.matchesFullPlan(plan, track.view()) == true);
     }
 
     SECTION("BitDepth")
     {
-      auto plan = compileOk(parseOk("@bitDepth = 16"));
+      auto const plan = compileOk(parseOk("@bitDepth = 16"));
       CHECK(evaluator.matchesFullPlan(plan, track.view()) == true);
     }
 
     SECTION("Codec")
     {
-      auto plan = compileOk(parseOk("@codec = FLAC"));
+      auto const plan = compileOk(parseOk("@codec = FLAC"));
       CHECK(evaluator.matchesFullPlan(plan, track.view()) == true);
       CHECK(evaluator.matchesFullPlan(compileOk(parseOk("@codec = 1")), track.view()));
       CHECK(evaluator.matchesFullPlan(compileOk(parseOk("@codec in [MP3, 1]")), track.view()));
@@ -327,7 +327,7 @@ namespace ao::query::test
       spec2.customPairs.emplace_back("customName", "customValue");
       auto track2 = TestTrack{spec2};
 
-      auto plan = compileOk(parseOk("%customName = 'customValue'"));
+      auto const plan = compileOk(parseOk("%customName = 'customValue'"));
       CHECK(matchesFullPlanWithDictionary(PlanEvaluator{}, plan, track2.view(), track2.dictionary()) == true);
 
       auto planManual = ExecutionPlan{};
@@ -346,29 +346,29 @@ namespace ao::query::test
   {
     auto dictionaryFixture = DictionaryFixture{};
     auto transaction = dictionaryFixture.writeTransaction();
-    auto zappaId = ao::test::requireValue(physicalDictionary(transaction).intern("Zappa"));
-    auto adeleId = ao::test::requireValue(physicalDictionary(transaction).intern("Adele"));
-    auto mozartId = ao::test::requireValue(physicalDictionary(transaction).intern("Mozart"));
-    auto kinksId = ao::test::requireValue(physicalDictionary(transaction).intern("Kinks"));
+    auto const zappaId = ao::test::requireValue(physicalDictionary(transaction).intern("Zappa"));
+    auto const adeleId = ao::test::requireValue(physicalDictionary(transaction).intern("Adele"));
+    auto const mozartId = ao::test::requireValue(physicalDictionary(transaction).intern("Mozart"));
+    auto const kinksId = ao::test::requireValue(physicalDictionary(transaction).intern("Kinks"));
     REQUIRE(transaction.commit());
     auto const& dictionary = dictionaryFixture.dictionary();
 
     auto evaluator = PlanEvaluator{};
-    auto evaluate = [&](ExecutionPlan const& plan, library::TrackView const& track)
+    auto const evaluate = [&](ExecutionPlan const& plan, library::TrackView const& track)
     { return matchesFullPlanWithDictionary(evaluator, plan, track, dictionary); };
 
     auto adeleData = makeHotOnlyTrack(adeleId);
-    auto adele = library::TrackView{adeleData, std::span<std::byte const>{}};
+    auto const adele = library::TrackView{adeleData, std::span<std::byte const>{}};
     auto mozartData = makeHotOnlyTrack(mozartId);
-    auto mozart = library::TrackView{mozartData, std::span<std::byte const>{}};
+    auto const mozart = library::TrackView{mozartData, std::span<std::byte const>{}};
     auto zappaData = makeHotOnlyTrack(zappaId);
-    auto zappa = library::TrackView{zappaData, std::span<std::byte const>{}};
+    auto const zappa = library::TrackView{zappaData, std::span<std::byte const>{}};
     auto kinksData = makeHotOnlyTrack(kinksId);
-    auto kinks = library::TrackView{kinksData, std::span<std::byte const>{}};
+    auto const kinks = library::TrackView{kinksData, std::span<std::byte const>{}};
 
     SECTION("RangeMatchesByText")
     {
-      auto plan = compileOk(parseOk("$artist in Adele..Mozart"));
+      auto const plan = compileOk(parseOk("$artist in Adele..Mozart"));
       CHECK(evaluate(plan, adele));
       CHECK(evaluate(plan, kinks));
       CHECK(evaluate(plan, mozart));
@@ -377,7 +377,7 @@ namespace ao::query::test
 
     SECTION("GreaterThanComparesByText")
     {
-      auto plan = compileOk(parseOk("$artist > Mozart"));
+      auto const plan = compileOk(parseOk("$artist > Mozart"));
       CHECK(evaluate(plan, zappa));
       CHECK_FALSE(evaluate(plan, adele));
       CHECK_FALSE(evaluate(plan, mozart));
@@ -385,7 +385,7 @@ namespace ao::query::test
 
     SECTION("LessThanComparesByText")
     {
-      auto plan = compileOk(parseOk("$artist < Mozart"));
+      auto const plan = compileOk(parseOk("$artist < Mozart"));
       CHECK(evaluate(plan, adele));
       CHECK(evaluate(plan, kinks));
       CHECK_FALSE(evaluate(plan, mozart));
@@ -394,7 +394,7 @@ namespace ao::query::test
 
     SECTION("LessOrEqualComparesByText")
     {
-      auto plan = compileOk(parseOk("$artist <= Mozart"));
+      auto const plan = compileOk(parseOk("$artist <= Mozart"));
       CHECK(evaluate(plan, adele));
       CHECK(evaluate(plan, mozart));
       CHECK_FALSE(evaluate(plan, zappa));
@@ -402,7 +402,7 @@ namespace ao::query::test
 
     SECTION("GreaterOrEqualComparesByText")
     {
-      auto plan = compileOk(parseOk("$artist >= Mozart"));
+      auto const plan = compileOk(parseOk("$artist >= Mozart"));
       CHECK(evaluate(plan, mozart));
       CHECK(evaluate(plan, zappa));
       CHECK_FALSE(evaluate(plan, adele));
@@ -412,7 +412,7 @@ namespace ao::query::test
     {
       REQUIRE(zappaId.raw() < adeleId.raw());
       auto data = makeHotOnlyTrack(zappaId, adeleId);
-      auto track = library::TrackView{data, std::span<std::byte const>{}};
+      auto const track = library::TrackView{data, std::span<std::byte const>{}};
 
       CHECK(evaluate(compileOk(parseOk("$artist > $album")), track));
       CHECK_FALSE(evaluate(compileOk(parseOk("$artist < $album")), track));
@@ -422,7 +422,7 @@ namespace ao::query::test
 
     SECTION("NotEqualStillComparesById")
     {
-      auto plan = compileOk(parseOk("$artist != Mozart"));
+      auto const plan = compileOk(parseOk("$artist != Mozart"));
       CHECK(evaluate(plan, adele));
       CHECK(evaluate(plan, zappa));
       CHECK_FALSE(evaluate(plan, mozart));
@@ -431,11 +431,11 @@ namespace ao::query::test
     SECTION("ResolvesPerFieldNotJustArtist")
     {
       auto rockData = makeHotOnlyTrack(kInvalidDictionaryId, kInvalidDictionaryId, zappaId);
-      auto rock = library::TrackView{rockData, std::span<std::byte const>{}};
+      auto const rock = library::TrackView{rockData, std::span<std::byte const>{}};
       auto jazzData = makeHotOnlyTrack(kInvalidDictionaryId, kInvalidDictionaryId, adeleId);
-      auto jazz = library::TrackView{jazzData, std::span<std::byte const>{}};
+      auto const jazz = library::TrackView{jazzData, std::span<std::byte const>{}};
 
-      auto plan = compileOk(parseOk("$genre > Mozart"));
+      auto const plan = compileOk(parseOk("$genre > Mozart"));
       CHECK(evaluate(plan, rock));
       CHECK_FALSE(evaluate(plan, jazz));
     }
@@ -459,9 +459,9 @@ namespace ao::query::test
   {
     auto const spec = TrackSpec{.artist = "Johann Sebastian Bach"};
     auto track = TrackFixture{spec};
-    auto evaluator = PlanEvaluator{};
+    auto const evaluator = PlanEvaluator{};
 
-    auto plan = compileOk(parseOk("$artist ~ 'Bach'"));
+    auto const plan = compileOk(parseOk("$artist ~ 'Bach'"));
 
     CHECK(matchesFullPlanWithDictionary(evaluator, plan, track.view(), track.dictionary()) == true);
   }
@@ -525,7 +525,7 @@ namespace ao::query::test
     REQUIRE(transaction.commit());
 
     auto data = makeHotOnlyTrack(firstId, secondId, secondId);
-    auto track = library::TrackView{data, std::span<std::byte const>{}};
+    auto const track = library::TrackView{data, std::span<std::byte const>{}};
     auto const plan = compileOk(parseOk("$artist = 'first' and $album = $genre"));
 
     CHECK(matchesFullPlanWithDictionary(PlanEvaluator{}, plan, track, dictionaryFixture.dictionary()));

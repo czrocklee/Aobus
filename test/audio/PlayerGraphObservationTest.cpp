@@ -369,7 +369,7 @@ namespace ao::audio::test
   {
     auto fixture = GraphObservationFixture{};
     auto& queue = fixture.executor.queue();
-    auto staleCallback = fixture.provider->callback();
+    auto const staleCallback = fixture.provider->callback();
     std::size_t delivered = 0;
     fixture.playerPtr->setOnQualityChanged([&](auto const&, bool) { ++delivered; });
     bool trackEnded = false;
@@ -419,7 +419,7 @@ namespace ao::audio::test
   {
     auto fixture = GraphObservationFixture{false};
     auto& queue = fixture.executor.queue();
-    auto staleCallback = fixture.provider->callback();
+    auto const staleCallback = fixture.provider->callback();
     auto const subscriptions = fixture.provider->subscriptionCount();
     staleCallback(observationGraph("stale"));
     fixture.provider->announceRoute();

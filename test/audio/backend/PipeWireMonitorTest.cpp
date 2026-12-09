@@ -66,7 +66,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - stop closes publication and later subscription admission", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto monitor = PipeWireMonitor{hooksPtr};
     auto graphDelivered = std::binary_semaphore{0};
     auto deviceCalls = std::atomic<std::size_t>{0U};
@@ -110,7 +110,7 @@ namespace ao::audio::backend::test
     auto deviceDeliveredInline = std::atomic_bool{false};
     auto graphDeliveredInline = std::atomic_bool{false};
     auto const subscriberThread = std::this_thread::get_id();
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshCompleted.release(); };
     auto monitor = PipeWireMonitor{hooksPtr};
     auto deviceSub = monitor.subscribeDevices(
@@ -154,7 +154,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - graph subscription racing with stop is rejected", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto initialRefreshCompleted = std::binary_semaphore{0};
     auto subscriptionInserted = std::binary_semaphore{0};
     auto continueSubscription = std::binary_semaphore{0};
@@ -200,7 +200,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - device and graph subscriptions may outlive monitor", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto stateDestroyed = std::binary_semaphore{0};
     hooksPtr->onMonitorStateDestroyed = [&] { stateDestroyed.release(); };
     auto deviceSub = utility::ScopedRegistration{};
@@ -245,7 +245,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireProvider - initial device callback may destroy provider", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto monitorExited = std::binary_semaphore{0};
     auto stateDestroyed = std::binary_semaphore{0};
     hooksPtr->onMonitorExit = [&] { monitorExited.release(); };
@@ -277,8 +277,8 @@ namespace ao::audio::backend::test
     auto innerRefreshCompleted = std::binary_semaphore{0};
     auto outerMonitorExited = std::binary_semaphore{0};
     auto outerStateDestroyed = std::binary_semaphore{0};
-    auto outerHooksPtr = makeMonitorHooks();
-    auto innerHooksPtr = makeMonitorHooks();
+    auto const outerHooksPtr = makeMonitorHooks();
+    auto const innerHooksPtr = makeMonitorHooks();
     outerHooksPtr->onRefreshComplete = [&] { outerRefreshCompleted.release(); };
     outerHooksPtr->onMonitorExit = [&] { outerMonitorExited.release(); };
     outerHooksPtr->onMonitorStateDestroyed = [&] { outerStateDestroyed.release(); };
@@ -315,7 +315,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireProvider - graph worker callback may destroy provider", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto monitorExited = std::binary_semaphore{0};
     auto stateDestroyed = std::binary_semaphore{0};
     auto providerReleased = std::binary_semaphore{0};
@@ -374,7 +374,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - concurrent subscriptions retain distinct registrations", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto monitor = PipeWireMonitor{hooksPtr};
     auto secondRefreshed = std::binary_semaphore{0};
     auto firstCalls = std::atomic<std::size_t>{0U};
@@ -417,7 +417,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - external reset releases a batched capture before its turn", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto earlierCallback = WorkerPause{};
     auto refreshCompleted = std::counting_semaphore{0};
     auto resetReturned = std::binary_semaphore{0};
@@ -425,7 +425,7 @@ namespace ao::audio::backend::test
     std::size_t laterCalls = 0U;
     auto survivorGraphs = std::vector<flow::Graph>{};
     auto const refreshCaller = std::this_thread::get_id();
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshCompleted.release(); };
     auto monitor = PipeWireMonitor{hooksPtr};
     auto earlierSub = monitor.subscribeGraph("42",
@@ -502,7 +502,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - reset keeps an active device capture alive until callback exit", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto activeCallback = WorkerPause{};
     auto refreshCompleted = std::counting_semaphore{0};
     auto resetStarted = std::binary_semaphore{0};
@@ -521,7 +521,7 @@ namespace ao::audio::backend::test
       resetFromCallback = true;
     }
 
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshCompleted.release(); };
     auto monitor = PipeWireMonitor{hooksPtr};
     auto capturePtr = std::make_shared<int>(1);
@@ -587,10 +587,10 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - retiring a subscription capture may reenter stop", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto refreshCompleted = std::counting_semaphore{0};
     auto capturesRetired = std::atomic<std::size_t>{0U};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshComplete = [&] { refreshCompleted.release(); };
     auto monitor = PipeWireMonitor{hooksPtr};
     auto const makeCapture = [&]
@@ -626,7 +626,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - concurrent external shutdown callers share callback quiescence", "[concurrency]")
   {
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     auto callbackEntered = std::binary_semaphore{0};
     auto releaseCallback = std::binary_semaphore{0};
     auto shutdownStarted = std::binary_semaphore{0};
@@ -678,7 +678,7 @@ namespace ao::audio::backend::test
   TEST_CASE("PipeWireMonitor - external stop drains a self-reset callback on the public refresh caller",
             "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto callback = WorkerPause{};
     auto destroyingCapture = WorkerPause{};
     auto workerPrepared = std::binary_semaphore{0};
@@ -690,7 +690,7 @@ namespace ao::audio::backend::test
     bool stopObservedQuiescence = false;
     std::size_t calls = 0U;
     std::size_t laterCalls = 0U;
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onRefreshPrepared = [&]
     {
       if (expectWorkerRefresh.exchange(false))
@@ -769,7 +769,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("PipeWireMonitor - monitor callback stop returns before external shutdown quiesces", "[concurrency]")
   {
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto stoppingCallback = WorkerPause{};
     auto exitingMonitor = WorkerPause{};
     auto shutdownWait = std::counting_semaphore{0};
@@ -780,7 +780,7 @@ namespace ao::audio::backend::test
     std::size_t lateCalls = 0U;
     bool externalObservedQuiescence = false;
     auto lateSub = utility::ScopedRegistration{};
-    auto hooksPtr = makeMonitorHooks();
+    auto const hooksPtr = makeMonitorHooks();
     hooksPtr->onShutdownWait = [&] { shutdownWait.release(); };
     auto monitor = PipeWireMonitor{hooksPtr};
     auto capturePtr = std::make_shared<int>(1);

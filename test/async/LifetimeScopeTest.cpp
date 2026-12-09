@@ -76,7 +76,7 @@ namespace ao::rt::test
                                     AsyncTestState<bool> taskExited,
                                     std::stop_token const stopToken)
     {
-      auto exitObserver = TaskExitObserver{taskExited};
+      auto const exitObserver = TaskExitObserver{taskExited};
 
       co_await runtime->resumeOnWorkerAsync(stopToken);
       reachedBarrierWait.set(true);
@@ -130,7 +130,7 @@ namespace ao::rt::test
 
     std::future<bool> occupyWorker(Runtime& runtime, AsyncTestState<bool> release)
     {
-      auto entered = AsyncTestState<bool>::create(false);
+      auto const entered = AsyncTestState<bool>::create(false);
       auto task = runtime.spawn(holdWorkerAsync(entered, std::move(release)));
       REQUIRE(entered.tryWaitUntil(true));
       return std::async(std::launch::async, [task = std::move(task)] mutable { return task.get(); });
@@ -142,11 +142,11 @@ namespace ao::rt::test
     auto barrier = AsyncBarrier{};
     auto executor = ManualExecutor{};
     auto runtime = Runtime{executor};
-    auto reachedBarrierWait = AsyncTestState<bool>::create(false);
-    auto reachedCallbackHop = AsyncTestState<bool>::create(false);
-    auto completed = AsyncTestState<bool>::create(false);
-    auto taskExited = AsyncTestState<bool>::create(false);
-    auto releaseBarrier = gsl_lite::finally([&barrier] { barrier.release(); });
+    auto const reachedBarrierWait = AsyncTestState<bool>::create(false);
+    auto const reachedCallbackHop = AsyncTestState<bool>::create(false);
+    auto const completed = AsyncTestState<bool>::create(false);
+    auto const taskExited = AsyncTestState<bool>::create(false);
+    auto const releaseBarrier = gsl_lite::finally([&barrier] { barrier.release(); });
 
     {
       auto scope = LifetimeScope{};
@@ -183,11 +183,11 @@ namespace ao::rt::test
     auto barrier = AsyncBarrier{};
     auto executor = ManualExecutor{};
     auto runtime = Runtime{executor};
-    auto reachedBarrierWait = AsyncTestState<bool>::create(false);
-    auto reachedCallbackHop = AsyncTestState<bool>::create(false);
-    auto completed = AsyncTestState<bool>::create(false);
-    auto taskExited = AsyncTestState<bool>::create(false);
-    auto releaseBarrier = gsl_lite::finally([&barrier] { barrier.release(); });
+    auto const reachedBarrierWait = AsyncTestState<bool>::create(false);
+    auto const reachedCallbackHop = AsyncTestState<bool>::create(false);
+    auto const completed = AsyncTestState<bool>::create(false);
+    auto const taskExited = AsyncTestState<bool>::create(false);
+    auto const releaseBarrier = gsl_lite::finally([&barrier] { barrier.release(); });
 
     {
       auto scope = LifetimeScope{};
@@ -216,7 +216,7 @@ namespace ao::rt::test
   {
     auto executor = ManualExecutor{};
     auto runtime = Runtime{executor};
-    auto completed = AsyncTestState<bool>::create(false);
+    auto const completed = AsyncTestState<bool>::create(false);
 
     {
       auto scope = LifetimeScope{};
@@ -240,14 +240,14 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto runtime = Runtime{executor, 1};
     auto scope = LifetimeScope{};
-    auto cleanup = gsl_lite::finally([&release] { release.set(true); });
+    auto const cleanup = gsl_lite::finally([&release] { release.set(true); });
     worker = occupyWorker(runtime, release);
     scope.cancelAll();
     scope.cancelAll();
 
     auto sentinelPtr = std::make_shared<int>(0);
-    auto weakSentinelPtr = std::weak_ptr<int>{sentinelPtr};
-    auto factoryEntries = AsyncTestState<int>::create(0);
+    auto const weakSentinelPtr = std::weak_ptr<int>{sentinelPtr};
+    auto const factoryEntries = AsyncTestState<int>::create(0);
     runtime.spawnWithLifetime(scope,
                               [sentinelPtr = std::move(sentinelPtr), factoryEntries](std::stop_token)
                               {
@@ -270,13 +270,13 @@ namespace ao::rt::test
   {
     auto worker = std::future<bool>{};
     auto release = AsyncTestState<bool>::create(false);
-    auto factoryEntered = AsyncTestState<bool>::create(false);
+    auto const factoryEntered = AsyncTestState<bool>::create(false);
     auto executor = ManualExecutor{};
     auto runtime = Runtime{executor, 1};
-    auto cleanup = gsl_lite::finally([&release] { release.set(true); });
+    auto const cleanup = gsl_lite::finally([&release] { release.set(true); });
     worker = occupyWorker(runtime, release);
 
-    auto makeTask = [factoryEntered](std::stop_token)
+    auto const makeTask = [factoryEntered](std::stop_token)
     {
       factoryEntered.set(true);
       return noOpAsync();
@@ -309,19 +309,19 @@ namespace ao::rt::test
     auto executor = ManualExecutor{};
     auto scope = LifetimeScope{};
     auto runtime = Runtime{executor, 1};
-    auto cancellationCount = AsyncTestState<int>::create(0);
-    auto spawnOnWorkerAsync =
+    auto const cancellationCount = AsyncTestState<int>::create(0);
+    auto const spawnOnWorkerAsync =
       [](Runtime* runtime, LifetimeScope* scope, AsyncTestState<int> cancellationCount) -> Task<void>
     {
       runtime->spawnWithLifetime(*scope,
                                  [scope, cancellationCount](std::stop_token const stopToken)
                                  {
-                                   auto onStop = std::stop_callback{stopToken,
-                                                                    [scope, cancellationCount]
-                                                                    {
-                                                                      scope->cancelAll();
-                                                                      cancellationCount.increment();
-                                                                    }};
+                                   auto const onStop = std::stop_callback{stopToken,
+                                                                          [scope, cancellationCount]
+                                                                          {
+                                                                            scope->cancelAll();
+                                                                            cancellationCount.increment();
+                                                                          }};
                                    scope->cancelAll();
                                    return noOpAsync();
                                  });
@@ -425,7 +425,7 @@ namespace ao::rt::test
     auto ownerPtr = std::unique_ptr<MemberTaskOwner>{};
     auto executor = InlineExecutor{};
     auto runtime = Runtime{executor};
-    auto completed = AsyncTestState<int>::create(0);
+    auto const completed = AsyncTestState<int>::create(0);
 
     {
       auto scope = LifetimeScope{};
@@ -460,11 +460,11 @@ namespace ao::rt::test
       bool completionDispatched = false;
 
       {
-        auto completionThread = std::jthread{[&]
-                                             {
-                                               start.arrive_and_wait();
-                                               completionDispatched = sleeper.tryFire(iteration);
-                                             }};
+        auto const completionThread = std::jthread{[&]
+                                                   {
+                                                     start.arrive_and_wait();
+                                                     completionDispatched = sleeper.tryFire(iteration);
+                                                   }};
         start.arrive_and_wait();
         scope.cancelAll();
       }

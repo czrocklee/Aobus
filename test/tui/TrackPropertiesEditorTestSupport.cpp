@@ -65,7 +65,7 @@ namespace ao::tui::test
         preparation.baseline.addField(row.field, false);
       }
 
-      auto rawFor = [](TrackFixture const& track, rt::TrackField const field)
+      auto const rawFor = [](TrackFixture const& track, rt::TrackField const field)
       {
         switch (field)
         {

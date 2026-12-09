@@ -162,7 +162,7 @@ namespace ao::audio::backend::test
     // answer; a native call could only fail, never produce a hint.
     auto const device = Device{
       .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const backend = AlsaExclusiveBackend{device, kProfileExclusive};
     std::uint32_t const sourceRate = 48000;
     std::uint8_t const sourceChannels = 2;
 
@@ -197,7 +197,7 @@ namespace ao::audio::backend::test
     // policy; the device plays no role in the decision.
     auto const device = Device{
       .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
-    auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
+    auto const backend = AlsaExclusiveBackend{device, kProfileExclusive};
 
     SECTION("an incomplete or reserved nonzero declaration is withheld")
     {
@@ -318,14 +318,14 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaExclusiveBackend - NaN volume does not observe or publish mixer state")
   {
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {50L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
     REQUIRE(trySelectTestMixer(*mixerPtr));
     auto registry = detail::AlsaGraphRegistry{};
     std::size_t graphUpdateCount = 0U;
-    auto graphSub = registry.subscribe("hw:127,0", [&](flow::Graph const&) { ++graphUpdateCount; });
+    auto const graphSub = registry.subscribe("hw:127,0", [&](flow::Graph const&) { ++graphUpdateCount; });
     auto const device = Device{
       .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
@@ -345,7 +345,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaExclusiveBackend - property observation publishes effective mixer state and fallback")
   {
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->optHardwareMuted = true;
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
@@ -354,12 +354,12 @@ namespace ao::audio::backend::test
     auto registry = detail::AlsaGraphRegistry{};
     auto graph = flow::Graph{};
     std::size_t graphUpdateCount = 0U;
-    auto graphSub = registry.subscribe("hw:test,0",
-                                       [&](flow::Graph const& nextGraph)
-                                       {
-                                         graph = nextGraph;
-                                         ++graphUpdateCount;
-                                       });
+    auto const graphSub = registry.subscribe("hw:test,0",
+                                             [&](flow::Graph const& nextGraph)
+                                             {
+                                               graph = nextGraph;
+                                               ++graphUpdateCount;
+                                             });
     auto const device = Device{
       .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};
@@ -441,11 +441,12 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaExclusiveBackend - software fallback survives close and reopen after a mixer write failure")
   {
     auto target = ::ao::audio::test::NoopRenderTarget{};
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {90L}});
     auto registry = detail::AlsaGraphRegistry{};
     auto graph = flow::Graph{};
-    auto graphSub = registry.subscribe("hw:test,0", [&graph](flow::Graph const& nextGraph) { graph = nextGraph; });
+    auto const graphSub =
+      registry.subscribe("hw:test,0", [&graph](flow::Graph const& nextGraph) { graph = nextGraph; });
     auto const device = Device{
       .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
     auto backend = detail::test::AlsaControlBackend{device, registry.publisher(), mixerStatePtr};
@@ -491,7 +492,7 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaExclusiveBackend - every graph callback reads volume without nested delivery")
   {
     bool const hardware = GENERATE(false, true);
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
 
     if (hardware)
     {
@@ -536,27 +537,27 @@ namespace ao::audio::backend::test
     std::size_t maxDepth = 0U;
     bool allReadsSucceeded = true;
     float observedVolume = -1.0F;
-    auto graphSub = registry.subscribe("hw:test,0",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         ++depth;
-                                         maxDepth = std::max(maxDepth, depth);
-                                         graphs.push_back(graph);
+    auto const graphSub = registry.subscribe("hw:test,0",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               ++depth;
+                                               maxDepth = std::max(maxDepth, depth);
+                                               graphs.push_back(graph);
 
-                                         // Bound the broken implementation's recursion, not normal observation.
-                                         if (depth < 8U)
-                                         {
-                                           auto const volumeRes = backend.property(PropertyId::Volume);
-                                           allReadsSucceeded = allReadsSucceeded && volumeRes.has_value();
+                                               // Bound the broken implementation's recursion, not normal observation.
+                                               if (depth < 8U)
+                                               {
+                                                 auto const volumeRes = backend.property(PropertyId::Volume);
+                                                 allReadsSucceeded = allReadsSucceeded && volumeRes.has_value();
 
-                                           if (volumeRes)
-                                           {
-                                             observedVolume = std::get<float>(*volumeRes);
-                                           }
-                                         }
+                                                 if (volumeRes)
+                                                 {
+                                                   observedVolume = std::get<float>(*volumeRes);
+                                                 }
+                                               }
 
-                                         --depth;
-                                       });
+                                               --depth;
+                                             });
 
     CHECK(maxDepth == 1U);
     CHECK(graphs.size() == (initialGraphIsCurrent ? 1U : 2U));
@@ -596,7 +597,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaExclusiveBackend - initial callback volume read delivers discovered fallback after unwinding")
   {
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
@@ -611,22 +612,22 @@ namespace ao::audio::backend::test
     std::size_t depth = 0U;
     std::size_t maxDepth = 0U;
     bool allReadsReturnedUnity = true;
-    auto graphSub = registry.subscribe("hw:test,0",
-                                       [&](flow::Graph const& graph)
-                                       {
-                                         ++depth;
-                                         maxDepth = std::max(maxDepth, depth);
-                                         graphs.push_back(graph);
+    auto const graphSub = registry.subscribe("hw:test,0",
+                                             [&](flow::Graph const& graph)
+                                             {
+                                               ++depth;
+                                               maxDepth = std::max(maxDepth, depth);
+                                               graphs.push_back(graph);
 
-                                         if (depth < 8U)
-                                         {
-                                           auto const volumeRes = backend.property(PropertyId::Volume);
-                                           allReadsReturnedUnity =
-                                             allReadsReturnedUnity && volumeRes && std::get<float>(*volumeRes) == 1.0F;
-                                         }
+                                               if (depth < 8U)
+                                               {
+                                                 auto const volumeRes = backend.property(PropertyId::Volume);
+                                                 allReadsReturnedUnity = allReadsReturnedUnity && volumeRes &&
+                                                                         std::get<float>(*volumeRes) == 1.0F;
+                                               }
 
-                                         --depth;
-                                       });
+                                               --depth;
+                                             });
 
     CHECK(maxDepth == 1U);
     CHECK(allReadsReturnedUnity);
@@ -643,7 +644,7 @@ namespace ao::audio::backend::test
 
   TEST_CASE("AlsaExclusiveBackend - retained publisher is inert after graph retirement", "[concurrency]")
   {
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto mixerFactory = detail::test::FakeMixerOpenFactory{mixerStatePtr};
     auto mixerPtr = std::make_unique<detail::AlsaMixerSession>(mixerFactory);
@@ -651,12 +652,12 @@ namespace ao::audio::backend::test
     auto registry = detail::AlsaGraphRegistry{};
     auto graph = flow::Graph{};
     std::size_t graphUpdateCount = 0U;
-    auto graphSub = registry.subscribe("hw:127,0",
-                                       [&](flow::Graph const& nextGraph)
-                                       {
-                                         graph = nextGraph;
-                                         ++graphUpdateCount;
-                                       });
+    auto const graphSub = registry.subscribe("hw:127,0",
+                                             [&](flow::Graph const& nextGraph)
+                                             {
+                                               graph = nextGraph;
+                                               ++graphUpdateCount;
+                                             });
     auto const device = Device{
       .id = DeviceId{"hw:127,0"}, .displayName = "Absent card", .description = "hw:127,0", .backendId = kBackendAlsa};
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive, registry.publisher(), std::move(mixerPtr)};

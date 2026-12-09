@@ -66,7 +66,7 @@ namespace ao::audio::test
       }
 
       REQUIRE_FALSE(pages.empty());
-      auto bytes = std::as_writable_bytes(std::span<std::uint8_t>{fileBytes});
+      auto const bytes = std::as_writable_bytes(std::span<std::uint8_t>{fileBytes});
 
       for (auto const& page : pages)
       {

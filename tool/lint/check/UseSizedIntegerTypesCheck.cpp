@@ -39,8 +39,8 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    auto builtinLoc = typeLoc(loc(builtinType())).bind("tl");
-    auto builtinTypeMatcher = builtinType().bind("bt");
+    auto const builtinLoc = typeLoc(loc(builtinType())).bind("tl");
+    auto const builtinTypeMatcher = builtinType().bind("bt");
 
     finder->addMatcher(varDecl(hasTypeLoc(builtinLoc)).bind("var"), this);
     finder->addMatcher(fieldDecl(hasTypeLoc(builtinLoc)).bind("field"), this);
@@ -314,7 +314,7 @@ namespace clang::tidy::readability
 
       if (auto const* expr = result.Nodes.getNodeAs<ExplicitCastExpr>("cast"); expr != nullptr)
       {
-        if (auto* const typeInfo = expr->getTypeInfoAsWritten(); typeInfo != nullptr)
+        if (auto const* const typeInfo = expr->getTypeInfoAsWritten(); typeInfo != nullptr)
         {
           auto const builtinLoc = typeInfo->getTypeLoc().getAs<BuiltinTypeLoc>();
 

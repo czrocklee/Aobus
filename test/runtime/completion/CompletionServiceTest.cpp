@@ -115,7 +115,7 @@ namespace ao::rt::test
       libraryFixture.library(), library::test::TrackSpec{.title = "Three", .artist = "Zebra"});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Four", .artist = "Zebra"});
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto germanPolicyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     auto swedishPolicyRes = i18n::createIcuTextOrderingPolicy("sv-SE");
     REQUIRE(germanPolicyRes);
@@ -137,7 +137,7 @@ namespace ao::rt::test
       libraryFixture.library(), library::test::TrackSpec{.title = "One", .artist = "ä"});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Two", .artist = "z"});
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto germanPolicyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     auto swedishPolicyRes = i18n::createIcuTextOrderingPolicy("sv-SE");
     REQUIRE(germanPolicyRes);
@@ -159,7 +159,7 @@ namespace ao::rt::test
       libraryFixture.library(), library::test::TrackSpec{.title = "One", .tags = {"ＡＢＣ"}});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Two", .tags = {"ABC"}});
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto policyRes = i18n::createIcuTextOrderingPolicy("en-US");
     REQUIRE(policyRes);
     auto service = CompletionService{libraryFixture.library(), changes, policyRes->get()};
@@ -178,7 +178,7 @@ namespace ao::rt::test
       libraryFixture.library(),
       library::test::TrackSpec{.title = "Two", .tags = {"Rock", "Live"}, .customMetadata = {{"Mood", "Dark"}}});
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
 
     CHECK(pairs(service.tags()) == std::vector<std::pair<std::string, std::uint32_t>>{
@@ -235,7 +235,7 @@ namespace ao::rt::test
                                            {.name = "Philip Glass Ensemble", .kind = library::CreditKind::Ensemble},
                                            {.name = "Philip Glass", .kind = library::CreditKind::Soloist}}});
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
 
     CHECK(pairs(service.valuesFor(TrackField::Artist)) == std::vector<std::pair<std::string, std::uint32_t>>{
@@ -303,7 +303,7 @@ namespace ao::rt::test
         .credits = {{.name = "Another Excluded Conductor", .kind = library::CreditKind::Conductor}},
         .tags = {"Tag Only"}});
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
     constexpr auto kFields = std::to_array({TrackField::Work, TrackField::Artist, TrackField::Title});
 
@@ -332,7 +332,7 @@ namespace ao::rt::test
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(),
       library::test::TrackSpec{.title = "Other", .artist = "王菲", .albumArtist = "宇多田ヒカル", .tags = {"音乐"}});
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto policy = RecordingCompletionAliasPolicy{};
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
 
@@ -472,7 +472,7 @@ namespace ao::rt::test
     REQUIRE(pairs(service.tags()) == std::vector<std::pair<std::string, std::uint32_t>>{{"First Tag", 1}});
 
     auto asyncRuntime = async::Runtime{changesExecutor};
-    auto writeLane = LibraryWriteLane{
+    auto const writeLane = LibraryWriteLane{
       asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(libraryFixture.library()), changes};
     auto task = executeInteractiveMutationAsync(
       writeLane.captureSubmission(),
@@ -550,7 +550,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
     constexpr auto kFields = std::to_array({TrackField::Title, TrackField::Artist});
-    auto vocabulary = [&] { return sortedPairs(service.aggregateValues({.fields = kFields})); };
+    auto const vocabulary = [&] { return sortedPairs(service.aggregateValues({.fields = kFields})); };
 
     REQUIRE(vocabulary() == std::vector<std::pair<std::string, std::uint32_t>>{
                               {"Original", 1},
@@ -829,7 +829,7 @@ namespace ao::rt::test
 
   TEST_CASE("CompletionService - starts empty when owned by CoreRuntime")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
 
     CHECK(ownerPtr->runtime().completion().tags().empty());

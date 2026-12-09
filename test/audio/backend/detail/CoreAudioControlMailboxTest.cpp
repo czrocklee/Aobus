@@ -40,7 +40,7 @@ namespace ao::audio::backend::detail::test
     bool released = false;
     auto stalePublishSucceeded = std::atomic<bool>{false};
 
-    auto listener =
+    auto const listener =
       std::jthread{[&](std::stop_token stopToken)
                    {
                      auto const snapshot = generation.load(std::memory_order_acquire);
@@ -66,7 +66,7 @@ namespace ao::audio::backend::detail::test
     REQUIRE(mailbox.tryPublishDeviceChange(kNewGeneration));
 
     {
-      auto lock = std::scoped_lock{releaseMutex};
+      auto const lock = std::scoped_lock{releaseMutex};
       released = true;
     }
     releaseSignal.notify_all();
@@ -92,7 +92,7 @@ namespace ao::audio::backend::detail::test
     bool released = false;
     auto stalePublishSucceeded = std::atomic<bool>{false};
 
-    auto listener =
+    auto const listener =
       std::jthread{[&](std::stop_token stopToken)
                    {
                      auto const snapshot = generation.load(std::memory_order_acquire);
@@ -119,7 +119,7 @@ namespace ao::audio::backend::detail::test
     REQUIRE(mailbox.tryPublishFault(kNewGeneration, CoreAudioFault::RenderBufferShape));
 
     {
-      auto lock = std::scoped_lock{releaseMutex};
+      auto const lock = std::scoped_lock{releaseMutex};
       released = true;
     }
     releaseSignal.notify_all();

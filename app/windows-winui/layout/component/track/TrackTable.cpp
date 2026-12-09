@@ -295,7 +295,7 @@ namespace ao::winui::layout
           return nullptr;
         }
 
-        auto row = trackRowFromEventSource(source);
+        auto const row = trackRowFromEventSource(source);
         return acceptsTrackRow(row) ? row : nullptr;
       }
 
@@ -312,7 +312,7 @@ namespace ao::winui::layout
         }
 
         {
-          auto retireIncomplete = gsl_lite::finally(
+          auto const retireIncomplete = gsl_lite::finally(
             [this]
             {
               if (_rowBinding != RowBinding::Ready)
@@ -339,7 +339,7 @@ namespace ao::winui::layout
 
       void dismissContextMenu()
       {
-        if (auto flyout = std::exchange(_contextFlyout, nullptr); flyout)
+        if (auto const flyout = std::exchange(_contextFlyout, nullptr); flyout)
         {
           _contextClickRevokers.clear();
           flyout.Hide();

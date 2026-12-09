@@ -29,7 +29,8 @@ namespace ao::lmdb::test
     {
       MDB_env* rawEnvironment = nullptr;
       REQUIRE(::mdb_env_create(&rawEnvironment) == MDB_SUCCESS);
-      auto environmentPtr = std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
+      auto const environmentPtr =
+        std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
       REQUIRE(::mdb_env_open(environmentPtr.get(), path.string().c_str(), 0, 0644) == MDB_SUCCESS);
 
       MDB_txn* rawTransaction = nullptr;
@@ -136,7 +137,7 @@ namespace ao::lmdb::test
     auto transaction = beginWriteTransaction(env);
     auto mainRes = ByteKeyDatabase::main(transaction);
     REQUIRE(mainRes);
-    auto main = std::move(*mainRes);
+    auto const main = std::move(*mainRes);
     // LMDB 1.0 keys the named database "ordinary" by its name and terminating NUL.
     auto const catalogKey = std::string{"ordinary"} + '\0';
     REQUIRE(main.writer(transaction).create(createStringData(catalogKey), createStringData("value")));

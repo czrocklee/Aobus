@@ -56,7 +56,7 @@ namespace ao::rt::test
 
     std::uint64_t libraryRevision(MusicLibraryFixture& libraryFixture)
     {
-      auto transaction = libraryFixture.library().readTransaction();
+      auto const transaction = libraryFixture.library().readTransaction();
       return libraryFixture.library().libraryRevision(transaction);
     }
   } // namespace
@@ -136,7 +136,7 @@ namespace ao::rt::test
     REQUIRE(recoveryRes->mutatedIds.size() == 1);
     CHECK(recoveryRes->mutatedIds.front() == trackId);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     auto const optManifest = libraryFixture.library().manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->status() == library::FileStatus::Available);

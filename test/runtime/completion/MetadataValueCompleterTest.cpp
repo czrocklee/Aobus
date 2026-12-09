@@ -41,7 +41,7 @@ namespace ao::rt::test
     addMetadataValueTrack(libraryFixture, "Massive Attack", "Protection");
     addMetadataValueTrack(libraryFixture, "Mazzy Star", "So Tonight That I Might See");
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
 
     auto artistCompleter = MetadataValueCompleter{service, TrackField::Artist};
@@ -61,7 +61,7 @@ namespace ao::rt::test
     addMetadataValueTrack(libraryFixture, "Artist A", "Album A");
     addMetadataValueTrack(libraryFixture, "Artist B", "Album B");
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
 
     auto titleCompleter = MetadataValueCompleter{service, TrackField::Title};
@@ -79,7 +79,7 @@ namespace ao::rt::test
     addMetadataValueTrack(libraryFixture, "Trevor Pinnock", "Two");
     addMetadataValueTrack(libraryFixture, "Pinnock Ensemble", "Three");
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
     auto completer = MetadataValueCompleter{service, TrackField::Artist};
 
@@ -95,7 +95,7 @@ namespace ao::rt::test
     addMetadataValueTrack(libraryFixture, "Massive Attack", "Mezzanine");
     addMetadataValueTrack(libraryFixture, "Mazzy Star", "She Hangs Brightly");
 
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto service = CompletionService{libraryFixture.library(), changes};
 
     auto provider = MetadataValueCompleter{service, TrackField::Artist}.asProvider();
@@ -126,8 +126,8 @@ namespace ao::rt::test
     addMetadataValueTrack(libraryFixture, "周杰倫", "Two");
     addMetadataValueTrack(libraryFixture, "Zhou Direct", "Three");
     addMetadataValueTrack(libraryFixture, "hanハンバート", "Four");
-    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
     auto completer = MetadataValueCompleter{service, TrackField::Artist};
 

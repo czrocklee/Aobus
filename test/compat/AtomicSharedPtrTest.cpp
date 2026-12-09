@@ -28,7 +28,7 @@ namespace ao::compat::test
 
   TEST_CASE("AtomicSharedPtr - a default constructed slot is empty")
   {
-    auto slot = Portable<std::int32_t>{};
+    auto const slot = Portable<std::int32_t>{};
     CHECK(slot.load() == nullptr);
     CHECK_FALSE(slot.is_lock_free());
   }
@@ -57,7 +57,7 @@ namespace ao::compat::test
   TEST_CASE("AtomicSharedPtr - a stored value stays alive while the slot holds it")
   {
     auto ownedPtr = std::make_shared<std::int32_t>(5);
-    auto weakPtr = std::weak_ptr<std::int32_t>{ownedPtr};
+    auto const weakPtr = std::weak_ptr<std::int32_t>{ownedPtr};
 
     auto slot = Portable<std::int32_t>{std::move(ownedPtr)};
     CHECK_FALSE(weakPtr.expired());

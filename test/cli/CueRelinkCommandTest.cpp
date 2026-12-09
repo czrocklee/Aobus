@@ -178,7 +178,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI CUE relink - incompatible carriers are neither candidates nor successful previews")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.wav", "old.wav");
     writeCue(fixture.root() / "old.cue");
     bool isAmbiguous = false;
@@ -238,7 +238,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI CUE relink - source-form warning accompanies a committed identity-preserving carrier move")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.wav", "old.wav");
     fixture.copyAudio("basic_metadata.wav", "duplicate.wav");
     writeCue(fixture.root() / "old.cue");
@@ -286,7 +286,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI CUE relink - explicit carrier move preserves ranges and reports every member id")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.wav", "disc.wav");
     fixture.copyAudio("basic_metadata.wav", "duplicate.wav");
     fixture.copyAudio("basic_metadata.flac", "keeper.flac");

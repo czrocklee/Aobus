@@ -237,7 +237,7 @@ namespace ao::media::file::mpeg::test
 
     auto const originalBytes = std::vector<std::byte>{fixturePayloadRes->bytes.begin(), fixturePayloadRes->bytes.end()};
     auto const truncatedBytes = originalBytes.size() - kEncodedTailMissingBytes;
-    auto buildTruncatedTailFile = [&](std::string_view title)
+    auto const buildTruncatedTailFile = [&](std::string_view title)
     {
       auto data = std::vector<std::uint8_t>(truncatedBytes);
       std::memcpy(data.data(), originalBytes.data(), truncatedBytes);
@@ -359,7 +359,7 @@ namespace ao::media::file::mpeg::test
     // provenance guarantee.
     constexpr std::size_t kAmbiguousFrameBytes = 384;
     auto const frame = createMpegFrame(kAmbiguousFrameBytes, 0x94);
-    auto buildAmbiguousFile = [&](std::string_view title)
+    auto const buildAmbiguousFile = [&](std::string_view title)
     {
       auto const tag = createId3v1Tag(title);
       auto completeHistory = createFrameChain(frame, 6);
@@ -462,7 +462,7 @@ namespace ao::media::file::mpeg::test
     for (auto const& incompatibleCase : cases)
     {
       CAPTURE(incompatibleCase.name);
-      auto buildIncompatibleFile = [&](std::string_view title)
+      auto const buildIncompatibleFile = [&](std::string_view title)
       {
         auto data = createTruncatedTailFile(incompatibleCase.fragmentBytes, title);
         auto const tagOffset = data.size() - kId3v1TagBytes;

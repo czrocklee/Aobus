@@ -256,7 +256,7 @@ namespace ao::library
           return makeError(Error::Code::NotFound, "Cannot traverse missing directory in track file path");
         }
 #endif
-        auto resolved =
+        auto const resolved =
           redirects ? std::filesystem::canonical(*accessRes, ec) : std::filesystem::weakly_canonical(*accessRes, ec);
 
         if (ec)
@@ -589,7 +589,7 @@ namespace ao::library
     }
 
     auto ec = std::error_code{};
-    auto resolvedPath = utility::ordinaryFilePath(std::filesystem::weakly_canonical(*candidateRes, ec));
+    auto const resolvedPath = utility::ordinaryFilePath(std::filesystem::weakly_canonical(*candidateRes, ec));
 
     if (ec)
     {

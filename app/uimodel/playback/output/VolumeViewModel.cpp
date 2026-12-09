@@ -101,7 +101,7 @@ namespace ao::uimodel
 
     AO_INVARIANT(_optTextCatalog, "Volume presentation requires a text catalog");
 
-    auto view = VolumeViewState{
+    auto const view = VolumeViewState{
       .visible = volume.available,
       .volume = volume.level,
       .isHardwareAssisted = volume.hardwareAssisted,

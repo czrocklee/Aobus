@@ -163,7 +163,7 @@ namespace ao::winui
         return found->second.item;
       }
 
-      auto item = _provider(index);
+      auto const item = _provider(index);
 
       if (!item)
       {

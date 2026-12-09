@@ -232,7 +232,7 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto policyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     REQUIRE(policyRes);
-    auto policyPtr = std::move(*policyRes);
+    auto const policyPtr = std::move(*policyRes);
     auto trackId = kInvalidTrackId;
     auto fixture = GtkRuntimeFixture{
       [&](library::MusicLibrary& library)
@@ -243,10 +243,10 @@ namespace ao::gtk::test
       },
       policyPtr.get()};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const modelPtr = TrackListModel::create(cache);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto page = TrackViewPage{rt::kAllTracksListId,
                               modelPtr,
@@ -297,10 +297,10 @@ namespace ao::gtk::test
       [&](library::MusicLibrary& library)
       { trackId = library::test::addTrackWithUniqueFixtureUri(library, {.title = "Context Target"}); }};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const modelPtr = TrackListModel::create(cache);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto page = TrackViewPage{rt::kAllTracksListId,
                               modelPtr,
@@ -353,10 +353,10 @@ namespace ao::gtk::test
       ao::test::requireValue(runGtkTask(runtime,
                                         fixture.owner().libraryCommands().createListAsync(
                                           rt::ListDraft{.name = "Recent", .expression = "$year >= 2020"})));
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const modelPtr = TrackListModel::create(cache);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto allTracksPage = TrackViewPage{rt::kAllTracksListId,
                                        modelPtr,
@@ -442,9 +442,9 @@ namespace ao::gtk::test
           .spec = manual,
         },
     }));
-    auto projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(cache);
     modelPtr->bindProjection(projectionPtr);
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};

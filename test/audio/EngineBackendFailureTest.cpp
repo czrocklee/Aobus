@@ -75,7 +75,7 @@ namespace ao::audio::test
   TEST_CASE("Engine - route-incompatible refusal preserves the original error and track context")
   {
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto const injected = Error{.code = Error::Code::FormatRejected, .message = "route cannot carry this source"};
     backendPtr->setOpenResult(std::unexpected{injected}, BackendOpenFailure::Cause::TrackRouteIncompatible);
 

@@ -155,7 +155,7 @@ namespace ao::tui
     auto const current = static_cast<std::int64_t>(selectedIndex());
     auto const direction = target < current ? std::int64_t{-1} : std::int64_t{1};
 
-    auto tryDirection = [&](std::int64_t index, std::int64_t const step)
+    auto const tryDirection = [&](std::int64_t index, std::int64_t const step)
     {
       while (index >= 0 && index <= last)
       {
@@ -367,7 +367,7 @@ namespace ao::tui
     auto pending = std::vector<PendingNavigationRow>{};
     pending.reserve(_tree.rowsById.size());
 
-    auto projectRoot = [&](ListId const rootId)
+    auto const projectRoot = [&](ListId const rootId)
     {
       pending.push_back(PendingNavigationRow{.id = rootId});
 
@@ -389,7 +389,7 @@ namespace ao::tui
         }
 
         auto const& source = rowIt->second;
-        auto path = appendPath(std::move(current.pathPrefix), source.name);
+        auto const path = appendPath(std::move(current.pathPrefix), source.name);
         auto nameKey = navigationSearchKey(source.name);
         auto pathKey = navigationSearchKey(path);
         auto const hasChildren = std::ranges::any_of(

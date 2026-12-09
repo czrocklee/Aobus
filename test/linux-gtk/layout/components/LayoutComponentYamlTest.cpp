@@ -72,7 +72,7 @@ namespace ao::gtk::layout::test
     ryml::parse_in_arena(ryml::to_csubstr(yaml), &tree);
     auto decodedNodeRes = readLayoutNode(tree.rootref(), "action button fixture");
     REQUIRE(decodedNodeRes);
-    auto layoutNode = std::move(*decodedNodeRes);
+    auto const layoutNode = std::move(*decodedNodeRes);
 
     std::int32_t primaryFired = 0;
     std::int32_t longPressFired = 0;

@@ -35,7 +35,7 @@ namespace ao::winui
     Button textButton(std::string_view text)
     {
       auto button = Button{};
-      auto label = TextBlock{};
+      auto const label = TextBlock{};
       label.Text(winrt::to_hstring(text));
       label.TextWrapping(TextWrapping::Wrap);
       button.Content(label);
@@ -62,15 +62,15 @@ namespace ao::winui
     _discardPrompt = StackPanel{};
     _discardPrompt.Spacing(kCreditsSectionSpacing);
     _discardPrompt.Visibility(Visibility::Collapsed);
-    auto question = TextBlock{};
+    auto const question = TextBlock{};
     question.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, MessageId::WinUiTrackPropertiesDiscardQuestion)));
     question.TextWrapping(TextWrapping::Wrap);
     _discardPrompt.Children().Append(question);
-    auto discard = textButton(i18n::requiredText(_textCatalog, MessageId::CommonDiscardChanges));
+    auto const discard = textButton(i18n::requiredText(_textCatalog, MessageId::CommonDiscardChanges));
     _discardClickRevokers.push_back(
       discard.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { confirmDiscard(); }));
     _discardPrompt.Children().Append(discard);
-    auto cancel = textButton(i18n::requiredText(_textCatalog, MessageId::CommonKeepEditing));
+    auto const cancel = textButton(i18n::requiredText(_textCatalog, MessageId::CommonKeepEditing));
     _discardClickRevokers.push_back(
       cancel.Click(winrt::auto_revoke, [this](IInspectable const&, RoutedEventArgs const&) { cancelDiscard(); }));
     _discardPrompt.Children().Append(cancel);
@@ -81,9 +81,10 @@ namespace ao::winui
   {
     _creditClickRevokers.clear();
     _creditsPreview.Children().Clear();
-    auto appendScope = [this](std::string_view label, std::bitset<library::kCreditKindCount> scope)
+    auto const appendScope = [this](std::string_view label, std::bitset<library::kCreditKindCount> scope)
     {
-      auto button = textButton(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", label}}));
+      auto const button =
+        textButton(i18n::requiredFormat(_textCatalog, MessageId::TrackCreditsScope, {{"scope", label}}));
       _creditClickRevokers.push_back(button.Click(
         winrt::auto_revoke, [this, scope](IInspectable const&, RoutedEventArgs const&) { beginCreditsEdit(scope); }));
       _creditsPreview.Children().Append(button);
@@ -111,14 +112,14 @@ namespace ao::winui
           continue;
         }
 
-        auto name = TextBlock{};
+        auto const name = TextBlock{};
         name.Text(winrt::to_hstring(row.name));
         name.TextWrapping(TextWrapping::Wrap);
         _creditsPreview.Children().Append(name);
 
         if (!row.role.empty())
         {
-          auto role = TextBlock{};
+          auto const role = TextBlock{};
           role.Text(winrt::to_hstring(row.role));
           role.TextWrapping(TextWrapping::Wrap);
           _creditsPreview.Children().Append(role);

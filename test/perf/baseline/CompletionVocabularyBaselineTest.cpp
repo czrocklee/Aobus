@@ -114,7 +114,7 @@ namespace ao::rt::test
       std::size_t artistSize = 0;
       std::size_t workSize = 0;
 
-      auto timedSize = [](auto&& read)
+      auto const timedSize = [](auto&& read)
       {
         auto const start = std::chrono::steady_clock::now();
         auto const size = read().size();
@@ -321,11 +321,11 @@ namespace ao::rt::test
     auto changes = makeLibraryChanges(executor, libraryFixture.library());
     auto const writeLane = LibraryWriteLane{
       asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(libraryFixture.library()), changes};
-    auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
     auto const vocabulary = measureVocabularyRebuilds(service, asyncRuntime, executor, writeLane, warmups, samples);
 
-    auto addMeasurement = [&](std::string scenario, Timing const& timing, std::int64_t const unitNs)
+    auto const addMeasurement = [&](std::string scenario, Timing const& timing, std::int64_t const unitNs)
     {
       measurements.push_back(Measurement{
         .capability = "completion-snapshot",

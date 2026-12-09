@@ -114,7 +114,7 @@ namespace ao::gtk
     _itemsPtr = Gio::ListStore<Glib::Object>::create();
     _selectionPtr = Gtk::SingleSelection::create(_itemsPtr);
 
-    auto factoryPtr = Gtk::SignalListItemFactory::create();
+    auto const factoryPtr = Gtk::SignalListItemFactory::create();
     factoryPtr->signal_setup().connect(
       [](Glib::RefPtr<Gtk::ListItem> const& listItemPtr)
       {
@@ -410,7 +410,7 @@ namespace ao::gtk
       return false;
     }
 
-    auto selected = _selectionPtr->get_selected();
+    auto const selected = _selectionPtr->get_selected();
     auto const itemCount = static_cast<std::int32_t>(_itemsPtr->get_n_items());
     auto const current = (selected == kInvalidListPosition) ? 0 : static_cast<std::int32_t>(selected);
     auto const next = wrapSelection(current, delta, itemCount);

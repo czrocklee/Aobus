@@ -75,7 +75,7 @@ namespace ao::gtk::test
     auto& playback = fixture.runtime().playback();
     rt::test::addReadyAudioProvider(fixture.runtime());
     playback.commands().setVolume(0.5F);
-    auto catalog = ao::test::messageCatalog("de-DE");
+    auto const catalog = ao::test::messageCatalog("de-DE");
 
     auto control = VolumeControlWidget{playback, catalog};
     auto* const button = dynamic_cast<Gtk::Button*>(&control.widget());

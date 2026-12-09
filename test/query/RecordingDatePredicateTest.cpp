@@ -34,14 +34,14 @@ namespace ao::query::test
       auto const plan = compileOk(parseOk(expression));
       REQUIRE(plan.accessProfile == AccessProfile::ColdOnly);
       REQUIRE_FALSE(plan.requiresDictionary);
-      auto evaluator = PlanEvaluator{};
+      auto const evaluator = PlanEvaluator{};
       return evaluator.matches(plan, fixture.coldOnlyView());
     }
   } // namespace
 
   TEST_CASE("RecordingDatePredicate - compares every operator at literal precision")
   {
-    auto fixture = TrackFixture{TrackSpec{.recordingDate = {.year = 1981, .month = 5, .day = 12}}};
+    auto const fixture = TrackFixture{TrackSpec{.recordingDate = {.year = 1981, .month = 5, .day = 12}}};
 
     CHECK(matchesDate("$recordingDate?", fixture));
     CHECK(matchesDate("$recordingDate = 1981", fixture));
@@ -63,7 +63,7 @@ namespace ao::query::test
 
   TEST_CASE("RecordingDatePredicate - keeps unknown stored components zero")
   {
-    auto fixture = TrackFixture{TrackSpec{.recordingDate = {.year = 1981}}};
+    auto const fixture = TrackFixture{TrackSpec{.recordingDate = {.year = 1981}}};
 
     CHECK(matchesDate("$recordingDate = 1981", fixture));
     CHECK_FALSE(matchesDate("$recordingDate = '1981-05'", fixture));
@@ -71,7 +71,7 @@ namespace ao::query::test
     CHECK_FALSE(matchesDate("$recordingDate >= '1981-01-01'", fixture));
     CHECK(matchesDate("$recordingDate <= '1981-12-31'", fixture));
 
-    auto month = TrackFixture{TrackSpec{.recordingDate = {.year = 1981, .month = 5}}};
+    auto const month = TrackFixture{TrackSpec{.recordingDate = {.year = 1981, .month = 5}}};
     CHECK(matchesDate("$recordingDate = '1981-05'", month));
     CHECK_FALSE(matchesDate("$recordingDate = '1981-05-12'", month));
     CHECK(matchesDate("$recordingDate < '1981-05-01'", month));
@@ -79,7 +79,7 @@ namespace ao::query::test
 
   TEST_CASE("RecordingDatePredicate - lists and each range bound retain their precision")
   {
-    auto fixture = TrackFixture{TrackSpec{.recordingDate = {.year = 1959, .month = 11, .day = 2}}};
+    auto const fixture = TrackFixture{TrackSpec{.recordingDate = {.year = 1959, .month = 11, .day = 2}}};
 
     CHECK(matchesDate("$recordingDate in 1950..1959", fixture));
     CHECK(matchesDate("$recordingDate in '1950-01-01'..1959", fixture));
@@ -87,7 +87,7 @@ namespace ao::query::test
     CHECK(matchesDate("$recordingDate in [1955, '1959-11']", fixture));
     CHECK_FALSE(matchesDate("$recordingDate in ['1959-10', 1981]", fixture));
 
-    auto coarse = TrackFixture{TrackSpec{.recordingDate = {.year = 1950}}};
+    auto const coarse = TrackFixture{TrackSpec{.recordingDate = {.year = 1950}}};
     CHECK(matchesDate("$recordingDate in 1950..1959", coarse));
     CHECK_FALSE(matchesDate("$recordingDate in '1950-01-01'..1959", coarse));
     CHECK(matchesDate("$recordingDate in ['1950-01', 1950]", coarse));
@@ -96,7 +96,7 @@ namespace ao::query::test
   TEST_CASE("RecordingDatePredicate - absent dates only match missing and inequality")
   {
     // The ordinary hot year is present; it must never supply a recording date.
-    auto fixture = TrackFixture{TrackSpec{.year = 1981}};
+    auto const fixture = TrackFixture{TrackSpec{.year = 1981}};
 
     CHECK_FALSE(matchesDate("$recordingDate?", fixture));
     CHECK(matchesDate("!$recordingDate?", fixture));
@@ -213,7 +213,7 @@ namespace ao::query::test
     CHECK(formatRes->accessProfile == AccessProfile::ColdOnly);
     CHECK_FALSE(formatRes->requiresDictionary);
     auto const binding = FormatBinding{*formatRes};
-    auto evaluator = FormatEvaluator{};
+    auto const evaluator = FormatEvaluator{};
     auto output = std::string{};
 
     struct Case final
@@ -227,7 +227,7 @@ namespace ao::query::test
                               Case{.date = {.year = 1981, .month = 5}, .expected = "[1981-05]"},
                               Case{.date = {.year = 1981, .month = 5, .day = 12}, .expected = "[1981-05-12]"}})
     {
-      auto fixture = TrackFixture{TrackSpec{.recordingDate = value.date}};
+      auto const fixture = TrackFixture{TrackSpec{.recordingDate = value.date}};
       evaluator.evaluate(binding, fixture.coldOnlyView(), output);
       CHECK(output == value.expected);
     }

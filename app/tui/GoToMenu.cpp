@@ -94,12 +94,12 @@ namespace ao::tui
     auto const labelColumns = std::max(0, ((columns - fixedColumns) / itemCount) - 1);
     auto parts = Elements{filler() | xflex};
 
-    auto chip = [&](std::string const& key, i18n::MessageId const labelId)
+    auto const chip = [&](std::string const& key, i18n::MessageId const labelId)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(textCatalog, labelId), labelColumns);
       return label.empty() ? text(key) | style::accent() | bold : style::shortcutChip(key, label);
     };
-    auto shortLabel = [](CommandAliasSpec const& command)
+    auto const shortLabel = [](CommandAliasSpec const& command)
     {
       using enum i18n::MessageId;
 
@@ -177,7 +177,7 @@ namespace ao::tui
       auto const detail = command.action == CommandAction::RevealCurrentTrack
                             ? i18n::MessageId::TuiShellHelpCurrentTrack
                             : command.detail;
-      auto label = std::string{command.goToKey} + "  " + std::string{i18n::requiredText(textCatalog, detail)};
+      auto const label = std::string{command.goToKey} + "  " + std::string{i18n::requiredText(textCatalog, detail)};
       auto rowPtr = text(fitCellText(ellipsizeToCellWidth(label, bodyColumns), bodyColumns));
 
       if (selected == index)

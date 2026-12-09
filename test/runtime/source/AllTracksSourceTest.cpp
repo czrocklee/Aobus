@@ -118,7 +118,8 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto source = AllTracksSource{libraryFixture.library().tracks()};
     auto batches = std::vector<TrackSourceDelta>{};
-    auto subscription = source.subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
+    auto const subscription =
+      source.subscribe([&](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
     auto const initialInsertions = std::array{TrackId{30}, TrackId{10}, TrackId{20}};
 
     source.applyChanges(initialInsertions, {}, {});

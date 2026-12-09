@@ -149,7 +149,7 @@ namespace ao::winui::test
 
   TEST_CASE("WorkspaceSortCheckpoint - retired work does not replace the final workspace checkpoint")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto& executor = *executorPtr;
     auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
@@ -175,7 +175,7 @@ namespace ao::winui::test
 
   TEST_CASE("SettingsPersistence - persists the workspace checkpoint and the desktop candidate")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const candidate = candidateSettings();
 
     // One runtime at a time per library directory; the restore side runs after this scope.
@@ -207,7 +207,7 @@ namespace ao::winui::test
 
   TEST_CASE("SettingsPersistence - keeps the desktop result when the workspace checkpoint store fails")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = rt::test::makeStateOnlyRuntime(tempDir);
 
     // A directory at the store path makes every workspace write fail.
@@ -229,7 +229,7 @@ namespace ao::winui::test
 
   TEST_CASE("SettingsPersistence - keeps the earlier workspace checkpoint when the desktop save fails")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     // One runtime at a time per library directory; the restore side runs after this scope.
     {
@@ -260,7 +260,7 @@ namespace ao::winui::test
 
   TEST_CASE("SettingsPersistence - reports the desktop failure when both stores fail")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = rt::test::makeStateOnlyRuntime(tempDir);
 
     auto const blockedWorkspacePath = tempDir.path() / "blocked-workspace.yaml";

@@ -742,7 +742,7 @@ namespace ao::appkit
 
   void LibrarySession::select(std::vector<TrackId> ids)
   {
-    auto res = runtime().views().setSelection(_storagePtr->viewId, std::move(ids));
+    auto const res = runtime().views().setSelection(_storagePtr->viewId, std::move(ids));
     AO_INVARIANT(res);
   }
 

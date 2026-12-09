@@ -123,7 +123,7 @@ namespace ao::rt::test
 
     auto projPtr = env.workspace.detailProjection(ExplicitViewTarget{reply});
     std::int32_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       projPtr->subscribe([&](TrackDetailSnapshot const&) noexcept { ++publicationCount; });
     CHECK(publicationCount == 1);
     auto const capturedRevision = projPtr->snapshot().libraryRevision;

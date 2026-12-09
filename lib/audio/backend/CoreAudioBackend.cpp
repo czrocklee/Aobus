@@ -331,7 +331,7 @@ namespace ao::audio::backend
                                ::AudioObjectPropertySelector const selector,
                                ::AudioObjectPropertyScope const scope) noexcept
     {
-      auto address = ::AudioObjectPropertyAddress{
+      auto const address = ::AudioObjectPropertyAddress{
         .mSelector = selector, .mScope = scope, .mElement = ::kAudioObjectPropertyElementMain};
       ::UInt32 frames = 0U;
       return readAudioObjectValue(object, address, frames) == ::noErr ? frames : 0U;

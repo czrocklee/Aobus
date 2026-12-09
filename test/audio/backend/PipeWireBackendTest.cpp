@@ -123,7 +123,7 @@ namespace ao::audio::backend::test
                 .first = makeFormat(48000, 2, static_cast<SampleEncoding>(0xff), 0),
                 .second = makeFormat(48000, 2, static_cast<SampleEncoding>(0xff), 0x3),
                 .expected = false}};
-    auto backend = PipeWireBackend{syntheticSink(), kProfileShared};
+    auto const backend = PipeWireBackend{syntheticSink(), kProfileShared};
     Backend const& dispatch = backend;
 
     for (auto const& row : cases)
@@ -246,7 +246,7 @@ namespace ao::audio::backend::test
   {
     // prewarmFormatHint is non-blocking and performs no native open or
     // negotiation, so a synthetic device observes only local admission policy.
-    auto backend = PipeWireBackend{syntheticSink(), kProfileShared};
+    auto const backend = PipeWireBackend{syntheticSink(), kProfileShared};
 
     for (auto const source :
          {SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},

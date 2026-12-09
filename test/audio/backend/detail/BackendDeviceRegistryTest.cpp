@@ -149,7 +149,7 @@ namespace ao::audio::backend::detail::test
     std::size_t secondCalls = 0;
     bool cancelSecond = false;
     auto secondSub = utility::ScopedRegistration{};
-    auto firstSub = registry.subscribe(
+    auto const firstSub = registry.subscribe(
       [&](std::vector<Device> const&)
       {
         ++firstCalls;

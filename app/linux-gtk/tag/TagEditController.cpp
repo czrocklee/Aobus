@@ -120,7 +120,7 @@ namespace ao::gtk
 
     auto* const dialog = Gtk::make_managed<TrackPropertiesDialog>(
       _parent, _asyncRuntime, _editing, _completion, _textCatalog, selection.selectedIds);
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
     dialog->present();
   }
@@ -219,14 +219,14 @@ namespace ao::gtk
   {
     _contextActionGroupPtr = Gio::SimpleActionGroup::create();
     auto actionRegistration = ActionMapRegistration{*_contextActionGroupPtr};
-    auto menuModelPtr = Gio::Menu::create();
+    auto const menuModelPtr = Gio::Menu::create();
     auto addAction = [&actionRegistration](Glib::RefPtr<Gio::Menu> const& menuPtr,
                                            std::string const& label,
                                            std::string const& name,
                                            std::function<void()> callback,
                                            bool const enabled = true)
     {
-      auto actionPtr = Gio::SimpleAction::create(name);
+      auto const actionPtr = Gio::SimpleAction::create(name);
       actionPtr->set_enabled(enabled);
       actionRegistration.add(actionPtr, [callback = std::move(callback)](Glib::VariantBase const&) { callback(); });
       menuPtr->append(label, std::format("ctx.{}", name));
@@ -286,7 +286,7 @@ namespace ao::gtk
         return list.id != activeListId &&
                std::ranges::find(targets, list.id, &uimodel::WritableTagListTarget::listId) == targets.end();
       });
-    auto addManageListsAction = [this, &addAction, &addToListMenuPtr](std::string const& label)
+    auto const addManageListsAction = [this, &addAction, &addToListMenuPtr](std::string const& label)
     {
       addAction(addToListMenuPtr,
                 label,
@@ -357,7 +357,7 @@ namespace ao::gtk
     auto orderingMenuPtr = Gio::Menu::create();
     auto const capabilities = page.orderCapabilities();
 
-    auto addOrderAction = [&](std::string const& label, std::string const& name, TrackOrderCommand const action)
+    auto const addOrderAction = [&](std::string const& label, std::string const& name, TrackOrderCommand const action)
     {
       addAction(orderingMenuPtr,
                 label,

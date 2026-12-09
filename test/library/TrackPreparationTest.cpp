@@ -258,7 +258,8 @@ namespace ao::library::test
       [&](LibraryWrite& write) -> Result<>
       {
         REQUIRE(write.tracks().validate(builder));
-        [[maybe_unused]] auto discarded = detail::PhysicalStoreAccess::stageTrack(builder, transaction, resources);
+        [[maybe_unused]] auto const discarded =
+          detail::PhysicalStoreAccess::stageTrack(builder, transaction, resources);
         return {};
       }));
     // Commit so leaked writes cannot be hidden by rollback.
@@ -324,7 +325,7 @@ namespace ao::library::test
           .composer("Final composer")
           .work("Pre\u0301lude")
           .movement(work);
-        auto writer = write.tracks();
+        auto const writer = write.tracks();
         REQUIRE(writer.validate(members[0]));
         REQUIRE(writer.validate(members[1]));
 

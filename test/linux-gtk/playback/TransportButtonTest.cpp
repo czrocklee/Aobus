@@ -50,7 +50,7 @@ namespace ao::gtk::test
     SECTION("The selected catalog supplies the accessible control name")
     {
       auto actions = uimodel::PlaybackActions{playback, {}};
-      auto catalog = ao::test::messageCatalog("de-DE");
+      auto const catalog = ao::test::messageCatalog("de-DE");
       auto button = TransportButton{playback, actions, catalog, TransportButton::Action::Previous};
       auto* const gtkButton = dynamic_cast<Gtk::Button*>(&button.widget());
       REQUIRE(gtkButton != nullptr);

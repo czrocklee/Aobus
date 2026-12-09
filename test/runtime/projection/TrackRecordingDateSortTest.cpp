@@ -255,14 +255,14 @@ namespace ao::rt::test
 
     // The fixture source is the public delivery seam. The filtered smart list
     // forwards that update; the projection must not be rebuilt to observe it.
-    auto deliver = [&](TrackId const id, library::RecordingDate const date)
+    auto const deliver = [&](TrackId const id, library::RecordingDate const date)
     {
       fixture.libraryFixture.updateTrack(id, [date](library::test::TrackSpec& spec) { spec.recordingDate = date; });
       batches.clear();
       before = ::ao::rt::detail::RuntimeOperationProbe::counts(projection);
       fixture.source.update(id);
     };
-    auto expect = [&](std::vector<TrackId> const& expected, ExpectedProjectionDelta const delta)
+    auto const expect = [&](std::vector<TrackId> const& expected, ExpectedProjectionDelta const delta)
     { expectIncrementalDateOrder(fixture, projection, batches, before, expected, delta); };
 
     SECTION("ascending date")

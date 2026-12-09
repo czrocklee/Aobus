@@ -153,9 +153,9 @@ namespace ao::gtk::layout::test
     auto& root = compPtr->widget();
     auto* const grid = findWidget<Gtk::Grid>(root);
     REQUIRE(grid != nullptr);
-    auto probe = TrackFieldGridProbe{*grid};
+    auto const probe = TrackFieldGridProbe{*grid};
 
-    auto allocate = [&](std::int32_t const width, std::int32_t const height)
+    auto const allocate = [&](std::int32_t const width, std::int32_t const height)
     {
       std::int32_t minWidth = 0;
       std::int32_t natWidth = 0;
@@ -285,7 +285,7 @@ namespace ao::gtk::layout::test
       auto* const wrapper = grid->get_parent();
       REQUIRE(wrapper != nullptr);
 
-      auto measureMinimumHeight = [](Gtk::Widget& widget, std::int32_t const width)
+      auto const measureMinimumHeight = [](Gtk::Widget& widget, std::int32_t const width)
       {
         std::int32_t minimum = 0;
         std::int32_t natural = 0;
@@ -384,7 +384,7 @@ namespace ao::gtk::layout::test
     auto& root = compPtr->widget();
     auto* const grid = findWidget<Gtk::Grid>(root);
     REQUIRE(grid != nullptr);
-    auto probe = TrackFieldGridProbe{*grid};
+    auto const probe = TrackFieldGridProbe{*grid};
 
     auto* const addButtonBeforeSelection = probe.addCustomMetadataButton();
     REQUIRE(addButtonBeforeSelection != nullptr);
@@ -423,7 +423,7 @@ namespace ao::gtk::layout::test
     auto& root = compPtr->widget();
     auto* const grid = findWidget<Gtk::Grid>(root);
     REQUIRE(grid != nullptr);
-    auto probe = TrackFieldGridProbe{*grid};
+    auto const probe = TrackFieldGridProbe{*grid};
 
     fixture.window().set_child(root);
     fixture.window().present();
@@ -469,7 +469,7 @@ namespace ao::gtk::layout::test
     REQUIRE(compPtr != nullptr);
     auto* const grid = findWidget<Gtk::Grid>(compPtr->widget());
     REQUIRE(grid != nullptr);
-    auto probe = TrackFieldGridProbe{*grid};
+    auto const probe = TrackFieldGridProbe{*grid};
 
     CHECK(probe.header(TrackFieldGridSection::Metadata) == nullptr);
     CHECK(probe.addCustomMetadataButton() == nullptr);

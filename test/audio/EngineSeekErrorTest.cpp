@@ -48,7 +48,7 @@ namespace ao::audio::test
     auto failures = std::vector<Engine::PlaybackFailure>{};
     auto endings = std::vector<Engine::TrackEnded>{};
     auto seekCount = std::atomic<std::size_t>{0};
-    auto registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
+    auto const registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
     auto const format = makeEngineTestFormat();
     auto const failedData = std::vector<std::byte>(4096, std::byte{0x11});
     auto const replacementData = std::vector<std::byte>(4096, std::byte{0x22});
@@ -335,7 +335,7 @@ namespace ao::audio::test
     auto const fail = GENERATE(false, true);
     auto failures = std::vector<Engine::PlaybackFailure>{};
     auto const item = makePlaybackItem("position-outcome.flac");
-    auto registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
+    auto const registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backend = backendPtr.get();
     auto engine =

@@ -344,7 +344,7 @@ namespace ao::gtk::test
   TEST_CASE("OutputDevicePopover - queued routing actions respect the current request and latest input")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
@@ -434,7 +434,7 @@ namespace ao::gtk::test
         CHECK(selections == std::vector{allowed});
         CHECK(savedPreference() == allowed);
         CHECK(playback.snapshot().transport.output.selectedDevice == allowed);
-        auto& settled = requireRoutingPolicySwitch(selector);
+        auto const& settled = requireRoutingPolicySwitch(selector);
         CHECK(settled.get_active());
         CHECK(settled.get_state());
       }
@@ -446,7 +446,7 @@ namespace ao::gtk::test
         CHECK(selections.empty());
         CHECK(savedPreference() == fixed);
         CHECK(playback.snapshot().transport.output.selectedDevice == fixed);
-        auto& settled = requireRoutingPolicySwitch(selector);
+        auto const& settled = requireRoutingPolicySwitch(selector);
         CHECK_FALSE(settled.get_active());
         CHECK_FALSE(settled.get_state());
       }
@@ -473,7 +473,7 @@ namespace ao::gtk::test
         CHECK(selections.empty());
         CHECK(savedPreference() == fixed);
         CHECK(playback.snapshot().transport.output.optPendingOutputSelection == replacementRequest);
-        auto& settled = requireRoutingPolicySwitch(selector);
+        auto const& settled = requireRoutingPolicySwitch(selector);
         CHECK_FALSE(settled.get_active());
         CHECK_FALSE(settled.get_state());
       }
@@ -488,7 +488,7 @@ namespace ao::gtk::test
         CHECK(selections == std::vector{allowed});
         CHECK(savedPreference() == allowed);
         CHECK(playback.snapshot().transport.output.selectedDevice == allowed);
-        auto& settled = requireRoutingPolicySwitch(selector);
+        auto const& settled = requireRoutingPolicySwitch(selector);
         CHECK(settled.get_active());
         CHECK(settled.get_state());
       }

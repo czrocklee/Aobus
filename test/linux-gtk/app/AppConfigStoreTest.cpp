@@ -196,7 +196,7 @@ namespace ao::gtk::test
   TEST_CASE("preferredOutputDeviceRecorder - a recorded route updates only the preferred selection")
   {
     auto const tempDir = ao::test::TempDir{};
-    auto configStorePtr = std::make_shared<AppConfigStore>(tempDir.path() / "app_config.yaml");
+    auto const configStorePtr = std::make_shared<AppConfigStore>(tempDir.path() / "app_config.yaml");
     configStorePtr->saveAppPrefs(rt::AppPrefsState{
       .lastLayoutPreset = "classic",
       .lastThemePreset = "modern",

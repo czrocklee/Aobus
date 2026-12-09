@@ -71,8 +71,8 @@ namespace ao::rt::test
     for (auto const date : dates)
     {
       auto const id = fixture.addTrack(library::test::TrackSpec{.recordingDate = date});
-      auto transaction = fixture.library().readTransaction();
-      auto reader = fixture.library().tracks().reader(transaction);
+      auto const transaction = fixture.library().readTransaction();
+      auto const reader = fixture.library().tracks().reader(transaction);
       auto const optView = reader.get(id, library::TrackStore::Reader::LoadMode::Cold);
       REQUIRE(optView);
       auto const raw =
@@ -108,8 +108,8 @@ namespace ao::rt::test
       .movementNumber = 1,
       .movementTotal = 30,
     });
-    auto transaction = fixture.library().readTransaction();
-    auto reader = fixture.library().tracks().reader(transaction);
+    auto const transaction = fixture.library().readTransaction();
+    auto const reader = fixture.library().tracks().reader(transaction);
     auto const optCold = reader.get(id, library::TrackStore::Reader::LoadMode::Cold);
     REQUIRE(optCold);
     auto const read = [&](TrackField const field)

@@ -312,11 +312,12 @@ namespace ao::query
 
   void FormatCompiler::compileConstant(ConstantExpression const& constant)
   {
-    auto literal = std::visit(utility::makeVisitor([](bool value) -> std::string { return value ? "true" : "false"; },
-                                                   [](std::int64_t value) { return std::format("{}", value); },
-                                                   [](UnitConstantExpression const& value) { return value.lexeme; },
-                                                   [](std::string const& value) { return value; }),
-                              constant);
+    auto const literal =
+      std::visit(utility::makeVisitor([](bool value) -> std::string { return value ? "true" : "false"; },
+                                      [](std::int64_t value) { return std::format("{}", value); },
+                                      [](UnitConstantExpression const& value) { return value.lexeme; },
+                                      [](std::string const& value) { return value; }),
+                 constant);
 
     _plan.instructions.push_back(FormatInstruction{
       .op = FormatOpCode::AppendLiteral,

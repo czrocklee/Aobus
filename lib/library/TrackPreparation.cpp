@@ -117,7 +117,7 @@ namespace ao::library::detail
     plan._prepared._codec = property.codec();
     plan._tags.reserve(builder.tags().names().size());
 
-    for (auto tag : builder.tags().names())
+    for (auto const tag : builder.tags().names())
     {
       plan._tags.push_back(_symbols.stage(tag));
     }

@@ -109,7 +109,7 @@ namespace ao::rt::test
       CHECK(appliedRes->failureCount == 0);
       CHECK(appliedRes->insertedIds.empty());
       CHECK(appliedRes->mutatedIds.empty());
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       CHECK(library.libraryRevision(transaction) == revision);
       auto const reader = library.tracks().reader(transaction);
       auto const optFirst = reader.get(ids[0]);
@@ -157,7 +157,7 @@ namespace ao::rt::test
     CHECK(appliedRes->failureCount == 0);
     CHECK(appliedRes->insertedIds.empty());
     CHECK(appliedRes->mutatedIds.empty());
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK(library.libraryRevision(transaction) == revision);
     auto const optStored = library.manifest().reader(transaction).get("disc.flac");
     REQUIRE(optStored);

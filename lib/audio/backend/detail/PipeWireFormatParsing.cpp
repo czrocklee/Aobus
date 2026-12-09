@@ -393,7 +393,7 @@ namespace ao::audio::backend::detail
       {
         if (delivery.sourceSlots[slot] == std::numeric_limits<std::uint8_t>::max())
         {
-          auto* const it = std::ranges::find(usedSources, false);
+          auto const* const it = std::ranges::find(usedSources, false);
           auto const sourceSlot = static_cast<std::uint8_t>(it - usedSources.begin());
           delivery.sourceSlots[slot] = sourceSlot;
           usedSources[sourceSlot] = true;

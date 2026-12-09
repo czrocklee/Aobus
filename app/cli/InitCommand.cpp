@@ -12,7 +12,7 @@ namespace ao::cli
   void configureInitCommand(CLI::App& app, CliRuntime& cli)
   {
     auto* const cmd = app.add_subcommand("init", "Initialize library and scan the music root");
-    auto* const dryRun = addDryRunFlag(*cmd);
+    auto const* const dryRun = addDryRunFlag(*cmd);
     cmd->callback([&cli, dryRun] { runScan(cli, isDryRun(dryRun), false, false); });
   }
 } // namespace ao::cli

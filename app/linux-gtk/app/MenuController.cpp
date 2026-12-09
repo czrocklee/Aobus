@@ -16,13 +16,13 @@ namespace ao::gtk
     auto const text = [&textCatalog](i18n::MessageId const id) { return gtkText(textCatalog, id); };
     _menuModelPtr = Gio::Menu::create();
 
-    auto fileMenuPtr = Gio::Menu::create();
+    auto const fileMenuPtr = Gio::Menu::create();
     fileMenuPtr->append(text(i18n::MessageId::ShellOpenLibrary),
                         WindowActionRegistry::detailedWindowAction(WindowActionRegistry::kOpenLibrary));
     fileMenuPtr->append(text(i18n::MessageId::ShellScanLibrary),
                         WindowActionRegistry::detailedWindowAction(WindowActionRegistry::kScanLibrary));
 
-    auto dataMenuPtr = Gio::Menu::create();
+    auto const dataMenuPtr = Gio::Menu::create();
     dataMenuPtr->append(text(i18n::MessageId::ShellImportLibraryData),
                         WindowActionRegistry::detailedWindowAction(WindowActionRegistry::kImportLibrary));
     dataMenuPtr->append(text(i18n::MessageId::ShellExportLibraryData),
@@ -32,11 +32,11 @@ namespace ao::gtk
     fileMenuPtr->append(text(i18n::MessageId::GtkShellQuit), "app.quit");
     _menuModelPtr->append_submenu(text(i18n::MessageId::ShellMenuFile), fileMenuPtr);
 
-    auto editMenuPtr = Gio::Menu::create();
+    auto const editMenuPtr = Gio::Menu::create();
     editMenuPtr->append(text(i18n::MessageId::GtkShellPreferences), "app.preferences");
     _menuModelPtr->append_submenu(text(i18n::MessageId::ShellMenuEdit), editMenuPtr);
 
-    auto viewMenuPtr = Gio::Menu::create();
+    auto const viewMenuPtr = Gio::Menu::create();
     viewMenuPtr->append(text(i18n::MessageId::GtkShellEditLayout),
                         WindowActionRegistry::detailedWindowAction(WindowActionRegistry::kEditLayout));
     viewMenuPtr->append(
@@ -46,7 +46,7 @@ namespace ao::gtk
                         WindowActionRegistry::detailedWindowAction(WindowActionRegistry::kResetRuntimeLayoutState));
     _menuModelPtr->append_submenu(text(i18n::MessageId::ShellMenuView), viewMenuPtr);
 
-    auto helpMenuPtr = Gio::Menu::create();
+    auto const helpMenuPtr = Gio::Menu::create();
     helpMenuPtr->append(text(i18n::MessageId::GtkShellAbout), "app.about");
     _menuModelPtr->append_submenu(text(i18n::MessageId::ShellMenuHelp), helpMenuPtr);
   }

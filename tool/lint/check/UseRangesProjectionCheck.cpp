@@ -30,8 +30,8 @@ namespace clang::tidy::readability
       return;
     }
 
-    auto parameter1 = parmVarDecl().bind("parameter1");
-    auto singleArgLambda =
+    auto const parameter1 = parmVarDecl().bind("parameter1");
+    auto const singleArgLambda =
       lambdaExpr(
         has(cxxRecordDecl(has(cxxMethodDecl(
           parameterCountIs(1),
@@ -48,9 +48,9 @@ namespace clang::tidy::readability
                 .bind("member_access")))))))))))))
         .bind("single_lambda");
 
-    auto parameterA = parmVarDecl().bind("parameterA");
-    auto parameterB = parmVarDecl().bind("parameterB");
-    auto doubleArgLambda =
+    auto const parameterA = parmVarDecl().bind("parameterA");
+    auto const parameterB = parmVarDecl().bind("parameterB");
+    auto const doubleArgLambda =
       lambdaExpr(has(cxxRecordDecl(has(cxxMethodDecl(
                    parameterCountIs(2),
                    hasParameter(0, parameterA),

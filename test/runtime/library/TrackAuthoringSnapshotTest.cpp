@@ -35,7 +35,7 @@ namespace ao::rt::test
 
     auto prepared = [&]
     {
-      auto snapshot = fixture.library().snapshot();
+      auto const snapshot = fixture.library().snapshot();
       auto boundRes = fixture.library().bindTrackTargets(targetIds, snapshot);
       REQUIRE(boundRes);
       CHECK(boundRes->revision() == snapshot.revision());
@@ -64,7 +64,7 @@ namespace ao::rt::test
     auto executor = async::LoopExecutor{};
     auto changes = makeLibraryChanges(executor, storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
 
     SECTION("empty target sequence")
     {
@@ -106,7 +106,7 @@ namespace ao::rt::test
     auto foreignChanges = makeLibraryChanges(executor, foreignStorage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
     auto foreignFixture = LibraryCommandsFixture{foreignStorage.library(), foreignChanges, executor};
-    auto foreignSnapshot = foreignFixture.library().snapshot();
+    auto const foreignSnapshot = foreignFixture.library().snapshot();
     REQUIRE(trackId == foreignId);
     REQUIRE(foreignSnapshot.revision() == fixture.library().authoringAvailability().libraryRevision);
     REQUIRE(foreignSnapshot.containsTrack(trackId));
@@ -127,7 +127,7 @@ namespace ao::rt::test
     auto executor = async::LoopExecutor{};
     auto changes = makeLibraryChanges(executor, storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     auto const targetIds = std::array{trackId};
     auto boundRes = fixture.library().bindTrackTargets(targetIds, snapshot);
     REQUIRE(boundRes);
@@ -173,7 +173,7 @@ namespace ao::rt::test
     auto executor = async::LoopExecutor{};
     auto changes = makeLibraryChanges(executor, storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     REQUIRE(fixture.library().bindTrackTargets(std::array{trackId}, snapshot));
 
     fixture.beginClosing();
@@ -191,12 +191,12 @@ namespace ao::rt::test
     auto executor = async::LoopExecutor{};
     auto changes = makeLibraryChanges(executor, storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     fixture.releaseLibrary();
     auto laneChanges = makeLibraryChanges(executor, storage.library());
     auto capabilityRes = library::WritableMusicLibrary::acquire(storage.library());
     REQUIRE(capabilityRes);
-    auto lane = LibraryWriteLane{executor, std::move(*capabilityRes), laneChanges};
+    auto const lane = LibraryWriteLane{executor, std::move(*capabilityRes), laneChanges};
     auto const targetIds = std::array{trackId};
     auto const boundRes = lane.bindTrackTargets(targetIds, snapshot);
     REQUIRE(boundRes);
@@ -227,7 +227,7 @@ namespace ao::rt::test
     auto executor = async::LoopExecutor{};
     auto changes = makeLibraryChanges(executor, storage.library());
     auto fixture = LibraryCommandsFixture{storage.library(), changes, executor};
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     auto const targetIds = std::array{trackId};
     auto oldRes = fixture.library().bindTrackTargets(targetIds, snapshot);
     REQUIRE(oldRes);

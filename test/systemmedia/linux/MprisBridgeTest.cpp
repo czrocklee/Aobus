@@ -119,7 +119,7 @@ namespace ao::systemmedia::test
     {
       auto const filePtr = Gio::File::create_for_uri(url);
       REQUIRE(filePtr);
-      auto path = filePtr->get_path();
+      auto const path = filePtr->get_path();
       REQUIRE(!path.empty());
       return std::filesystem::path{path};
     }
@@ -229,7 +229,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge - same-track replay changes metadata identity")
   {
-    auto before = playbackSnapshot(TrackId{42}, ResourceId{77}, rt::PlaybackOccurrenceId{8});
+    auto const before = playbackSnapshot(TrackId{42}, ResourceId{77}, rt::PlaybackOccurrenceId{8});
     auto after = before;
     after.transport.occurrenceId = rt::PlaybackOccurrenceId{9};
 
@@ -250,13 +250,13 @@ namespace ao::systemmedia::test
       MprisBridge::OnArtUrlReady complete;
     };
 
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto playbackSource = FakePlaybackSource{};
     auto pending = std::vector<PendingArt>{};
     std::int32_t cancellationCount = 0;
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto bridge = MprisBridge{
       fixture.executor(),
       playback,
@@ -305,12 +305,12 @@ namespace ao::systemmedia::test
   {
     constexpr auto kTrackId = TrackId{3};
     constexpr auto kResourceId = ResourceId{33};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto playbackSource = FakePlaybackSource{};
     auto capturedCompletion = MprisBridge::OnArtUrlReady{};
-    auto bus = PrivateBus{};
+    auto const bus = PrivateBus{};
     auto bridge = MprisBridge{fixture.executor(),
                               playback,
                               actions,
@@ -335,14 +335,14 @@ namespace ao::systemmedia::test
   TEST_CASE("MprisBridge - UTF-8 metadata survives the Giomm property mapping")
   {
     constexpr auto kTitle = std::string_view{"龙卷风"};
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto playbackSource = FakePlaybackSource{};
     auto snapshot = playbackSnapshot(TrackId{1}, kInvalidResourceId);
     snapshot.transport.nowPlaying.title = kTitle;
     playbackSource.setSnapshot(std::move(snapshot));
-    auto bridge = MprisBridge{fixture.executor(), playback, actions, {}, playbackSource.source()};
+    auto const bridge = MprisBridge{fixture.executor(), playback, actions, {}, playbackSource.source()};
     using MetadataVariantMap = std::map<Glib::ustring, Glib::VariantBase>;
 
     auto const property = bridge.playerProperty("Metadata");
@@ -379,7 +379,7 @@ namespace ao::systemmedia::test
       runtime,
       std::bind_front(
         readSelectedMprisResourceAsync, kResourceId, std::vector<std::byte>{kPngBytes.begin(), kPngBytes.end()})};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const cacheDir = tempDir.path() / "mpris-art";
     std::filesystem::create_directories(cacheDir);
     auto const stalePath = cacheDir / (std::to_string(kResourceId.raw()) + ".img");
@@ -396,13 +396,13 @@ namespace ao::systemmedia::test
     {
       auto url = std::string{};
       bool completed = false;
-      auto request = cache.requestUrl(requestedResourceId,
-                                      [&](std::string resolvedUrl)
-                                      {
-                                        callbackOnExecutor = runtime.callbackExecutor().isCurrent();
-                                        url = std::move(resolvedUrl);
-                                        completed = true;
-                                      });
+      auto const request = cache.requestUrl(requestedResourceId,
+                                            [&](std::string resolvedUrl)
+                                            {
+                                              callbackOnExecutor = runtime.callbackExecutor().isCurrent();
+                                              url = std::move(resolvedUrl);
+                                              completed = true;
+                                            });
       REQUIRE(executor.tryDrainUntil([&] { return completed; }));
       return url;
     };
@@ -445,12 +445,12 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisArtUrlCache - invalid and missing resources complete without a URL", "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executor = rt::test::QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
-    auto readCount = rt::test::AsyncTestState<std::size_t>::create(0);
-    auto readId = rt::test::AsyncTestState<ResourceId>::create(kInvalidResourceId);
-    auto failNextPtr = std::make_shared<std::atomic_bool>(false);
+    auto const readCount = rt::test::AsyncTestState<std::size_t>::create(0);
+    auto const readId = rt::test::AsyncTestState<ResourceId>::create(kInvalidResourceId);
+    auto const failNextPtr = std::make_shared<std::atomic_bool>(false);
     auto byteCache = rt::ResourceByteMemoryCache{
       runtime,
       [readCount, readId, failNextPtr](ResourceId const resourceId, std::stop_token stopToken)
@@ -461,18 +461,18 @@ namespace ao::systemmedia::test
     auto cache = MprisArtUrlCache{byteCache, runtime, tempDir.path() / "mpris-missing-art"};
     std::size_t callbackCount = 0;
     auto url = std::string{};
-    auto complete = [&](std::string resolvedUrl)
+    auto const complete = [&](std::string resolvedUrl)
     {
       url = std::move(resolvedUrl);
       ++callbackCount;
     };
 
-    auto invalidRequest = cache.requestUrl(kInvalidResourceId, complete);
+    auto const invalidRequest = cache.requestUrl(kInvalidResourceId, complete);
     REQUIRE(executor.tryDrainUntil([&] { return callbackCount == 1; }));
     CHECK(url.empty());
     CHECK(readCount.load() == 0);
 
-    auto missingRequest = cache.requestUrl(ResourceId{999999}, complete);
+    auto const missingRequest = cache.requestUrl(ResourceId{999999}, complete);
     REQUIRE(executor.tryDrainUntil([&] { return callbackCount == 2; }));
     CHECK(url.empty());
     CHECK(readCount.load() == 1);
@@ -500,11 +500,11 @@ namespace ao::systemmedia::test
       hasResource = false;
     }
 
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executor = rt::test::QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
-    auto readCount = rt::test::AsyncTestState<std::size_t>::create(0);
-    auto failNextPtr = std::make_shared<std::atomic_bool>(false);
+    auto const readCount = rt::test::AsyncTestState<std::size_t>::create(0);
+    auto const failNextPtr = std::make_shared<std::atomic_bool>(false);
     auto byteCache = rt::ResourceByteMemoryCache{
       runtime,
       [readCount, failNextPtr, hasResource, pngBytes](ResourceId const resourceId, std::stop_token stopToken)
@@ -578,7 +578,7 @@ namespace ao::systemmedia::test
 
     auto executor = rt::test::QueuedExecutor{};
     auto runtime = async::Runtime{executor, 2};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const cacheDir = tempDir.path() / "shared-mpris-art";
     auto firstByteCache = rt::ResourceByteMemoryCache{runtime, std::bind_front(readMprisResourceAsync, pngBytes)};
     auto secondByteCache = rt::ResourceByteMemoryCache{runtime, std::bind_front(readMprisResourceAsync, jpegBytes)};
@@ -590,12 +590,12 @@ namespace ao::systemmedia::test
     {
       auto url = std::string{};
       bool completed = false;
-      auto request = cache.requestUrl(kResourceId,
-                                      [&](std::string resolvedUrl)
-                                      {
-                                        url = std::move(resolvedUrl);
-                                        completed = true;
-                                      });
+      auto const request = cache.requestUrl(kResourceId,
+                                            [&](std::string resolvedUrl)
+                                            {
+                                              url = std::move(resolvedUrl);
+                                              completed = true;
+                                            });
       REQUIRE(executor.tryDrainUntil([&] { return completed; }));
       return url;
     };
@@ -622,7 +622,8 @@ namespace ao::systemmedia::test
     std::int32_t cancelledCallbackCount = 0;
     bool survivorCompleted = false;
     auto cancelled = firstCache.requestUrl(kResourceId, [&](std::string) { ++cancelledCallbackCount; });
-    [[maybe_unused]] auto survivor = firstCache.requestUrl(kResourceId, [&](std::string) { survivorCompleted = true; });
+    [[maybe_unused]] auto const survivor =
+      firstCache.requestUrl(kResourceId, [&](std::string) { survivorCompleted = true; });
     cancelled.reset();
     REQUIRE(executor.tryDrainUntil([&] { return survivorCompleted; }));
     CHECK(cancelledCallbackCount == 0);
@@ -638,7 +639,7 @@ namespace ao::systemmedia::test
     constexpr auto kResourceId = ResourceId{51};
     constexpr auto kPngBytes = std::array{std::byte{0x89}, std::byte{0x50}, std::byte{0x4E}, std::byte{0x47}};
     auto const jpegBytes = std::vector{std::byte{0xFF}, std::byte{0xD8}, std::byte{0xFF}, std::byte{0xDB}};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const cacheDir = tempDir.path() / "mpris-preserved-art";
     auto const oldPath = cacheDir / (utility::sha256Hex(utility::computeSha256(kPngBytes)) + std::string{".img"});
     auto const replacementPath =
@@ -684,14 +685,14 @@ namespace ao::systemmedia::test
   {
     auto executor = rt::test::QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     constexpr auto kMissingResourceId = ResourceId{999997};
 
     SECTION("a Result failure completes empty and permits retry")
     {
       auto callbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
       auto readCount = rt::test::AsyncTestState<std::size_t>::create(0);
-      auto receivedNonEmptyUrl = rt::test::AsyncTestState<bool>::create(true);
+      auto const receivedNonEmptyUrl = rt::test::AsyncTestState<bool>::create(true);
       auto failNextPtr = std::make_shared<std::atomic_bool>(true);
       auto byteCache = rt::ResourceByteMemoryCache{
         runtime, std::bind_front(readEmptyMprisResourceAfterOneFailureAsync, failNextPtr, readCount)};
@@ -707,7 +708,7 @@ namespace ao::systemmedia::test
       REQUIRE(executor.tryDrainUntil([&] { return callbackCount.load() == 1; }));
       CHECK_FALSE(receivedNonEmptyUrl.load());
 
-      auto retryReceivedNonEmptyUrl = rt::test::AsyncTestState<bool>::create(true);
+      auto const retryReceivedNonEmptyUrl = rt::test::AsyncTestState<bool>::create(true);
       auto retry = cache.requestUrl(kMissingResourceId,
                                     [callbackCount, retryReceivedNonEmptyUrl](std::string url)
                                     {
@@ -725,7 +726,7 @@ namespace ao::systemmedia::test
 
     SECTION("cancellation escapes without invoking the waiter")
     {
-      auto callbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
+      auto const callbackCount = rt::test::AsyncTestState<std::size_t>::create(0);
       auto readCount = rt::test::AsyncTestState<std::size_t>::create(0);
       auto byteCache = rt::ResourceByteMemoryCache{runtime, std::bind_front(cancelMprisResourceReadAsync, readCount)};
       auto cache = MprisArtUrlCache{byteCache, runtime, tempDir.path() / "mpris-cancelled-load"};
@@ -753,7 +754,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisBridge - Seeked follows final seek identity rather than elapsed drift")
   {
-    auto before = rt::PlaybackTransportSnapshot{.elapsed = std::chrono::milliseconds{100}};
+    auto const before = rt::PlaybackTransportSnapshot{.elapsed = std::chrono::milliseconds{100}};
     auto after = before;
     after.elapsed = std::chrono::milliseconds{900};
 
@@ -805,7 +806,7 @@ namespace ao::systemmedia::test
                                             }};
     actions.bindFocusedSelection(runtime.workspace(), runtime.views());
     auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
 
     CHECK(endpoint.tryDispatchPlayerMethod("PlayPause"));
     CHECK(endpoint.tryDispatchPlayerMethod("Play"));
@@ -881,7 +882,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisPlaybackEndpoint - Raise dispatches synchronously but Quit is reserved for the bridge")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     std::int32_t raiseCount = 0;
@@ -895,7 +896,7 @@ namespace ao::systemmedia::test
       },
       .quit = [&quitCount] { ++quitCount; },
     };
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
 
     CHECK(endpoint.tryDispatchRootMethod("Raise"));
     CHECK_FALSE(endpoint.tryDispatchRootMethod("Quit"));
@@ -906,11 +907,11 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisPlaybackEndpoint - unsupported player methods are rejected")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
 
     CHECK_FALSE(endpoint.tryDispatchPlayerMethod("Seek"));
   }
@@ -960,11 +961,11 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisPlaybackEndpoint - seek capability requires a current subject with known positive duration")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
     auto state = rt::PlaybackTransportSnapshot{};
     state.nowPlaying.trackId = TrackId{1};
     state.occurrenceId = rt::PlaybackOccurrenceId{.value = 1};
@@ -983,7 +984,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisPlaybackEndpoint - volume setter delegates to playback service normalization")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto callbacks = MprisBridge::Callbacks{};
@@ -1010,7 +1011,7 @@ namespace ao::systemmedia::test
     auto const viewId = prepareAllTracksView(runtime);
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto callbacks = MprisBridge::Callbacks{};
-    auto endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
+    auto const endpoint = MprisPlaybackEndpoint{playback, actions, callbacks};
 
     REQUIRE(playback.commands().startFromView(viewId, trackId));
     REQUIRE(tryWaitForPlayback(fixture, trackId));
@@ -1034,7 +1035,7 @@ namespace ao::systemmedia::test
 
   TEST_CASE("MprisPlaybackEndpoint - shuffle and loop status setters delegate to playback sequence")
   {
-    auto fixture = rt::test::PlaybackUiFixture{};
+    auto const fixture = rt::test::PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = uimodel::PlaybackActions{playback, {}};
     auto callbacks = MprisBridge::Callbacks{};

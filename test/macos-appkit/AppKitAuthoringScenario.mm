@@ -544,7 +544,7 @@ namespace ao::appkit::test
       editText(fixture.editor().window, @"shared-tags", @"corrected_token");
       [fixture.editor() save:nil];
       requireWaitUntil([&] { return model.state().completed; }, "Native Save must end token editing before submission");
-      auto snapshot = library.snapshot();
+      auto const snapshot = library.snapshot();
       auto const optRow = snapshot.trackRow(trackId);
       auto const tags = snapshot.selectionTags(std::vector{trackId});
       AO_INVARIANT(snapshot.revision() == revision + 1 && optRow && optRow->genre == "Pending token Save probe" &&
@@ -665,7 +665,7 @@ namespace ao::appkit::test
     {
       std::int32_t callbackCount = 0;
       bool callbacksOnMainThread = true;
-      auto& session = fixture.session();
+      auto const& session = fixture.session();
       auto& runtime = session.runtime();
       auto model = LibraryEditorModel{fixture.editing(),
                                       runtime.async(),
@@ -748,7 +748,7 @@ namespace ao::appkit::test
 
     void verifyRecordingDateProperty(EditorFixture& fixture, TrackId trackId)
     {
-      auto& session = fixture.session();
+      auto const& session = fixture.session();
       auto& runtime = session.runtime();
       auto model =
         LibraryEditorModel{fixture.editing(), runtime.async(), runtime.notifications(), session.catalog(), [] {}};
@@ -764,7 +764,7 @@ namespace ao::appkit::test
       model.save();
       requireWaitUntil([&] { return model.state().completed; }, "The recording-date submission must complete");
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         auto const optRow = snapshot.trackRow(trackId);
         AO_INVARIANT(
           optRow && optRow->recordingDate == (ao::library::RecordingDate{.year = 1981, .month = 5, .day = 12}),
@@ -786,7 +786,7 @@ namespace ao::appkit::test
       AO_INVARIANT(!model.state().error.empty(), "The invalid recording date must publish a validation message");
       AO_INVARIANT(!model.state().completed && !model.state().busy, "An invalid recording date must not submit");
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         auto const optRow = snapshot.trackRow(trackId);
         AO_INVARIANT(
           optRow && optRow->recordingDate == (ao::library::RecordingDate{.year = 1981, .month = 5, .day = 12}),
@@ -803,7 +803,7 @@ namespace ao::appkit::test
       model.save();
       requireWaitUntil([&] { return model.state().completed; }, "The recording-date clear must complete");
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         auto const optRow = snapshot.trackRow(trackId);
         AO_INVARIANT(optRow && !optRow->recordingDate.isPresent(),
                      "An empty Date-editor value must clear the stored recording date");
@@ -848,11 +848,11 @@ namespace ao::appkit::test
 
     void verifyNativeRecordingDateControl(EditorFixture& fixture, TrackId trackId)
     {
-      auto& session = fixture.session();
+      auto const& session = fixture.session();
       auto& model = fixture.model();
       auto const typedDate = library::RecordingDate{.year = 1974, .month = 3, .day = 9};
       auto durableGenre = std::string{};
-      auto requireSaveButton = [&]
+      auto const requireSaveButton = [&]
       {
         auto* const save = static_cast<NSButton*>(findControl(fixture.editor().window.contentView, @"save"));
 
@@ -904,7 +904,7 @@ namespace ao::appkit::test
       requireWaitUntil([&] { return model.state().completed; }, "The native recording-date Save must complete");
       [fixture.editor() refresh];
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         auto const optRow = snapshot.trackRow(trackId);
         AO_INVARIANT(optRow && optRow->recordingDate == typedDate,
                      "The native Save action must durably store the typed recording date");
@@ -945,7 +945,7 @@ namespace ao::appkit::test
         "Invalid recording-date Save must reveal, focus, and describe the field without opening File "
         "Information");
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         auto const optRow = snapshot.trackRow(trackId);
         AO_INVARIANT(optRow && optRow->recordingDate == typedDate && optRow->genre == durableGenre,
                      "An invalid recording date must not partially replace the durable date or other fields");
@@ -980,7 +980,7 @@ namespace ao::appkit::test
       requireWaitUntil([&] { return model.state().completed; }, "The native recording-date clear must complete");
       [fixture.editor() refresh];
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         auto const optRow = snapshot.trackRow(trackId);
         AO_INVARIANT(optRow && !optRow->recordingDate.isPresent() && optRow->genre == durableGenre,
                      "The native clear Save must durably remove the recording date without changing other fields");
@@ -1425,7 +1425,7 @@ namespace ao::appkit::test
       fixture.present();
       auto* const retiredEntry = button(@"credits-edit-all");
       id const retiredEntryTarget = retiredEntry.target;
-      auto* const retiredEntryAction = retiredEntry.action;
+      SEL const retiredEntryAction = retiredEntry.action;
       click(@"credits-edit-all");
       click(@"credits-clear");
 
@@ -1594,7 +1594,7 @@ namespace ao::appkit::test
       auto const targets = std::vector{tracks[0], tracks[1]};
       auto const albums = [&]
       {
-        auto snapshot = library.snapshot();
+        auto const snapshot = library.snapshot();
         auto values = std::array<std::string, 3>{};
 
         for (std::size_t index = 0; index < values.size(); ++index)
@@ -1864,7 +1864,7 @@ namespace ao::appkit::test
       auto& model = fixture.model();
       auto const [optFirstRow, optThirdRow] = [&]
       {
-        auto snapshot = session.runtime().library().snapshot();
+        auto const snapshot = session.runtime().library().snapshot();
         return std::pair{snapshot.trackRow(tracks[0]), snapshot.trackRow(tracks[2])};
       }();
       AO_INVARIANT(optFirstRow && optThirdRow, "Scanned authoring tracks must remain readable");
@@ -1943,7 +1943,7 @@ namespace ao::appkit::test
                      fixture.editor().window.firstResponder == invalidYear.currentEditor &&
                      [invalidYear.accessibilityHelp isEqualToString:nativeText(model.state().error)] != 0,
                    "Year validation must reveal, focus, and describe the specific invalid field");
-      auto validationSnapshot = session.runtime().library().snapshot();
+      auto const validationSnapshot = session.runtime().library().snapshot();
       auto const optValidationRow = validationSnapshot.trackRow(tracks[0]);
       AO_INVARIANT(optValidationRow && optValidationRow->genre == originalFirstGenre,
                    "Numeric validation failure must prevent partial property mutation");
@@ -1960,7 +1960,7 @@ namespace ao::appkit::test
       requireWaitUntil([&] { return model.state().completed; }, "The captured bulk property edit must complete");
       [fixture.editor() refresh];
 
-      auto savedSnapshot = session.runtime().library().snapshot();
+      auto const savedSnapshot = session.runtime().library().snapshot();
       auto const optSavedFirstRow = savedSnapshot.trackRow(tracks[0]);
       auto const optSavedSecondRow = savedSnapshot.trackRow(tracks[1]);
       auto const optSavedThirdRow = savedSnapshot.trackRow(tracks[2]);
@@ -2393,7 +2393,7 @@ namespace ao::appkit::test
       browser.listScroll.frame = NSMakeRect(0, 0, 240, 600);
       [fixture.window().contentView addSubview:browser.listScroll];
       [browser refresh];
-      auto rowForList = [&](ListId listId)
+      auto const rowForList = [&](ListId listId)
       {
         for (NSInteger row = 0; row < outline.numberOfRows; ++row)
         {
@@ -2436,7 +2436,7 @@ namespace ao::appkit::test
       [browser refresh];
       id const expandedParent = [outline itemAtRow:rowForList(parentId)];
       id const selectedChild = [outline itemAtRow:outline.selectedRow];
-      auto renameParent = [&](std::string name)
+      auto const renameParent = [&](std::string name)
       {
         auto& model = fixture.model();
         requireAdmission(model.beginList(parentId), "The List-cache regression must reopen its parent");
@@ -2470,7 +2470,7 @@ namespace ao::appkit::test
                              ListId listId,
                              std::filesystem::path const& stateRoot)
     {
-      auto& session = fixture.session();
+      auto const& session = fixture.session();
       auto& model = fixture.model();
       requireAdmission(model.beginList(kInvalidListId, ListId{9999}), "A draft can outlive its parent list");
       fixture.present();
@@ -2544,7 +2544,7 @@ namespace ao::appkit::test
       fixture.present();
       requireWaitUntil([&] { return model.state().completed; }, "Removing list membership must complete");
       finishCompletedEditor(fixture);
-      auto membershipSnapshot = session.runtime().library().snapshot();
+      auto const membershipSnapshot = session.runtime().library().snapshot();
       AO_INVARIANT(
         !std::ranges::contains(
           membershipSnapshot.selectionTags(std::vector{tracks[0]}), "aobus_authoring_membership") &&
@@ -2584,7 +2584,7 @@ namespace ao::appkit::test
       finishCompletedEditor(fixture);
       session.navigate(rt::kAllTracksListId);
 
-      auto finalSnapshot = session.runtime().library().snapshot();
+      auto const finalSnapshot = session.runtime().library().snapshot();
       AO_INVARIANT(!finalSnapshot.listNode(listId) && !finalSnapshot.listNode(childId),
                    "Subtree deletion must remove both saved lists");
       AO_INVARIANT(finalSnapshot.containsTrack(tracks[0]) && finalSnapshot.containsTrack(tracks[1]),
@@ -2623,7 +2623,7 @@ namespace ao::appkit::test
         observationPtr->known.push_back(entry.id);
       }
 
-      auto feedSub = session.runtime().notifications().onFeedUpdated(
+      auto const feedSub = session.runtime().notifications().onFeedUpdated(
         [observationPtr](rt::NotificationFeedUpdate const& update)
         {
           if (update.feedPtr == nullptr)
@@ -2741,7 +2741,7 @@ namespace ao::appkit::test
       fixture.retainMembershipModel(controlPtr);
 
       // A shutdown before the callback lands retires the completed edit: no post.
-      auto retiredPtr = std::make_shared<LibraryEditorModel>(
+      auto const retiredPtr = std::make_shared<LibraryEditorModel>(
         fixture.editing(), runtime.async(), runtime.notifications(), session.catalog(), [] {});
       requireAdmission(
         retiredPtr->beginMembership(std::array{tracks[1]}, probeListId, true), "The retired membership must begin");
@@ -2756,19 +2756,19 @@ namespace ao::appkit::test
       // A reentrant shutdown from the completed change callback also suppresses the post.
       auto const reentrantBorrowPtr = std::make_shared<std::weak_ptr<LibraryEditorModel>>();
       auto const shutdownObservedPtr = std::make_shared<bool>(false);
-      auto reentrantPtr = std::make_shared<LibraryEditorModel>(fixture.editing(),
-                                                               runtime.async(),
-                                                               runtime.notifications(),
-                                                               session.catalog(),
-                                                               [reentrantBorrowPtr, shutdownObservedPtr]
-                                                               {
-                                                                 if (auto const modelPtr = reentrantBorrowPtr->lock();
-                                                                     modelPtr && modelPtr->state().completed)
-                                                                 {
-                                                                   modelPtr->shutdown();
-                                                                   *shutdownObservedPtr = true;
-                                                                 }
-                                                               });
+      auto const reentrantPtr = std::make_shared<LibraryEditorModel>(
+        fixture.editing(),
+        runtime.async(),
+        runtime.notifications(),
+        session.catalog(),
+        [reentrantBorrowPtr, shutdownObservedPtr]
+        {
+          if (auto const modelPtr = reentrantBorrowPtr->lock(); modelPtr && modelPtr->state().completed)
+          {
+            modelPtr->shutdown();
+            *shutdownObservedPtr = true;
+          }
+        });
       *reentrantBorrowPtr = reentrantPtr;
       fixture.retainMembershipModel(reentrantPtr);
       requireAdmission(reentrantPtr->beginMembership(std::array{tracks[1]}, probeListId, false),

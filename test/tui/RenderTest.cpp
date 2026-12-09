@@ -272,7 +272,8 @@ namespace ao::tui::test
 
   TEST_CASE("Render - help pane aligns localized descriptions after effective shortcuts")
   {
-    auto checkAligned = [](i18n::MessageCatalog const& textCatalog, std::array<std::string_view, 5> const descriptions)
+    auto const checkAligned =
+      [](i18n::MessageCatalog const& textCatalog, std::array<std::string_view, 5> const descriptions)
     {
       auto const rendered = renderElement(helpPane(textCatalog, defaultKeymapPlan(), 120), 120, 80).text;
       auto const optExpectedColumn = textColumn(rendered, descriptions.front());
@@ -315,7 +316,7 @@ namespace ao::tui::test
         INFO(locale << " at " << columns << " columns");
         auto regions = PanelMouseRegions{};
         auto workspaceBox = kEmptyMouseBox;
-        auto renderHelp = [&](std::int32_t const scrollRow)
+        auto const renderHelp = [&](std::int32_t const scrollRow)
         {
           return renderElement(
             dbox({filler() | reflect(workspaceBox),
@@ -355,8 +356,8 @@ namespace ao::tui::test
     {
       auto left = Box{};
       auto right = Box{};
-      auto workspace = [] { return style::titledPanel("", text("Tracks") | flex); };
-      auto side = [] { return style::popupPanel("", text("Side")) | size(WIDTH, EQUAL, 26); };
+      auto const workspace = [] { return style::titledPanel("", text("Tracks") | flex); };
+      auto const side = [] { return style::popupPanel("", text("Side")) | size(WIDTH, EQUAL, 26); };
       auto dockedPtr = dockDetailPane(workspace(), side(), 26, &right, hovered);
       dockedPtr = dockNavigationPanel(side(), std::move(dockedPtr), 26, &left, hovered);
       auto const rendered = renderElement(std::move(dockedPtr), 140, 16);
@@ -536,7 +537,7 @@ namespace ao::tui::test
 
     auto regions = PanelMouseRegions{};
     auto artwork = Box{};
-    auto render = [&](std::int32_t scroll)
+    auto const render = [&](std::int32_t scroll)
     {
       auto coverPtr = text("ART") | size(WIDTH, EQUAL, 20) | size(HEIGHT, EQUAL, 5) | reflect(artwork);
       return renderElement(detailPane(catalog, &track, std::move(coverPtr), 40, &regions, scroll), 40, 12);
@@ -940,7 +941,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - expanded status bar advertises frequent workspace actions")
   {
-    auto shell = ShellInteractionModel{};
+    auto const shell = ShellInteractionModel{};
     auto const rendered = renderElement(statusBar(StatusBarViewState{.shell = &shell}), 140, 1);
 
     CHECK_FALSE(rendered.text.contains("Ready"));
@@ -975,7 +976,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - compact status bar keeps input, Settings, and help entry points")
   {
-    auto shell = ShellInteractionModel{};
+    auto const shell = ShellInteractionModel{};
     auto const rendered = renderElement(statusBar(StatusBarViewState{.terminalColumns = 80, .shell = &shell}), 80, 1);
 
     CHECK_FALSE(rendered.text.contains("Ready"));
@@ -1000,7 +1001,7 @@ namespace ao::tui::test
         INFO(locale);
         INFO(columns);
         auto box = ftxui::Box{};
-        auto activity = uimodel::ActivityStatusViewState{
+        auto const activity = uimodel::ActivityStatusViewState{
           .compact = {.kind = uimodel::ActivityStatusKind::Warning, .text = std::string(200, 'w')}};
         auto const rendered = renderElement(statusBar(catalog,
                                                       StatusBarViewState{.activityStatus = &activity,
@@ -1026,7 +1027,7 @@ namespace ao::tui::test
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({{"tui.shell.openSettings", {"F12"}}});
     auto plan = KeymapPlan{model};
-    auto state = StatusBarViewState{.terminalColumns = 80, .shell = &shell, .settingsButtonBox = &box};
+    auto const state = StatusBarViewState{.terminalColumns = 80, .shell = &shell, .settingsButtonBox = &box};
     auto rendered = renderElement(statusBar(state, plan), 80, 1);
     CHECK(rendered.text.contains("F12 Settings"));
     auto const help = renderElement(helpPane(ao::test::englishMessageCatalog(), plan, 120), 120, 80).text;
@@ -1052,7 +1053,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - status bar shows filter only when applied")
   {
-    auto shell = ShellInteractionModel{};
+    auto const shell = ShellInteractionModel{};
     auto const rendered = renderText(statusBar(StatusBarViewState{.filterDraft = "Aimer", .shell = &shell}), 140);
 
     CHECK(rendered.contains("/ Aimer"));
@@ -1066,7 +1067,7 @@ namespace ao::tui::test
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({{"tui.library.openQuickFilter", {}}});
     auto const plan = KeymapPlan{model};
-    auto shell = ShellInteractionModel{};
+    auto const shell = ShellInteractionModel{};
     auto const rendered = renderText(statusBar(StatusBarViewState{.filterDraft = "Aimer", .shell = &shell}, plan), 140);
 
     CHECK(rendered.contains("Filter Aimer"));
@@ -1090,11 +1091,11 @@ namespace ao::tui::test
       {.overlay = Overlay::Help, .label = "Help", .hint = "Esc close"},
       {.overlay = Overlay::ListChooser, .label = "Lists", .hint = "L sidebar  Enter open  Esc close"},
     };
-    auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                       .kind = uimodel::ActivityStatusKind::Warning,
-                                                       .text = "Partial import",
-                                                       .dismissible = true,
-                                                     }};
+    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
+                                                             .kind = uimodel::ActivityStatusKind::Warning,
+                                                             .text = "Partial import",
+                                                             .dismissible = true,
+                                                           }};
 
     for (auto const& item : cases)
     {
@@ -1112,11 +1113,11 @@ namespace ao::tui::test
 
   TEST_CASE("Render - overlay activity leaves empty status cells non-interactive")
   {
-    auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                       .kind = uimodel::ActivityStatusKind::Warning,
-                                                       .text = "Partial import",
-                                                       .hasDetails = true,
-                                                     }};
+    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
+                                                             .kind = uimodel::ActivityStatusKind::Warning,
+                                                             .text = "Partial import",
+                                                             .hasDetails = true,
+                                                           }};
 
     for (auto const overlay : {Overlay::QualityPanel, Overlay::Help, Overlay::Notifications})
     {
@@ -1158,11 +1159,11 @@ namespace ao::tui::test
     auto const& keymapPlan = defaultKeymapPlan();
     auto shell = ShellInteractionModel{};
     shell.openOverlay(Overlay::QualityPanel);
-    auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                       .kind = uimodel::ActivityStatusKind::Warning,
-                                                       .text = "Partial import",
-                                                       .dismissible = true,
-                                                     }};
+    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
+                                                             .kind = uimodel::ActivityStatusKind::Warning,
+                                                             .text = "Partial import",
+                                                             .dismissible = true,
+                                                           }};
 
     for (auto const& item : cases)
     {
@@ -1336,13 +1337,13 @@ namespace ao::tui::test
 
   TEST_CASE("Render - status slot shows activity compact state")
   {
-    auto shell = ShellInteractionModel{};
-    auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                       .kind = uimodel::ActivityStatusKind::Warning,
-                                                       .text = "Partial import",
-                                                       .dismissible = true,
-                                                       .hasDetails = true,
-                                                     }};
+    auto const shell = ShellInteractionModel{};
+    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
+                                                             .kind = uimodel::ActivityStatusKind::Warning,
+                                                             .text = "Partial import",
+                                                             .dismissible = true,
+                                                             .hasDetails = true,
+                                                           }};
     auto activityBox = ftxui::Box{};
 
     auto const rendered = renderElement(
@@ -1366,7 +1367,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - idle status bar clears stale activity hit box")
   {
-    auto shell = ShellInteractionModel{};
+    auto const shell = ShellInteractionModel{};
     auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
                                                        .kind = uimodel::ActivityStatusKind::Info,
                                                        .text = "Ready",
@@ -1391,13 +1392,13 @@ namespace ao::tui::test
 
   TEST_CASE("Render - hovered status slot uses a readable interactive surface")
   {
-    auto shell = ShellInteractionModel{};
-    auto activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
-                                                       .kind = uimodel::ActivityStatusKind::Warning,
-                                                       .text = "Partial import",
-                                                       .dismissible = true,
-                                                       .hasDetails = true,
-                                                     }};
+    auto const shell = ShellInteractionModel{};
+    auto const activity = uimodel::ActivityStatusViewState{.compact = uimodel::ActivityCompactState{
+                                                             .kind = uimodel::ActivityStatusKind::Warning,
+                                                             .text = "Partial import",
+                                                             .dismissible = true,
+                                                             .hasDetails = true,
+                                                           }};
 
     auto const rendered = renderElement(
       statusBar(StatusBarViewState{.activityStatus = &activity, .shell = &shell, .activityStatusHovered = true}),
@@ -1412,7 +1413,7 @@ namespace ao::tui::test
 
   TEST_CASE("Render - notification center lists clearable notification details")
   {
-    auto state = uimodel::ActivityStatusViewState{
+    auto const state = uimodel::ActivityStatusViewState{
       .compact =
         uimodel::ActivityCompactState{
           .kind = uimodel::ActivityStatusKind::Error,
@@ -1528,7 +1529,7 @@ namespace ao::tui::test
     CHECK(commandPalettePanelRows(8) == 8);
 
     auto emptyBox = ftxui::Box{};
-    auto emptyShell = ShellInteractionModel{};
+    auto const emptyShell = ShellInteractionModel{};
     std::ignore = renderBesideWorkspace(commandPalettePanel(emptyShell, wideColumns), emptyBox, 180);
 
     auto shell = ShellInteractionModel{};
@@ -1557,7 +1558,7 @@ namespace ao::tui::test
 
     for (std::int32_t index = 0; index < 8; ++index)
     {
-      auto value = std::format("Option {}", index);
+      auto const value = std::format("Option {}", index);
       items.push_back(rt::CompletionItem{
         .displayText = value, .insertText = value, .detail = rt::CompletionDetail::makeResolvedText("item")});
     }

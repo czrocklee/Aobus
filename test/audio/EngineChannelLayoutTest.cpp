@@ -73,8 +73,8 @@ namespace ao::audio::test
     // plain request log is safe; no decoder is opened from an Engine callback.
     auto decoderRequests = std::vector<std::optional<SampleEncoding>>{};
 
-    auto decoderFactory = [sourceFormat, &markerData, &hintedMarkerData, &decoderRequests](
-                            std::filesystem::path const&, std::optional<SampleEncoding> optOutputEncoding)
+    auto const decoderFactory = [sourceFormat, &markerData, &hintedMarkerData, &decoderRequests](
+                                  std::filesystem::path const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       decoderRequests.push_back(optOutputEncoding);
       auto const srcFormat = signalFormat(sourceFormat);
@@ -100,7 +100,7 @@ namespace ao::audio::test
       // confirms no physical native endpoint.
       backendPtr->setPrewarmFormat(
         PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = hintEncoding, .speakerMask = 0x5});
-      auto* const backendRaw = backendPtr.get();
+      auto const* const backendRaw = backendPtr.get();
       auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), decoderFactory};
 
       auto stagedRes = engine.stagePlayback(makePlaybackItem(PlaybackInput{.filePath = "hinted.flac"}));
@@ -142,7 +142,7 @@ namespace ao::audio::test
       auto backendPtr = std::make_unique<FakeCapturingBackend>();
       backendPtr->setPrewarmFormat(
         PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = hintEncoding, .speakerMask = 0x3});
-      auto* const backendRaw = backendPtr.get();
+      auto const* const backendRaw = backendPtr.get();
       auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), decoderFactory};
 
       auto stagedRes = engine.stagePlayback(makePlaybackItem(PlaybackInput{.filePath = "hinted.flac"}));
@@ -434,7 +434,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format =
       PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
     auto const firstEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Identified};

@@ -179,7 +179,7 @@ namespace ao::tui
 
     // The task is constructed before arming the in-flight gate, so a throwing
     // construction leaves the gate open for the next command.
-    auto submit = [this, &state](auto submission)
+    auto const submit = [this, &state](auto submission)
     {
       state.submissionPending = true;
       state.runtime.spawnLogged(State::runSubmissionAsync(_statePtr, std::move(submission)), "TUI list order command");

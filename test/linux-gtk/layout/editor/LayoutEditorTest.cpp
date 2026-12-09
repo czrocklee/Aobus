@@ -62,7 +62,7 @@ namespace ao::gtk::layout::editor::test
       uimodel::LibraryEditing{ownerPtr->libraryCommands()},
       ShellLayoutCollaborators{
         .textCatalog = textCatalog, .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
-    auto actionRegistry = ActionRegistry{registry.schema()};
+    auto const actionRegistry = ActionRegistry{registry.schema()};
 
     auto window = Gtk::Window{};
     auto const doc = makeDefaultLayout();
@@ -280,7 +280,7 @@ namespace ao::gtk::layout::editor::test
       uimodel::LibraryEditing{ownerPtr->libraryCommands()},
       ShellLayoutCollaborators{
         .textCatalog = textCatalog, .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
-    auto actionRegistry = ActionRegistry{registry.schema()};
+    auto const actionRegistry = ActionRegistry{registry.schema()};
     auto window = Gtk::Window{};
     auto const doc = makeDefaultLayout();
     auto const stubLoader = [](std::string_view) { return uimodel::LayoutDocument{}; };
@@ -413,7 +413,7 @@ namespace ao::gtk::layout::editor::test
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto registry = ComponentRegistry{};
     registerContainerComponents(registry, textCatalog);
-    auto actionRegistry = ActionRegistry{registry.schema()};
+    auto const actionRegistry = ActionRegistry{registry.schema()};
 
     auto window = Gtk::Window{};
     auto const stubLoader = [](std::string_view) { return uimodel::LayoutDocument{}; };
@@ -584,7 +584,7 @@ namespace ao::gtk::layout::editor::test
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto registry = ComponentRegistry{};
     registerContainerComponents(registry, textCatalog);
-    auto actionRegistry = ActionRegistry{registry.schema()};
+    auto const actionRegistry = ActionRegistry{registry.schema()};
 
     auto window = Gtk::Window{};
     auto const stubLoader = [](std::string_view) { return uimodel::LayoutDocument{}; };

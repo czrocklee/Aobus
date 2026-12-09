@@ -66,7 +66,7 @@ namespace ao::uimodel::test
     auto baseline = std::vector<std::string>{};
     auto session = [&]
     {
-      auto snapshot = fixture.library().snapshot();
+      auto const snapshot = fixture.library().snapshot();
       auto boundRes = TrackAuthoringSession::begin(fixture.editing(), ids, snapshot);
       REQUIRE(boundRes);
       baseline = snapshot.selectionTags(boundRes->targetIds());

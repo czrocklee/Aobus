@@ -278,7 +278,7 @@ namespace ao::rt
                                                                      library::ReadTransaction const& transaction,
                                                                      TrackId trackId)
   {
-    auto reader = library.tracks().reader(transaction);
+    auto const reader = library.tracks().reader(transaction);
     auto const optView = reader.get(trackId, library::TrackStore::Reader::LoadMode::Both);
 
     if (!optView)
@@ -1836,7 +1836,7 @@ namespace ao::rt
       return makeError(Error::Code::InvalidState, "Playback transport is closing");
     }
 
-    auto item = impl->makePlaybackItem(request.input);
+    auto const item = impl->makePlaybackItem(request.input);
     auto const expectedInput = request.input;
     auto const trackId = request.item.trackId;
     auto const admittedRes = impl->playerPtr->stagePlaybackAsync(
@@ -1896,7 +1896,7 @@ namespace ao::rt
 
     detail::expectPreparedNextSlotAvailable(impl->optActivePreparedToken.has_value());
 
-    auto item = impl->makePlaybackItem(request.input);
+    auto const item = impl->makePlaybackItem(request.input);
     auto const expectedInput = request.input;
     auto const trackId = request.item.trackId;
     auto const admittedRes = impl->playerPtr->prepareNextAsync(
@@ -1938,14 +1938,12 @@ namespace ao::rt
 
   void PlaybackTransport::cancelSuccessionStartPreparation()
   {
-    auto* const impl = checkedImpl();
-    impl->playerPtr->cancelStartPreparation();
+    checkedImpl()->playerPtr->cancelStartPreparation();
   }
 
   void PlaybackTransport::cancelSuccessionLookaheadPreparation()
   {
-    auto* const impl = checkedImpl();
-    impl->playerPtr->cancelLookaheadPreparation();
+    checkedImpl()->playerPtr->cancelLookaheadPreparation();
   }
 
   bool PlaybackTransport::hasDeferredResume() const
@@ -1955,7 +1953,7 @@ namespace ao::rt
 
   PlaybackState const& PlaybackTransport::state() const
   {
-    auto* const impl = checkedImpl();
+    auto const* const impl = checkedImpl();
     return impl->state;
   }
 
@@ -1990,7 +1988,7 @@ namespace ao::rt
       return makeError(Error::Code::InvalidState, "Playback transport closed during preparation");
     }
 
-    auto item = impl->makePlaybackItem(request.input);
+    auto const item = impl->makePlaybackItem(request.input);
     impl->synchronousStartStagingSignal.emit();
     auto preparedRes = impl->playerPtr->stagePlayback(item, initialOffset);
 
@@ -2037,7 +2035,7 @@ namespace ao::rt
     }
 
     auto consumedStart = std::move(preparedStart);
-    auto preparedImplPtr = std::move(consumedStart._implPtr);
+    auto const preparedImplPtr = std::move(consumedStart._implPtr);
     auto commitRes = impl->playerPtr->commitPlayback(std::move(preparedImplPtr->audioStart));
 
     if (!commitRes)
@@ -2104,7 +2102,7 @@ namespace ao::rt
                                                                                 ListId const sourceListId,
                                                                                 bool const announce)
   {
-    auto* const impl = checkedImpl();
+    auto const* const impl = checkedImpl();
     auto const requestRes = playbackRequestForTrack(impl->library, trackId);
 
     if (!requestRes)
@@ -2130,7 +2128,7 @@ namespace ao::rt
 
     detail::expectPreparedNextSlotAvailable(impl->optActivePreparedToken.has_value());
 
-    auto item = impl->makePlaybackItem(request.input);
+    auto const item = impl->makePlaybackItem(request.input);
     auto const res = impl->playerPtr->prepareNext(item);
 
     if (impl->isClosing())
@@ -2267,7 +2265,7 @@ namespace ao::rt
 
   bool PlaybackTransport::canAdvanceFrom(PlaybackOccurrenceId const expectedOccurrenceId)
   {
-    auto* const impl = checkedImpl();
+    auto const* const impl = checkedImpl();
 
     if (impl->isClosing() || expectedOccurrenceId.value == 0 || expectedOccurrenceId != impl->currentOccurrenceId ||
         impl->currentRequest.item.trackId == kInvalidTrackId)
@@ -2459,7 +2457,7 @@ namespace ao::rt
 
   void PlaybackTransport::addProvider(std::unique_ptr<audio::BackendProvider> providerPtr)
   {
-    auto* const impl = checkedImpl();
+    auto& player = *checkedImpl()->playerPtr;
 
     if (providerPtr != nullptr)
     {
@@ -2468,6 +2466,6 @@ namespace ao::rt
         "Audio backend provider registered: backend={} devices={}", status.descriptor.id, status.devices.size());
     }
 
-    impl->playerPtr->addProvider(std::move(providerPtr));
+    player.addProvider(std::move(providerPtr));
   }
 } // namespace ao::rt

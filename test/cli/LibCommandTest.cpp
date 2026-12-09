@@ -56,7 +56,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - corrupt persisted manifest rejects the command before payload output")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const databasePath = rt::LibraryPaths{fixture.root()}.databasePath();
 
     {
@@ -74,7 +74,7 @@ namespace ao::cli::test
       auto transaction = std::move(*transactionRes);
       auto manifestRes = lmdb::ByteKeyDatabase::open(transaction, "file_manifest");
       REQUIRE(manifestRes);
-      auto& manifest = *manifestRes;
+      auto const& manifest = *manifestRes;
       auto const malformedKey = utility::bytes::view(std::string_view{"bad"});
       auto const payload = library::FileManifestBuilder::makeEmpty().trackId(TrackId{1}).serialize();
       REQUIRE(manifest.writer(transaction).create(malformedKey, payload));
@@ -90,7 +90,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - lib dump --manifest prints a scanned modification time as exact seconds and nanoseconds")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackPath = fixture.root() / "track.flac";
     fixture.copyAudio("basic_metadata.flac", trackPath.filename().string());
 
@@ -115,7 +115,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - lib dump --manifest reports an imported mtime verbatim and unknown for a stored null")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     // Both files exist, so a filesystem stat cannot explain either row: the
     // document's explicit `mtime` is the only source the dump reflects.
     fixture.copyAudio("basic_metadata.flac", "mapped.flac");
@@ -156,7 +156,7 @@ library:
 
   TEST_CASE("CLI - lib dump --manifest machine output nests a known mtime and omits an absent one")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     // Both files exist, so a filesystem stat cannot explain either row: the
     // document's explicit `mtime` values are the only source the dump reflects.
     fixture.copyAudio("basic_metadata.flac", "mapped.flac");
@@ -223,7 +223,7 @@ library:
 
   TEST_CASE("CLI - lib stats reports known fixture counts")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "basic_metadata.flac");
     fixture.copyAudio("hires.flac", "hires.flac");
     fixture.copyAudio("with_cover.flac", "cover.flac");
@@ -285,7 +285,7 @@ library:
 
   TEST_CASE("CLI - database allocation excludes workspace and unrelated descendants")
   {
-    auto fixture = CliFixture{rt::LibraryDurability::Durable};
+    auto const fixture = CliFixture{rt::LibraryDurability::Durable};
     REQUIRE(fixture.run({"init"}).status == 0);
     auto const databasePath = rt::LibraryPaths{fixture.root()}.databasePath();
     auto const lockPaths = std::array{databasePath / ".aobus-open.lock", databasePath / ".aobus-writer.lock"};
@@ -330,7 +330,7 @@ library:
 
   TEST_CASE("CLI - lib verify reports missing files with failing exit")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});
@@ -360,7 +360,7 @@ library:
 
   TEST_CASE("CLI - lib verify reports moved files without failing")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const originalPath = fixture.root() / "track.flac";
     auto const movedPath = fixture.root() / "renamed.flac";
     fixture.copyAudio("basic_metadata.flac", originalPath.filename().string());
@@ -378,7 +378,7 @@ library:
 
   TEST_CASE("CLI - lib verify lists accompanying CUE warnings without failing or replacing classifications")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const path = fixture.root() / "track.flac";
     fixture.copyAudio("basic_metadata.flac", "track.flac");
     REQUIRE(fixture.run({"init"}).status == 0);
@@ -415,7 +415,7 @@ library:
 
   TEST_CASE("CLI - lib verify retains unchanged carrier diagnostics when its sheet is missing")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "image.flac");
     writeCueSheet(fixture.root() / "image.cue");
     REQUIRE(fixture.run({"init"}).status == 0);
@@ -442,7 +442,7 @@ library:
 
   TEST_CASE("CLI - lib relink exposes fingerprinted malformed-sheet destinations and preserves explicit identity")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "first.flac");
     fixture.copyAudio("basic_metadata.flac", "second.flac");
     REQUIRE(fixture.run({"init"}).status == 0);
@@ -515,7 +515,7 @@ library:
 
   TEST_CASE("CLI - lib relink applies an explicit two-member carrier when the sheet matches")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "first.flac");
     fixture.copyAudio("basic_metadata.flac", "second.flac");
     writeCueSheet(fixture.root() / "first.cue");
@@ -572,7 +572,7 @@ library:
 
   TEST_CASE("CLI - lib relink lists, previews, and applies explicit moved-file bindings")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const firstPath = fixture.root() / "first.flac";
     auto const secondPath = fixture.root() / "second.flac";
     auto const movedFirstPath = fixture.root() / "moved-first.flac";
@@ -616,13 +616,13 @@ library:
   TEST_CASE("CLI - lib relink rejects incomplete and invalid bindings")
   {
     {
-      auto fixture = CliFixture{};
-      auto result = fixture.run({"lib", "relink", "--from", "missing.flac"});
+      auto const fixture = CliFixture{};
+      auto const result = fixture.run({"lib", "relink", "--from", "missing.flac"});
       checkDomainFailure(result, "lib relink requires both --from and --to");
     }
 
     {
-      auto fixture = CliFixture{};
+      auto const fixture = CliFixture{};
       fixture.copyAudio("basic_metadata.flac", "track.flac");
 
       auto result = fixture.run({"init"});
@@ -633,7 +633,7 @@ library:
     }
 
     {
-      auto fixture = CliFixture{};
+      auto const fixture = CliFixture{};
       auto const missingPath = fixture.root() / "missing.flac";
       auto const mismatchPath = fixture.root() / "mismatch.flac";
       fixture.copyAudio("basic_metadata.flac", missingPath.filename().string());
@@ -651,7 +651,7 @@ library:
 
   TEST_CASE("CLI - lib resource list and export read a cover by digest")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("with_cover.flac", "cover.flac");
 
     auto result = fixture.run({"init"});
@@ -718,7 +718,7 @@ library:
 
   TEST_CASE("CLI - lib resource export reports absence when no source holds the content")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const orphanBytes = std::array{std::byte{0x10}, std::byte{0x20}, std::byte{0x30}, std::byte{0x40}};
     auto const resourceId = fixture.addResource(orphanBytes);
 
@@ -726,7 +726,7 @@ library:
     // file can reproduce them. The fixture's own cache root is what makes that
     // absence this test's to arrange: against the machine's cache, an entry left
     // by anything else would answer for these bytes.
-    auto result = fixture.run({"lib", "resource", "list"});
+    auto const result = fixture.run({"lib", "resource", "list"});
     REQUIRE(result.status == 0);
     CHECK(contains(result.out, std::to_string(resourceId.raw())));
 
@@ -740,7 +740,7 @@ library:
 
   TEST_CASE("CLI - lib export reserves --output for the global format option")
   {
-    auto source = CliFixture{};
+    auto const source = CliFixture{};
     source.copyAudio("basic_metadata.flac", "track.flac");
     REQUIRE(source.run({"init"}).status == 0);
 
@@ -769,7 +769,7 @@ library:
 
   TEST_CASE("CLI - lib resource export reserves --output for the global format option")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("with_cover.flac", "cover.flac");
     REQUIRE(fixture.run({"init"}).status == 0);
 
@@ -808,7 +808,7 @@ library:
 
   TEST_CASE("CLI - lib export and import round-trip library data")
   {
-    auto source = CliFixture{};
+    auto const source = CliFixture{};
     source.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = source.run({"init"});
@@ -820,7 +820,7 @@ library:
     CHECK(result.err.empty());
     CHECK(fs::exists(exportPath));
 
-    auto target = CliFixture{};
+    auto const target = CliFixture{};
     result = target.run({"-O", "json", "lib", "import", "--dry-run", "--mode", "restore", exportPath.string()});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
@@ -860,7 +860,7 @@ library:
 
   TEST_CASE("CLI - malformed restore confirmation does not replace the target lists")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     REQUIRE(fixture.run({"list", "create", "--name", "Exported list"}).status == 0);
     auto const exportPath = (fixture.root() / "lists.yaml").string();
     REQUIRE(fixture.run({"lib", "export", exportPath, "--mode", "list-only"}).status == 0);
@@ -901,7 +901,7 @@ library:
 
   TEST_CASE("CLI - lib export --mode delta writes an authored title clear as a map")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
     REQUIRE(fixture.run({"init"}).status == 0);
     REQUIRE(fixture.run({"track", "update", "1", "--title", ""}).status == 0);
@@ -929,7 +929,7 @@ library:
 
   TEST_CASE("CLI - lib export --mode list-only carries the hyphenated mode token through import")
   {
-    auto source = CliFixture{};
+    auto const source = CliFixture{};
     source.copyAudio("basic_metadata.flac", "track.flac");
     REQUIRE(source.run({"init"}).status == 0);
     REQUIRE(source.run({"list", "create", "--name", "Saved"}).status == 0);
@@ -946,7 +946,7 @@ library:
     auto const document = parseYaml(ao::test::readFile(exportPath));
     CHECK(yaml::scalarView(document.rootref()["export-mode"]) == "list-only");
 
-    auto target = CliFixture{};
+    auto const target = CliFixture{};
     result = target.run({"-O", "json", "lib", "import", "--dry-run", exportPath.string()});
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
@@ -963,7 +963,7 @@ library:
 
   TEST_CASE("CLI - lib import counts kept invalid List filters in every output and phase")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const documentPath = fixture.root() / "invalid-filter.yaml";
     {
       auto document = std::ofstream{documentPath};
@@ -1009,14 +1009,14 @@ library:
 
   TEST_CASE("CLI - lib import defaults to merge and preserves absent target tracks")
   {
-    auto source = CliFixture{};
+    auto const source = CliFixture{};
     source.copyAudio("basic_metadata.flac", "imported.flac");
     REQUIRE(source.run({"init"}).status == 0);
 
     auto const exportPath = source.root() / "library.yaml";
     REQUIRE(source.run({"lib", "export", exportPath.string()}).status == 0);
 
-    auto target = CliFixture{};
+    auto const target = CliFixture{};
     target.copyAudio("hires.flac", "kept.flac");
     REQUIRE(target.run({"init"}).status == 0);
 
@@ -1033,7 +1033,7 @@ library:
   {
     auto const* const mode = GENERATE("metadata", "full", "delta");
     CAPTURE(mode);
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
     REQUIRE(fixture.run({"scan"}).status == 0);
 
@@ -1100,7 +1100,7 @@ library:
 
   TEST_CASE("CLI - lib domain failures use stderr and exit non-zero")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.copyAudio("basic_metadata.flac", "track.flac");
 
     auto result = fixture.run({"init"});

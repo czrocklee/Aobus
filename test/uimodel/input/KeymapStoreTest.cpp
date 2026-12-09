@@ -91,7 +91,7 @@ namespace ao::uimodel::test
     }
 
     // Reload with *different* defaults: since nothing was persisted, the new defaults win.
-    auto newDefaults = KeymapBindings{{"playback.playPause", {chord("Ctrl+Shift+P")}}};
+    auto const newDefaults = KeymapBindings{{"playback.playPause", {chord("Ctrl+Shift+P")}}};
     auto store = rt::ConfigStore{configPath};
     auto const reloaded = loadKeymap(store, newDefaults);
     CHECK(reloaded.chordsFor("playback.playPause") == std::vector<KeyChord>{chord("Ctrl+Shift+P")});
@@ -212,7 +212,7 @@ namespace ao::uimodel::test
     }
 
     auto store = rt::ConfigStore{configPath};
-    auto keymap = loadKeymap(store, sampleDefaults());
+    auto const keymap = loadKeymap(store, sampleDefaults());
     CHECK(keymap.bindings() == sampleDefaults());
     CHECK_FALSE(store.hasNewerGroup(kKeymapConfigGroup));
 

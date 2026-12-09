@@ -440,7 +440,7 @@ namespace ao::rt::test
       for (auto const& workload : workloads)
       {
         CAPTURE(workload.scenario, candidates.size());
-        auto sourcePtr = makeMutableTrackSource(candidates);
+        auto const sourcePtr = makeMutableTrackSource(candidates);
         auto evaluator = SmartListEvaluator{fixture.library};
         auto filtered = SmartListSource{TrackSourceLease{sourcePtr}, evaluator};
         auto const expected = expectedDateMembers(candidates, workload.match, workload.target);
@@ -496,7 +496,7 @@ namespace ao::rt::test
       for (auto const& workload : kMusicianWorkloads)
       {
         CAPTURE(workload.scenario, candidates.size());
-        auto sourcePtr = makeMutableTrackSource(candidates);
+        auto const sourcePtr = makeMutableTrackSource(candidates);
         auto evaluator = SmartListEvaluator{fixture.library};
         auto filtered = SmartListSource{TrackSourceLease{sourcePtr}, evaluator};
         auto const expected = expectedMusicianMembers(candidates, workload.targetNameIndex, workload.targetNameCount);
@@ -636,7 +636,7 @@ namespace ao::rt::test
         CAPTURE(listLength, candidates.size());
 
         {
-          auto sourcePtr = makeMutableTrackSource(candidates);
+          auto const sourcePtr = makeMutableTrackSource(candidates);
           auto evaluator = SmartListEvaluator{fixture.library};
           auto filtered = SmartListSource{TrackSourceLease{sourcePtr}, evaluator};
 

@@ -55,7 +55,7 @@ namespace ao::uimodel::test
       {
         CAPTURE(playbackCommandId(expected.command));
         auto withoutLabel = ao::test::RenderLog<TransportViewState>{};
-        auto hiddenLabelViewModel =
+        auto const hiddenLabelViewModel =
           TransportViewModel{playback,
                              actions,
                              ao::test::englishMessageCatalog(),
@@ -63,12 +63,12 @@ namespace ao::uimodel::test
                              false,
                              [&withoutLabel](auto const& view) { withoutLabel.render(view); }};
         auto withLabel = ao::test::RenderLog<TransportViewState>{};
-        auto shownLabelViewModel = TransportViewModel{playback,
-                                                      actions,
-                                                      ao::test::englishMessageCatalog(),
-                                                      expected.command,
-                                                      true,
-                                                      [&withLabel](auto const& view) { withLabel.render(view); }};
+        auto const shownLabelViewModel = TransportViewModel{playback,
+                                                            actions,
+                                                            ao::test::englishMessageCatalog(),
+                                                            expected.command,
+                                                            true,
+                                                            [&withLabel](auto const& view) { withLabel.render(view); }};
 
         REQUIRE_FALSE(withoutLabel.empty());
         REQUIRE_FALSE(withLabel.empty());
@@ -92,12 +92,12 @@ namespace ao::uimodel::test
       fixture.makePlaybackReady();
       auto const trackId = fixture.addPlayableTrack("Presentation Track");
       auto log = ao::test::RenderLog<TransportViewState>{};
-      auto viewModel = TransportViewModel{playback,
-                                          actions,
-                                          ao::test::englishMessageCatalog(),
-                                          PlaybackCommand::PlayPause,
-                                          true,
-                                          [&log](auto const& view) { log.render(view); }};
+      auto const viewModel = TransportViewModel{playback,
+                                                actions,
+                                                ao::test::englishMessageCatalog(),
+                                                PlaybackCommand::PlayPause,
+                                                true,
+                                                [&log](auto const& view) { log.render(view); }};
 
       REQUIRE_FALSE(log.empty());
       CHECK(log.last().icon == TransportIcon::Play);
@@ -121,12 +121,12 @@ namespace ao::uimodel::test
     SECTION("Shuffle presents both engagement states")
     {
       auto log = ao::test::RenderLog<TransportViewState>{};
-      auto viewModel = TransportViewModel{playback,
-                                          actions,
-                                          ao::test::englishMessageCatalog(),
-                                          PlaybackCommand::ToggleShuffle,
-                                          true,
-                                          [&log](auto const& view) { log.render(view); }};
+      auto const viewModel = TransportViewModel{playback,
+                                                actions,
+                                                ao::test::englishMessageCatalog(),
+                                                PlaybackCommand::ToggleShuffle,
+                                                true,
+                                                [&log](auto const& view) { log.render(view); }};
 
       REQUIRE_FALSE(log.empty());
       CHECK_FALSE(log.last().engaged);
@@ -144,12 +144,12 @@ namespace ao::uimodel::test
     SECTION("Repeat presents Off All and One states")
     {
       auto log = ao::test::RenderLog<TransportViewState>{};
-      auto viewModel = TransportViewModel{playback,
-                                          actions,
-                                          ao::test::englishMessageCatalog(),
-                                          PlaybackCommand::CycleRepeat,
-                                          true,
-                                          [&log](auto const& view) { log.render(view); }};
+      auto const viewModel = TransportViewModel{playback,
+                                                actions,
+                                                ao::test::englishMessageCatalog(),
+                                                PlaybackCommand::CycleRepeat,
+                                                true,
+                                                [&log](auto const& view) { log.render(view); }};
 
       REQUIRE_FALSE(log.empty());
       CHECK_FALSE(log.last().engaged);
@@ -179,18 +179,18 @@ namespace ao::uimodel::test
 
     auto nextLog = ao::test::RenderLog<TransportViewState>{};
     auto previousLog = ao::test::RenderLog<TransportViewState>{};
-    auto nextVm = TransportViewModel{playback,
-                                     actions,
-                                     ao::test::englishMessageCatalog(),
-                                     PlaybackCommand::Next,
-                                     false,
-                                     [&nextLog](auto const& v) { nextLog.render(v); }};
-    auto previousVm = TransportViewModel{playback,
-                                         actions,
-                                         ao::test::englishMessageCatalog(),
-                                         PlaybackCommand::Previous,
-                                         false,
-                                         [&previousLog](auto const& v) { previousLog.render(v); }};
+    auto const nextVm = TransportViewModel{playback,
+                                           actions,
+                                           ao::test::englishMessageCatalog(),
+                                           PlaybackCommand::Next,
+                                           false,
+                                           [&nextLog](auto const& v) { nextLog.render(v); }};
+    auto const previousVm = TransportViewModel{playback,
+                                               actions,
+                                               ao::test::englishMessageCatalog(),
+                                               PlaybackCommand::Previous,
+                                               false,
+                                               [&previousLog](auto const& v) { previousLog.render(v); }};
 
     CHECK(nextLog.last().enabled == true);
     CHECK(previousLog.last().enabled == false);
@@ -198,25 +198,25 @@ namespace ao::uimodel::test
 
   TEST_CASE("TransportViewModel - refreshes only the command it presents")
   {
-    auto fixture = PlaybackUiFixture{};
+    auto const fixture = PlaybackUiFixture{};
     fixture.makePlaybackReady();
     auto& playback = fixture.runtime().playback();
     auto actions = PlaybackActions{playback, {}};
 
     auto playLog = ao::test::RenderLog<TransportViewState>{};
     auto shuffleLog = ao::test::RenderLog<TransportViewState>{};
-    auto playVm = TransportViewModel{playback,
-                                     actions,
-                                     ao::test::englishMessageCatalog(),
-                                     PlaybackCommand::Play,
-                                     false,
-                                     [&playLog](auto const& v) { playLog.render(v); }};
-    auto shuffleVm = TransportViewModel{playback,
-                                        actions,
-                                        ao::test::englishMessageCatalog(),
-                                        PlaybackCommand::ToggleShuffle,
-                                        false,
-                                        [&shuffleLog](auto const& v) { shuffleLog.render(v); }};
+    auto const playVm = TransportViewModel{playback,
+                                           actions,
+                                           ao::test::englishMessageCatalog(),
+                                           PlaybackCommand::Play,
+                                           false,
+                                           [&playLog](auto const& v) { playLog.render(v); }};
+    auto const shuffleVm = TransportViewModel{playback,
+                                              actions,
+                                              ao::test::englishMessageCatalog(),
+                                              PlaybackCommand::ToggleShuffle,
+                                              false,
+                                              [&shuffleLog](auto const& v) { shuffleLog.render(v); }};
 
     auto const playCount = playLog.states.size();
     auto const shuffleCount = shuffleLog.states.size();
@@ -291,7 +291,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("TransportViewModel - stops rendering after destruction")
   {
-    auto fixture = PlaybackUiFixture{};
+    auto const fixture = PlaybackUiFixture{};
     fixture.makePlaybackReady();
     auto& playback = fixture.runtime().playback();
     auto actions = PlaybackActions{playback, {}};
@@ -320,12 +320,12 @@ namespace ao::uimodel::test
 
   TEST_CASE("TransportViewModel - renders control semantics in the selected locale")
   {
-    auto fixture = PlaybackUiFixture{};
+    auto const fixture = PlaybackUiFixture{};
     auto& playback = fixture.runtime().playback();
     auto actions = PlaybackActions{playback, {}};
-    auto catalog = ao::test::messageCatalog("de-DE");
+    auto const catalog = ao::test::messageCatalog("de-DE");
     auto log = ao::test::RenderLog<TransportViewState>{};
-    auto viewModel = TransportViewModel{
+    auto const viewModel = TransportViewModel{
       playback, actions, catalog, PlaybackCommand::Next, true, [&log](auto const& view) { log.render(view); }};
 
     REQUIRE(!log.empty());

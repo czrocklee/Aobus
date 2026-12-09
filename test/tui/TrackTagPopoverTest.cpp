@@ -413,7 +413,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackTagPopover - single target title identifies the captured track")
   {
-    auto editor = makeEditor({{.title = "So What", .album = "Album"}}, {}, {}, {}, "en", TrackEditorMode::Tags);
+    auto const editor = makeEditor({{.title = "So What", .album = "Album"}}, {}, {}, {}, "en", TrackEditorMode::Tags);
     auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
     CHECK(rendered.text.contains("Tags · 1 track"));
     CHECK(rendered.text.contains("So What"));

@@ -41,7 +41,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track show reports recording date at its stored precision")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{.title = "Year only", .recordingDate = date(1981), .uri = "year.flac"});
     fixture.addTrack(
       library::test::TrackSpec{.title = "Year month", .recordingDate = date(1981, 5), .uri = "yearmonth.flac"});
@@ -72,7 +72,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track show reports one canonical credits sequence")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     fixture.addTrack(library::test::TrackSpec{
       .title = "Goldberg",
       .credits = {{.name = "Glenn Gould", .kind = library::CreditKind::Soloist, .role = "piano"},
@@ -120,7 +120,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update parses recording date forms and clear")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackId = fixture.addTrack(library::test::makeEmptyTrackSpec("date.flac"));
     auto const trackArg = idArg(trackId);
 
@@ -167,7 +167,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update rejects invalid recording dates before mutation")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackId = fixture.addTrack(
       library::test::TrackSpec{.title = "Dated", .recordingDate = date(1981, 5, 12), .uri = "dated.flac"});
     auto const trackArg = idArg(trackId);
@@ -187,7 +187,7 @@ namespace ao::cli::test
         fixture.run({"track", "update", trackArg, "--recording-date", invalid}), "invalid --recording-date value");
     }
 
-    auto result = fixture.run({"-O", "json", "track", "show", trackArg});
+    auto const result = fixture.run({"-O", "json", "track", "show", trackArg});
     REQUIRE(result.status == 0);
     auto tree = parseYaml(result.out);
     CHECK(yaml::scalarView(tree.rootref()["recordingDate"]) == "1981-05-12");
@@ -195,7 +195,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - credit arguments have exact arity and no punctuation codec")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("credits.flac")));
     auto result = fixture.run(
       {"track",           "update",    trackArg,       "--credit", "soloist",  "  Glenn Gould  ", " Piano ",
@@ -263,7 +263,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - credit names and roles retain literal argv text")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("literal-credits.flac")));
 
     for (auto const* literal : {"[unknown]",
@@ -320,7 +320,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - native argv credit role consumes dry-run literally while explicit preview remains safe")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       idArg(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "dry-run-credit.flac"}));
     auto const root = fixture.root().string();
@@ -368,7 +368,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - every attached credit spelling rejects without metadata or tag mutation")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg =
       idArg(fixture.addTrack(library::test::TrackSpec{.title = "Kept",
                                                       .credits = {{.name = "Kept credit", .role = "Kept role"}},
@@ -405,7 +405,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - negated clear-credits spellings reject without clearing credits or applying other edits")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
       .title = "Kept", .credits = {{.name = "Kept credit", .role = "Kept role"}}, .uri = "negated-clear.flac"}));
 
@@ -437,7 +437,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - credit recognition respects ordinary option operands")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("context-credits.flac")));
     auto result = fixture.run({"track",
                                "update",
@@ -504,7 +504,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - credit parsing preserves help and rejects wrong contexts without mutation")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
       .title = "Kept", .credits = {{.name = "Kept credit", .role = "Kept role"}}, .uri = "context-kept.flac"}));
 
@@ -562,7 +562,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - incomplete credits and unknown metadata flags reject without mutation")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "kept.flac"}));
 
     for (auto const& suffix :
@@ -601,7 +601,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - invalid credit text scopes and conflicting actions reject atomically")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{
       .title = "Credited", .credits = {{.name = "Glenn Gould", .role = "piano"}}, .uri = "credited.flac"}));
 
@@ -645,7 +645,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - invalid credits reject even when the update filter matches no tracks")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{.title = "Kept", .uri = "no-match.flac"}));
     auto const result = fixture.run(
       {"track", "update", "--filter", "$title = \"Missing\"", "--title", "Changed", "--credit", "performer", "", "[]"});
@@ -659,7 +659,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - scope union replaces selected categories and preserves work and date")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(
       library::test::TrackSpec{.title = "Goldberg",
                                .composer = "J. S. Bach",
@@ -736,7 +736,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - every credit kind token round trips through update and show")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::TrackSpec{.title = "Song", .uri = "song.flac"}));
     auto const tokens = std::to_array<std::string_view>({"remixer",
                                                          "dj-mixer",
@@ -802,7 +802,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - structured update reports carry performance metadata changes")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("report.flac")));
     auto result = fixture.run({"-O", "json", "track", "update", trackArg, "--recording-date", "1981-05"});
     REQUIRE(result.status == 0);
@@ -832,7 +832,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update reserves built-in metadata keys for --set")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const trackArg = idArg(fixture.addTrack(library::test::makeEmptyTrackSpec("reserved.flac")));
     checkDomainFailure(fixture.run({"track", "update", trackArg, "--set", "credits=Glenn Gould"}),
                        "invalid --set key 'credits': reserved metadata key");
@@ -898,7 +898,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - track update help documents performance metadata options")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const result = fixture.run({"track", "update", "--help"});
     INFO(result.out);
     REQUIRE(result.status == 0);

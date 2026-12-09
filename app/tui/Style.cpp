@@ -345,7 +345,7 @@ namespace ao::tui::style
 
   ftxui::Element titledPanel(std::string_view const title, ftxui::Element bodyPtr, PanelOptions const options)
   {
-    auto titlePart = [](std::string_view const label, ftxui::Box* const box)
+    auto const titlePart = [](std::string_view const label, ftxui::Box* const box)
     {
       auto elementPtr = ftxui::text(label) | accent() | ftxui::bold;
 

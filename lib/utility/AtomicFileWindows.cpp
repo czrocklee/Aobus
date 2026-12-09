@@ -122,7 +122,7 @@ namespace ao::utility
         return std::format("Windows error {}", errorCode);
       }
 
-      auto allocation = LocalAllocationHandle{rawBuffer};
+      auto const allocation = LocalAllocationHandle{rawBuffer};
       auto message = std::string{rawBuffer, size};
 
       while (!message.empty() && (message.back() == '\r' || message.back() == '\n'))
@@ -161,7 +161,7 @@ namespace ao::utility
           Error::Code::IoError, std::format("Failed to open process token: {}", systemMessage(errorCode)));
       }
 
-      auto token = KernelHandle{rawToken};
+      auto const token = KernelHandle{rawToken};
       DWORD tokenInfoSize = 0;
       auto const firstQuery = ::GetTokenInformation(token.get(), TokenUser, nullptr, 0, &tokenInfoSize);
 
@@ -193,7 +193,7 @@ namespace ao::utility
           Error::Code::IoError, std::format("Failed to encode process SID: {}", systemMessage(errorCode)));
       }
 
-      auto sidAllocation = LocalAllocationHandle{rawSidString};
+      auto const sidAllocation = LocalAllocationHandle{rawSidString};
       return std::wstring{rawSidString};
     }
 
@@ -370,7 +370,7 @@ namespace ao::utility
           return std::unexpected{descriptorRes.error()};
         }
 
-        auto descriptor = std::move(*descriptorRes);
+        auto const descriptor = std::move(*descriptorRes);
         auto securityAttributes = SECURITY_ATTRIBUTES{
           .nLength = static_cast<DWORD>(sizeof(SECURITY_ATTRIBUTES)),
           .lpSecurityDescriptor = descriptor.get(),

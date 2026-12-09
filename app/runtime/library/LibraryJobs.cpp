@@ -163,9 +163,9 @@ namespace ao::rt
         [&operation, &revalidatedResult, stopToken](std::stop_token const closingStopToken) -> Result<>
         {
           auto combinedStopSource = std::stop_source{};
-          auto propagateStop = [&combinedStopSource] { std::ignore = combinedStopSource.request_stop(); };
-          auto callerStop = std::stop_callback{stopToken, propagateStop};
-          auto closingStop = std::stop_callback{closingStopToken, propagateStop};
+          auto const propagateStop = [&combinedStopSource] { std::ignore = combinedStopSource.request_stop(); };
+          auto const callerStop = std::stop_callback{stopToken, propagateStop};
+          auto const closingStop = std::stop_callback{closingStopToken, propagateStop};
           auto res = operation.revalidatePreparedFiles(combinedStopSource.get_token());
 
           if (!res)
@@ -202,9 +202,9 @@ namespace ao::rt
           library::LibraryWrite& transaction) -> Result<OperationOutcome<CoordinatedScanResult>>
         {
           auto combinedStopSource = std::stop_source{};
-          auto propagateStop = [&combinedStopSource] { std::ignore = combinedStopSource.request_stop(); };
-          auto callerStop = std::stop_callback{stopToken, propagateStop};
-          auto closingStop = std::stop_callback{closingStopToken, propagateStop};
+          auto const propagateStop = [&combinedStopSource] { std::ignore = combinedStopSource.request_stop(); };
+          auto const callerStop = std::stop_callback{stopToken, propagateStop};
+          auto const closingStop = std::stop_callback{closingStopToken, propagateStop};
           auto applyRes = operation.apply(transaction, combinedStopSource.get_token());
 
           if (!applyRes)
@@ -428,7 +428,7 @@ namespace ao::rt
     LibraryTaskProgressConversation makeProgressConversation()
     {
       auto const id = LibraryTaskProgressId{nextProgressId.fetch_add(1, std::memory_order_relaxed)};
-      auto statePtr = std::make_shared<ProgressDeliveryState>(asyncRuntime.callbackExecutor(), signalsPtr);
+      auto const statePtr = std::make_shared<ProgressDeliveryState>(asyncRuntime.callbackExecutor(), signalsPtr);
 
       return {
         .id = id,
@@ -655,7 +655,7 @@ namespace ao::rt
           }
           else
           {
-            auto report = std::move(*reportRes);
+            auto const report = std::move(*reportRes);
             mutation.abort();
             optRes.emplace(LibraryImportPlan{std::make_unique<LibraryImportPlan::Impl>(
               std::move(*preparedRes), report, path, availability.runtimeInstanceId)});
@@ -1015,7 +1015,7 @@ namespace ao::rt
       auto inspect =
         [this, uri = std::move(uri), publish = std::move(conversation.publish)](std::stop_token effectiveStop) mutable
       {
-        auto progress = [&](double fraction)
+        auto const progress = [&](double fraction)
         {
           if (fraction > 0.0)
           {

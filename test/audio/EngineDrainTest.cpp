@@ -118,7 +118,7 @@ namespace ao::audio::test
                           .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
                           .duration = std::chrono::milliseconds{0},
                           .isLossy = false});
-      auto data = std::vector(20, std::byte{0}); // 10ms
+      auto const data = std::vector(20, std::byte{0}); // 10ms
 
       decPtr->setReadScript({{.data = data, .endOfStream = false}, {.endOfStream = true}});
       return decPtr;
@@ -181,7 +181,7 @@ namespace ao::audio::test
       return decoderPtr;
     };
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto ended = std::promise<Engine::TrackEnded>{};
     auto endedFuture = ended.get_future();
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), factory};
@@ -398,11 +398,11 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<DrainOnStopBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const data = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
 
-    auto registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
+    auto const registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
     auto endedLatch = CallbackLatch{};
 
     auto engine = Engine{std::move(backendPtr),

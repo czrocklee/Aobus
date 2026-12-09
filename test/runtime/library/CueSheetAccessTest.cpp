@@ -80,9 +80,9 @@ namespace ao::rt::test
 
       void requireEmpty() const
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         CHECK(library.tracks().reader(transaction).entryCount() == 0);
-        auto manifests = library.manifest().reader(transaction);
+        auto const manifests = library.manifest().reader(transaction);
         CHECK(manifests.begin() == manifests.end());
         CHECK(library.libraryRevision(transaction) == 0);
       }
@@ -214,7 +214,7 @@ namespace ao::rt::test
     auto res = ScanApplyOperation{fixture.library, std::move(plan), {}, {}}.run();
     REQUIRE(res);
     CHECK(res->insertedIds.size() == 2);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("hidden/inner.flac"));
     CHECK(fixture.library.manifest().reader(transaction).get("disc.flac"));
   }
@@ -255,7 +255,7 @@ namespace ao::rt::test
     REQUIRE(res);
     CHECK(res->failureCount == 1);
     CHECK(res->mutatedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
     CHECK(fixture.library.manifest().reader(transaction).get("hidden/inner.flac"));
   }
@@ -273,7 +273,7 @@ namespace ao::rt::test
     auto songId = kInvalidTrackId;
 
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const optImported = fixture.library.manifest().reader(transaction).get("song.flac");
       REQUIRE(optImported);
       songId = optImported->trackId();
@@ -306,7 +306,7 @@ namespace ao::rt::test
     CHECK(res->failureCount == 2);
     CHECK(res->missingCount == 1);
     CHECK(res->relinkedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const optSource = fixture.library.manifest().reader(transaction).get("song.flac");
     REQUIRE(optSource);
     CHECK(optSource->status() == library::FileStatus::Missing);
@@ -343,7 +343,7 @@ namespace ao::rt::test
       auto changes = makeLibraryChanges(executor, fixture.library);
       auto commands = LibraryCommandsFixture{fixture.library, changes, executor};
       std::size_t publicationCount = 0;
-      auto subscription =
+      auto const subscription =
         changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
       auto res = commands.runTask(commands.commands().createTrackFromFileAsync("disc.flac"));
       REQUIRE_FALSE(res);
@@ -449,15 +449,15 @@ namespace ao::rt::test
     CHECK(res->relinkedIds.empty());
     CHECK(res->relinkedFileCount == 0);
     CHECK_FALSE(operation.shouldCommitTransaction());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
-    auto manifests = fixture.library.manifest().reader(transaction);
+    auto const manifests = fixture.library.manifest().reader(transaction);
     CHECK_FALSE(manifests.get("renamed.flac"));
     CHECK_FALSE(manifests.get("sibling.wav"));
     auto const optOld = manifests.get("disc.flac");
     REQUIRE(optOld);
     CHECK(optOld->segmentCount() == 2);
-    auto tracks = fixture.library.tracks().reader(transaction);
+    auto const tracks = fixture.library.tracks().reader(transaction);
     CHECK(tracks.entryCount() == 2);
 
     for (auto const id : importedRes->insertedIds)
@@ -552,7 +552,7 @@ namespace ao::rt::test
     writeCueSource(path, kSheet);
     auto const observedSize = std::filesystem::file_size(path);
     std::filesystem::resize_file(path, kMaximumCueBytes + 1);
-    auto file = std::ifstream{path, std::ios::binary};
+    auto const file = std::ifstream{path, std::ios::binary};
     REQUIRE(file.is_open());
     auto buffer = BudgetedInput{*file.rdbuf()};
     auto stream = std::istream{&buffer};

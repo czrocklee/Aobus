@@ -46,7 +46,7 @@ namespace ao::winui
     std::shared_ptr<ResourceLookupState const> configuredState()
     {
       auto& holder = resourceLookupHolder();
-      auto lock = std::scoped_lock{holder.mutex};
+      auto const lock = std::scoped_lock{holder.mutex};
       return holder.statePtr;
     }
 
@@ -93,7 +93,7 @@ namespace ao::winui
       });
 
       auto& holder = resourceLookupHolder();
-      auto lock = std::scoped_lock{holder.mutex};
+      auto const lock = std::scoped_lock{holder.mutex};
 
       if (holder.statePtr)
       {
@@ -118,7 +118,7 @@ namespace ao::winui
   void resetResourceLanguage()
   {
     auto& holder = resourceLookupHolder();
-    auto lock = std::scoped_lock{holder.mutex};
+    auto const lock = std::scoped_lock{holder.mutex};
     holder.statePtr.reset();
   }
 

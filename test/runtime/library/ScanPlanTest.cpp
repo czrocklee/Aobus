@@ -83,7 +83,7 @@ namespace ao::rt::test
       auto entry = std::filesystem::directory_entry{};
 
       {
-        auto it = std::filesystem::directory_iterator{probeRoot};
+        auto const it = std::filesystem::directory_iterator{probeRoot};
         entry = *it;
       }
 
@@ -137,7 +137,7 @@ namespace ao::rt::test
       data.insert(data.end(), streamInfoBytes, streamInfoBytes + media::flac::StreamInfoLayout::kSize);
 
       auto comments = std::vector<std::uint8_t>{};
-      auto addCommentString = [&comments](std::string_view text)
+      auto const addCommentString = [&comments](std::string_view text)
       {
         auto const size = static_cast<std::uint32_t>(text.size());
         comments.push_back(static_cast<std::uint8_t>(size & 0xFFU));
@@ -253,7 +253,7 @@ namespace ao::rt::test
           REQUIRE(trackWriter.create(track2, builder2));
 
           char const* const missingUri = "missing.flac";
-          auto builder3 = library::FileManifestBuilder::makeEmpty();
+          auto const builder3 = library::FileManifestBuilder::makeEmpty();
           auto track3 = library::TrackBuilder::makeEmpty();
           track3.property().uri(missingUri);
           auto const missingRes = trackWriter.create(track3, builder3);
@@ -266,7 +266,7 @@ namespace ao::rt::test
     }
 
     auto scanner = LibraryScan{ml};
-    auto plan = scanner.buildPlan().value();
+    auto const plan = scanner.buildPlan().value();
 
     CHECK(plan.count(ScanClassification::New) == 1);
     CHECK(plan.count(ScanClassification::Unchanged) == 1);
@@ -356,7 +356,7 @@ namespace ao::rt::test
       SKIP("the current process bypasses directory read restrictions");
     }
 
-    auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
+    auto const ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
     auto scanner = LibraryScan{ml};
     auto const plan = scanner.buildPlan().value();
 
@@ -401,7 +401,7 @@ namespace ao::rt::test
       SKIP("the filesystem does not report entry types during enumeration");
     }
 
-    auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
+    auto const ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
     auto scanner = LibraryScan{ml};
 
     // Removing the directory while the walk reports it leaves the visited
@@ -429,7 +429,7 @@ namespace ao::rt::test
     auto const musicRoot = std::filesystem::path{temp.path()} / "empty_music";
     std::filesystem::create_directories(musicRoot);
 
-    auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
+    auto const ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
     auto scanner = LibraryScan{ml};
     auto const plan = scanner.buildPlan().value();
 
@@ -444,7 +444,7 @@ namespace ao::rt::test
     // the scan fails - distinguishing "cannot scan" from "scanned an empty root".
     auto const musicRoot = std::filesystem::path{temp.path()} / "does_not_exist";
 
-    auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
+    auto const ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
     auto scanner = LibraryScan{ml};
     auto const res = scanner.buildPlan();
 
@@ -714,7 +714,7 @@ namespace ao::rt::test
 
     createFile(musicRoot / "nested" / "dir" / "song.flac");
 
-    auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
+    auto const ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{root} / "db");
     auto scanner = LibraryScan{ml};
     auto const plan = scanner.buildPlan().value();
 
@@ -738,7 +738,7 @@ namespace ao::rt::test
     std::filesystem::create_directories(mediaPath.parent_path());
     createFile(mediaPath);
 
-    auto library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
+    auto const library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
     auto const planRes = LibraryScan{library}.buildPlan();
 
     REQUIRE(planRes);
@@ -763,7 +763,7 @@ namespace ao::rt::test
     auto const symlink =
       ao::test::SymlinkFixture{artist / "real", artist / "link\x01", ao::test::SymlinkType::Directory};
 
-    auto library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
+    auto const library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
     auto const plan = LibraryScan{library}.buildPlan().value();
 
     // A file of an unsupported format needs no URI, so it is ignored.
@@ -815,7 +815,7 @@ namespace ao::rt::test
     createFile(prefix / (longName + ".txt"));
     createFile(prefix / longName / "hidden.flac");
 
-    auto library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
+    auto const library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
     auto const plan = LibraryScan{library}.buildPlan().value();
 
     // The overlong unsupported file is ignored and the overlong directory is
@@ -871,7 +871,7 @@ namespace ao::rt::test
     std::filesystem::copy_file(audio::test::requireAudioFixture("basic_metadata.flac"), actualFile);
     auto const symlink = ao::test::SymlinkFixture{actualFile, musicRoot / "alias.flac", ao::test::SymlinkType::File};
 
-    auto library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
+    auto const library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
     auto const plan = LibraryScan{library}.buildPlan().value();
 
     REQUIRE(plan.size() == 1);

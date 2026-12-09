@@ -54,9 +54,9 @@ namespace ao::rt::test
     CHECK(res->insertedIds.empty());
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK_FALSE(library.manifest().reader(transaction).get("song.flac"));
-    auto trackReader = library.tracks().reader(transaction);
+    auto const trackReader = library.tracks().reader(transaction);
     CHECK(trackReader.begin() == trackReader.end());
   }
 
@@ -72,7 +72,7 @@ namespace ao::rt::test
     auto const trackId = importOne(library);
     auto const initialSampleRate = [&]
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optTrack = library.tracks().reader(transaction).get(trackId);
       REQUIRE(optTrack);
       return optTrack->property().sampleRate();
@@ -91,7 +91,7 @@ namespace ao::rt::test
     CHECK(res->mutatedIds.empty());
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(transaction).get(trackId);
     REQUIRE(optTrack);
     CHECK(optTrack->property().sampleRate() == initialSampleRate);
@@ -129,7 +129,7 @@ namespace ao::rt::test
     CHECK(res->relinkedIds.empty());
     CHECK(res->staleCount == 0);
     CHECK(res->failureCount == 1);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optTrack = library.tracks().reader(transaction).get(trackId);
     REQUIRE(optTrack);
     CHECK(optTrack->property().uri() == "song.flac");
@@ -161,7 +161,7 @@ namespace ao::rt::test
     CHECK(res->missingCount == 0);
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optManifest = library.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->status() == library::FileStatus::Available);

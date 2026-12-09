@@ -129,10 +129,10 @@ namespace ao::rt::test
     // writers and readers rather than after them.
     auto const cache = makeCache(temp.path(), kBudgetEntries * kEntryBytes);
     auto wrongContent = std::atomic<std::size_t>{0};
-    auto started = AsyncTestState<std::size_t>::create(0);
+    auto const started = AsyncTestState<std::size_t>::create(0);
     auto release = AsyncBarrier{};
     auto threads = std::vector<std::jthread>{};
-    auto cleanup = gsl_lite::finally([&release] { release.release(); });
+    auto const cleanup = gsl_lite::finally([&release] { release.release(); });
     threads.reserve(kThreadCount);
 
     for (std::size_t threadIndex = 0; threadIndex < kThreadCount; ++threadIndex)
@@ -255,7 +255,7 @@ namespace ao::rt::test
     auto const cache = makeCache(temp.path(), kBudget);
     auto const share = kBudget / ResourceByteDiskCache::kConvergeWriteShare;
 
-    auto storeEntry = [&cache](std::size_t const index)
+    auto const storeEntry = [&cache](std::size_t const index)
     {
       auto const bytes = filled(kEntryBytes, static_cast<std::byte>(index));
       cache.store(utility::computeSha256(bytes), bytes);

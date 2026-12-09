@@ -91,7 +91,8 @@ namespace ao::tui::test
 
   TEST_CASE("QualityPanel - renders empty pipeline state")
   {
-    auto state = rt::PlaybackTransportSnapshot{.quality = audio::QualityResult{.overall = audio::Quality::Unknown}};
+    auto const state =
+      rt::PlaybackTransportSnapshot{.quality = audio::QualityResult{.overall = audio::Quality::Unknown}};
 
     auto const text = renderText(englishQualityPanel(state).elementPtr, 96);
     auto const titleLine = std::string_view{text}.substr(0, text.find('\n'));
@@ -108,7 +109,7 @@ namespace ao::tui::test
 
   TEST_CASE("QualityPanel - renders selected device pipeline and findings")
   {
-    auto state =
+    auto const state =
       rt::PlaybackTransportSnapshot{
         .output =
           rt::OutputState{

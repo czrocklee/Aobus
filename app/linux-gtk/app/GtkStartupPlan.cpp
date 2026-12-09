@@ -90,7 +90,8 @@ namespace ao::gtk
 
     auto mutableArguments = makeMutableArguments(frontendArgumentViews);
 
-    auto* const verbosityOption = cliApp.add_flag("-v", verbosity, "Verbosity level (-v for debug, -vv for trace)");
+    auto const* const verbosityOption =
+      cliApp.add_flag("-v", verbosity, "Verbosity level (-v for debug, -vv for trace)");
     cliApp.add_option("--log-level", plan.logLevel, "Set the logging level")
       ->transform(CLI::CheckedTransformer{logMapping, CLI::ignore_case});
     cliApp.add_flag("--version", plan.showVersion, "Show version information");

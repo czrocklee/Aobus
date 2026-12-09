@@ -79,7 +79,7 @@ namespace ao::rt::test
     auto projection = TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, fixture.library()};
     auto presentation = TrackPresentationSpec{.sortBy = {{.field = TrackSortField::Year}}};
     projection.setPresentation(presentation);
-    auto checkSourceOrder = [&]
+    auto const checkSourceOrder = [&]
     {
       REQUIRE(projection.size() == sourcePtr->size());
 
@@ -129,7 +129,7 @@ namespace ao::rt::test
       }));
     }
 
-    auto sourcePtr = makeMutableTrackSource(trackIds);
+    auto const sourcePtr = makeMutableTrackSource(trackIds);
     auto const presentation = groupedPresentation();
     auto policyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     REQUIRE(policyRes);
@@ -224,7 +224,7 @@ namespace ao::rt::test
     auto const doorsB = libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .artist = "Doors"});
     auto const theDoorsC = libraryFixture.addTrack(library::test::TrackSpec{.title = "C", .artist = "The Doors"});
     auto const theDoorsD = libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .artist = "The Doors"});
-    auto sourcePtr = makeMutableTrackSource({doorsA, doorsB, theDoorsC, theDoorsD});
+    auto const sourcePtr = makeMutableTrackSource({doorsA, doorsB, theDoorsC, theDoorsD});
     auto const presentation = TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
                                                     .sortBy = {
                                                       TrackSortTerm{.field = TrackSortField::Artist},
@@ -258,8 +258,8 @@ namespace ao::rt::test
         libraryFixture.addTrack(library::test::TrackSpec{.title = std::format("Track {}", index), .artist = "Artist"}));
     }
 
-    auto sourcePtr = makeMutableTrackSource(trackIds);
-    auto projection = TrackListProjection{
+    auto const sourcePtr = makeMutableTrackSource(trackIds);
+    auto const projection = TrackListProjection{
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),
@@ -276,7 +276,7 @@ namespace ao::rt::test
       sourcePtr->update(trackIds.front());
     }
 
-    auto oracle = TrackListProjection{
+    auto const oracle = TrackListProjection{
       kInvalidViewId,
       TrackSourceLease{sourcePtr},
       libraryFixture.library(),

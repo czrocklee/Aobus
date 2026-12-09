@@ -125,7 +125,7 @@ namespace ao::rt::test
       {
         // Close the existing LMDB environment before opening the same directory.
         {
-          [[maybe_unused]] auto closing = std::move(library);
+          [[maybe_unused]] auto const closing = std::move(library);
         }
         library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
       }
@@ -184,7 +184,7 @@ namespace ao::rt::test
 
     library::AudioIdentity readManifestIdentity(SpellingFixture const& fixture, std::string_view const uri)
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const optRow = fixture.library.manifest().reader(transaction).get(uri);
       REQUIRE(optRow);
       return {.signature = optRow->audioSignature(), .payloadLength = optRow->audioPayloadLength()};
@@ -200,7 +200,7 @@ namespace ao::rt::test
 
     void checkWholeFileRekey(SpellingFixture const& fixture, TrackId const trackId, FileTimestamp const mtime)
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const manifest = fixture.library.manifest().reader(transaction);
       CHECK_FALSE(manifest.get(kOriginalUri));
       auto const optRow = manifest.get(kRenamedUri);
@@ -250,7 +250,7 @@ namespace ao::rt::test
     CHECK(newIdentity.signature == identity.signature);
     CHECK(newIdentity.payloadLength == identity.payloadLength);
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const manifest = fixture.library.manifest().reader(transaction);
       CHECK_FALSE(manifest.get("Album/x.flac"));
       auto const optRow = manifest.get("album/x.flac");
@@ -298,7 +298,7 @@ namespace ao::rt::test
     auto oneId = TrackId{};
     auto twoId = TrackId{};
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const manifest = fixture.library.manifest().reader(transaction);
       auto const optOne = manifest.get("Album/disc/one.flac");
       auto const optTwo = manifest.get("Album/disc/two.flac");
@@ -325,7 +325,7 @@ namespace ao::rt::test
     CHECK(result.insertedIds.empty());
     CHECK(result.relinkedIds.size() == 2);
     fixture.reopenLibrary();
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(transaction);
     CHECK_FALSE(manifest.get("Album/disc/one.flac"));
     CHECK_FALSE(manifest.get("Album/disc/two.flac"));
@@ -382,7 +382,7 @@ namespace ao::rt::test
     CHECK(result.relinkedIds.empty());
     CHECK(result.insertedIds.empty());
     CHECK(result.failureCount > 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optRow = manifest.get("Album/x.flac");
@@ -414,7 +414,7 @@ namespace ao::rt::test
     auto const result = fixture.apply(std::move(plan));
     CHECK(result.relinkedIds.empty());
     CHECK(result.insertedIds.empty());
-    auto read = fixture.library.readTransaction();
+    auto const read = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(read);
     auto const optOld = manifest.get("Album/x.flac");
     auto const optOther = manifest.get("ALBUM/x.flac");
@@ -451,7 +451,7 @@ namespace ao::rt::test
     CHECK(result.relinkedIds.empty());
     CHECK(result.insertedIds.empty());
     fixture.reopenLibrary();
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optOld = manifest.get("Album/x.flac");
@@ -514,7 +514,7 @@ namespace ao::rt::test
     CHECK(result.insertedIds.empty());
     CHECK(result.mutatedIds.empty());
     CHECK(result.failureCount > 0);
-    auto read = fixture.library.readTransaction();
+    auto const read = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(read) == revision);
     auto const manifest = fixture.library.manifest().reader(read);
     auto const optOld = manifest.get("Album/x.flac");
@@ -560,7 +560,7 @@ namespace ao::rt::test
     auto const result = fixture.apply(std::move(plan));
     CHECK(result.relinkedIds.empty());
     CHECK(result.insertedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optOld = manifest.get("Album/x.flac");
     REQUIRE(optOld);
@@ -766,7 +766,7 @@ namespace ao::rt::test
     CHECK(result.insertedIds.empty());
     CHECK(result.relinkedIds == std::vector{id});
     fixture.reopenLibrary();
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(transaction);
     CHECK_FALSE(manifest.get("Album/x.flac"));
     CHECK_FALSE(manifest.get("album/x.flac"));
@@ -877,7 +877,7 @@ namespace ao::rt::test
     auto const trackId = fixture.importTrack();
     auto const candidate = [&]
     {
-      auto file = ao::test::requireValue(media::file::File::open(fixture.original));
+      auto const file = ao::test::requireValue(media::file::File::open(fixture.original));
       auto const payload = ao::test::requireValue(file.audioPayload());
       auto const optIdentity = library::readAudioIdentity(payload.bytes);
       REQUIRE(optIdentity);
@@ -975,7 +975,7 @@ namespace ao::rt::test
 
     fixture.reopenLibrary();
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const manifest = fixture.library.manifest().reader(transaction);
       auto const optOld = manifest.get(kOriginalUri);
       auto const optPeer = manifest.get(kPeerUri);
@@ -1009,7 +1009,7 @@ namespace ao::rt::test
     auto const missing = fixture.apply(fixture.plan());
     REQUIRE(missing.missingCount == 1);
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const optRow = fixture.library.manifest().reader(transaction).get(kOriginalUri);
       REQUIRE(optRow);
       REQUIRE(optRow->status() == library::FileStatus::Missing);
@@ -1077,7 +1077,7 @@ namespace ao::rt::test
     CHECK(result.mutatedIds.empty());
     CHECK(result.failureCount == 1);
     CHECK(result.staleCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optRow = manifest.get(kOriginalUri);
@@ -1140,7 +1140,7 @@ namespace ao::rt::test
     CHECK_FALSE(reportedFailure);
 
     REQUIRE_THROWS_AS(operation.run(), async::OperationCancelled);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optSource = manifest.get(kOriginalUri);
@@ -1204,7 +1204,7 @@ namespace ao::rt::test
     CHECK(result.missingCount == 0);
     CHECK(result.mutatedIds.empty());
     CHECK(result.failureCount > 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK(fixture.library.libraryRevision(transaction) == revision);
     auto const manifest = fixture.library.manifest().reader(transaction);
     CHECK_FALSE(manifest.get(kRenamedUri));
@@ -1281,7 +1281,7 @@ namespace ao::rt::test
     CHECK(result.relinkedIds.empty());
     CHECK(result.mutatedIds == std::vector{exactId});
     REQUIRE(result.insertedIds.size() == 1);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optOld = manifest.get(kOriginalUri);
     auto const optExact = manifest.get(kRenamedUri);
@@ -1340,7 +1340,7 @@ namespace ao::rt::test
     CHECK(result.failureCount > 0);
     CHECK(result.relinkedIds.empty());
     CHECK(result.missingCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optRow = manifest.get(kOriginalUri);
     REQUIRE(optRow);
@@ -1432,7 +1432,7 @@ namespace ao::rt::test
 
     auto const* const expectedUri = hasExactExtent ? kRenamedUri : kOriginalUri;
     {
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       auto const manifest = fixture.library.manifest().reader(transaction);
 
       if (!hasExactExtent)
@@ -1507,7 +1507,7 @@ namespace ao::rt::test
     CHECK(newId != trackId);
     CHECK(result.relinkedIds.empty());
     CHECK(result.failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto const manifest = fixture.library.manifest().reader(transaction);
     auto const optOld = manifest.get(kOriginalUri);
     auto const optNew = manifest.get(kRenamedUri);

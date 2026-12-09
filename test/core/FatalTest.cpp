@@ -72,7 +72,7 @@ namespace ao::test
   TEST_CASE("Fatal - sink registration preserves exact ownership")
   {
     REQUIRE(tryRegisterFatalSink(&tryAcceptFirstFatal));
-    [[maybe_unused]] auto registration =
+    [[maybe_unused]] auto const registration =
       gsl_lite::finally([] { std::ignore = tryUnregisterFatalSink(&tryAcceptFirstFatal); });
     CHECK_FALSE(tryRegisterFatalSink(&tryAcceptSecondFatal));
     CHECK_FALSE(tryUnregisterFatalSink(&tryAcceptSecondFatal));
@@ -106,7 +106,7 @@ namespace ao::test
 
     auto const firstRegistered = results[0].load(std::memory_order_relaxed);
     auto const secondRegistered = results[1].load(std::memory_order_relaxed);
-    [[maybe_unused]] auto registration = gsl_lite::finally(
+    [[maybe_unused]] auto const registration = gsl_lite::finally(
       [firstRegistered, secondRegistered]
       {
         if (firstRegistered)

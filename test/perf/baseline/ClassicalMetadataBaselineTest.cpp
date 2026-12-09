@@ -267,7 +267,7 @@ namespace ao::rt::test
       for (auto const& workload : kQueryWorkloads)
       {
         CAPTURE(workload.scenario, candidates.size());
-        auto sourcePtr = makeMutableTrackSource(candidates);
+        auto const sourcePtr = makeMutableTrackSource(candidates);
         auto evaluator = SmartListEvaluator{fixture.library};
         auto filtered = SmartListSource{TrackSourceLease{sourcePtr}, evaluator};
         auto const expected = expectedSourceMembers(candidates, workload.performancePeriod);
@@ -403,7 +403,7 @@ namespace ao::rt::test
                                    std::size_t samples,
                                    bool useWorkFilter)
     {
-      auto sourcePtr = makeMutableTrackSource(candidates);
+      auto const sourcePtr = makeMutableTrackSource(candidates);
       auto evaluator = SmartListEvaluator{fixture.library};
       auto filteredPtr = std::shared_ptr<SmartListSource>{};
       auto projectionSourceLease = TrackSourceLease{sourcePtr};
@@ -416,7 +416,7 @@ namespace ao::rt::test
         projectionSourceLease = TrackSourceLease{filteredPtr};
       }
 
-      auto projection =
+      auto const projection =
         TrackListProjection{kInvalidViewId,
                             projectionSourceLease,
                             fixture.library,

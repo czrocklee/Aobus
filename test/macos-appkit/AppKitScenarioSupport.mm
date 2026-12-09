@@ -378,7 +378,7 @@ namespace ao::appkit::test
       // all fit in that same millisecond.
       auto const frameCount =
         std::chrono::ceil<FixtureFrames>(duration).count() + static_cast<std::size_t>(trackNumber - 1);
-      auto spec = ao::test::wav::Spec{
+      auto const spec = ao::test::wav::Spec{
         .channels = 1,
         .sampleRate = kFixtureSampleRate,
         .bitsPerSample = 16,

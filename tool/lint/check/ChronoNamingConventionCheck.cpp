@@ -210,7 +210,7 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    auto chronoQualType = [](StringRef qualifiedName)
+    auto const chronoQualType = [](StringRef qualifiedName)
     {
       return qualType(hasCanonicalType(anyOf(
         recordType(hasDeclaration(classTemplateSpecializationDecl(hasName(qualifiedName)))),
@@ -232,7 +232,7 @@ namespace clang::tidy::readability
 
   void ChronoNamingConventionCheck::check(MatchFinder::MatchResult const& result)
   {
-    auto processDecl = [this](NamedDecl const* decl, bool isFunction, bool isTimePoint)
+    auto const processDecl = [this](NamedDecl const* decl, bool isFunction, bool isTimePoint)
     {
       if (decl == nullptr || decl->getIdentifier() == nullptr || decl->getName().empty())
       {

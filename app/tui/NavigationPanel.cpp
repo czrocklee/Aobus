@@ -31,9 +31,9 @@ namespace ao::tui
       using namespace ftxui;
       auto rows = Elements{};
 
-      for (auto& line : wrapCellText(value, columns, {.lineBreaks = CellLineBreaks::Flatten, .maxLines = 2}))
+      for (auto const& line : wrapCellText(value, columns, {.lineBreaks = CellLineBreaks::Flatten, .maxLines = 2}))
       {
-        rows.push_back(text(std::move(line)));
+        rows.push_back(text(line));
       }
 
       return vbox(std::move(rows)) | dim;
@@ -86,7 +86,7 @@ namespace ao::tui
   {
     using namespace ftxui;
     auto const dividerColumn = std::max(0, navigationColumns - 1);
-    auto offset = [](std::int32_t columns) { return filler() | size(WIDTH, EQUAL, columns); };
+    auto const offset = [](std::int32_t columns) { return filler() | size(WIDTH, EQUAL, columns); };
     auto const workspaceColumn = dividerColumn + (options.separateBorders ? 1 : 0);
 
     return dbox({hbox({std::move(navigationPtr), filler()}),

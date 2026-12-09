@@ -534,7 +534,7 @@ namespace ao::audio::test
     auto countMismatch = makeAlacChannelLayoutAtom(0, 0, labels);
     overwriteBe32(countMismatch, 20, 2);
     auto descriptions = makeAlacChannelLayoutAtom(0, 0, labels);
-    auto truncatedBody = std::vector<std::uint8_t>(descriptions.begin() + 8, descriptions.end() - 1);
+    auto const truncatedBody = std::vector<std::uint8_t>(descriptions.begin() + 8, descriptions.end() - 1);
     auto extraBody = std::vector<std::uint8_t>(good.begin() + 8, good.end());
     extraBody.push_back(0);
     auto const cases = std::vector<ChannelAtomCase>{
@@ -749,7 +749,7 @@ namespace ao::audio::test
 
   TEST_CASE("AlacDecoderSession - requested precision loss remains an error even when optional channel metadata is bad")
   {
-    auto good = makeAlacChannelLayoutAtom(0x00740004);
+    auto const good = makeAlacChannelLayoutAtom(0x00740004);
     auto bad = good;
     bad[11] = 1;
     auto const tails = std::vector<std::vector<std::uint8_t>>{{}, good, bad, {0, 0, 0}};

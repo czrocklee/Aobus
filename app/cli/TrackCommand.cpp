@@ -993,12 +993,12 @@ namespace ao::cli
           return;
         }
 
-        auto evaluator = query::FormatEvaluator{};
+        auto const evaluator = query::FormatEvaluator{};
         auto formattedTrack = std::string{};
         auto const transaction = ml.readTransaction();
         auto const reader = ml.tracks().reader(transaction);
         auto const dictionaryContext = library::DictionaryReadContext{ml.dictionary()};
-        auto binding = query::FormatBinding{*planRes, dictionaryContext};
+        auto const binding = query::FormatBinding{*planRes, dictionaryContext};
 
         for (auto const id : page)
         {
@@ -1215,11 +1215,12 @@ namespace ao::cli
     void configureTrackShowCommand(CLI::App& track, CliRuntime& cli)
     {
       auto* showCmd = track.add_subcommand("show", "Show tracks by id or filter");
-      auto* ids = showCmd->add_option("id", "track ids to show")->expected(0, -1);
-      auto* filter = showCmd->add_option("-f,--filter", "track filter expression");
-      auto* limit = showCmd->add_option("-l,--limit", "limit number of results (0 = all)")->default_val(0);
-      auto* offset = showCmd->add_option("-o,--offset", "offset results")->default_val(0);
-      auto* formatExpression = showCmd->add_option("--format", "format expression, e.g. '$artist + \" - \" + $title'");
+      auto const* ids = showCmd->add_option("id", "track ids to show")->expected(0, -1);
+      auto const* filter = showCmd->add_option("-f,--filter", "track filter expression");
+      auto const* limit = showCmd->add_option("-l,--limit", "limit number of results (0 = all)")->default_val(0);
+      auto const* offset = showCmd->add_option("-o,--offset", "offset results")->default_val(0);
+      auto const* formatExpression =
+        showCmd->add_option("--format", "format expression, e.g. '$artist + \" - \" + $title'");
       showCmd->footer(trackShowHelpFooter());
 
       showCmd->callback(
@@ -1242,8 +1243,8 @@ namespace ao::cli
     void configureTrackCreateCommand(CLI::App& track, CliRuntime& cli)
     {
       auto* create = track.add_subcommand("create", "Create a track from a file");
-      auto* path = create->add_option("path", "audio file path")->required();
-      auto* dryRun = addDryRunFlag(*create);
+      auto const* path = create->add_option("path", "audio file path")->required();
+      auto const* dryRun = addDryRunFlag(*create);
       create->callback(
         [&cli, path, dryRun]
         {
@@ -1641,13 +1642,13 @@ namespace ao::cli
                      "Place --dry-run before --credit, or after an explicit empty role.\n"
                      "  aobus track update 42 --dry-run --credit performer 'Preview only' ''\n"
                      "Attached --credit=VALUE syntax is not supported.");
-      auto creditValuesPtr = std::make_shared<std::vector<std::string>>();
+      auto const creditValuesPtr = std::make_shared<std::vector<std::string>>();
       auto customOperandsPtr = std::make_shared<std::vector<CustomOperand>>();
-      auto updateAddTagsPtr = std::make_shared<std::vector<std::string>>();
-      auto updateRemoveTagsPtr = std::make_shared<std::vector<std::string>>();
-      auto appendTo = [](std::shared_ptr<std::vector<std::string>> const& valuesPtr)
+      auto const updateAddTagsPtr = std::make_shared<std::vector<std::string>>();
+      auto const updateRemoveTagsPtr = std::make_shared<std::vector<std::string>>();
+      auto const appendTo = [](std::shared_ptr<std::vector<std::string>> const& valuesPtr)
       { return [valuesPtr](std::string value) { valuesPtr->push_back(std::move(value)); }; };
-      auto appendCustom = [&customOperandsPtr](bool const set)
+      auto const appendCustom = [&customOperandsPtr](bool const set)
       {
         return [customOperandsPtr, set](std::string text)
         { customOperandsPtr->push_back(CustomOperand{.set = set, .text = std::move(text)}); };
@@ -1710,8 +1711,8 @@ namespace ao::cli
     void configureTrackDeleteCommand(CLI::App& track, CliRuntime& cli)
     {
       auto* del = track.add_subcommand("delete", "Delete a track by id");
-      auto* id = del->add_option("id", "track id")->required();
-      auto* dryRun = addDryRunFlag(*del);
+      auto const* id = del->add_option("id", "track id")->required();
+      auto const* dryRun = addDryRunFlag(*del);
       del->callback(
         [&cli, id, dryRun]
         {
@@ -1746,8 +1747,8 @@ namespace ao::cli
     void configureTrackDumpCommand(CLI::App& track, CliRuntime& cli)
     {
       auto* dumpCmd = track.add_subcommand("dump", "Dump tracks from database");
-      auto* dumpId = dumpCmd->add_option("--id", "track id to dump");
-      auto* dumpRaw = addBooleanFlag(*dumpCmd, "--raw", "hex dump raw bytes");
+      auto const* dumpId = dumpCmd->add_option("--id", "track id to dump");
+      auto const* dumpRaw = addBooleanFlag(*dumpCmd, "--raw", "hex dump raw bytes");
 
       dumpCmd->callback(
         [&cli, dumpId, dumpRaw]

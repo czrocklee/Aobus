@@ -209,7 +209,7 @@ namespace ao::uimodel::test
         .presetId = rt::BuiltinPreset::ClassicalWorks,
         .groupBy = rt::TrackGroupKey::Work,
       };
-      auto emptyModel = CustomPresentationEditorModel{ao::test::englishMessageCatalog(), emptySpec, "Empty View"};
+      auto const emptyModel = CustomPresentationEditorModel{ao::test::englishMessageCatalog(), emptySpec, "Empty View"};
       auto const expected = rt::CustomTrackPresentationPreset{
         .label = "Empty View",
         .optBasePresetId = rt::TrackPresetId{rt::BuiltinPreset::ClassicalWorks},
@@ -273,7 +273,7 @@ namespace ao::uimodel::test
     CHECK_FALSE(model.trySetSortFieldByOptionIndex(songs.sortBy.size(), *optTitle));
     CHECK_FALSE(std::ranges::contains(songs.sortBy, model.sortTerms().back().field, &rt::TrackSortTerm::field));
     auto const preset = model.collectState(rt::CustomPresetId{1});
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     {
       auto ownerPtr = rt::test::makeStateOnlyRuntime(tempDir);

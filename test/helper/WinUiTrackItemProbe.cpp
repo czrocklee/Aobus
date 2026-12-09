@@ -196,7 +196,7 @@ namespace
   {
     report.beginScenario("lazy size and bounded GetAt");
 
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const view = ao::winui::makeTrackItemView(8, provider, 4);
 
     report.check(view.Size() == 8, std::format("Size() was {} before any materialization", view.Size()));
@@ -233,7 +233,7 @@ namespace
     report.beginScenario("the native vector exposes full indexed reads and rejects edits");
     constexpr std::uint32_t kSize = 50000;
     constexpr auto kLast = kSize - 1;
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const view = ao::winui::makeTrackItemView(kSize, provider, 4);
     auto const vector = view.try_as<ItemVector>();
 
@@ -277,7 +277,7 @@ namespace
     report.beginScenario("the indexed source owns a lazy selection interface");
 
     constexpr std::int32_t kSize = 50000;
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const vector = ao::winui::makeTrackItemView(kSize, provider, 4).as<ItemVector>();
     auto const selection = vector.try_as<ISelectionInfo>();
 
@@ -327,7 +327,7 @@ namespace
   {
     report.beginScenario("native LRU evicts and promotes at a bound of 2");
 
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const view = ao::winui::makeTrackItemView(4, provider, 2);
 
     auto const first = view.GetAt(0);
@@ -358,7 +358,7 @@ namespace
   {
     report.beginScenario("IndexOf finds evicted source rows but rejects rows from another source");
 
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const view = ao::winui::makeTrackItemView(10, provider, 1);
     auto const row = view.GetAt(5);
     std::ignore = view.GetAt(0); // Evict index 5 from the native cache.
@@ -366,7 +366,7 @@ namespace
     std::uint32_t foundAt = 99;
     report.check(view.IndexOf(row, foundAt) && foundAt == 5, "a retained, evicted row still resolves in its source");
 
-    auto otherProvider = RecordingRowProvider{};
+    auto const otherProvider = RecordingRowProvider{};
     auto const otherView = ao::winui::makeTrackItemView(10, otherProvider, 4);
     auto const borrowedRow = otherView.GetAt(5);
     foundAt = 99;
@@ -384,7 +384,7 @@ namespace
   {
     report.beginScenario("GetMany copies lazily and partially");
 
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const view = ao::winui::makeTrackItemView(6, provider, 8);
 
     auto firstFour = std::vector<Item>(4, nullptr);
@@ -417,7 +417,7 @@ namespace
   {
     report.beginScenario("the iterator walks rows and outlives the view handle");
 
-    auto provider = RecordingRowProvider{};
+    auto const provider = RecordingRowProvider{};
     auto const view = ao::winui::makeTrackItemView(5, provider, 8);
 
     auto iterator = view.First();
@@ -446,7 +446,7 @@ namespace
     // own view handle cannot invalidate a walk that is still in progress.
     auto survivingIterator = ItemIterator{nullptr};
     {
-      auto scopedProvider = RecordingRowProvider{};
+      auto const scopedProvider = RecordingRowProvider{};
       auto const scopedView = ao::winui::makeTrackItemView(3, scopedProvider, 4);
       survivingIterator = scopedView.First();
       report.check(survivingIterator.HasCurrent(), "the scoped iterator starts before the view handle is released");
@@ -505,7 +505,7 @@ namespace
       .ensembleCount = 1,
     };
     auto const item = winrt::make<winrt::Aobus::implementation::TrackRowItem>(0U, 0U, row, *catalogRes, columns);
-    auto cells = item.Cells();
+    auto const cells = item.Cells();
     report.check(cells.Size() == 3, "the native projection exposes the three requested compact cells");
 
     if (cells.Size() == 3)

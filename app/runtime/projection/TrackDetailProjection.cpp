@@ -327,7 +327,7 @@ namespace ao::rt
   async::Subscription TrackDetailProjection::subscribe(
     compat::MoveOnlyFunction<void(TrackDetailSnapshot const&)> handler)
   {
-    auto handlerPtr = std::make_shared<decltype(handler)>(std::move(handler));
+    auto const handlerPtr = std::make_shared<decltype(handler)>(std::move(handler));
     auto subscription = _implPtr->changedSignal.connect(
       [this, handlerPtr](TrackDetailSnapshot const& updated)
       {

@@ -72,7 +72,7 @@ namespace ao::rt::test
     env.setupFiltered({{id1, id2}});
 
     auto proj = env.createProjection(ViewId{1});
-    auto sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None, .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}}});
@@ -106,13 +106,13 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
     auto id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("A", 2020));
-    auto id2 = env.libraryFixture.addTrack(library::test::makeTrackSpec("B", 2020));
+    auto const id2 = env.libraryFixture.addTrack(library::test::makeTrackSpec("B", 2020));
     auto id3 = env.libraryFixture.addTrack(library::test::makeTrackSpec("C", 2020));
-    auto id4 = env.libraryFixture.addTrack(library::test::makeTrackSpec("D", 2020));
+    auto const id4 = env.libraryFixture.addTrack(library::test::makeTrackSpec("D", 2020));
     env.setupFiltered({{id1, id2, id3, id4}});
 
     auto proj = env.createProjection(ViewId{1});
-    auto sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
+    auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{
       .groupBy = TrackGroupKey::None, .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}}});
@@ -137,7 +137,7 @@ namespace ao::rt::test
     auto fixture = MutationProjectionFixture{};
     fixture.useSortedPresentation();
     auto& env = fixture.environment;
-    auto& proj = fixture.projection();
+    auto const& proj = fixture.projection();
     auto const id1 = fixture.firstId;
     auto const id2 = fixture.secondId;
     auto& batches = fixture.batches;
@@ -183,7 +183,7 @@ namespace ao::rt::test
     auto fixture = MutationProjectionFixture{};
     fixture.useSortedPresentation();
     auto& env = fixture.environment;
-    auto& proj = fixture.projection();
+    auto const& proj = fixture.projection();
     auto const id1 = fixture.firstId;
     auto const id2 = fixture.secondId;
     auto& batches = fixture.batches;
@@ -225,7 +225,7 @@ namespace ao::rt::test
     auto fixture = MutationProjectionFixture{};
     fixture.useSortedPresentation();
     auto& env = fixture.environment;
-    auto& proj = fixture.projection();
+    auto const& proj = fixture.projection();
     auto const id1 = fixture.firstId;
     auto const id2 = fixture.secondId;
     auto& batches = fixture.batches;
@@ -380,8 +380,10 @@ namespace ao::rt::test
       CHECK_FALSE(requireSingleReset().optAffectedTrackIds);
       batches.clear();
 
-      auto id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
-      auto id4 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .genre = "Rock", .year = 2020});
+      auto const id3 =
+        env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
+      auto const id4 =
+        env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .genre = "Rock", .year = 2020});
       auto arr = std::array{id3, id4};
       env.source.batchInsert(arr);
       REQUIRE(proj.size() == 4);
@@ -477,7 +479,8 @@ namespace ao::rt::test
         .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
       batches.clear();
 
-      auto id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
+      auto const id3 =
+        env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
       env.source.singleInsert(id3);
       REQUIRE(proj.size() == 3);
       REQUIRE(proj.groupCount() == 2);
@@ -491,7 +494,8 @@ namespace ao::rt::test
       proj.setPresentation(TrackPresentationSpec{
         .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
 
-      auto id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
+      auto const id3 =
+        env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
       env.source.singleInsert(id3);
       REQUIRE(proj.groupCount() == 2);
       batches.clear();
@@ -521,8 +525,8 @@ namespace ao::rt::test
         .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
       batches.clear();
 
-      auto id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
-      auto id4 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .year = 2020});
+      auto const id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
+      auto const id4 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .year = 2020});
       auto arr = std::array{id3, id4};
       env.source.batchInsert(arr);
       REQUIRE(proj.size() == 4);
@@ -542,8 +546,8 @@ namespace ao::rt::test
       proj.setPresentation(TrackPresentationSpec{
         .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
 
-      auto id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
-      auto id4 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .year = 2020});
+      auto const id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
+      auto const id4 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .year = 2020});
       auto insertArr = std::array{id3, id4};
       env.source.batchInsert(insertArr);
       REQUIRE(proj.groupCount() == 1);
@@ -571,7 +575,7 @@ namespace ao::rt::test
         .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
       batches.clear();
 
-      auto id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
+      auto const id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
       env.source.singleInsert(id3);
       REQUIRE(proj.size() == 3);
       REQUIRE(proj.groupCount() == 1);
@@ -663,7 +667,7 @@ namespace ao::rt::test
     auto fixture = MutationProjectionFixture{};
     fixture.useSourceOrderPresentation();
     auto& env = fixture.environment;
-    auto& proj = fixture.projection();
+    auto const& proj = fixture.projection();
     auto const id1 = fixture.firstId;
     auto const id2 = fixture.secondId;
     auto& batches = fixture.batches;

@@ -1241,8 +1241,8 @@ namespace ao::library
         return std::unexpected{admittedSchemaRes.error()};
       }
 
-      auto admittedSchema = std::move(*admittedSchemaRes);
-      auto& schema = admittedSchema.databases;
+      auto const admittedSchema = std::move(*admittedSchemaRes);
+      auto const& schema = admittedSchema.databases;
 
       auto implPtr = std::make_unique<Impl>(std::move(*openLockRes),
                                             std::move(musicRoot),

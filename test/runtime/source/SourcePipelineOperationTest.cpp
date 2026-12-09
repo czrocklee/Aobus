@@ -40,7 +40,7 @@ namespace ao::rt::test
       }));
     }
 
-    auto sourcePtr = makeMutableTrackSource(trackIds);
+    auto const sourcePtr = makeMutableTrackSource(trackIds);
     auto evaluator = SmartListEvaluator{libraryFixture.library()};
     auto smartSources = std::array<std::shared_ptr<SmartListSource>, 3>{};
     auto projections = std::vector<std::unique_ptr<TrackListProjection>>{};

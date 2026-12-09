@@ -30,9 +30,9 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - keeps stored order separate from effective parent membership")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{3}, TrackId{1}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{3}, TrackId{1}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto const expectedStored = std::vector{TrackId{1}, TrackId{2}, TrackId{3}};
     auto const expectedEffective = std::vector{TrackId{1}, TrackId{3}};
 
@@ -49,11 +49,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - materializing existing effective identities emits no batch")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{3}});
-    auto view = ListViewOwner{{TrackId{1}}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{3}});
+    auto const view = ListViewOwner{{TrackId{1}}};
     auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{
@@ -87,11 +87,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - exact remove applies descending stored ranges and visible delta")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{3}, TrackId{4}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}, TrackId{5}}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{3}, TrackId{4}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}, TrackId{5}}};
     auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{
@@ -115,11 +115,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - exact move preserves known identity through hidden selections")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{3}, TrackId{4}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}, TrackId{5}}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{3}, TrackId{4}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}, TrackId{5}}};
     auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{
@@ -144,15 +144,15 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - preserves exact move identity for an ambiguous final permutation")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
     auto moveFirstToEnd = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto moveTailToFront = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto firstMoveBatches = std::vector<TrackSourceDelta>{};
     auto tailMoveBatches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto firstMoveSubscription = moveFirstToEnd.subscribe(
+    [[maybe_unused]] auto const firstMoveSubscription = moveFirstToEnd.subscribe(
       [&firstMoveBatches](TrackSourceDelta const& batch) noexcept { firstMoveBatches.push_back(batch); });
-    [[maybe_unused]] auto tailMoveSubscription = moveTailToFront.subscribe(
+    [[maybe_unused]] auto const tailMoveSubscription = moveTailToFront.subscribe(
       [&tailMoveBatches](TrackSourceDelta const& batch) noexcept { tailMoveBatches.push_back(batch); });
 
     moveFirstToEnd.applyOrderEditScript(delta::RegularTrackEditScript{
@@ -195,11 +195,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - hidden-only move changes stored order without a source batch")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
     auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     source.applyOrderEditScript(delta::RegularTrackEditScript{

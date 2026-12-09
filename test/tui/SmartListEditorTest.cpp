@@ -96,7 +96,7 @@ namespace ao::tui::test
 
   TEST_CASE("SmartListEditor - starts from its baseline without pending intent")
   {
-    auto baseline = rt::ListDraft{
+    auto const baseline = rt::ListDraft{
       .parentId = ListId{7},
       .listId = ListId{9},
       .name = "Roadsongs",
@@ -323,7 +323,7 @@ namespace ao::tui::test
     for (auto const& [locale, expected] : cases)
     {
       auto const catalog = ao::test::messageCatalog(locale);
-      auto editor =
+      auto const editor =
         SmartListEditor{catalog, ListEditorMode::New, rt::ListDraft{}, std::string{}, tagCompletionProvider()};
       auto const rendered = renderElement(editor.renderModal(80, 24), 80, 24);
       CHECK(findTextCells(rendered.screen, expected));

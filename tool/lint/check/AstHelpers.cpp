@@ -95,7 +95,7 @@ namespace clang::tidy::aobus
         continue;
       }
 
-      auto normalizedRoot = normalizePolicyPath(*optRoot);
+      auto const normalizedRoot = normalizePolicyPath(*optRoot);
       auto root = llvm::StringRef{normalizedRoot};
 
       while (root.size() > 1 && root.ends_with('/'))

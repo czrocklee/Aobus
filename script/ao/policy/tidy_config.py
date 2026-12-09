@@ -17,6 +17,17 @@ from ao.core.paths import PROJECT_ROOT
 # ABI surface rather than project naming style. Per-class IDL properties keep
 # their local NOLINT markers; property names such as Text and Width stay globally
 # non-exempt.
+#
+# const-correctness skips types whose verdict depends on the standard library:
+# - libstdc++ declares std::stop_source::request_stop const, unlike libc++ and the
+#   MSVC STL, which reject the qualifier it demands.
+# - With the MSVC STL, a std::unique_ptr local used only through -> or returned
+#   reads as unmodified, while libstdc++ and libc++ count both as modification;
+#   the qualifier would also stop the returned local from moving.
+# The option matches the declared type name and also exempts parameters, such as a
+# read-only std::unique_ptr&. A declaration typed through an alias is not
+# guaranteed an exemption: a using alias or an alias template, such as the type
+# libstdc++'s std::make_unique returns, is still checked.
 CONFIG_BASE = """
 {Checks: 'PLACEHOLDER',
  CheckOptions: [
@@ -58,8 +69,7 @@ CONFIG_BASE = """
   {key: 'readability-simplify-boolean-expr.IgnoreMacros', value: true},
   {key: 'cppcoreguidelines-macro-usage.AllowedRegexp', value: '^DEBUG_*|^[A-Z_]+_LOG_[A-Z_]+$|^AO_(EXPECTS|ENSURES|INVARIANT|FATAL|RT_INVARIANT)$'},
   {key: 'misc-use-internal-linkage.AnalyzeTypes', value: false},
-  {key: 'misc-const-correctness.AnalyzeAutoVariables', value: false},
-  {key: 'misc-const-correctness.AnalyzeLambdas', value: false},
+  {key: 'misc-const-correctness.AllowedTypes', value: 'std::stop_source;std::unique_ptr'},
   {key: 'bugprone-suspicious-include.IgnoredRegex', value: '.*\\.g\\.cpp$'},
   {key: 'misc-include-cleaner.IgnoreHeaders', value: '.*yaml-cpp.*;.*ryml.*;.*c4[/\\\\].*;.*boost[/\\\\]asio[/\\\\].*;.*boost[/\\\\]interprocess[/\\\\].*;.*boost[/\\\\]process[/\\\\]v2[/\\\\]process\\.hpp$;.*boost[/\\\\]system[/\\\\].*;.*boost[/\\\\]unordered[/\\\\].*;.*boost[/\\\\]pfr.*;.*[/\\\\]flat_(set|map);.*[/\\\\]errno.h;.*glib.*;.*Windows Kits.*;.*windows\\.h;.*[/\\\\]pch\\.h;.*[/\\\\]winrt[/\\\\].*;.*ao[/\\\\]async[/\\\\]detail[/\\\\]BoostAsioTsanPrelude\\.h$;.*ao[/\\\\]utility[/\\\\]StrongTypeFormatter\\.h$;.*sys[/\\\\]_types[/\\\\]_pid_t\\.h$;.*sys[/\\\\]_types[/\\\\]_sigset_t\\.h$;.*sys[/\\\\]fcntl\\.h$;.*sys[/\\\\]signal\\.h$;.*\\.g\\.h'}
  ]}"""

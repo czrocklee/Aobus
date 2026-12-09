@@ -65,7 +65,7 @@ namespace ao::rt::test
       {
         _trackId =
           library::test::addTrackWithUniqueFixtureUri(_musicLibrary, library::test::TrackSpec{.title = "Before"});
-        auto readTransaction = _musicLibrary.readTransaction();
+        auto const readTransaction = _musicLibrary.readTransaction();
         auto const revision = _musicLibrary.libraryRevision(readTransaction);
         _changesPtr = std::make_unique<LibraryChanges>(_executor, revision, "test-library");
         _optOwner.emplace(
@@ -102,7 +102,7 @@ namespace ao::rt::test
 
       std::string title() const
       {
-        auto transaction = _musicLibrary.readTransaction();
+        auto const transaction = _musicLibrary.readTransaction();
         auto const optView =
           _musicLibrary.tracks().reader(transaction).get(_trackId, library::TrackStore::Reader::LoadMode::Hot);
         REQUIRE(optView);
@@ -262,13 +262,13 @@ namespace ao::rt::test
 
     auto order = std::vector<std::string>{};
     bool reboundFromAvailability = false;
-    auto replicaBinding =
+    auto const replicaBinding =
       LibraryChangesAccess::bindReplica(fixture.runtimeLibrary().changes(),
                                         "TestProjectionReplica",
                                         [&order](LibraryChangeSet const&) noexcept { order.emplace_back("replica"); });
-    auto changedSubscription = fixture.runtimeLibrary().changes().onChanged([&order](LibraryChangeSet const&) noexcept
-                                                                            { order.emplace_back("change"); });
-    auto availabilitySubscription = fixture.runtimeLibrary().onAuthoringAvailabilityChanged(
+    auto const changedSubscription = fixture.runtimeLibrary().changes().onChanged(
+      [&order](LibraryChangeSet const&) noexcept { order.emplace_back("change"); });
+    auto const availabilitySubscription = fixture.runtimeLibrary().onAuthoringAvailabilityChanged(
       [&fixture, &order, &reboundFromAvailability](LibraryAuthoringAvailability const& availability) noexcept
       {
         if (availability.state == LibraryAuthoringState::Available)
@@ -303,7 +303,7 @@ namespace ao::rt::test
     auto boundRes = fixture.runtimeLibrary().bindTrackTargets(std::array{fixture.trackId()});
     REQUIRE(boundRes);
     auto optNestedTask = std::optional<async::Task<Result<ListId>>>{};
-    auto changedSubscription = fixture.runtimeLibrary().changes().onChanged(
+    auto const changedSubscription = fixture.runtimeLibrary().changes().onChanged(
       [&](LibraryChangeSet const&) noexcept
       { optNestedTask.emplace(fixture.commands().createListAsync(ListDraft{.name = "Nested mutation"})); });
 
@@ -341,10 +341,10 @@ namespace ao::rt::test
       temp.path(), temp.path() / "db", library::MusicLibrary::Options{.pinnedMapBytes = kMapSize}));
     auto executor = async::LoopExecutor{};
     auto asyncRuntime = async::Runtime{executor};
-    auto readTransaction = musicLibrary.readTransaction();
+    auto const readTransaction = musicLibrary.readTransaction();
     auto changes = LibraryChanges{executor, musicLibrary.libraryRevision(readTransaction), "test-library"};
     auto writableLibrary = ao::test::requireValue(library::WritableMusicLibrary::acquire(musicLibrary));
-    auto writeLane = LibraryWriteLane{asyncRuntime.callbackExecutor(), std::move(writableLibrary), changes};
+    auto const writeLane = LibraryWriteLane{asyncRuntime.callbackExecutor(), std::move(writableLibrary), changes};
     // A resource row is a fixed 36 bytes, so exhausting a pinned map takes a store
     // that still holds variable-length content; a dictionary entry is one.
     auto const oversizedText = std::string(kMapSize * 4, 'x');
@@ -429,7 +429,7 @@ namespace ao::rt::test
     auto env = WriteLaneFixture{};
     auto backgroundRes = env.writeLane().beginBackgroundTask(LibraryWriteLane::BackgroundTaskKind::ScanApply);
     REQUIRE(backgroundRes);
-    auto background = std::move(*backgroundRes);
+    auto const background = std::move(*backgroundRes);
 
     CHECK_THROWS_AS(env.run(LibraryWriteLane::beginBackgroundMutationAsync(env.writeLane().captureSubmission(),
                                                                            background,
@@ -447,7 +447,7 @@ namespace ao::rt::test
     REQUIRE(boundRes);
 
     std::size_t changedCount = 0;
-    auto changedSubscription = fixture.runtimeLibrary().changes().onChanged(
+    auto const changedSubscription = fixture.runtimeLibrary().changes().onChanged(
       [&changedCount](LibraryChangeSet const&) noexcept { ++changedCount; });
     auto patch = MetadataPatch{};
     patch.optTitle = "Before";
@@ -467,7 +467,7 @@ namespace ao::rt::test
     auto env = WriteLaneFixture{};
     auto observed = std::vector<LibraryAuthoringAvailability>{};
     auto optNestedSubmission = std::optional<LibraryWriteLane::Submission>{};
-    auto subscription = env.writeLane().onAvailabilityChanged(
+    auto const subscription = env.writeLane().onAvailabilityChanged(
       [&](LibraryAuthoringAvailability const& availability) noexcept
       {
         observed.push_back(availability);
@@ -506,7 +506,7 @@ namespace ao::rt::test
   {
     auto env = WriteLaneFixture{};
     std::size_t availabilityCount = 0;
-    auto subscription = env.writeLane().onAvailabilityChanged(
+    auto const subscription = env.writeLane().onAvailabilityChanged(
       [&availabilityCount](LibraryAuthoringAvailability const&) noexcept { ++availabilityCount; });
 
     auto backgroundRes = env.writeLane().beginBackgroundTask(LibraryWriteLane::BackgroundTaskKind::ScanApply);
@@ -554,8 +554,8 @@ namespace ao::rt::test
     REQUIRE(targetsRes);
     auto backgroundRes = env.writeLane().beginBackgroundTask(LibraryWriteLane::BackgroundTaskKind::ScanApply);
     REQUIRE(backgroundRes);
-    auto background = std::move(*backgroundRes);
-    auto backgroundReady = AsyncTestState<int>::create(0);
+    auto const background = std::move(*backgroundRes);
+    auto const backgroundReady = AsyncTestState<int>::create(0);
     auto releaseBackground = AsyncBarrier{};
     auto backgroundFuture = env.asyncRuntime().spawn(holdBackgroundMutationAsync(
       env.writeLane().captureSubmission(), &background, backgroundReady, &releaseBackground));
@@ -573,18 +573,18 @@ namespace ao::rt::test
 
   TEST_CASE("Library authoring - Closing stops active background pre-transaction work", "[concurrency]")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto musicLibrary = library::test::makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto executor = async::LoopExecutor{};
     auto asyncRuntime = async::Runtime{executor};
-    auto readTransaction = musicLibrary.readTransaction();
+    auto const readTransaction = musicLibrary.readTransaction();
     auto changes = LibraryChanges{executor, musicLibrary.libraryRevision(readTransaction), "test-library"};
     auto writableLibrary = ao::test::requireValue(library::WritableMusicLibrary::acquire(musicLibrary));
     auto writeLanePtr =
       std::make_unique<LibraryWriteLane>(asyncRuntime.callbackExecutor(), std::move(writableLibrary), changes);
     auto backgroundRes = writeLanePtr->beginBackgroundTask(LibraryWriteLane::BackgroundTaskKind::ScanApply);
     REQUIRE(backgroundRes);
-    auto background = std::move(*backgroundRes);
+    auto const background = std::move(*backgroundRes);
     auto preTransactionEntered = AsyncTestState<int>::create(0);
     auto closingStopObserved = AsyncTestState<int>::create(0);
     auto releasePreTransaction = AsyncBarrier{};
@@ -594,7 +594,7 @@ namespace ao::rt::test
       [&preTransactionEntered, &closingStopObserved, &releasePreTransaction](
         std::stop_token const stopToken) -> Result<>
       {
-        auto releaseOnStop =
+        auto const releaseOnStop =
           std::stop_callback{stopToken, [&releasePreTransaction] { releasePreTransaction.release(); }};
         preTransactionEntered.set(1);
         releasePreTransaction.wait();
@@ -625,7 +625,7 @@ namespace ao::rt::test
 
   TEST_CASE("Library authoring - foreign runtime binding is stale")
   {
-    auto first = AuthoringFixture{};
+    auto const first = AuthoringFixture{};
     auto second = AuthoringFixture{};
     auto foreignTargetsRes = first.runtimeLibrary().bindTrackTargets(std::array{first.trackId()});
     REQUIRE(foreignTargetsRes);
@@ -647,7 +647,7 @@ namespace ao::rt::test
     auto boundRes = fixture.runtimeLibrary().bindTrackTargets(std::array{fixture.trackId()});
     REQUIRE(boundRes);
 
-    auto draft = ListDraft{
+    auto const draft = ListDraft{
       .name = "Unrelated",
     };
     REQUIRE(fixture.runTask(fixture.commands().createListAsync(draft)));

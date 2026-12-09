@@ -94,7 +94,7 @@ namespace ao::i18n
       std::int32_t runBegin = -1;
       std::int32_t runEnd = -1;
 
-      auto finishRun = [&]
+      auto const finishRun = [&]
       {
         if (runBegin >= 0)
         {

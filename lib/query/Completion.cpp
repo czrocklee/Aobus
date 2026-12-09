@@ -94,7 +94,7 @@ namespace ao::query
 
     detail::CompletionToken const* tokenEndingAt(std::span<detail::CompletionToken const> tokens, std::size_t end)
     {
-      auto iter = std::ranges::lower_bound(tokens, end, {}, &detail::CompletionToken::end);
+      auto const iter = std::ranges::lower_bound(tokens, end, {}, &detail::CompletionToken::end);
 
       if (iter == tokens.end() || iter->end != end)
       {
@@ -107,9 +107,9 @@ namespace ao::query
     detail::CompletionToken const* tokenContaining(std::span<detail::CompletionToken const> tokens,
                                                    std::size_t cursorPosition)
     {
-      auto iter = std::ranges::find_if(tokens,
-                                       [cursorPosition](detail::CompletionToken token)
-                                       { return token.begin <= cursorPosition && cursorPosition < token.end; });
+      auto const iter = std::ranges::find_if(tokens,
+                                             [cursorPosition](detail::CompletionToken token)
+                                             { return token.begin <= cursorPosition && cursorPosition < token.end; });
 
       if (iter == tokens.end())
       {

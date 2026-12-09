@@ -48,7 +48,7 @@ namespace ao::gtk::test
     gchar* rawBuffer = nullptr;
     gsize bufferSize = 0;
     pixbufPtr->save_to_buffer(rawBuffer, bufferSize, "png");
-    auto bufferPtr = std::unique_ptr<gchar, decltype(&::g_free)>{rawBuffer, &::g_free};
+    auto const bufferPtr = std::unique_ptr<gchar, decltype(&::g_free)>{rawBuffer, &::g_free};
 
     auto const bytes = std::span<std::byte const>{
       reinterpret_cast<std::byte const*>(bufferPtr.get()), static_cast<std::size_t>(bufferSize)};

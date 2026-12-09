@@ -48,12 +48,12 @@ namespace ao::desktop::test
 
     auto const gateDescriptor = ::open(gatePath.c_str(), O_RDWR | O_CLOEXEC | O_NONBLOCK);
     REQUIRE(gateDescriptor >= 0);
-    [[maybe_unused]] auto gateRegistration =
+    [[maybe_unused]] auto const gateRegistration =
       gsl_lite::finally([gateDescriptor] { std::ignore = ::close(gateDescriptor); });
 
     auto const descriptor = ::open(completionPath.c_str(), O_RDWR | O_CLOEXEC | O_NONBLOCK);
     REQUIRE(descriptor >= 0);
-    [[maybe_unused]] auto completionRegistration =
+    [[maybe_unused]] auto const completionRegistration =
       gsl_lite::finally([descriptor] { std::ignore = ::close(descriptor); });
 
     auto const launch = DetachedProcessLaunch{

@@ -261,7 +261,7 @@ namespace ao::async
     auto const weakStatePtr = std::weak_ptr<State>{statePtr};
     return Subscription{[weakStatePtr, id]
                         {
-                          if (auto statePtr = weakStatePtr.lock(); statePtr != nullptr)
+                          if (auto const statePtr = weakStatePtr.lock(); statePtr != nullptr)
                           {
                             statePtr->disconnect(id);
                           }
@@ -290,7 +290,7 @@ namespace ao::async
     executor.defer(
       [weakStatePtr, ... args = std::move(args)] mutable
       {
-        if (auto statePtr = weakStatePtr.lock(); statePtr != nullptr)
+        if (auto const statePtr = weakStatePtr.lock(); statePtr != nullptr)
         {
           try
           {

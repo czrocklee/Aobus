@@ -126,7 +126,7 @@ namespace ao::rt::test
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor};
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), cacheRoot};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future =
       spawnFuture(runtime, readResourceAndObserveExecutorAsync(&reader, &executor, resourceId), completedPtr);
@@ -149,7 +149,7 @@ namespace ao::rt::test
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor};
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), cacheRoot};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
     auto knownRes = runQueuedTask(runtime, executor, reader.readInteractiveAsync(knownId));
     REQUIRE(knownRes);
     REQUIRE(*knownRes);
@@ -183,7 +183,7 @@ namespace ao::rt::test
     auto runtime = async::Runtime{executor};
     auto const cacheRoot = libraryFixture.root() / "cache";
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), cacheRoot};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
 
     SECTION("bytes at the limit are returned")
     {
@@ -235,7 +235,7 @@ namespace ao::rt::test
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor};
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), libraryFixture.root() / "cache"};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
     auto res = runQueuedTask(runtime, executor, reader.readInteractiveAsync(resourceId));
 
     REQUIRE(res);
@@ -250,7 +250,7 @@ namespace ao::rt::test
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor};
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), libraryFixture.root() / "cache"};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
 
     CHECK(reader.carrierIndexBuildCount() == 0);
     REQUIRE(runQueuedTask(runtime, executor, reader.readInteractiveAsync(resourceId)));
@@ -283,7 +283,7 @@ namespace ao::rt::test
     // internal rebuild mutex remains the mechanism guaranteeing one publication.
     auto runtime = async::Runtime{executor, 4};
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), libraryFixture.root() / "cache"};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
     auto completedCountPtr = std::make_shared<std::atomic<std::size_t>>(0);
     auto futures = std::vector<async::TaskFuture<Result<std::optional<std::vector<std::byte>>>>>{};
     futures.reserve(kRequestCount);
@@ -313,7 +313,7 @@ namespace ao::rt::test
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor};
     auto reader = ResourceByteReader{runtime, libraryFixture.library(), {}};
-    auto retireWork = guardReaderWork(runtime, executor);
+    auto const retireWork = guardReaderWork(runtime, executor);
     auto stopSource = std::stop_source{};
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future = spawnFuture(runtime, reader.readInteractiveAsync(resourceId, stopSource.get_token()), completedPtr);

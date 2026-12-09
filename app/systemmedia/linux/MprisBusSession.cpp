@@ -346,12 +346,12 @@ namespace ao::systemmedia
       ::g_main_context_push_thread_default(contextPtr.get());
       auto const popContext =
         utility::ScopedRegistration{[this] { ::g_main_context_pop_thread_default(contextPtr.get()); }};
-      auto stopCallback = std::stop_callback{token,
-                                             [this]
-                                             {
-                                               acquisitionPtr->cancel();
-                                               ::g_main_context_wakeup(contextPtr.get());
-                                             }};
+      auto const stopCallback = std::stop_callback{token,
+                                                   [this]
+                                                   {
+                                                     acquisitionPtr->cancel();
+                                                     ::g_main_context_wakeup(contextPtr.get());
+                                                   }};
 
       if (token.stop_requested())
       {

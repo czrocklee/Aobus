@@ -138,7 +138,7 @@ namespace ao::media::file::test
 
     auto loaded = loadTrack(path);
     auto& builder = loaded.builder();
-    auto& metadata = builder.metadata();
+    auto const& metadata = builder.metadata();
 
     CHECK(metadata.title() == "Test Title");
     CHECK(metadata.artist() == "Test Artist");
@@ -162,7 +162,7 @@ namespace ao::media::file::test
 
     auto loaded = loadTrack(path);
     auto& builder = loaded.builder();
-    auto& metadata = builder.metadata();
+    auto const& metadata = builder.metadata();
 
     CHECK(metadata.title() == "HiRes Title");
     CHECK(metadata.artist() == "HiRes Artist");
@@ -186,7 +186,7 @@ namespace ao::media::file::test
     auto const path = kTestDataDir / ("classical_metadata." + std::string{format});
 
     auto loaded = loadTrack(path);
-    auto& metadata = loaded.builder().metadata();
+    auto const& metadata = loaded.builder().metadata();
 
     CHECK(metadata.title() == "Classical Fixture");
     CHECK(metadata.artist() == "Classical Artist");
@@ -248,7 +248,7 @@ namespace ao::media::file::test
 
     auto loaded = loadTrack(path);
     auto& builder = loaded.builder();
-    auto& prop = builder.property();
+    auto const& prop = builder.property();
 
     // Duration ~1 second sine wave (allow some tolerance for encoding)
     CHECK(prop.duration() >= std::chrono::milliseconds{950});
@@ -272,7 +272,7 @@ namespace ao::media::file::test
 
     auto loaded = loadTrack(path);
     auto& builder = loaded.builder();
-    auto& prop = builder.property();
+    auto const& prop = builder.property();
 
     // Duration ~1 second sine wave (allow some tolerance for encoding)
     CHECK(prop.duration() >= std::chrono::milliseconds{950});
@@ -365,7 +365,7 @@ namespace ao::media::file::test
     CAPTURE(fixture);
 
     auto loaded = loadTrack(kTestDataDir / fixture);
-    auto& prop = loaded.builder().property();
+    auto const& prop = loaded.builder().property();
 
     CHECK(prop.duration() >= std::chrono::milliseconds{950});
     CHECK(prop.duration() <= std::chrono::milliseconds{1050});
@@ -384,8 +384,8 @@ namespace ao::media::file::test
 
     auto loaded = loadTrack(path);
     auto& builder = loaded.builder();
-    auto& metadata = builder.metadata();
-    auto& prop = builder.property();
+    auto const& metadata = builder.metadata();
+    auto const& prop = builder.property();
 
     CHECK(prop.duration() > std::chrono::milliseconds{0});
     CHECK(prop.sampleRate() > 0);

@@ -66,7 +66,7 @@ namespace ao::winui
 
     std::string hresultMessage(winrt::hresult_error const& error)
     {
-      auto message = winrt::to_string(error.message());
+      auto const message = winrt::to_string(error.message());
       return message.empty() ? "Windows reported an unknown error" : message;
     }
 
@@ -134,7 +134,7 @@ namespace ao::winui
       dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::CommonCancel)));
       dialog.DefaultButton(ContentDialogButton::Primary);
 
-      auto content = StackPanel{};
+      auto const content = StackPanel{};
       content.Spacing(kDialogSpacing);
       content.Children().Append(
         wrappedText(i18n::requiredText(textCatalog, i18n::MessageId::WinUiLibraryChooseImportMode)));
@@ -174,7 +174,7 @@ namespace ao::winui
       dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::CommonCancel)));
       dialog.DefaultButton(ContentDialogButton::Primary);
 
-      auto content = StackPanel{};
+      auto const content = StackPanel{};
       content.Spacing(kDialogSpacing);
       content.Children().Append(
         wrappedText(i18n::requiredText(textCatalog, i18n::MessageId::LibraryChooseBackupContents)));
@@ -213,7 +213,7 @@ namespace ao::winui
 
       try
       {
-        auto operation = dialog.ShowAsync();
+        auto const operation = dialog.ShowAsync();
         dialogOperation = operation;
         auto const result = co_await operation;
 
@@ -264,7 +264,7 @@ namespace ao::winui
 
       try
       {
-        auto operation = dialog.ShowAsync();
+        auto const operation = dialog.ShowAsync();
         dialogOperation = operation;
         auto const result = co_await operation;
 
@@ -315,12 +315,12 @@ namespace ao::winui
 
       try
       {
-        auto picker = FileOpenPicker{windowId};
+        auto const picker = FileOpenPicker{windowId};
         picker.SuggestedStartLocation(PickerLocationId::DocumentsLibrary);
         picker.CommitButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryImportYaml)));
         picker.FileTypeFilter().Append(L".yaml");
         picker.FileTypeFilter().Append(L".yml");
-        auto operation = picker.PickSingleFileAsync();
+        auto const operation = picker.PickSingleFileAsync();
         pickerOperation = operation;
         auto const result = co_await operation;
 
@@ -362,17 +362,17 @@ namespace ao::winui
 
       try
       {
-        auto picker = FileSavePicker{windowId};
+        auto const picker = FileSavePicker{windowId};
         picker.SuggestedStartLocation(PickerLocationId::DocumentsLibrary);
         picker.CommitButtonText(winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryExportYaml)));
-        auto extensions = winrt::single_threaded_vector<winrt::hstring>();
+        auto const extensions = winrt::single_threaded_vector<winrt::hstring>();
         extensions.Append(L".yaml");
         extensions.Append(L".yml");
         picker.FileTypeChoices().Insert(
           winrt::to_hstring(i18n::requiredText(textCatalog, i18n::MessageId::LibraryYamlFiles)), extensions);
         picker.DefaultFileExtension(L".yaml");
         picker.SuggestedFileName(L"aobus-library-backup");
-        auto operation = picker.PickSaveFileAsync();
+        auto const operation = picker.PickSaveFileAsync();
         pickerOperation = operation;
         auto const result = co_await operation;
 
@@ -492,7 +492,7 @@ namespace ao::winui
 
       try
       {
-        auto operation = dialog.ShowAsync();
+        auto const operation = dialog.ShowAsync();
         dialogOperation = operation;
         auto const result = co_await operation;
 
@@ -593,7 +593,7 @@ namespace ao::winui
                     error.message,
                     error.location.file_name(),
                     error.location.line());
-      auto message =
+      auto const message =
         i18n::requiredFormat(textCatalog,
                              importing ? i18n::MessageId::LibraryImportFailed : i18n::MessageId::LibraryExportFailed,
                              {{"error", error.message}});
@@ -610,7 +610,7 @@ namespace ao::winui
     void reportNativeFailure(std::string_view const operation, std::string detail)
     {
       APP_LOG_ERROR("Windows library file selection failed: {}: {}", operation, detail);
-      auto message = i18n::requiredFormat(
+      auto const message = i18n::requiredFormat(
         textCatalog, i18n::MessageId::LibraryFileSelectionError, {{"operation", operation}, {"message", detail}});
       notifications.post(rt::NotificationSeverity::Error, message, rt::NotificationLifetime::history());
 

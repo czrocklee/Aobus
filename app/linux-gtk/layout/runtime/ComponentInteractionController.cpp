@@ -112,7 +112,7 @@ namespace ao::gtk::layout
 
           if (_primaryClick)
           {
-            auto action = _primaryClick;
+            auto const action = _primaryClick;
             action();
           }
         });
@@ -149,7 +149,7 @@ namespace ao::gtk::layout
 
         if (_secondaryClick)
         {
-          auto action = _secondaryClick;
+          auto const action = _secondaryClick;
           action();
         }
       });
@@ -183,7 +183,7 @@ namespace ao::gtk::layout
 
         if (_primaryLongPress)
         {
-          auto action = _primaryLongPress;
+          auto const action = _primaryLongPress;
           action();
         }
       });
@@ -217,7 +217,7 @@ namespace ao::gtk::layout
 
         if (_secondaryLongPress)
         {
-          auto action = _secondaryLongPress;
+          auto const action = _secondaryLongPress;
           action();
         }
       });

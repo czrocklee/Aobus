@@ -75,13 +75,13 @@ namespace ao::library::test
   {
     auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
     auto transaction = lmdb::test::beginWriteTransaction(environment);
-    auto hotDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_hot");
-    auto coldDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
+    auto const hotDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_hot");
+    auto const coldDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
 
     if (!hotData.empty())
     {
       REQUIRE(hotDatabase.writer(transaction).create(rawTrackId, hotData));
-      auto manifestDatabase = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
+      auto const manifestDatabase = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
       auto const manifestKey = detail::PaddedFileManifestKey{uri};
       auto const manifestPayload = FileManifestBuilder::makeEmpty().trackId(TrackId{rawTrackId}).serialize();
       REQUIRE(manifestDatabase.writer(transaction).create(manifestKey.bytes(), manifestPayload));
@@ -100,7 +100,7 @@ namespace ao::library::test
                        std::uint32_t const lastTrackId,
                        std::uint32_t const lastListId)
   {
-    auto metadataDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "meta");
+    auto const metadataDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "meta");
     auto writer = metadataDatabase.writer(transaction);
     auto const optBytes = writer.get(kIdSpaceRecordId);
     REQUIRE(optBytes);

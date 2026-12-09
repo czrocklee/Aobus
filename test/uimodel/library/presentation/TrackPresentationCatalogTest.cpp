@@ -24,7 +24,7 @@ namespace ao::uimodel::test
     auto const optPreviousSpec = catalog.specForId(rt::BuiltinPreset::Library);
     std::int32_t notifications = 0;
     auto observedLabel = std::string{};
-    auto sub = catalog.signalChanged().connect(
+    auto const sub = catalog.signalChanged().connect(
       [&]
       {
         ++notifications;
@@ -41,7 +41,7 @@ namespace ao::uimodel::test
     auto fixture = TrackPresentationFixture{};
     auto& catalog = fixture.catalog;
     std::int32_t signalCount = 0;
-    auto sub = catalog.signalChanged().connect([&signalCount] noexcept { ++signalCount; });
+    auto const sub = catalog.signalChanged().connect([&signalCount] noexcept { ++signalCount; });
 
     auto const customId = rt::CustomPresetId{0x1a};
     catalog.addCustomPresentation(rt::CustomTrackPresentationPreset{
@@ -87,8 +87,8 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackPresentationCatalog - omits custom separator when no custom presets exist")
   {
-    auto fixture = TrackPresentationFixture{};
-    auto& catalog = fixture.catalog;
+    auto const fixture = TrackPresentationFixture{};
+    auto const& catalog = fixture.catalog;
 
     auto const items = catalog.menuItems();
     auto const builtinCount = catalog.builtinPresets().size();

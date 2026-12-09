@@ -65,7 +65,7 @@ namespace ao::winui
 
     std::uint8_t hexChannel(std::string_view const value, std::size_t const offset) noexcept
     {
-      auto nibble = [](char const character) noexcept -> std::uint8_t
+      auto const nibble = [](char const character) noexcept -> std::uint8_t
       {
         if (character >= '0' && character <= '9')
         {
@@ -184,7 +184,7 @@ namespace ao::winui
 
     if (presentation.style == uimodel::CoverArtPlaceholderStyle::Monogram)
     {
-      auto text = TextBlock{};
+      auto const text = TextBlock{};
       text.Text(to_hstring(presentation.monogram));
       auto const scale = presentation.monogramSize == uimodel::CoverArtPlaceholderMonogramSize::Compact
                            ? kCompactMonogramScale
@@ -198,7 +198,7 @@ namespace ao::winui
       return;
     }
 
-    auto image = Image{};
+    auto const image = Image{};
     image.Source(Microsoft::UI::Xaml::Media::Imaging::BitmapImage{
       winrt::Windows::Foundation::Uri{hstring{assetPath(presentation.style)}}});
     image.Stretch(Stretch::Uniform);
@@ -220,7 +220,7 @@ namespace ao::winui
 
     auto const accentSize =
       std::max(kMinimumVinylAccentDiameter, logicalSize * kVinylAccentDiameter / kVinylViewBoxSide);
-    auto accent = Shapes::Ellipse{};
+    auto const accent = Shapes::Ellipse{};
     accent.Width(accentSize);
     accent.Height(accentSize);
     accent.Stroke(SolidColorBrush{themeColor(themeAccent)});
@@ -233,20 +233,20 @@ namespace ao::winui
     auto const labelSize = std::max(kMinimumVinylLabelDiameter, logicalSize / kVinylLabelDiameterDivisor);
     auto const labelRadius = labelSize / 2.0;
     auto const spindleRadius = std::max(kMinimumSpindleRadius, logicalSize * kSpindleRadius / kVinylViewBoxSide);
-    auto labelGeometry = GeometryGroup{};
+    auto const labelGeometry = GeometryGroup{};
     labelGeometry.FillRule(FillRule::EvenOdd);
-    auto outerLabel = EllipseGeometry{};
+    auto const outerLabel = EllipseGeometry{};
     outerLabel.Center({static_cast<float>(labelRadius), static_cast<float>(labelRadius)});
     outerLabel.RadiusX(labelRadius);
     outerLabel.RadiusY(labelRadius);
     labelGeometry.Children().Append(outerLabel);
-    auto spindleHole = EllipseGeometry{};
+    auto const spindleHole = EllipseGeometry{};
     spindleHole.Center({static_cast<float>(labelRadius), static_cast<float>(labelRadius)});
     spindleHole.RadiusX(spindleRadius);
     spindleHole.RadiusY(spindleRadius);
     labelGeometry.Children().Append(spindleHole);
 
-    auto label = Shapes::Path{};
+    auto const label = Shapes::Path{};
     label.Data(labelGeometry);
     label.Fill(SolidColorBrush{mutedLabelColor(themeColor(themeAccent))});
     label.Width(labelSize);

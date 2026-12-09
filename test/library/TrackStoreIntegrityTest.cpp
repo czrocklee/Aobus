@@ -111,8 +111,8 @@ namespace ao::library::test
     CHECK(res.error().code == Error::Code::NotFound);
     REQUIRE(transaction.commit());
 
-    auto readTransaction = fixture.library.readTransaction();
-    auto reader = fixture.library.tracks().reader(readTransaction);
+    auto const readTransaction = fixture.library.readTransaction();
+    auto const reader = fixture.library.tracks().reader(readTransaction);
     auto optView = reader.get(existingId);
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "Original");

@@ -23,7 +23,7 @@ namespace ao::rt::test
     auto const first = libraryFixture.addTrack(makeSmartListSpec("first", 2024, std::chrono::seconds{60}));
     auto const second = libraryFixture.addTrack(makeSmartListSpec("second", 2010, std::chrono::seconds{250}));
     auto const both = libraryFixture.addTrack(makeSmartListSpec("both", 2024, std::chrono::seconds{250}));
-    auto sourcePtr = makeMutableTrackSource({both, second, first});
+    auto const sourcePtr = makeMutableTrackSource({both, second, first});
     auto engine = SmartListEvaluator{libraryFixture.library()};
 
     auto invalidList = SmartListSource{TrackSourceLease{sourcePtr}, engine};
@@ -64,14 +64,14 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto engine = SmartListEvaluator{libraryFixture.library()};
-    auto sourcePtr = makeMutableTrackSource({});
+    auto const sourcePtr = makeMutableTrackSource({});
     auto& source = *sourcePtr;
 
     auto list = SmartListSource{TrackSourceLease{sourcePtr}, engine};
     list.setExpression("$year >= 2020 && @duration >= 3m");
 
-    auto t1 = libraryFixture.addTrack(makeSmartListSpec("Track", 2022, std::chrono::seconds{200}));
-    auto t2 = libraryFixture.addTrack(makeSmartListSpec("Bad", 2022, std::chrono::seconds{1}));
+    auto const t1 = libraryFixture.addTrack(makeSmartListSpec("Track", 2022, std::chrono::seconds{200}));
+    auto const t2 = libraryFixture.addTrack(makeSmartListSpec("Bad", 2022, std::chrono::seconds{1}));
     auto const batchTrackIds = std::array{t1, t2};
     source.batchInsert(batchTrackIds);
 

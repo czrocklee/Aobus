@@ -192,7 +192,7 @@ namespace ao::test
     if (scenario == "concurrent-entry")
     {
       requireSinkRegistration(&tryAcceptFatalAfterBlocking);
-      auto firstFatalThread = std::jthread{[] { AO_FATAL("first concurrent fatal"); }};
+      auto const firstFatalThread = std::jthread{[] { AO_FATAL("first concurrent fatal"); }};
       concurrentFatalEntered().acquire();
       AO_FATAL("second concurrent fatal");
     }

@@ -346,7 +346,7 @@ namespace ao::tui
     auto const scope = uimodel::trackCreditScopeLabel(_textCatalog, model.scope());
     auto rows = Elements{};
     _candidateBoxes.assign(_optCompletion ? _optCompletion->items.size() : 0, kEmptyMouseBox);
-    auto append = [&](Control const control, Element elementPtr)
+    auto const append = [&](Control const control, Element elementPtr)
     {
       auto rowPtr = hbox({text(_control == control ? "> " : "  "), std::move(elementPtr) | flex});
 

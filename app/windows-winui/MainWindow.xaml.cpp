@@ -89,7 +89,7 @@ namespace winrt::Aobus::implementation
     _appWindowChangedSub = ao::winui::observeWindowActivityChanges(AppWindow(),
                                                                    [weak = get_weak()]
                                                                    {
-                                                                     if (auto self = weak.get(); self)
+                                                                     if (auto const self = weak.get(); self)
                                                                      {
                                                                        self->updateSoulWindowActivity();
                                                                      }
@@ -109,7 +109,7 @@ namespace winrt::Aobus::implementation
   {
     _session = &session;
     _requestRestart = std::move(requestRestart);
-    auto weak = get_weak();
+    auto const weak = get_weak();
     auto& runtime = session.runtime();
 
     // The window's own runtime consumers. They outlive every shell generation
@@ -131,7 +131,7 @@ namespace winrt::Aobus::implementation
     _revealTrackSub = runtime.playback().events().onRevealTrackRequested(
       [weak](ao::rt::PlaybackRevealTrackRequest const& request)
       {
-        auto self = weak.get();
+        auto const self = weak.get();
 
         if (!self || !self->_trackListPtr)
         {
@@ -149,7 +149,7 @@ namespace winrt::Aobus::implementation
 
     auto const currentRoot = [weak]
     {
-      if (auto self = weak.get(); self)
+      if (auto const self = weak.get(); self)
       {
         return self->RootGrid().XamlRoot();
       }
@@ -158,7 +158,7 @@ namespace winrt::Aobus::implementation
     };
     auto const reportStatus = [weak](std::string status)
     {
-      if (auto self = weak.get(); self)
+      if (auto const self = weak.get(); self)
       {
         self->updateStatus(status);
       }
@@ -169,7 +169,7 @@ namespace winrt::Aobus::implementation
       .onFailure =
         [weak](ao::Error const& error)
       {
-        if (auto self = weak.get(); self)
+        if (auto const self = weak.get(); self)
         {
           self->updateStatus(ao::winui::formatResource("winui_error", error.message));
         }
@@ -417,12 +417,12 @@ namespace winrt::Aobus::implementation
     // The selector belongs to the frame rather than to a generation: the node
     // that raises it only names an action, and the menu it opens has to outlive
     // whichever shell was on screen when it was asked for.
-    auto weak = get_weak();
+    auto const weak = get_weak();
     _shellOutputDevicePtr = std::make_unique<ao::winui::OutputDeviceControl>(ao::winui::OutputDeviceControlConfig{
       .intent = ao::uimodel::OutputDeviceIntent::recordedBy(
         [weak](ao::audio::OutputDeviceSelection const& selection)
         {
-          if (auto self = weak.get(); self && self->_session != nullptr)
+          if (auto const self = weak.get(); self && self->_session != nullptr)
           {
             self->_session->setPreferredOutputSelection(selection);
           }
@@ -434,7 +434,7 @@ namespace winrt::Aobus::implementation
     {
       return [weak, method]
       {
-        if (auto self = weak.get(); self)
+        if (auto const self = weak.get(); self)
         {
           ((*self).*method)();
         }
@@ -457,7 +457,7 @@ namespace winrt::Aobus::implementation
           .openLibrary =
             [weak]
           {
-            if (auto self = weak.get(); self)
+            if (auto const self = weak.get(); self)
             {
               self->pickLibrary();
             }
@@ -479,7 +479,7 @@ namespace winrt::Aobus::implementation
         .showOutputDeviceSelector =
           [weak](Microsoft::UI::Xaml::FrameworkElement const& anchor)
         {
-          if (auto self = weak.get(); self)
+          if (auto const self = weak.get(); self)
           {
             self->showOutputDeviceSelector(anchor);
           }
@@ -488,7 +488,7 @@ namespace winrt::Aobus::implementation
           .createList =
             [weak](ao::ListId const parentListId, std::string expression)
           {
-            if (auto self = weak.get();
+            if (auto const self = weak.get();
                 self && self->_listAuthoringCoordinatorPtr && !self->isModalWorkflowActive())
             {
               self->_listAuthoringCoordinatorPtr->createList(parentListId, std::move(expression));
@@ -497,7 +497,7 @@ namespace winrt::Aobus::implementation
           .editList =
             [weak](ao::ListId const listId)
           {
-            if (auto self = weak.get();
+            if (auto const self = weak.get();
                 self && self->_listAuthoringCoordinatorPtr && !self->isModalWorkflowActive())
             {
               self->_listAuthoringCoordinatorPtr->editList(listId);
@@ -506,7 +506,7 @@ namespace winrt::Aobus::implementation
           .deleteList =
             [weak](ao::ListId const listId, bool const includeDescendants)
           {
-            if (auto self = weak.get();
+            if (auto const self = weak.get();
                 self && self->_listAuthoringCoordinatorPtr && !self->isModalWorkflowActive())
             {
               self->_listAuthoringCoordinatorPtr->deleteList(listId, includeDescendants);
@@ -515,7 +515,7 @@ namespace winrt::Aobus::implementation
           .membershipTargets =
             [weak]
           {
-            if (auto self = weak.get(); self && self->_listAuthoringCoordinatorPtr)
+            if (auto const self = weak.get(); self && self->_listAuthoringCoordinatorPtr)
             {
               return self->_listAuthoringCoordinatorPtr->membershipTargets();
             }
@@ -525,7 +525,7 @@ namespace winrt::Aobus::implementation
           .editMembership =
             [weak](ao::ListId const listId, bool const add)
           {
-            if (auto self = weak.get();
+            if (auto const self = weak.get();
                 self && self->_listAuthoringCoordinatorPtr && !self->isModalWorkflowActive())
             {
               self->_listAuthoringCoordinatorPtr->editMembership(listId, add);
@@ -534,7 +534,7 @@ namespace winrt::Aobus::implementation
           .orderCapabilities =
             [weak]
           {
-            if (auto self = weak.get();
+            if (auto const self = weak.get();
                 self && self->_listAuthoringCoordinatorPtr && !self->isModalWorkflowActive())
             {
               return self->_listAuthoringCoordinatorPtr->orderCapabilities();
@@ -545,7 +545,7 @@ namespace winrt::Aobus::implementation
           .applyOrder =
             [weak](ao::winui::ListOrderCommand const commandValue)
           {
-            if (auto self = weak.get();
+            if (auto const self = weak.get();
                 self && self->_listAuthoringCoordinatorPtr && !self->isModalWorkflowActive())
             {
               self->_listAuthoringCoordinatorPtr->applyOrder(commandValue);
@@ -554,7 +554,7 @@ namespace winrt::Aobus::implementation
         },
         .editCredits = [weak](auto ids, auto scope)
         {
-          if (auto self = weak.get(); self && self->_sessionPhase != SessionPhase::Retired && self->_trackPropertiesPtr && !self->isModalWorkflowActive())
+          if (auto const self = weak.get(); self && self->_sessionPhase != SessionPhase::Retired && self->_trackPropertiesPtr && !self->isModalWorkflowActive())
           {
             self->_trackPropertiesPtr->editCredits(std::move(ids), scope);
           }
@@ -638,16 +638,16 @@ namespace winrt::Aobus::implementation
 
   winrt::fire_and_forget MainWindow::pickLibrary()
   {
-    auto lifetime = get_strong();
+    auto const lifetime = get_strong();
     auto exceptionPtr = std::exception_ptr{};
 
     try
     {
-      auto picker = Microsoft::Windows::Storage::Pickers::FolderPicker{AppWindow().Id()};
+      auto const picker = Microsoft::Windows::Storage::Pickers::FolderPicker{AppWindow().Id()};
       picker.SuggestedStartLocation(Microsoft::Windows::Storage::Pickers::PickerLocationId::MusicLibrary);
       picker.CommitButtonText(ao::winui::resourceHstring(L"winui_open_library_picker"));
 
-      if (auto result = co_await picker.PickSingleFolderAsync();
+      if (auto const result = co_await picker.PickSingleFolderAsync();
           result && !result.Path().empty() && _session != nullptr &&
           (_sessionPhase == SessionPhase::Prepared || _sessionPhase == SessionPhase::Active) && _requestRestart)
       {

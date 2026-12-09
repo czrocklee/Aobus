@@ -491,7 +491,7 @@ namespace ao::library::test
     auto context = TrackSerializationFixture{};
     auto const coldData = context.serializeCold(builder);
 
-    auto view = TrackView{std::span<std::byte const>{}, coldData};
+    auto const view = TrackView{std::span<std::byte const>{}, coldData};
     CHECK(view.property().duration() == std::chrono::minutes{4});
     CHECK(view.metadata().trackNumber() == 3);
     CHECK(view.property().uri() == "path/to/file.flac");
@@ -524,7 +524,7 @@ namespace ao::library::test
     original.property().uri("path.flac");
 
     auto const [hotData, coldData] = context.serialize(original);
-    auto view = TrackView{hotData, coldData};
+    auto const view = TrackView{hotData, coldData};
 
     auto reconstructed = ao::test::requireValue(TrackBuilder::fromCommittedCompleteView(view, context.dictionary()));
     CHECK(reconstructed.metadata().title() == "Title");
@@ -565,7 +565,7 @@ namespace ao::library::test
     builder.property().uri("track.flac");
 
     auto const [hotData, coldData] = context.serialize(builder);
-    auto view = TrackView{hotData, coldData};
+    auto const view = TrackView{hotData, coldData};
 
     CHECK(view.metadata().trackNumber() == 1);
     CHECK(view.metadata().trackTotal() == 10);

@@ -346,7 +346,7 @@ namespace ao::winui
       }
     }
 
-    auto root = std::move(startupPlanRes->libraryRoot);
+    auto const root = std::move(startupPlanRes->libraryRoot);
     storage.optSelectedRootCommit = std::move(startupPlanRes->optSelectedRootCommit);
     storage.playbackPersistenceAdmission =
       startupPlanRes->playbackPersistence == desktop::PlaybackPersistenceStartup::Restore
@@ -550,7 +550,7 @@ namespace ao::winui
 
   Result<> LibrarySession::saveSettingsCandidate(DesktopSettings const& settings)
   {
-    auto& storage = *_storagePtr;
+    auto const& storage = *_storagePtr;
     auto& runtime = this->runtime();
 
     // The two presentation groups are written only by the stores' own persist ports.
@@ -781,10 +781,10 @@ namespace ao::winui
     }
     catch (...)
     {
-      auto exceptionPtr = std::current_exception();
+      auto const exceptionPtr = std::current_exception();
       storage.operationStatusKey = {};
       storage.operationActive = false;
-      AO_FATAL_EXCEPTION(std::move(exceptionPtr), "WinUI library scan start");
+      AO_FATAL_EXCEPTION(exceptionPtr, "WinUI library scan start");
     }
   }
 
@@ -862,7 +862,7 @@ namespace ao::winui
 
   void LibrarySession::reportScanFailure(uimodel::LibraryScanOutcome const& outcome, std::string message)
   {
-    auto& callback = _storagePtr->callbacks.onFailure;
+    auto const& callback = _storagePtr->callbacks.onFailure;
 
     if (!callback)
     {
@@ -877,7 +877,7 @@ namespace ao::winui
 
   void LibrarySession::reportStatus(std::string status)
   {
-    auto& callback = _storagePtr->callbacks.onStatus;
+    auto const& callback = _storagePtr->callbacks.onStatus;
 
     if (!callback)
     {
@@ -889,7 +889,7 @@ namespace ao::winui
 
   void LibrarySession::reportRootCommitFailure(Error const& error)
   {
-    auto& storage = *_storagePtr;
+    auto const& storage = *_storagePtr;
 
     // A newer version saved the settings that hold the startup root. Their
     // startup warning already says this version keeps no startup library,
@@ -933,7 +933,7 @@ namespace ao::winui
 
   bool LibrarySession::tryRequestPlaySelection()
   {
-    auto& storage = *_storagePtr;
+    auto const& storage = *_storagePtr;
 
     if (storage.shutdown)
     {

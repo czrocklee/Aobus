@@ -21,7 +21,7 @@ namespace ao::rt::test
     auto fixture = PlaybackTransportFixture<InlineExecutor>{};
 
     auto revealRequests = std::vector<PlaybackTransport::RevealTrackRequested>{};
-    auto sub =
+    auto const sub =
       fixture.playbackTransport.onRevealTrackRequested([&](auto const& ev) noexcept { revealRequests.push_back(ev); });
     fixture.playbackTransport.revealTrack(TrackId{42});
     REQUIRE(revealRequests.size() == 1);
@@ -66,7 +66,7 @@ namespace ao::rt::test
     auto fixture = PlaybackTransportFixture<InlineExecutor>{};
 
     auto revealRequests = std::vector<PlaybackTransport::RevealTrackRequested>{};
-    auto sub = fixture.playbackTransport.onRevealTrackRequested(
+    auto const sub = fixture.playbackTransport.onRevealTrackRequested(
       [&](PlaybackTransport::RevealTrackRequested const& ev) noexcept { revealRequests.push_back(ev); });
     fixture.playbackTransport.revealPlayingTrack();
     REQUIRE(revealRequests.size() == 1);

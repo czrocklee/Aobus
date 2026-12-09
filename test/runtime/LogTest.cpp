@@ -34,13 +34,13 @@ namespace ao::rt::test
     auto const temp = ao::test::TempDir{};
     auto const& tempDir = temp.path();
     auto const originalDirectory = std::filesystem::current_path();
-    auto restoreDirectory = gsl_lite::finally(
+    auto const restoreDirectory = gsl_lite::finally(
       [&originalDirectory]
       {
         auto error = std::error_code{};
         std::filesystem::current_path(originalDirectory, error);
       });
-    auto shutdown = gsl_lite::finally([] { Log::shutdown(); });
+    auto const shutdown = gsl_lite::finally([] { Log::shutdown(); });
 
     // Log is a process-global singleton and Log::initialize() is a no-op while already
     // initialized. Other test cases init logging without shutting it down, so we
@@ -63,7 +63,7 @@ namespace ao::rt::test
 
       Log::shutdown();
       auto const registeredAfterShutdown = tryRegisterFatalSink(&tryAcceptTestFatal);
-      auto unregister = gsl_lite::finally([] { std::ignore = tryUnregisterFatalSink(&tryAcceptTestFatal); });
+      auto const unregister = gsl_lite::finally([] { std::ignore = tryUnregisterFatalSink(&tryAcceptTestFatal); });
       REQUIRE(registeredAfterShutdown);
       CHECK(tryUnregisterFatalSink(&tryAcceptTestFatal));
 
@@ -71,7 +71,7 @@ namespace ao::rt::test
       CHECK(std::filesystem::exists(logFile));
 
       auto ifs = std::ifstream{logFile};
-      auto content = std::string{(std::istreambuf_iterator<char>{ifs}), std::istreambuf_iterator<char>{}};
+      auto const content = std::string{(std::istreambuf_iterator<char>{ifs}), std::istreambuf_iterator<char>{}};
 
       CHECK(content.contains("Logging initialized"));
       CHECK(content.contains("Test app debug log"));
@@ -93,7 +93,7 @@ namespace ao::rt::test
 
       Log::shutdown();
       auto const registeredAfterShutdown = tryRegisterFatalSink(&tryAcceptTestFatal);
-      auto unregister = gsl_lite::finally([] { std::ignore = tryUnregisterFatalSink(&tryAcceptTestFatal); });
+      auto const unregister = gsl_lite::finally([] { std::ignore = tryUnregisterFatalSink(&tryAcceptTestFatal); });
       REQUIRE(registeredAfterShutdown);
       CHECK(tryUnregisterFatalSink(&tryAcceptTestFatal));
     }

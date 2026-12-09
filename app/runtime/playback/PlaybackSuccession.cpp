@@ -595,7 +595,7 @@ namespace ao::rt
 
       pending.request = *requestRes;
       auto const sourceListId = pending.sourceListId;
-      auto pendingPtr = std::make_shared<PendingLookahead>(std::move(pending));
+      auto const pendingPtr = std::make_shared<PendingLookahead>(std::move(pending));
       auto const pendingWeakPtr = std::weak_ptr{pendingPtr};
       pendingLookaheadPtr = pendingPtr;
 
@@ -780,7 +780,7 @@ namespace ao::rt
         return std::nullopt;
       }
 
-      auto startIndex = sessionPtr->indexOf(failedTrackId).value_or(sessionPtr->cursor().anchor().anchorIndex());
+      auto const startIndex = sessionPtr->indexOf(failedTrackId).value_or(sessionPtr->cursor().anchor().anchorIndex());
 
       for (std::size_t offset = 1; offset <= projectionSize; ++offset)
       {
@@ -1019,7 +1019,7 @@ namespace ao::rt
         return;
       }
 
-      auto adoptedRes =
+      auto const adoptedRes =
         sessionPtr->adoptCurrent(event.trackId, event.optPreparedNextToken, ShuffleHistory::TransitionOrigin::Forward);
 
       if (!adoptedRes)
@@ -1539,7 +1539,7 @@ namespace ao::rt
 
   PlaybackSuccessionState const& PlaybackSuccession::state() const
   {
-    auto* const impl = checkedImpl();
+    auto const* const impl = checkedImpl();
     return impl->state;
   }
 
@@ -1582,7 +1582,7 @@ namespace ao::rt
 
   bool PlaybackSuccession::hasActivePlaybackSession() const
   {
-    auto* const impl = checkedImpl();
+    auto const* const impl = checkedImpl();
     return impl->sessionPtr != nullptr;
   }
 

@@ -32,7 +32,7 @@ namespace ao::winui::test
 
   TEST_CASE("MemoryRandomAccessStream - prepared storage wraps exact bytes without another payload write")
   {
-    auto apartment = Apartment{};
+    auto const apartment = Apartment{};
     auto const expected = std::array{std::byte{0x10}, std::byte{0x20}, std::byte{0x30}};
     auto prepared = prepareMemoryRandomAccessStream(expected);
 

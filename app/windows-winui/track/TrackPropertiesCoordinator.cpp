@@ -92,7 +92,7 @@ namespace ao::winui
 
     void setSuggestionItems(AutoSuggestBox const& input, std::span<std::string const> const suggestions)
     {
-      auto items = winrt::single_threaded_observable_vector<IInspectable>();
+      auto const items = winrt::single_threaded_observable_vector<IInspectable>();
 
       for (auto const& suggestion : suggestions)
       {
@@ -192,7 +192,7 @@ namespace ao::winui
     auto tags = std::vector<std::string>{};
     auto sessionRes = [&] -> Result<uimodel::TrackAuthoringSession>
     {
-      auto snapshot = _editing.library().snapshot();
+      auto const snapshot = _editing.library().snapshot();
       auto boundRes = uimodel::prepareTrackProperties(_editing, snapshot, _trackIds, _formSpec, baseline);
 
       if (!boundRes)
@@ -297,7 +297,7 @@ namespace ao::winui
     _optAdditionRejection.reset();
     _retryFeedback = TrackPropertiesRetryFeedback::None;
 
-    auto content = StackPanel{};
+    auto const content = StackPanel{};
     content.Spacing(kSectionSpacing);
 
     buildCreditsSection(content);
@@ -306,27 +306,27 @@ namespace ao::winui
     buildCustomMetadataSection(content);
     buildTechnicalSection(content);
 
-    auto scroll = ScrollViewer{};
+    auto const scroll = ScrollViewer{};
     scroll.VerticalScrollBarVisibility(ScrollBarVisibility::Auto);
     scroll.VerticalScrollMode(ScrollMode::Enabled);
     scroll.HorizontalScrollBarVisibility(ScrollBarVisibility::Disabled);
     scroll.Content(content);
 
-    auto layout = Grid{};
+    auto const layout = Grid{};
     layout.MaxHeight(kDialogMaxContentHeight);
-    auto fieldsRow = RowDefinition{};
+    auto const fieldsRow = RowDefinition{};
     fieldsRow.Height(GridLength{.Value = 1.0, .GridUnitType = GridUnitType::Star});
-    auto feedbackRow = RowDefinition{};
+    auto const feedbackRow = RowDefinition{};
     feedbackRow.Height(GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto});
     layout.RowDefinitions().Append(fieldsRow);
     layout.RowDefinitions().Append(feedbackRow);
-    auto recoveryRow = RowDefinition{};
+    auto const recoveryRow = RowDefinition{};
     recoveryRow.Height(GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto});
     layout.RowDefinitions().Append(recoveryRow);
     layout.Children().Append(scroll);
 
     // Keep the reason Save is blocked visible when the user is far down the form.
-    auto feedback = StackPanel{};
+    auto const feedback = StackPanel{};
     _errorText = TextBlock{};
     _errorText.TextWrapping(TextWrapping::Wrap);
     _errorText.Visibility(Visibility::Collapsed);
@@ -341,7 +341,7 @@ namespace ao::winui
     feedback.Children().Append(_unstagedInputHint);
 
     // Long diagnostics can include user input. Keep the fields reachable without truncating the error.
-    auto feedbackScroll = ScrollViewer{};
+    auto const feedbackScroll = ScrollViewer{};
     feedbackScroll.MaxHeight(kDialogMaxFeedbackHeight);
     feedbackScroll.HorizontalScrollBarVisibility(ScrollBarVisibility::Disabled);
     feedbackScroll.VerticalScrollBarVisibility(ScrollBarVisibility::Auto);
@@ -378,7 +378,7 @@ namespace ao::winui
 
     for (auto const& row : _formModel.segmentRows())
     {
-      auto value = TextBox{};
+      auto const value = TextBox{};
       value.Header(winrt::box_value(winrt::to_hstring(row.label)));
       value.Text(winrt::to_hstring(row.text));
       value.IsReadOnly(true);
@@ -400,7 +400,7 @@ namespace ao::winui
 
     if (projection.controlKind == uimodel::TrackPropertiesFormEditorKind::ReadonlyText)
     {
-      auto value = TextBox{};
+      auto const value = TextBox{};
       value.Header(winrt::box_value(winrt::to_hstring(projection.label)));
       value.Text(winrt::to_hstring(projection.text));
       value.IsReadOnly(true);
@@ -476,7 +476,7 @@ namespace ao::winui
 
     if (projection.enabled && (targetCount > 1 || (targetCount == 1 && row.field == rt::TrackField::Title)))
     {
-      auto label = TextBlock{};
+      auto const label = TextBlock{};
       label.Text(winrt::to_hstring(i18n::requiredFormat(_textCatalog,
                                                         i18n::MessageId::TrackClearFieldForTracks,
                                                         {{"field", projection.label}, {"count", targetCount}})));
@@ -484,7 +484,7 @@ namespace ao::winui
       editor.clearCheck = CheckBox{};
       editor.clearCheck.Content(label);
       Automation::AutomationProperties::SetName(editor.clearCheck, label.Text());
-      auto toggled = [this](IInspectable const& sender, RoutedEventArgs const&)
+      auto const toggled = [this](IInspectable const& sender, RoutedEventArgs const&)
       { handleClearToggled(sender.as<CheckBox>()); };
       editor.checkedRevoker = editor.clearCheck.Checked(winrt::auto_revoke, toggled);
       editor.uncheckedRevoker = editor.clearCheck.Unchecked(winrt::auto_revoke, toggled);
@@ -603,7 +603,7 @@ namespace ao::winui
     detachTagInput();
     content.Children().Append(makeSectionHeading(i18n::requiredText(_textCatalog, i18n::MessageId::TrackFieldTags)));
 
-    auto hint = TextBlock{};
+    auto const hint = TextBlock{};
     hint.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesTagsHint)));
     hint.TextWrapping(TextWrapping::Wrap);
     hint.Opacity(kHintTextOpacity);
@@ -614,10 +614,10 @@ namespace ao::winui
     content.Children().Append(_tagRows);
     rebuildTagRows();
 
-    auto addRow = Grid{};
-    auto inputColumn = ColumnDefinition{};
+    auto const addRow = Grid{};
+    auto const inputColumn = ColumnDefinition{};
     inputColumn.Width(GridLength{.Value = 1.0, .GridUnitType = GridUnitType::Star});
-    auto buttonColumn = ColumnDefinition{};
+    auto const buttonColumn = ColumnDefinition{};
     buttonColumn.Width(GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto});
     addRow.ColumnDefinitions().Append(inputColumn);
     addRow.ColumnDefinitions().Append(buttonColumn);
@@ -695,20 +695,20 @@ namespace ao::winui
 
     auto const appendTagRow = [this](std::string const& tag, bool const restore)
     {
-      auto row = Grid{};
-      auto textColumn = ColumnDefinition{};
+      auto const row = Grid{};
+      auto const textColumn = ColumnDefinition{};
       textColumn.Width(GridLength{.Value = 1.0, .GridUnitType = GridUnitType::Star});
-      auto buttonColumn = ColumnDefinition{};
+      auto const buttonColumn = ColumnDefinition{};
       buttonColumn.Width(GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto});
       row.ColumnDefinitions().Append(textColumn);
       row.ColumnDefinitions().Append(buttonColumn);
 
-      auto label = TextBlock{};
+      auto const label = TextBlock{};
       label.Text(winrt::to_hstring(uimodel::formatTagName(tag)));
       label.VerticalAlignment(VerticalAlignment::Center);
       row.Children().Append(label);
 
-      auto remove = Button{};
+      auto const remove = Button{};
       remove.Content(winrt::box_value(winrt::to_hstring(i18n::requiredText(
         _textCatalog, restore ? i18n::MessageId::CommonAdd : i18n::MessageId::WinUiTrackPropertiesDelete))));
       remove.IsEnabled(acceptsFieldGesture());
@@ -767,11 +767,11 @@ namespace ao::winui
 
     auto const suggestions = trackPropertyTagSuggestions(
       _completion.tags(), winrt::to_string(_tagInput.Text()), _currentTags, kSuggestionLimit);
-    auto items = winrt::single_threaded_observable_vector<IInspectable>();
+    auto const items = winrt::single_threaded_observable_vector<IInspectable>();
 
     for (auto const& suggestion : suggestions)
     {
-      auto row = TextBlock{};
+      auto const row = TextBlock{};
       row.Text(winrt::to_hstring(suggestion.label));
       row.Tag(winrt::box_value(winrt::to_hstring(suggestion.value)));
       items.Append(row);
@@ -857,12 +857,12 @@ namespace ao::winui
       appendCustomEditor(item);
     }
 
-    auto addRow = Grid{};
-    auto keyColumn = ColumnDefinition{};
+    auto const addRow = Grid{};
+    auto const keyColumn = ColumnDefinition{};
     keyColumn.Width(GridLength{.Value = 1.0, .GridUnitType = GridUnitType::Star});
-    auto valueColumn = ColumnDefinition{};
+    auto const valueColumn = ColumnDefinition{};
     valueColumn.Width(GridLength{.Value = 1.0, .GridUnitType = GridUnitType::Star});
-    auto buttonColumn = ColumnDefinition{};
+    auto const buttonColumn = ColumnDefinition{};
     buttonColumn.Width(GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto});
     addRow.ColumnDefinitions().Append(keyColumn);
     addRow.ColumnDefinitions().Append(valueColumn);
@@ -913,16 +913,16 @@ namespace ao::winui
 
   void TrackPropertiesCoordinator::appendCustomEditor(rt::CustomMetadataItem const& item)
   {
-    auto panel = Grid{};
-    auto valueColumn = ColumnDefinition{};
+    auto const panel = Grid{};
+    auto const valueColumn = ColumnDefinition{};
     valueColumn.Width(GridLength{.Value = 1.0, .GridUnitType = GridUnitType::Star});
-    auto buttonColumn = ColumnDefinition{};
+    auto const buttonColumn = ColumnDefinition{};
     buttonColumn.Width(GridLength{.Value = 0.0, .GridUnitType = GridUnitType::Auto});
     panel.ColumnDefinitions().Append(valueColumn);
     panel.ColumnDefinitions().Append(buttonColumn);
     panel.ColumnSpacing(kRowSpacing);
 
-    auto value = TextBox{};
+    auto const value = TextBox{};
     value.Header(winrt::box_value(winrt::to_hstring(item.key)));
     auto const editable = item.presentOnAll && !item.value.mixed;
     auto const display = editable ? item.value.optValue.value_or("")
@@ -931,7 +931,7 @@ namespace ao::winui
     value.IsEnabled(editable && _optSession && !_sessionInvalid);
     panel.Children().Append(value);
 
-    auto remove = Button{};
+    auto const remove = Button{};
     remove.Content(winrt::box_value(
       winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::WinUiTrackPropertiesDelete))));
     remove.VerticalAlignment(VerticalAlignment::Bottom);
@@ -966,7 +966,7 @@ namespace ao::winui
 
   void TrackPropertiesCoordinator::appendNewCustomEditor(std::string key, std::string valueText)
   {
-    auto item = rt::CustomMetadataItem{
+    auto const item = rt::CustomMetadataItem{
       .key = key,
       .value = {.optValue = valueText},
       .presentOnAll = true,
@@ -1224,7 +1224,7 @@ namespace ao::winui
     {
       for (auto const& child : _creditsPreview.Children())
       {
-        if (auto control = child.try_as<Control>(); control)
+        if (auto const control = child.try_as<Control>(); control)
         {
           control.IsEnabled(canEdit && !_formModel.creditsEditor().isEditing());
         }

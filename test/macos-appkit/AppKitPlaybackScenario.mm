@@ -588,7 +588,7 @@ namespace ao::appkit::test
       auto anchorTransport = rt::PlaybackTransportSnapshot{};
       auto anchorElapsed = std::chrono::milliseconds{};
       std::size_t previewsBeforeRetirement = 0;
-      auto previewSub = service.events().onSeekPreview(
+      auto const previewSub = service.events().onSeekPreview(
         [&](std::chrono::milliseconds)
         {
           ++observation.previewCount;

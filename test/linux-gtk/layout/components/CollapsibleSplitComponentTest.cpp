@@ -105,7 +105,7 @@ namespace ao::gtk::layout::test
       doc.root.props["orientation"] = LayoutValue{std::string{"horizontal"}};
       doc.root.props["position"] = LayoutValue{static_cast<std::int64_t>(120)};
 
-      auto workspaceNode = LayoutNode{.type = "spacer"};
+      auto const workspaceNode = LayoutNode{.type = "spacer"};
       auto detailNode = LayoutNode{.type = "spacer"};
       detailNode.layout["widthRequest"] = LayoutValue{static_cast<std::int64_t>(900)};
       doc.root.children.push_back(workspaceNode);
@@ -242,12 +242,12 @@ namespace ao::gtk::layout::test
       auto allocationHost = AllocationHost{compPtr->widget()};
 
       allocationHost.allocateChild(834, 300);
-      auto firstMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
+      auto const firstMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
       CHECK(firstMeasure.minimum == 250);
       CHECK(firstMeasure.natural == 250);
 
       allocationHost.allocateChild(2000, 300);
-      auto secondMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
+      auto const secondMeasure = measureWidget(*paneSizer, Gtk::Orientation::HORIZONTAL);
       CHECK(secondMeasure.minimum == 600);
       CHECK(secondMeasure.natural == 600);
     }

@@ -2090,7 +2090,7 @@ namespace ao::rt
       return {};
     }
 
-    auto handlerPtr =
+    auto const handlerPtr =
       std::make_shared<compat::MoveOnlyFunction<void(TrackListProjectionDeltaBatch const&)>>(std::move(handler));
     auto subscription = _implPtr->changedSignal.connect([handlerPtr](TrackListProjectionDeltaBatch const& batch)
                                                         { (*handlerPtr)(batch); });

@@ -241,7 +241,7 @@ namespace ao::media::test
 
     auto const payload = makePayload({"TITLE=First", "TITLE=Second"});
     auto entries = std::vector<std::pair<std::uint32_t, std::string_view>>{};
-    auto visitor = Visitor{.entries = entries};
+    auto const visitor = Visitor{.entries = entries};
     CHECK(tryVisitVorbisComments(payload, VorbisCommentTrailing::Rejected, visitor));
     CHECK(visitor.calls == 0);
     REQUIRE(entries.size() == 2);

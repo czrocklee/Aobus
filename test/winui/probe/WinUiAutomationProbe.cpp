@@ -218,7 +218,7 @@ namespace
       return false;
     }
 
-    auto owner = ao::utility::ScopedRegistration{[token] { ::CloseHandle(token); }};
+    auto const owner = ao::utility::ScopedRegistration{[token] { ::CloseHandle(token); }};
     ::DWORD bytes = 0;
     ::GetTokenInformation(token, TokenUser, nullptr, 0, &bytes);
     auto storage = std::vector<std::byte>(bytes);
@@ -676,7 +676,7 @@ namespace
     void OnLaunched(LaunchActivatedEventArgs const& /*args*/)
     {
       auto const locale = _optListPreviewLocale.value_or("en");
-      auto resourceRes = ao::winui::configureResourceLanguage(locale);
+      auto const resourceRes = ao::winui::configureResourceLanguage(locale);
       auto catalogRes = ao::i18n::MessageCatalog::create(locale);
       auto orderingRes = ao::i18n::createIcuTextOrderingPolicy(locale);
 
@@ -2046,7 +2046,7 @@ namespace
 
     void requireQuickFilterViews(std::string_view const filter, std::size_t const count)
     {
-      auto& views = _sessionPtr->runtime().views();
+      auto const& views = _sessionPtr->runtime().views();
       auto const a = activeState();
       auto const b = views.trackListState(_modernFilteredViewId);
       auto const aProjectionRes = views.findTrackListProjection(a.id);
@@ -2487,7 +2487,7 @@ namespace
           return;
         }
 
-        auto options = BringIntoViewOptions{};
+        auto const options = BringIntoViewOptions{};
         options.AnimationDesired(false);
         _previewStatus.StartBringIntoView(options);
         afterFrame(&WinUiAutomationProbe::localizedPreviewReady);
@@ -2794,7 +2794,7 @@ namespace
       _stage = "Technical presentation and pin after picker choice";
       checkComposerPreset(ao::rt::BuiltinPreset::Technical, ao::rt::BuiltinPreset::Technical);
 
-      if (auto backRes = _sessionPtr->runtime().workspace().goBack(); !backRes)
+      if (auto const backRes = _sessionPtr->runtime().workspace().goBack(); !backRes)
       {
         fail("Back was unavailable after the picker command");
         finish();
@@ -2809,7 +2809,7 @@ namespace
       _stage = "Back after picker choice";
       checkComposerPreset(ao::rt::BuiltinPreset::ClassicalComposers, ao::rt::BuiltinPreset::Technical);
 
-      if (auto forwardRes = _sessionPtr->runtime().workspace().goForward(); !forwardRes)
+      if (auto const forwardRes = _sessionPtr->runtime().workspace().goForward(); !forwardRes)
       {
         fail("Forward was unavailable after replaying the previous composer presentation");
         finish();
@@ -2940,7 +2940,8 @@ namespace
       check(state.id == _allTracksViewId && state.listId == ao::rt::kAllTracksListId &&
               state.filterExpression.empty() && state.selection == std::vector{_seed.summaryTracks.back()},
             "the grouped audit must resume on the original unfiltered All Tracks view with its selection");
-      auto presentationRes = _sessionPtr->runtime().workspace().setActivePresentation(ao::rt::BuiltinPreset::Albums);
+      auto const presentationRes =
+        _sessionPtr->runtime().workspace().setActivePresentation(ao::rt::BuiltinPreset::Albums);
       check(static_cast<bool>(presentationRes), "could not select the real album-grouped presentation");
 
       if (!presentationRes)
@@ -3050,7 +3051,7 @@ namespace
     void canarySetup()
     {
       _canaries = Controls::StackPanel{};
-      auto add = [this](UIElement const& element, wchar_t const* id)
+      auto const add = [this](UIElement const& element, wchar_t const* id)
       {
         AutomationProperties::SetAutomationId(element, id);
         _canaries.Children().Append(element);
@@ -3061,7 +3062,7 @@ namespace
       auto textButton = Button{};
       textButton.Content(winrt::box_value(L"Visible text"));
       add(textButton, L"text-content");
-      auto label = Controls::TextBlock{};
+      auto const label = Controls::TextBlock{};
       label.Text(L"External label");
       _canaries.Children().Append(label);
       auto labelled = Button{};
@@ -3149,7 +3150,7 @@ namespace
 
       _root.Children().RemoveAt(index);
       _canaries = nullptr;
-      auto volume = findVisual<Button>(_root, L"Volume");
+      auto const volume = findVisual<Button>(_root, L"Volume");
       check(static_cast<bool>(volume), "shipping volume button missing");
 
       if (!volume)
@@ -3194,7 +3195,7 @@ namespace
 
     void openMore()
     {
-      auto more = findVisual<Button>(_root, L"More");
+      auto const more = findVisual<Button>(_root, L"More");
       check(static_cast<bool>(more), "shipping More button missing");
 
       if (!more)

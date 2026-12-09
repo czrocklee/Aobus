@@ -152,11 +152,11 @@ namespace ao::gtk::test
                                        cachingId = library::test::addTrackWithUniqueFixtureUri(
                                          musicLibrary, library::test::TrackSpec{.uri = "cache.flac"});
                                      }};
-    auto& runtime = fixture.runtime();
+    auto const& runtime = fixture.runtime();
 
     SECTION("Basic data loading")
     {
-      auto provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+      auto const provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
       Glib::RefPtr<TrackRowObject> const row1Ptr = provider.trackRow(basicId1);
       REQUIRE(row1Ptr);
@@ -181,7 +181,7 @@ namespace ao::gtk::test
 
     SECTION("UTF-8 metadata survives row materialization")
     {
-      auto provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+      auto const provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
       auto const rowPtr = provider.trackRow(utf8Id);
       REQUIRE(rowPtr);
@@ -202,7 +202,7 @@ namespace ao::gtk::test
 
     SECTION("Lookup retains and shares cached rows")
     {
-      auto provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+      auto const provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
       auto const ids = std::array{helperId, cachingId};
       auto rows = std::array<Glib::RefPtr<TrackRowObject>, 2>{};
       CHECK(provider.cachedRowCount() == 0);
@@ -243,7 +243,7 @@ namespace ao::gtk::test
 
     SECTION("Non-existent track")
     {
-      auto provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+      auto const provider = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
       auto const rowPtr = provider.trackRow(TrackId{999});
       CHECK_FALSE(rowPtr);
     }
@@ -253,7 +253,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto& runtime = fixture.runtime();
+    auto const& runtime = fixture.runtime();
     auto const trackId = addRuntimeTrack(fixture.owner(), {.title = "Track with relocated media"});
     auto const optUri = runtime.library().snapshot().trackUri(trackId);
     REQUIRE(optUri);
@@ -332,7 +332,7 @@ namespace ao::gtk::test
     auto ids = std::vector<TrackId>{};
     auto fixture = GtkRuntimeFixture{[&](library::MusicLibrary& library) { ids = seedLibrary(library, kRowCount); }};
     REQUIRE(ids.size() == kRowCount);
-    auto cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
 
     struct RetainedRow final
     {
@@ -443,7 +443,7 @@ namespace ao::gtk::test
                                                       {"First", library::CreditKind::Conductor, "Lead"},
                                                       {"Second", library::CreditKind::Conductor, "Guest"}}});
                                      }};
-    auto cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
     auto rowPtr = cache.trackRow(id);
     REQUIRE(rowPtr);
     CHECK(rowPtr->stringField(rt::TrackField::Conductor)->raw() == "First");

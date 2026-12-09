@@ -98,7 +98,7 @@ namespace ao::rt::test
 
     void checkEmptyLibrary(library::MusicLibrary const& storage)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       CHECK(storage.libraryRevision(transaction) == 0);
       CHECK(storage.tracks().reader(transaction).entryCount() == 0);
       auto const manifest = storage.manifest().reader(transaction);
@@ -107,7 +107,7 @@ namespace ao::rt::test
 
     void checkStoredWav(library::MusicLibrary const& storage, TrackId id, std::string_view uri)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       auto const reader = storage.tracks().reader(transaction);
       CHECK(reader.entryCount() == 1);
       auto const optTrack = reader.get(id, library::TrackStore::Reader::LoadMode::Both);
@@ -306,7 +306,7 @@ namespace ao::rt::test
     CHECK(appliedRes->insertedIds.empty());
     CHECK(appliedRes->relinkedIds == createdRes->trackIds);
 
-    auto transaction = storage.readTransaction();
+    auto const transaction = storage.readTransaction();
     auto const manifest = storage.manifest().reader(transaction);
     CHECK_FALSE(manifest.get(oldUri));
     auto const optCarrier = manifest.get(newUri);
@@ -364,7 +364,7 @@ namespace ao::rt::test
     CHECK(appliedRes->failureCount == 0);
     CHECK(appliedRes->relinkedIds == createdRes->trackIds);
     checkStoredWav(storage, createdRes->trackId, newUri);
-    auto transaction = storage.readTransaction();
+    auto const transaction = storage.readTransaction();
     CHECK_FALSE(storage.manifest().reader(transaction).get(oldUri));
   }
 

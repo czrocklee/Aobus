@@ -56,7 +56,7 @@ namespace ao::gtk::layout
         continue;
       }
 
-      auto ctx = _contextProvider.actionContext(exported.id);
+      auto const ctx = _contextProvider.actionContext(exported.id);
       auto const state = _registry.state(exported.id, ctx);
       exported.actionPtr->set_enabled(state.enabled);
     }
@@ -80,9 +80,9 @@ namespace ao::gtk::layout
         continue;
       }
 
-      auto actionPtr = Gio::SimpleAction::create(actionSchema.id);
+      auto const actionPtr = Gio::SimpleAction::create(actionSchema.id);
 
-      auto ctx = contextProvider.actionContext(actionSchema.id);
+      auto const ctx = contextProvider.actionContext(actionSchema.id);
       auto const initialState = registry.state(actionSchema.id, ctx);
       actionPtr->set_enabled(initialState.enabled);
 

@@ -130,7 +130,7 @@ namespace ao::rt::test
 
     CoverFacts readCoverFacts(library::MusicLibrary const& ml, TrackId const trackId)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
 
@@ -147,8 +147,8 @@ namespace ao::rt::test
 
     std::size_t resourceRowCount(library::MusicLibrary const& ml)
     {
-      auto transaction = ml.readTransaction();
-      auto reader = ml.resources().reader(transaction);
+      auto const transaction = ml.readTransaction();
+      auto const reader = ml.resources().reader(transaction);
       std::size_t count = 0;
 
       for ([[maybe_unused]] auto const& row : reader)
@@ -161,7 +161,7 @@ namespace ao::rt::test
 
     std::uint64_t readLibraryRevision(library::MusicLibrary const& ml)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       return ml.libraryRevision(transaction);
     }
 
@@ -232,7 +232,7 @@ namespace ao::rt::test
 
     void checkCurationSurvived(library::MusicLibrary const& ml, TrackId const trackId)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
 
@@ -259,9 +259,9 @@ namespace ao::rt::test
     REQUIRE_THROWS_AS(operation.run(stopSource.get_token()), async::OperationCancelled);
     CHECK(operation.isCancelled());
 
-    auto transaction = libraryFixture.library().readTransaction();
-    auto trackReader = libraryFixture.library().tracks().reader(transaction);
-    auto manifestReader = libraryFixture.library().manifest().reader(transaction);
+    auto const transaction = libraryFixture.library().readTransaction();
+    auto const trackReader = libraryFixture.library().tracks().reader(transaction);
+    auto const manifestReader = libraryFixture.library().manifest().reader(transaction);
     CHECK(trackReader.begin() == trackReader.end());
     CHECK(manifestReader.begin() == manifestReader.end());
   }
@@ -298,7 +298,7 @@ namespace ao::rt::test
     CHECK(result.failureCount == 0);
     CHECK(counts.failed == 0);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optView = ml.tracks().reader(transaction).get(trackIds.front());
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "Test Title");
@@ -337,7 +337,7 @@ namespace ao::rt::test
     CHECK(failures.lastStage == "serialize");
     CHECK(failures.lastMessage.contains("Track title"));
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.tracks().reader(transaction).entryCount() == 0);
     CHECK_FALSE(ml.manifest().reader(transaction).get("malformed.mp3"));
     CHECK(ml.dictionary().size() == 0);
@@ -375,7 +375,7 @@ namespace ao::rt::test
     CHECK(runRes->failureCount == 0);
     CHECK(counts.failed == 0);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->status() == library::FileStatus::Available);
@@ -403,9 +403,9 @@ namespace ao::rt::test
         databasePath,
         {.flags = lmdb::kEnvNoTls, .maxDatabases = 8, .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
-      auto hotDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_hot");
-      auto coldDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
-      auto manifestDatabase = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
+      auto const hotDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_hot");
+      auto const coldDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
+      auto const manifestDatabase = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
       constexpr auto kLastTrackId = std::numeric_limits<std::uint32_t>::max();
       REQUIRE(hotDatabase.writer(transaction).create(kLastTrackId, library::test::makeHotData({}, "Last Track")));
       REQUIRE(coldDatabase.writer(transaction).create(kLastTrackId, library::test::makeColdData({}, "missing.flac")));
@@ -436,7 +436,7 @@ namespace ao::rt::test
     CHECK(res.error().code == Error::Code::ResourceExhausted);
     CHECK(counts.failed == 0);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.libraryRevision(transaction) == revisionBefore);
     CHECK_FALSE(ml.dictionary().findId("Test Artist"));
     REQUIRE(ml.tracks().reader(transaction).get(TrackId{kLastTrackId}));
@@ -471,8 +471,8 @@ namespace ao::rt::test
 
     REQUIRE(transaction.commit());
 
-    auto readTransaction = ml.readTransaction();
-    auto reader = ml.tracks().reader(readTransaction);
+    auto const readTransaction = ml.readTransaction();
+    auto const reader = ml.tracks().reader(readTransaction);
     std::size_t trackCount = 0;
 
     for ([[maybe_unused]] auto const& entry : reader)
@@ -532,7 +532,7 @@ namespace ao::rt::test
     CHECK(runRes->failureCount == 0);
     CHECK(counts.failed == 0);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get("first-new.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->audioPayloadLength() == cachedPayloadLength);
@@ -613,9 +613,9 @@ namespace ao::rt::test
     CHECK(sawFingerprinting);
     CHECK(progressCount >= 2);
 
-    auto transaction = ml.readTransaction();
-    auto trackReader = ml.tracks().reader(transaction);
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const transaction = ml.readTransaction();
+    auto const trackReader = ml.tracks().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
     CHECK(trackReader.begin() == trackReader.end());
     CHECK(manifestReader.begin() == manifestReader.end());
   }
@@ -661,9 +661,9 @@ namespace ao::rt::test
     CHECK(counts.failed == 0);
     CHECK(sawChunkProgress);
 
-    auto transaction = ml.readTransaction();
-    auto trackReader = ml.tracks().reader(transaction);
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const transaction = ml.readTransaction();
+    auto const trackReader = ml.tracks().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
     CHECK(trackReader.begin() == trackReader.end());
     CHECK(manifestReader.begin() == manifestReader.end());
   }
@@ -772,7 +772,7 @@ namespace ao::rt::test
     std::uint64_t oldPayloadLength = 0;
     auto oldSignature = utility::Hash128{};
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
       REQUIRE(optManifest);
       oldPayloadLength = optManifest->audioPayloadLength();
@@ -806,7 +806,7 @@ namespace ao::rt::test
     CHECK(result.failureCount == 0);
     CHECK(counts.failed == 0);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->mtime() == FileTimestamp{.seconds = 1750000010, .nanoseconds = 250000000});
@@ -845,7 +845,7 @@ namespace ao::rt::test
     auto runRes = executor.run();
     REQUIRE(runRes);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->status() == library::FileStatus::Missing);
@@ -881,7 +881,7 @@ namespace ao::rt::test
     std::uint64_t originalPayloadLength = 0;
     auto originalSignature = utility::Hash128{};
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optManifest = ml.manifest().reader(transaction).get("song.flac");
       REQUIRE(optManifest);
       originalPayloadLength = optManifest->audioPayloadLength();
@@ -950,8 +950,8 @@ namespace ao::rt::test
     CHECK(sawFingerprinting);
     CHECK(std::ranges::is_sorted(progressFractions));
 
-    auto transaction = ml.readTransaction();
-    auto trackReader = ml.tracks().reader(transaction);
+    auto const transaction = ml.readTransaction();
+    auto const trackReader = ml.tracks().reader(transaction);
     auto const optView = trackReader.get(originalTrackId, library::TrackStore::Reader::LoadMode::Both);
     REQUIRE(optView);
 
@@ -961,7 +961,7 @@ namespace ao::rt::test
     CHECK(hasTag(spec, "favorite"));
     CHECK(hasCustomMetadata(spec, "catalog", "AOB-42"));
 
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
     auto const optOldManifest = manifestReader.get("song.flac");
     CHECK_FALSE(optOldManifest);
 
@@ -1044,13 +1044,13 @@ namespace ao::rt::test
     CHECK(counts.failed == 1);
     CHECK(sawFingerprinting);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optView =
       ml.tracks().reader(transaction).get(originalTrackId, library::TrackStore::Reader::LoadMode::Both);
     REQUIRE(optView);
     CHECK(optView->property().uri() == "song.flac");
 
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
     CHECK(manifestReader.get("song.flac"));
     auto const optNewManifest = manifestReader.get("renamed.flac");
     CHECK_FALSE(optNewManifest);
@@ -1089,7 +1089,7 @@ namespace ao::rt::test
 
     auto const revisionBeforeRevalidation = [&]
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       return ml.libraryRevision(transaction);
     }();
 
@@ -1104,9 +1104,9 @@ namespace ao::rt::test
     CHECK(runRes->failureCount == 1);
     CHECK(counts.failed == 1);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.libraryRevision(transaction) == revisionBeforeRevalidation);
-    auto trackReader = ml.tracks().reader(transaction);
+    auto const trackReader = ml.tracks().reader(transaction);
     std::size_t trackCount = 0;
 
     for ([[maybe_unused]] auto const& entry : trackReader)
@@ -1119,7 +1119,7 @@ namespace ao::rt::test
     REQUIRE(optOriginalTrack);
     CHECK(optOriginalTrack->property().uri() == "song.flac");
 
-    auto manifestReader = ml.manifest().reader(transaction);
+    auto const manifestReader = ml.manifest().reader(transaction);
     CHECK(manifestReader.get("song.flac"));
     CHECK_FALSE(manifestReader.get("renamed.flac"));
     CHECK_FALSE(manifestReader.get("new.flac"));
@@ -1152,8 +1152,8 @@ namespace ao::rt::test
     REQUIRE(runRes->insertedIds.size() == 1);
     CHECK(counts.failed == 0);
 
-    auto transaction = ml.readTransaction();
-    auto trackReader = ml.tracks().reader(transaction);
+    auto const transaction = ml.readTransaction();
+    auto const trackReader = ml.tracks().reader(transaction);
     CHECK(trackReader.get(unrelatedTrackId));
     auto const optTrack = trackReader.get(runRes->insertedIds.front(), library::TrackStore::Reader::LoadMode::Both);
     REQUIRE(optTrack);
@@ -1171,7 +1171,8 @@ namespace ao::rt::test
     auto const sourceFile = audio::test::requireAudioFixture("basic_metadata.flac");
     std::filesystem::copy_file(sourceFile, firstRoot / "song.flac");
 
-    auto firstLibrary = library::test::makeTestMusicLibrary(firstRoot, std::filesystem::path{temp.path()} / "first-db");
+    auto const firstLibrary =
+      library::test::makeTestMusicLibrary(firstRoot, std::filesystem::path{temp.path()} / "first-db");
     auto secondLibrary =
       library::test::makeTestMusicLibrary(secondRoot, std::filesystem::path{temp.path()} / "second-db");
     auto plan = LibraryScan{firstLibrary}.buildPlan().value();
@@ -1184,8 +1185,8 @@ namespace ao::rt::test
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::InvalidInput);
     CHECK_FALSE(sawProgress);
-    auto transaction = secondLibrary.readTransaction();
-    auto trackReader = secondLibrary.tracks().reader(transaction);
+    auto const transaction = secondLibrary.readTransaction();
+    auto const trackReader = secondLibrary.tracks().reader(transaction);
     CHECK(trackReader.begin() == trackReader.end());
   }
 
@@ -1221,8 +1222,8 @@ namespace ao::rt::test
     CHECK(counts.failed == 0);
     CHECK(sawReplayProgress);
 
-    auto transaction = ml.readTransaction();
-    auto trackReader = ml.tracks().reader(transaction);
+    auto const transaction = ml.readTransaction();
+    auto const trackReader = ml.tracks().reader(transaction);
     std::size_t trackCount = 0;
 
     for ([[maybe_unused]] auto const& entry : trackReader)
@@ -1266,7 +1267,7 @@ namespace ao::rt::test
     REQUIRE(result.insertedIds.size() == 1);
     CHECK(changedTrackIds(result) == result.insertedIds);
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optValidManifest = ml.manifest().reader(transaction).get("valid.flac");
     REQUIRE(optValidManifest);
     CHECK(optValidManifest->trackId() == result.insertedIds.front());
@@ -1383,7 +1384,7 @@ namespace ao::rt::test
     // a Resource row is append-only, and another carrier may still hold it.
     CHECK(readCoverFacts(ml, trackId).count == 0);
     CHECK(resourceRowCount(ml) == 1);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.resources().reader(transaction).get(before.primaryId));
     checkCurationSurvived(ml, trackId);
   }
@@ -1457,7 +1458,7 @@ namespace ao::rt::test
     CHECK(readCoverFacts(ml, trackId).count == 0);
     checkCurationSurvived(ml, trackId);
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId);
       REQUIRE(optView);
       CHECK(optView->property().uri() == "b.flac");

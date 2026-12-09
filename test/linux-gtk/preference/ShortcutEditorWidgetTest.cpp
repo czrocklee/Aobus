@@ -119,7 +119,7 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
 
     auto host = Gtk::Window{};
-    auto editor = ShortcutEditorWidget{
+    auto const editor = ShortcutEditorWidget{
       ao::test::englishMessageCatalog(), makeSchema(), uimodel::KeymapModel{uimodel::defaultKeymap()}, {}, host};
     drainGtkEvents();
 

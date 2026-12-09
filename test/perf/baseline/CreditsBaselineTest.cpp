@@ -266,8 +266,8 @@ namespace ao::rt::test
         [&] { visited = 0; },
         [&]
         {
-          auto transaction = fixture.storage.readTransaction();
-          auto reader = fixture.storage.tracks().reader(transaction);
+          auto const transaction = fixture.storage.readTransaction();
+          auto const reader = fixture.storage.tracks().reader(transaction);
           reader.visitTracks(fixture.ids,
                              library::TrackStore::Reader::LoadMode::Cold,
                              [&](TrackId, library::TrackView const& view)
@@ -305,7 +305,7 @@ namespace ao::rt::test
         [&] { rows = {}; },
         [&]
         {
-          auto snapshot = library.snapshot();
+          auto const snapshot = library.snapshot();
           rows.reserve(fixture.ids.size());
 
           for (auto const id : fixture.ids)
@@ -470,7 +470,7 @@ namespace ao::rt::test
 
       auto servicePtr = std::unique_ptr<CompletionService>{};
       auto vocabularies = std::array<std::span<VocabularyEntry const>, 9>{};
-      auto read = [&]
+      auto const read = [&]
       {
         vocabularies[0] = servicePtr->creditNames();
         vocabularies[1] = servicePtr->creditRoles();
@@ -484,7 +484,7 @@ namespace ao::rt::test
         vocabularies[7] = servicePtr->valuesFor(TrackField::Ensemble);
         vocabularies[8] = servicePtr->valuesFor(TrackField::Soloist);
       };
-      auto validate = [&]
+      auto const validate = [&]
       {
         requireVocabulary(vocabularies[0], names);
         requireVocabulary(vocabularies[1], roles);
@@ -604,7 +604,7 @@ namespace ao::rt::test
       }
 
       std::size_t publications = 0;
-      auto subscription = changes.onChanged([&](LibraryChangeSet const&) { ++publications; });
+      auto const subscription = changes.onChanged([&](LibraryChangeSet const&) { ++publications; });
 
       for (auto const& edit : edits)
       {
@@ -638,7 +638,7 @@ namespace ao::rt::test
             REQUIRE(replyRes);
             CHECK(replyRes->changes.size() == (isChanged ? targets.size() : 0));
             CHECK(publications == beforePublications + (isChanged ? 1 : 0));
-            auto snapshot = commands.library().snapshot();
+            auto const snapshot = commands.library().snapshot();
             CHECK(snapshot.revision() == revision + (isChanged ? 1 : 0));
 
             for (std::size_t index = 0; index < targets.size(); ++index)

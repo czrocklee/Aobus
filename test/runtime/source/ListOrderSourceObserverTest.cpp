@@ -33,11 +33,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - parent hide and re-entry preserve stored rank and position")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->remove(TrackId{2});
@@ -69,9 +69,9 @@ namespace ao::rt::test
     auto const hidden = libraryFixture.addTrack(library::test::makeTrackSpec("Hidden", 2010));
     auto const second = libraryFixture.addTrack(library::test::makeTrackSpec("Second", 2024));
     auto const third = libraryFixture.addTrack(library::test::makeTrackSpec("Third", 2024));
-    auto parentPtr = makeMutableTrackSource({third, hidden, first, second});
-    auto view = ListViewOwner{{second, hidden, third, first}};
-    auto orderPtr = std::make_shared<ListOrderSource>(view.view().orderTrackIds(), TrackSourceLease{parentPtr});
+    auto const parentPtr = makeMutableTrackSource({third, hidden, first, second});
+    auto const view = ListViewOwner{{second, hidden, third, first}};
+    auto const orderPtr = std::make_shared<ListOrderSource>(view.view().orderTrackIds(), TrackSourceLease{parentPtr});
     auto evaluator = SmartListEvaluator{libraryFixture.library()};
     auto quickFilter = SmartListSource{TrackSourceLease{orderPtr}, evaluator};
     quickFilter.setExpression("$year >= 2020");
@@ -100,11 +100,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - ignores parent reorder when membership is unchanged")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->replaceWithBatch(std::vector{TrackId{3}, TrackId{1}, TrackId{2}},
@@ -120,11 +120,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - empty stored order forwards the exact regular parent script")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto view = ListViewOwner{std::vector<TrackId>{}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const view = ListViewOwner{std::vector<TrackId>{}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
     auto const parentScript = delta::RegularTrackEditScript{
       .edits = {delta::RemoveRange{.start = 0, .trackIds = {TrackId{1}}},
@@ -142,11 +142,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - translates one mixed parent batch into one child batch")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->replaceWithBatch(std::vector{TrackId{1}, TrackId{3}, TrackId{4}},
@@ -169,11 +169,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - coalesces parent updates in effective order coordinates")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{3}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}, TrackId{4}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{3}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->publishBatch(delta::RegularTrackEditScript{
@@ -193,11 +193,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - unranked parent changes publish in tail coordinates")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{9}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{9}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->append(TrackId{8});
@@ -222,11 +222,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - parent reset rebuilds effective state without discarding stored intent")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}, TrackId{3}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     parentPtr->reset(std::vector{TrackId{3}, TrackId{1}});
@@ -241,11 +241,11 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - parent invalidation is terminal and emitted once")
   {
-    auto parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}});
-    auto view = ListViewOwner{{TrackId{1}, TrackId{2}}};
-    auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+    auto const parentPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}});
+    auto const view = ListViewOwner{{TrackId{1}, TrackId{2}}};
+    auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
     auto batches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       source.subscribe([&batches](TrackSourceDelta const& batch) noexcept { batches.push_back(batch); });
 
     TrackSourceAccess::invalidate(*parentPtr);
@@ -258,16 +258,17 @@ namespace ao::rt::test
 
   TEST_CASE("ListOrderSource - invalidation propagates through a leased order chain")
   {
-    auto rootPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
-    auto innerView = ListViewOwner{{TrackId{1}, TrackId{2}}};
-    auto innerPtr = std::make_shared<ListOrderSource>(innerView.view().orderTrackIds(), TrackSourceLease{rootPtr});
-    auto outerView = ListViewOwner{{TrackId{2}}};
-    auto outer = ListOrderSource{outerView.view().orderTrackIds(), TrackSourceLease{innerPtr}};
+    auto const rootPtr = makeMutableTrackSource({TrackId{1}, TrackId{2}, TrackId{3}});
+    auto const innerView = ListViewOwner{{TrackId{1}, TrackId{2}}};
+    auto const innerPtr =
+      std::make_shared<ListOrderSource>(innerView.view().orderTrackIds(), TrackSourceLease{rootPtr});
+    auto const outerView = ListViewOwner{{TrackId{2}}};
+    auto const outer = ListOrderSource{outerView.view().orderTrackIds(), TrackSourceLease{innerPtr}};
     auto innerBatches = std::vector<TrackSourceDelta>{};
     auto outerBatches = std::vector<TrackSourceDelta>{};
-    [[maybe_unused]] auto innerSubscription =
+    [[maybe_unused]] auto const innerSubscription =
       innerPtr->subscribe([&innerBatches](TrackSourceDelta const& batch) noexcept { innerBatches.push_back(batch); });
-    [[maybe_unused]] auto outerSubscription =
+    [[maybe_unused]] auto const outerSubscription =
       outer.subscribe([&outerBatches](TrackSourceDelta const& batch) noexcept { outerBatches.push_back(batch); });
 
     TrackSourceAccess::invalidate(*rootPtr);
@@ -283,11 +284,11 @@ namespace ao::rt::test
   TEST_CASE("ListOrderSource - lease pins its parent for the subscription lifetime")
   {
     auto parentPtr = makeMutableTrackSource({TrackId{1}});
-    auto weakParentPtr = std::weak_ptr<MutableTrackSource>{parentPtr};
-    auto view = ListViewOwner{{TrackId{1}}};
+    auto const weakParentPtr = std::weak_ptr<MutableTrackSource>{parentPtr};
+    auto const view = ListViewOwner{{TrackId{1}}};
 
     {
-      auto source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
+      auto const source = ListOrderSource{view.view().orderTrackIds(), TrackSourceLease{parentPtr}};
       parentPtr = nullptr;
 
       CHECK_FALSE(weakParentPtr.expired());

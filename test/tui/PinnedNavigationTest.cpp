@@ -209,7 +209,7 @@ namespace ao::tui::test
     fixture.shell.setNavigationPinned(false);
     REQUIRE(events.tryHandleEvent(ftxui::Event::Character('l')));
     auto const activeView = library.activeViewId();
-    auto render = [&](i18n::MessageCatalog const& catalog, std::int32_t const terminalColumns)
+    auto const render = [&](i18n::MessageCatalog const& catalog, std::int32_t const terminalColumns)
     {
       auto const& chooserRows = library.chooserRows();
       auto const columns =
@@ -375,7 +375,7 @@ namespace ao::tui::test
     auto events = fixture.makeEvents(library, plan);
     fixture.shell.focusNavigation();
     updateGeometry(fixture);
-    auto renderStatus = [&]
+    auto const renderStatus = [&]
     {
       return renderElement(statusBar(ao::test::englishMessageCatalog(),
                                      {.terminalColumns = 140,
@@ -428,7 +428,7 @@ namespace ao::tui::test
     auto controller = fixture.makeEvents(library);
     fixture.hitRegions.navigationPinBox = {.x_min = 25, .x_max = 25, .y_min = 10, .y_max = 10};
     fixture.hitRegions.detailToggleBox = {.x_min = 79, .x_max = 79, .y_min = 10, .y_max = 10};
-    auto move = [&](std::int32_t column, std::int32_t row)
+    auto const move = [&](std::int32_t column, std::int32_t row)
     {
       return controller.tryHandleEvent(
         Event::Mouse("", {.button = Mouse::None, .motion = Mouse::Moved, .x = column, .y = row}));

@@ -115,7 +115,7 @@ namespace ao::rt
                                          Requests::FlightToken const& token,
                                          std::vector<std::byte> bytes)
   {
-    auto resourceBytes = ResourceBytes{std::move(bytes)};
+    auto const resourceBytes = ResourceBytes{std::move(bytes)};
 
     if (!resourceBytes.empty())
     {
@@ -156,7 +156,7 @@ namespace ao::rt
 
   ResourceBytes ResourceByteMemoryCache::cached(ResourceId const resourceId)
   {
-    if (auto it = _entries.find(resourceId); it != _entries.end())
+    if (auto const it = _entries.find(resourceId); it != _entries.end())
     {
       it->second.lastUse = ++_useSequence;
       return it->second.bytes;
@@ -179,7 +179,7 @@ namespace ao::rt
       return;
     }
 
-    if (auto it = _entries.find(resourceId); it != _entries.end())
+    if (auto const it = _entries.find(resourceId); it != _entries.end())
     {
       _cachedBytes -= it->second.bytes.view().size();
       it->second.bytes = std::move(bytes);

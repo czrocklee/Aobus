@@ -69,7 +69,7 @@ namespace ao::lmdb::test
     {
       auto const data = createTestData(kRecordSize);
       auto txn = beginWriteTransaction(env);
-      auto database = openIntegerKeyDatabase(txn, "records");
+      auto const database = openIntegerKeyDatabase(txn, "records");
       auto writer = database.writer(txn);
 
       for (std::uint32_t index = 0; index < count; ++index)
@@ -84,8 +84,8 @@ namespace ao::lmdb::test
     {
       auto const expected = createTestData(kRecordSize);
       auto txn = beginWriteTransaction(env);
-      auto database = openIntegerKeyDatabase(txn, "records");
-      auto writer = database.writer(txn);
+      auto const database = openIntegerKeyDatabase(txn, "records");
+      auto const writer = database.writer(txn);
 
       for (std::uint32_t id = 1; id <= count; ++id)
       {
@@ -193,7 +193,7 @@ namespace ao::lmdb::test
     {
       auto env = openEnvironment(temp.path(), flushedLargeMapOptions());
       auto txn = beginWriteTransaction(env);
-      auto database = openIntegerKeyDatabase(txn, "records");
+      auto const database = openIntegerKeyDatabase(txn, "records");
       REQUIRE(database.writer(txn).append(createTestData(kStagedSize)));
       txn.abort();
       CHECK(utility::allocatedFileBytes(dataPath) < kAbortCeiling);
@@ -202,7 +202,7 @@ namespace ao::lmdb::test
     // The file keeps the length the abort left it on Windows, so a reopen has
     // to keep that extension a hole too.
     {
-      auto env = openEnvironment(temp.path(), flushedLargeMapOptions());
+      auto const env = openEnvironment(temp.path(), flushedLargeMapOptions());
       CHECK(utility::allocatedFileBytes(dataPath) < kAbortCeiling);
     }
 

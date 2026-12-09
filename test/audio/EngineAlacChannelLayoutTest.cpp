@@ -117,7 +117,7 @@ namespace ao::audio::test
     {
       auto backendPtr = std::make_unique<FakeCapturingBackend>();
       // The backend retains its default strict policy: no stereo alias opt-in.
-      auto* const backend = backendPtr.get();
+      auto const* const backend = backendPtr.get();
       auto advanced = CallbackLatch{};
       auto ended = CallbackLatch{};
       auto failed = CallbackLatch{};

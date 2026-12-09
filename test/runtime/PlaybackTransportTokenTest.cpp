@@ -189,10 +189,10 @@ namespace ao::rt::test
     std::size_t startedCount = 0;
     auto nowPlaying = std::vector<PlaybackTransport::NowPlayingChanged>{};
     std::size_t notificationCount = 0;
-    auto startedSub = transportPtr->onStarted([&] noexcept { ++startedCount; });
-    auto nowPlayingSub = transportPtr->onNowPlayingChanged(
+    auto const startedSub = transportPtr->onStarted([&] noexcept { ++startedCount; });
+    auto const nowPlayingSub = transportPtr->onNowPlayingChanged(
       [&](PlaybackTransport::NowPlayingChanged const& event) noexcept { nowPlaying.push_back(event); });
-    auto notificationSub = notifications.onFeedUpdated(
+    auto const notificationSub = notifications.onFeedUpdated(
       [&](NotificationFeedUpdate const& update) noexcept
       {
         if (update.mutationKind == NotificationFeedMutationKind::Posted)

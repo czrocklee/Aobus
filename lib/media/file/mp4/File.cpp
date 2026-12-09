@@ -891,7 +891,7 @@ namespace ao::media::file::mp4
                                           return true;
                                         });
 
-    auto result = [&] -> Result<Index>
+    auto const result = [&] -> Result<Index>
     {
       if (!visitRes)
       {

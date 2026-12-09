@@ -111,7 +111,7 @@ namespace ao::rt::test
     /// The descriptor each of @p uri's cover references names, in record order.
     std::vector<CoverSnapshot> coverSnapshots(MusicLibrary const& ml, std::string_view const uri)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const tracks = tracksByUri(ml, transaction);
       auto const iterator = tracks.find(std::string{uri});
       REQUIRE(iterator != tracks.end());
@@ -257,7 +257,7 @@ namespace ao::rt::test
     auto target = library::test::makeTestMusicLibrary(targetTemp.path(), targetTemp.path());
     REQUIRE(LibraryYamlImporter{target}.importFromYamlOffline(yamlPath));
 
-    auto transaction = target.readTransaction();
+    auto const transaction = target.readTransaction();
     auto const tracks = tracksByUri(target, transaction);
     REQUIRE(tracks.size() == 2);
     auto const& track1 = tracks.at("song1.flac");
@@ -331,7 +331,7 @@ library:
     auto importer = LibraryYamlImporter{ml};
     REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get(uri);
     REQUIRE(optManifest);
     auto const optView =
@@ -392,7 +392,7 @@ library:
     auto importer = LibraryYamlImporter{ml};
     REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const tracks = tracksByUri(ml, transaction);
     REQUIRE(tracks.contains("song.flac"));
     auto const covers = tracks.at("song.flac").coverArt();
@@ -726,7 +726,7 @@ library:
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Restore));
 
       CHECK(coverSnapshots(ml, "gone.flac").empty());
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto const tracks = tracksByUri(ml, transaction);
       REQUIRE(tracks.contains("gone.flac"));
       CHECK(tracks.at("gone.flac").property().duration() == std::chrono::milliseconds{0});
@@ -747,7 +747,7 @@ library:
       REQUIRE(importer.importFromYamlOffline(yamlPath, ImportMode::Merge));
 
       CHECK(coverSnapshots(ml, "song.flac") == std::vector{curatedCover});
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(tracksByUri(ml, transaction).at("song.flac").metadata().title() == "Merged");
     }
 
@@ -838,7 +838,7 @@ library:
       // The file at that URI carries a different picture, and a full document is
       // self-contained: the reference graph is the document's alone.
       CHECK(coverSnapshots(ml, "song.flac") == std::vector{documentCover});
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       CHECK(tracksByUri(ml, transaction).at("song.flac").property().duration() == std::chrono::milliseconds{0});
     }
   }

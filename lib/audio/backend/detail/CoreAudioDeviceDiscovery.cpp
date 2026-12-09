@@ -79,7 +79,7 @@ namespace ao::audio::backend::detail
         return {};
       }
 
-      auto valuePtr = CoreFoundationPtr<::CFStringRef>{rawValue};
+      auto const valuePtr = CoreFoundationPtr<::CFStringRef>{rawValue};
       auto const utf8Res = utf8String(valuePtr.get());
       return utf8Res ? *utf8Res : std::string{};
     }

@@ -541,7 +541,7 @@ namespace ao::audio::test
       auto data = buildTailTestFrameRun(modeCase.mode, 5);
       appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::FooterOnly);
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestIdentified(info, modeCase, SampleEncoding::Signed16Le);
 
@@ -561,7 +561,7 @@ namespace ao::audio::test
     auto data = buildTailTestFrameRun(TailTestChannelMode::Stereo, 5);
     appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
     auto const temp = ao::test::TempFile{data, ".mp3"};
-    auto opened = openTailTestSessions(temp.path, std::nullopt);
+    auto const opened = openTailTestSessions(temp.path, std::nullopt);
     auto& decoder = *opened.concretePtr;
     auto const info = decoder.streamInfo();
     checkTailTestIdentified(info, kTailTestStereoMode, SampleEncoding::Signed16Le);
@@ -645,7 +645,7 @@ namespace ao::audio::test
       auto data = buildTailTestFrameRun(TailTestChannelMode::Stereo, 5);
       appendChain(data);
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestIdentified(info, kTailTestStereoMode, SampleEncoding::Signed16Le);
       CHECK(info.duration == std::chrono::milliseconds{130});
@@ -669,7 +669,7 @@ namespace ao::audio::test
     appendTailTestId3v1Tag(data);
 
     auto const temp = ao::test::TempFile{data, ".mp3"};
-    auto opened = openTailTestSessions(temp.path, std::nullopt);
+    auto const opened = openTailTestSessions(temp.path, std::nullopt);
     auto& decoder = *opened.concretePtr;
     auto const info = decoder.streamInfo();
 
@@ -752,7 +752,7 @@ namespace ao::audio::test
       std::ranges::copy(body, data.begin() + static_cast<std::ptrdiff_t>(tagOffset + 3U));
 
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestIdentified(info, modeCase, SampleEncoding::Signed16Le);
       CHECK(info.duration == std::chrono::milliseconds{130});
@@ -779,7 +779,7 @@ namespace ao::audio::test
     {
       CAPTURE(streamIndex);
       auto const temp = ao::test::TempFile{streams[streamIndex], ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestIdentified(info, kTailTestStereoMode, SampleEncoding::Signed16Le);
       CHECK(info.duration == std::chrono::milliseconds{130});
@@ -795,7 +795,7 @@ namespace ao::audio::test
     auto const fakeDualFrames = buildTailTestFrameRun(TailTestChannelMode::DualChannel, 3);
     appendTailTestApeTag(data, {{.key = "Cover", .value = fakeDualFrames, .flags = 2U}});
     auto const temp = ao::test::TempFile{data, ".mp3"};
-    auto opened = openTailTestSessions(temp.path, std::nullopt);
+    auto const opened = openTailTestSessions(temp.path, std::nullopt);
     auto const info = opened.concretePtr->streamInfo();
     checkTailTestIdentified(info, kTailTestStereoMode, SampleEncoding::Signed16Le);
     CHECK(info.duration == std::chrono::milliseconds{130});
@@ -830,7 +830,7 @@ namespace ao::audio::test
         }
 
         auto const temp = ao::test::TempFile{data, ".mp3"};
-        auto opened = openTailTestSessions(temp.path, std::nullopt);
+        auto const opened = openTailTestSessions(temp.path, std::nullopt);
         auto const info = opened.concretePtr->streamInfo();
         checkTailTestIdentified(info, kTailTestStereoMode, SampleEncoding::Signed16Le);
         CHECK(info.duration == std::chrono::milliseconds{130});
@@ -856,7 +856,7 @@ namespace ao::audio::test
     REQUIRE(data.size() - (5U * kTailTestMpegFrameBytes) == 128U);
 
     auto const temp = ao::test::TempFile{data, ".mp3"};
-    auto opened = openTailTestSessions(temp.path, std::nullopt);
+    auto const opened = openTailTestSessions(temp.path, std::nullopt);
     auto const info = opened.concretePtr->streamInfo();
     checkTailTestIdentified(info, kTailTestStereoMode, SampleEncoding::Signed16Le);
     CHECK(info.duration == std::chrono::milliseconds{130});
@@ -974,7 +974,7 @@ namespace ao::audio::test
       auto data = buildTailTestFrameRun(TailTestChannelMode::Stereo, 5);
       appendMalformedTail(data);
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1022,7 +1022,7 @@ namespace ao::audio::test
         }
 
         auto const temp = ao::test::TempFile{data, ".mp3"};
-        auto opened = openTailTestSessions(temp.path, std::nullopt);
+        auto const opened = openTailTestSessions(temp.path, std::nullopt);
         auto const info = opened.concretePtr->streamInfo();
         // The optional header must carry all footer flags plus the is-header
         // bit: a read-only disagreement is invalid, and a trailing ID3v1
@@ -1046,7 +1046,7 @@ namespace ao::audio::test
     overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeVersionOffset, kTailTestApeVersion1000);
 
     auto const temp = ao::test::TempFile{data, ".mp3"};
-    auto opened = openTailTestSessions(temp.path, std::nullopt);
+    auto const opened = openTailTestSessions(temp.path, std::nullopt);
     auto const info = opened.concretePtr->streamInfo();
     checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
     CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1124,7 +1124,7 @@ namespace ao::audio::test
       auto data = buildTailTestFrameRun(TailTestChannelMode::Stereo, 5);
       appendMalformedTail(data);
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1173,7 +1173,7 @@ namespace ao::audio::test
       auto data = buildTailTestFrameRun(TailTestChannelMode::Stereo, 5);
       appendMalformedTail(data);
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1214,7 +1214,7 @@ namespace ao::audio::test
       auto data = buildTailTestFrameRun(TailTestChannelMode::Stereo, 5);
       appendUnsupportedTail(data);
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1249,7 +1249,7 @@ namespace ao::audio::test
     {
       CAPTURE(streamIndex);
       auto const temp = ao::test::TempFile{streams[streamIndex], ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1302,7 +1302,7 @@ namespace ao::audio::test
       CAPTURE(streamIndex);
       auto const& [data, pcmFrames] = streams[streamIndex];
       auto const temp = ao::test::TempFile{data, ".mp3"};
-      auto opened = openTailTestSessions(temp.path, std::nullopt);
+      auto const opened = openTailTestSessions(temp.path, std::nullopt);
       auto const info = opened.concretePtr->streamInfo();
       checkTailTestUnknown(info, 2, SampleEncoding::Signed16Le);
       CHECK(opened.factoryPtr->streamInfo() == info);
@@ -1373,7 +1373,7 @@ namespace ao::audio::test
   TEST_CASE("Mp3DecoderSession - a tagged basic_metadata fixture decodes byte-identical PCM to the original")
   {
     auto const originalPath = requireAudioFixture("basic_metadata.mp3");
-    auto openedOriginal = openTailTestSessions(originalPath, std::nullopt);
+    auto const openedOriginal = openTailTestSessions(originalPath, std::nullopt);
     auto const originalInfo = openedOriginal.concretePtr->streamInfo();
     CHECK(originalInfo.sourceChannelLayout.origin == ChannelLayoutOrigin::Identified);
     CHECK(originalInfo.sourceFormat.speakerMask == 0x3);
@@ -1385,7 +1385,7 @@ namespace ao::audio::test
     auto taggedBytes = readFileBytes(originalPath);
     appendTailTestApeTag(taggedBytes, tailTestDefaultApeItems());
     auto const temp = ao::test::TempFile{taggedBytes, ".mp3"};
-    auto openedTagged = openTailTestSessions(temp.path, std::nullopt);
+    auto const openedTagged = openTailTestSessions(temp.path, std::nullopt);
     auto const taggedInfo = openedTagged.concretePtr->streamInfo();
     CHECK(taggedInfo == originalInfo);
     CHECK(openedTagged.factoryPtr->streamInfo() == taggedInfo);
@@ -1404,7 +1404,7 @@ namespace ao::audio::test
     {
       CAPTURE(fixtureName);
       auto const originalPath = requireAudioFixture(fixtureName);
-      auto openedOriginal = openTailTestSessions(originalPath, std::nullopt);
+      auto const openedOriginal = openTailTestSessions(originalPath, std::nullopt);
       auto const originalInfo = openedOriginal.concretePtr->streamInfo();
       auto const originalPcm = collectTailTestPcmBytes(*openedOriginal.concretePtr);
       REQUIRE_FALSE(originalPcm.empty());
@@ -1412,7 +1412,7 @@ namespace ao::audio::test
       auto taggedBytes = readFileBytes(originalPath);
       appendTailTestId3v1Tag(taggedBytes);
       auto const temp = ao::test::TempFile{taggedBytes, ".mp3"};
-      auto openedTagged = openTailTestSessions(temp.path, std::nullopt);
+      auto const openedTagged = openTailTestSessions(temp.path, std::nullopt);
       auto const taggedInfo = openedTagged.concretePtr->streamInfo();
       CHECK(taggedInfo == originalInfo);
       CHECK(openedTagged.factoryPtr->streamInfo() == taggedInfo);

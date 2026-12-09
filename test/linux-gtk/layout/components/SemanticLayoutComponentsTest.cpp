@@ -319,13 +319,13 @@ namespace ao::gtk::layout::test
     {
       auto& scope = fixture.attachTrackDetailScope();
 
-      auto node = LayoutNode{.type = "track.selectionRegion",
-                             .props = {{"showPlaceholder", LayoutValue{true}}},
-                             .children = {LayoutNode{.type = "spacer"}}};
+      auto const node = LayoutNode{.type = "track.selectionRegion",
+                                   .props = {{"showPlaceholder", LayoutValue{true}}},
+                                   .children = {LayoutNode{.type = "spacer"}}};
       auto const compPtr = fixture.create(node);
       REQUIRE(compPtr != nullptr);
 
-      auto& widget = compPtr->widget();
+      auto const& widget = compPtr->widget();
       CHECK(widget.get_visible());
       CHECK_FALSE(widget.get_sensitive());
 
@@ -348,7 +348,7 @@ namespace ao::gtk::layout::test
       { trackId = library::test::addTrackWithUniqueFixtureUri(musicLibrary, {.title = "No cover target"}); }};
     int const cacheSize = 10;
     auto imageCachePtr = std::make_unique<ImageCache>(cacheSize);
-    auto imageLoaderPtr = std::make_unique<ResourceImageLoader>(
+    auto const imageLoaderPtr = std::make_unique<ResourceImageLoader>(
       fixture.runtime().resourceBytes(), *imageCachePtr, fixture.runtime().async());
     registerTrackCoverArtComponent(fixture.components(), imageLoaderPtr.get(), ao::test::englishMessageCatalog());
 
@@ -538,7 +538,7 @@ namespace ao::gtk::layout::test
   {
     auto policyRes = i18n::createIcuTextOrderingPolicy("de-DE");
     REQUIRE(policyRes);
-    auto policyPtr = std::move(*policyRes);
+    auto const policyPtr = std::move(*policyRes);
     auto trackId = kInvalidTrackId;
     auto fixture = LayoutRuntimeFixture{
       "io.github.aobus.tag_editor_collation_test",
@@ -751,7 +751,7 @@ namespace ao::gtk::layout::test
     auto sessionPtr = ao::test::requireValue(TrackAuthoringSession::begin(fixture.editing(), std::array{trackId}));
     auto controller = TrackDetailUndoController{};
     std::size_t changedCount = 0;
-    auto changedConnection = controller.signalChanged().connect([&changedCount] { ++changedCount; });
+    auto const changedConnection = controller.signalChanged().connect([&changedCount] { ++changedCount; });
 
     controller.presentCustomMetadataDeletedUndo(
       "Mood", std::string(kOversizedMetadataLength, 'x'), std::move(sessionPtr));
@@ -777,7 +777,7 @@ namespace ao::gtk::layout::test
     auto sessionPtr = ao::test::requireValue(TrackAuthoringSession::begin(fixture.editing(), std::array{trackId}));
     controllerPtr->presentCustomMetadataDeletedUndo("Mood", "Bright", std::move(sessionPtr));
     bool controllerDestroyed = false;
-    auto changedSubscription = runtime.library().changes().onChanged(
+    auto const changedSubscription = runtime.library().changes().onChanged(
       [&controllerPtr, &controllerDestroyed](rt::LibraryChangeSet const&)
       {
         controllerPtr.reset();
@@ -862,7 +862,7 @@ namespace ao::gtk::layout::test
     reveal(first);
     drainGtkEvents();
     auto& title = fieldEditorWithText(root, "First title");
-    auto& album = fieldEditorWithText(root, "First album");
+    auto const& album = fieldEditorWithText(root, "First album");
     auto const revision = runtime.library().snapshot().revision();
     emitClicked(title.editButton());
     REQUIRE(title.isEditing());
@@ -1139,7 +1139,7 @@ namespace ao::gtk::layout::test
     auto turns = std::vector<std::string_view>{};
     auto open = sigc::scoped_connection{};
     auto sentinel = sigc::scoped_connection{};
-    auto availabilitySub = runtime.library().onAuthoringAvailabilityChanged(
+    auto const availabilitySub = runtime.library().onAuthoringAvailabilityChanged(
       [&](rt::LibraryAuthoringAvailability const& availability)
       {
         if (!turns.empty() || availability.libraryRevision == revision)
@@ -1845,7 +1845,7 @@ namespace ao::gtk::layout::test
                                  .createSmartListFromExpression = createSmartListFromExpression,
                                });
 
-    auto actionRegistry = ActionRegistry{registry.schema()};
+    auto const actionRegistry = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = activateBuildSnapshot(session);
     auto ctx = LayoutBuildContext{.registry = registry,

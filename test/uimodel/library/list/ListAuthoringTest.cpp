@@ -183,7 +183,7 @@ namespace ao::uimodel::test
       CHECK(res.error().code == Error::Code::NotFound);
     }
 
-    auto snapshot = commands.library().snapshot();
+    auto const snapshot = commands.library().snapshot();
     CHECK(snapshot.revision() == revisionBefore);
     auto const lists = snapshot.lists();
     REQUIRE(lists.size() == 1);
@@ -221,7 +221,7 @@ namespace ao::uimodel::test
       CHECK(res.error().code == Error::Code::Conflict);
     }
 
-    auto snapshot = commands.library().snapshot();
+    auto const snapshot = commands.library().snapshot();
     CHECK(snapshot.revision() == revisionBefore);
     REQUIRE(snapshot.lists().size() == 2);
     auto const optParent = snapshot.listNode(*parentIdRes);
@@ -271,7 +271,7 @@ namespace ao::uimodel::test
     REQUIRE(res->deletedLists[0].optTagImpact);
     CHECK(res->deletedLists[0].optTagImpact->tag == "favorite");
     CHECK(res->deletedLists[0].optTagImpact->removedFromTrackCount == (removeTag ? 1U : 0U));
-    auto snapshot = commands.library().snapshot();
+    auto const snapshot = commands.library().snapshot();
     CHECK_FALSE(snapshot.listNode(*listIdRes));
 
     if (includeDescendants)

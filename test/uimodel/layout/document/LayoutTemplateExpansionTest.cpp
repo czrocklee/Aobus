@@ -18,7 +18,7 @@ namespace ao::uimodel::test
   {
     LayoutNode expandedRoot(LayoutDocument const& document)
     {
-      auto prepared = ao::test::requireValue(prepareLayout(document));
+      auto const prepared = ao::test::requireValue(prepareLayout(document));
       return prepared.effectiveRoot();
     }
   } // namespace

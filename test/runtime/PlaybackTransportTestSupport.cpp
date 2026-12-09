@@ -90,7 +90,7 @@ namespace ao::rt::test
       return std::make_unique<audio::Player>(runtime);
     }
 
-    void configurePlaybackTransportFixture(std::shared_ptr<PlaybackFixtureSpyBackend>& spyBackendPtr,
+    void configurePlaybackTransportFixture(std::shared_ptr<PlaybackFixtureSpyBackend> const& spyBackendPtr,
                                            fakeit::Mock<audio::BackendProvider>& mockProvider,
                                            audio::BackendProvider::Status const& status,
                                            audio::BackendProvider::OnDevicesChangedCallback& onDevicesChangedCb,
@@ -101,7 +101,7 @@ namespace ao::rt::test
       auto* const onDevicesChangedCbAddress = &onDevicesChangedCb;
       auto* const onGraphChangedCbAddress = &onGraphChangedCb;
       auto* const renderTargetAddress = &renderTarget;
-      auto* const spyBackendOwnerAddress = &spyBackendPtr;
+      auto const* const spyBackendOwnerAddress = &spyBackendPtr;
 
       fakeit::Fake(Method(mockProvider, shutdown));
 

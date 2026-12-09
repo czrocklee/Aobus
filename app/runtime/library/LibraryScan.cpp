@@ -91,7 +91,7 @@ namespace ao::rt
     {
       async::throwIfStopRequested(stopToken);
 
-      auto transaction = source.readTransaction();
+      auto const transaction = source.readTransaction();
       auto const header = source.metadataHeader(transaction);
       auto const libraryRevision = source.libraryRevision(transaction);
       auto const manifestReader = source.manifest().reader(transaction);
@@ -567,7 +567,7 @@ namespace ao::rt
         {
           // The actual spelling already has an owner. Report each proven alias without
           // offering it as a Missing source for automatic or manual relinking.
-          for (auto index : sources)
+          for (auto const index : sources)
           {
             auto& source = items[index];
             source.classification = ScanClassification::Notice;
@@ -689,7 +689,7 @@ namespace ao::rt
 
       auto const addCandidate = [&](SpellingCandidate const& candidate)
       {
-        if (auto found = groups.find(spellingKey(candidate.uri)); found != groups.end())
+        if (auto const found = groups.find(spellingKey(candidate.uri)); found != groups.end())
         {
           found->second.present.push_back(candidate);
         }
@@ -1300,7 +1300,7 @@ namespace ao::rt
                        "Failed to resolve library root path " + utility::pathToUtf8(root) + ": " + rootEc.message());
     }
 
-    auto snapshot = capturePlanSnapshot(_library, stopToken);
+    auto const snapshot = capturePlanSnapshot(_library, stopToken);
     auto items = std::vector<ScanItem>{};
     // Directories whose sheets may match no planned item. Item directories
     // are added from their resolved paths after the walk.

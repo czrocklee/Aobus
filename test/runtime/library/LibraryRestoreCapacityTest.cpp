@@ -121,7 +121,7 @@ namespace ao::rt::test
     auto expectedYaml = std::string{};
 
     {
-      auto wide = ao::test::TempDir{};
+      auto const wide = ao::test::TempDir{};
       auto target = RestoreTarget{wide.path(), kRoomyMapBytes};
       REQUIRE(target.apply(target.preview(seed)));
       expected = ao::test::requireValue(target.apply(target.preview(replacement)));
@@ -137,7 +137,7 @@ namespace ao::rt::test
     }
     CAPTURE(tightMapBytes);
 
-    auto tight = ao::test::TempDir{};
+    auto const tight = ao::test::TempDir{};
     auto const exportPath = tight.path() / "snapshot.yaml";
     auto before = RestoreState{};
     {

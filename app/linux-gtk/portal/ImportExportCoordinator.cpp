@@ -143,7 +143,7 @@ namespace ao::gtk::portal
 
   void ImportExportCoordinator::openLibrary()
   {
-    auto dialogPtr = Gtk::FileDialog::create();
+    auto const dialogPtr = Gtk::FileDialog::create();
     dialogPtr->set_title(gtkText(_textCatalog, i18n::MessageId::GtkLibraryOpenMusicLibrary));
 
     dialogPtr->select_folder(
@@ -212,7 +212,7 @@ namespace ao::gtk::portal
     box->append(*label);
 
     auto* modeCombo = Gtk::make_managed<Gtk::DropDown>();
-    auto modeStringsPtr = Gtk::StringList::create();
+    auto const modeStringsPtr = Gtk::StringList::create();
 
     for (auto const& option : uimodel::kLibraryExportOptions)
     {
@@ -233,7 +233,7 @@ namespace ao::gtk::portal
     dialog->setDefaultResponse(Gtk::ResponseType::OK);
     dialog->setCloseResponse(Gtk::ResponseType::CANCEL);
 
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
 
     dialog->signal_response().connect(
       _callbackScope.guard([this, modeCombo, dialog, tokenPtr](std::int32_t responseId)
@@ -256,15 +256,15 @@ namespace ao::gtk::portal
 
     dialog->close();
 
-    auto fileDialogPtr = Gtk::FileDialog::create();
+    auto const fileDialogPtr = Gtk::FileDialog::create();
     fileDialogPtr->set_title(gtkText(_textCatalog, i18n::MessageId::LibraryExportYaml));
     fileDialogPtr->set_initial_name("library_backup.yaml");
 
-    auto filterPtr = Gtk::FileFilter::create();
+    auto const filterPtr = Gtk::FileFilter::create();
     filterPtr->set_name(gtkText(_textCatalog, i18n::MessageId::LibraryYamlFiles));
     filterPtr->add_pattern("*.yaml");
     filterPtr->add_pattern("*.yml");
-    auto filtersPtr = Gio::ListStore<Gtk::FileFilter>::create();
+    auto const filtersPtr = Gio::ListStore<Gtk::FileFilter>::create();
     filtersPtr->append(filterPtr);
     fileDialogPtr->set_filters(filtersPtr);
 
@@ -307,14 +307,14 @@ namespace ao::gtk::portal
 
   void ImportExportCoordinator::importLibrary()
   {
-    auto fileDialogPtr = Gtk::FileDialog::create();
+    auto const fileDialogPtr = Gtk::FileDialog::create();
     fileDialogPtr->set_title(gtkText(_textCatalog, i18n::MessageId::LibraryImportYaml));
 
-    auto filterPtr = Gtk::FileFilter::create();
+    auto const filterPtr = Gtk::FileFilter::create();
     filterPtr->set_name(gtkText(_textCatalog, i18n::MessageId::LibraryYamlFiles));
     filterPtr->add_pattern("*.yaml");
     filterPtr->add_pattern("*.yml");
-    auto filtersPtr = Gio::ListStore<Gtk::FileFilter>::create();
+    auto const filtersPtr = Gio::ListStore<Gtk::FileFilter>::create();
     filtersPtr->append(filterPtr);
     fileDialogPtr->set_filters(filtersPtr);
 
@@ -346,7 +346,7 @@ namespace ao::gtk::portal
       Gtk::ResponseType::CANCEL,
       _callbackScope.guard([completion = std::move(completion)](std::int32_t const responseId)
                            { completion(responseId == Gtk::ResponseType::OK); }));
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
   }
 
@@ -385,7 +385,7 @@ namespace ao::gtk::portal
                                                  .responseId = Gtk::ResponseType::CLOSE,
                                                  .role = AppDialogActionRole::Cancel}},
                                 Gtk::ResponseType::CLOSE);
-    auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
+    auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
   }
 } // namespace ao::gtk::portal

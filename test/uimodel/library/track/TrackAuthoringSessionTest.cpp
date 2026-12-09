@@ -68,7 +68,7 @@ namespace ao::uimodel::test
     CHECK(openedRevision == fixture.library().authoringAvailability().libraryRevision);
 
     std::size_t invalidatedCount = 0;
-    auto subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
+    auto const subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
     auto patch = rt::MetadataPatch{.optTitle = "Applied"};
     auto submitRes = fixture.runTask(session.submitMetadataAsync(patch));
 
@@ -95,7 +95,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackAuthoringSession - preserves duplicate targets and their captured order")
   {
-    auto fixture = TrackAuthoringFixture{2};
+    auto const fixture = TrackAuthoringFixture{2};
     auto const targetIds = std::array{fixture.trackIds()[1], fixture.trackIds()[0], fixture.trackIds()[1]};
     auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), targetIds);
 
@@ -188,12 +188,12 @@ namespace ao::uimodel::test
 
   TEST_CASE("TrackAuthoringSession - Busy reconciles a revision delivered while submission is pending", "[concurrency]")
   {
-    auto fixture = TrackAuthoringFixture{1};
+    auto const fixture = TrackAuthoringFixture{1};
     auto sessionRes = TrackAuthoringSession::begin(fixture.editing(), fixture.trackIds());
     REQUIRE(sessionRes);
     auto session = std::move(*sessionRes);
     std::size_t invalidatedCount = 0;
-    auto subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
+    auto const subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
 
     auto createCompletedPtr = std::make_shared<std::atomic_bool>(false);
     auto createFuture = fixture.runtime().spawn(rt::test::flagCompletionAsync(

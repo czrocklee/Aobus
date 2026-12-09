@@ -47,7 +47,7 @@ namespace ao::audio::test
   {
     auto const info = testStreamInfo();
     auto errorCount = std::atomic<int>{0};
-    auto onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
+    auto const onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
     auto block = silenceBlock(400); // 200ms
@@ -66,7 +66,7 @@ namespace ao::audio::test
   {
     auto const info = testStreamInfo();
     auto errorCount = std::atomic<int>{0};
-    auto onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
+    auto const onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
     auto block = silenceBlock(20); // 10ms
@@ -89,7 +89,7 @@ namespace ao::audio::test
   {
     auto const info = testStreamInfo();
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
-    auto* const decoderRaw = decoderPtr.get();
+    auto const* const decoderRaw = decoderPtr.get();
     auto block = silenceBlock(400); // 200ms, enough for the 100ms preroll.
     decoderPtr->setReadScript({{block, false}, {{}, true}});
     auto sourcePtr = std::make_unique<StreamingSource>(
@@ -151,12 +151,12 @@ namespace ao::audio::test
   {
     auto const info = testStreamInfo();
     auto errorCount = std::atomic<int>{0};
-    auto onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
+    auto const onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
     auto beforeSeekBlock = std::vector(400, std::byte{0x11});
     auto afterSeekBlock = std::vector(400, std::byte{0x22});
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
-    auto* const decoderRaw = decoderPtr.get();
+    auto const* const decoderRaw = decoderPtr.get();
     decoderPtr->setReadScript({{beforeSeekBlock, false}, {{}, true}});
     decoderPtr->setSeekReadScript({{afterSeekBlock, false}, {{}, true}});
 
@@ -180,7 +180,7 @@ namespace ao::audio::test
   {
     auto const info = testStreamInfo();
     auto errorCount = std::atomic<int>{0};
-    auto onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
+    auto const onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
     auto block = silenceBlock(400);
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
@@ -217,7 +217,7 @@ namespace ao::audio::test
     decoderPtr->setWorkerSeek(workerOffset,
                               [&](std::stop_token token) -> Result<>
                               {
-                                auto wakeOnStop = std::stop_callback{token, [&] { finish.release(); }};
+                                auto const wakeOnStop = std::stop_callback{token, [&] { finish.release(); }};
                                 entered.release();
 
                                 if (!finish.try_acquire_for(timeout))
@@ -337,7 +337,7 @@ namespace ao::audio::test
         }
 
         auto stopped = std::binary_semaphore{0};
-        auto wakeOnStop = std::stop_callback{workerToken, [&] { stopped.release(); }};
+        auto const wakeOnStop = std::stop_callback{workerToken, [&] { stopped.release(); }};
         readEntered.release();
         cancelledInRead = stopped.try_acquire_for(timeout);
       });
@@ -361,7 +361,7 @@ namespace ao::audio::test
     auto const info = testStreamInfo();
     auto errors = std::vector<Error>{};
     auto errorReady = std::counting_semaphore{0};
-    auto onError = [&](Error const& error, std::stop_token)
+    auto const onError = [&](Error const& error, std::stop_token)
     {
       errors.push_back(error);
       errorReady.release();
@@ -391,7 +391,7 @@ namespace ao::audio::test
     auto const info = testStreamInfo();
     auto errors = std::vector<Error>{};
     auto errorReady = std::counting_semaphore{0};
-    auto onError = [&](Error const& error, std::stop_token)
+    auto const onError = [&](Error const& error, std::stop_token)
     {
       errors.push_back(error);
       errorReady.release();
@@ -417,7 +417,7 @@ namespace ao::audio::test
   {
     auto const info = testStreamInfo();
     auto errorCount = std::atomic<int>{0};
-    auto onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
+    auto const onError = [&](Error const&, std::stop_token) { errorCount.fetch_add(1); };
 
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
     auto block = silenceBlock(20); // 10ms

@@ -36,7 +36,7 @@ namespace ao::appkit::test
         {.clock = [&] { return now; }, .emitInitialState = false},
       };
       auto* const timers = [NSMutableArray<NSTimer*> array];
-      auto refreshModel = [&]
+      auto const refreshModel = [&]
       {
         model.tryAutoDismissCompactIfDue();
         return model.compactAutoDismissRemaining();

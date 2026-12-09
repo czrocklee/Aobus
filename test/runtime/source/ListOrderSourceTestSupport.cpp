@@ -16,7 +16,7 @@ namespace ao::rt::test
   {
     auto builder = library::ListBuilder::makeEmpty();
 
-    for (auto id : ids)
+    for (auto const id : ids)
     {
       builder.orderTrackIds().add(id);
     }

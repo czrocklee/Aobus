@@ -56,8 +56,8 @@ namespace ao::rt::test
 
     auto data = std::vector<std::uint8_t>{'f', 'L', 'a', 'C'};
 
-    auto appendBlockHeader = [&data](
-                               media::flac::MetadataBlockType const type, bool const isLast, std::uint32_t const size)
+    auto const appendBlockHeader =
+      [&data](media::flac::MetadataBlockType const type, bool const isLast, std::uint32_t const size)
     {
       auto first = static_cast<std::uint8_t>(type);
 
@@ -117,7 +117,7 @@ namespace ao::rt::test
 
   library::test::TrackSpec storedTrackSpec(library::MusicLibrary const& library, TrackId const trackId)
   {
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optView = library.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
     REQUIRE(optView);
     return library::test::trackSpecFromView(library, *optView);

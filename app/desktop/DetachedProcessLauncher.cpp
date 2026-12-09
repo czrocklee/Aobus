@@ -40,10 +40,9 @@ namespace ao::desktop
     Result<> spawnDetached(DetachedProcessLaunch const& launch, Arguments&& arguments, Initializers&&... initializers)
     {
       auto ioContext = boost::asio::io_context{};
-      auto launcher = bp::default_process_launcher{};
       auto error = boost::system::error_code{};
       auto const executable = boost::filesystem::path{launch.executable.native()};
-      auto process = launcher(
+      auto process = bp::default_process_launcher{}(
         ioContext, error, executable, std::forward<Arguments>(arguments), std::forward<Initializers>(initializers)...);
 
       if (error)
@@ -170,10 +169,10 @@ namespace ao::desktop
       return std::unexpected{commandLineRes.error()};
     }
 
-    auto spawn = [&launch, &commandLineRes](auto&&... initializers)
+    auto const spawn = [&launch, &commandLineRes](auto&&... initializers)
     { return spawnDetached(launch, commandLineRes->c_str(), std::forward<decltype(initializers)>(initializers)...); };
 #else
-    auto spawn = [&launch](auto&&... initializers)
+    auto const spawn = [&launch](auto&&... initializers)
     { return spawnDetached(launch, launch.arguments, std::forward<decltype(initializers)>(initializers)...); };
 #endif
 

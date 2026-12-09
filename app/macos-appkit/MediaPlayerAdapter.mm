@@ -178,7 +178,7 @@ namespace ao::appkit
         retired = true;
 
         {
-          auto lock = std::scoped_lock{gatePtr->mutex};
+          auto const lock = std::scoped_lock{gatePtr->mutex};
           gatePtr->retired = true;
           gatePtr->owner = nullptr;
           gatePtr->snapshot = {};
@@ -193,7 +193,7 @@ namespace ao::appkit
         }
 
         {
-          auto lock = std::scoped_lock{gatePtr->mutex};
+          auto const lock = std::scoped_lock{gatePtr->mutex};
           gatePtr->registeredCommandCount = 0;
         }
 
@@ -251,7 +251,7 @@ namespace ao::appkit
       auto admitted = AdmittedCommand{.command = command, .optPosition = std::nullopt};
 
       {
-        auto lock = std::scoped_lock{gatePtr->mutex};
+        auto const lock = std::scoped_lock{gatePtr->mutex};
 
         if (gatePtr->retired)
         {
@@ -304,7 +304,7 @@ namespace ao::appkit
         Impl* owner = nullptr;
 
         {
-          auto lock = std::scoped_lock{gatePtr->mutex};
+          auto const lock = std::scoped_lock{gatePtr->mutex};
 
           if (!gatePtr->retired)
           {
@@ -324,7 +324,7 @@ namespace ao::appkit
 
         auto const finishDelivery = [&]
         {
-          auto lock = std::scoped_lock{gatePtr->mutex};
+          auto const lock = std::scoped_lock{gatePtr->mutex};
           AO_INVARIANT(gatePtr->activeDeliveryCount > 0);
           --gatePtr->activeDeliveryCount;
         };
@@ -334,7 +334,7 @@ namespace ao::appkit
           auto const handled = owner->tryHandleAdmitted(admitted);
 
           {
-            auto lock = std::scoped_lock{gatePtr->mutex};
+            auto const lock = std::scoped_lock{gatePtr->mutex};
             ++gatePtr->settledCommandCount;
 
             if (handled && !gatePtr->retired)
@@ -406,7 +406,7 @@ namespace ao::appkit
       registration = {.command = command, .target = target};
 
       {
-        auto lock = std::scoped_lock{gatePtr->mutex};
+        auto const lock = std::scoped_lock{gatePtr->mutex};
         ++gatePtr->registeredCommandCount;
       }
     }
@@ -478,7 +478,7 @@ namespace ao::appkit
 
       auto previousAvailable = std::array<bool, kCommandCount>{};
       {
-        auto lock = std::scoped_lock{gatePtr->mutex};
+        auto const lock = std::scoped_lock{gatePtr->mutex};
         previousAvailable = gatePtr->snapshot.available;
         gatePtr->snapshot = nextAdmission;
       }
@@ -626,7 +626,7 @@ namespace ao::appkit
 
     MediaPlayerDiagnostics diagnostics() const noexcept
     {
-      auto lock = std::scoped_lock{gatePtr->mutex};
+      auto const lock = std::scoped_lock{gatePtr->mutex};
       return {
         .registeredCommandCount = gatePtr->registeredCommandCount,
         .admittedCommandCount = gatePtr->admittedCommandCount,
@@ -676,7 +676,7 @@ namespace ao::appkit
 
   bool MediaPlayerAdapter::isCommandAvailable(MediaRemoteCommand const command) const noexcept
   {
-    auto lock = std::scoped_lock{_implPtr->gatePtr->mutex};
+    auto const lock = std::scoped_lock{_implPtr->gatePtr->mutex};
     auto const index = commandIndex(command);
     return index < kCommandCount && !_implPtr->gatePtr->retired && _implPtr->gatePtr->snapshot.available[index];
   }
@@ -688,7 +688,7 @@ namespace ao::appkit
 
   bool MediaPlayerAdapter::isPerforming() const noexcept
   {
-    auto lock = std::scoped_lock{_implPtr->gatePtr->mutex};
+    auto const lock = std::scoped_lock{_implPtr->gatePtr->mutex};
     return _implPtr->gatePtr->activeDeliveryCount > 0;
   }
 

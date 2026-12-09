@@ -28,18 +28,18 @@ namespace ao::winui::test
     auto producer = std::jthread{};
     auto closer = std::jthread{};
     bool producerReleased = false;
-    auto releaseProducerOnce = [&]
+    auto const releaseProducerOnce = [&]
     {
       if (!std::exchange(producerReleased, true))
       {
         releaseProducer.release();
       }
     };
-    auto releaseProducerOnExit = gsl_lite::finally(releaseProducerOnce);
+    auto const releaseProducerOnExit = gsl_lite::finally(releaseProducerOnce);
 
     producer = std::jthread{[&]
                             {
-                              auto optTicket = admission.tryAcquire(false);
+                              auto const optTicket = admission.tryAcquire(false);
                               producerAccepted.store(optTicket.has_value(), std::memory_order_release);
                               producerEntered.release();
                               releaseProducer.acquire();

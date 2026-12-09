@@ -351,7 +351,7 @@ namespace ao::tui
       return {};
     }
 
-    auto encoded = utility::base64Encode(pngBytes);
+    auto const encoded = utility::base64Encode(pngBytes);
     auto output = std::string{};
     std::size_t offset = 0;
     bool first = true;

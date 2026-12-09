@@ -119,7 +119,7 @@ namespace ao::rt::test
     // assigns new ids keeps the same shapes.
     std::vector<ListShape> listShapes(MusicLibrary const& library)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const listReader = library.lists().reader(transaction);
       auto const trackReader = library.tracks().reader(transaction);
       auto shapes = std::vector<ListShape>{};
@@ -160,7 +160,7 @@ namespace ao::rt::test
     void checkDeltaRestoredState(MusicLibrary const& library)
     {
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const optBlueHour =
           findTrack(library, transaction, "Jazz/Example Quartet/Night Session/01 Blue Hour.flac");
         REQUIRE(optBlueHour);
@@ -214,7 +214,7 @@ namespace ao::rt::test
     void checkMetadataRestoredState(MusicLibrary const& library)
     {
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const optPrelude =
           findTrack(library, transaction, "Classical/Bach/Cello Suite No. 1/01 Pr\u00e9lude.flac");
         REQUIRE(optPrelude);
@@ -246,7 +246,7 @@ namespace ao::rt::test
 
       // The track checks' transaction ends before listShapes opens its own.
       {
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         auto const& dictionary = library.dictionary();
         auto const text = [&dictionary](DictionaryId const id) { return dictionary.get(id); };
 

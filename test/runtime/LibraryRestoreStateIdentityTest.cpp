@@ -73,8 +73,8 @@ namespace ao::rt::test
   // anchor; the playback restore-matrix tests own that case.
   TEST_CASE("AppRuntime - state saved before a library restore binds to no object the restore recreated")
   {
-    auto tempDir = ao::test::TempDir{};
-    auto backupDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
+    auto const backupDir = ao::test::TempDir{};
     auto const yamlPath = backupDir.path() / "backup.yaml";
     auto const layoutPath = tempDir.path() / "layout.yaml";
     auto savedListId = kInvalidListId;

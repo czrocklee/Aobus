@@ -276,7 +276,7 @@ namespace ao::audio::test
                                      }
 
                                      {
-                                       auto lock = std::scoped_lock{progressMutex};
+                                       auto const lock = std::scoped_lock{progressMutex};
                                        ++produced;
                                      }
 
@@ -284,7 +284,7 @@ namespace ao::audio::test
                                    }
 
                                    {
-                                     auto lock = std::scoped_lock{progressMutex};
+                                     auto const lock = std::scoped_lock{progressMutex};
                                      producerDone = true;
                                    }
 
@@ -317,21 +317,21 @@ namespace ao::audio::test
 
           if (ring.read(std::span{&b, 1}) != 1)
           {
-            auto lock = std::scoped_lock{progressMutex};
+            auto const lock = std::scoped_lock{progressMutex};
             optConsumerReadFailureAt = count;
             return;
           }
 
           if (auto const expected = static_cast<std::byte>(count % 256); b != expected)
           {
-            auto lock = std::scoped_lock{progressMutex};
+            auto const lock = std::scoped_lock{progressMutex};
             optMismatch = ByteMismatch{.index = count, .expected = expected, .actual = b};
             return;
           }
 
           ++count;
           {
-            auto lock = std::scoped_lock{progressMutex};
+            auto const lock = std::scoped_lock{progressMutex};
             consumed = count;
           }
           progressChanged.notify_all();

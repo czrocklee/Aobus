@@ -307,7 +307,7 @@ namespace ao::gtk::test
     auto executor = rt::test::ManualExecutor{};
     auto changes = rt::test::makeLibraryChanges(executor, storage.library());
     auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
-    auto editing = uimodel::LibraryEditing{fixture.commands()};
+    auto const editing = uimodel::LibraryEditing{fixture.commands()};
     auto completion = rt::CompletionService{storage.library(), changes};
     auto const& catalog = ao::test::englishMessageCatalog();
     auto parent = Gtk::Window{};
@@ -375,14 +375,14 @@ namespace ao::gtk::test
     auto executor = rt::test::ManualExecutor{};
     auto changes = rt::test::makeLibraryChanges(executor, storage.library());
     auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
-    auto editing = uimodel::LibraryEditing{fixture.commands()};
+    auto const editing = uimodel::LibraryEditing{fixture.commands()};
     auto completion = rt::CompletionService{storage.library(), changes};
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const& library = editing.library();
     auto const availability = library.authoringAvailability();
     auto const checkStoredFields = [&](std::uint64_t revision, std::string_view title, std::uint16_t year)
     {
-      auto snapshot = library.snapshot();
+      auto const snapshot = library.snapshot();
       CHECK(snapshot.revision() == revision);
       CHECK(std::get<std::string>(snapshot.trackField(id, rt::TrackField::Title)) == title);
       CHECK(std::get<std::uint16_t>(snapshot.trackField(id, rt::TrackField::Year)) == year);
@@ -720,7 +720,8 @@ namespace ao::gtk::test
     REQUIRE(save != nullptr);
     REQUIRE(album != nullptr);
     REQUIRE(genre != nullptr);
-    auto checkTracks = [&](std::string_view firstAlbum, std::string_view secondAlbum, std::string_view expectedGenre)
+    auto const checkTracks =
+      [&](std::string_view firstAlbum, std::string_view secondAlbum, std::string_view expectedGenre)
     {
       auto const first = rt::test::runtimeTrackSpec(runtime, ids.front());
       auto const second = rt::test::runtimeTrackSpec(runtime, ids.back());
@@ -731,7 +732,7 @@ namespace ao::gtk::test
       CHECK(first.year == 1960);
       CHECK(second.year == 1970);
     };
-    auto saveAndWait = [&]
+    auto const saveAndWait = [&]
     {
       REQUIRE(save->is_sensitive());
       emitClicked(*save);
@@ -915,9 +916,9 @@ namespace ao::gtk::test
       REQUIRE(saveButton->get_sensitive());
       bool textUnlocked = false;
       bool numberUnlocked = false;
-      auto textObserver = sigc::scoped_connection{titleEntry->property_editable().signal_changed().connect(
+      auto const textObserver = sigc::scoped_connection{titleEntry->property_editable().signal_changed().connect(
         [&] { textUnlocked = textUnlocked || titleEntry->get_editable(); })};
-      auto numberObserver = sigc::scoped_connection{yearEditor->property_editable().signal_changed().connect(
+      auto const numberObserver = sigc::scoped_connection{yearEditor->property_editable().signal_changed().connect(
         [&] { numberUnlocked = numberUnlocked || yearEditor->get_editable(); })};
       emitClicked(*saveButton); // Public Save binding; not a native pointer-delivery claim.
 
@@ -933,7 +934,7 @@ namespace ao::gtk::test
       CHECK_FALSE(textUnlocked);
       CHECK_FALSE(numberUnlocked);
 
-      auto scope = runtime.library().snapshot();
+      auto const scope = runtime.library().snapshot();
       auto const title = scope.trackField(trackId, rt::TrackField::Title);
       auto const year = scope.trackField(trackId, rt::TrackField::Year);
       REQUIRE(std::holds_alternative<std::string>(title));
@@ -967,7 +968,7 @@ namespace ao::gtk::test
       REQUIRE(tryPumpGtkEventsUntil([&dialog] { return !dialog.get_visible(); }));
       CHECK(createdWindowCount == 0);
 
-      auto scope = runtime.library().snapshot();
+      auto const scope = runtime.library().snapshot();
       auto const title = scope.trackField(trackId, rt::TrackField::Title);
       REQUIRE(std::holds_alternative<std::string>(title));
       CHECK(std::get<std::string>(title) == "Single draft");
@@ -1007,7 +1008,7 @@ namespace ao::gtk::test
       CHECK_FALSE(titleEntry->is_sensitive());
       CHECK_FALSE(titleEntry->get_editable());
       CHECK_FALSE(saveButton->get_sensitive());
-      auto scope = runtime.library().snapshot();
+      auto const scope = runtime.library().snapshot();
       auto const title = scope.trackField(trackId, rt::TrackField::Title);
       REQUIRE(std::holds_alternative<std::string>(title));
       CHECK(std::get<std::string>(title) == "Before save");
@@ -1029,7 +1030,7 @@ namespace ao::gtk::test
           storage, {.title = "Before", .credits = {{"Player", library::CreditKind::Performer, "Piano"}}});
       }};
     auto& runtime = fixture.runtime();
-    auto catalog = ao::test::englishMessageCatalog();
+    auto const& catalog = ao::test::englishMessageCatalog();
     auto parent = Gtk::Window{};
     parent.present();
     auto* dialog = Gtk::make_managed<TrackPropertiesDialog>(
@@ -1082,7 +1083,7 @@ namespace ao::gtk::test
       [&](library::MusicLibrary& storage)
       { trackId = library::test::addTrackWithUniqueFixtureUri(storage, {.title = "Before", .credits = before}); }};
     auto& runtime = fixture.runtime();
-    auto catalog = ao::test::englishMessageCatalog();
+    auto const& catalog = ao::test::englishMessageCatalog();
     auto parent = Gtk::Window{};
     parent.present();
     auto* dialog = Gtk::make_managed<TrackPropertiesDialog>(
@@ -1090,7 +1091,7 @@ namespace ao::gtk::test
     dialog->present();
     drainGtkEvents();
     auto const promptTitle = std::string{"Discard the Credits changes?"};
-    auto awaitPrompt = [&]
+    auto const awaitPrompt = [&]
     {
       AppDialog* prompt = nullptr;
       REQUIRE(tryPumpGtkEventsUntil(
@@ -1130,7 +1131,7 @@ namespace ao::gtk::test
       prompt = awaitPrompt();
       dialog->close();
       drainGtkEvents();
-      auto prompts = std::ranges::count_if(
+      auto const prompts = std::ranges::count_if(
         Gtk::Window::list_toplevels(),
         [&](Gtk::Window* window) { return window != dialog && findLabelByText(*window, promptTitle) != nullptr; });
       CHECK(prompts == 1);
@@ -1173,7 +1174,7 @@ namespace ao::gtk::test
       [&](library::MusicLibrary& storage)
       { trackId = library::test::addTrackWithUniqueFixtureUri(storage, {.title = "Before", .credits = before}); }};
     auto& runtime = fixture.runtime();
-    auto catalog = ao::test::englishMessageCatalog();
+    auto const& catalog = ao::test::englishMessageCatalog();
     auto parent = Gtk::Window{};
     parent.present();
     auto* dialog = Gtk::make_managed<TrackPropertiesDialog>(

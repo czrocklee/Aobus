@@ -186,7 +186,7 @@ namespace ao::tui
         opensRegionalPair = false;
       };
 
-      auto appendSegment = [&](std::string_view const segment)
+      auto const appendSegment = [&](std::string_view const segment)
       {
         for (auto const& glyph : ftxui::Utf8ToGlyphs(segment))
         {
@@ -437,7 +437,7 @@ namespace ao::tui
     bool joinsNextGlyph = false;
     bool opensRegionalPair = false;
 
-    auto commitCluster = [&]
+    auto const commitCluster = [&]
     {
       if (clusterGlyphs == 0)
       {

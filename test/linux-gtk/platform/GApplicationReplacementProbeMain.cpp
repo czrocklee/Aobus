@@ -95,7 +95,7 @@ namespace
 
   std::string makeProbeApplicationId()
   {
-    auto guidPtr = GCharPtr{::g_dbus_generate_guid()};
+    auto const guidPtr = GCharPtr{::g_dbus_generate_guid()};
     return std::format("{}.run{}", kApplicationIdPrefix, guidPtr.get());
   }
 
@@ -115,17 +115,17 @@ namespace
   std::string queryNameOwner(::GDBusConnection* const connection, std::string const& applicationId)
   {
     ::GError* rawError = nullptr;
-    auto replyPtr = GVariantPtr{::g_dbus_connection_call_sync(connection,
-                                                              "org.freedesktop.DBus",
-                                                              "/org/freedesktop/DBus",
-                                                              "org.freedesktop.DBus",
-                                                              "GetNameOwner",
-                                                              ::g_variant_new("(s)", applicationId.c_str()),
-                                                              G_VARIANT_TYPE("(s)"),
-                                                              G_DBUS_CALL_FLAGS_NONE,
-                                                              -1,
-                                                              nullptr,
-                                                              &rawError)};
+    auto const replyPtr = GVariantPtr{::g_dbus_connection_call_sync(connection,
+                                                                    "org.freedesktop.DBus",
+                                                                    "/org/freedesktop/DBus",
+                                                                    "org.freedesktop.DBus",
+                                                                    "GetNameOwner",
+                                                                    ::g_variant_new("(s)", applicationId.c_str()),
+                                                                    G_VARIANT_TYPE("(s)"),
+                                                                    G_DBUS_CALL_FLAGS_NONE,
+                                                                    -1,
+                                                                    nullptr,
+                                                                    &rawError)};
 
     if (!replyPtr)
     {
@@ -232,7 +232,7 @@ namespace
     requireProbe(
       ::g_application_id_is_valid(applicationId.c_str()) != FALSE, "GApplication probe application ID is invalid");
     auto const replace = role == "replace";
-    auto registered =
+    auto const registered =
       registerApplication(applicationId, static_cast<::GApplicationFlags>(applicationFlags(replace)), expectedOwner);
     printObservation(registered.observation);
 
@@ -241,7 +241,7 @@ namespace
       return 0;
     }
 
-    auto loopPtr = GMainLoopPtr{::g_main_loop_new(nullptr, FALSE)};
+    auto const loopPtr = GMainLoopPtr{::g_main_loop_new(nullptr, FALSE)};
     auto const sourceId = ::g_unix_fd_add(
       STDIN_FILENO, static_cast<::GIOCondition>(G_IO_IN | G_IO_HUP | G_IO_ERR), &stopOwnerLoop, loopPtr.get());
     requireProbe(sourceId != 0, "failed to install owner control-pipe source");
@@ -265,12 +265,12 @@ namespace
     {
       auto const flags = static_cast<::GSubprocessFlags>(
         G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
-      auto launcherPtr = GObjectPtr<::GSubprocessLauncher>{::g_subprocess_launcher_new(flags)};
-      auto arguments = std::vector{executablePath.string(),
-                                   std::string{kInstanceOption},
-                                   applicationId,
-                                   std::string{role},
-                                   std::string{expectedOwner}};
+      auto const launcherPtr = GObjectPtr<::GSubprocessLauncher>{::g_subprocess_launcher_new(flags)};
+      auto const arguments = std::vector{executablePath.string(),
+                                         std::string{kInstanceOption},
+                                         applicationId,
+                                         std::string{role},
+                                         std::string{expectedOwner}};
       auto argumentPointers = std::vector<char const*>{};
       argumentPointers.reserve(arguments.size() + 1);
 
@@ -315,7 +315,7 @@ namespace
     {
       ::GError* rawError = nullptr;
       ::gsize lineSize = 0;
-      auto linePtr = GCharPtr{::g_data_input_stream_read_line(_outputPtr.get(), &lineSize, nullptr, &rawError)};
+      auto const linePtr = GCharPtr{::g_data_input_stream_read_line(_outputPtr.get(), &lineSize, nullptr, &rawError)};
 
       if (!linePtr)
       {
@@ -500,7 +500,7 @@ namespace
     auto owner = ProbeInstance{executablePath, applicationId, "owner", ""};
     auto const ownerObservation = parseObservation(owner.readObservationLine());
     verifyOriginalOwner(ownerObservation);
-    auto connectionPtr = connectSessionBus();
+    auto const connectionPtr = connectSessionBus();
     requireProbe(queryNameOwner(connectionPtr.get(), applicationId) == ownerObservation.connectionName,
                  "the previous invocation's owner disappeared before the isolation check");
 

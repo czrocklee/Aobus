@@ -152,7 +152,7 @@ namespace ao::tui::test
     fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Albums);
     auto controller = fixture.makeController();
     auto const viewId = controller.activeViewId();
-    auto& views = fixture.runtime().views();
+    auto const& views = fixture.runtime().views();
     controller.setFilterDraft("Keep");
     REQUIRE(controller.applyFilter());
     auto const before = views.trackListState(viewId);
@@ -284,16 +284,16 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - fallback navigation uses the shared presentation recommendation")
   {
-    auto fixture = LibraryControllerFixture{};
+    auto const fixture = LibraryControllerFixture{};
     auto catalog = uimodel::TrackPresentationCatalog{fixture.runtime().workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, fixture.runtime().library().changes()};
 
-    auto controller = LibraryController{fixture.runtime().library(),
-                                        fixture.runtime().views(),
-                                        fixture.runtime().workspace(),
-                                        ao::test::englishMessageCatalog(),
-                                        presentations,
-                                        fixture.columnLayouts};
+    auto const controller = LibraryController{fixture.runtime().library(),
+                                              fixture.runtime().views(),
+                                              fixture.runtime().workspace(),
+                                              ao::test::englishMessageCatalog(),
+                                              presentations,
+                                              fixture.columnLayouts};
 
     CHECK(controller.activePresentation().isPreset(rt::BuiltinPreset::Albums));
     CHECK(presentations.snapshot().empty());
@@ -301,7 +301,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - new list navigation uses the persisted presentation preference")
   {
-    auto fixture = LibraryControllerFixture{};
+    auto const fixture = LibraryControllerFixture{};
     auto const listId = fixture.addList("Albums");
     auto catalog = uimodel::TrackPresentationCatalog{fixture.runtime().workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, fixture.runtime().library().changes()};
@@ -324,7 +324,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - successful presentation selection records the list preference")
   {
-    auto fixture = LibraryControllerFixture{};
+    auto const fixture = LibraryControllerFixture{};
     auto catalog = uimodel::TrackPresentationCatalog{fixture.runtime().workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, fixture.runtime().library().changes()};
     auto controller = LibraryController{fixture.runtime().library(),
@@ -342,7 +342,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - failed presentation selection does not change the list preference")
   {
-    auto fixture = LibraryControllerFixture{};
+    auto const fixture = LibraryControllerFixture{};
     auto catalog = uimodel::TrackPresentationCatalog{fixture.runtime().workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, fixture.runtime().library().changes()};
     presentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Albums);
@@ -372,7 +372,7 @@ namespace ao::tui::test
     auto const textCatalog = ao::test::messageCatalog("zh-Hans");
     controller.setTextCatalog(textCatalog);
     auto& workspace = fixture.runtime().workspace();
-    auto& views = fixture.runtime().views();
+    auto const& views = fixture.runtime().views();
     auto const allTracksViewId = controller.activeViewId();
     REQUIRE(controller.openList(listId));
     auto const savedViewId = controller.activeViewId();
@@ -419,7 +419,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - persisted preference does not replace an exact restored active view")
   {
-    auto fixture = LibraryControllerFixture{};
+    auto const fixture = LibraryControllerFixture{};
     auto const& albums = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums);
     auto const activeViewId = ao::test::requireValue(fixture.runtime().workspace().navigate({
       .target = rt::GlobalViewKind::AllTracks,
@@ -434,12 +434,12 @@ namespace ao::tui::test
     auto presentations = uimodel::ListPresentations{catalog, fixture.runtime().library().changes()};
     presentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Artists);
 
-    auto controller = LibraryController{fixture.runtime().library(),
-                                        fixture.runtime().views(),
-                                        fixture.runtime().workspace(),
-                                        ao::test::englishMessageCatalog(),
-                                        presentations,
-                                        fixture.columnLayouts};
+    auto const controller = LibraryController{fixture.runtime().library(),
+                                              fixture.runtime().views(),
+                                              fixture.runtime().workspace(),
+                                              ao::test::englishMessageCatalog(),
+                                              presentations,
+                                              fixture.columnLayouts};
 
     CHECK(controller.activeViewId() == activeViewId);
     CHECK(controller.activePresentation().isPreset(rt::BuiltinPreset::Albums));
@@ -448,7 +448,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - construction attaches the exact active workspace view")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto firstTrackId = kInvalidTrackId;
     auto secondTrackId = kInvalidTrackId;
 
@@ -492,7 +492,7 @@ namespace ao::tui::test
     rt::test::settleRuntimeCallbacks(runtime);
     auto const before = runtime.workspace().snapshot();
     REQUIRE(before.openViews.size() == 2);
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto const expectedActiveViewId = before.activeViewId;
     auto const expectedState = runtime.views().trackListState(expectedActiveViewId);
     REQUIRE(expectedState.filterExpression == "$title ~ \"Second\"");
@@ -633,7 +633,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - construction keeps a valid empty restored view")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     {
       auto runtimeOwnerPtr = rt::test::makeStateOnlyRuntime(tempDir);
@@ -658,16 +658,16 @@ namespace ao::tui::test
     REQUIRE(before.openViews.size() == 1);
     auto const expectedActiveViewId = before.activeViewId;
 
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto presentationCatalog =
       uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
     auto listPresentations = uimodel::ListPresentations{presentationCatalog, runtime.library().changes()};
-    auto controller = LibraryController{runtime.library(),
-                                        runtime.views(),
-                                        runtime.workspace(),
-                                        ao::test::englishMessageCatalog(),
-                                        listPresentations,
-                                        columnLayouts};
+    auto const controller = LibraryController{runtime.library(),
+                                              runtime.views(),
+                                              runtime.workspace(),
+                                              ao::test::englishMessageCatalog(),
+                                              listPresentations,
+                                              columnLayouts};
 
     CHECK(controller.activeViewId() == expectedActiveViewId);
     CHECK(runtime.workspace().snapshot() == before);
@@ -1163,7 +1163,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryController - construction reads custom presets already restored in workspace")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto customSpec = rt::defaultTrackPresentationSpec();
     customSpec.presetId = rt::CustomPresetId{0xb};
 
@@ -1186,13 +1186,13 @@ namespace ao::tui::test
     auto presentationCatalog =
       uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
     auto listPresentations = uimodel::ListPresentations{presentationCatalog, runtime.library().changes()};
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
-    auto controller = LibraryController{runtime.library(),
-                                        runtime.views(),
-                                        runtime.workspace(),
-                                        ao::test::englishMessageCatalog(),
-                                        listPresentations,
-                                        columnLayouts};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const controller = LibraryController{runtime.library(),
+                                              runtime.views(),
+                                              runtime.workspace(),
+                                              ao::test::englishMessageCatalog(),
+                                              listPresentations,
+                                              columnLayouts};
 
     auto const entryIt = std::ranges::find(
       controller.presentationEntries(), rt::TrackPresetId{rt::CustomPresetId{0xb}}, &TrackPresentationNavEntry::id);
@@ -2018,8 +2018,8 @@ namespace ao::tui::test
     controller.toggleVisualSelection();
     auto const rowsRevision = controller.trackRowsRevision();
     bool selectionChanged = false;
-    auto sub = fixture.runtime().views().onSelectionChanged([&](rt::ViewService::SelectionChanged const&)
-                                                            { selectionChanged = true; });
+    auto const sub = fixture.runtime().views().onSelectionChanged([&](rt::ViewService::SelectionChanged const&)
+                                                                  { selectionChanged = true; });
 
     SECTION("Direct track lookup")
     {
@@ -2110,7 +2110,7 @@ namespace ao::tui::test
     auto const first = fixture.addTrack("First");
     auto const edited = fixture.addTrack("Second");
     auto const last = fixture.addTrack("Third");
-    auto controller = fixture.makeController();
+    auto const controller = fixture.makeController();
     auto const& rows = controller.tracks();
     rows.prepareRows(0, rows.size());
     REQUIRE(rows.cachedRowCount() == 3);

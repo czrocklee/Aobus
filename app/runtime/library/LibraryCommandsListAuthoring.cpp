@@ -166,7 +166,7 @@ namespace ao::rt
 
       auto const& normalizedDraft = *normalizedDraftRes;
       auto listWriter = transaction.lists();
-      auto list = listForDraft(normalizedDraft);
+      auto const list = listForDraft(normalizedDraft);
 
       if (auto res = validateListExpression(normalizedDraft.expression); !res)
       {
@@ -201,7 +201,7 @@ namespace ao::rt
         return makeError(Error::Code::NotFound, std::format("list not found: {}", normalizedDraft.listId));
       }
 
-      auto list = listForDraft(normalizedDraft, optExisting);
+      auto const list = listForDraft(normalizedDraft, optExisting);
 
       if (auto res = validateListExpression(normalizedDraft.expression); !res)
       {
@@ -443,7 +443,7 @@ namespace ao::rt
       AO_INVARIANT(std::ranges::equal(projectedOrder, desiredEffectiveTrackIds),
                    "Materialized List order does not represent the requested move");
 
-      auto list = detail::listWithOrder(view, nextOrderTrackIds);
+      auto const list = detail::listWithOrder(view, nextOrderTrackIds);
 
       if (auto updateRes = listWriter.update(order.listId(), list); !updateRes)
       {
@@ -835,7 +835,7 @@ namespace ao::rt
           return Unchanged<ResetListOrderReply>{.value = std::move(reply)};
         }
 
-        auto list = detail::listWithOrder(*viewRes, {});
+        auto const list = detail::listWithOrder(*viewRes, {});
 
         if (auto updateRes = listWriter.update(order.listId(), list); !updateRes)
         {
@@ -894,7 +894,7 @@ namespace ao::rt
           return Unchanged<ForgetHiddenListOrderReply>{.value = std::move(reply)};
         }
 
-        auto list = detail::listWithOrder(*viewRes, nextOrderTrackIds);
+        auto const list = detail::listWithOrder(*viewRes, nextOrderTrackIds);
 
         if (auto updateRes = listWriter.update(order.listId(), list); !updateRes)
         {

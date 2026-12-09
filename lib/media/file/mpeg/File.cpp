@@ -249,7 +249,7 @@ namespace ao::media::file::mpeg
       return *_cachedIndexPtr->optResult;
     }
 
-    auto parse = [&] -> Result<Index>
+    auto const parse = [&] -> Result<Index>
     {
       auto const fileBytes = bytes();
       auto const optTag = findLeadingTag(fileBytes);

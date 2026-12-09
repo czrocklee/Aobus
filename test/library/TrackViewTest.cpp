@@ -99,7 +99,7 @@ namespace ao::library::test
       .movementNumber(2)
       .movementTotal(4);
 
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto transaction = writeTransaction(library);
     auto coldDataRes = physicalSerializeColdTrack(builder, transaction, library.resources());
@@ -129,7 +129,7 @@ namespace ao::library::test
     builder.property().uri("cover.flac");
     builder.coverArt().add(PictureType::BackCover, ResourceId{42});
 
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto transaction = writeTransaction(library);
     auto coldDataRes = physicalSerializeColdTrack(builder, transaction, library.resources());

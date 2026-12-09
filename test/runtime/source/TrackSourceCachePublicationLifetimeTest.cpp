@@ -72,7 +72,7 @@ namespace ao::rt::test
     auto optSecondSubscription = std::optional<async::Subscription>{};
     optSecondSubscription.emplace(optSecondLease->source().subscribe([&](TrackSourceDelta const& batch) noexcept
                                                                      { secondBatches.push_back(batch); }));
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -120,7 +120,7 @@ namespace ao::rt::test
     auto optSecondSubscription = std::optional<async::Subscription>{};
     optSecondSubscription.emplace(optSecondLease->source().subscribe([&](TrackSourceDelta const& batch) noexcept
                                                                      { secondBatches.push_back(batch); }));
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -158,7 +158,7 @@ namespace ao::rt::test
     auto existing = TrackSourceBatchSpy{optSiblingLease->source()};
     auto optLateSpy = std::optional<TrackSourceBatchSpy>{};
     auto projectionPtr = std::unique_ptr<TrackListProjection>{};
-    auto subscription = optPublishingLease->source().subscribe(
+    auto const subscription = optPublishingLease->source().subscribe(
       [&](TrackSourceDelta const&)
       {
         if (!projectionPtr)
@@ -191,7 +191,7 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = libraryFixture.addTrack(library::test::TrackSpec{.title = "Alpha", .year = 2001});
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    auto const commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
 
@@ -205,7 +205,7 @@ namespace ao::rt::test
     auto optSecondSubscription = std::optional<async::Subscription>{};
     optSecondSubscription.emplace(optSecondLease->source().subscribe([&](TrackSourceDelta const& batch) noexcept
                                                                      { secondBatches.push_back(batch); }));
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -247,7 +247,7 @@ namespace ao::rt::test
     auto optSecondSubscription = std::optional<async::Subscription>{};
     optSecondSubscription.emplace(optSecondLease->source().subscribe([&](TrackSourceDelta const& batch) noexcept
                                                                      { secondBatches.push_back(batch); }));
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -281,7 +281,7 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = libraryFixture.addTrack(library::test::TrackSpec{.title = "Alpha", .year = 2001});
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    auto const commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
 
@@ -294,7 +294,7 @@ namespace ao::rt::test
     auto optSecondSubscription = std::optional<async::Subscription>{};
     optSecondSubscription.emplace(optSecondLease->source().subscribe([&](TrackSourceDelta const& batch) noexcept
                                                                      { secondBatches.push_back(batch); }));
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -323,7 +323,7 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = libraryFixture.addTrack(library::test::TrackSpec{.title = "Alpha", .year = 2001});
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    auto const commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto cache = TrackSourceCache{libraryFixture.library(), changes};
     cache.reloadAllTracks();
 
@@ -335,7 +335,7 @@ namespace ao::rt::test
     auto thirdBatches = std::vector<TrackSourceDelta>{};
     auto optThirdLease = std::optional<TrackSourceLease>{};
     auto optThirdSubscription = std::optional<async::Subscription>{};
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -396,7 +396,7 @@ namespace ao::rt::test
     auto optSecondSubscription = std::optional<async::Subscription>{};
     optSecondSubscription.emplace(optSecondLease->source().subscribe([&](TrackSourceDelta const& batch) noexcept
                                                                      { secondBatches.push_back(batch); }));
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);
@@ -446,9 +446,9 @@ namespace ao::rt::test
     auto thirdBatches = std::vector<TrackSourceDelta>{};
     auto optThirdLease = std::optional<TrackSourceLease>{};
     auto optThirdSubscription = std::optional<async::Subscription>{};
-    [[maybe_unused]] auto secondSubscription = optSecondLease->source().subscribe(
+    [[maybe_unused]] auto const secondSubscription = optSecondLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept { secondBatches.push_back(batch); });
-    auto firstSubscription = optFirstLease->source().subscribe(
+    auto const firstSubscription = optFirstLease->source().subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         firstBatches.push_back(batch);

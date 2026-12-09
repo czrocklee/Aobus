@@ -151,7 +151,7 @@ namespace ao::rt::test
       {.title = "Terminal Track", .uri = fixtureUri, .duration = std::chrono::milliseconds{10}});
 
     std::size_t idleCount = 0;
-    auto idleSub = fixture.playbackTransport.onIdle([&] noexcept { ++idleCount; });
+    auto const idleSub = fixture.playbackTransport.onIdle([&] noexcept { ++idleCount; });
 
     REQUIRE(fixture.playbackTransport.playTrack(trackId, ListId{7}));
     REQUIRE(fixture.renderTarget != nullptr);
@@ -210,9 +210,9 @@ namespace ao::rt::test
 
     auto nowPlaying = std::vector<PlaybackTransport::NowPlayingChanged>{};
     std::size_t idleCount = 0;
-    auto nowPlayingSub = fixture.playbackTransport.onNowPlayingChanged(
+    auto const nowPlayingSub = fixture.playbackTransport.onNowPlayingChanged(
       [&](PlaybackTransport::NowPlayingChanged const& ev) noexcept { nowPlaying.push_back(ev); });
-    auto idleSub = fixture.playbackTransport.onIdle([&] noexcept { ++idleCount; });
+    auto const idleSub = fixture.playbackTransport.onIdle([&] noexcept { ++idleCount; });
 
     REQUIRE(fixture.playbackTransport.playTrack(currentTrack, ListId{7}));
     auto const currentOccurrenceId = fixture.playbackTransport.state().occurrenceId;
@@ -264,7 +264,7 @@ namespace ao::rt::test
     auto const nextTrack = fixture.libraryFixture.addTrack({.title = "Prepared Track", .uri = fixtureUri});
 
     auto nowPlaying = std::vector<PlaybackTransport::NowPlayingChanged>{};
-    auto nowPlayingSub = fixture.playbackTransport.onNowPlayingChanged(
+    auto const nowPlayingSub = fixture.playbackTransport.onNowPlayingChanged(
       [&](PlaybackTransport::NowPlayingChanged const& ev) noexcept { nowPlaying.push_back(ev); });
 
     REQUIRE(fixture.playbackTransport.playTrack(currentTrack, ListId{7}));
@@ -303,8 +303,8 @@ namespace ao::rt::test
     auto const currentTrack = fixture.libraryFixture.addTrack({.title = "Current Track", .uri = fixtureUri});
     auto const nextTrack = fixture.libraryFixture.addTrack({.title = "Prepared Track", .uri = fixtureUri});
     auto nowPlaying = std::vector<PlaybackTransport::NowPlayingChanged>{};
-    auto nowPlayingSub = transport.onNowPlayingChanged([&](PlaybackTransport::NowPlayingChanged const& ev) noexcept
-                                                       { nowPlaying.push_back(ev); });
+    auto const nowPlayingSub = transport.onNowPlayingChanged(
+      [&](PlaybackTransport::NowPlayingChanged const& ev) noexcept { nowPlaying.push_back(ev); });
 
     REQUIRE(transport.playTrack(currentTrack, ListId{7}));
     auto const currentOccurrence = transport.state().occurrenceId;
@@ -386,8 +386,9 @@ namespace ao::rt::test
 
     std::size_t idleCount = 0;
     std::size_t reportCount = 0;
-    auto idleSub = transport.onIdle([&] { ++idleCount; });
-    auto reportSub = fixture.notificationService.onFeedUpdated([&](NotificationFeedUpdate const&) { ++reportCount; });
+    auto const idleSub = transport.onIdle([&] { ++idleCount; });
+    auto const reportSub =
+      fixture.notificationService.onFeedUpdated([&](NotificationFeedUpdate const&) { ++reportCount; });
     auto& backend = fixture.spyBackendPtr->mock();
     fakeit::When(Method(backend, close))
       .AlwaysDo(
@@ -491,7 +492,7 @@ namespace ao::rt::test
 
     auto& transport = fixture.playbackTransport;
     std::size_t idleCount = 0;
-    auto idleSub = transport.onIdle([&] { ++idleCount; });
+    auto const idleSub = transport.onIdle([&] { ++idleCount; });
     auto const track = fixture.libraryFixture.addTrack({.uri = fixture.installAudioFixture()});
     REQUIRE(transport.playTrack(track, ListId{7}));
     rejectInspection = true;
@@ -554,7 +555,7 @@ namespace ao::rt::test
 
     auto const originalId = feed.entries.front().id;
     std::int32_t mutationCount = 0;
-    auto updateSub =
+    auto const updateSub =
       fixture.notificationService.onFeedUpdated([&](NotificationFeedUpdate const&) noexcept { ++mutationCount; });
 
     REQUIRE_FALSE(fixture.playbackTransport.playTrack(trackId, ListId{7}));

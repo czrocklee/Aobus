@@ -94,14 +94,14 @@ namespace ao::lmdb::test
 
     ::MDB_env* environment = nullptr;
     requireNative(::mdb_env_create(&environment));
-    auto environmentPtr = utility::makeUniquePtr<::mdb_env_close>(environment);
+    auto const environmentPtr = utility::makeUniquePtr<::mdb_env_close>(environment);
     // Only the requested DBI is opened, regardless of the catalog's size.
     requireNative(::mdb_env_set_maxdbs(environment, 1));
     auto const utf8Path = utility::pathToUtf8(path);
     requireNative(::mdb_env_open(environment, utf8Path.c_str(), MDB_RDONLY | MDB_NOTLS, 0644));
     ::MDB_txn* transaction = nullptr;
     requireNative(::mdb_txn_begin(environment, nullptr, MDB_RDONLY, &transaction));
-    auto transactionPtr = utility::makeUniquePtr<::mdb_txn_abort>(transaction);
+    auto const transactionPtr = utility::makeUniquePtr<::mdb_txn_abort>(transaction);
     ::MDB_dbi database = 0;
     requireNative(::mdb_dbi_open(transaction, databaseName.c_str(), 0, &database));
     unsigned int flags = 0;

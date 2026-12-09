@@ -146,7 +146,7 @@ namespace ao::audio::test
             "[concurrency]")
   {
     REQUIRE(frameBytes(alignedStreamInfo().outputFormat) == kFrameByteCount);
-    auto processDeadline = rt::test::ScopedTestDeadline{};
+    auto const processDeadline = rt::test::ScopedTestDeadline{};
     auto errors = std::atomic<std::int32_t>{0};
     auto finalReadEntered = rt::test::AsyncTestState<bool>::create(false);
     auto releaseFinalRead = rt::test::AsyncBarrier{};
@@ -161,7 +161,7 @@ namespace ao::audio::test
                                                       releaseFinalRead.wait();
                                                     }
                                                   });
-    auto cleanup = gsl_lite::finally([&releaseFinalRead] { releaseFinalRead.release(); });
+    auto const cleanup = gsl_lite::finally([&releaseFinalRead] { releaseFinalRead.release(); });
     REQUIRE(sourcePtr->prepare());
     sourcePtr->activate([&](Error const&, std::stop_token) { ++errors; });
     waitUntilRingFull(*sourcePtr);
@@ -180,7 +180,7 @@ namespace ao::audio::test
     ledger.reserve(expected.size());
 
     bool spliceAttempted = false;
-    auto render = [&](std::span<std::byte> output)
+    auto const render = [&](std::span<std::byte> output)
     {
       auto const result = detail::renderPcm(
         timeline,

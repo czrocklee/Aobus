@@ -33,7 +33,7 @@ namespace clang::tidy::readability
 
   void PointerNamingConventionCheck::check(MatchFinder::MatchResult const& result)
   {
-    auto checkHungarian = [this](DeclaratorDecl const* decl, StringRef name)
+    auto const checkHungarian = [this](DeclaratorDecl const* decl, StringRef name)
     {
       if (name.starts_with("p") && name.size() > 1 && std::isupper(static_cast<unsigned char>(name[1])))
       {

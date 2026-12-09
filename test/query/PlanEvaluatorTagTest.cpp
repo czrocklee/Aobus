@@ -43,17 +43,17 @@ namespace ao::query::test
     auto const evaluator = PlanEvaluator{};
 
     auto artistMatchData = makeHotOnlyTrack(aimerId);
-    auto artistMatch = library::TrackView{artistMatchData, std::span<std::byte const>{}};
+    auto const artistMatch = library::TrackView{artistMatchData, std::span<std::byte const>{}};
     CHECK(evaluator.matches(binding, artistMatch));
 
     auto const tagIds = std::array{aimerId};
     auto tagMatchData =
       makeHotOnlyTrack(kInvalidDictionaryId, kInvalidDictionaryId, kInvalidDictionaryId, kInvalidDictionaryId, tagIds);
-    auto tagMatch = library::TrackView{tagMatchData, std::span<std::byte const>{}};
+    auto const tagMatch = library::TrackView{tagMatchData, std::span<std::byte const>{}};
     CHECK(evaluator.matches(binding, tagMatch));
 
     auto noMatchData = makeHotOnlyTrack();
-    auto noMatch = library::TrackView{noMatchData, std::span<std::byte const>{}};
+    auto const noMatch = library::TrackView{noMatchData, std::span<std::byte const>{}};
     CHECK_FALSE(evaluator.matches(binding, noMatch));
   }
 
@@ -63,7 +63,7 @@ namespace ao::query::test
     auto const& dictionary = dictionaryFixture.dictionary();
     auto const plan = compileOk(parseOk("#future"));
     auto noTagsData = makeHotOnlyTrack();
-    auto noTags = library::TrackView{noTagsData, std::span<std::byte const>{}};
+    auto const noTags = library::TrackView{noTagsData, std::span<std::byte const>{}};
 
     CHECK_FALSE(matchesWithDictionary(PlanEvaluator{}, plan, noTags, dictionary));
     CHECK(dictionary.size() == 0);
@@ -156,7 +156,7 @@ namespace ao::query::test
       header.tagBloom = (1U << (10 & 31));
       auto data = serializeHeader(header);
       data.push_back(static_cast<std::byte>('\0'));
-      auto view = library::TrackView{data, std::span<std::byte const>{}};
+      auto const view = library::TrackView{data, std::span<std::byte const>{}};
       CHECK(view.tags().bloom() == (1U << 10));
     }
 
@@ -165,7 +165,7 @@ namespace ao::query::test
       header.tagBloom = (1U << (32 & 31));
       auto data = serializeHeader(header);
       data.push_back(static_cast<std::byte>('\0'));
-      auto view = library::TrackView{data, std::span<std::byte const>{}};
+      auto const view = library::TrackView{data, std::span<std::byte const>{}};
       CHECK(view.tags().bloom() == 1U);
     }
 
@@ -174,7 +174,7 @@ namespace ao::query::test
       header.tagBloom = (1U << (5 & 31)) | (1U << (20 & 31));
       auto data = serializeHeader(header);
       data.push_back(static_cast<std::byte>('\0'));
-      auto view = library::TrackView{data, std::span<std::byte const>{}};
+      auto const view = library::TrackView{data, std::span<std::byte const>{}};
       CHECK((view.tags().bloom() & (1U << 5)) != 0);
       CHECK((view.tags().bloom() & (1U << 20)) != 0);
     }
@@ -200,7 +200,7 @@ namespace ao::query::test
     auto const tagIds = std::array{collisionId};
     auto collisionData =
       makeHotOnlyTrack(kInvalidDictionaryId, kInvalidDictionaryId, kInvalidDictionaryId, kInvalidDictionaryId, tagIds);
-    auto collisionTrack = library::TrackView{collisionData, std::span<std::byte const>{}};
+    auto const collisionTrack = library::TrackView{collisionData, std::span<std::byte const>{}};
     auto const plan = compileOk(parseOk("#target"));
 
     CHECK_FALSE(matchesWithDictionary(PlanEvaluator{}, plan, collisionTrack, dictionaryFixture.dictionary()));
@@ -211,7 +211,7 @@ namespace ao::query::test
     auto dictionaryFixture = DictionaryFixture{};
     auto const requiredId = dictionaryFixture.intern("required");
     REQUIRE(requiredId != kInvalidDictionaryId);
-    auto plan = ExecutionPlan{
+    auto const plan = ExecutionPlan{
       .instructions = {{.op = OpCode::LoadConstant, .operand = 0, .constValue = 1}},
       .stringConstants = {},
       .recordingDateConstants = {},
@@ -225,7 +225,7 @@ namespace ao::query::test
     auto const context = library::DictionaryReadContext{dictionaryFixture.dictionary()};
     auto const binding = PlanBinding{plan, context};
     auto data = makeHotOnlyTrack();
-    auto track = library::TrackView{data, std::span<std::byte const>{}};
+    auto const track = library::TrackView{data, std::span<std::byte const>{}};
     auto const evaluator = PlanEvaluator{};
 
     CHECK(evaluator.matchesFullPlan(binding, track));
@@ -258,7 +258,7 @@ namespace ao::query::test
     auto const tagIds = std::array{futureId};
     auto data =
       makeHotOnlyTrack(kInvalidDictionaryId, kInvalidDictionaryId, kInvalidDictionaryId, kInvalidDictionaryId, tagIds);
-    auto track = library::TrackView{data, std::span<std::byte const>{}};
+    auto const track = library::TrackView{data, std::span<std::byte const>{}};
     auto const evaluator = PlanEvaluator{};
 
     CHECK_FALSE(evaluator.matches(oldBinding, track));

@@ -335,7 +335,7 @@ namespace ao::library
       coldBuffer = item.second;
     }
 
-    auto view = TrackView{hotBuffer, coldBuffer};
+    auto const view = TrackView{hotBuffer, coldBuffer};
     validateLoadedTrack(view, _mode);
 
     return {trackId, view};

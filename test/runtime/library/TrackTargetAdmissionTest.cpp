@@ -45,8 +45,8 @@ namespace ao::rt::test
     auto fixture = LibraryCommandsFixture{storage.library(), changes};
     auto const& runtimeLibrary = fixture.library();
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription = changes.onChanged([&publications](LibraryChangeSet const& changeSet) noexcept
-                                                           { publications.push_back(changeSet); });
+    [[maybe_unused]] auto const subscription = changes.onChanged(
+      [&publications](LibraryChangeSet const& changeSet) noexcept { publications.push_back(changeSet); });
     auto const orderedIds = std::array{second, first, second, first};
     auto const uniqueIds = std::array{second, first};
     auto const targetsRes = runtimeLibrary.bindTrackTargets(orderedIds);
@@ -68,7 +68,7 @@ namespace ao::rt::test
       REQUIRE_FALSE(storage.library().dictionary().findId(text));
     }
 
-    auto exercise = [&](auto runPatch, auto metadataChanges)
+    auto const exercise = [&](auto runPatch, auto metadataChanges)
     {
       auto const res = runPatch(*targetsRes, patch);
       REQUIRE(res);
@@ -103,7 +103,7 @@ namespace ao::rt::test
       CHECK_FALSE(storage.library().dictionary().findId("Unseen café"));
 
       {
-        auto snapshot = runtimeLibrary.snapshot();
+        auto const snapshot = runtimeLibrary.snapshot();
         CHECK(snapshot.revision() == revision + 1);
 
         for (auto const trackId : uniqueIds)
@@ -190,15 +190,15 @@ namespace ao::rt::test
     auto fixture = LibraryCommandsFixture{storage.library(), changes};
     auto const& runtimeLibrary = fixture.library();
     auto publications = std::vector<LibraryChangeSet>{};
-    [[maybe_unused]] auto subscription = changes.onChanged([&publications](LibraryChangeSet const& changeSet) noexcept
-                                                           { publications.push_back(changeSet); });
+    [[maybe_unused]] auto const subscription = changes.onChanged(
+      [&publications](LibraryChangeSet const& changeSet) noexcept { publications.push_back(changeSet); });
     auto const composed = std::string{"Unseen r\u00e9sum\u00e9 tag"};
     auto const decomposed = std::string{"Unseen re\u0301sume\u0301 tag"};
     REQUIRE(composed != decomposed);
 
     auto storedTagNames = [&storage](TrackId const trackId)
     {
-      auto transaction = storage.library().readTransaction();
+      auto const transaction = storage.library().readTransaction();
       auto const optView =
         storage.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
       REQUIRE(optView);
@@ -208,7 +208,7 @@ namespace ao::rt::test
       return std::vector<std::string>{tagNames.begin(), tagNames.end()};
     };
 
-    auto exercise = [&](std::span<TrackId const> const orderedIds, std::span<TrackId const> const uniqueIds)
+    auto const exercise = [&](std::span<TrackId const> const orderedIds, std::span<TrackId const> const uniqueIds)
     {
       REQUIRE(orderedIds.size() > uniqueIds.size());
       auto const targetsRes = runtimeLibrary.bindTrackTargets(orderedIds);
@@ -372,7 +372,7 @@ namespace ao::rt::test
     REQUIRE_FALSE(storage.library().dictionary().findId("New instrument"));
     REQUIRE_FALSE(storage.library().dictionary().findId("Another new credit"));
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     auto const res = fixture.runTask(fixture.commands().updateMetadataAsync(
@@ -392,7 +392,7 @@ namespace ao::rt::test
     CHECK(storage.library().dictionary().findId("New credit").has_value());
     CHECK(storage.library().dictionary().findId("New instrument").has_value());
     CHECK(storage.library().dictionary().findId("Another new credit").has_value());
-    auto snapshot = fixture.library().snapshot();
+    auto const snapshot = fixture.library().snapshot();
     CHECK(snapshot.revision() == revision + 1);
 
     for (auto const trackId : orderedIds)
@@ -414,7 +414,7 @@ namespace ao::rt::test
     auto const dictionarySize = storage.library().dictionary().size();
     auto const dictionaryGeneration = storage.library().dictionary().generation();
     std::size_t publicationCount = 0;
-    [[maybe_unused]] auto subscription =
+    [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
     SECTION("empty set is InvalidInput")

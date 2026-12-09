@@ -237,7 +237,7 @@ namespace ao::rt::test
       // Every transition includes the lossy A, so no lookahead takes the read gate.
       .lossyFileName = "transport-playable-0.flac",
     }};
-    auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
+    auto const releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
     auto tracks = std::vector{fixture.addPlayableTrack("First bad track")};
 
     if (twoTracks)
@@ -302,7 +302,7 @@ namespace ao::rt::test
       .stagedFailureGateSequence = {&firstFailures, &firstFailures, nullptr, &reopened},
       .lossyFileName = "transport-playable-0.flac", // Keep lookahead from opening another decoder.
     }};
-    auto releaseFirst = audio::test::StagedFailureReleaseGuard{firstFailures};
+    auto const releaseFirst = audio::test::StagedFailureReleaseGuard{firstFailures};
     auto releaseReopen = audio::test::StagedFailureReleaseGuard{reopened};
     auto const track = fixture.addPlayableTrack("Repeating track");
     fixture.openManualView(std::array{track});
@@ -367,10 +367,10 @@ namespace ao::rt::test
       // Lossy B prevents A -> B and B -> C splices. C can prepare D, but D's reader is not gated.
       .lossyFileName = "transport-playable-1.flac",
     }};
-    auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
+    auto const releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
     fixture.buildFourTrackManualView();
     auto& succession = *fixture.successionPtr;
-    auto& transport = fixture.transport.playbackTransport;
+    auto const& transport = fixture.transport.playbackTransport;
     succession.setRepeatMode(RepeatMode::Off);
     REQUIRE(playback_succession::playFromViewAndWait(
       succession, fixture.transport.executor, fixture.viewId, fixture.firstTrackId));
@@ -408,7 +408,7 @@ namespace ao::rt::test
       .lossyFileName = "transport-playable-0.flac",
       .immediateEofFileNames = {"transport-playable-1.flac"},
     }};
-    auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
+    auto const releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
     fixture.buildTwoTrackManualView();
     auto& succession = *fixture.successionPtr;
     auto& transport = fixture.transport.playbackTransport;
@@ -453,11 +453,11 @@ namespace ao::rt::test
       .stagedFailureGate = &failureGate,
       .lossyFileName = "transport-playable-0.flac",
     }};
-    auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
+    auto const releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
     fixture.buildTwoTrackManualView();
     scriptBackendOpens(fixture, script);
     auto& succession = *fixture.successionPtr;
-    auto& transport = fixture.transport.playbackTransport;
+    auto const& transport = fixture.transport.playbackTransport;
     auto& executor = fixture.transport.executor;
     succession.setRepeatMode(RepeatMode::All);
     REQUIRE(playback_succession::playFromViewAndWait(succession, executor, fixture.viewId, fixture.firstTrackId));
@@ -499,7 +499,7 @@ namespace ao::rt::test
       .stagedFailureGate = &failureGate,
       .lossyFileName = "transport-playable-0.flac",
     }};
-    auto releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
+    auto const releaseGuard = audio::test::StagedFailureReleaseGuard{failureGate};
     fixture.buildTwoTrackManualView();
     auto& succession = *fixture.successionPtr;
     auto& transport = fixture.transport.playbackTransport;

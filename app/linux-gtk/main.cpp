@@ -237,14 +237,14 @@ namespace
         auto guardedOpen =
           callbackScope.guard([path, scanAfterOpen, appPtr, &mainWindowPtr, &optRestartRequest]
                               { handleOpenNewLibrary(path, appPtr, mainWindowPtr, optRestartRequest, scanAfterOpen); });
-        auto connection = Glib::signal_idle().connect(
+        auto const idleConnection = Glib::signal_idle().connect(
           [guardedOpen = std::move(guardedOpen)] mutable
           {
             guardedOpen();
             return false;
           });
         openLibraryIdleRegistration =
-          utility::ScopedRegistration{[connection = std::move(connection)] mutable { connection.disconnect(); }};
+          utility::ScopedRegistration{[connection = idleConnection] mutable { connection.disconnect(); }};
       });
   }
 
@@ -704,18 +704,18 @@ namespace
       APP_LOG_WARN("Aobus keeps no preferences this session: {}", configDirRes.error().message);
     }
 
-    auto appConfigStorePtr = configDirRes ? std::make_shared<AppConfigStore>(*configDirRes / "config.yaml")
-                                          : std::make_shared<AppConfigStore>(rt::ConfigStore::NoLocation{});
-    auto shellLayoutStorePtr = configDirRes ? std::make_shared<ShellLayoutStore>(*configDirRes / "layouts")
-                                            : std::make_shared<ShellLayoutStore>(rt::ConfigStore::NoLocation{});
-    auto componentStateStorePtr = std::make_shared<ShellLayoutComponentStateStore>(layoutStateDir());
+    auto const appConfigStorePtr = configDirRes ? std::make_shared<AppConfigStore>(*configDirRes / "config.yaml")
+                                                : std::make_shared<AppConfigStore>(rt::ConfigStore::NoLocation{});
+    auto const shellLayoutStorePtr = configDirRes ? std::make_shared<ShellLayoutStore>(*configDirRes / "layouts")
+                                                  : std::make_shared<ShellLayoutStore>(rt::ConfigStore::NoLocation{});
+    auto const componentStateStorePtr = std::make_shared<ShellLayoutComponentStateStore>(layoutStateDir());
 
     // Preserve reverse-destruction order: application signals/actions close
     // first, then callback admission and the idle source, then the aliased
     // window owner (C++ wrapper before runtime), style, stores, and finally
     // Gtk::Application.
-    auto styleRuntimeRegistration = utility::ScopedRegistration{[] { GtkStyleRuntime::instance().shutdown(); }};
-    auto windowRegistration =
+    auto const styleRuntimeRegistration = utility::ScopedRegistration{[] { GtkStyleRuntime::instance().shutdown(); }};
+    auto const windowRegistration =
       utility::ScopedRegistration{[&appPtr, &mainWindowPtr, &preferencesWindowPtr]
                                   {
                                     auto exceptionPtr = std::exception_ptr{};
@@ -758,12 +758,12 @@ namespace
     auto callbackScope =
       MainContextCallbackScope{[&openLibraryIdleRegistration] { openLibraryIdleRegistration.reset(); }};
 
-    auto appActionsRegistration = addAppActions(appPtr, preferencesWindowPtr, appConfigStorePtr, textCatalog);
+    auto const appActionsRegistration = addAppActions(appPtr, preferencesWindowPtr, appConfigStorePtr, textCatalog);
     appPtr->set_accels_for_action("app.preferences", {"<Control>comma"});
-    auto appActionAcceleratorsRegistration =
+    auto const appActionAcceleratorsRegistration =
       utility::ScopedRegistration{[appPtr] { appPtr->set_accels_for_action("app.preferences", {}); }};
 
-    auto activateConnection = appPtr->signal_activate().connect(
+    auto const activateConnection = appPtr->signal_activate().connect(
       [&appPtr,
        &mainWindowPtr,
        &callbackScope,
@@ -794,8 +794,8 @@ namespace
                           optDiagnosticMessage,
                           startupCompleted);
       });
-    auto activateRegistration =
-      utility::ScopedRegistration{[connection = std::move(activateConnection)] mutable { connection.disconnect(); }};
+    auto const activateRegistration =
+      utility::ScopedRegistration{[connection = activateConnection] mutable { connection.disconnect(); }};
 
     auto gtkArguments = buildMutableArgv(std::move(startupPlan.gtkArguments));
     std::int32_t const gtkArgc = static_cast<std::int32_t>(gtkArguments.strings.size());
@@ -824,13 +824,13 @@ namespace
                                 std::string const& message,
                                 ProcessSignalHandlers& processSignalHandlers)
   {
-    auto appPtr = Gtk::Application::create({}, Gio::Application::Flags::NON_UNIQUE);
+    auto const appPtr = Gtk::Application::create({}, Gio::Application::Flags::NON_UNIQUE);
     processSignalHandlers.install(appPtr);
 
     auto diagnosticActivateConnection = appPtr->signal_activate().connect(
       [appPtr, title = std::string{title}, message]
       {
-        auto alertPtr = Gtk::AlertDialog::create(title);
+        auto const alertPtr = Gtk::AlertDialog::create(title);
         alertPtr->set_detail(message);
         appPtr->hold();
         alertPtr->choose(
@@ -870,7 +870,7 @@ int main(int argc, char* argv[])
       AO_FATAL("Could not initialize GTK localization: {}", catalogRes.error().message);
     }
 
-    auto catalog = std::move(*catalogRes);
+    auto const catalog = std::move(*catalogRes);
     auto textOrderingPolicyRes = i18n::createIcuTextOrderingPolicy(catalog.requestedLocale());
 
     if (!textOrderingPolicyRes)
@@ -878,8 +878,8 @@ int main(int argc, char* argv[])
       AO_FATAL("Could not initialize GTK text ordering: {}", textOrderingPolicyRes.error().message);
     }
 
-    auto textOrderingPolicyPtr = std::move(*textOrderingPolicyRes);
-    auto completionAliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const textOrderingPolicyPtr = std::move(*textOrderingPolicyRes);
+    auto const completionAliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto const textCatalog = i18n::MessageCatalog{catalog};
     auto result = runApp({argv, static_cast<std::size_t>(argc)},
                          processSignalHandlers,

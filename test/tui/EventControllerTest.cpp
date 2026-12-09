@@ -275,7 +275,7 @@ namespace ao::tui::test
 
   TEST_CASE("EventController - Ctrl-C requests exit without stopping playback from text input")
   {
-    auto requireExitHandlingFromInput = [](std::string const& opener)
+    auto const requireExitHandlingFromInput = [](std::string const& opener)
     {
       auto fixture = EventControllerFixture{};
       auto library = fixture.makeLibrary();
@@ -1306,7 +1306,7 @@ namespace ao::tui::test
     fixture.addReadyAudioProvider();
     auto library = fixture.makeLibrary();
     REQUIRE_FALSE(library.tracks().empty());
-    auto& playback = fixture.runtime.playback();
+    auto const& playback = fixture.runtime.playback();
     auto const trackId = library.tracks()[0].id;
     auto controller = fixture.makeEvents(library);
 
@@ -1337,7 +1337,7 @@ namespace ao::tui::test
     auto controller = fixture.makeEvents(library);
 
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("d")));
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 40, .y = 4};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 40, .y = 4};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     auto const draggedSelection = library.selectedTrack();
 
@@ -1345,7 +1345,7 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("d")));
     REQUIRE_FALSE(fixture.shell.isDetailVisible());
 
-    auto drag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 40, .y = 11};
+    auto const drag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 40, .y = 11};
     controller.tryHandleEvent(ftxui::Event::Mouse("", drag));
     CHECK(library.selectedTrack() == draggedSelection);
   }
@@ -1356,14 +1356,14 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
-    auto& columnLayouts = fixture.trackColumnLayouts;
-    auto& resizePreview = fixture.trackColumnResizePreview;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
+    auto const& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
 
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("d")));
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
-    auto drag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 34, .y = 2};
+    auto const drag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 34, .y = 2};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", drag)));
     REQUIRE_FALSE(resizePreview.layout.empty());
     CHECK(columnLayouts.snapshot().empty());
@@ -1416,7 +1416,8 @@ namespace ao::tui::test
     REQUIRE(fixture.shell.isDetailVisible());
     REQUIRE(library.selectedTrack() == 0);
 
-    auto wheel = ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
+    auto const wheel =
+      ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", wheel)));
     CHECK(library.selectedTrack() > 0);
     CHECK(fixture.shell.isDetailVisible());
@@ -1461,7 +1462,7 @@ namespace ao::tui::test
                                                  .sharedApps = {"Studio Monitor Recorder"}}}}}},
     };
     auto& regions = fixture.hitRegions;
-    auto renderFrame = [&](std::int32_t const columns)
+    auto const renderFrame = [&](std::int32_t const columns)
     {
       constexpr std::int32_t kRows = 8;
       auto barPtr = playbackBar(
@@ -1767,7 +1768,7 @@ namespace ao::tui::test
     auto const reason =
       i18n::requiredText(textCatalog, i18n::MessageId::TrackPresentationAllTracksManualOrderUnavailable);
     auto expectedMessage = std::string{reason};
-    auto renderPicker = [&]
+    auto const renderPicker = [&]
     {
       constexpr std::int32_t kPanelColumns = 120;
       auto& hitRegions = fixture.hitRegions;
@@ -2102,15 +2103,16 @@ namespace ao::tui::test
                                .box = ftxui::Box{.x_min = 2, .x_max = 30, .y_min = 3, .y_max = 3}}};
     auto controller = fixture.makeEvents(library);
 
-    auto clickBadge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 6, .y = 0};
+    auto const clickBadge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 6, .y = 0};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickBadge)));
     CHECK(fixture.shell.overlay() == Overlay::OutputDevices);
 
-    auto clickOrigin = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 0, .y = 0};
+    auto const clickOrigin =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 0, .y = 0};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", clickOrigin)));
     CHECK(fixture.shell.overlay() == Overlay::OutputDevices);
 
-    auto clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 3};
+    auto const clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 3};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickRow)));
     CHECK(fixture.shell.overlay() == Overlay::None);
     CHECK(currentPlayback(fixture).transport.output.selectedDevice.backendId == audio::BackendId{"test_backend"});
@@ -2142,7 +2144,7 @@ namespace ao::tui::test
 
     fixture.shell.openOverlay(Overlay::OutputDevices);
 
-    auto clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 3};
+    auto const clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 3};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickRow)));
 
     CHECK(fixture.shell.overlay() == Overlay::OutputDevices);
@@ -2154,7 +2156,7 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     fixture.addReadyAudioProvider(rt::test::makePipeWireOutputStatus());
     auto library = fixture.makeLibrary();
-    auto& outputDevices = fixture.outputDevices;
+    auto const& outputDevices = fixture.outputDevices;
     auto controller = fixture.makeEvents(library);
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("o")));
@@ -2301,12 +2303,13 @@ namespace ao::tui::test
     REQUIRE(hitRegions.soulButtonBox.x_min == 0);
     REQUIRE(hitRegions.soulButtonBox.x_max > hitRegions.soulButtonBox.x_min);
 
-    auto moveOverButton = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 0, .y = 0};
+    auto const moveOverButton =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 0, .y = 0};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveOverButton)));
     CHECK(controller.isQualityHoverVisible());
     CHECK(fixture.shell.overlay() == Overlay::None);
 
-    auto moveAway = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 20, .y = 0};
+    auto const moveAway = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 20, .y = 0};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveAway)));
     CHECK_FALSE(controller.isQualityHoverVisible());
 
@@ -2392,19 +2395,22 @@ namespace ao::tui::test
     hitRegions.activityStatusBox = ftxui::Box{.x_min = 28, .x_max = 48, .y_min = 23, .y_max = 23};
     auto controller = fixture.makeEvents(library);
 
-    auto moveOutput = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 5, .y = 0};
+    auto const moveOutput = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 5, .y = 0};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveOutput)));
     CHECK(controller.hoveredButton() == HoveredButton::OutputDevice);
 
-    auto moveEmptyFooter = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 3, .y = 23};
+    auto const moveEmptyFooter =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 3, .y = 23};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveEmptyFooter)));
     CHECK(controller.hoveredButton() == HoveredButton::None);
 
-    auto movePresentation = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 16, .y = 23};
+    auto const movePresentation =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 16, .y = 23};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", movePresentation)));
     CHECK(controller.hoveredButton() == HoveredButton::Presentation);
 
-    auto moveActivity = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 23};
+    auto const moveActivity =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 23};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveActivity)));
     CHECK(controller.hoveredButton() == HoveredButton::ActivityStatus);
 
@@ -2431,10 +2437,10 @@ namespace ao::tui::test
 
     REQUIRE(hitRegions.soulButtonBox.x_min < hitRegions.soulButtonBox.x_max);
 
-    auto clickSoulButton = ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                        .motion = ftxui::Mouse::Pressed,
-                                        .x = hitRegions.soulButtonBox.x_min,
-                                        .y = hitRegions.soulButtonBox.y_min};
+    auto const clickSoulButton = ftxui::Mouse{.button = ftxui::Mouse::Left,
+                                              .motion = ftxui::Mouse::Pressed,
+                                              .x = hitRegions.soulButtonBox.x_min,
+                                              .y = hitRegions.soulButtonBox.y_min};
     REQUIRE(library.selectedTrack() == 0);
     REQUIRE(library.selectedTrackRow() != nullptr);
     auto const initialTrack = library.selectedTrackRow()->id;
@@ -2679,11 +2685,12 @@ namespace ao::tui::test
     }};
     auto controller = fixture.makeEvents(library);
 
-    auto clickView = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 24, .y = 23};
+    auto const clickView =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 24, .y = 23};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickView)));
     CHECK(fixture.shell.overlay() == Overlay::PresentationPanel);
 
-    auto clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 12};
+    auto const clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 12};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickRow)));
     CHECK(fixture.shell.overlay() == Overlay::None);
     CHECK(
@@ -2725,7 +2732,7 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto& activityStatusViewModel = fixture.activityStatusViewModel;
+    auto const& activityStatusViewModel = fixture.activityStatusViewModel;
     auto controller = fixture.makeEvents(library);
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("n")));
@@ -2778,7 +2785,7 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto& activityStatusViewModel = fixture.activityStatusViewModel;
+    auto const& activityStatusViewModel = fixture.activityStatusViewModel;
     fixture.runtime.notifications().post(
       rt::NotificationSeverity::Warning, "Partial import", rt::NotificationLifetime::history());
     auto const feed = fixture.runtime.notifications().feed();
@@ -2790,11 +2797,12 @@ namespace ao::tui::test
       .id = notificationId, .dismissible = true, .box = ftxui::Box{.x_min = 2, .x_max = 40, .y_min = 12, .y_max = 12}}};
     auto controller = fixture.makeEvents(library);
 
-    auto clickActivity = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 8, .y = 23};
+    auto const clickActivity =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 8, .y = 23};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickActivity)));
     CHECK(fixture.shell.overlay() == Overlay::Notifications);
 
-    auto clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 12};
+    auto const clickRow = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 12};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickRow)));
     CHECK(activityStatusViewModel.viewState().detail.items.empty());
     // Hiding the detail row retires the presentation only; the notification
@@ -3099,21 +3107,21 @@ namespace ao::tui::test
     auto& columnLayouts = fixture.trackColumnLayouts;
     auto& resizePreview = fixture.trackColumnResizePreview;
     auto changedLists = std::vector<ListId>{};
-    auto changedSub =
+    auto const changedSub =
       columnLayouts.signalChanged().connect([&](ListId const listId) noexcept { changedLists.push_back(listId); });
     auto controller = fixture.makeEvents(library);
 
-    auto pressEdge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
+    auto const pressEdge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", pressEdge)));
 
-    auto moveRight = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 25, .y = 2};
+    auto const moveRight = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 25, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", moveRight)));
     CHECK(resizePreview.target.listId == rt::kAllTracksListId);
     REQUIRE_FALSE(resizePreview.layout.empty());
     CHECK(columnLayouts.snapshot().empty());
     CHECK(changedLists.empty());
 
-    auto release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 25, .y = 2};
+    auto const release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 25, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", release)));
     CHECK(resizePreview.layout.empty());
     REQUIRE(columnLayouts.snapshot().contains(rt::kAllTracksListId));
@@ -3125,7 +3133,8 @@ namespace ao::tui::test
     REQUIRE(title != committed.columns.end());
     CHECK(title->columns == 25);
 
-    auto moveAfterRelease = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
+    auto const moveAfterRelease =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", moveAfterRelease)));
     CHECK(changedLists.size() == 1);
   }
@@ -3170,7 +3179,7 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
-    auto& columnLayouts = fixture.trackColumnLayouts;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
     auto& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
 
@@ -3206,21 +3215,22 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
-    auto& columnLayouts = fixture.trackColumnLayouts;
-    auto& resizePreview = fixture.trackColumnResizePreview;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
+    auto const& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
 
-    auto pressEdge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
+    auto const pressEdge = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", pressEdge)));
-    auto firstMove = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
+    auto const firstMove = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", firstMove)));
     REQUIRE_FALSE(resizePreview.layout.empty());
 
-    auto secondPress = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 2, .y = 8};
+    auto const secondPress =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 2, .y = 8};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", secondPress)));
     CHECK(resizePreview.layout.empty());
 
-    auto staleMove = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 40, .y = 2};
+    auto const staleMove = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 40, .y = 2};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", staleMove)));
     CHECK(columnLayouts.snapshot().empty());
   }
@@ -3232,17 +3242,17 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
-    auto& columnLayouts = fixture.trackColumnLayouts;
-    auto& resizePreview = fixture.trackColumnResizePreview;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
+    auto const& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
-    auto move = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 28, .y = 2};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
+    auto const move = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 28, .y = 2};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", move)));
     REQUIRE_FALSE(resizePreview.layout.empty());
 
     openList(library, otherListId);
-    auto release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 28, .y = 2};
+    auto const release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 28, .y = 2};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", release)));
 
     CHECK(resizePreview.layout.empty());
@@ -3256,9 +3266,9 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
-    auto& columnLayouts = fixture.trackColumnLayouts;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
     auto controller = fixture.makeEvents(library);
-    auto resizeCurrentList = [&](std::int32_t const releaseX)
+    auto const resizeCurrentList = [&](std::int32_t const releaseX)
     {
       hitRegions.trackTableRevision = library.trackRowsRevision();
       auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
@@ -3294,8 +3304,8 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto& hitRegions = fixture.hitRegions;
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
-    auto& columnLayouts = fixture.trackColumnLayouts;
-    auto& resizePreview = fixture.trackColumnResizePreview;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
+    auto const& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
     auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
     auto const move = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 28, .y = 2};
@@ -3341,15 +3351,17 @@ namespace ao::tui::test
 
     REQUIRE(library.selectedTrack() == 0);
 
-    auto wheelDown = ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
+    auto const wheelDown =
+      ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", wheelDown)));
     CHECK(library.selectedTrack() == 1);
 
-    auto wheelUp = ftxui::Mouse{.button = ftxui::Mouse::WheelUp, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
+    auto const wheelUp =
+      ftxui::Mouse{.button = ftxui::Mouse::WheelUp, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", wheelUp)));
     CHECK(library.selectedTrack() == 0);
 
-    auto wheelOutside =
+    auto const wheelOutside =
       ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 23};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", wheelOutside)));
     CHECK(library.selectedTrack() == 0);
@@ -3365,19 +3377,21 @@ namespace ao::tui::test
 
     REQUIRE(library.selectedTrack() == 0);
 
-    auto pressBottom = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 22};
+    auto const pressBottom =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 22};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", pressBottom)));
     CHECK(library.selectedTrack() == 1);
 
-    auto dragTop = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 79, .y = 2};
+    auto const dragTop = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 79, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", dragTop)));
     CHECK(library.selectedTrack() == 0);
 
-    auto release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 79, .y = 2};
+    auto const release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 79, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", release)));
     CHECK(library.selectedTrack() == 0);
 
-    auto dragAfterRelease = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 79, .y = 22};
+    auto const dragAfterRelease =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 79, .y = 22};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", dragAfterRelease)));
     CHECK(library.selectedTrack() == 0);
   }
@@ -3393,15 +3407,16 @@ namespace ao::tui::test
     CHECK(controller.tryHandleEvent(ftxui::Event::End));
     REQUIRE(library.selectedTrack() == 1);
 
-    auto pressOnlyBodyRow =
+    auto const pressOnlyBodyRow =
       ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 2};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", pressOnlyBodyRow)));
     CHECK(library.selectedTrack() == 0);
 
-    auto secondPress = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 5, .y = 2};
+    auto const secondPress =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 5, .y = 2};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", secondPress)));
 
-    auto staleDrag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 79, .y = 2};
+    auto const staleDrag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 79, .y = 2};
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", staleDrag)));
     CHECK(library.selectedTrack() == 0);
   }
@@ -3418,7 +3433,8 @@ namespace ao::tui::test
     hitRegions.trackTableBox = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 1, .y_max = 22};
     auto controllerWithTable = fixture.makeEvents(library);
 
-    auto pressScrollbar = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 22};
+    auto const pressScrollbar =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 22};
     CHECK_FALSE(controllerWithTable.tryHandleEvent(ftxui::Event::Mouse("", pressScrollbar)));
   }
 
@@ -3469,7 +3485,8 @@ namespace ao::tui::test
       TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}}};
     auto controller = fixture.makeEvents(library);
 
-    auto clickSection = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 6};
+    auto const clickSection =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 6};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickSection)));
     CHECK(library.selectedTrack() == static_cast<std::int32_t>(expected.rowBegin));
   }
@@ -3485,7 +3502,8 @@ namespace ao::tui::test
       TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}}};
     auto controller = fixture.makeEvents(library);
 
-    auto clickSection = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 6};
+    auto const clickSection =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 6};
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", clickSection)));
     CHECK(library.selectedTrack() == 0);
   }
@@ -3617,8 +3635,8 @@ namespace ao::tui::test
     auto controller = fixture.makeEvents(library);
     auto& playback = fixture.runtime.playback();
     auto snapshots = std::vector<rt::PlaybackSnapshot>{};
-    auto snapshotSub = playback.events().onSnapshot([&snapshots](rt::PlaybackSnapshot const& snapshot) noexcept
-                                                    { snapshots.push_back(snapshot); });
+    auto const snapshotSub = playback.events().onSnapshot([&snapshots](rt::PlaybackSnapshot const& snapshot) noexcept
+                                                          { snapshots.push_back(snapshot); });
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("[")));
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("]")));
@@ -3639,14 +3657,14 @@ namespace ao::tui::test
     hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
     auto snapshots = std::vector<rt::PlaybackSnapshot>{};
-    auto previewSub = playback.events().onSeekPreview([&seekPreviews](std::chrono::milliseconds const elapsed) noexcept
-                                                      { seekPreviews.push_back(elapsed); });
-    auto snapshotSub = playback.events().onSnapshot([&snapshots](rt::PlaybackSnapshot const& snapshot) noexcept
-                                                    { snapshots.push_back(snapshot); });
+    auto const previewSub = playback.events().onSeekPreview(
+      [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
+    auto const snapshotSub = playback.events().onSnapshot([&snapshots](rt::PlaybackSnapshot const& snapshot) noexcept
+                                                          { snapshots.push_back(snapshot); });
     auto controller = fixture.makeEvents(library);
 
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 1};
-    auto release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 20, .y = 1};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 1};
+    auto const release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 20, .y = 1};
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", release)));
@@ -3670,15 +3688,16 @@ namespace ao::tui::test
     hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
     auto snapshots = std::vector<rt::PlaybackSnapshot>{};
-    auto previewSub = playback.events().onSeekPreview([&seekPreviews](std::chrono::milliseconds const elapsed) noexcept
-                                                      { seekPreviews.push_back(elapsed); });
-    auto snapshotSub = playback.events().onSnapshot([&snapshots](rt::PlaybackSnapshot const& snapshot) noexcept
-                                                    { snapshots.push_back(snapshot); });
+    auto const previewSub = playback.events().onSeekPreview(
+      [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
+    auto const snapshotSub = playback.events().onSnapshot([&snapshots](rt::PlaybackSnapshot const& snapshot) noexcept
+                                                          { snapshots.push_back(snapshot); });
     auto controller = fixture.makeEvents(library);
 
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 1};
-    auto dragOutside = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 99, .y = 1};
-    auto releaseOutside = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 99, .y = 1};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 1};
+    auto const dragOutside = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 99, .y = 1};
+    auto const releaseOutside =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 99, .y = 1};
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", dragOutside)));
@@ -3718,10 +3737,10 @@ namespace ao::tui::test
     REQUIRE(library.selectedTrack() == 0);
 
     auto previews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = playback.events().onSeekPreview([&](std::chrono::milliseconds const elapsed) noexcept
-                                                      { previews.push_back(elapsed); });
+    auto const previewSub = playback.events().onSeekPreview([&](std::chrono::milliseconds const elapsed) noexcept
+                                                            { previews.push_back(elapsed); });
     auto endedPreviews = std::vector<std::pair<rt::PlaybackOccurrenceId, std::int32_t>>{};
-    auto endedSub =
+    auto const endedSub =
       playback.events().onSeekPreviewEnded([&](rt::PlaybackOccurrenceId const occurrenceId) noexcept
                                            { endedPreviews.emplace_back(occurrenceId, library.selectedTrack()); });
 
@@ -3791,8 +3810,8 @@ namespace ao::tui::test
     fixture.hitRegions.navigation.panel.box = {.x_min = 0, .x_max = 25, .y_min = 2, .y_max = 15};
     fixture.hitRegions.seekRailBox = {.x_min = 30, .x_max = 50, .y_min = 18, .y_max = 18};
     auto previews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = playback.events().onSeekPreview([&previews](std::chrono::milliseconds const elapsed) noexcept
-                                                      { previews.push_back(elapsed); });
+    auto const previewSub = playback.events().onSeekPreview(
+      [&previews](std::chrono::milliseconds const elapsed) noexcept { previews.push_back(elapsed); });
     auto controller = fixture.makeEvents(library);
 
     REQUIRE(controller.tryHandleEvent(
@@ -3825,11 +3844,11 @@ namespace ao::tui::test
     auto& hitRegions = fixture.hitRegions;
     hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = playback.events().onSeekPreview([&seekPreviews](std::chrono::milliseconds const elapsed) noexcept
-                                                      { seekPreviews.push_back(elapsed); });
+    auto const previewSub = playback.events().onSeekPreview(
+      [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
     auto controller = fixture.makeEvents(library);
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 30, .y = 1};
-    auto release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 30, .y = 1};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 30, .y = 1};
+    auto const release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 30, .y = 1};
 
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     REQUIRE(seekPreviews.size() == 1);
@@ -3867,8 +3886,8 @@ namespace ao::tui::test
 
     fixture.hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = playback.events().onSeekPreview([&seekPreviews](std::chrono::milliseconds const elapsed) noexcept
-                                                      { seekPreviews.push_back(elapsed); });
+    auto const previewSub = playback.events().onSeekPreview(
+      [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
     auto controller = fixture.makeEvents(library);
 
     CHECK_FALSE(controller.tryHandleEvent(
@@ -3887,12 +3906,12 @@ namespace ao::tui::test
     auto& hitRegions = fixture.hitRegions;
     hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = fixture.runtime.playback().events().onSeekPreview(
+    auto const previewSub = fixture.runtime.playback().events().onSeekPreview(
       [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
     auto controller = fixture.makeEvents(library);
 
     fixture.shell.openOverlay(Overlay::Help);
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 1};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 1};
 
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     CHECK(seekPreviews.empty());
@@ -3906,12 +3925,12 @@ namespace ao::tui::test
     auto& hitRegions = fixture.hitRegions;
     hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = fixture.runtime.playback().events().onSeekPreview(
+    auto const previewSub = fixture.runtime.playback().events().onSeekPreview(
       [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
     auto controller = fixture.makeEvents(library);
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("/")));
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 1};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 1};
 
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     CHECK(seekPreviews.empty());
@@ -3933,21 +3952,26 @@ namespace ao::tui::test
     hitRegions.trackColumnResizeHandles = {kTitleResizeHandle};
     hitRegions.trackSectionRows = {
       TrackSectionRowHitRegion{.sectionIndex = 1, .box = ftxui::Box{.x_min = 0, .x_max = 79, .y_min = 6, .y_max = 6}}};
-    auto& columnLayouts = fixture.trackColumnLayouts;
-    auto& resizePreview = fixture.trackColumnResizePreview;
+    auto const& columnLayouts = fixture.trackColumnLayouts;
+    auto const& resizePreview = fixture.trackColumnResizePreview;
     auto controller = fixture.makeEvents(library);
 
     REQUIRE(library.selectedTrack() == 0);
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("/")));
     REQUIRE(fixture.shell.isInputActive());
 
-    auto clickSoul = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 1, .y = 0};
-    auto clickOutput = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 6, .y = 0};
-    auto wheelDown = ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
-    auto pressResize = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
-    auto dragResize = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
-    auto pressScrollbar = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 22};
-    auto clickSection = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 6};
+    auto const clickSoul = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 1, .y = 0};
+    auto const clickOutput =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 6, .y = 0};
+    auto const wheelDown =
+      ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 5};
+    auto const pressResize =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 20, .y = 2};
+    auto const dragResize = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 2};
+    auto const pressScrollbar =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 79, .y = 22};
+    auto const clickSection =
+      ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 6};
 
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", clickSoul)));
     CHECK_FALSE(controller.tryHandleEvent(ftxui::Event::Mouse("", clickOutput)));
@@ -3974,13 +3998,13 @@ namespace ao::tui::test
     hitRegions.seekRailBox = ftxui::Box{.x_min = 10, .x_max = 30, .y_min = 1, .y_max = 1};
     auto& playback = fixture.runtime.playback();
     auto seekPreviews = std::vector<std::chrono::milliseconds>{};
-    auto previewSub = playback.events().onSeekPreview([&seekPreviews](std::chrono::milliseconds const elapsed) noexcept
-                                                      { seekPreviews.push_back(elapsed); });
+    auto const previewSub = playback.events().onSeekPreview(
+      [&seekPreviews](std::chrono::milliseconds const elapsed) noexcept { seekPreviews.push_back(elapsed); });
     auto controller = fixture.makeEvents(library);
 
-    auto press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 1};
-    auto drag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 1};
-    auto release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 30, .y = 1};
+    auto const press = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 10, .y = 1};
+    auto const drag = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Moved, .x = 30, .y = 1};
+    auto const release = ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Released, .x = 30, .y = 1};
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Mouse("", press)));
     REQUIRE(seekPreviews.size() == 1);

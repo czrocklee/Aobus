@@ -89,17 +89,17 @@ namespace ao::rt
     spdlog::drop("audio");
     spdlog::drop("fatal");
 
-    auto appLoggerPtr = std::make_shared<spdlog::async_logger>(
+    auto const appLoggerPtr = std::make_shared<spdlog::async_logger>(
       "app", sinks.begin(), sinks.end(), spdlog::thread_pool(), spdlog::async_overflow_policy::block);
     appLoggerPtr->set_level(spdlog::level::trace);
     spdlog::register_logger(appLoggerPtr);
 
-    auto audioLoggerPtr = std::make_shared<spdlog::async_logger>(
+    auto const audioLoggerPtr = std::make_shared<spdlog::async_logger>(
       "audio", sinks.begin(), sinks.end(), spdlog::thread_pool(), spdlog::async_overflow_policy::overrun_oldest);
     audioLoggerPtr->set_level(spdlog::level::trace);
     spdlog::register_logger(audioLoggerPtr);
 
-    auto fatalLoggerPtr = std::make_shared<spdlog::async_logger>(
+    auto const fatalLoggerPtr = std::make_shared<spdlog::async_logger>(
       "fatal", sinks.begin(), sinks.end(), spdlog::thread_pool(), spdlog::async_overflow_policy::overrun_oldest);
     fatalLoggerPtr->set_level(spdlog::level::critical);
     spdlog::register_logger(fatalLoggerPtr);

@@ -194,8 +194,8 @@ namespace ao::gtk::test
 
   TEST_CASE("ShellLayoutController - registers stable action ids with catalog-selected presentation")
   {
-    auto fixture = ShellLayoutControllerFixture{};
-    auto& controller = fixture.controller;
+    auto const fixture = ShellLayoutControllerFixture{};
+    auto const& controller = fixture.controller;
 
     auto const optDescriptor = controller.layoutSchema().action("playback.playPause");
     REQUIRE(optDescriptor);
@@ -376,7 +376,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - editor retirement preserves a replacement beyond the old hide callback")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
 
     auto const topLevelCount = Gtk::Window::list_toplevels().size();
@@ -433,7 +433,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - loads the default and saved built-in presets")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
 
     SECTION("loadLayout load works")
@@ -460,7 +460,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - a layout load keeps the preset preferred when it started", "[concurrency]")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
     auto prefs = rt::AppPrefsState{};
     prefs.lastLayoutPreset = "modern";
@@ -481,9 +481,9 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - custom layout rejection falls back without changing the file")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& tempDir = fixture.tempDir;
-    auto& configStorePtr = fixture.configStorePtr;
-    auto& storePtr = fixture.storePtr;
+    auto const& tempDir = fixture.tempDir;
+    auto const& configStorePtr = fixture.configStorePtr;
+    auto const& storePtr = fixture.storePtr;
     auto& controller = fixture.controller;
 
     SECTION("loadLayout falls back from an oversized custom layout without changing its file")
@@ -557,7 +557,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - the layout editor reports a preset a newer version saved")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
     auto const layoutsDir = fixture.tempDir / "layouts";
     std::filesystem::create_directories(layoutsDir);
@@ -568,7 +568,7 @@ namespace ao::gtk::test
     controller.loadLayout();
     REQUIRE(tryPumpGtkEventsUntil([&controller]
                                   { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));
-    auto& notifications = fixture.runtimeFixture.runtime().notifications();
+    auto const& notifications = fixture.runtimeFixture.runtime().notifications();
     REQUIRE(notifications.feed().entries.empty());
 
     controller.openEditor(*configStorePtr);
@@ -596,7 +596,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - over-budget editor preview preserves the active GTK tree")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
 
     controller.loadLayout();
@@ -630,8 +630,8 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - editor save failure keeps the draft open and reports the error")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& tempDir = fixture.tempDir;
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& tempDir = fixture.tempDir;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& controller = fixture.controller;
 
     auto prefs = rt::AppPrefsState{};
@@ -684,9 +684,9 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - editor cancel restores a persistable shell generation")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
-    auto& storePtr = fixture.storePtr;
-    auto& componentStateStorePtr = fixture.componentStateStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
+    auto const& storePtr = fixture.storePtr;
+    auto const& componentStateStorePtr = fixture.componentStateStorePtr;
     auto& controller = fixture.controller;
 
     auto prefs = rt::AppPrefsState{};
@@ -723,7 +723,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - ordinary editor close restores layout and theme previews")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& themeCoordinator = fixture.themeCoordinator;
     auto& controller = fixture.controller;
 
@@ -767,7 +767,7 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - ending a theme preview leaves persisted preferences unchanged")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& configStorePtr = fixture.configStorePtr;
+    auto const& configStorePtr = fixture.configStorePtr;
     auto& themeCoordinator = fixture.themeCoordinator;
     auto& controller = fixture.controller;
 
@@ -880,12 +880,12 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - resetting runtime panel state preserves the customized layout file")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& tempDir = fixture.tempDir;
-    auto& storePtr = fixture.storePtr;
-    auto& componentStateStorePtr = fixture.componentStateStorePtr;
+    auto const& tempDir = fixture.tempDir;
+    auto const& storePtr = fixture.storePtr;
+    auto const& componentStateStorePtr = fixture.componentStateStorePtr;
     auto& controller = fixture.controller;
 
-    auto doc = panelLayoutDocument();
+    auto const doc = panelLayoutDocument();
     REQUIRE(storePtr->save(doc, "classic"));
     auto const layoutPath = tempDir / "layouts" / "classic.yaml";
     auto const original = ao::test::readFile(layoutPath);
@@ -919,11 +919,11 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - declining panel promotion preserves layout defaults and runtime state")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& storePtr = fixture.storePtr;
-    auto& componentStateStorePtr = fixture.componentStateStorePtr;
+    auto const& storePtr = fixture.storePtr;
+    auto const& componentStateStorePtr = fixture.componentStateStorePtr;
     auto& controller = fixture.controller;
 
-    auto doc = panelLayoutDocument();
+    auto const doc = panelLayoutDocument();
     REQUIRE(storePtr->save(doc, "classic"));
 
     auto const* split = findNodeById(doc.root, "main-paned");
@@ -963,11 +963,11 @@ namespace ao::gtk::test
   TEST_CASE("ShellLayoutController - panel promotion saves geometry defaults and retains nongeometry state")
   {
     auto fixture = ShellLayoutControllerFixture{};
-    auto& storePtr = fixture.storePtr;
-    auto& componentStateStorePtr = fixture.componentStateStorePtr;
+    auto const& storePtr = fixture.storePtr;
+    auto const& componentStateStorePtr = fixture.componentStateStorePtr;
     auto& controller = fixture.controller;
 
-    auto doc = panelLayoutDocument();
+    auto const doc = panelLayoutDocument();
     REQUIRE(storePtr->save(doc, "classic"));
 
     auto const* split = findNodeById(doc.root, "main-paned");
@@ -1033,7 +1033,7 @@ namespace ao::gtk::test
     window.set_application(appPtr);
     auto themeCoordinator = ThemeCoordinator{};
     auto playbackActions = uimodel::PlaybackActions{runtime.playback(), {}};
-    auto unrelatedActionPtr = Gio::SimpleAction::create("unrelated");
+    auto const unrelatedActionPtr = Gio::SimpleAction::create("unrelated");
     window.add_action(unrelatedActionPtr);
     auto retainedShellActionPtr = Glib::RefPtr<Gio::SimpleAction>{};
     auto const topLevelCount = Gtk::Window::list_toplevels().size();

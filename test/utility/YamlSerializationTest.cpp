@@ -226,7 +226,7 @@ namespace ao::test
       auto tree = ryml::Tree{yaml::callbacks()};
 
       {
-        auto transient = std::string{"owned after scope"};
+        auto const transient = std::string{"owned after scope"};
         yaml::writeScalar(tree.rootref(), transient);
       }
 
@@ -434,7 +434,7 @@ namespace ao::test
                                            "second: &a\\0b literal\n"
                                            "firstAlias: *a\0b\n"
                                            "secondAlias: *a\\0b\n");
-    auto tree = parseYaml(std::string_view{kSource.data(), kSource.size() - 1});
+    auto const tree = parseYaml(std::string_view{kSource.data(), kSource.size() - 1});
     auto const encoded = ryml::emitrs_yaml<std::string>(tree);
     CHECK(encoded.contains(std::string_view{"&a\0b", 4}));
     CHECK(encoded.contains(R"(&a\0b)"));
@@ -473,7 +473,7 @@ namespace ao::test
       auto writer = yaml::MapWriter{tree.rootref()};
 
       {
-        auto transient = std::string{"owned field"};
+        auto const transient = std::string{"owned field"};
         writer.scalar("name", transient).scalar("count", 7);
       }
 

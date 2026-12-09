@@ -241,7 +241,7 @@ namespace ao::test
   bool hasPrivateManagedFileAccess(std::filesystem::path const& path)
   {
     auto token = currentUserToken();
-    auto* const tokenUser = reinterpret_cast<TOKEN_USER*>(token.data());
+    auto const* const tokenUser = reinterpret_cast<TOKEN_USER*>(token.data());
     auto systemSid = std::array<std::byte, SECURITY_MAX_SID_SIZE>{};
 
     if (DWORD systemSidSize = static_cast<DWORD>(systemSid.size());
@@ -261,7 +261,7 @@ namespace ao::test
       throw windowsError(securityError, "GetNamedSecurityInfoW failed");
     }
 
-    auto descriptor = LocalSecurityDescriptor{rawDescriptor};
+    auto const descriptor = LocalSecurityDescriptor{rawDescriptor};
     SECURITY_DESCRIPTOR_CONTROL control = 0;
 
     if (DWORD revision = 0; ::GetSecurityDescriptorControl(rawDescriptor, &control, &revision) == FALSE)
@@ -451,7 +451,7 @@ namespace ao::test
       try
       {
         auto token = currentUserToken();
-        auto* const tokenUser = reinterpret_cast<TOKEN_USER*>(token.data());
+        auto const* const tokenUser = reinterpret_cast<TOKEN_USER*>(token.data());
         auto access = std::array<EXPLICIT_ACCESSW, 2>{};
 
         for (auto& entry : access)

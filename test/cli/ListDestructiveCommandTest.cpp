@@ -146,7 +146,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list delete --descendants previews and commits the subtree in root-first order")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const first = fixture.addTrack(library::test::TrackSpec{.title = "Alpha", .uri = "alpha.flac"});
     fixture.addTrack(library::test::TrackSpec{.title = "Beta", .uri = "beta.flac"});
     auto const third = fixture.addTrack(library::test::TrackSpec{.title = "Gamma", .uri = "gamma.flac"});
@@ -246,7 +246,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - ordinary list delete refuses a parent until its children are removed")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
 
     auto result = fixture.run({"list", "create", "--name", "Parent"});
     REQUIRE(result.status == 0);
@@ -283,7 +283,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - negated presence flags reject instead of enabling the flag")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
 
     auto result = fixture.run({"list", "create", "--name", "Parent"});
     REQUIRE(result.status == 0);
@@ -314,7 +314,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list order reset forgets every saved position of that list only")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const first =
       fixture.addTrack(library::test::TrackSpec{.title = "First", .uri = "first.flac", .tags = {"playlist"}});
     fixture.addTrack(library::test::TrackSpec{.title = "Second", .uri = "second.flac", .tags = {"playlist"}});
@@ -408,7 +408,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list order forget-hidden removes only hidden positions and preserves visible ranks")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const alpha =
       fixture.addTrack(library::test::TrackSpec{.title = "Alpha", .uri = "alpha.flac", .tags = {"playlist"}});
     fixture.addTrack(library::test::TrackSpec{.title = "Beta", .uri = "beta.flac", .tags = {"playlist"}});
@@ -482,7 +482,7 @@ namespace ao::cli::test
 
   TEST_CASE("CLI - list order edits refuse a List whose stored filter does not compile and keep its saved order")
   {
-    auto fixture = CliFixture{};
+    auto const fixture = CliFixture{};
     auto const alpha =
       fixture.addTrack(library::test::TrackSpec{.title = "Alpha", .uri = "alpha.flac", .tags = {"playlist"}});
     fixture.addTrack(library::test::TrackSpec{.title = "Beta", .uri = "beta.flac", .tags = {"playlist"}});

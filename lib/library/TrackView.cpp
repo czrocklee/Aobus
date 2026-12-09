@@ -75,7 +75,7 @@ namespace ao::library
       return std::nullopt;
     }
 
-    if (auto it = std::ranges::find(*this, PictureType::FrontCover, &CoverArt::type); it != end())
+    if (auto const it = std::ranges::find(*this, PictureType::FrontCover, &CoverArt::type); it != end())
     {
       return *it;
     }
@@ -107,7 +107,7 @@ namespace ao::library
 
   CustomMetadataProxy::Iterator CustomMetadataProxy::end() const
   {
-    auto customEntries = entries();
+    auto const customEntries = entries();
     auto const* end = customEntries.data();
 
     if (end != nullptr)

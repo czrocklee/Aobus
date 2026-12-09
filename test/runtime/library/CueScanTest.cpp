@@ -120,7 +120,7 @@ namespace ao::rt::test
     auto const res = fixture.scan();
     REQUIRE(res.insertedIds.size() == 2);
     CHECK(res.failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optManifest = fixture.library.manifest().reader(transaction).get("image.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->segmentCount() == 2);
@@ -171,7 +171,7 @@ namespace ao::rt::test
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
     CHECK(res->insertedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
   }
 
@@ -185,7 +185,7 @@ namespace ao::rt::test
     REQUIRE(res);
     CHECK(res->staleCount == 1);
     CHECK(res->insertedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
   }
 
@@ -205,7 +205,7 @@ namespace ao::rt::test
     REQUIRE(res);
     REQUIRE(res->insertedIds.size() == 1);
     CHECK(res->mutatedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optManifest = fixture.library.manifest().reader(transaction).get("image.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->segmentCount() == 2);
@@ -259,8 +259,8 @@ namespace ao::rt::test
       expectClear = false;
     }
 
-    auto transaction = fixture.library.readTransaction();
-    auto reader = fixture.library.tracks().reader(transaction);
+    auto const transaction = fixture.library.readTransaction();
+    auto const reader = fixture.library.tracks().reader(transaction);
     auto const optFirst = reader.get(first);
     auto const optSibling = reader.get(members.back());
     REQUIRE(optFirst);
@@ -286,7 +286,7 @@ namespace ao::rt::test
     CHECK(res->staleCount == 1);
     CHECK(res->failureCount == 0);
     CHECK(res->insertedIds.empty());
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
   }
 
@@ -329,7 +329,7 @@ namespace ao::rt::test
     CHECK(res->relinkedFileCount == 1);
     CHECK(res->insertedIds.empty());
     CHECK(res->failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
     auto optManifest = fixture.library.manifest().reader(transaction).get("renamed.flac");
     REQUIRE(optManifest);
@@ -363,7 +363,7 @@ namespace ao::rt::test
     REQUIRE(res);
     CHECK(res->mutatedIds.empty());
     CHECK(res->failureCount == 1);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optManifest = fixture.library.manifest().reader(transaction).get("image.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->totalFrames() == 88200);
@@ -396,7 +396,7 @@ namespace ao::rt::test
     REQUIRE(res);
     CHECK(res->mutatedIds == imported.insertedIds);
     CHECK(res->failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optFirst = fixture.library.tracks().reader(transaction).get(imported.insertedIds[0]);
     auto optThird = fixture.library.tracks().reader(transaction).get(imported.insertedIds[1]);
     REQUIRE(optFirst);
@@ -462,10 +462,10 @@ namespace ao::rt::test
     SECTION("An external parse failure is not an embedded fallback")
     {
       writeSheet(fixture.musicRoot / "image.cue", "not a CUE sheet");
-      auto res = fixture.scan();
+      auto const res = fixture.scan();
       CHECK(res.insertedIds.empty());
       CHECK(res.failureCount == 1);
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
     }
   }
@@ -526,14 +526,14 @@ namespace ao::rt::test
     auto changes = makeLibraryChanges(executor, fixture.library);
     auto commandsFixture = LibraryCommandsFixture{fixture.library, changes, executor};
     auto inserted = std::vector<TrackId>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&inserted](LibraryChangeSet const& event) noexcept { inserted = event.tracksInserted; });
     auto res = commandsFixture.runTask(commandsFixture.commands().createTrackFromFileAsync("image.flac"));
     REQUIRE(res);
     REQUIRE(res->trackIds.size() == 2);
     CHECK(res->trackId == res->trackIds.front());
     CHECK(inserted == res->trackIds);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optManifest = fixture.library.manifest().reader(transaction).get("image.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->segmentCount() == 2);
@@ -552,12 +552,12 @@ namespace ao::rt::test
     auto changes = makeLibraryChanges(executor, fixture.library);
     auto commandsFixture = LibraryCommandsFixture{fixture.library, changes, executor};
     std::size_t publicationCount = 0;
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
     auto res = commandsFixture.runTask(commandsFixture.commands().createTrackFromFileAsync("image.flac"));
     REQUIRE_FALSE(res);
     CHECK(publicationCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
     CHECK(fixture.library.tracks().reader(transaction).entryCount() == 0);
   }
@@ -586,7 +586,7 @@ namespace ao::rt::test
     REQUIRE(res);
     CHECK(res->mutatedIds == imported.insertedIds);
     CHECK(res->failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optManifest = fixture.library.manifest().reader(transaction).get("image.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->status() == library::FileStatus::Available);
@@ -603,7 +603,7 @@ namespace ao::rt::test
     auto sheet = std::string{kSheet};
     sheet.replace(sheet.find("Third"), 5, "Edited title");
     writeSheet(fixture.musicRoot / "image.cue", sheet);
-    auto res = fixture.scan();
+    auto const res = fixture.scan();
     CHECK(res.insertedIds.empty());
     CHECK(res.mutatedIds.empty());
     CHECK(res.failureCount == 0);
@@ -628,7 +628,7 @@ namespace ao::rt::test
     CHECK(res->insertedIds.empty());
     CHECK(res->mutatedIds.empty());
     CHECK(res->failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     auto optTrack = fixture.library.tracks().reader(transaction).get(imported.insertedIds[0]);
     REQUIRE(optTrack);
     CHECK_FALSE(optTrack->property().segment());
@@ -686,7 +686,7 @@ namespace ao::rt::test
     CHECK(res->relinkedIds == imported.insertedIds);
     CHECK(res->relinkedFileCount == 1);
     CHECK(res->failureCount == 0);
-    auto transaction = fixture.library.readTransaction();
+    auto const transaction = fixture.library.readTransaction();
     CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
     auto optManifest = fixture.library.manifest().reader(transaction).get("renamed.flac");
     REQUIRE(optManifest);
@@ -843,7 +843,7 @@ namespace ao::rt::test
       REQUIRE(res);
       REQUIRE(res->insertedIds.size() == 1);
       CHECK(res->failureCount == 0);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto optTrack = library.tracks().reader(transaction).get(res->insertedIds.front());
       REQUIRE(optTrack);
       CHECK(optTrack->metadata().title() == "Test Title");
@@ -864,7 +864,7 @@ namespace ao::rt::test
 
     // Matching file facts preserve the admitted whole-file result. This does not
     // count opens; the scan strace is the direct evidence that media is not reopened.
-    auto unchanged = fixture.plan();
+    auto const unchanged = fixture.plan();
     REQUIRE(unchanged.size() == 1);
     CHECK(unchanged.items().front().classification == ScanClassification::Unchanged);
     CHECK(unchanged.items().front().cueEvidence == ScanCueEvidence{});
@@ -873,7 +873,7 @@ namespace ao::rt::test
     CHECK(unchanged.items().front().cueDiagnostic == ScanCueDiagnostic::None);
 
     writeSheet(fixture.musicRoot / "image.cue");
-    auto divided = fixture.plan();
+    auto const divided = fixture.plan();
     REQUIRE(divided.size() == 1);
     CHECK(divided.items().front().classification == ScanClassification::Unchanged);
     CHECK(divided.items().front().cueDiagnostic == ScanCueDiagnostic::WholeFileAlreadyImported);
@@ -884,7 +884,7 @@ namespace ao::rt::test
 
   TEST_CASE("CUE scan - Opus embedded comments import whole and an external sheet stays unsupported")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const musicRoot = makeMusicRoot(temp.path());
     auto library = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
 
@@ -920,7 +920,7 @@ namespace ao::rt::test
       REQUIRE(res);
       CHECK(res->insertedIds.empty());
       CHECK(res->failureCount == 1);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       CHECK_FALSE(library.manifest().reader(transaction).get("song.opus"));
     }
   }
@@ -965,7 +965,7 @@ namespace ao::rt::test
       auto res = ScanApplyOperation{fixture.library, std::move(plan), {}, {}}.run();
       REQUIRE(res);
       CHECK(res->insertedIds.empty());
-      auto transaction = fixture.library.readTransaction();
+      auto const transaction = fixture.library.readTransaction();
       CHECK_FALSE(fixture.library.manifest().reader(transaction).get("image.flac"));
     }
   }

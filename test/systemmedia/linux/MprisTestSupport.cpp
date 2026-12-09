@@ -65,10 +65,10 @@ namespace ao::systemmedia::test
 
     std::string readDaemonAddress(::GInputStream* const stream)
     {
-      auto dataStreamPtr = ObjectPtr{::g_data_input_stream_new(stream)};
+      auto const dataStreamPtr = ObjectPtr{::g_data_input_stream_new(stream)};
       ::GError* error = nullptr;
       ::gsize length = 0;
-      auto linePtr =
+      auto const linePtr =
         FreePtr{::g_data_input_stream_read_line(G_DATA_INPUT_STREAM(dataStreamPtr.get()), &length, nullptr, &error)};
       auto const errorPtr = detail::ErrorPtr{error};
 
@@ -429,7 +429,7 @@ namespace ao::systemmedia::test
       return {};
     }
 
-    auto namePtr = FreePtr{::g_dbus_error_get_remote_error(_errorPtr.get())};
+    auto const namePtr = FreePtr{::g_dbus_error_get_remote_error(_errorPtr.get())};
     return namePtr ? std::string{namePtr.get()} : std::string{};
   }
 

@@ -723,7 +723,7 @@ namespace ao::systemmedia
 
       auto const nameVariant = Glib::VariantContainerBase{parameters, true}.get_child(1);
       auto const propertyName = nameVariant.get_dynamic<Glib::ustring>();
-      auto* const info = ::g_dbus_interface_info_lookup_property(interface, propertyName.c_str());
+      auto const* const info = ::g_dbus_interface_info_lookup_property(interface, propertyName.c_str());
 
       if (info == nullptr)
       {
@@ -752,8 +752,8 @@ namespace ao::systemmedia
         return;
       }
 
-      auto boxedPtr = utility::makeUniquePtr<::g_variant_unref>(::g_variant_get_child_value(parameters, 2));
-      auto valuePtr = utility::makeUniquePtr<::g_variant_unref>(::g_variant_get_variant(boxedPtr.get()));
+      auto const boxedPtr = utility::makeUniquePtr<::g_variant_unref>(::g_variant_get_child_value(parameters, 2));
+      auto const valuePtr = utility::makeUniquePtr<::g_variant_unref>(::g_variant_get_variant(boxedPtr.get()));
 
       if (::g_variant_is_of_type(valuePtr.get(), G_VARIANT_TYPE(info->signature)) == 0)
       {

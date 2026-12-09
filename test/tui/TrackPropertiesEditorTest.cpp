@@ -83,7 +83,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackPropertiesEditor - shows a batch as counts, not the first target's values")
   {
-    auto editor = makeEditor({
+    auto const editor = makeEditor({
       TrackFixture{.title = "So What", .album = "Kind of Blue", .year = 1959},
       TrackFixture{.title = "Blue in Green", .album = "Kind of Blue", .year = 1959},
       TrackFixture{.title = "Flamenco Sketches", .album = "Kind of Blue", .year = 1960},
@@ -432,7 +432,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackPropertiesEditor - fits an 80x24 terminal")
   {
-    auto editor = makeEditor({
+    auto const editor = makeEditor({
       TrackFixture{.title = "So What", .album = "Kind of Blue", .year = 1959},
       TrackFixture{.title = "Blue in Green", .album = "Kind of Blue", .year = 1959},
     });

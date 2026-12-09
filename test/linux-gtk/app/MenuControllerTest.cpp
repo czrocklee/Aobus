@@ -78,7 +78,7 @@ namespace ao::gtk::test
   TEST_CASE("MenuController - window menu actions dispatch through WindowActionRegistry")
   {
     auto const appPtr = ensureRegisteredGtkApplication();
-    auto controller = MenuController{ao::test::englishMessageCatalog()};
+    auto const controller = MenuController{ao::test::englishMessageCatalog()};
     auto importExport = FakeImportExportActions{};
 
     bool editLayoutCalled = false;
@@ -97,10 +97,10 @@ namespace ao::gtk::test
     {
       auto window = Gtk::ApplicationWindow{};
       window.set_application(appPtr);
-      auto registration = registry.install(window);
+      auto const registration = registry.install(window);
 
-      auto fileMenuPtr = menuLink(controller.menuModel()->gobj(), 0, G_MENU_LINK_SUBMENU);
-      auto transferMenuPtr = menuLink(fileMenuPtr.get(), 2, G_MENU_LINK_SECTION);
+      auto const fileMenuPtr = menuLink(controller.menuModel()->gobj(), 0, G_MENU_LINK_SUBMENU);
+      auto const transferMenuPtr = menuLink(fileMenuPtr.get(), 2, G_MENU_LINK_SECTION);
 
       activateMenuItem(window, fileMenuPtr.get(), 0);
       CHECK(importExport.openLibraryCount() == 1);
@@ -122,9 +122,9 @@ namespace ao::gtk::test
     {
       auto window = Gtk::ApplicationWindow{};
       window.set_application(appPtr);
-      auto registration = registry.install(window);
+      auto const registration = registry.install(window);
 
-      auto viewMenuPtr = menuLink(controller.menuModel()->gobj(), 2, G_MENU_LINK_SUBMENU);
+      auto const viewMenuPtr = menuLink(controller.menuModel()->gobj(), 2, G_MENU_LINK_SUBMENU);
 
       activateMenuItem(window, viewMenuPtr.get(), 0);
       CHECK(editLayoutCalled);
@@ -148,8 +148,8 @@ namespace ao::gtk::test
     std::int32_t oldActivationCount = 0;
     std::int32_t replacementActivationCount = 0;
     auto retainedOldActionPtr = Glib::RefPtr<Gio::Action>{};
-    auto replacementActionPtr = Gio::SimpleAction::create(WindowActionRegistry::kEditLayout);
-    auto replacementConnection = sigc::scoped_connection{replacementActionPtr->signal_activate().connect(
+    auto const replacementActionPtr = Gio::SimpleAction::create(WindowActionRegistry::kEditLayout);
+    auto const replacementConnection = sigc::scoped_connection{replacementActionPtr->signal_activate().connect(
       [&replacementActivationCount](Glib::VariantBase const&) { ++replacementActivationCount; })};
 
     {

@@ -118,7 +118,7 @@ namespace ao::uimodel::test
   TEST_CASE("VolumeViewModel - formats volume state in the selected locale")
   {
     auto fixture = ApplicationPlaybackFixture{};
-    auto catalog = ao::test::messageCatalog("de-DE");
+    auto const catalog = ao::test::messageCatalog("de-DE");
     auto log = ao::test::RenderLog<VolumeViewState>{};
     auto viewModel = VolumeViewModel{fixture.playback, catalog, [&log](auto const& view) { log.render(view); }};
 

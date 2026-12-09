@@ -182,7 +182,7 @@ namespace ao::rt
         root.remove_child(groupName);
       }
 
-      auto output = yaml::appendChild(root, group);
+      auto const output = yaml::appendChild(root, group);
 
       if (auto const res = schema.serialize(output, value); !res)
       {

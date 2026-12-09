@@ -61,7 +61,7 @@ namespace ao::utility::test
     CHECK_THROWS_AS(
       [&]
       {
-        auto registration = ScopedRegistration{[&releaseCount] { ++releaseCount; }};
+        auto const registration = ScopedRegistration{[&releaseCount] { ++releaseCount; }};
         throw std::runtime_error{"construction failed"};
       }(),
       std::runtime_error);

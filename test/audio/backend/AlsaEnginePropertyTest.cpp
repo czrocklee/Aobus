@@ -23,7 +23,7 @@ namespace ao::audio::backend::test
 {
   TEST_CASE("Engine - ALSA readback keeps application mute across open swap and stop graph observations")
   {
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->optHardwareMuted = true;
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto registry = detail::AlsaGraphRegistry{};
@@ -54,7 +54,7 @@ namespace ao::audio::backend::test
     std::size_t openStatusReadCount = 0U;
     std::size_t stopStatusReadCount = 0U;
     std::size_t swapStatusReadCount = 0U;
-    auto observeGraph = [&](flow::Graph const&)
+    auto const observeGraph = [&](flow::Graph const&)
     {
       ++firstGraphCount;
 
@@ -74,7 +74,7 @@ namespace ao::audio::backend::test
         case ObservationStage::Swap: ++swapStatusReadCount; break;
       }
     };
-    auto graphSub = registry.subscribe(firstDevice.id.raw(), observeGraph);
+    auto const graphSub = registry.subscribe(firstDevice.id.raw(), observeGraph);
     auto const refreshCountBeforeEngine = mixerStatePtr->refreshCount;
     auto audioEngine =
       Engine{std::move(backendPtr), firstDevice, ::ao::audio::test::makeScriptedEngineDecoderFactory()};
@@ -121,7 +121,7 @@ namespace ao::audio::backend::test
     stage = ObservationStage::None;
     CHECK_FALSE(audioEngine.status().muted);
 
-    auto nextMixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const nextMixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     nextMixerStatePtr->optHardwareMuted = true;
     nextMixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {60L}});
     auto nextRegistry = detail::AlsaGraphRegistry{};
@@ -131,7 +131,7 @@ namespace ao::audio::backend::test
       std::make_unique<detail::test::AlsaControlBackend>(nextDevice, nextRegistry.publisher(), nextMixerStatePtr);
     REQUIRE(nextBackendPtr->isMixerInitialized());
     auto const observationsBeforeSubscribe = observedControls.size();
-    auto nextGraphSub = nextRegistry.subscribe(nextDevice.id.raw(), observeGraph);
+    auto const nextGraphSub = nextRegistry.subscribe(nextDevice.id.raw(), observeGraph);
     REQUIRE(observedControls.size() == observationsBeforeSubscribe + 1U);
     CHECK_FALSE(observedControls.back().muted);
     CHECK(observedControls.back().available);
@@ -155,11 +155,11 @@ namespace ao::audio::backend::test
   {
     bool const hardware = GENERATE(false, true);
     bool const muted = GENERATE(false, true);
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->openSucceeds = hardware;
     mixerStatePtr->hardwareElements.push_back(
       {.id = {.name = "PCM", .index = 0U}, .rawRange = {.min = 0L, .max = 100L}, .rawLevels = {100L}});
-    auto registry = detail::AlsaGraphRegistry{};
+    auto const registry = detail::AlsaGraphRegistry{};
     auto const device = ::ao::audio::test::makeEngineTestDevice("hw:test,0");
     auto engine =
       Engine{std::make_unique<detail::test::AlsaControlBackend>(device, registry.publisher(), mixerStatePtr),
@@ -195,10 +195,10 @@ namespace ao::audio::backend::test
 
   TEST_CASE("Engine - ALSA stop preserves rejected volume intent without another hardware write")
   {
-    auto mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
+    auto const mixerStatePtr = std::make_shared<detail::test::FakeMixerState>();
     mixerStatePtr->hardwareElements.push_back(
       {.id = {.name = "PCM", .index = 0U}, .rawRange = {.min = 0L, .max = 100L}, .rawLevels = {100L, 80L}});
-    auto registry = detail::AlsaGraphRegistry{};
+    auto const registry = detail::AlsaGraphRegistry{};
     auto const device = ::ao::audio::test::makeEngineTestDevice("hw:test,0");
     auto engine =
       Engine{std::make_unique<detail::test::AlsaControlBackend>(device, registry.publisher(), mixerStatePtr),
@@ -238,13 +238,13 @@ namespace ao::audio::backend::test
     auto graph = flow::Graph{};
     std::size_t stateReadCount = 0U;
     bool observedMuted = true;
-    auto graphSub = registry.subscribe(device.id.raw(),
-                                       [&](flow::Graph const& nextGraph)
-                                       {
-                                         graph = nextGraph;
-                                         observedMuted = engine.isMuted();
-                                         ++stateReadCount;
-                                       });
+    auto const graphSub = registry.subscribe(device.id.raw(),
+                                             [&](flow::Graph const& nextGraph)
+                                             {
+                                               graph = nextGraph;
+                                               observedMuted = engine.isMuted();
+                                               ++stateReadCount;
+                                             });
     REQUIRE(engine.status().volumeIsHardwareAssisted);
     REQUIRE(graph.nodes.size() == 2U);
     REQUIRE(graph.nodes.back().hardwareVolumeNotUnity);

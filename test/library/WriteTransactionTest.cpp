@@ -38,15 +38,15 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       CHECK(library.libraryRevision(transaction) == 0);
     }
     {
-      auto transaction = writeTransaction(library);
+      auto const transaction = writeTransaction(library);
       CHECK(library.libraryRevision(transaction) == 1);
     }
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       CHECK(library.libraryRevision(transaction) == 0);
     }
     {
@@ -54,7 +54,7 @@ namespace ao::library::test
       CHECK(library.libraryRevision(transaction) == 1);
       REQUIRE(transaction.commit());
     }
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     CHECK(library.libraryRevision(transaction) == 1);
   }
 
@@ -73,7 +73,7 @@ namespace ao::library::test
     auto const resourceId = *createRes;
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optStored = library.resources().reader(readTransaction).get(resourceId);
     REQUIRE(optStored);
     CHECK(optStored->digest == utility::computeSha256(bytes));
@@ -111,7 +111,7 @@ namespace ao::library::test
     auto retryTransaction = writable.writeTransaction();
     retryTransaction.abort();
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK_FALSE(library.resources().reader(readTransaction).get(stagedId));
   }
 
@@ -168,8 +168,8 @@ namespace ao::library::test
     auto failureRes = transaction.apply(
       [&library, resourceId = *resourceIdRes](LibraryWrite& write) -> Result<>
       {
-        auto writer = physicalWriter(library.resources(), write);
-        [[maybe_unused]] auto injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
+        auto const writer = physicalWriter(library.resources(), write);
+        [[maybe_unused]] auto const injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
         std::ignore = writer.get(resourceId);
         return {};
       });
@@ -182,7 +182,7 @@ namespace ao::library::test
     auto retry = writeTransaction(library);
     CHECK(library.libraryRevision(retry) == 2);
     retry.abort();
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.libraryRevision(read) == 1);
   }
 
@@ -232,7 +232,7 @@ namespace ao::library::test
     auto retryTransaction = writable.writeTransaction();
     retryTransaction.abort();
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK_FALSE(library.resources().reader(readTransaction).get(stagedId));
   }
 } // namespace ao::library::test

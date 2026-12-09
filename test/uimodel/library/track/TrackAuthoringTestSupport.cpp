@@ -105,7 +105,7 @@ namespace ao::uimodel::test
 
   std::string TrackAuthoringFixture::title(TrackId const trackId) const
   {
-    auto transaction = _implPtr->musicLibrary.readTransaction();
+    auto const transaction = _implPtr->musicLibrary.readTransaction();
     auto const optView =
       _implPtr->musicLibrary.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
     REQUIRE(optView);
@@ -114,7 +114,7 @@ namespace ao::uimodel::test
 
   std::vector<std::string> TrackAuthoringFixture::tags(TrackId const trackId) const
   {
-    auto transaction = _implPtr->musicLibrary.readTransaction();
+    auto const transaction = _implPtr->musicLibrary.readTransaction();
     auto const optView = _implPtr->musicLibrary.tracks().reader(transaction).get(trackId);
     REQUIRE(optView);
 

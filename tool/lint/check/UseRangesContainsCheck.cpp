@@ -95,43 +95,45 @@ namespace clang::tidy::readability
 
   void UseRangesContainsCheck::registerMatchers(MatchFinder* finder)
   {
-    auto rangeMatcher = expr().bind("range");
-    auto valueMatcher = expr().bind("val");
+    auto const rangeMatcher = expr().bind("range");
+    auto const valueMatcher = expr().bind("val");
 
-    auto algoCall = anyOf(
+    auto const algoCall = anyOf(
       callExpr(unless(cxxOperatorCallExpr()), hasArgument(0, rangeMatcher), hasArgument(1, valueMatcher)),
       cxxOperatorCallExpr(hasOverloadedOperatorName("()"), hasArgument(1, rangeMatcher), hasArgument(2, valueMatcher)));
-    auto boundAlgoCall = expr(algoCall).bind("algo_call");
+    auto const boundAlgoCall = expr(algoCall).bind("algo_call");
 
-    auto endCall = anyOf(callExpr().bind("end_call"), cxxMemberCallExpr(callee(cxxMethodDecl(hasName("end")))));
+    auto const endCall = anyOf(callExpr().bind("end_call"), cxxMemberCallExpr(callee(cxxMethodDecl(hasName("end")))));
 
-    auto algoCmpEq = binaryOperation(hasOperatorName("=="),
-                                     hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
-                       .bind("find_eq");
+    auto const algoCmpEq =
+      binaryOperation(
+        hasOperatorName("=="), hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
+        .bind("find_eq");
 
-    auto algoCmpNe = binaryOperation(hasOperatorName("!="),
-                                     hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
-                       .bind("find_ne");
+    auto const algoCmpNe =
+      binaryOperation(
+        hasOperatorName("!="), hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
+        .bind("find_ne");
 
     finder->addMatcher(algoCmpEq, this);
     finder->addMatcher(algoCmpNe, this);
 
-    auto countCmpEq = binaryOperation(hasOperatorName("=="),
-                                      hasOperands(ignoringParenImpCasts(boundAlgoCall),
-                                                  ignoringParenImpCasts(integerLiteral(equals(0)))))
-                        .bind("count_eq");
+    auto const countCmpEq = binaryOperation(hasOperatorName("=="),
+                                            hasOperands(ignoringParenImpCasts(boundAlgoCall),
+                                                        ignoringParenImpCasts(integerLiteral(equals(0)))))
+                              .bind("count_eq");
 
-    auto countCmpNe = binaryOperation(hasOperatorName("!="),
-                                      hasOperands(ignoringParenImpCasts(boundAlgoCall),
-                                                  ignoringParenImpCasts(integerLiteral(equals(0)))))
-                        .bind("count_ne");
+    auto const countCmpNe = binaryOperation(hasOperatorName("!="),
+                                            hasOperands(ignoringParenImpCasts(boundAlgoCall),
+                                                        ignoringParenImpCasts(integerLiteral(equals(0)))))
+                              .bind("count_ne");
 
     // count must be on the left and 0 on the right. 0 > count is always false
     // for a nonnegative count, and 0 < count is intentionally not matched.
-    auto countCmpGt = binaryOperation(hasOperatorName(">"),
-                                      hasLHS(ignoringParenImpCasts(boundAlgoCall)),
-                                      hasRHS(ignoringParenImpCasts(integerLiteral(equals(0)))))
-                        .bind("count_gt");
+    auto const countCmpGt = binaryOperation(hasOperatorName(">"),
+                                            hasLHS(ignoringParenImpCasts(boundAlgoCall)),
+                                            hasRHS(ignoringParenImpCasts(integerLiteral(equals(0)))))
+                              .bind("count_gt");
 
     finder->addMatcher(countCmpEq, this);
     finder->addMatcher(countCmpNe, this);

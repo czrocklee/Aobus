@@ -393,7 +393,7 @@ namespace ao::tui::test
 
                                  for (std::size_t index = 0; index < 15; ++index)
                                  {
-                                   auto candidate = std::format("Cand{:02}", index);
+                                   auto const candidate = std::format("Cand{:02}", index);
                                    items.push_back({.displayText = candidate, .insertText = candidate});
                                  }
 
@@ -446,7 +446,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackCreditsEditor - controls remain keyboard reachable in constrained localized layouts")
   {
-    auto sections = emptySections();
+    auto const sections = emptySections();
     auto model = uimodel::TrackCreditsEditorModel{};
     REQUIRE(model.begin(sections, uimodel::allTrackCreditKinds()));
 

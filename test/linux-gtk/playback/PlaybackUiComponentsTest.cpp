@@ -606,7 +606,7 @@ namespace ao::gtk::test
 
     // Observe real delivery before the scale handles the press, independently of seeks.
     ::KeySym receivedKey = NoSymbol;
-    auto keyObserverPtr = Gtk::EventControllerKey::create();
+    auto const keyObserverPtr = Gtk::EventControllerKey::create();
     keyObserverPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     auto const keySub = sigc::scoped_connection{keyObserverPtr->signal_key_pressed().connect(
       [&](auto const keyval, auto, auto)
@@ -694,7 +694,7 @@ namespace ao::gtk::test
     REQUIRE(before.duration == std::chrono::seconds{45});
 
     auto keyBases = std::vector<double>{};
-    auto keyObserverPtr = Gtk::EventControllerKey::create();
+    auto const keyObserverPtr = Gtk::EventControllerKey::create();
     keyObserverPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     auto const keySub = sigc::scoped_connection{keyObserverPtr->signal_key_pressed().connect(
       [&](auto const keyval, auto, auto)
@@ -816,7 +816,7 @@ namespace ao::gtk::test
 
     // A later timeout proves the main context dispatches beyond the debounce window.
     bool controlExpired = false;
-    auto controlConnection = sigc::scoped_connection{Glib::signal_timeout().connect(
+    auto const controlConnection = sigc::scoped_connection{Glib::signal_timeout().connect(
       [&]
       {
         controlExpired = true;

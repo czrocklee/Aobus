@@ -96,7 +96,7 @@ namespace ao::gtk
 
   void ResourceImageController::loadFullSize(ResourceId const resourceId)
   {
-    if (auto cachedPtr = _loader.getFull(resourceId); cachedPtr)
+    if (auto const cachedPtr = _loader.getFull(resourceId); cachedPtr)
     {
       _widget.setImagePixbuf(cachedPtr);
       setImageAvailable(true);
@@ -124,7 +124,7 @@ namespace ao::gtk
   {
     auto const physicalSize = thumbnailPhysicalSize();
 
-    if (auto cachedPtr = _loader.getThumbnail(resourceId, physicalSize); cachedPtr)
+    if (auto const cachedPtr = _loader.getThumbnail(resourceId, physicalSize); cachedPtr)
     {
       _widget.setImagePixbuf(cachedPtr);
       setImageAvailable(true);

@@ -130,7 +130,7 @@ namespace ao::rt::test
     void checkStoredTitle(MusicLibrary const& library, std::string_view uri, std::string_view title, bool cleared)
     {
       CAPTURE(uri);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optEntry = library.manifest().reader(transaction).get(uri);
       REQUIRE(optEntry);
       auto const optTrack = library.tracks().reader(transaction).get(optEntry->trackId());
@@ -168,7 +168,7 @@ namespace ao::rt::test
     auto const run = [&]
     {
       auto executorPtr = std::make_unique<QueuedExecutor>();
-      auto& executor = *executorPtr;
+      auto const& executor = *executorPtr;
       auto core = ao::test::requireValue(CoreRuntime::create(
         std::move(executorPtr), temp.path(), temp.path(), {}, library::test::kTestMusicLibraryMapBytes));
       optFuture.emplace(core.async().spawn(
@@ -315,7 +315,7 @@ namespace ao::rt::test
 
     auto const overlayPath = root / "first-hop.yaml";
     {
-      auto source = library::test::makeTestMusicLibrary(root, root);
+      auto const source = library::test::makeTestMusicLibrary(root, root);
       checkStoredTitle(source, clearedUri, "", true);
       checkStoredTitle(source, untitledUri, "", false);
       auto exporter = LibraryYamlExporter{source};
@@ -358,7 +358,7 @@ namespace ao::rt::test
     auto const relayedPath = relayRoot / "second-hop.yaml";
     mergeIntoRecipient(relayRoot, overlayPath, "Relay title");
     {
-      auto relay = library::test::makeTestMusicLibrary(relayRoot, relayRoot);
+      auto const relay = library::test::makeTestMusicLibrary(relayRoot, relayRoot);
       checkStoredTitle(relay, clearedUri, "", true);
       checkStoredTitle(relay, untitledUri, "", false);
 
@@ -375,7 +375,7 @@ namespace ao::rt::test
     auto const& recipientRoot = recipientTemp.path();
     audio::test::installAudioFixture(recipientRoot, "basic_metadata.mp3", untitledUri);
     mergeIntoRecipient(recipientRoot, relayedPath, "Recipient title");
-    auto recipient = library::test::makeTestMusicLibrary(recipientRoot, recipientRoot);
+    auto const recipient = library::test::makeTestMusicLibrary(recipientRoot, recipientRoot);
     checkStoredTitle(recipient, clearedUri, "", true);
     checkStoredTitle(recipient, untitledUri, "Recipient title", false);
   }
@@ -418,7 +418,7 @@ namespace ao::rt::test
       }
 
       REQUIRE(std::filesystem::remove(targetRoot / uri));
-      auto target = library::test::makeTestMusicLibrary(targetRoot, targetRoot);
+      auto const target = library::test::makeTestMusicLibrary(targetRoot, targetRoot);
       checkStoredTitle(target, "cleared.mp3", "", true);
       checkStoredTitle(target, "untitled.mp3", "", false);
       auto const deltaPath = targetRoot / "restored.yaml";
@@ -482,7 +482,7 @@ library:
       CHECK(importRes->tracksCreated == 1);
       CHECK(std::filesystem::is_empty(targetRoot));
 
-      auto transaction = target.readTransaction();
+      auto const transaction = target.readTransaction();
       auto const optEntry = target.manifest().reader(transaction).get(kUri);
       REQUIRE(optEntry);
       CHECK(optEntry->fileSize() == 0);
@@ -670,7 +670,7 @@ library:
 
     REQUIRE(!res);
     CHECK(res.error().code == Error::Code::IoError);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK_FALSE(ml.manifest().reader(transaction).get("blocked/song.flac"));
   }
 
@@ -736,11 +736,11 @@ library:
     auto const keptId = library::test::addTrack(ml, library::test::makeEmptyTrackSpec("kept.flac"));
     auto const revisionBefore = [&ml]
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       return ml.libraryRevision(transaction);
     }();
     auto const res = LibraryYamlImporter{ml}.importFromYamlOffline(documentPath, ImportMode::Restore);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const tracks = ml.tracks().reader(transaction);
     auto const manifest = ml.manifest().reader(transaction);
     auto const optRestored = manifest.get(kUri);
@@ -800,7 +800,7 @@ library:
     auto const& ml = core.musicLibrary();
     auto const& changes = core.library().changes();
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&observed](LibraryChangeSet const& value) noexcept { observed.push_back(value); });
     REQUIRE(importThroughRuntime(core, executor, yamlPath, ImportMode::Merge));
 
@@ -808,7 +808,7 @@ library:
     REQUIRE(observed.front().tracksInserted.size() == 1);
     CHECK(observed.front().tracksMutated == std::vector{existingId});
     CHECK_FALSE(observed.front().libraryReset);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(observed.front().libraryRevision == ml.libraryRevision(transaction));
     auto const optInserted = ml.manifest().reader(transaction).get("inserted.flac");
     auto const optExisting = ml.manifest().reader(transaction).get("existing.flac");
@@ -846,8 +846,8 @@ library:
     auto core = ao::test::requireValue(CoreRuntime::create(
       std::move(executorPtr), temp.path(), temp.path(), {}, library::test::kTestMusicLibraryMapBytes));
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription = core.library().changes().onChanged([&observed](LibraryChangeSet const& value) noexcept
-                                                           { observed.push_back(value); });
+    auto const subscription = core.library().changes().onChanged([&observed](LibraryChangeSet const& value) noexcept
+                                                                 { observed.push_back(value); });
 
     // The document names only the first segment, but the size it changes is
     // the file's, which the second segment's row shows as well.
@@ -882,13 +882,13 @@ library:
     auto const& ml = core.musicLibrary();
     auto const& changes = core.library().changes();
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&observed](LibraryChangeSet const& value) noexcept { observed.push_back(value); });
     REQUIRE(importThroughRuntime(core, executor, yamlPath, ImportMode::Restore));
 
     REQUIRE(observed.size() == 1);
     CHECK(observed.front().libraryReset);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(observed.front().libraryRevision == ml.libraryRevision(transaction));
   }
 
@@ -920,7 +920,7 @@ library:
     auto const& ml = core.musicLibrary();
     auto const& changes = core.library().changes();
     auto observed = std::vector<LibraryChangeSet>{};
-    auto subscription =
+    auto const subscription =
       changes.onChanged([&observed](LibraryChangeSet const& value) noexcept { observed.push_back(value); });
     auto const revisionBefore = core.library().snapshot().revision();
     auto const libraryIdBefore = ml.metadataHeader().libraryId;
@@ -928,7 +928,7 @@ library:
 
     REQUIRE(observed.size() == 1);
     CHECK(observed.front().libraryReset);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     CHECK(ml.metadataHeader(transaction).libraryId == libraryIdBefore);
     CHECK(observed.front().libraryRevision == revisionBefore + 1);
     CHECK(ml.libraryRevision(transaction) == revisionBefore + 1);
@@ -977,7 +977,7 @@ library:
 
     // A reference saved before the restore must dangle rather than name a
     // restored object, so neither old id may come back.
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto const optManifest = ml.manifest().reader(transaction).get("kept.flac");
     REQUIRE(optManifest);
     auto const restoredTrackId = optManifest->trackId();
@@ -1015,7 +1015,7 @@ library:
 
     auto const originalRevision = [&ml]
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       return ml.libraryRevision(transaction);
     }();
     auto importer = LibraryYamlImporter{ml};
@@ -1023,7 +1023,7 @@ library:
     REQUIRE(importer.previewImportFromYamlOffline(yamlPath, ImportMode::Restore));
 
     {
-      auto afterTransaction = ml.readTransaction();
+      auto const afterTransaction = ml.readTransaction();
       CHECK(ml.libraryRevision(afterTransaction) == originalRevision);
       auto const trackReader = ml.tracks().reader(afterTransaction);
       CHECK(trackReader.entryCount() == 1);

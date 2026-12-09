@@ -20,7 +20,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(wtxn, "byte_database");
+    auto const db = openByteKeyDatabase(wtxn, "byte_database");
     auto writer = db.writer(wtxn);
 
     auto const key1 = createStringData("key1");
@@ -70,7 +70,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(wtxn, "byte_database");
+    auto const db = openByteKeyDatabase(wtxn, "byte_database");
     auto writer = db.writer(wtxn);
 
     auto const key1 = createStringData("key1");
@@ -105,7 +105,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto wtxn = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(wtxn, "byte_database");
+    auto const db = openByteKeyDatabase(wtxn, "byte_database");
     auto writer = db.writer(wtxn);
     REQUIRE(writer.create(createStringData("alpha"), createStringData("one")));
     REQUIRE(writer.create(createStringData("delta"), createStringData("two")));
@@ -146,7 +146,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto seedTransaction = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(seedTransaction, "byte_database");
+    auto const db = openByteKeyDatabase(seedTransaction, "byte_database");
     REQUIRE(db.writer(seedTransaction).create(createStringData("key"), createStringData("value")));
     REQUIRE(seedTransaction.commit());
 
@@ -156,7 +156,7 @@ namespace ao::lmdb::test
     CHECK(utility::bytes::stringView(iterator->first) == "key");
 
     // Destroying the moved-to transaction first would end it with an open cursor.
-    auto movedTransaction = std::move(transaction);
+    auto const movedTransaction = std::move(transaction);
     iterator = {};
     CHECK(iterator == ByteKeyDatabase::Reader::Iterator{});
     CHECK(movedTransaction.isActive());
@@ -168,7 +168,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto createTransaction = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(createTransaction, "byte_database");
+    auto const db = openByteKeyDatabase(createTransaction, "byte_database");
     REQUIRE(db.writer(createTransaction).create(createStringData("key"), createStringData("value")));
     REQUIRE(createTransaction.commit());
 
@@ -192,7 +192,7 @@ namespace ao::lmdb::test
     auto env = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 20});
 
     auto createTransaction = beginWriteTransaction(env);
-    auto db = openByteKeyDatabase(createTransaction, "byte_database");
+    auto const db = openByteKeyDatabase(createTransaction, "byte_database");
     REQUIRE(createTransaction.commit());
 
     auto optWriter = std::optional<ByteKeyDatabase::Writer>{};

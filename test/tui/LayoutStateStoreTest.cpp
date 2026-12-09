@@ -359,7 +359,7 @@ namespace ao::tui::test
     CHECK_FALSE(enabled);
     CHECK(presentations.at(ListId{7}) == rt::TrackPresetId{rt::BuiltinPreset::Songs});
     REQUIRE(reopened.save(columns, presentations, true, widths));
-    auto again = LayoutStateStore{directory.path(), kLibraryId};
+    auto const again = LayoutStateStore{directory.path(), kLibraryId};
     enabled = false;
     again.load(columns, presentations, enabled, widths);
     CHECK(enabled);
@@ -388,7 +388,7 @@ namespace ao::tui::test
       CHECK(enabled);
       CHECK(presentations.at(ListId{7}) == rt::TrackPresetId{rt::BuiltinPreset::Songs});
       REQUIRE(store.save(columns, presentations, false, widths));
-      auto reopened = LayoutStateStore{directory.path(), kLibraryId};
+      auto const reopened = LayoutStateStore{directory.path(), kLibraryId};
       reopened.load(columns, presentations, enabled, widths);
       CHECK_FALSE(enabled);
     }
@@ -402,7 +402,7 @@ namespace ao::tui::test
     auto presentations = uimodel::ListPresentations::Snapshot{};
     auto widths = PanelWidths{.navigation = 32, .detail = 48};
     REQUIRE(store.save(columns, presentations, true, widths));
-    auto reopened = LayoutStateStore{directory.path(), kLibraryId};
+    auto const reopened = LayoutStateStore{directory.path(), kLibraryId};
     auto loaded = PanelWidths{};
     bool enabled = false;
     reopened.load(columns, presentations, enabled, loaded);
@@ -421,7 +421,7 @@ namespace ao::tui::test
                                  "panels: {version: 1, navigation: 32, detail: broken}\n"})
     {
       std::ofstream{path} << document;
-      auto invalid = LayoutStateStore{directory.path(), kLibraryId};
+      auto const invalid = LayoutStateStore{directory.path(), kLibraryId};
       auto columns = uimodel::TrackColumnLayouts::Snapshot{};
       auto presentations = uimodel::ListPresentations::Snapshot{};
       auto loaded = PanelWidths{.navigation = 32, .detail = 48};

@@ -120,7 +120,7 @@ namespace ao::lmdb
   void ReadTransaction::finish() noexcept
   {
     requireNoOpenCursors();
-    auto transactionPtr = TxnPtr{releaseHandle()};
+    auto const transactionPtr = TxnPtr{releaseHandle()};
   }
 
   void ReadTransaction::MdbTxnDeleter::operator()(MDB_txn* txn) const noexcept

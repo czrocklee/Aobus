@@ -16,7 +16,7 @@ namespace ao::gtk::test
     std::int32_t observedValue = 0;
 
     {
-      auto scope = MainContextCallbackScope{};
+      auto const scope = MainContextCallbackScope{};
       callback = scope.guard([&observedValue](std::int32_t value) { observedValue += value; });
 
       callback(2);

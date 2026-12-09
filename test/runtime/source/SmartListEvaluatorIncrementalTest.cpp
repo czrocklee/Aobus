@@ -24,10 +24,10 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - reloading one list does not reset sibling lists sharing a source")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto first = libraryFixture.addTrack(makeSmartListSpec("first", 2020, std::chrono::seconds{180}));
+    auto const first = libraryFixture.addTrack(makeSmartListSpec("first", 2020, std::chrono::seconds{180}));
     auto second = libraryFixture.addTrack(makeSmartListSpec("second", 2022, std::chrono::seconds{260}));
 
-    auto sourcePtr = makeMutableTrackSource({first, second});
+    auto const sourcePtr = makeMutableTrackSource({first, second});
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
     auto hotList = SmartListSource{TrackSourceLease{sourcePtr}, engine};
@@ -38,7 +38,7 @@ namespace ao::rt::test
     coldList.reload();
 
     auto hotSpy = TrackSourceBatchSpy{hotList};
-    auto coldSpy = TrackSourceBatchSpy{coldList};
+    auto const coldSpy = TrackSourceBatchSpy{coldList};
 
     hotList.setExpression("$year >= 2022");
     hotList.reload();
@@ -55,9 +55,9 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - source insert emits inserted notifications instead of bucket resets")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto original = libraryFixture.addTrack(makeSmartListSpec("old", 2020, std::chrono::seconds{180}));
+    auto const original = libraryFixture.addTrack(makeSmartListSpec("old", 2020, std::chrono::seconds{180}));
 
-    auto sourcePtr = makeMutableTrackSource({original});
+    auto const sourcePtr = makeMutableTrackSource({original});
     auto& source = *sourcePtr;
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
@@ -93,9 +93,9 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - source update diffs membership transitions incrementally")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto trackId = libraryFixture.addTrack(makeSmartListSpec("track", 2020));
+    auto const trackId = libraryFixture.addTrack(makeSmartListSpec("track", 2020));
 
-    auto sourcePtr = makeMutableTrackSource({trackId});
+    auto const sourcePtr = makeMutableTrackSource({trackId});
     auto& source = *sourcePtr;
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
@@ -145,14 +145,14 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - child filtered lists track parent membership as their source")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto legacy = libraryFixture.addTrack(makeSmartListSpec("legacy", 2020, std::chrono::seconds{180}));
+    auto const legacy = libraryFixture.addTrack(makeSmartListSpec("legacy", 2020, std::chrono::seconds{180}));
     auto modern = libraryFixture.addTrack(makeSmartListSpec("modern", 2022, std::chrono::seconds{250}));
 
-    auto sourcePtr = makeMutableTrackSource({legacy, modern});
+    auto const sourcePtr = makeMutableTrackSource({legacy, modern});
     auto& source = *sourcePtr;
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
-    auto parentPtr = std::make_shared<SmartListSource>(TrackSourceLease{sourcePtr}, engine);
+    auto const parentPtr = std::make_shared<SmartListSource>(TrackSourceLease{sourcePtr}, engine);
     auto& parent = *parentPtr;
     parent.setExpression("$year >= 2021");
     parent.reload();
@@ -197,15 +197,15 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto engine = SmartListEvaluator{libraryFixture.library()};
-    auto sourcePtr = makeMutableTrackSource({});
+    auto const sourcePtr = makeMutableTrackSource({});
     auto& source = *sourcePtr;
 
     auto list = SmartListSource{TrackSourceLease{sourcePtr}, engine};
     list.setExpression("$year >= 2020");
     list.reload();
 
-    auto t1 = libraryFixture.addTrack(makeSmartListSpec("Old", 2010));
-    auto t2 = libraryFixture.addTrack(makeSmartListSpec("New1", 2021));
+    auto const t1 = libraryFixture.addTrack(makeSmartListSpec("Old", 2010));
+    auto const t2 = libraryFixture.addTrack(makeSmartListSpec("New1", 2021));
 
     source.insert(t2, source.size());
     CHECK(sourceTrackIds(list) == std::vector{t2});

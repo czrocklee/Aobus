@@ -361,7 +361,7 @@ namespace ao::cli
 
     void printListDetail(CliRuntime& cli, ListId const listId)
     {
-      auto snapshot = cli.library().snapshot();
+      auto const snapshot = cli.library().snapshot();
       auto optNode = snapshot.listNode(listId);
 
       if (!optNode)
@@ -516,7 +516,7 @@ namespace ao::cli
         throwCommandError(Error::Code::InvalidInput, "list update requires at least one field option");
       }
 
-      auto snapshot = cli.library().snapshot();
+      auto const snapshot = cli.library().snapshot();
       auto draft = requireListDraft(listId, snapshot);
 
       if (optName)
@@ -993,7 +993,7 @@ namespace ao::cli
     list->require_subcommand(1);
 
     auto* show = list->add_subcommand("show", "Show lists");
-    auto* showId = show->add_option("id", "list id");
+    auto const* showId = show->add_option("id", "list id");
     show->callback(
       [&cli, showId]
       {
@@ -1013,11 +1013,11 @@ namespace ao::cli
 
     auto* create = list->add_subcommand("create", "Create a new list");
     create->footer(listCreateHelpFooter());
-    auto* name = create->add_option("-n,--name", "list name")->required();
-    auto* filter = create->add_option("-f,--filter", "local track filter expression");
-    auto* description = create->add_option("-d,--desc", "list description");
-    auto* parent = create->add_option("-p,--parent", "parent list id (0 = all-tracks)")->default_val(0);
-    auto* createDryRun = addDryRunFlag(*create);
+    auto const* name = create->add_option("-n,--name", "list name")->required();
+    auto const* filter = create->add_option("-f,--filter", "local track filter expression");
+    auto const* description = create->add_option("-d,--desc", "list description");
+    auto const* parent = create->add_option("-p,--parent", "parent list id (0 = all-tracks)")->default_val(0);
+    auto const* createDryRun = addDryRunFlag(*create);
     create->callback(
       [&cli, name, filter, description, parent, createDryRun]
       {
@@ -1030,12 +1030,13 @@ namespace ao::cli
       });
 
     auto* update = list->add_subcommand("update", "Update a list");
-    auto* updateId = update->add_option("id", "list id")->required();
-    auto* updateName = update->add_option("--name", "list name");
-    auto* updateDescription = update->add_option("--desc", "list description");
-    auto* updateFilter = update->add_option("--filter", "local track filter expression; empty inherits the parent");
-    auto* updateParent = update->add_option("--parent", "parent list id (0 = all-tracks)");
-    auto* updateDryRun = addDryRunFlag(*update);
+    auto const* updateId = update->add_option("id", "list id")->required();
+    auto const* updateName = update->add_option("--name", "list name");
+    auto const* updateDescription = update->add_option("--desc", "list description");
+    auto const* updateFilter =
+      update->add_option("--filter", "local track filter expression; empty inherits the parent");
+    auto const* updateParent = update->add_option("--parent", "parent list id (0 = all-tracks)");
+    auto const* updateDryRun = addDryRunFlag(*update);
     update->callback(
       [&cli, updateId, updateName, updateDescription, updateFilter, updateParent, updateDryRun]
       {
@@ -1056,10 +1057,10 @@ namespace ao::cli
       });
 
     auto* add = list->add_subcommand("add", "Add tracks to a writable-tag List");
-    auto* addListId = add->add_option("listId", "list id")->required();
-    auto addTrackIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
+    auto const* addListId = add->add_option("listId", "list id")->required();
+    auto const addTrackIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
     add->add_option("trackId", *addTrackIdsPtr, "track id")->required();
-    auto* addDryRun = addDryRunFlag(*add);
+    auto const* addDryRun = addDryRunFlag(*add);
     add->callback(
       [&cli, addListId, addTrackIdsPtr, addDryRun]
       {
@@ -1068,10 +1069,10 @@ namespace ao::cli
 
     auto* remove =
       list->add_subcommand("remove", "Remove tracks from a writable-tag List and forget their saved positions");
-    auto* removeListId = remove->add_option("listId", "list id")->required();
-    auto removeTrackIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
+    auto const* removeListId = remove->add_option("listId", "list id")->required();
+    auto const removeTrackIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
     remove->add_option("trackId", *removeTrackIdsPtr, "track id")->required();
-    auto* removeDryRun = addDryRunFlag(*remove);
+    auto const* removeDryRun = addDryRunFlag(*remove);
     remove->callback(
       [&cli, removeListId, removeTrackIdsPtr, removeDryRun]
       {
@@ -1083,10 +1084,10 @@ namespace ao::cli
     order->require_subcommand(1);
 
     auto* move = order->add_subcommand("move", "Move tracks before an anchor, or to the bottom when omitted");
-    auto* moveListId = move->add_option("listId", "list id")->required();
-    auto moveTrackIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
+    auto const* moveListId = move->add_option("listId", "list id")->required();
+    auto const moveTrackIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
     move->add_option("trackId", *moveTrackIdsPtr, "track id")->required();
-    auto* beforeTrackId = move->add_option("--before", "anchor track id");
+    auto const* beforeTrackId = move->add_option("--before", "anchor track id");
     move->callback(
       [&cli, moveListId, moveTrackIdsPtr, beforeTrackId]
       {
@@ -1096,20 +1097,20 @@ namespace ao::cli
       });
 
     auto* reset = order->add_subcommand("reset", "Forget every saved position");
-    auto* resetListId = reset->add_option("listId", "list id")->required();
+    auto const* resetListId = reset->add_option("listId", "list id")->required();
     reset->callback([&cli, resetListId] { resetListOrder(cli, ListId{resetListId->as<std::uint32_t>()}); });
 
     auto* forgetHidden =
       order->add_subcommand("forget-hidden", "Forget positions for tracks outside current membership");
-    auto* forgetHiddenListId = forgetHidden->add_option("listId", "list id")->required();
+    auto const* forgetHiddenListId = forgetHidden->add_option("listId", "list id")->required();
     forgetHidden->callback([&cli, forgetHiddenListId]
                            { forgetHiddenListOrder(cli, ListId{forgetHiddenListId->as<std::uint32_t>()}); });
 
     auto* del = list->add_subcommand("delete", "Delete a list");
-    auto* deleteId = del->add_option("id", "list id")->required();
-    auto* deleteDescendants =
+    auto const* deleteId = del->add_option("id", "list id")->required();
+    auto const* deleteDescendants =
       addBooleanFlag(*del, "--descendants", "delete the complete subtree; use --dry-run to preview it");
-    auto* deleteDryRun = addDryRunFlag(*del);
+    auto const* deleteDryRun = addDryRunFlag(*del);
     del->callback(
       [&cli, deleteId, deleteDescendants, deleteDryRun]
       {
@@ -1143,7 +1144,7 @@ namespace ao::cli
       });
 
     auto* dump = list->add_subcommand("dump", "Dump lists from database");
-    auto* dumpRaw = addBooleanFlag(*dump, "--raw", "hex dump raw bytes");
+    auto const* dumpRaw = addBooleanFlag(*dump, "--raw", "hex dump raw bytes");
     dump->callback([&cli, dumpRaw]
                    { dumpLists(cli.musicLibrary(), dumpRaw->count() > 0, cli.options().format, cli.io().out); });
   }

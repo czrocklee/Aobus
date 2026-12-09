@@ -284,7 +284,7 @@ namespace ao::audio
       bool accepted = false;
 
       {
-        auto publication = OutwardPublicationScope{publicationStatePtr};
+        auto const publication = OutwardPublicationScope{publicationStatePtr};
         accepted = acceptance();
       }
 
@@ -311,7 +311,7 @@ namespace ao::audio
       }
 
       publicationStatePtr = owner->outwardPublicationStatePtr;
-      auto publication = OutwardPublicationScope{publicationStatePtr};
+      auto const publication = OutwardPublicationScope{publicationStatePtr};
       completion(std::move(outcomeRes));
     }
 
@@ -336,9 +336,8 @@ namespace ao::audio
           co_return;
         }
 
-        auto* const owner = callbackGatePtr->owner;
-        AO_INVARIANT(owner != nullptr);
-        preparedRes = preparation.selectPrewarmFormat(*owner->enginePtr);
+        AO_INVARIANT(callbackGatePtr->owner != nullptr);
+        preparedRes = preparation.selectPrewarmFormat(*callbackGatePtr->owner->enginePtr);
 
         if (preparedRes)
         {
@@ -369,14 +368,14 @@ namespace ao::audio
     template<typename Slot, typename... Args>
     void invokeOutward(Slot Impl::* slot, Args&&... args)
     {
-      auto callback = copyOutwardCallback(slot);
+      auto const callback = copyOutwardCallback(slot);
 
       if (!callback)
       {
         return;
       }
 
-      auto publication = OutwardPublicationScope{outwardPublicationStatePtr};
+      auto const publication = OutwardPublicationScope{outwardPublicationStatePtr};
       std::invoke(callback, std::forward<Args>(args)...);
     }
 
@@ -798,7 +797,7 @@ namespace ao::audio
       {
         retireGraphSubscription();
         auto const callbackGatePtr = gatePtr;
-        auto observationPtr = std::make_shared<GraphObservation>();
+        auto const observationPtr = std::make_shared<GraphObservation>();
         graphObservationPtr = observationPtr;
         auto subscription = activeBackendProvider->subscribeGraph(
           status.optAnchor->id,

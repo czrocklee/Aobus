@@ -134,7 +134,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - muted volume remains visible as a mouse target")
   {
-    auto state = rt::PlaybackTransportSnapshot{.volume = rt::VolumeState{.level = 0.42F, .muted = true}};
+    auto const state = rt::PlaybackTransportSnapshot{.volume = rt::VolumeState{.level = 0.42F, .muted = true}};
     auto box = ftxui::Box{};
     auto screen = ftxui::Screen{100, 8};
     ftxui::Render(screen, englishPlaybackBar(PlaybackBarViewState{.playbackState = &state, .volumeBox = &box}));
@@ -354,7 +354,7 @@ namespace ao::tui::test
       .duration = std::chrono::seconds{100},
       .nowPlaying = rt::NowPlayingInfo{.trackId = TrackId{42}, .title = "Signal Path"},
     };
-    auto output = uimodel::OutputDeviceViewState{
+    auto const output = uimodel::OutputDeviceViewState{
       .outputBackendSummary = "PW",
       .outputDeviceStatus = "PipeWire: Studio DAC",
       .hasActiveOutputDevice = true,

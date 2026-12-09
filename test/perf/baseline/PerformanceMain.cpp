@@ -48,7 +48,7 @@ namespace
       return;
     }
 
-    auto lock = std::scoped_lock{counter.mutex};
+    auto const lock = std::scoped_lock{counter.mutex};
 
     if (counter.active.load(std::memory_order_relaxed))
     {
@@ -239,7 +239,7 @@ namespace ao::rt::test
   AllocationSampleScope::AllocationSampleScope()
   {
     auto& counter = allocationCounter();
-    auto lock = std::scoped_lock{counter.mutex};
+    auto const lock = std::scoped_lock{counter.mutex};
 
     if (counter.active.load(std::memory_order_relaxed))
     {
@@ -261,7 +261,7 @@ namespace ao::rt::test
   AllocationSample AllocationSampleScope::finish()
   {
     auto& counter = allocationCounter();
-    auto lock = std::scoped_lock{counter.mutex};
+    auto const lock = std::scoped_lock{counter.mutex};
 
     if (!_active)
     {

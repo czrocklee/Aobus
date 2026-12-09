@@ -60,8 +60,8 @@ namespace ao::library::test
                                                 .trackTotal = 11,
                                                 .duration = std::chrono::minutes{3}});
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto it = reader.begin();
     REQUIRE(it != reader.end());
     auto&& [readId, readView] = *it;
@@ -89,7 +89,7 @@ namespace ao::library::test
                                                 .trackNumber = 5,
                                                 .duration = std::chrono::minutes{4}});
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto optFound = fixture.store.reader(rtxn).get(id);
     REQUIRE(optFound);
     CHECK(optFound->isHotValid());
@@ -110,7 +110,7 @@ namespace ao::library::test
     {
       auto wtxn = writeTransaction(fixture.library);
       auto const replacement = TrackSpec{.title = "After", .artist = "After artist", .album = "After album"};
-      auto builder = makeBuilder(replacement);
+      auto const builder = makeBuilder(replacement);
       auto preparedRes = physicalPrepareHotTrack(builder, wtxn);
       REQUIRE(preparedRes);
       auto writer = physicalWriter(fixture.store, wtxn);
@@ -118,7 +118,7 @@ namespace ao::library::test
       REQUIRE(wtxn.commit());
     }
 
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto optView = fixture.store.reader(rtxn).get(id);
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "After");
@@ -137,8 +137,8 @@ namespace ao::library::test
     REQUIRE(physicalWriter(fixture.store, wtxn).tryRemove(id));
     REQUIRE(wtxn.commit());
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     CHECK_FALSE(reader.get(id).has_value());
     auto it = reader.begin();
     CHECK(it == reader.end());
@@ -160,8 +160,8 @@ namespace ao::library::test
     CHECK(id2 != id3);
     CHECK(id1 != id3);
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto collectedIds = std::vector<TrackId>{};
     auto collectedTrackNumbers = std::vector<std::uint16_t>{};
 
@@ -192,8 +192,8 @@ namespace ao::library::test
           .artist = artist, .uri = std::format("track_{}.flac", i), .trackNumber = static_cast<std::uint16_t>(i + 1)}));
     }
 
-    auto rtxn = fixture.library.readTransaction();
-    auto reader = fixture.store.reader(rtxn);
+    auto const rtxn = fixture.library.readTransaction();
+    auto const reader = fixture.store.reader(rtxn);
     auto collectedIds = std::vector<TrackId>{};
     auto collectedArtists = std::vector<std::string>{};
     auto collectedTrackNumbers = std::vector<std::uint16_t>{};
@@ -225,7 +225,7 @@ namespace ao::library::test
     auto const requested = std::vector{id3, missingId, id1, id3, id2};
     auto visitedIds = std::vector<TrackId>{};
     auto titles = std::vector<std::string_view>{};
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto const reader = fixture.store.reader(rtxn);
 
     reader.visitTracks(requested,
@@ -253,7 +253,7 @@ namespace ao::library::test
     auto const missingId = TrackId{id3.raw() + 1};
     auto const requested = std::vector{id1, id2, id3, missingId};
     auto visitedIds = std::vector<TrackId>{};
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto const reader = fixture.store.reader(rtxn);
 
     reader.visitTracks(requested,
@@ -290,7 +290,7 @@ namespace ao::library::test
     auto const mode = GENERATE(
       TrackStore::Reader::LoadMode::Hot, TrackStore::Reader::LoadMode::Cold, TrackStore::Reader::LoadMode::Both);
     auto visitedIds = std::vector<TrackId>{};
-    auto rtxn = fixture.library.readTransaction();
+    auto const rtxn = fixture.library.readTransaction();
     auto const reader = fixture.store.reader(rtxn);
 
     reader.visitTracks(requested,
@@ -318,7 +318,7 @@ namespace ao::library::test
 
   TEST_CASE("TrackStore - visitTracks scans past a missing first ID and across an interior gap")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto library = makeTestMusicLibrary(temp.path(), temp.path() / "db");
     auto ids = std::vector<TrackId>{};
 
@@ -346,7 +346,7 @@ namespace ao::library::test
 
     auto const mode = GENERATE(
       TrackStore::Reader::LoadMode::Hot, TrackStore::Reader::LoadMode::Cold, TrackStore::Reader::LoadMode::Both);
-    auto rtxn = library.readTransaction();
+    auto const rtxn = library.readTransaction();
     auto const reader = library.tracks().reader(rtxn);
 
     // The cursor seek lands on a stored row past the missing first request;

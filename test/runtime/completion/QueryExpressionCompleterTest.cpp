@@ -187,7 +187,7 @@ namespace ao::rt::test
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "One", .artist = "周杰倫"});
     auto changesPtr = std::unique_ptr<LibraryChanges>{};
-    auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto servicePtr = std::unique_ptr<CompletionService>{};
     auto completer = makeCompleter(libraryFixture, changesPtr, servicePtr, aliasPolicyPtr.get());
     auto const expression = std::string{"$artist = zhoujielun"};

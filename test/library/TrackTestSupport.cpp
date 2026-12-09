@@ -44,7 +44,7 @@ namespace ao::library::test
     TrackSpec withUniqueFixtureUri(MusicLibrary const& library, LibraryWrite& write, TrackSpec const& spec)
     {
       auto effectiveSpec = spec;
-      auto writer = write.tracks();
+      auto const writer = write.tracks();
 
       if (!writer.manifest(effectiveSpec.uri))
       {
@@ -269,8 +269,8 @@ namespace ao::library::test
   {
     auto spec = TrackSpec{};
     {
-      auto transaction = library.readTransaction();
-      auto reader = library.tracks().reader(transaction);
+      auto const transaction = library.readTransaction();
+      auto const reader = library.tracks().reader(transaction);
       auto optView = reader.get(id, TrackStore::Reader::LoadMode::Both);
       REQUIRE(optView);
       spec = trackSpecFromView(library, *optView);

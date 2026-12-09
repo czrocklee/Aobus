@@ -280,7 +280,7 @@ namespace ao::tui
 
   void SignalExitWatcher::Impl::requestExit()
   {
-    auto statePtr = _statePtr;
+    auto const statePtr = _statePtr;
     statePtr->requestExit();
   }
 

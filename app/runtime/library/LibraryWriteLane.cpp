@@ -86,11 +86,11 @@ namespace ao::rt
     public:
       async::Task<Value> waitAsync() const
       {
-        auto statePtr = _statePtr;
+        auto const statePtr = _statePtr;
         return boost::asio::async_initiate<decltype(boost::asio::use_awaitable), void(Value)>(
           [statePtr](auto handler) mutable
           {
-            auto executor = boost::asio::get_associated_executor(handler);
+            auto const executor = boost::asio::get_associated_executor(handler);
             auto completion = compat::MoveOnlyFunction<void(Value)>{
               [executor, handler = std::move(handler)](Value value) mutable
               {
@@ -164,7 +164,7 @@ namespace ao::rt
 
     std::uint64_t currentLibraryRevision(library::MusicLibrary const& library)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       return library.libraryRevision(transaction);
     }
 
@@ -419,7 +419,7 @@ namespace ao::rt
       EnqueueCommand enqueueCommand,
       std::string operation)
     {
-      auto lifetimeStatePtr = weakLifetimeStatePtr.lock();
+      auto const lifetimeStatePtr = weakLifetimeStatePtr.lock();
 
       if (lifetimeStatePtr == nullptr)
       {
@@ -663,7 +663,7 @@ namespace ao::rt
       return makeError(Error::Code::InvalidInput, "Cannot bind an empty track target set");
     }
 
-    auto snapshot = LibrarySnapshot{_library};
+    auto const snapshot = LibrarySnapshot{_library};
     return bindTrackTargets(trackIds, snapshot);
   }
 
@@ -711,7 +711,7 @@ namespace ao::rt
   Result<BoundListOrder> LibraryWriteLane::bindListOrder(ListId const listId,
                                                          std::vector<TrackId>&& effectiveTrackIds) const
   {
-    auto transaction = _library.readTransaction();
+    auto const transaction = _library.readTransaction();
     auto const revision = _library.libraryRevision(transaction);
 
     {
@@ -744,7 +744,7 @@ namespace ao::rt
       }
     }
 
-    auto trackReader = _library.tracks().reader(transaction);
+    auto const trackReader = _library.tracks().reader(transaction);
     auto const rowCount = trackReader.entryCount();
     constexpr std::size_t kCursorScanDensityDenominator = 4;
     auto const minimumDenseSelection = (rowCount / kCursorScanDensityDenominator) +
@@ -988,7 +988,7 @@ namespace ao::rt
       co_return AuthoringStart{.status = AuthoringStatus::Stale};
     }
 
-    auto reader = owner._library.tracks().reader(mutation._transaction);
+    auto const reader = owner._library.tracks().reader(mutation._transaction);
 
     for (auto const trackId : targets._trackIds)
     {
@@ -1117,7 +1117,7 @@ namespace ao::rt
         std::format("Library revision gap before commit: expected {}, got {}", expectedRevision, revision));
     }
 
-    auto publicationEventPtr = std::make_shared<detail::LibraryMutationPublicationEvent>(revision);
+    auto const publicationEventPtr = std::make_shared<detail::LibraryMutationPublicationEvent>(revision);
     auto publicationCompletion =
       compat::MoveOnlyFunction<void(detail::LibraryPublicationTerminal, std::string, std::string)>{
         [weakLifetimeStatePtr = std::weak_ptr<detail::LibraryMutationLifetimeState>{_lifetimeStatePtr}, revision](
@@ -1315,7 +1315,7 @@ namespace ao::rt
       co_return std::unexpected{commandGuardRes.error()};
     }
 
-    auto commandGuard = std::move(*commandGuardRes);
+    auto const commandGuard = std::move(*commandGuardRes);
     auto& owner = commandGuard.owner();
     auto expected = LibraryAuthoringAvailability{};
     std::uint64_t generation = 0;
@@ -1374,7 +1374,7 @@ namespace ao::rt
       abortLibraryInfrastructure("Library maintenance completion violated sequencer ordering");
     }
 
-    auto commandGuard = std::move(*commandGuardRes);
+    auto const commandGuard = std::move(*commandGuardRes);
     auto& owner = commandGuard.owner();
     auto expected = LibraryAuthoringAvailability{};
     bool closing = false;
@@ -1407,7 +1407,7 @@ namespace ao::rt
 
   async::Task<bool> LibraryWriteLane::deliverControlAvailabilityAsync(LibraryAuthoringAvailability expected)
   {
-    auto deliveryPtr = std::make_shared<detail::LibraryMutationControlDelivery>(expected);
+    auto const deliveryPtr = std::make_shared<detail::LibraryMutationControlDelivery>(expected);
     auto deferredException = std::exception_ptr{};
 
     {

@@ -37,7 +37,7 @@ namespace ao::winui
     }
 
     resetPresentation();
-    auto soul = _soul.as<winrt::Aobus::AobusSoulControl>();
+    auto const soul = _soul.as<winrt::Aobus::AobusSoulControl>();
     winrt::get_self<winrt::Aobus::implementation::AobusSoulControl>(soul)->bind(playback);
     _viewModelPtr = std::make_unique<uimodel::TransportViewModel>(playback,
                                                                   actions,
@@ -59,7 +59,7 @@ namespace ao::winui
 
     if (_soul)
     {
-      auto soul = _soul.as<winrt::Aobus::AobusSoulControl>();
+      auto const soul = _soul.as<winrt::Aobus::AobusSoulControl>();
       winrt::get_self<winrt::Aobus::implementation::AobusSoulControl>(soul)->unbind();
     }
   }
@@ -98,7 +98,7 @@ namespace ao::winui
       }
     }
 
-    auto soul = _soul.as<winrt::Aobus::AobusSoulControl>();
+    auto const soul = _soul.as<winrt::Aobus::AobusSoulControl>();
     winrt::get_self<winrt::Aobus::implementation::AobusSoulControl>(soul)->setTransportIcon(
       _showGlyph ? state.icon : uimodel::TransportIcon::None);
   }

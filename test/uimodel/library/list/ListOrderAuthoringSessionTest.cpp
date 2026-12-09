@@ -39,7 +39,7 @@ namespace ao::uimodel::test
   {
     std::vector<TrackId> readStoredOrder(library::MusicLibrary const& storage, ListId const listId)
     {
-      auto transaction = storage.readTransaction();
+      auto const transaction = storage.readTransaction();
       auto const optList = storage.lists().reader(transaction).get(listId);
       REQUIRE(optList);
       return {optList->orderTrackIds().begin(), optList->orderTrackIds().end()};
@@ -169,7 +169,7 @@ namespace ao::uimodel::test
     SECTION("presentation")
     {
       auto const viewId = fixture.open();
-      auto session = ao::test::requireValue(ListOrderAuthoringSession::begin(
+      auto const session = ao::test::requireValue(ListOrderAuthoringSession::begin(
         fixture.editing(), fixture.runtime.service, viewId, ao::test::englishMessageCatalog()));
       REQUIRE(
         fixture.runtime.workspace.setActivePresentation(rt::defaultTrackPresentationSpec(), {.recordHistory = false}));
@@ -180,7 +180,7 @@ namespace ao::uimodel::test
     SECTION("quick filter")
     {
       auto const viewId = fixture.open();
-      auto session = ao::test::requireValue(ListOrderAuthoringSession::begin(
+      auto const session = ao::test::requireValue(ListOrderAuthoringSession::begin(
         fixture.editing(), fixture.runtime.service, viewId, ao::test::englishMessageCatalog()));
       REQUIRE(fixture.runtime.service.setFilter(viewId, "true"));
       fixture.runtime.drainCallbacks();
@@ -190,7 +190,7 @@ namespace ao::uimodel::test
     SECTION("view close")
     {
       auto const viewId = fixture.open();
-      auto session = ao::test::requireValue(ListOrderAuthoringSession::begin(
+      auto const session = ao::test::requireValue(ListOrderAuthoringSession::begin(
         fixture.editing(), fixture.runtime.service, viewId, ao::test::englishMessageCatalog()));
       REQUIRE(fixture.runtime.workspace.closeView(viewId));
       fixture.runtime.drainCallbacks();
@@ -259,7 +259,7 @@ namespace ao::uimodel::test
     REQUIRE(sessionRes);
     auto session = std::move(*sessionRes);
     std::size_t invalidatedCount = 0;
-    auto subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
+    auto const subscription = session.onInvalidated([&invalidatedCount] noexcept { ++invalidatedCount; });
     auto completedPtr = std::make_shared<std::atomic_bool>(false);
     auto future =
       fixture.commandsFixture.runtime().spawn(rt::test::flagCompletionAsync(completedPtr, session.resetOrderAsync()));

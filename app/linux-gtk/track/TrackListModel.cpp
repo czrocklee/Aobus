@@ -224,7 +224,7 @@ namespace ao::gtk
     // projection is still emitting. Release that owner after this stack unwinds.
     Glib::signal_idle().connect_once(
       [invalidatedProjectionPtr = std::move(invalidatedProjectionPtr)] mutable
-      { [[maybe_unused]] auto deferredProjectionPtr = std::move(invalidatedProjectionPtr); });
+      { [[maybe_unused]] auto const deferredProjectionPtr = std::move(invalidatedProjectionPtr); });
 
     _modelSize = 0;
     notifyReset(oldSize, 0);

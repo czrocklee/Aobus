@@ -40,7 +40,7 @@ namespace ao::tui::test
     auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
     auto executor = Executor{screen};
     bool ran = false;
-    auto rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
+    auto const rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
     [[maybe_unused]] auto loop = ftxui::Loop{&screen, rendererPtr};
 
     executor.defer(
@@ -75,8 +75,8 @@ namespace ao::tui::test
     worker.join();
     CHECK_FALSE(ran.load());
 
-    auto rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
-    auto loop = ftxui::Loop{&screen, rendererPtr};
+    auto const rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
+    auto const loop = ftxui::Loop{&screen, rendererPtr};
     executor.drainPendingTasks();
 
     CHECK(ran.load());
@@ -92,7 +92,7 @@ namespace ao::tui::test
     bool handlingInput = false;
     auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
     auto executor = Executor{screen};
-    auto rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
+    auto const rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
     auto loop = ftxui::Loop{&screen, rendererPtr};
     auto enqueueFromWorker = [&](std::int32_t const value)
     {

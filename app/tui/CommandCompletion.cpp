@@ -137,7 +137,7 @@ namespace ao::tui
       auto candidates = std::vector<Candidate>{};
       auto const queryKey = commandSearchKey(query);
 
-      auto append = [&](auto const& spec, std::string_view spelling)
+      auto const append = [&](auto const& spec, std::string_view spelling)
       {
         auto const name = chromeText(textCatalog, spec.detail);
         auto const rank = std::min(commandMatchRank(spelling, queryKey), commandMatchRank(name, queryKey));

@@ -244,7 +244,7 @@ namespace ao::gtk
 
     if (_themeCoordinator != nullptr)
     {
-      auto tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator->registerToplevel(*dialog));
+      auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator->registerToplevel(*dialog));
       dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
     }
   }

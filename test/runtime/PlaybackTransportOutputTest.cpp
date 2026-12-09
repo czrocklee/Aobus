@@ -74,7 +74,7 @@ namespace ao::rt::test
 
     bool outputChangedFired = false;
     auto lastOutputDevice = audio::OutputDeviceSelection{};
-    auto sub2 = fixture.playbackTransport.onOutputDeviceChanged(
+    auto const sub2 = fixture.playbackTransport.onOutputDeviceChanged(
       [&](auto const& ev) noexcept
       {
         outputChangedFired = true;
@@ -82,7 +82,7 @@ namespace ao::rt::test
       });
 
     auto qualityEvents = std::vector<PlaybackTransport::QualityChanged>{};
-    auto sub3 =
+    auto const sub3 =
       fixture.playbackTransport.onQualityChanged([&](auto const& ev) noexcept { qualityEvents.push_back(ev); });
 
     fixture.playbackTransport.setOutputDevice(
@@ -100,8 +100,8 @@ namespace ao::rt::test
   {
     auto qualityFixture = PlaybackTransportFixture<QueuedExecutor>{};
     auto routedQualityEvents = std::vector<PlaybackTransport::QualityChanged>{};
-    auto qualitySub = qualityFixture.playbackTransport.onQualityChanged([&](auto const& ev) noexcept
-                                                                        { routedQualityEvents.push_back(ev); });
+    auto const qualitySub = qualityFixture.playbackTransport.onQualityChanged([&](auto const& ev) noexcept
+                                                                              { routedQualityEvents.push_back(ev); });
 
     qualityFixture.onDevicesChangedCb(qualityFixture.status.devices);
     qualityFixture.executor.drain();
@@ -163,7 +163,7 @@ namespace ao::rt::test
     };
     auto fixture = PlaybackTransportFixture<QueuedExecutor>{factory};
     auto qualityEvents = std::vector<PlaybackTransport::QualityChanged>{};
-    auto qualitySub =
+    auto const qualitySub =
       fixture.playbackTransport.onQualityChanged([&](auto const& event) noexcept { qualityEvents.push_back(event); });
 
     fixture.onDevicesChangedCb(fixture.status.devices);
@@ -248,7 +248,7 @@ namespace ao::rt::test
   {
     auto fixture = PlaybackTransportFixture<QueuedExecutor>{};
     auto qualityEvents = std::vector<PlaybackTransport::QualityChanged>{};
-    auto qualitySub =
+    auto const qualitySub =
       fixture.playbackTransport.onQualityChanged([&](auto const& event) noexcept { qualityEvents.push_back(event); });
 
     fixture.onDevicesChangedCb(fixture.status.devices);
@@ -485,7 +485,7 @@ namespace ao::rt::test
   {
     auto fixture = PlaybackTransportFixture<InlineExecutor>{};
     bool devicesChangedFired = false;
-    auto sub = fixture.playbackTransport.onOutputDevicesChanged([&] noexcept { devicesChangedFired = true; });
+    auto const sub = fixture.playbackTransport.onOutputDevicesChanged([&] noexcept { devicesChangedFired = true; });
 
     fixture.onDevicesChangedCb(fixture.status.devices);
 

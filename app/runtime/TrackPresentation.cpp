@@ -478,7 +478,7 @@ namespace ao::rt
   {
     auto result = TrackPresentationSpec{spec};
 
-    auto deduplicate = [](std::vector<TrackField>& fields)
+    auto const deduplicate = [](std::vector<TrackField>& fields)
     {
       auto seen = std::vector<TrackField>{};
       seen.reserve(fields.size());

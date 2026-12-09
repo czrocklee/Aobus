@@ -438,7 +438,7 @@ namespace ao::library::test
     REQUIRE(transaction.commit());
     CHECK(*acceptedRes == TrackId{1});
     CHECK(fixture.library.dictionary().size() == 0);
-    auto read = fixture.library.readTransaction();
+    auto const read = fixture.library.readTransaction();
     auto const reader = fixture.library.tracks().reader(read);
     CHECK(reader.entryCount() == 1);
     auto const optView = reader.get(*acceptedRes);
@@ -487,7 +487,7 @@ namespace ao::library::test
       }));
     REQUIRE(transaction.commit());
     CHECK(fixture.library.dictionary().size() == dictionarySize);
-    auto read = fixture.library.readTransaction();
+    auto const read = fixture.library.readTransaction();
     auto const reader = fixture.library.tracks().reader(read);
     CHECK(reader.entryCount() == 1);
     auto const optView = reader.get(id);
@@ -528,7 +528,7 @@ namespace ao::library::test
     REQUIRE(transaction.commit());
 
     {
-      auto read = fixture.library.readTransaction();
+      auto const read = fixture.library.readTransaction();
       auto const optView = fixture.library.tracks().reader(read).get(id);
       REQUIRE(optView);
       auto const stored = trackSpecFromView(fixture.library, *optView);
@@ -540,7 +540,7 @@ namespace ao::library::test
     updateTrackSpec(fixture.library, id, [](TrackSpec& value) { value.credits.clear(); });
 
     {
-      auto read = fixture.library.readTransaction();
+      auto const read = fixture.library.readTransaction();
       auto const optView = fixture.library.tracks().reader(read).get(id);
       REQUIRE(optView);
       CHECK(optView->performance().credits().empty());
@@ -548,7 +548,7 @@ namespace ao::library::test
     }
 
     updateTrackSpec(fixture.library, id, [](TrackSpec& value) { value.recordingDate = {}; });
-    auto read = fixture.library.readTransaction();
+    auto const read = fixture.library.readTransaction();
     auto const optView = fixture.library.tracks().reader(read).get(id);
     REQUIRE(optView);
     CHECK(optView->performance().empty());
@@ -588,7 +588,7 @@ namespace ao::library::test
     CHECK(library.dictionary().size() == 0);
     CHECK_FALSE(library.dictionary().findId("Staged conductor"));
     CHECK_FALSE(library.dictionary().findId(oversized));
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 0);
     CHECK_FALSE(library.manifest().reader(read).get("failure.flac"));
     CHECK(library.resources().reader(read).maxKey() == kInvalidResourceId);

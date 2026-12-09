@@ -56,7 +56,7 @@ namespace ao::winui::layout
 
       if (auto const key = node.propertyOr<std::string>("textResourceKey", {}); !key.empty())
       {
-        auto resolved = resourceString(key);
+        auto const resolved = resourceString(key);
         return resolved == key && !text.empty() ? text : resolved;
       }
 
@@ -150,7 +150,7 @@ namespace ao::winui::layout
         LayoutBuildContext& ctx, uimodel::LayoutNode const& node) -> Result<std::unique_ptr<LayoutComponent>>
       {
         auto const menuId = node.propertyOr<std::string>("menuId", "modernOverflow");
-        auto flyout = menus.flyout ? menus.flyout(ctx, menuId) : MenuFlyout{nullptr};
+        auto const flyout = menus.flyout ? menus.flyout(ctx, menuId) : MenuFlyout{nullptr};
 
         if (!flyout)
         {

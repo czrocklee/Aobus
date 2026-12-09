@@ -723,7 +723,7 @@ namespace
                            ? ao::uimodel::allTrackCreditKinds()
                            : ao::uimodel::trackCreditScope(static_cast<ao::library::CreditKind>(sender.tag));
 
-      if (auto res = _model->beginCreditsEdit(scope); !res)
+      if (auto const res = _model->beginCreditsEdit(scope); !res)
       {
         return;
       }

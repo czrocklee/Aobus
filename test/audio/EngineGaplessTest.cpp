@@ -90,7 +90,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
     // The successor reaches EOF in preroll, but still has two buffered PCM frames to splice.
@@ -197,7 +197,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
     auto const secondData = std::vector{std::byte{0x21},
@@ -249,13 +249,13 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
     auto const secondData = std::vector{std::byte{0x21}, std::byte{0x22}, std::byte{0x23}, std::byte{0x24}};
     auto const thirdData = std::vector{std::byte{0x31}, std::byte{0x32}, std::byte{0x33}, std::byte{0x34}};
 
-    auto countersPtr = std::make_shared<DecoderLifeCounters>();
+    auto const countersPtr = std::make_shared<DecoderLifeCounters>();
     auto advancedLatch = CallbackLatch{};
     auto endedLatch = CallbackLatch{};
     auto engine = Engine{std::move(backendPtr),
@@ -312,7 +312,7 @@ namespace ao::audio::test
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
     auto const secondData = std::vector{std::byte{0x21}, std::byte{0x22}, std::byte{0x23}, std::byte{0x24}};
 
-    auto countersPtr = std::make_shared<DecoderLifeCounters>();
+    auto const countersPtr = std::make_shared<DecoderLifeCounters>();
     auto engine = Engine{std::move(backendPtr),
                          device,
                          makeCountingDecoderFactory(
@@ -342,7 +342,7 @@ namespace ao::audio::test
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
     auto const secondData = std::vector{std::byte{0x21}, std::byte{0x22}, std::byte{0x23}, std::byte{0x24}};
 
-    auto registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
+    auto const registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
 
     // Declared before the engine so they outlive the event thread's join.
     auto advancedLatch = CallbackLatch{};
@@ -408,7 +408,7 @@ namespace ao::audio::test
     // exactly the raw-pointer-published / owner-not-promoted window.
     CHECK(advancedLatch.count() == 0);
 
-    auto* const secondDecoder = registryPtr->at("second.flac");
+    auto const* const secondDecoder = registryPtr->at("second.flac");
 
     SECTION("unconditional seek targets the advanced item")
     {
@@ -655,7 +655,7 @@ namespace ao::audio::test
     auto const firstData = std::vector<std::byte>(6, std::byte{0x31});
     auto const secondData = std::vector<std::byte>(6, std::byte{0x42});
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto engine = Engine{std::move(backendPtr),
                          makeEngineTestDevice(),
                          makePathScriptedDecoderFactory({
@@ -748,7 +748,7 @@ namespace ao::audio::test
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto device = makeEngineTestDevice();
     device.backendId = backendPtr->backendId();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x41}, std::byte{0x42}, std::byte{0x43}, std::byte{0x44}};
     auto const secondData = std::vector{std::byte{0x51}, std::byte{0x52}, std::byte{0x53}, std::byte{0x54}};
@@ -840,7 +840,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x81}, std::byte{0x82}, std::byte{0x83}, std::byte{0x84}};
     auto const secondData = std::vector{std::byte{0x91}, std::byte{0x92}, std::byte{0x93}, std::byte{0x94}};
@@ -910,7 +910,7 @@ namespace ao::audio::test
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto device = makeEngineTestDevice();
     device.backendId = backendPtr->backendId();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
     auto const secondData = std::vector{std::byte{0x21}, std::byte{0x22}, std::byte{0x23}, std::byte{0x24}};
@@ -983,7 +983,7 @@ namespace ao::audio::test
   {
     auto failureGate = StagedFailureGate{};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto engine = Engine{std::move(backendPtr),
                          makeEngineTestDevice(),
                          makeStagedFailureDecoderFactory("candidate-failure.flac", failureGate)};
@@ -1068,7 +1068,7 @@ namespace ao::audio::test
   {
     auto const device = makeEngineTestDevice();
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x41}, std::byte{0x42}, std::byte{0x43}, std::byte{0x44}};
     auto const secondData = std::vector{std::byte{0x51}, std::byte{0x52}, std::byte{0x53}, std::byte{0x54}};
@@ -1199,7 +1199,7 @@ namespace ao::audio::test
   {
     auto const format = PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto decodeExited = std::promise<void>{};
-    auto decodeExitFuture = decodeExited.get_future();
+    auto const decodeExitFuture = decodeExited.get_future();
     auto workerEntered = std::binary_semaphore{0};
     auto workerRelease = std::binary_semaphore{0};
     auto ended = CallbackLatch{};
@@ -1215,7 +1215,7 @@ namespace ao::audio::test
     bool earlierCallbackRan = false;
     bool earlierCallbackPrecededAdvance = false;
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backend = backendPtr.get();
+    auto const* const backend = backendPtr.get();
     auto engine =
       Engine{std::move(backendPtr),
              makeEngineTestDevice(),

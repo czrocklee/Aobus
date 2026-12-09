@@ -104,7 +104,7 @@ namespace ao::appkit::test
                    "Add to Playlist must contain exactly the other writable target or one disabled placeholder");
       [submenu update];
       auto* const add = [submenu itemAtIndex:0];
-      auto* const change = ::NSSelectorFromString(@"changeMembership:");
+      SEL const change = ::NSSelectorFromString(@"changeMembership:");
 
       if (addLabel == nil)
       {

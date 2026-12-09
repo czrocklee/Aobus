@@ -18,7 +18,7 @@ using ao::audio::SampleEncoding;
 TEST_CASE("AlsaPcmVolume - S16 unity gain preserves samples")
 {
   auto samples = std::vector<std::int16_t>{1000, -1000, 0, 32767, -32768};
-  auto pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int16_t)};
+  auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int16_t)};
 
   applyAlsaSoftwareGain(pcm, SampleEncoding::Signed16Le, 1.0F);
 
@@ -32,7 +32,7 @@ TEST_CASE("AlsaPcmVolume - S16 unity gain preserves samples")
 TEST_CASE("AlsaPcmVolume - S16 half gain scales samples")
 {
   auto samples = std::vector<std::int16_t>{1000, -1000, 0, 32766, -32766};
-  auto pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int16_t)};
+  auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int16_t)};
 
   applyAlsaSoftwareGain(pcm, SampleEncoding::Signed16Le, 0.5F);
 
@@ -46,7 +46,7 @@ TEST_CASE("AlsaPcmVolume - S16 half gain scales samples")
 TEST_CASE("AlsaPcmVolume - S16 zero gain mutes samples")
 {
   auto samples = std::vector<std::int16_t>{1000, -1000};
-  auto pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int16_t)};
+  auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int16_t)};
 
   applyAlsaSoftwareGain(pcm, SampleEncoding::Signed16Le, 0.0F);
 
@@ -57,7 +57,7 @@ TEST_CASE("AlsaPcmVolume - S16 zero gain mutes samples")
 TEST_CASE("AlsaPcmVolume - S32 half gain scales samples")
 {
   auto samples = std::vector<std::int32_t>{2000000, -2000000};
-  auto pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int32_t)};
+  auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int32_t)};
 
   applyAlsaSoftwareGain(pcm, SampleEncoding::Signed32Le, 0.5F);
 
@@ -69,7 +69,7 @@ TEST_CASE("AlsaPcmVolume - S24 in S32 half gain scales valid bits")
 {
   // 2^23 = 8388608
   auto samples = std::vector<std::int32_t>{4000000, -4000000, 8388607, -8388608};
-  auto pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int32_t)};
+  auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size() * sizeof(std::int32_t)};
 
   applyAlsaSoftwareGain(pcm, SampleEncoding::Signed24In32Le, 0.5F);
 
@@ -97,7 +97,7 @@ TEST_CASE("AlsaPcmVolume - packed S24 half gain scales sign-extended samples")
     0x00,
     0x80 // -8388608
   };
-  auto pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size()};
+  auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size()};
 
   applyAlsaSoftwareGain(pcm, SampleEncoding::Signed24PackedLe, 0.5F);
 

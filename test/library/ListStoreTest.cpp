@@ -54,8 +54,8 @@ namespace ao::library::test
     auto const [id, view] = requireCreate(physicalWriter(store, wtxn2), prepared);
     REQUIRE(wtxn2.commit());
 
-    auto rtxn = library.readTransaction();
-    auto reader = store.reader(rtxn);
+    auto const rtxn = library.readTransaction();
+    auto const reader = store.reader(rtxn);
     auto it = reader.begin();
     REQUIRE(it != reader.end());
     CHECK((*it).first == id);
@@ -84,7 +84,7 @@ namespace ao::library::test
     auto const [id, view] = requireCreate(physicalWriter(store, wtxn2), prepared);
     REQUIRE(wtxn2.commit());
 
-    auto rtxn = library.readTransaction();
+    auto const rtxn = library.readTransaction();
     auto const optFound = store.reader(rtxn).get(id);
     REQUIRE(optFound);
     REQUIRE(optFound->orderTrackIds().size() == 10);
@@ -107,7 +107,7 @@ namespace ao::library::test
     auto const [id, createdView] = requireCreate(physicalWriter(store, wtxn2), prepared);
     REQUIRE(wtxn2.commit());
 
-    auto rtxn = library.readTransaction();
+    auto const rtxn = library.readTransaction();
     auto const optFoundResult = store.reader(rtxn).get(id);
     REQUIRE(optFoundResult);
 
@@ -136,8 +136,8 @@ namespace ao::library::test
     REQUIRE(physicalWriter(store, wtxn3).tryRemove(id));
     REQUIRE(wtxn3.commit());
 
-    auto rtxn = library.readTransaction();
-    auto reader = store.reader(rtxn);
+    auto const rtxn = library.readTransaction();
+    auto const reader = store.reader(rtxn);
     CHECK_FALSE(reader.get(id));
     auto const optSurvivor = reader.get(survivorId);
     REQUIRE(optSurvivor);
@@ -160,8 +160,8 @@ namespace ao::library::test
     REQUIRE(writer.update(*createdRes, updated));
     REQUIRE(transaction.commit());
 
-    auto readTransaction = fixture.library.readTransaction();
-    auto reader = fixture.library.lists().reader(readTransaction);
+    auto const readTransaction = fixture.library.readTransaction();
+    auto const reader = fixture.library.lists().reader(readTransaction);
     auto const optStored = reader.get(*createdRes);
     REQUIRE(optStored);
     CHECK(optStored->name() == "Updated");

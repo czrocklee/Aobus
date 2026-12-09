@@ -30,7 +30,7 @@ namespace ao::tui::test
 {
   TEST_CASE("LibraryController credits - redraw borrows the same owning ordered list until focus changes")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto runtimeOwnerPtr = rt::test::makeRuntime(tempDir, std::make_unique<async::LoopExecutor>());
     auto& runtime = runtimeOwnerPtr->runtime();
     auto const expected = std::vector<library::Credit>{{"A", library::CreditKind::Performer, "Piano"},
@@ -40,7 +40,7 @@ namespace ao::tui::test
     auto const empty = rt::test::addRuntimeTrack(*runtimeOwnerPtr, {.title = "B"});
     auto catalog = uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, runtime.library().changes()};
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto controller = LibraryController{runtime.library(),
                                         runtime.views(),
                                         runtime.workspace(),
@@ -84,20 +84,20 @@ namespace ao::tui::test
   TEST_CASE("LibraryController credits - publication replaces clears and deletes the cached focused facts")
   {
     using library::CreditKind;
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto runtimeOwnerPtr = rt::test::makeRuntime(tempDir, std::make_unique<async::LoopExecutor>());
     auto& runtime = runtimeOwnerPtr->runtime();
     auto const id = rt::test::addRuntimeTrack(
       *runtimeOwnerPtr, {.title = "A", .credits = {{"Before", CreditKind::Conductor, "Piano"}}});
     auto catalog = uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, runtime.library().changes()};
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
-    auto controller = LibraryController{runtime.library(),
-                                        runtime.views(),
-                                        runtime.workspace(),
-                                        ao::test::englishMessageCatalog(),
-                                        presentations,
-                                        columnLayouts};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const controller = LibraryController{runtime.library(),
+                                              runtime.views(),
+                                              runtime.workspace(),
+                                              ao::test::englishMessageCatalog(),
+                                              presentations,
+                                              columnLayouts};
     CHECK(controller.focusedCredits()[0].optValue ==
           std::vector<library::Credit>{{"Before", CreditKind::Conductor, "Piano"}});
     rt::test::updateRuntimeTrack(
@@ -130,20 +130,20 @@ namespace ao::tui::test
   TEST_CASE("LibraryController credits - library reset replaces cached credits from a disposable restore")
   {
     using library::CreditKind;
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto runtimeOwnerPtr = rt::test::makeRuntime(tempDir, std::make_unique<async::LoopExecutor>());
     auto& runtime = runtimeOwnerPtr->runtime();
     std::ignore = rt::test::addRuntimeTrack(
       *runtimeOwnerPtr, {.title = "Before", .credits = {{"Before", CreditKind::Performer, "Piano"}}});
     auto catalog = uimodel::TrackPresentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
     auto presentations = uimodel::ListPresentations{catalog, runtime.library().changes()};
-    auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
-    auto controller = LibraryController{runtime.library(),
-                                        runtime.views(),
-                                        runtime.workspace(),
-                                        ao::test::englishMessageCatalog(),
-                                        presentations,
-                                        columnLayouts};
+    auto const columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
+    auto const controller = LibraryController{runtime.library(),
+                                              runtime.views(),
+                                              runtime.workspace(),
+                                              ao::test::englishMessageCatalog(),
+                                              presentations,
+                                              columnLayouts};
     CHECK(controller.focusedCredits()[3].optValue ==
           std::vector<library::Credit>{{"Before", CreditKind::Performer, "Piano"}});
     auto const path = tempDir.path() / "restore.yaml";

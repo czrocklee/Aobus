@@ -300,7 +300,7 @@ namespace ao::gtk
   {
     while (!_trackPages.empty())
     {
-      auto it = std::prev(_trackPages.end());
+      auto const it = std::prev(_trackPages.end());
 
       if (it->second.pagePtr)
       {
@@ -333,19 +333,19 @@ namespace ao::gtk
 
   TrackPageEntry* TrackPageHost::find(rt::ViewId viewId)
   {
-    auto it = _trackPages.find(viewId);
+    auto const it = _trackPages.find(viewId);
     return (it != _trackPages.end()) ? &it->second : nullptr;
   }
 
   TrackPageEntry const* TrackPageHost::find(rt::ViewId viewId) const
   {
-    auto it = _trackPages.find(viewId);
+    auto const it = _trackPages.find(viewId);
     return (it != _trackPages.end()) ? &it->second : nullptr;
   }
 
   TrackPageEntry* TrackPageHost::currentVisible()
   {
-    auto* const visibleChild = _stack.get_visible_child();
+    auto const* const visibleChild = _stack.get_visible_child();
 
     if (visibleChild == nullptr)
     {
@@ -466,7 +466,7 @@ namespace ao::gtk
 
     if (!rt::isVirtualListId(listId))
     {
-      auto scope = _editing.library().snapshot();
+      auto const scope = _editing.library().snapshot();
 
       if (auto optNode = scope.listNode(listId); optNode)
       {

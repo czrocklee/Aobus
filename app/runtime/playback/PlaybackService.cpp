@@ -906,8 +906,8 @@ namespace ao::rt
 
     void publishPendingEvents()
     {
-      auto seekPreviews = std::exchange(pendingSeekPreviews, {});
-      auto revealRequests = std::exchange(pendingRevealRequests, {});
+      auto const seekPreviews = std::exchange(pendingSeekPreviews, {});
+      auto const revealRequests = std::exchange(pendingRevealRequests, {});
       auto const endedPreview = std::exchange(pendingPreviewEnd, {});
 
       if (endedPreview != PlaybackOccurrenceId{} && endedPreview == lastSnapshot.transport.occurrenceId)
@@ -987,7 +987,7 @@ namespace ao::rt
       {
         resolved.coverArtId = kInvalidResourceId;
         auto const transaction = library.readTransaction();
-        auto reader = library.tracks().reader(transaction);
+        auto const reader = library.tracks().reader(transaction);
 
         if (auto const optView = reader.get(request.trackId, library::TrackStore::Reader::LoadMode::Both); optView)
         {

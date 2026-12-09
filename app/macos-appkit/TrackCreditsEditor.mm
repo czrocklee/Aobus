@@ -566,7 +566,7 @@ namespace
         return;
       }
 
-      if (auto res = _model->acceptCreditsEdit(); res)
+      if (auto const res = _model->acceptCreditsEdit(); res)
       {
         [self detach];
         _changed();

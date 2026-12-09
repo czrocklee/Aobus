@@ -47,7 +47,7 @@ namespace ao::rt
 
     Result<> normalizeCustomMetadataUpdates(MetadataPatch& normalized)
     {
-      auto customUpdates = std::move(normalized.customUpdates);
+      auto const customUpdates = std::move(normalized.customUpdates);
       normalized.customUpdates.clear();
 
       for (auto const& [key, optValue] : customUpdates)

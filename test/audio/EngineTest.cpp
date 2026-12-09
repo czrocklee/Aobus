@@ -60,7 +60,7 @@ namespace ao::audio::test
     Verify(Method(mockBackend, stop)).Never();
     Verify(Method(mockBackend, close)).Never();
 
-    auto snap = engine.status();
+    auto const snap = engine.status();
     CHECK(snap.transport == Transport::Idle);
   }
 
@@ -377,7 +377,7 @@ namespace ao::audio::test
     REQUIRE(kBlockByteCount % frameBytes(nativeFormat) == 0);
     REQUIRE(kBlockByteCount % frameBytes(paddedFormat) == 0);
     auto decoderRequests = std::vector<std::optional<SampleEncoding>>{};
-    auto stagedPackedDecoderDestroyCountPtr = std::make_shared<std::atomic<std::size_t>>(0);
+    auto const stagedPackedDecoderDestroyCountPtr = std::make_shared<std::atomic<std::size_t>>(0);
     auto decoderFactory = [nativeFormat, &decoderRequests, stagedPackedDecoderDestroyCountPtr](
                             std::filesystem::path const&, std::optional<SampleEncoding> optOutputEncoding)
     {
@@ -522,7 +522,7 @@ namespace ao::audio::test
                           .duration = std::chrono::milliseconds{0},
                           .isLossy = false});
 
-      auto data = std::vector(100, std::byte{0});
+      auto const data = std::vector(100, std::byte{0});
 
       decPtr->setReadScript({{.data = data, .endOfStream = false}, {.endOfStream = true}});
       return decPtr;
@@ -570,7 +570,7 @@ namespace ao::audio::test
                           .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
                           .duration = std::chrono::milliseconds{0},
                           .isLossy = false});
-      auto data = std::vector(200, std::byte{0}); // 100ms
+      auto const data = std::vector(200, std::byte{0}); // 100ms
 
       decPtr->setReadScript(
         {{.data = data, .endOfStream = false}, {.data = data, .endOfStream = false}, {.endOfStream = true}});
@@ -604,7 +604,7 @@ namespace ao::audio::test
     auto* const backendRaw = backendPtr.get();
     auto orderedEvents = std::vector<std::string>{};
     backendRaw->setEventObserver([&orderedEvents](std::string_view name) { orderedEvents.emplace_back(name); });
-    auto registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
+    auto const registryPtr = std::make_shared<std::map<std::filesystem::path, ScriptedDecoderSession*>>();
     auto const fmt = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const data = std::vector(200, std::byte{0});
     auto const path = std::filesystem::path{"offset.flac"};
@@ -662,7 +662,7 @@ namespace ao::audio::test
     auto decoderFactory = makePathScriptedDecoderFactory(
       {{.path = "endpoint-24.flac", .info = info, .data = std::vector<std::byte>(4000, std::byte{0})}});
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     backendPtr->setSelectedEncoding(SampleEncoding::Signed32Le);
     backendPtr->setConfirmedEndpointPrecision(std::uint8_t{24});
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), std::move(decoderFactory)};
@@ -685,7 +685,7 @@ namespace ao::audio::test
     auto decoderFactory = makePathScriptedDecoderFactory(
       {{.path = "only-16.flac", .info = info, .data = std::vector<std::byte>(4000, std::byte{0})}});
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     backendPtr->setSelectedEncoding(SampleEncoding::Signed16Le);
 
     SECTION("without endpoint evidence")

@@ -36,7 +36,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - initial layout is empty")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
 
     auto const layout = ownerPtr->runtime().workspace().snapshot();
@@ -47,7 +47,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - navigating to a list creates an active view")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const listId = createList(*ownerPtr, "Headless");
@@ -65,7 +65,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - global navigation does not reuse a filtered All Tracks view")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const filteredViewId = ao::test::requireValue(runtime.workspace().navigate({
@@ -94,7 +94,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - closing a view updates the active layout")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
     auto& runtime = ownerPtr->runtime();
     auto const firstListId = createList(*ownerPtr, "First");
@@ -117,7 +117,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - session persistence restores multiple views and their presentations")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const workspaceConfigPath = std::filesystem::path{tempDir.path()} / "workspace.yaml";
     auto firstListId = kInvalidListId;
     auto secondListId = kInvalidListId;
@@ -169,7 +169,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - session persistence restores a grouped presentation")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const workspaceConfigPath = std::filesystem::path{tempDir.path()} / "workspace.yaml";
     auto const& artistSpec = builtinTrackPresentationPreset(BuiltinPreset::Artists).spec;
     auto listId = kInvalidListId;
@@ -205,7 +205,7 @@ namespace ao::rt::test
 
   TEST_CASE("HeadlessShell - session persistence restores a flat default presentation")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto listId = kInvalidListId;
     auto savedPresentation = TrackPresentationSpec{};
 

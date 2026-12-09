@@ -93,7 +93,7 @@ namespace ao::gtk::layout::test
           anchorWidget = &ctx.anchorWidget;
         }));
 
-      [[maybe_unused]] auto session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
+      [[maybe_unused]] auto const session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
 
       auto gioActionPtr = actionMapPtr->lookup_action("test.action1");
       REQUIRE(gioActionPtr != nullptr);
@@ -113,7 +113,7 @@ namespace ao::gtk::layout::test
                                               .capabilities = actionCapabilityBit(ActionCapability::RequiresAnchor)},
                                  [&](ActionActivationContext&) {});
 
-      [[maybe_unused]] auto session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
+      [[maybe_unused]] auto const session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
 
       auto gioActionPtr = actionMapPtr->lookup_action("test.action2");
       CHECK(gioActionPtr == nullptr);
@@ -127,7 +127,7 @@ namespace ao::gtk::layout::test
                                               .capabilities = actionCapabilityBit(ActionCapability::PresentsMenu)},
                                  [&](ActionActivationContext&) {});
 
-      [[maybe_unused]] auto session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
+      [[maybe_unused]] auto const session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
 
       auto gioActionPtr = actionMapPtr->lookup_action("test.action3");
       CHECK(gioActionPtr == nullptr);
@@ -150,7 +150,7 @@ namespace ao::gtk::layout::test
                                      activatedAnchor = &ctx.anchorWidget;
                                    }));
 
-      [[maybe_unused]] auto session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
+      [[maybe_unused]] auto const session = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider);
 
       auto gioActionPtr = actionMapPtr->lookup_action("test.action_anchored");
       REQUIRE(gioActionPtr != nullptr);
@@ -274,8 +274,8 @@ namespace ao::gtk::layout::test
       retainedOldActionPtr->activate();
       CHECK(oldActivationCount == 1);
 
-      auto replacementActionPtr = Gio::SimpleAction::create("test.replaced");
-      auto replacementConnection = sigc::scoped_connection{replacementActionPtr->signal_activate().connect(
+      auto const replacementActionPtr = Gio::SimpleAction::create("test.replaced");
+      auto const replacementConnection = sigc::scoped_connection{replacementActionPtr->signal_activate().connect(
         [&replacementActivationCount](Glib::VariantBase const&) { ++replacementActivationCount; })};
       actionMapPtr->add_action(replacementActionPtr);
 
@@ -313,7 +313,7 @@ namespace ao::gtk::layout::test
           throw std::runtime_error{"state failure"};
         });
 
-      auto exportFailingSession = [&]
+      auto const exportFailingSession = [&]
       { std::ignore = GioActionBridge::exportActions(registry, *actionMapPtr, contextProvider); };
       REQUIRE_THROWS_AS(exportFailingSession(), std::runtime_error);
       CHECK(firstInstalledBeforeFailure);
@@ -328,7 +328,7 @@ namespace ao::gtk::layout::test
                                               .category = "Test",
                                               .capabilities = actionCapabilityBit(ActionCapability::RequiresAnchor)},
                                  [](ActionActivationContext&) {});
-      auto foreignActionPtr = Gio::SimpleAction::create("test.foreign");
+      auto const foreignActionPtr = Gio::SimpleAction::create("test.foreign");
       actionMapPtr->add_action(foreignActionPtr);
 
       auto optSession =

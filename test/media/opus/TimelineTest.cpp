@@ -81,7 +81,7 @@ namespace ao::media::opus::test
                            .lacingValues = ao::test::ogg::lacingFor({makeHeadPacket().size()}),
                            .payload = makeHeadPacket()});
 
-      auto tags = std::vector<std::uint8_t>{'O', 'p', 'u', 's', 'T', 'a', 'g', 's', 0, 0, 0, 0, 0, 0, 0, 0};
+      auto const tags = std::vector<std::uint8_t>{'O', 'p', 'u', 's', 'T', 'a', 'g', 's', 0, 0, 0, 0, 0, 0, 0, 0};
       pages.push_back(Page{.granulePosition = 0,
                            .pageSequence = sequence++,
                            .lacingValues = ao::test::ogg::lacingFor({tags.size()}),
@@ -256,7 +256,7 @@ namespace ao::media::opus::test
                            .granulePosition = 0,
                            .lacingValues = ao::test::ogg::lacingFor({head.size()}),
                            .payload = head});
-      auto tags = std::vector<std::uint8_t>{'O', 'p', 'u', 's', 'T', 'a', 'g', 's', 0, 0, 0, 0, 0, 0, 0, 0};
+      auto const tags = std::vector<std::uint8_t>{'O', 'p', 'u', 's', 'T', 'a', 'g', 's', 0, 0, 0, 0, 0, 0, 0, 0};
       pages.push_back(Page{.granulePosition = 0,
                            .pageSequence = 1,
                            .lacingValues = ao::test::ogg::lacingFor({tags.size()}),

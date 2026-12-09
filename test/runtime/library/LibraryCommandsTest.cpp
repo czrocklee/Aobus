@@ -44,7 +44,7 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
 
     auto mutated = std::vector<TrackId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
 
     auto const targetIds = std::array{trackId};
     auto const res = commandsFixture.updateMetadata(targetIds, MetadataPatch{.optTitle = "New Title"});
@@ -66,7 +66,7 @@ namespace ao::rt::test
     std::size_t observedMutationCount = 0;
     auto observedTrackId = TrackId{kInvalidTrackId};
     std::uint64_t observedRevision = 0;
-    auto sub = changes.onChanged(
+    auto const sub = changes.onChanged(
       [&](LibraryChangeSet const& event) noexcept
       {
         observedMutationCount = event.tracksMutated.size();
@@ -82,7 +82,7 @@ namespace ao::rt::test
     REQUIRE(observedMutationCount == 1);
     CHECK(observedTrackId == trackId);
 
-    auto transaction = libraryFixture.library().readTransaction();
+    auto const transaction = libraryFixture.library().readTransaction();
     CHECK(libraryFixture.library().libraryRevision(transaction) == observedRevision);
     auto const optView =
       libraryFixture.library().tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Hot);
@@ -99,7 +99,7 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
 
     auto mutated = std::vector<TrackId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
 
     auto const targetIds = std::array{trackId};
     auto const revisionBefore = commandsFixture.bind(targetIds).revision();
@@ -118,7 +118,7 @@ namespace ao::rt::test
     auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
     auto mutated = std::vector<TrackId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
 
     auto const targetIds = std::array{trackId};
     auto const revisionBefore = commandsFixture.bind(targetIds).revision();
@@ -391,7 +391,7 @@ namespace ao::rt::test
     auto const revisionBefore = commandsFixture.bind(std::array{trackId}).revision();
 
     auto mutated = std::vector<TrackId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& event) noexcept { mutated = event.tracksMutated; });
 
     auto patch = MetadataPatch{};
     patch.customUpdates["oversized"] = std::string(70'000, 'x');
@@ -514,7 +514,7 @@ namespace ao::rt::test
     auto const listId = ao::test::requireValue(commandsFixture.runTask(commands.createListAsync(draft)));
 
     auto upserted = std::vector<ListId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { upserted = ev.listsUpserted; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { upserted = ev.listsUpserted; });
 
     auto updateDraft = ListDraft{};
     updateDraft.listId = listId;
@@ -642,7 +642,7 @@ namespace ao::rt::test
 
     auto const revisionBefore = commandsFixture.library().snapshot().revision();
     auto upserted = std::vector<ListId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { upserted = ev.listsUpserted; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { upserted = ev.listsUpserted; });
 
     auto const updateRes = commandsFixture.runTask(commands.updateListAsync(draft));
     REQUIRE(updateRes);
@@ -661,7 +661,7 @@ namespace ao::rt::test
       commands.createListAsync(ListDraft{.name = "Retained", .description = "Keep me", .expression = "#retained"})));
     auto const revisionBefore = commandsFixture.library().snapshot().revision();
     auto events = std::vector<LibraryChangeSet>{};
-    auto sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
+    auto const sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
     auto draft = ListDraft{};
     draft.listId = ListId{999};
     draft.name = "Missing";
@@ -672,7 +672,7 @@ namespace ao::rt::test
     CHECK(res.error().code == Error::Code::NotFound);
     CHECK(res.error().message.contains("list not found: 999"));
     CHECK(events.empty());
-    auto snapshot = commandsFixture.library().snapshot();
+    auto const snapshot = commandsFixture.library().snapshot();
     CHECK(snapshot.revision() == revisionBefore);
     auto const nodes = snapshot.lists();
     REQUIRE(nodes.size() == 1);
@@ -696,7 +696,7 @@ namespace ao::rt::test
     auto const listId = ao::test::requireValue(commandsFixture.runTask(commands.createListAsync(draft)));
 
     auto deleted = std::vector<ListId>{};
-    auto sub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { deleted = ev.listsDeleted; });
+    auto const sub = changes.onChanged([&](LibraryChangeSet const& ev) noexcept { deleted = ev.listsDeleted; });
 
     REQUIRE(commandsFixture.runTask(commands.deleteListAsync(listId)));
 
@@ -726,7 +726,7 @@ namespace ao::rt::test
 
     auto const revisionBefore = commandsFixture.library().snapshot().revision();
     auto events = std::vector<LibraryChangeSet>{};
-    auto sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
+    auto const sub = changes.onChanged([&events](LibraryChangeSet const& event) noexcept { events.push_back(event); });
     auto const previewRes = commandsFixture.runTask(commands.previewDeleteListAndDescendantsAsync(parentId));
 
     REQUIRE(previewRes);

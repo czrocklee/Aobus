@@ -158,7 +158,7 @@ namespace ao::rt
 
     void appendString(ryml::NodeRef& node, std::string_view key, std::string_view value)
     {
-      auto child = node.append_child();
+      auto const child = node.append_child();
       yaml::setKey(child, key);
       yaml::setValue(child, value);
     }
@@ -323,7 +323,7 @@ namespace ao::rt
                                          key));
           }
 
-          auto child = customNode.append_child();
+          auto const child = customNode.append_child();
           yaml::setKey(child, key);
           yaml::setValue(child, value);
         }

@@ -370,7 +370,7 @@ namespace ao::tui
       return;
     }
 
-    if (auto event = ftxui::Event::Mouse("", mouse); isEditingCredits())
+    if (auto const event = ftxui::Event::Mouse("", mouse); isEditingCredits())
     {
       _metadataEditor.handleCreditsEvent(event);
     }
@@ -498,7 +498,7 @@ namespace ao::tui
 
     _tabBoxes.assign(availableTabs().size(), kEmptyMouseBox);
 
-    auto appendTab = [&](TrackEditorTab const tab, MessageId const id)
+    auto const appendTab = [&](TrackEditorTab const tab, MessageId const id)
     {
       if (!parts.empty())
       {
@@ -604,7 +604,7 @@ namespace ao::tui
       return paragraph(countedText(_textCatalog, MessageId::TuiEditorAppliesToAll, targetCount()));
     }
 
-    auto makeRow = [](Elements chips) -> Element
+    auto const makeRow = [](Elements chips) -> Element
     {
       if (chips.empty())
       {

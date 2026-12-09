@@ -213,12 +213,13 @@ namespace ao::uimodel::test
     auto fixture = TrackPresentationFixture{};
     REQUIRE(fixture.workspace.navigate({.target = rt::kAllTracksListId}));
     auto rendered = std::vector<TrackPresentationPickerState>{};
-    auto workflow = TrackPresentationPickerViewModel{fixture.viewService,
-                                                     fixture.workspace,
-                                                     fixture.catalog,
-                                                     fixture.listPresentations,
-                                                     fixture.textCatalog,
-                                                     [&rendered](auto const& state) { rendered.push_back(state); }};
+    auto const workflow =
+      TrackPresentationPickerViewModel{fixture.viewService,
+                                       fixture.workspace,
+                                       fixture.catalog,
+                                       fixture.listPresentations,
+                                       fixture.textCatalog,
+                                       [&rendered](auto const& state) { rendered.push_back(state); }};
     auto const unknown = rt::TrackPresentationSpec{
       .presetId = rt::CustomPresetId{0x2b},
       .optColumnSort = rt::TrackColumnSort{.column = rt::TrackField::Title, .ascending = false},

@@ -180,7 +180,7 @@ namespace ao::uimodel
                                                       LibraryScanMode const mode,
                                                       std::stop_token const stopToken)
   {
-    auto result = co_await runLibraryScanWorkflowAsync(jobs, mode, stopToken);
+    auto const result = co_await runLibraryScanWorkflowAsync(jobs, mode, stopToken);
     co_return decideLibraryScanOutcome(result);
   }
 } // namespace ao::uimodel

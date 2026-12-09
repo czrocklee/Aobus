@@ -54,7 +54,7 @@ namespace ao::gtk::test
 
     void savePresentationPreference(rt::AppRuntime const& runtime, ListId const listId, rt::BuiltinPreset const preset)
     {
-      auto layoutState = uimodel::TrackColumnLayouts::Snapshot{};
+      auto const layoutState = uimodel::TrackColumnLayouts::Snapshot{};
       auto preferenceState = uimodel::ListPresentations::Snapshot{};
       preferenceState.emplace(listId, preset);
       auto store = GtkLayoutStateStore{
@@ -100,7 +100,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - restored workspace presentation survives startup and history replay")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto otherListId = kInvalidListId;
 
     {
@@ -140,7 +140,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - empty workspace creates All Tracks with its saved preference")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     {
       auto ownerPtr = makeRuntime(tempDir);
@@ -162,7 +162,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - ordinary list selection applies a default only to a new plain view")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto listId = kInvalidListId;
 
     {
@@ -195,7 +195,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - playback restore reuses a restored plain view without changing presentation")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto listId = kInvalidListId;
     auto trackId = kInvalidTrackId;
 
@@ -240,7 +240,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - replacement activation leaves stored playback identity idle and unrestored")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
 
     {
       auto ownerPtr = makeRuntime(tempDir);
@@ -271,7 +271,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - playback restore creates a preferred plain view beside a filtered view")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto listId = kInvalidListId;
 
     {
@@ -336,7 +336,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - playback restore creates a preferred plain view when no target view exists")
   {
     auto const appPtr = ensureGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto listId = kInvalidListId;
     auto trackId = kInvalidTrackId;
 

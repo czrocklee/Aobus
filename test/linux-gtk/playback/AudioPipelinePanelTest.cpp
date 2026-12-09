@@ -68,7 +68,7 @@ namespace ao::gtk
     private:
       static void collectLabelTexts(Gtk::Widget& widget, std::vector<std::string>& labels)
       {
-        if (auto* const label = dynamic_cast<Gtk::Label*>(&widget); label != nullptr)
+        if (auto const* const label = dynamic_cast<Gtk::Label*>(&widget); label != nullptr)
         {
           labels.push_back(label->get_text().raw());
         }
@@ -116,9 +116,9 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto widget = AudioPipelinePanel{ao::test::englishMessageCatalog()};
-    auto inspector = AudioPipelinePanelInspector{widget};
+    auto const inspector = AudioPipelinePanelInspector{widget};
 
-    auto view = uimodel::AudioPipelineViewState{};
+    auto const view = uimodel::AudioPipelineViewState{};
     widget.apply(view);
 
     CHECK(inspector.childCount() == 0);
@@ -128,7 +128,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto widget = AudioPipelinePanel{ao::test::englishMessageCatalog()};
-    auto inspector = AudioPipelinePanelInspector{widget};
+    auto const inspector = AudioPipelinePanelInspector{widget};
 
     auto view = uimodel::AudioPipelineViewState{};
     view.quality = audio::QualityResult{
@@ -184,7 +184,7 @@ namespace ao::gtk::test
       auto const catalog = ao::test::messageCatalog(locale);
       auto const formatter = uimodel::AudioQualityFormatter{catalog};
       auto widget = AudioPipelinePanel{catalog};
-      auto inspector = AudioPipelinePanelInspector{widget};
+      auto const inspector = AudioPipelinePanelInspector{widget};
       auto view = uimodel::AudioPipelineViewState{
         .quality = {.sourceQuality = audio::Quality::BitwisePerfect,
                     .pipelineQuality = audio::Quality::BitwisePerfect,
@@ -271,7 +271,7 @@ namespace ao::gtk::test
       auto widget = AudioPipelinePanel{catalog};
       // Unmount and drain before the widget wrapper dies, even if REQUIRE aborts this pass.
       auto windowFixture = GtkWindowFixture{};
-      auto inspector = AudioPipelinePanelInspector{widget};
+      auto const inspector = AudioPipelinePanelInspector{widget};
 
       view.quality.channelConfidence = audio::ChannelConfidence::Unknown;
       widget.apply(view);
@@ -384,7 +384,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto widget = AudioPipelinePanel{ao::test::englishMessageCatalog(), AudioPipelinePanelVariant::Inline};
-    auto inspector = AudioPipelinePanelInspector{widget};
+    auto const inspector = AudioPipelinePanelInspector{widget};
 
     CHECK(inspector.hasCssClass("ao-quality-panel"));
     CHECK(inspector.hasCssClass("ao-quality-panel-inline"));
@@ -401,10 +401,10 @@ namespace ao::gtk::test
   TEST_CASE("AudioPipelinePanel - renders shared pipeline semantics in the selected locale")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto catalog = ao::test::messageCatalog("de-DE");
+    auto const catalog = ao::test::messageCatalog("de-DE");
     auto widget = AudioPipelinePanel{catalog};
-    auto inspector = AudioPipelinePanelInspector{widget};
-    auto view = uimodel::AudioPipelineViewState{
+    auto const inspector = AudioPipelinePanelInspector{widget};
+    auto const view = uimodel::AudioPipelineViewState{
       .quality =
         audio::QualityResult{
           .sourceQuality = audio::Quality::BitwisePerfect,
@@ -434,8 +434,8 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto widget = AudioPipelinePanel{ao::test::englishMessageCatalog()};
-    auto inspector = AudioPipelinePanelInspector{widget};
-    auto view = uimodel::AudioPipelineViewState{
+    auto const inspector = AudioPipelinePanelInspector{widget};
+    auto const view = uimodel::AudioPipelineViewState{
       .quality =
         audio::QualityResult{
           .assessments = {audio::NodeQualityAssessment{.nodeName = "Source"}},

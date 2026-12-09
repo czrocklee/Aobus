@@ -45,7 +45,7 @@ namespace ao::tui
                                                          rt::TrackRow const& row)
   {
     auto lines = std::vector<TrackDetailLine>{};
-    auto append = [&](rt::TrackField const field, std::string value)
+    auto const append = [&](rt::TrackField const field, std::string value)
     {
       if (!value.empty())
       {
@@ -92,7 +92,7 @@ namespace ao::tui
   {
     using Kind = TrackDetailLine::Kind;
     auto lines = std::vector<TrackDetailLine>{};
-    auto append = [&](rt::TrackField const field, std::string value, Kind const kind = Kind::Metadata)
+    auto const append = [&](rt::TrackField const field, std::string value, Kind const kind = Kind::Metadata)
     {
       if (!value.empty())
       {

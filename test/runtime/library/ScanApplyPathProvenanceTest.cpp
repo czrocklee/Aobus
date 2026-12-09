@@ -130,10 +130,10 @@ namespace ao::rt::test
     CHECK_FALSE(operation.shouldCommitTransaction());
     CHECK(failureUris.empty());
     CHECK(library.libraryRevision(library.readTransaction()) == revision);
-    auto transaction = library.readTransaction();
-    auto manifests = library.manifest().reader(transaction);
+    auto const transaction = library.readTransaction();
+    auto const manifests = library.manifest().reader(transaction);
     CHECK(manifests.begin() == manifests.end());
-    auto tracks = library.tracks().reader(transaction);
+    auto const tracks = library.tracks().reader(transaction);
     CHECK(tracks.begin() == tracks.end());
   }
 
@@ -158,7 +158,7 @@ namespace ao::rt::test
     auto const revision = library.libraryRevision(library.readTransaction());
     auto const sourceManifest = [&]
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optManifest = library.manifest().reader(transaction).get("disc.flac");
       REQUIRE(optManifest);
       REQUIRE(optManifest->segmentCount() == 2);
@@ -263,15 +263,15 @@ namespace ao::rt::test
     }
 
     CHECK(library.libraryRevision(library.readTransaction()) == revision);
-    auto transaction = library.readTransaction();
-    auto manifests = library.manifest().reader(transaction);
+    auto const transaction = library.readTransaction();
+    auto const manifests = library.manifest().reader(transaction);
     CHECK_FALSE(manifests.get("renamed.flac"));
     CHECK_FALSE(manifests.get("sibling.flac"));
     auto const optSource = manifests.get("disc.flac");
     REQUIRE(optSource);
     auto const bytes = optSource->rawData();
     CHECK(std::vector<std::byte>{bytes.begin(), bytes.end()} == sourceManifest);
-    auto tracks = library.tracks().reader(transaction);
+    auto const tracks = library.tracks().reader(transaction);
     CHECK(tracks.entryCount() == 2);
 
     for (auto const id : ids)

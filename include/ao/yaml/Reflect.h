@@ -129,7 +129,7 @@ namespace ao::yaml
 
       for (auto const& [key, item] : value)
       {
-        auto child = node.append_child();
+        auto const child = node.append_child();
         setKey(child, key);
         writeValue(child, item);
       }
@@ -156,7 +156,7 @@ namespace ao::yaml
                                      }
                                    }
 
-                                   auto child = node.append_child();
+                                   auto const child = node.append_child();
                                    setKey(child, ReflectNameOverrides<Bare<T>>::keyFor(memberName));
                                    writeValue(child, field);
                                  });

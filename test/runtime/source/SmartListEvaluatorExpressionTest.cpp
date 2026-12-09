@@ -25,7 +25,7 @@ namespace ao::rt::test
     auto first = libraryFixture.addTrack(makeSmartListSpec("first", 2020));
     auto second = libraryFixture.addTrack(makeSmartListSpec("second", 2021));
 
-    auto sourcePtr = makeMutableTrackSource({second, first});
+    auto const sourcePtr = makeMutableTrackSource({second, first});
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
     auto filtered = SmartListSource{TrackSourceLease{sourcePtr}, engine};
@@ -44,9 +44,9 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - invalid expression remains empty while sibling list receives inserts")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto first = libraryFixture.addTrack(makeSmartListSpec("first", 2022));
+    auto const first = libraryFixture.addTrack(makeSmartListSpec("first", 2022));
 
-    auto sourcePtr = makeMutableTrackSource({first});
+    auto const sourcePtr = makeMutableTrackSource({first});
     auto& source = *sourcePtr;
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
@@ -66,7 +66,7 @@ namespace ao::rt::test
     CHECK(invalidList.size() == 0);
 
     auto validSpy = TrackSourceBatchSpy{validList};
-    auto invalidSpy = TrackSourceBatchSpy{invalidList};
+    auto const invalidSpy = TrackSourceBatchSpy{invalidList};
 
     auto second = libraryFixture.addTrack(makeSmartListSpec("second", 2023));
     source.insert(second, 1);
@@ -85,9 +85,9 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - setting a valid expression clears invalid expression error")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto first = libraryFixture.addTrack(makeSmartListSpec("first", 2022));
+    auto const first = libraryFixture.addTrack(makeSmartListSpec("first", 2022));
 
-    auto sourcePtr = makeMutableTrackSource({first});
+    auto const sourcePtr = makeMutableTrackSource({first});
 
     auto engine = SmartListEvaluator{libraryFixture.library()};
     auto validList = SmartListSource{TrackSourceLease{sourcePtr}, engine};
@@ -117,7 +117,7 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto const trackId = libraryFixture.addTrack(makeSmartListSpec("future metadata", 2026));
-    auto sourcePtr = makeMutableTrackSource({trackId});
+    auto const sourcePtr = makeMutableTrackSource({trackId});
     auto& source = *sourcePtr;
 
     auto engine = SmartListEvaluator{libraryFixture.library()};

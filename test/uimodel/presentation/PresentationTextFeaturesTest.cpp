@@ -766,7 +766,7 @@ namespace ao::uimodel::test
 
   TEST_CASE("i18n::MessageCatalog - pseudo copy owns borrowed text and preserves runtime arguments")
   {
-    auto catalog = ao::test::messageCatalog("qps-ploc");
+    auto const catalog = ao::test::messageCatalog("qps-ploc");
     auto const titleView = trackFieldLabel(catalog, rt::TrackField::Title);
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization) -- tests that copies share identical buffer pointer
     auto const catalogCopy = catalog;

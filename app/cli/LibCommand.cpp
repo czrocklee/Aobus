@@ -1627,9 +1627,9 @@ namespace ao::cli
       ->callback([&cli] { verifyLibrary(cli.musicLibrary(), cli.options().format, cli.io().out); });
 
     auto* relinkCmd = lib->add_subcommand("relink", "List or apply explicit file relinks");
-    auto* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path");
-    auto* relinkTo = relinkCmd->add_option("--to", "new file URI or path");
-    auto* relinkDryRun = addDryRunFlag(*relinkCmd);
+    auto const* relinkFrom = relinkCmd->add_option("--from", "missing manifest URI or path");
+    auto const* relinkTo = relinkCmd->add_option("--to", "new file URI or path");
+    auto const* relinkDryRun = addDryRunFlag(*relinkCmd);
     relinkCmd->callback(
       [&cli, relinkFrom, relinkTo, relinkDryRun]
       {
@@ -1650,14 +1650,14 @@ namespace ao::cli
       });
 
     auto* fingerprintCmd = lib->add_subcommand("fingerprint", "Backfill or verify manifest audio identity");
-    auto* fingerprintPendingFlag =
+    auto const* fingerprintPendingFlag =
       addBooleanFlag(*fingerprintCmd, "--pending", "fingerprint manifest rows with pending audio identity");
-    auto* fingerprintVerbose =
+    auto const* fingerprintVerbose =
       addBooleanFlag(*fingerprintCmd, "--verbose", "print --pending fingerprint progress to stderr");
-    auto* fingerprintVerify =
+    auto const* fingerprintVerify =
       fingerprintCmd->add_option("--verify", "verify one manifest audio identity by root-relative URI")
         ->type_name("URI");
-    auto* fingerprintConfirm =
+    auto const* fingerprintConfirm =
       fingerprintCmd->add_option("--confirm", "adopt the observed identity using a token from --verify")
         ->type_name("TOKEN");
     fingerprintCmd->callback(
@@ -1695,8 +1695,8 @@ namespace ao::cli
       });
 
     auto* exportCmd = lib->add_subcommand("export", "Export library to YAML");
-    auto* exportPath = exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->required();
-    auto* exportMode =
+    auto const* exportPath = exportCmd->add_option("output,-o,--output-file", "Output YAML file path")->required();
+    auto const* exportMode =
       exportCmd->add_option("-m,--mode", "Export mode (delta, metadata, full, list-only)")->default_val("full");
     exportCmd->callback(
       [&cli, exportPath, exportMode]
@@ -1706,12 +1706,13 @@ namespace ao::cli
       });
 
     auto* importCmd = lib->add_subcommand("import", "Import library from YAML");
-    auto* importPath = importCmd->add_option("input,-i,--input", "Input YAML file path")->required();
-    auto* importMode = importCmd->add_option("-m,--mode", "Import mode (restore, merge)")->default_val("merge");
-    auto* importDryRun = addDryRunFlag(*importCmd);
-    auto* importConfirmRestore = addBooleanFlag(*importCmd,
-                                                "--confirm-destructive-restore",
-                                                "Confirm replacing the payload-selected target scope in restore mode");
+    auto const* importPath = importCmd->add_option("input,-i,--input", "Input YAML file path")->required();
+    auto const* importMode = importCmd->add_option("-m,--mode", "Import mode (restore, merge)")->default_val("merge");
+    auto const* importDryRun = addDryRunFlag(*importCmd);
+    auto const* importConfirmRestore =
+      addBooleanFlag(*importCmd,
+                     "--confirm-destructive-restore",
+                     "Confirm replacing the payload-selected target scope in restore mode");
     importCmd->callback(
       [&cli, importPath, importMode, importDryRun, importConfirmRestore]
       {
@@ -1725,11 +1726,11 @@ namespace ao::cli
       });
 
     auto* dumpCmd = lib->add_subcommand("dump", "Dump infrastructure databases");
-    auto* dumpDictionary = addBooleanFlag(*dumpCmd, "--dict", "dump dictionary only");
-    auto* dumpManifest = addBooleanFlag(*dumpCmd, "--manifest", "dump manifest only");
-    auto* dumpMetadataFlag = addBooleanFlag(*dumpCmd, "--meta", "dump metadata only");
-    auto* dumpResources = addBooleanFlag(*dumpCmd, "--resources", "dump resources only");
-    auto* dumpRaw = addBooleanFlag(*dumpCmd, "--raw", "hex dump raw bytes");
+    auto const* dumpDictionary = addBooleanFlag(*dumpCmd, "--dict", "dump dictionary only");
+    auto const* dumpManifest = addBooleanFlag(*dumpCmd, "--manifest", "dump manifest only");
+    auto const* dumpMetadataFlag = addBooleanFlag(*dumpCmd, "--meta", "dump metadata only");
+    auto const* dumpResources = addBooleanFlag(*dumpCmd, "--resources", "dump resources only");
+    auto const* dumpRaw = addBooleanFlag(*dumpCmd, "--raw", "hex dump raw bytes");
 
     dumpCmd->callback(
       [&cli, dumpDictionary, dumpManifest, dumpMetadataFlag, dumpResources, dumpRaw]
@@ -1751,8 +1752,8 @@ namespace ao::cli
       ->callback([&cli] { listResources(cli.musicLibrary(), cli.options().format, cli.io().out); });
 
     auto* resourceExport = resource->add_subcommand("export", "Export a resource to a file");
-    auto* resourceExportId = resourceExport->add_option("id", "resource id")->required();
-    auto* resourceExportPath = resourceExport->add_option("-o,--output-file", "output file path")->required();
+    auto const* resourceExportId = resourceExport->add_option("id", "resource id")->required();
+    auto const* resourceExportPath = resourceExport->add_option("-o,--output-file", "output file path")->required();
     resourceExport->callback(
       [&cli, resourceExportId, resourceExportPath]
       {

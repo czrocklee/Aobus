@@ -45,7 +45,8 @@ namespace ao::rt::test
     auto executor = QueuedExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto changes = makeLibraryChanges(executor, storage);
-    auto lane = LibraryWriteLane{runtime.callbackExecutor(), library::test::requireWritableLibrary(storage), changes};
+    auto const lane =
+      LibraryWriteLane{runtime.callbackExecutor(), library::test::requireWritableLibrary(storage), changes};
     auto cache = TrackSourceCache{storage, changes};
     cache.reloadAllTracks();
     auto all = ao::test::requireValue(cache.acquire(kAllTracksListId));
@@ -59,13 +60,13 @@ namespace ao::rt::test
     auto allSnapshots = std::vector<std::vector<TrackId>>{};
     auto smartSnapshots = std::vector<std::vector<TrackId>>{};
     auto phases = std::vector<std::string_view>{};
-    auto allSubscription = all->subscribe(
+    auto const allSubscription = all->subscribe(
       [&](TrackSourceDelta const&) noexcept
       {
         allSnapshots.push_back(sourceTrackIds(all.source()));
         phases.emplace_back("source");
       });
-    auto smartSubscription = smart->subscribe(
+    auto const smartSubscription = smart->subscribe(
       [&](TrackSourceDelta const&) noexcept
       {
         smartSnapshots.push_back(sourceTrackIds(smart.source()));
@@ -74,7 +75,7 @@ namespace ao::rt::test
     auto published = std::vector<LibraryChangeSet>{};
     auto phaseTwoAll = std::vector<TrackId>{};
     auto phaseTwoSmart = std::vector<TrackId>{};
-    auto changedSubscription = changes.onChanged(
+    auto const changedSubscription = changes.onChanged(
       [&](LibraryChangeSet const& changeSet) noexcept
       {
         published.push_back(changeSet);

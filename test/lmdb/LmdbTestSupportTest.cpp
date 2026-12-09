@@ -31,7 +31,7 @@ namespace ao::lmdb::test
     {
       auto environment = openEnvironment(path, {.maxDatabases = 3});
       auto transaction = beginWriteTransaction(environment);
-      auto database = openIntegerKeyDatabase(transaction, "records");
+      auto const database = openIntegerKeyDatabase(transaction, "records");
       REQUIRE(database.writer(transaction).create(1, expected));
       REQUIRE(database.writer(transaction).create(2, std::span<std::byte const>{}));
       REQUIRE(database.writer(transaction).create(256, createStringData("native integer")));
@@ -110,7 +110,7 @@ namespace ao::lmdb::test
       {
         ::MDB_env* environment = nullptr;
         REQUIRE(::mdb_env_create(&environment) == MDB_SUCCESS);
-        auto environmentPtr = utility::makeUniquePtr<::mdb_env_close>(environment);
+        auto const environmentPtr = utility::makeUniquePtr<::mdb_env_close>(environment);
         REQUIRE(::mdb_env_set_maxdbs(environment, 1) == MDB_SUCCESS);
         auto const utf8Path = utility::pathToUtf8(temp.path());
         REQUIRE(::mdb_env_open(environment, utf8Path.c_str(), 0, 0644) == MDB_SUCCESS);

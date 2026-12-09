@@ -233,7 +233,7 @@ namespace ao::media::wav::test
 
     SECTION("duplicate fmt chunks")
     {
-      auto duplicateFmt = ao::test::wav::makeFmtChunk({});
+      auto const duplicateFmt = ao::test::wav::makeFmtChunk({});
       auto data = ao::test::wav::makeWav({.extraChunks = {{{.id = {'f', 'm', 't', ' '}, .payload = duplicateFmt}}}});
       auto res = parseWave(utility::bytes::view(data.data(), data.size()));
 

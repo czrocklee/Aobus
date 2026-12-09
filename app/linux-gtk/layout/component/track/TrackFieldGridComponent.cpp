@@ -117,7 +117,7 @@ namespace ao::gtk::layout
           return;
         }
 
-        for (auto* const widget : _widgets)
+        for (auto const* const widget : _widgets)
         {
           if (widget == nullptr)
           {
@@ -452,7 +452,7 @@ namespace ao::gtk::layout
 
       void updateHeaderStyles()
       {
-        auto toggleClass = [](auto& header, bool const expanded)
+        auto const toggleClass = [](auto& header, bool const expanded)
         {
           if (expanded)
           {
@@ -587,7 +587,7 @@ namespace ao::gtk::layout
         row.secondaryEditor.set_halign(Gtk::Align::START);
         _compositeSecondarySizeGroupPtr->add_widget(row.secondaryEditor);
 
-        auto bindEditor = [this](DetailFieldEditor& editor, bool isEditable, rt::TrackField field)
+        auto const bindEditor = [this](DetailFieldEditor& editor, bool isEditable, rt::TrackField field)
         {
           if (isEditable)
           {
@@ -642,7 +642,8 @@ namespace ao::gtk::layout
 
       void updateCompositeRow(CompositeBuiltInRow& row, rt::TrackDetailSnapshot const& snap)
       {
-        auto updateField = [this](DetailFieldEditor& editor, rt::TrackField field, rt::TrackDetailSnapshot const& snap)
+        auto const updateField = [this](
+                                   DetailFieldEditor& editor, rt::TrackField field, rt::TrackDetailSnapshot const& snap)
         {
           if (editor.isEditing())
           {
@@ -771,7 +772,7 @@ namespace ao::gtk::layout
 
         bool const isPrimary = (row->primaryField == field);
         bool const editable = isPrimary ? row->primaryEditableFlag : row->secondaryEditableFlag;
-        auto& editor = isPrimary ? row->primaryEditor : row->secondaryEditor;
+        auto const& editor = isPrimary ? row->primaryEditor : row->secondaryEditor;
 
         if (!editable || editor.isEditing())
         {
@@ -885,7 +886,7 @@ namespace ao::gtk::layout
         {
           auto const& items = _scope->snapshot().customMetadata;
 
-          if (auto it = std::ranges::find(items, key, &rt::CustomMetadataItem::key); it != items.end())
+          if (auto const it = std::ranges::find(items, key, &rt::CustomMetadataItem::key); it != items.end())
           {
             updateCustomRow(*row, *it);
           }
@@ -951,7 +952,7 @@ namespace ao::gtk::layout
 
       void handleCustomEdited(std::string key)
       {
-        auto* row = findCustomRow(key);
+        auto const* row = findCustomRow(key);
 
         if (row == nullptr || row->editor.isEditing() || !_optEditSnapshot || !_optEditSession)
         {
@@ -980,7 +981,7 @@ namespace ao::gtk::layout
         auto const snap = _scope->snapshot();
         auto preparedRes = [&] -> Result<std::pair<uimodel::TrackAuthoringSession, std::optional<std::string>>>
         {
-          auto snapshot = _editing.library().snapshot();
+          auto const snapshot = _editing.library().snapshot();
           auto sessionRes = uimodel::TrackAuthoringSession::begin(_editing, snap.trackIds, snapshot);
 
           if (!sessionRes)

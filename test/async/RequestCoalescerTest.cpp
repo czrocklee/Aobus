@@ -27,7 +27,7 @@ namespace ao::async::test
     auto optOtherToken = std::optional<Coalescer::FlightToken>{};
     std::int32_t starts = 0;
     auto observed = std::vector<std::string>{};
-    auto first = coalescer.request(
+    auto const first = coalescer.request(
       1,
       [&](std::string const& value) { observed.push_back("first:" + value); },
       [&](Coalescer::FlightToken token)
@@ -35,11 +35,11 @@ namespace ao::async::test
         ++starts;
         optFirstToken = std::move(token);
       });
-    auto second = coalescer.request(
+    auto const second = coalescer.request(
       1,
       [&](std::string const& value) { observed.push_back("second:" + value); },
       [&](Coalescer::FlightToken) { ++starts; });
-    auto other = coalescer.request(
+    auto const other = coalescer.request(
       2,
       [&](std::string const& value) { observed.push_back("other:" + value); },
       [&](Coalescer::FlightToken token)
@@ -65,7 +65,7 @@ namespace ao::async::test
     auto coalescer = Coalescer{};
     auto optToken = std::optional<Coalescer::FlightToken>{};
     auto observed = std::vector<std::int32_t>{};
-    auto start = [&](Coalescer::FlightToken token) { optToken = std::move(token); };
+    auto const start = [&](Coalescer::FlightToken token) { optToken = std::move(token); };
 
     SECTION("Explicit prefetch")
     {
@@ -79,10 +79,10 @@ namespace ao::async::test
 
     REQUIRE(optToken);
     std::int32_t extraStarts = 0;
-    auto unexpectedStart = [&](Coalescer::FlightToken) { ++extraStarts; };
+    auto const unexpectedStart = [&](Coalescer::FlightToken) { ++extraStarts; };
     coalescer.prefetch(1, unexpectedStart);
     CHECK_FALSE(coalescer.request(1, {}, unexpectedStart));
-    auto request = coalescer.request(1, [&](std::int32_t value) { observed.push_back(value); }, unexpectedStart);
+    auto const request = coalescer.request(1, [&](std::int32_t value) { observed.push_back(value); }, unexpectedStart);
     CHECK(extraStarts == 0);
 
     coalescer.complete(*optToken, 42);
@@ -99,7 +99,7 @@ namespace ao::async::test
     bool secondCalled = false;
     auto first = coalescer.request(
       1, [&](std::int32_t) { firstCalled = true; }, [&](Coalescer::FlightToken value) { optToken = std::move(value); });
-    auto second = coalescer.request(1, [&](std::int32_t) { secondCalled = true; }, [](Coalescer::FlightToken) {});
+    auto const second = coalescer.request(1, [&](std::int32_t) { secondCalled = true; }, [](Coalescer::FlightToken) {});
     auto cancellationThread = std::jthread{[request = std::move(first)] mutable { request.reset(); }};
     cancellationThread.join();
 
@@ -137,7 +137,7 @@ namespace ao::async::test
     CHECK(starts == 1);
     CHECK(calls == 0);
 
-    auto replacement = coalescer.request(
+    auto const replacement = coalescer.request(
       1,
       [&](std::int32_t) { ++calls; },
       [&](Coalescer::FlightToken token)
@@ -177,7 +177,7 @@ namespace ao::async::test
     std::int32_t starts = 0;
     auto observed = std::vector<std::int32_t>{};
     auto nested = Coalescer::Request{};
-    auto first = coalescer.request(
+    auto const first = coalescer.request(
       1,
       [&](std::int32_t value)
       {
@@ -214,7 +214,7 @@ namespace ao::async::test
     auto optToken = std::optional<Coalescer::FlightToken>{};
     auto later = Coalescer::Request{};
     auto observed = std::vector<std::int32_t>{};
-    auto earlier = coalescer.request(
+    auto const earlier = coalescer.request(
       1,
       [&](std::int32_t value)
       {
@@ -238,11 +238,11 @@ namespace ao::async::test
     auto coalescer = Coalescer{};
     auto optToken = std::optional<Coalescer::FlightToken>{};
     bool laterCalled = false;
-    auto throwing = coalescer.request(
+    auto const throwing = coalescer.request(
       1,
       [](std::int32_t) { throw std::runtime_error{"callback"}; },
       [&](Coalescer::FlightToken value) { optToken = std::move(value); });
-    auto later = coalescer.request(1, [&](std::int32_t) { laterCalled = true; }, [](Coalescer::FlightToken) {});
+    auto const later = coalescer.request(1, [&](std::int32_t) { laterCalled = true; }, [](Coalescer::FlightToken) {});
 
     REQUIRE(optToken);
     CHECK_THROWS_AS(coalescer.complete(*optToken, 0), std::runtime_error);
@@ -275,7 +275,7 @@ namespace ao::async::test
 
       CHECK(retained);
       CHECK(failedReleases == 1);
-      auto retry = coalescer.request(1, [](std::int32_t) {}, [&](Coalescer::FlightToken) { ++starts; });
+      auto const retry = coalescer.request(1, [](std::int32_t) {}, [&](Coalescer::FlightToken) { ++starts; });
 
       CHECK(starts == 2);
     }
@@ -334,11 +334,11 @@ namespace ao::async::test
     auto optForeignToken = std::optional<Coalescer::FlightToken>{};
     auto observed = std::vector<std::int32_t>{};
     auto foreignObserved = std::vector<std::int32_t>{};
-    auto request = coalescer.request(
+    auto const request = coalescer.request(
       1,
       [&](std::int32_t value) { observed.push_back(value); },
       [&](Coalescer::FlightToken value) { optToken = std::move(value); });
-    auto foreignRequest = foreignCoalescer.request(
+    auto const foreignRequest = foreignCoalescer.request(
       1,
       [&](std::int32_t value) { foreignObserved.push_back(value); },
       [&](Coalescer::FlightToken value) { optForeignToken = std::move(value); });
@@ -366,7 +366,7 @@ namespace ao::async::test
     auto optOldToken = std::optional<Coalescer::FlightToken>{};
     auto optReplacementToken = std::optional<Coalescer::FlightToken>{};
     auto observed = std::vector<std::int32_t>{};
-    auto oldRequest = coalescer.request(
+    auto const oldRequest = coalescer.request(
       1,
       [&](std::int32_t value) { observed.push_back(value); },
       [&](Coalescer::FlightToken token) { optOldToken = std::move(token); });
@@ -374,7 +374,7 @@ namespace ao::async::test
     REQUIRE(optOldToken);
     coalescer.clear();
 
-    auto replacementRequest = coalescer.request(
+    auto const replacementRequest = coalescer.request(
       1,
       [&](std::int32_t value) { observed.push_back(value); },
       [&](Coalescer::FlightToken token) { optReplacementToken = std::move(token); });
@@ -395,7 +395,7 @@ namespace ao::async::test
     bool releasedBeforeCallback = false;
     auto coalescer = Coalescer{};
     auto optToken = std::optional<Coalescer::FlightToken>{};
-    auto request = coalescer.request(
+    auto const request = coalescer.request(
       1,
       [&](std::int32_t) { releasedBeforeCallback = releases == 1; },
       [&](Coalescer::FlightToken token) { optToken = std::move(token); });
@@ -439,7 +439,7 @@ namespace ao::async::test
     auto optReplacementToken = std::optional<Coalescer::FlightToken>{};
     auto observed = std::vector<std::int32_t>{};
     auto replacement = Coalescer::Request{};
-    auto first = coalescer.request(
+    auto const first = coalescer.request(
       1,
       [&](std::int32_t)
       {

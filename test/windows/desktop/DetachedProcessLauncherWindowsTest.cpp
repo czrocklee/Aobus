@@ -35,7 +35,7 @@ namespace ao::desktop::test
     auto const eventName = std::format(L"Local\\AobusDetachedProcessProbe-{}", ::GetCurrentProcessId());
     auto* const completionEvent = ::CreateEventW(nullptr, TRUE, FALSE, eventName.c_str());
     REQUIRE(completionEvent != nullptr);
-    [[maybe_unused]] auto completionRegistration =
+    [[maybe_unused]] auto const completionRegistration =
       utility::ScopedRegistration{[completionEvent] { std::ignore = ::CloseHandle(completionEvent); }};
 
     auto attributes = SECURITY_ATTRIBUTES{
@@ -44,11 +44,12 @@ namespace ao::desktop::test
     HANDLE writeHandle = nullptr;
     REQUIRE(::CreatePipe(&readHandle, &writeHandle, &attributes, 0) != FALSE);
     REQUIRE(::SetHandleInformation(readHandle, HANDLE_FLAG_INHERIT, 0) != FALSE);
-    [[maybe_unused]] auto pipeRegistration = utility::ScopedRegistration{[readHandle, writeHandle]
-                                                                         {
-                                                                           std::ignore = ::CloseHandle(readHandle);
-                                                                           std::ignore = ::CloseHandle(writeHandle);
-                                                                         }};
+    [[maybe_unused]] auto const pipeRegistration =
+      utility::ScopedRegistration{[readHandle, writeHandle]
+                                  {
+                                    std::ignore = ::CloseHandle(readHandle);
+                                    std::ignore = ::CloseHandle(writeHandle);
+                                  }};
 
     auto const launch = DetachedProcessLaunch{
       .executable = processProbePath(),

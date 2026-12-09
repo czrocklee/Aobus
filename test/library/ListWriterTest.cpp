@@ -91,7 +91,7 @@ namespace ao::library::test
       CHECK(cycleRes.error().message == "list parent cannot be a descendant of the list");
     }
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optRoot = library.lists().reader(readTransaction).get(rootId);
     auto const optChild = library.lists().reader(readTransaction).get(childId);
     REQUIRE(optRoot);
@@ -115,7 +115,7 @@ namespace ao::library::test
     REQUIRE_FALSE(updateRes);
     CHECK(updateRes.error().code == Error::Code::NotFound);
     CHECK(updateRes.error().message == "List 41 does not exist");
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK_FALSE(library.lists().reader(readTransaction).get(missingId));
   }
 
@@ -132,7 +132,7 @@ namespace ao::library::test
     CHECK(updateRes.error().code == Error::Code::InvalidInput);
     CHECK(updateRes.error().message == "list parent cannot be the list itself");
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     auto const optStored = library.lists().reader(read).get(listId);
     REQUIRE(optStored);
     CHECK(optStored->name() == "Original");
@@ -150,7 +150,7 @@ namespace ao::library::test
     CHECK(removeRes.error().code == Error::Code::NotFound);
     CHECK(removeRes.error().message == "List 4242 does not exist");
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     auto const optSurvivor = library.lists().reader(read).get(survivorId);
     REQUIRE(optSurvivor);
     CHECK(optSurvivor->name() == "Survivor");
@@ -169,7 +169,7 @@ namespace ao::library::test
     CHECK(removeRes.error().code == Error::Code::NotFound);
     CHECK(removeRes.error().message == "List 4242 does not exist");
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     auto const optSurvivor = library.lists().reader(read).get(survivorId);
     REQUIRE(optSurvivor);
     CHECK(optSurvivor->name() == "Survivor");
@@ -214,7 +214,7 @@ namespace ao::library::test
       }));
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK_FALSE(library.lists().reader(readTransaction).get(parentId));
     CHECK_FALSE(library.lists().reader(readTransaction).get(childId));
   }
@@ -245,7 +245,7 @@ namespace ao::library::test
     CHECK(*removedRes == std::vector{rootId, childId, grandchildId, siblingId});
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     REQUIRE(library.lists().reader(readTransaction).get(unrelatedId));
     CHECK_FALSE(library.lists().reader(readTransaction).get(rootId));
     CHECK_FALSE(library.lists().reader(readTransaction).get(childId));
@@ -277,7 +277,7 @@ namespace ao::library::test
     CHECK(*removedRes == std::vector{subtreeId, movedId});
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const reader = library.lists().reader(readTransaction);
     auto const optFormerParent = reader.get(formerParentId);
     REQUIRE(optFormerParent);
@@ -301,7 +301,7 @@ namespace ao::library::test
       }));
     REQUIRE(transaction.commit());
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     CHECK(library.lists().reader(readTransaction).begin() == ListStore::Reader::EndSentinel{});
   }
 } // namespace ao::library::test

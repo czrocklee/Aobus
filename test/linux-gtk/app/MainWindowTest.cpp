@@ -138,10 +138,10 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     configStorePtr->saveWindow(WindowState{.width = 640, .height = 480, .maximized = false});
 
-    auto window = makeWindow(fixture.owner(), configStorePtr);
+    auto const window = makeWindow(fixture.owner(), configStorePtr);
 
     CHECK(window.get_title() == "Aobus");
 
@@ -156,7 +156,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto configStorePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app_config.yaml");
+    auto const configStorePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app_config.yaml");
     auto window = makeWindow(fixture.owner(), configStorePtr);
 
     auto* const actionMap = dynamic_cast<Gio::ActionMap*>(&window);
@@ -181,7 +181,7 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
     auto fixture = GtkRuntimeFixture{};
     auto& runtime = fixture.runtime();
-    auto configStorePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app_config.yaml");
+    auto const configStorePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app_config.yaml");
     auto window = makeWindow(fixture.owner(), configStorePtr);
     auto const scanActionPtr = window.lookup_action("scan-library");
     REQUIRE(scanActionPtr);
@@ -191,7 +191,7 @@ namespace ao::gtk::test
     auto expectedSeverity = rt::NotificationSeverity::Info;
     auto expectedLifetime = rt::NotificationLifetimeKind::Transient;
     bool disabledAtReport = false;
-    auto notificationSub = runtime.notifications().onFeedUpdated(
+    auto const notificationSub = runtime.notifications().onFeedUpdated(
       [&](rt::NotificationFeedUpdate const& update)
       {
         if (update.mutationKind == rt::NotificationFeedMutationKind::Posted)
@@ -233,7 +233,7 @@ namespace ao::gtk::test
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
     auto fixture = GtkRuntimeFixture{};
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto removedActionIds = std::vector<std::string>{};
     auto retainedActionPtr = Glib::RefPtr<Gio::Action>{};
     auto actionRemovedConnection = sigc::connection{};
@@ -290,7 +290,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     auto window = makeWindow(fixture.owner(), configStorePtr);
     REQUIRE(window.prepareSession());
@@ -314,7 +314,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     auto window = makeWindow(fixture.owner(), configStorePtr);
     REQUIRE(window.prepareSession());
@@ -338,7 +338,7 @@ namespace ao::gtk::test
     auto& runtime = fixture.runtime();
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     REQUIRE(runtime.workspaceConfigStore().save(
       rt::kPlaybackSessionConfigGroup, rt::PlaybackSessionState{}, rt::PlaybackSessionYamlSchema{}));
 
@@ -362,7 +362,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - failed successor root commit isolates root and playback persistence")
   {
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const musicRoot = tempDir.path() / "music";
     auto const databasePath = tempDir.path() / "database";
     auto const configDir = tempDir.path() / "global-config";
@@ -374,7 +374,7 @@ namespace ao::gtk::test
     std::filesystem::create_directories(databasePath);
     std::filesystem::create_directories(configDir);
 
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto oldSession = rt::AppSessionState{};
     oldSession.lastLibraryPath = "/old/durable/library";
     oldSession.lastOutputSelection.backendId = audio::BackendId{"old-backend"};
@@ -487,7 +487,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - failed retirement reports the error and keeps the active window usable")
   {
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const musicRoot = tempDir.path() / "music";
     auto const databasePath = tempDir.path() / "database";
     auto const invalidPlaybackStorePath = tempDir.path() / "playback-store-directory";
@@ -504,7 +504,7 @@ namespace ao::gtk::test
       .playbackSessionConfigStore = &invalidPlaybackStore,
     }));
     auto const& musicRootPath = owner.runtime().musicRoot();
-    auto configStorePtr = std::make_shared<AppConfigStore>(tempDir.path() / "app-config.yaml");
+    auto const configStorePtr = std::make_shared<AppConfigStore>(tempDir.path() / "app-config.yaml");
     auto window = makeWindow(owner, configStorePtr);
     REQUIRE(window.prepareSession());
     REQUIRE(window.activateSession(MainWindow::PlaybackRestoreMode::Restore));
@@ -539,7 +539,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto prefs = rt::AppPrefsState{};
     prefs.preferredOutputSelection.backendId = audio::BackendId{"test_backend"};
     prefs.preferredOutputSelection.deviceId = audio::DeviceId{"test_device"};
@@ -548,7 +548,7 @@ namespace ao::gtk::test
 
     rt::test::addReadyAudioProvider(fixture.runtime());
 
-    auto window = makeWindow(fixture.owner(), configStorePtr);
+    auto const window = makeWindow(fixture.owner(), configStorePtr);
     drainGtkEvents();
 
     auto const output = fixture.runtime().playback().snapshot().transport.output.selectedDevice;
@@ -563,7 +563,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
     auto const workspacePath = std::filesystem::path{fixture.tempDir().path()} / "config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     {
       auto window = makeWindow(fixture.owner(), configStorePtr);
@@ -587,7 +587,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto configStorePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app_config.yaml");
+    auto const configStorePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app_config.yaml");
     auto window = makeWindow(fixture.owner(), configStorePtr);
     REQUIRE(window.prepareSession());
     REQUIRE_FALSE(window.get_application());
@@ -602,7 +602,7 @@ namespace ao::gtk::test
   TEST_CASE("prepareLibraryWindow - releases C++ and GTK ownership with or without activation")
   {
     auto const appPtr = ensureRegisteredGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const musicRoot = tempDir.path() / "music";
     auto const databasePath = tempDir.path() / "database";
     std::filesystem::create_directories(musicRoot);
@@ -629,7 +629,7 @@ namespace ao::gtk::test
     auto* const windowObject = G_OBJECT(windowPtr->gobj());
     auto const onFinalized = +[](gpointer data, GObject*) { *static_cast<bool*>(data) = true; };
     ::g_object_weak_ref(windowObject, onFinalized, &finalized);
-    auto finalizationRegistration = gsl_lite::finally(
+    auto const finalizationRegistration = gsl_lite::finally(
       [&]
       {
         if (!finalized)
@@ -684,9 +684,9 @@ namespace ao::gtk::test
     auto const layoutsDir = fixture.tempDir().path() / "layouts";
     auto const stateDir = fixture.tempDir().path() / "layout-state";
     auto const configPath = fixture.tempDir().path() / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto layoutStorePtr = std::make_shared<ShellLayoutStore>(layoutsDir);
-    auto componentStateStorePtr = std::make_shared<ShellLayoutComponentStateStore>(stateDir);
+    auto const componentStateStorePtr = std::make_shared<ShellLayoutComponentStateStore>(stateDir);
     auto custom = uimodel::LayoutDocument{};
     custom.root.type = "box";
 
@@ -787,7 +787,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     auto const presetId = GENERATE(std::string_view{"classic"}, std::string_view{"modern"});
     auto prefs = rt::AppPrefsState{};
@@ -849,7 +849,7 @@ namespace ao::gtk::test
     auto const configDir = fixture.tempDir().path() / "global-config";
     auto const configPath = configDir / "config.yaml";
     std::filesystem::create_directories(configDir);
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto window = makeWindow(fixture.owner(), configStorePtr);
     appPtr->add_window(window);
 
@@ -900,9 +900,9 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
     auto fixture = GtkRuntimeFixture{};
-    auto& runtime = fixture.runtime();
+    auto const& runtime = fixture.runtime();
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     auto initialPrefs = rt::AppPrefsState{};
     initialPrefs.lastThemePreset = "modern";
@@ -940,7 +940,7 @@ namespace ao::gtk::test
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
     std::ofstream{configPath} << "shortcuts:\n  version: 99\n  futureShortcut: kept\n"
                                  "runtime:\n  version: 99\n  futurePreference: kept\n";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     auto window = makeWindow(fixture.owner(), configStorePtr);
     REQUIRE(window.prepareSession());
@@ -983,7 +983,7 @@ namespace ao::gtk::test
                                       "  customPresets: []\n"};
     std::ofstream{workspacePath} << rejected;
     auto const appConfigPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(appConfigPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(appConfigPath);
     auto window = makeWindow(fixture.owner(), configStorePtr);
 
     REQUIRE(window.prepareSession());
@@ -1002,7 +1002,7 @@ namespace ao::gtk::test
     auto& runtime = fixture.runtime();
     rt::test::addReadyAudioProvider(runtime);
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
 
     auto prefs = rt::AppPrefsState{};
     prefs.preferredOutputSelection.backendId = audio::BackendId{"incomplete-preference-backend"};
@@ -1015,7 +1015,7 @@ namespace ao::gtk::test
     session.lastOutputSelection.profileId = audio::kProfileShared;
     REQUIRE(configStorePtr->saveAppSession(session));
 
-    auto window = makeWindow(fixture.owner(), configStorePtr);
+    auto const window = makeWindow(fixture.owner(), configStorePtr);
     drainGtkEvents();
 
     auto const selected = runtime.playback().snapshot().transport.output.selectedDevice;
@@ -1040,7 +1040,7 @@ namespace ao::gtk::test
 
     auto const launch = [&](bool const reselect)
     {
-      auto storePtr = std::make_shared<AppConfigStore>(configPath);
+      auto const storePtr = std::make_shared<AppConfigStore>(configPath);
       auto ownerPtr =
         rt::test::makeRuntime(tempDir, std::make_unique<GtkMainContextExecutor>(), &storePtr->playbackSessionStore());
       rt::test::addReadyAudioProvider(ownerPtr->runtime());
@@ -1097,7 +1097,7 @@ namespace ao::gtk::test
   TEST_CASE("MainWindow - a disconnected preferred DAC survives restart and never plays through the last output")
   {
     [[maybe_unused]] auto const appPtr = ensureRegisteredGtkApplication();
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto const configPath = tempDir.path() / "app.yaml";
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const dac = audio::OutputDeviceSelection{.backendId = audio::BackendId{"usb"},
@@ -1133,7 +1133,7 @@ namespace ao::gtk::test
     auto const offset = std::chrono::milliseconds{250};
     auto track = kInvalidTrackId;
     {
-      auto storePtr = std::make_shared<AppConfigStore>(configPath);
+      auto const storePtr = std::make_shared<AppConfigStore>(configPath);
       auto prefs = rt::AppPrefsState{};
       prefs.lastLayoutPreset = "modern";
       storePtr->saveAppPrefs(prefs);
@@ -1160,7 +1160,7 @@ namespace ao::gtk::test
     }
     drainGtkEvents();
 
-    auto storePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const storePtr = std::make_shared<AppConfigStore>(configPath);
     // GTK has a second, independent shutdown record. Make it a viable but unwanted route.
     auto savedSession = rt::AppSessionState{};
     storePtr->loadAppSession(savedSession);
@@ -1241,7 +1241,7 @@ namespace ao::gtk::test
     auto const runStartup =
       [&](audio::OutputDeviceSelection const& expected, std::optional<audio::OutputDeviceSelection> const& optNext)
     {
-      auto storePtr = std::make_shared<AppConfigStore>(configPath);
+      auto const storePtr = std::make_shared<AppConfigStore>(configPath);
       auto ownerPtr =
         rt::test::makeRuntime(tempDir, std::make_unique<GtkMainContextExecutor>(), &storePtr->playbackSessionStore());
       auto& runtime = ownerPtr->runtime();
@@ -1327,7 +1327,7 @@ namespace ao::gtk::test
                                           {.name = "Other list", .expression = R"($title = "Browsed track")"})));
     runtime.sources().reloadAllTracks();
 
-    auto storePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app.yaml");
+    auto const storePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app.yaml");
     auto prefs = rt::AppPrefsState{};
     prefs.lastLayoutPreset = "modern";
     storePtr->saveAppPrefs(prefs);
@@ -1393,7 +1393,7 @@ namespace ao::gtk::test
     auto const created =
       ao::test::requireValue(runGtkTask(runtime, fixture.owner().libraryCommands().createTrackFromFileAsync(path)));
 
-    auto storePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app.yaml");
+    auto const storePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app.yaml");
     auto window =
       makeWindow(fixture.owner(), storePtr, std::make_shared<ShellLayoutStore>(fixture.tempDir().path() / "layouts"));
     REQUIRE(window.prepareSession());
@@ -1428,7 +1428,7 @@ namespace ao::gtk::test
     auto const keptTrack = addRuntimeTrack(fixture.owner(), {.title = "Kept track"});
     runtime.sources().reloadAllTracks();
 
-    auto storePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app.yaml");
+    auto const storePtr = std::make_shared<AppConfigStore>(fixture.tempDir().path() / "app.yaml");
     auto prefs = rt::AppPrefsState{};
     prefs.lastLayoutPreset = "modern";
     storePtr->saveAppPrefs(prefs);
@@ -1538,7 +1538,7 @@ namespace ao::gtk::test
     playback.commands().stop();
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto window = makeWindow(fixture.owner(), configStorePtr);
 
     REQUIRE(window.prepareSession());
@@ -1574,7 +1574,7 @@ namespace ao::gtk::test
     auto const track2 = addRuntimeTrack(fixture.owner(), {.title = "Changed Track", .uri = fixturePath});
 
     auto const configPath = std::filesystem::path{fixture.tempDir().path()} / "app_config.yaml";
-    auto configStorePtr = std::make_shared<AppConfigStore>(configPath);
+    auto const configStorePtr = std::make_shared<AppConfigStore>(configPath);
     auto window = makeWindow(fixture.owner(), configStorePtr);
 
     REQUIRE(window.prepareSession());

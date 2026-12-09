@@ -11,127 +11,127 @@ namespace ao::query::test
 {
   TEST_CASE("PlanEvaluator - requires all AND operands to match")
   {
-    auto expr = parseOk("$year = 2020 && @duration > 100000");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$year = 2020 && @duration > 100000");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 180000};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2019, 5, 180000};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2019, 5, 180000};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 50000};
+    auto const track3 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 50000};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
 
-    auto track4 = TestTrack{"Test", "Artist", "Album", "path", 2019, 5, 50000};
+    auto const track4 = TestTrack{"Test", "Artist", "Album", "path", 2019, 5, 50000};
     result = evaluator.matchesFullPlan(plan, track4.view());
     CHECK(result == false);
   }
 
   TEST_CASE("PlanEvaluator - matches when any OR operand matches")
   {
-    auto expr = parseOk("$year = 2020 || $year = 2019");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$year = 2020 || $year = 2019");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2019};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2019};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == true);
 
-    auto track3 = TestTrack{"Test", "Artist", "Album", "path", 2018};
+    auto const track3 = TestTrack{"Test", "Artist", "Album", "path", 2018};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
   }
 
   TEST_CASE("PlanEvaluator - negates grouped expressions")
   {
-    auto expr = parseOk("!($year = 2020)");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("!($year = 2020)");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == false);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2019};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2019};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == true);
   }
 
   TEST_CASE("PlanEvaluator - combines duration and year comparisons")
   {
-    auto expr = parseOk("@duration > 180000 && $year >= 2020");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("@duration > 180000 && $year >= 2020");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 200000};
+    auto const track1 = TestTrack{"Test", "Artist", "Album", "path", 2020, 5, 200000};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 2019, 5, 200000};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 2019, 5, 200000};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
   }
 
   TEST_CASE("PlanEvaluator - treats true plans as matching every track")
   {
-    auto expr = parseOk("true");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("true");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
     CHECK(plan.matchesAll == true);
 
-    auto track1 = TestTrack{};
+    auto const track1 = TestTrack{};
     auto result = evaluator.matches(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Test", "Artist", "Album", "path", 1900};
+    auto const track2 = TestTrack{"Test", "Artist", "Album", "path", 1900};
     result = evaluator.matches(plan, track2.view());
     CHECK(result == true);
   }
 
   TEST_CASE("PlanEvaluator - matches OR expressions combining LIKE and comparison operands")
   {
-    auto expr = parseOk(R"($title ~ "Bach" or $year > 2021)");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk(R"($title ~ "Bach" or $year > 2021)");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Bach Greatest Hits", "Artist", "Album", "path", 2021};
+    auto const track1 = TestTrack{"Bach Greatest Hits", "Artist", "Album", "path", 2021};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Classical Music", "Artist", "Album", "path", 2022};
+    auto const track2 = TestTrack{"Classical Music", "Artist", "Album", "path", 2022};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == true);
 
-    auto track3 = TestTrack{"Classical Music", "Artist", "Album", "path", 2021};
+    auto const track3 = TestTrack{"Classical Music", "Artist", "Album", "path", 2021};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
   }
 
   TEST_CASE("PlanEvaluator - matches OR expressions combining numeric comparisons")
   {
-    auto expr = parseOk("$year > 2000 or $year > 1990");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$year > 2000 or $year > 1990");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Title", "Artist", "Album", "path", 2021};
+    auto const track1 = TestTrack{"Title", "Artist", "Album", "path", 2021};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Title", "Artist", "Album", "path", 1995};
+    auto const track2 = TestTrack{"Title", "Artist", "Album", "path", 1995};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == true);
 
-    auto track3 = TestTrack{"Title", "Artist", "Album", "path", 1980};
+    auto const track3 = TestTrack{"Title", "Artist", "Album", "path", 1980};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
   }

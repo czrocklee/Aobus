@@ -314,7 +314,7 @@ namespace
       return;
     }
 
-    if (auto control = root.try_as<T>(); control)
+    if (auto const control = root.try_as<T>(); control)
     {
       controls.push_back(control);
     }
@@ -582,7 +582,7 @@ namespace
 
       if (_workflowDialog && !_dialogClosed)
       {
-        auto content = _workflowDialog.Content().try_as<FrameworkElement>();
+        auto const content = _workflowDialog.Content().try_as<FrameworkElement>();
 
         if (!content || !content.IsLoaded() || content.ActualWidth() <= 0.0)
         {
@@ -818,7 +818,8 @@ namespace
 
       for (auto const& candidate : controls<Button>())
       {
-        if (auto text = candidate.Content().try_as<TextBlock>(); text && text.Text() == label && index++ == occurrence)
+        if (auto const text = candidate.Content().try_as<TextBlock>();
+            text && text.Text() == label && index++ == occurrence)
         {
           return candidate;
         }
@@ -829,7 +830,7 @@ namespace
 
     void invoke(MessageId const id, std::size_t const occurrence = 0)
     {
-      auto target = button(id, occurrence);
+      auto const target = button(id, occurrence);
 
       if (!target)
       {
@@ -837,7 +838,7 @@ namespace
       }
 
       check(target.IsEnabled(), "invoked button is enabled");
-      auto peer = Automation::Peers::ButtonAutomationPeer{target};
+      auto const peer = Automation::Peers::ButtonAutomationPeer{target};
       peer.GetPattern(Automation::Peers::PatternInterface::Invoke).as<Automation::Provider::IInvokeProvider>().Invoke();
     }
 
@@ -927,7 +928,7 @@ namespace
     {
       while (control)
       {
-        if (auto element = control.try_as<UIElement>(); element && element.Visibility() != Visibility::Visible)
+        if (auto const element = control.try_as<UIElement>(); element && element.Visibility() != Visibility::Visible)
         {
           return false;
         }
@@ -1026,7 +1027,7 @@ namespace
 
     void checkStored(std::string const& title, std::vector<Credit> const& credits, std::uint64_t revisionDelta)
     {
-      auto snapshot = _runtime->library().snapshot();
+      auto const snapshot = _runtime->library().snapshot();
       check(snapshot.trackField(_trackId, ao::rt::TrackField::Title) == ao::rt::TrackFieldRawValue{title},
             "database title matches the accepted parent draft");
       check(snapshot.trackCredits(_trackId) == std::optional{credits},
@@ -1055,7 +1056,7 @@ namespace
         probeFail(L"Workflow button is not loaded, visible and enabled");
       }
 
-      auto peer = Automation::Peers::ButtonAutomationPeer{target};
+      auto const peer = Automation::Peers::ButtonAutomationPeer{target};
       peer.GetPattern(Automation::Peers::PatternInterface::Invoke).as<Automation::Provider::IInvokeProvider>().Invoke();
     }
 
@@ -1068,7 +1069,7 @@ namespace
 
       for (auto const& candidate : controls<Button>())
       {
-        if (auto text = candidate.Content().try_as<TextBlock>(); text && text.Text() == label)
+        if (auto const text = candidate.Content().try_as<TextBlock>(); text && text.Text() == label)
         {
           invokeButton(candidate);
           _ready = [this] { return inputs(MessageId::TrackCreditName).size() == 1; };
@@ -1168,8 +1169,8 @@ namespace
       }
 
       _detailExpectedIds = ids;
-      auto root = StackPanel{};
-      auto rows = StackPanel{};
+      auto const root = StackPanel{};
+      auto const rows = StackPanel{};
       _detailMetadataHeader = Button{};
       _detailShowEmpty = Button{};
       root.Children().Append(_detailMetadataHeader);
@@ -1342,7 +1343,7 @@ namespace
 
       for (auto const& command : controls<Button>())
       {
-        auto text = command.Content().try_as<TextBlock>();
+        auto const text = command.Content().try_as<TextBlock>();
 
         if (!text)
         {
@@ -1384,7 +1385,7 @@ namespace
 
       for (auto const& command : controls<Button>())
       {
-        if (auto text = command.Content().try_as<TextBlock>(); text && text.Text() == label)
+        if (auto const text = command.Content().try_as<TextBlock>(); text && text.Text() == label)
         {
           invokeButton(command);
           check(_detailCallbackIds == _detailExpectedIds && _optDetailCallbackScope == scope,
@@ -1621,7 +1622,7 @@ namespace
           _retiredName.Text(L"Retired name");
           _retiredRole.Text(L"Retired role");
           _retiredKind.SelectedIndex(3);
-          auto peer = Automation::Peers::ButtonAutomationPeer{_retiredDelete};
+          auto const peer = Automation::Peers::ButtonAutomationPeer{_retiredDelete};
           peer.GetPattern(Automation::Peers::PatternInterface::Invoke)
             .as<Automation::Provider::IInvokeProvider>()
             .Invoke();
@@ -1652,7 +1653,7 @@ namespace
         {
           check(_userInputObserved && _model.entries()[2].name == "An" && _model.entries()[2].role == "baton",
                 "native TextBox input updates only the focused name");
-          auto input = inputs(MessageId::TrackCreditName)[2];
+          auto const input = inputs(MessageId::TrackCreditName)[2];
           check(input.IsSuggestionListOpen() && input.ItemsSource(), "UserInput retains category completion");
           bool hasAnne = false;
           std::size_t candidates = 0;
@@ -2153,9 +2154,9 @@ namespace
 
       for (auto const& input : controls<CheckBox>())
       {
-        if (auto text = input.Content().try_as<TextBlock>(); text && text.Text() == label && input.IsEnabled())
+        if (auto const text = input.Content().try_as<TextBlock>(); text && text.Text() == label && input.IsEnabled())
         {
-          auto peer = Automation::Peers::CheckBoxAutomationPeer{input};
+          auto const peer = Automation::Peers::CheckBoxAutomationPeer{input};
           check(peer.GetName() == label, "clear action exposes its field and count to automation");
           check(input.IsChecked().GetBoolean() != checked, "clear gesture starts in the expected state");
           peer.GetPattern(Automation::Peers::PatternInterface::Toggle)
@@ -2182,7 +2183,7 @@ namespace
                      std::string const& outside,
                      std::uint64_t commits)
     {
-      auto snapshot = _runtime->library().snapshot();
+      auto const snapshot = _runtime->library().snapshot();
       check(snapshot.trackField(_trackId, ao::rt::TrackField::Album) == ao::rt::TrackFieldRawValue{first},
             "durable first album matches the captured edit");
       check(snapshot.trackField(_emptyTrackId, ao::rt::TrackField::Album) == ao::rt::TrackFieldRawValue{second},
@@ -2205,7 +2206,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          auto album = albumInput();
+          auto const album = albumInput();
           check(album.IsEnabled() && album.Text().empty() &&
                   album.PlaceholderText() ==
                     winrt::to_hstring(ao::i18n::requiredText(*_optCatalog, MessageId::TrackMultipleValues)),
@@ -2229,7 +2230,7 @@ namespace
           releaseClosedDialog();
           checkAlbums("First album", "Second album", "Outside album", 1);
 
-          for (auto id : {_trackId, _emptyTrackId})
+          for (auto const id : {_trackId, _emptyTrackId})
           {
             check(_runtime->library().snapshot().trackField(id, ao::rt::TrackField::Title) ==
                     ao::rt::TrackFieldRawValue{std::string{"Only title"}},
@@ -2302,7 +2303,7 @@ namespace
         {
           check(textField(ao::rt::TrackField::Year).Text() == L"1997" && !_workflowDialog.IsPrimaryButtonEnabled(),
                 "withdrawing clear restores the common year, not its old validation error");
-          auto year = textField(ao::rt::TrackField::Year);
+          auto const year = textField(ao::rt::TrackField::Year);
           check(year.Focus(FocusState::Programmatic), "batch numeric editor takes focus");
           setText(year, L"00");
         });
@@ -2328,9 +2329,9 @@ namespace
           releaseClosedDialog();
           checkAlbums("First album", "Second album", "Outside album", 3);
 
-          for (auto id : {_trackId, _emptyTrackId})
+          for (auto const id : {_trackId, _emptyTrackId})
           {
-            auto snapshot = _runtime->library().snapshot();
+            auto const snapshot = _runtime->library().snapshot();
             check(
               snapshot.trackField(id, ao::rt::TrackField::Year) == ao::rt::TrackFieldRawValue{std::uint16_t{1997}} &&
                 snapshot.trackField(id, ao::rt::TrackField::Genre) == ao::rt::TrackFieldRawValue{std::string{"Jazz"}},
@@ -2398,7 +2399,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          auto input = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
+          auto const input = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
           check(input.Text() == L" Cafe\u0301 " && pendingCustomValue().Text() == L"Corrected value" &&
                   !_workflowDialog.IsPrimaryButtonEnabled(),
                 "equivalent partial key is rejected without losing either input");
@@ -2416,7 +2417,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          auto input = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
+          auto const input = auxiliaryInput(MessageId::WinUiTrackPropertiesCustomKey);
           check(input.Text() == L"Résumé" && pendingCustomValue().Text() == L"Another value" &&
                   !_workflowDialog.IsPrimaryButtonEnabled(),
                 "equivalent staged key is also rejected and correctable");
@@ -2450,9 +2451,9 @@ namespace
           checkAlbums("Together", "Together", "Outside album", 4);
 
           {
-            auto snapshot = _runtime->library().snapshot();
+            auto const snapshot = _runtime->library().snapshot();
 
-            for (auto id : {_trackId, _emptyTrackId})
+            for (auto const id : {_trackId, _emptyTrackId})
             {
               check(snapshot.selectionTags(std::array{id}) == std::vector<std::string>{"Thé"},
                     "one canonical tag on each original target");
@@ -2516,7 +2517,7 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          auto year = textField(ao::rt::TrackField::Year);
+          auto const year = textField(ao::rt::TrackField::Year);
           check(_externalAccepted && !year.IsEnabled() && year.Text() == L"2010x", "stale input remains frozen");
           invokeDialogButton(L"CloseButton");
         });
@@ -2535,9 +2536,9 @@ namespace
         [this]
         {
           releaseClosedDialog();
-          auto snapshot = _runtime->library().snapshot();
+          auto const snapshot = _runtime->library().snapshot();
 
-          for (auto id : {_trackId, _emptyTrackId})
+          for (auto const id : {_trackId, _emptyTrackId})
           {
             check(snapshot.trackField(id, ao::rt::TrackField::Year) == ao::rt::TrackFieldRawValue{std::uint16_t{1997}},
                   "discarding the invalid year must not write its previous valid replacement");
@@ -3135,7 +3136,7 @@ namespace
           }
 
           check(isFocusedWithin(names[0]), "new invalid row receives native focus");
-          auto focusOptions = Input::FindNextElementOptions{};
+          auto const focusOptions = Input::FindNextElementOptions{};
           focusOptions.SearchRoot(_scroll);
           check(Input::FocusManager::TryMoveFocus(Input::FocusNavigationDirection::Next, focusOptions),
                 "native forward focus navigation succeeds");

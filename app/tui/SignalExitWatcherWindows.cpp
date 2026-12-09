@@ -37,7 +37,7 @@ namespace ao::tui
       void requestExit() noexcept
       {
         auto const lock = std::scoped_lock{_callbackMutex};
-        auto callbackPtr = _callbackPtr;
+        auto const callbackPtr = _callbackPtr;
 
         try
         {
@@ -153,7 +153,7 @@ namespace ao::tui
 
     void requestExit()
     {
-      auto statePtr = _statePtr;
+      auto const statePtr = _statePtr;
       statePtr->requestExit();
     }
 

@@ -46,7 +46,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryTrackRows - prepared windows read once and stay within the bound")
   {
-    auto fixture = TrackRowsFixture{8};
+    auto const fixture = TrackRowsFixture{8};
     auto rows = LibraryTrackRows{fixture.library(), 4};
     rows.assign(fixture.ids, rt::TrackRowPathMode::Omit);
     REQUIRE(rows.size() == 8);
@@ -85,7 +85,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryTrackRows - direct reads outside the window make room without dropping the prepared window")
   {
-    auto fixture = TrackRowsFixture{8};
+    auto const fixture = TrackRowsFixture{8};
 
     SECTION("reads outside the window make room among themselves")
     {
@@ -186,7 +186,7 @@ namespace ao::tui::test
 
   TEST_CASE("LibraryTrackRows - a prepared window is clamped to the order")
   {
-    auto fixture = TrackRowsFixture{3};
+    auto const fixture = TrackRowsFixture{3};
     auto rows = LibraryTrackRows{fixture.library(), 2};
     rows.assign(fixture.ids, rt::TrackRowPathMode::Omit);
 
@@ -222,7 +222,7 @@ namespace ao::tui::test
     CHECK(rows.indexOf(fixture.ids[1]) == std::size_t{1});
     CHECK_FALSE(rows.indexOf(kInvalidTrackId));
 
-    auto reordered = std::vector{fixture.ids[2], fixture.ids[0]};
+    auto const reordered = std::vector{fixture.ids[2], fixture.ids[0]};
     rows.assign(reordered, rt::TrackRowPathMode::Omit);
     CHECK(rows.indexOf(fixture.ids[0]) == std::size_t{1});
     CHECK_FALSE(rows.indexOf(fixture.ids[1]));

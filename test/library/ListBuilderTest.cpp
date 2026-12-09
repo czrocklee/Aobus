@@ -182,11 +182,11 @@ namespace ao::library::test
 
   TEST_CASE("ListBuilder - parentId round-trip through View")
   {
-    auto builder = ListBuilder::makeEmpty()
-                     .name("Nested Smart List")
-                     .description("Child list")
-                     .filter("$year >= 2021")
-                     .parentId(ListId{42});
+    auto const builder = ListBuilder::makeEmpty()
+                           .name("Nested Smart List")
+                           .description("Child list")
+                           .filter("$year >= 2021")
+                           .parentId(ListId{42});
 
     auto const payload = ao::test::requireValue(builder.serialize());
     auto const view = ListView{payload};

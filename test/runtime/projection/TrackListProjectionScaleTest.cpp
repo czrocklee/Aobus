@@ -112,7 +112,7 @@ namespace ao::rt::test
   TEST_CASE("TrackListProjection - 10k sorted insertion publishes one exact leading range")
   {
     auto fixture = ScaleProjectionFixture{};
-    auto& projection = fixture.projection();
+    auto const& projection = fixture.projection();
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto const subscription = projection.subscribe([&batches](TrackListProjectionDeltaBatch const& batch) noexcept
                                                    { batches.push_back(batch); });
@@ -152,7 +152,7 @@ namespace ao::rt::test
   TEST_CASE("TrackListProjection - 10k index lookup retains exact boundary and middle positions")
   {
     auto fixture = ScaleProjectionFixture{};
-    auto& projection = fixture.projection();
+    auto const& projection = fixture.projection();
     REQUIRE(projection.size() == static_cast<std::size_t>(kScaleTrackCount));
     CHECK(projection.viewId() == kInvalidViewId);
     auto const firstId = fixture.trackIds.front();
@@ -177,7 +177,7 @@ namespace ao::rt::test
   TEST_CASE("TrackListProjection - 10k detached mutations publish exact remove and update ranges")
   {
     auto fixture = ScaleProjectionFixture{};
-    auto& projection = fixture.projection();
+    auto const& projection = fixture.projection();
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto const subscription = projection.subscribe([&batches](TrackListProjectionDeltaBatch const& batch) noexcept
                                                    { batches.push_back(batch); });
@@ -227,7 +227,7 @@ namespace ao::rt::test
 
   TEST_CASE("TrackListProjection - 10k presentation change publishes one reset with rebuilt size visible")
   {
-    auto fixture = ScaleProjectionFixture{};
+    auto const fixture = ScaleProjectionFixture{};
     auto& projection = fixture.projection();
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto callbackSizes = std::vector<std::size_t>{};

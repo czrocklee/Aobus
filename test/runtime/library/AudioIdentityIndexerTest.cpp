@@ -78,7 +78,7 @@ namespace ao::rt::test
 
     ManifestIdentityState manifestIdentity(library::MusicLibrary const& ml, std::string_view uri)
     {
-      auto transaction = ml.readTransaction();
+      auto const transaction = ml.readTransaction();
       auto optManifest = ml.manifest().reader(transaction).get(uri);
       REQUIRE(optManifest);
       return ManifestIdentityState{
@@ -382,7 +382,7 @@ namespace ao::rt::test
     auto executor = InlineExecutor{};
     auto runtime = async::Runtime{executor, 1};
     auto indexer = AudioIdentityIndexer{runtime, ml};
-    auto cleanup = gsl_lite::finally([&releaseFirstFile] { releaseFirstFile.release(); });
+    auto const cleanup = gsl_lite::finally([&releaseFirstFile] { releaseFirstFile.release(); });
     auto options =
       AudioIdentityIndexer::Options{.fingerprint = [&fingerprintsStarted, &releaseFirstFile](
                                                      std::filesystem::path const&,
@@ -438,14 +438,14 @@ namespace ao::rt::test
     auto ml = library::test::makeTestMusicLibrary(musicRoot, temp.path() / "db");
     addPendingManifestRows(ml, 2);
 
-    auto blockerStarted = AsyncTestState<bool>::create(false);
+    auto const blockerStarted = AsyncTestState<bool>::create(false);
     auto fingerprintsStarted = AsyncTestState<std::size_t>::create(0);
     auto releaseBlocker = AsyncBarrier{};
     auto releaseFingerprints = AsyncBarrier{};
     auto executor = InlineExecutor{};
     auto runtime = async::Runtime{executor, 2};
     auto indexer = AudioIdentityIndexer{runtime, ml};
-    auto cleanup = gsl_lite::finally(
+    auto const cleanup = gsl_lite::finally(
       [&]
       {
         releaseBlocker.release();
@@ -517,7 +517,7 @@ namespace ao::rt::test
                                     {
                                       // If the indexer held the mutation lock around fingerprinting, this
                                       // try_lock from inside the fingerprint would fail.
-                                      auto probeLock = std::unique_lock{mutationMutex, std::try_to_lock};
+                                      auto const probeLock = std::unique_lock{mutationMutex, std::try_to_lock};
                                       lockWasFreeDuringFingerprint.store(probeLock.owns_lock());
                                       return std::optional{fakeIdentity()};
                                     }};
@@ -850,7 +850,7 @@ namespace ao::rt::test
     CHECK(res->completedCount == 1);
     CHECK(res->failureCount == 0);
     CHECK(hashCount.load() == 1);
-    auto transaction = ml.readTransaction();
+    auto const transaction = ml.readTransaction();
     auto optManifest = ml.manifest().reader(transaction).get("image.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->segmentCount() == 2);

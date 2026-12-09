@@ -353,7 +353,7 @@ namespace ao::audio::test
   TEST_CASE("Engine - property controls round-trip and survive backend open")
   {
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
-    auto* const backendRaw = backendPtr.get();
+    auto const* const backendRaw = backendPtr.get();
     auto engine = Engine{std::move(backendPtr), makeEngineTestDevice(), makePropertyDecoderFactory()};
     auto const desc = PlaybackInput{.filePath = "test.flac"};
 

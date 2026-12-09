@@ -136,7 +136,7 @@ namespace ao::library::test
 
     SECTION("dropping the active transaction")
     {
-      auto discarded = std::move(preview);
+      auto const discarded = std::move(preview);
     }
 
     CHECK_FALSE(dictionary.findId("preview-only"));
@@ -230,7 +230,7 @@ namespace ao::library::test
       REQUIRE(transaction.commit());
     }
 
-    auto reopened = makeTestMusicLibrary(temp.path(), databasePath);
+    auto const reopened = makeTestMusicLibrary(temp.path(), databasePath);
     CHECK(reopened.dictionary().get(id) == "persistent");
     CHECK(reopened.dictionary().findId("persistent") == id);
   }
@@ -311,7 +311,7 @@ namespace ao::library::test
     auto const batchText = [](std::string_view const prefix, std::uint32_t const batch, std::uint32_t const index)
     { return std::string{prefix} + std::to_string(batch) + "_" + std::to_string(index); };
 
-    auto reader = [&]
+    auto const reader = [&]
     {
       ready.count_down();
       start.wait();

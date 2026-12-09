@@ -216,7 +216,7 @@ namespace ao::utility
     if (!spellingRes->is_absolute())
     {
       auto ec = std::error_code{};
-      auto cwd = std::filesystem::current_path(ec);
+      auto const cwd = std::filesystem::current_path(ec);
 
       if (ec)
       {
@@ -270,7 +270,7 @@ namespace ao::utility
     }
 
     auto ec = std::error_code{};
-    auto resolved = std::filesystem::weakly_canonical(*accessRes, ec);
+    auto const resolved = std::filesystem::weakly_canonical(*accessRes, ec);
 
     if (ec)
     {

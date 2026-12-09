@@ -43,7 +43,7 @@ namespace ao::tui::test
 
         for (std::size_t index = 0; index < 15; ++index)
         {
-          auto value = std::format("Cand{:02}", index);
+          auto const value = std::format("Cand{:02}", index);
           items.push_back(rt::CompletionItem{.displayText = value, .insertText = value});
         }
 

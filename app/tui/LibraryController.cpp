@@ -300,7 +300,7 @@ namespace ao::tui
 
     if (trackId != kInvalidTrackId)
     {
-      auto snapshot = _library.snapshot();
+      auto const snapshot = _library.snapshot();
 
       if (auto const sectionsRes = uimodel::loadTrackCreditsEditorBaseline(snapshot, std::span{&trackId, 1});
           sectionsRes)
@@ -1318,7 +1318,7 @@ namespace ao::tui
 
   void LibraryController::refreshActiveList()
   {
-    if (auto res = refreshKeepingSelection(); !res)
+    if (auto const res = refreshKeepingSelection(); !res)
     {
       recoverWorkspaceView(false);
     }
@@ -1479,7 +1479,7 @@ namespace ao::tui
 
     for (std::size_t groupIndex = 0; groupIndex < groupCount; ++groupIndex)
     {
-      auto group = projectionPtr->groupAt(groupIndex);
+      auto const group = projectionPtr->groupAt(groupIndex);
 
       if (group.rows.count == 0)
       {

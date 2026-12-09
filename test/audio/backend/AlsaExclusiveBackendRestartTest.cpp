@@ -119,7 +119,7 @@ namespace ao::audio::backend::test
 
     NativePcmScript* activeNativePcmScript()
     {
-      auto* const probe = activeOwnerPcmProbe();
+      auto const* const probe = activeOwnerPcmProbe();
       return probe != nullptr ? probe->nativeScript : nullptr;
     }
 
@@ -377,7 +377,7 @@ namespace ao::audio::backend::test
     PcmFault* workerFault(::snd_pcm_t const* pcm)
     {
       // Only this open handle, and not the owner's drop/prepare after join.
-      auto& active = registration();
+      auto const& active = registration();
       return active.pcm.load() == pcm && active.script->owner != std::this_thread::get_id() ? active.script : nullptr;
     }
 
@@ -385,8 +385,8 @@ namespace ao::audio::backend::test
     {
       // The owner has requested pause, and the worker is applying it before
       // another availability check. An ordinary readiness probe cannot wake us.
-      if (auto* const fault = workerFault(pcm); fault != nullptr && fault->pauseAtCommit != nullptr &&
-                                                fault->pauseAtCommit->optAvailCallsAtPause == fault->availCalls)
+      if (auto const* const fault = workerFault(pcm); fault != nullptr && fault->pauseAtCommit != nullptr &&
+                                                      fault->pauseAtCommit->optAvailCallsAtPause == fault->availCalls)
       {
         fault->pauseAtCommit->optAvailCallsAtPause.reset();
         fault->pauseAtCommit->pauseObserved.release();
@@ -693,7 +693,7 @@ namespace ao::audio::backend::test
         ++transfer.successfulStarts;
         transfer.renderCallsAtStart = transfer.target->counts().renderCalls;
 
-        if (auto* const running = fault->runningFailure;
+        if (auto const* const running = fault->runningFailure;
             running != nullptr && running->pause != nullptr && transfer.successfulStarts == 1)
         {
           running->pause->readyToPause.release();
@@ -951,7 +951,7 @@ namespace ao::audio::backend::test
     }
 
     bool sawNumericGraph = false;
-    auto numericSub = playback.registry.subscribe(
+    auto const numericSub = playback.registry.subscribe(
       kPcmAddress,
       [&](flow::Graph const& graph)
       { sawNumericGraph = sawNumericGraph || std::ranges::any_of(graph.connections, &flow::Connection::isActive); });
@@ -1170,7 +1170,7 @@ namespace ao::audio::backend::test
   TEST_CASE("AlsaExclusiveBackend - a legacy numeric ID is unavailable before native PCM open")
   {
     auto pcmProbe = PcmProbe{};
-    auto guard = observePcm(pcmProbe);
+    auto const guard = observePcm(pcmProbe);
     auto target = RecordingRenderTarget{};
     auto const device = Device{.id = DeviceId{"hw:2,0"},
                                .displayName = "Legacy ALSA endpoint",
@@ -1236,7 +1236,7 @@ namespace ao::audio::backend::test
       expectedUnderruns = 1;
     }
 
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     playback.target.supplyPositionFrames(13);
@@ -1286,8 +1286,8 @@ namespace ao::audio::backend::test
       fault.availError = -EBADF;
     }
 
-    auto exited = fault.exited.get_future();
-    auto guard = arm(fault);
+    auto const exited = fault.exited.get_future();
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     // Let a buggy worker drain real PCM on a second attempt instead of busy-looping.
@@ -1311,7 +1311,7 @@ namespace ao::audio::backend::test
   {
     auto fault = PcmFault{};
     fault.resumeResult = -EAGAIN;
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     playback.backend.start();
@@ -1343,12 +1343,12 @@ namespace ao::audio::backend::test
       fault.transfer.commitError = -EAGAIN;
     }
 
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     playback.target.supplyPositionFrames(13);
     playback.target.drainWhenEmpty();
-    auto exited = fault.exited.get_future();
+    auto const exited = fault.exited.get_future();
     playback.backend.start();
     REQUIRE(exited.wait_for(kCallbackTimeout) == std::future_status::ready);
     playback.backend.stop();
@@ -1391,14 +1391,14 @@ namespace ao::audio::backend::test
     // The private PCM stays PREPARED. Inject successful resume without a
     // kernel suspend, preserving the real commit and its single position credit.
     fault.resumeResult = 0;
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     requireExplicitPcmStart();
     fault.transfer.target = &playback.target;
     playback.target.supplyPositionFrames(13);
     playback.target.drainWhenEmpty();
-    auto exited = fault.exited.get_future();
+    auto const exited = fault.exited.get_future();
     playback.backend.start();
     REQUIRE(exited.wait_for(kCallbackTimeout) == std::future_status::ready);
     playback.backend.stop();
@@ -1422,7 +1422,7 @@ namespace ao::audio::backend::test
     auto fault = PcmFault{};
     fault.availError = 0;
     fault.pauseAtCommit = &pause;
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     requireExplicitPcmStart();
@@ -1433,7 +1433,7 @@ namespace ao::audio::backend::test
     fault.transfer.target = &playback.target;
     playback.target.supplyPositionFrames(13);
     playback.target.drainWhenEmpty();
-    auto exited = fault.exited.get_future();
+    auto const exited = fault.exited.get_future();
     playback.backend.start();
     REQUIRE(pause.readyToPause.try_acquire_for(kCallbackTimeout));
     playback.backend.pause();
@@ -1476,12 +1476,12 @@ namespace ao::audio::backend::test
     }
 
     fault.optShortReadState = state;
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     playback.target.supplyPositionFrames(13);
     playback.target.drainWhenEmpty();
-    auto exited = fault.exited.get_future();
+    auto const exited = fault.exited.get_future();
     playback.backend.start();
     REQUIRE(exited.wait_for(kCallbackTimeout) == std::future_status::ready);
     playback.backend.stop();
@@ -1529,13 +1529,13 @@ namespace ao::audio::backend::test
       fault.prepareError = -EAGAIN;
     }
 
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     requireExplicitPcmStart();
     fault.transfer.target = &playback.target;
     playback.target.supplyPositionFrames(13);
-    auto exited = fault.exited.get_future();
+    auto const exited = fault.exited.get_future();
     playback.backend.start();
 
     if (running.pause != nullptr)
@@ -1609,12 +1609,12 @@ namespace ao::audio::backend::test
       expectedPrepares = 1;
     }
 
-    auto guard = arm(fault);
+    auto const guard = arm(fault);
     auto playback = PlaybackFixture{};
     playback.requireOpen();
     playback.target.supplyPositionFrames(13, 29);
     playback.target.drainWhenEmpty();
-    auto exited = fault.exited.get_future();
+    auto const exited = fault.exited.get_future();
     playback.backend.start();
     REQUIRE(exited.wait_for(kCallbackTimeout) == std::future_status::ready);
     playback.backend.stop();

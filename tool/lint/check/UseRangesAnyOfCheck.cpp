@@ -54,22 +54,24 @@ namespace clang::tidy::modernize
       return;
     }
 
-    auto rangeMatcher = expr().bind("range");
-    auto predicateMatcher = expr().bind("pred");
+    auto const rangeMatcher = expr().bind("range");
+    auto const predicateMatcher = expr().bind("pred");
 
-    auto algoCall = cxxOperatorCallExpr(
+    auto const algoCall = cxxOperatorCallExpr(
       hasOverloadedOperatorName("()"), hasArgument(1, rangeMatcher), hasArgument(2, predicateMatcher));
-    auto boundAlgoCall = expr(algoCall).bind("algo_call");
+    auto const boundAlgoCall = expr(algoCall).bind("algo_call");
 
-    auto endCall = anyOf(callExpr().bind("end_call"), cxxMemberCallExpr(callee(cxxMethodDecl(hasName("end")))));
+    auto const endCall = anyOf(callExpr().bind("end_call"), cxxMemberCallExpr(callee(cxxMethodDecl(hasName("end")))));
 
-    auto findEqEnd = binaryOperation(hasOperatorName("=="),
-                                     hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
-                       .bind("find_eq");
+    auto const findEqEnd =
+      binaryOperation(
+        hasOperatorName("=="), hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
+        .bind("find_eq");
 
-    auto findNeEnd = binaryOperation(hasOperatorName("!="),
-                                     hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
-                       .bind("find_ne");
+    auto const findNeEnd =
+      binaryOperation(
+        hasOperatorName("!="), hasOperands(ignoringParenImpCasts(boundAlgoCall), ignoringParenImpCasts(endCall)))
+        .bind("find_ne");
 
     finder->addMatcher(findEqEnd, this);
     finder->addMatcher(findNeEnd, this);

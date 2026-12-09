@@ -178,7 +178,7 @@ namespace ao::tui::test
     auto model = ListNavigationModel{};
     model.setTree(uimodel::buildListTreeProjection(catalog, {}), rt::kAllTracksListId);
     auto regions = NavigationHitRegions{};
-    auto render = [&]
+    auto const render = [&]
     {
       return renderElement(
         navigationPanel(catalog, model, rt::kAllTracksListId, {.focused = true, .regions = &regions}), 26, 12);
@@ -210,7 +210,7 @@ namespace ao::tui::test
     model.setTree(uimodel::buildListTreeProjection(catalog, lists), ListId{1});
     REQUIRE(model.trySelect(ListId{1}));
     auto regions = NavigationHitRegions{};
-    auto render = [&]
+    auto const render = [&]
     {
       return renderElement(
         navigationPanel(catalog, model, ListId{1}, {.columns = 26, .focused = true, .regions = &regions}), 26, 12);
@@ -325,7 +325,7 @@ namespace ao::tui::test
   TEST_CASE("NavigationPanel - Tracks advertises focus only for a docked list using the current binding")
   {
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto shell = ShellInteractionModel{};
+    auto const shell = ShellInteractionModel{};
     auto state = StatusBarViewState{.terminalColumns = 80, .navigationDocked = true, .shell = &shell};
     CHECK(renderText(statusBar(catalog, state, defaultKeymapPlan()), 80).contains("Tab lists"));
     auto keymap = uimodel::KeymapModel{defaultKeymap()};

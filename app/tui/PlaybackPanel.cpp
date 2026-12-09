@@ -264,7 +264,7 @@ namespace ao::tui
   {
     using namespace ftxui;
 
-    auto fallbackState = rt::PlaybackTransportSnapshot{};
+    auto const fallbackState = rt::PlaybackTransportSnapshot{};
     auto const& state = view.playbackState == nullptr ? fallbackState : *view.playbackState;
     auto const succession = view.succession == nullptr ? rt::PlaybackSuccessionSnapshot{} : *view.succession;
     // One padded target stays stable across modes and languages.

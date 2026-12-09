@@ -18,15 +18,15 @@ namespace ao::query::test
 {
   TEST_CASE("PlanEvaluator - matches unquoted title LIKE substrings")
   {
-    auto expr = parseOk("$title ~ Test");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$title ~ Test");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Test Title"};
+    auto const track1 = TestTrack{"Test Title"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Another Title"};
+    auto const track2 = TestTrack{"Another Title"};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
   }
@@ -34,17 +34,17 @@ namespace ao::query::test
   TEST_CASE("PlanEvaluator - matches Unicode caseless title substrings")
   {
     auto const plan = compileOk(parseOk(R"($title ~ "DVOŘÁK STRASSE")"));
-    auto evaluator = PlanEvaluator{};
-    auto track = TestTrack{"Dvořák Straße"};
+    auto const evaluator = PlanEvaluator{};
+    auto const track = TestTrack{"Dvořák Straße"};
 
     CHECK(evaluator.matchesFullPlan(plan, track.view()));
   }
 
   TEST_CASE("PlanEvaluator - applies full Unicode case folding")
   {
-    auto evaluator = PlanEvaluator{};
-    auto germanTrack = TestTrack{"Die Straße"};
-    auto greekTrack = TestTrack{"Οδυσσεύς"};
+    auto const evaluator = PlanEvaluator{};
+    auto const germanTrack = TestTrack{"Die Straße"};
+    auto const greekTrack = TestTrack{"Οδυσσεύς"};
 
     CHECK(evaluator.matchesFullPlan(compileOk(parseOk(R"($title ~ "STRASSE")")), germanTrack.view()));
     CHECK(evaluator.matchesFullPlan(compileOk(parseOk(R"($title ~ "ΟΔΥΣΣΕΎΣ")")), greekTrack.view()));
@@ -73,76 +73,76 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches title equality case-sensitively")
   {
-    auto expr = parseOk("$title = 'Hello World'");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$title = 'Hello World'");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Hello World"};
+    auto const track1 = TestTrack{"Hello World"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"hello world"}; // case-sensitive
+    auto const track2 = TestTrack{"hello world"}; // case-sensitive
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Hello"};
+    auto const track3 = TestTrack{"Hello"};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
   }
 
   TEST_CASE("PlanEvaluator - matches title inequality case-sensitively")
   {
-    auto expr = parseOk("$title != 'Hello'");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$title != 'Hello'");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Hello World"};
+    auto const track1 = TestTrack{"Hello World"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Hello"};
+    auto const track2 = TestTrack{"Hello"};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Goodbye"};
+    auto const track3 = TestTrack{"Goodbye"};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == true);
   }
 
   TEST_CASE("PlanEvaluator - compares titles below a string bound")
   {
-    auto expr = parseOk("$title < 'zoo'");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$title < 'zoo'");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"apple"};
+    auto const track1 = TestTrack{"apple"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"zoo"};
+    auto const track2 = TestTrack{"zoo"};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"zooExtra"};
+    auto const track3 = TestTrack{"zooExtra"};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
   }
 
   TEST_CASE("PlanEvaluator - compares titles above a string bound case-sensitively")
   {
-    auto expr = parseOk("$title > 'apple'");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk("$title > 'apple'");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"banana"};
+    auto const track1 = TestTrack{"banana"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"apple"};
+    auto const track2 = TestTrack{"apple"};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Apple"}; // case-sensitive
+    auto const track3 = TestTrack{"Apple"}; // case-sensitive
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == false);
   }
@@ -233,19 +233,19 @@ namespace ao::query::test
 
   TEST_CASE("PlanEvaluator - matches quoted title LIKE substrings")
   {
-    auto expr = parseOk(R"($title ~ "Bach")");
-    auto plan = compileOk(expr);
-    auto evaluator = PlanEvaluator{};
+    auto const expr = parseOk(R"($title ~ "Bach")");
+    auto const plan = compileOk(expr);
+    auto const evaluator = PlanEvaluator{};
 
-    auto track1 = TestTrack{"Bach Greatest Hits"};
+    auto const track1 = TestTrack{"Bach Greatest Hits"};
     auto result = evaluator.matchesFullPlan(plan, track1.view());
     CHECK(result == true);
 
-    auto track2 = TestTrack{"Mozart Symphony"};
+    auto const track2 = TestTrack{"Mozart Symphony"};
     result = evaluator.matchesFullPlan(plan, track2.view());
     CHECK(result == false);
 
-    auto track3 = TestTrack{"Bach"};
+    auto const track3 = TestTrack{"Bach"};
     result = evaluator.matchesFullPlan(plan, track3.view());
     CHECK(result == true);
   }

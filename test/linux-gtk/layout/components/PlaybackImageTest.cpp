@@ -754,7 +754,7 @@ namespace ao::gtk::layout::test
       rt::test::addReadyAudioProvider(fixture.runtime());
       ao::gtk::test::drainGtkEvents();
 
-      auto firstImagePtr = ao::gtk::test::makePixbuf(80, 80);
+      auto const firstImagePtr = ao::gtk::test::makePixbuf(80, 80);
       firstImagePtr->fill(0xff0000ffU);
       imageCachePtr->put(ImageCacheKey::full(coverResourceId), firstImagePtr);
 
@@ -780,7 +780,7 @@ namespace ao::gtk::layout::test
 
       auto& runtime = fixture.runtime();
       auto const importPath = fixture.runtime().musicRoot() / "cover-import.yaml";
-      auto secondImagePtr = ao::gtk::test::makePixbuf(96, 48);
+      auto const secondImagePtr = ao::gtk::test::makePixbuf(96, 48);
       secondImagePtr->fill(0x0000ffffU);
       auto const secondCover = ao::gtk::test::encodePng(secondImagePtr);
       ao::gtk::test::installCoverCacheEntry(fixture.cacheDirectory(), secondCover);

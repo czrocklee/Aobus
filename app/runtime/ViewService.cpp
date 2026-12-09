@@ -326,7 +326,7 @@ namespace ao::rt
   {
     _implPtr->ensureOnExecutor();
     auto const timer = rt::ScopedTimer{"ViewService::setFilter"};
-    auto it = _implPtr->views.find(viewId);
+    auto const it = _implPtr->views.find(viewId);
 
     if (it == _implPtr->views.end())
     {
@@ -392,7 +392,7 @@ namespace ao::rt
   Result<> ViewService::setPresentation(ViewId viewId, TrackPresentationSpec const& presentation)
   {
     _implPtr->ensureOnExecutor();
-    auto it = _implPtr->views.find(viewId);
+    auto const it = _implPtr->views.find(viewId);
 
     if (it == _implPtr->views.end())
     {
@@ -432,7 +432,7 @@ namespace ao::rt
   Result<> ViewService::setSelection(ViewId viewId, std::vector<TrackId> selection)
   {
     _implPtr->ensureOnExecutor();
-    auto it = _implPtr->views.find(viewId);
+    auto const it = _implPtr->views.find(viewId);
 
     if (it == _implPtr->views.end())
     {

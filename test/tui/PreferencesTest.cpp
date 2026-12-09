@@ -30,7 +30,7 @@ namespace ao::tui::test
 {
   TEST_CASE("Preferences - rejects malformed and unsupported saved values without rewriting them")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
 
     for (auto const* document : {"preferences: [",
@@ -55,7 +55,7 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - missing groups use defaults and valid numeric boundaries round trip")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     auto store = rt::ConfigStore{path};
     auto loadedRes = loadPreferences(store);
@@ -75,7 +75,7 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - existing version one documents default to a single panel separator")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     std::ofstream{path} << "preferences: {version: 1, coverArtMode: off}";
     auto store = rt::ConfigStore{path};
@@ -88,7 +88,7 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - title formats preserve defaults and round trip disabled and custom values")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     std::ofstream{path} << "preferences: {version: 1}";
     auto store = rt::ConfigStore{path};
@@ -112,7 +112,7 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - round trips language and preserves sibling keymap writes")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     std::ofstream{path} << "foreign:\n  retained: yes\n";
     auto store = rt::ConfigStore{path};
@@ -148,14 +148,14 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - accepts every selectable catalog locale and excludes pseudo")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     auto store = rt::ConfigStore{path};
 
     for (auto const& locale : i18n::availableCatalogLocales())
     {
       INFO(locale.tag);
-      auto preferences = Preferences{.language = std::string{locale.tag}};
+      auto const preferences = Preferences{.language = std::string{locale.tag}};
       REQUIRE(savePreferences(store, preferences));
       auto reopened = rt::ConfigStore{path};
       auto loadedRes = loadPreferences(reopened);
@@ -170,7 +170,7 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - rejects invalid values without replacing the saved document")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     auto store = rt::ConfigStore{path};
     REQUIRE(savePreferences(store, Preferences{}));
@@ -191,7 +191,7 @@ namespace ao::tui::test
 
   TEST_CASE("Preferences - a newer version is reported before its fields and never overwritten")
   {
-    auto temp = ao::test::TempDir{};
+    auto const temp = ao::test::TempDir{};
     auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
     // A field this build rejects must not decide the outcome for a newer document.
     auto const document = std::string{"preferences: {version: 2, wheelStep: 0, fromTheFuture: true}"};
@@ -214,7 +214,7 @@ namespace ao::tui::test
     /// Loads the three groups as the TUI startup does, then reports what it could not use.
     std::vector<std::string> reportedConfigLoadFailures(std::string const& document)
     {
-      auto temp = ao::test::TempDir{};
+      auto const temp = ao::test::TempDir{};
       auto const path = std::filesystem::path{temp.path()} / "tui.yaml";
       std::ofstream{path} << document;
       auto store = rt::ConfigStore{path};

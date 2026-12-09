@@ -82,7 +82,7 @@ namespace ao::library::test
     CHECK(optView->property().uri() == "created.flac");
     REQUIRE(transaction.commit());
 
-    auto readTransaction = fixture.library.readTransaction();
+    auto const readTransaction = fixture.library.readTransaction();
     auto const optCommitted = fixture.store.reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optCommitted);
     CHECK(optCommitted->metadata().title() == "Created Track");
@@ -138,7 +138,7 @@ namespace ao::library::test
     CHECK(optView->property().uri() == "updated.flac");
     REQUIRE(transaction.commit());
 
-    auto readTransaction = fixture.library.readTransaction();
+    auto const readTransaction = fixture.library.readTransaction();
     auto const optCommitted = fixture.store.reader(readTransaction).get(trackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optCommitted);
     CHECK(optCommitted->metadata().title() == "Updated Track");
@@ -253,7 +253,7 @@ namespace ao::library::test
 
       try
       {
-        [[maybe_unused]] auto res = updatePreparedTrackRecord(updateWriter, trackId, updatedHot, updatedCold);
+        [[maybe_unused]] auto const res = updatePreparedTrackRecord(updateWriter, trackId, updatedHot, updatedCold);
         FAIL("updatePreparedTrackRecord should abort when the cold reservation cannot fit");
       }
       catch (lmdb::detail::TransactionFailure const& transactionFailure)
@@ -265,7 +265,7 @@ namespace ao::library::test
     REQUIRE(optFailure);
     CHECK(optFailure->code == Error::Code::StorageFull);
 
-    auto readTransaction = library.readTransaction();
+    auto const readTransaction = library.readTransaction();
     auto const optView = library.tracks().reader(readTransaction).get(trackId);
     REQUIRE(optView);
     CHECK(optView->metadata().title() == "Original");

@@ -237,7 +237,7 @@ namespace ao::audio::backend::detail::test
                             SPA_FORMAT_AUDIO_channels,
                             SPA_POD_Int(2),
                             0);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto const optNative = parseRawStreamObservation(pod);
       REQUIRE(optNative);
@@ -263,7 +263,7 @@ namespace ao::audio::backend::detail::test
                             SPA_FORMAT_AUDIO_channels,
                             SPA_POD_Int(2),
                             0);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto const optFormat = currentFormatFromNodeParam(SPA_PARAM_Format, pod);
       REQUIRE(optFormat);
@@ -291,7 +291,7 @@ namespace ao::audio::backend::detail::test
                           SPA_FORMAT_AUDIO_channels,
                           SPA_POD_Int(2),
                           0);
-    auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+    auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
     CHECK_FALSE(parseRawStreamObservation(pod));
   }
@@ -318,7 +318,7 @@ namespace ao::audio::backend::detail::test
                             SPA_FORMAT_AUDIO_channels,
                             SPA_POD_Int(2),
                             0);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       CHECK_FALSE(parseRawStreamObservation(pod));
     }
@@ -339,7 +339,7 @@ namespace ao::audio::backend::detail::test
                             SPA_FORMAT_AUDIO_channels,
                             SPA_POD_Int(0),
                             0);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       CHECK_FALSE(parseRawStreamObservation(pod));
     }
@@ -362,7 +362,7 @@ namespace ao::audio::backend::detail::test
                             SPA_FORMAT_AUDIO_channels,
                             SPA_POD_Int(258),
                             0);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       CHECK_FALSE(parseRawStreamObservation(pod));
     }
@@ -386,7 +386,7 @@ namespace ao::audio::backend::detail::test
                           SPA_FORMAT_AUDIO_channels,
                           SPA_POD_Int(2),
                           0);
-    auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+    auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
     auto cache = std::unordered_map<std::uint32_t, RawStreamFormat>{};
     updateCurrentFormatFromNodeParam(cache, 42, SPA_PARAM_Format, pod);
@@ -746,7 +746,7 @@ namespace ao::audio::backend::detail::test
       auto f = ::spa_pod_frame{};
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
       ::spa_pod_builder_add(&b, SPA_PROP_volume, SPA_POD_Float(0.5F), SPA_PROP_mute, SPA_POD_Bool(true), 0);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -763,7 +763,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -783,7 +783,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -801,7 +801,7 @@ namespace ao::audio::backend::detail::test
       auto const vols1 = std::to_array<float>({0.5F, 0.5F});
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols1.size(), utility::layout::asLegacyPtr<float>(vols1.data()));
-      auto* pod1 = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f1));
+      auto const* pod1 = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f1));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod1);
@@ -813,7 +813,7 @@ namespace ao::audio::backend::detail::test
       auto const vols2 = std::to_array<float>({0.25F, 0.25F});
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols2.size(), utility::layout::asLegacyPtr<float>(vols2.data()));
-      auto* pod2 = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f2));
+      auto const* pod2 = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f2));
 
       mergeSinkProps(props, pod2);
 
@@ -841,7 +841,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_softVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, softVols.size(), utility::layout::asLegacyPtr<float>(softVols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -867,7 +867,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
 
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -900,7 +900,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
 
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -928,7 +928,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -947,7 +947,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
       ::spa_pod_builder_prop(&b, SPA_PROP_volume, 0);
       ::spa_pod_builder_float(&b, 0.25F);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -968,7 +968,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -996,7 +996,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, SPA_POD_PROP_FLAG_HARDWARE);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1023,7 +1023,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1047,7 +1047,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_softVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, softVols.size(), utility::layout::asLegacyPtr<float>(softVols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1074,7 +1074,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_softVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, softVols.size(), utility::layout::asLegacyPtr<float>(softVols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1096,7 +1096,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_softVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, softVols.size(), utility::layout::asLegacyPtr<float>(softVols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1122,7 +1122,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_softVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, softVols.size(), utility::layout::asLegacyPtr<float>(softVols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1141,7 +1141,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1160,7 +1160,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, vols.size(), utility::layout::asLegacyPtr<float>(vols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1186,7 +1186,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_prop(&b, SPA_PROP_softVolumes, 0);
       ::spa_pod_builder_array(
         &b, sizeof(float), SPA_TYPE_Float, softVols.size(), utility::layout::asLegacyPtr<float>(softVols.data()));
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1203,7 +1203,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
       ::spa_pod_builder_prop(&b, SPA_PROP_volume, SPA_POD_PROP_FLAG_HARDWARE);
       ::spa_pod_builder_float(&b, 0.5F);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);
@@ -1220,7 +1220,7 @@ namespace ao::audio::backend::detail::test
       ::spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
       ::spa_pod_builder_prop(&b, SPA_PROP_volume, 0);
       ::spa_pod_builder_float(&b, 0.5F);
-      auto* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
+      auto const* pod = static_cast<::spa_pod*>(::spa_pod_builder_pop(&b, &f));
 
       auto props = SinkProps{};
       mergeSinkProps(props, pod);

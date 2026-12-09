@@ -489,7 +489,7 @@ namespace ao::winui
       return;
     }
 
-    auto button = winrt::Microsoft::UI::Xaml::Controls::Button{};
+    auto const button = winrt::Microsoft::UI::Xaml::Controls::Button{};
     button.Content(text);
     button.HorizontalAlignment(HorizontalAlignment::Stretch);
     _creditClickRevokers.push_back(button.Click(

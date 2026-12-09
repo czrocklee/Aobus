@@ -38,7 +38,7 @@ namespace ao::gtk::test
     auto window = Gtk::Window{};
 
     {
-      auto token = coordinator.registerToplevel(window);
+      auto const token = coordinator.registerToplevel(window);
       CHECK(window.has_css_class("ao-theme-classic"));
 
       coordinator.setTheme(uimodel::ThemePreset::Modern);

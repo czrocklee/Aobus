@@ -142,11 +142,11 @@ namespace ao::gtk::test
                                      { std::ignore = addAlbumTrack(musicLibrary, "Album"); }};
     auto& runtime = fixture.runtime();
     auto const textCatalog = ao::test::messageCatalog("de-DE");
-    auto cache = TrackRowCache{runtime.library(), textCatalog};
+    auto const cache = TrackRowCache{runtime.library(), textCatalog};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
     auto window = Gtk::Window{};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const modelPtr = TrackListModel::create(cache);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto page = TrackViewPage{rt::kAllTracksListId,
                               modelPtr,
@@ -181,8 +181,8 @@ namespace ao::gtk::test
       .optPresentation = rt::NavigationPresentation{.spec = original},
     }));
     auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto cache = TrackRowCache{runtime.library(), textCatalog};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const cache = TrackRowCache{runtime.library(), textCatalog};
+    auto const modelPtr = TrackListModel::create(cache);
     modelPtr->bindProjection(ao::test::requireValue(runtime.views().findTrackListProjection(viewId)));
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto imageCache = ImageCache{200};
@@ -247,12 +247,12 @@ namespace ao::gtk::test
                                      { albumTrackId = addAlbumTrack(musicLibrary, "Album"); }};
     auto& runtime = fixture.runtime();
     auto const textCatalog = ao::test::messageCatalog("de-DE");
-    auto cache = TrackRowCache{runtime.library(), textCatalog};
+    auto const cache = TrackRowCache{runtime.library(), textCatalog};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
     auto window = Gtk::Window{};
 
-    auto modelPtr = TrackListModel::create(cache);
+    auto const modelPtr = TrackListModel::create(cache);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
 
     auto page = TrackViewPage{rt::kAllTracksListId,
@@ -267,12 +267,12 @@ namespace ao::gtk::test
 
     SECTION("album grouped section header reserves a fixed cover slot")
     {
-      auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
       sourcePtr->addInitial(albumTrackId);
 
-      auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+      auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
         runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
-      auto presentation = rt::TrackPresentationSpec{.groupBy = rt::TrackGroupKey::Album};
+      auto const presentation = rt::TrackPresentationSpec{.groupBy = rt::TrackGroupKey::Album};
       projectionPtr->setPresentation(presentation);
       modelPtr->bindProjection(projectionPtr);
       page.applyPresentation(projectionPtr->presentation());
@@ -307,12 +307,12 @@ namespace ao::gtk::test
 
     SECTION("non-album grouped section header displays its semantic monogram")
     {
-      auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+      auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
       sourcePtr->addInitial(albumTrackId);
 
-      auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+      auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
         runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
-      auto presentation = rt::TrackPresentationSpec{
+      auto const presentation = rt::TrackPresentationSpec{
         .groupBy = rt::TrackGroupKey::Year,
         .sortBy = {{.field = rt::TrackSortField::Year}},
       };
@@ -340,7 +340,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto cache = TrackRowCache{runtime.library(), textCatalog};
+    auto const cache = TrackRowCache{runtime.library(), textCatalog};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
@@ -400,16 +400,16 @@ namespace ao::gtk::test
     auto& runtime = fixture.runtime();
     REQUIRE(trackIds.size() == kTrackCount);
 
-    auto sourcePtr = rt::test::makeMutableTrackSource(trackIds);
+    auto const sourcePtr = rt::test::makeMutableTrackSource(trackIds);
     auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
     auto imageCache = ImageCache{200};
     auto thumbnailLoader = ResourceImageLoader{runtime.resourceBytes(), imageCache, runtime.async()};
 
-    auto materializedRowsForPage = [&]
+    auto const materializedRowsForPage = [&]
     {
-      auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-      auto modelPtr = TrackListModel::create(rowCache);
+      auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+      auto const modelPtr = TrackListModel::create(rowCache);
       modelPtr->bindProjection(projectionPtr);
       auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
       auto page = TrackViewPage{rt::kAllTracksListId,
@@ -562,9 +562,9 @@ namespace ao::gtk::test
           .spec = manual,
         },
     }));
-    auto projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(cache);
     modelPtr->bindProjection(projectionPtr);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto imageCache = ImageCache{200};
@@ -593,12 +593,12 @@ namespace ao::gtk::test
       REQUIRE(columnsPtr);
       return columnsPtr;
     };
-    auto checkCellAlignment = [&page]
+    auto const checkCellAlignment = [&page]
     {
       REQUIRE(tryPumpGtkEventsUntil(
         [&page]
         {
-          auto* const label = findWidgetByClass<Gtk::Label>(page, "ao-track-title-cell");
+          auto const* const label = findWidgetByClass<Gtk::Label>(page, "ao-track-title-cell");
           return label != nullptr && label->get_text() == "Track";
         }));
       auto* const titleLabel = findWidgetByClass<Gtk::Label>(page, "ao-track-title-cell");
@@ -689,9 +689,9 @@ namespace ao::gtk::test
     REQUIRE(sourceIdsRes);
     REQUIRE(sourceIdsRes->size() == 2);
     auto const& initialTrackIds = *sourceIdsRes;
-    auto projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(cache);
+    auto const projectionPtr = ao::test::requireValue(runtime.views().findTrackListProjection(viewId));
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(cache);
     modelPtr->bindProjection(projectionPtr);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto imageCache = ImageCache{200};
@@ -743,7 +743,7 @@ namespace ao::gtk::test
     GdkContentProvider* rawProvider = nullptr;
     ::g_signal_emit_by_name(dragSourcePtr->gobj(), "prepare", 1.0, 1.0, &rawProvider);
     REQUIRE(rawProvider != nullptr);
-    auto providerPtr = utility::makeUniquePtr<::g_object_unref>(rawProvider);
+    auto const providerPtr = utility::makeUniquePtr<::g_object_unref>(rawProvider);
     auto dropValue = Glib::Value<std::string>{};
     dropValue.init(Glib::Value<std::string>::value_type());
     GError* rawError = nullptr;
@@ -778,7 +778,7 @@ namespace ao::gtk::test
     REQUIRE(tryPumpGtkEventsUntil(
       [&page]
       {
-        auto* const label = findLabelByText(page, "Moved 1 track in Manual Order.");
+        auto const* const label = findLabelByText(page, "Moved 1 track in Manual Order.");
         return label != nullptr && label->get_visible();
       }));
   }
@@ -792,10 +792,10 @@ namespace ao::gtk::test
       { trackId = library::test::addTrackWithUniqueFixtureUri(musicLibrary, {.title = "Initial title"}); }};
     auto& runtime = fixture.runtime();
     auto const& library = runtime.library();
-    auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     sourcePtr->addInitial(trackId);
     auto const& textCatalog = ao::test::englishMessageCatalog();
-    auto rowCache = TrackRowCache{library, textCatalog};
+    auto const rowCache = TrackRowCache{library, textCatalog};
     auto modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr}));
     auto columnLayouts = uimodel::TrackColumnLayouts{library.changes()};
@@ -890,12 +890,12 @@ namespace ao::gtk::test
       GtkRuntimeFixture{[&](library::MusicLibrary& musicLibrary)
                         { trackId = library::test::addTrackWithUniqueFixtureUri(musicLibrary, {.title = "Before"}); }};
     auto& runtime = fixture.runtime();
-    auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     sourcePtr->addInitial(trackId);
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       runtime.views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
-    auto rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(rowCache);
+    auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(rowCache);
     modelPtr->bindProjection(projectionPtr);
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto imageCache = ImageCache{200};
@@ -918,7 +918,7 @@ namespace ao::gtk::test
 
     for (auto* const stack : collectAll<Gtk::Stack>(page))
     {
-      auto* const label = dynamic_cast<Gtk::Label*>(stack->get_child_by_name("display"));
+      auto const* const label = dynamic_cast<Gtk::Label*>(stack->get_child_by_name("display"));
 
       if (label != nullptr && label->get_text() == "Before")
       {

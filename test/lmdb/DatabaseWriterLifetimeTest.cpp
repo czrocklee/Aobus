@@ -44,7 +44,7 @@ namespace ao::lmdb::test
       auto const temp = ao::test::TempDir{};
       auto environment = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 2});
       auto owner = beginWriteTransaction(environment);
-      auto database = openLifetimeDatabase<Database>(owner);
+      auto const database = openLifetimeDatabase<Database>(owner);
       REQUIRE(database.writer(owner).create(key, createStringData("baseline")));
       REQUIRE(owner.commit());
       owner = beginWriteTransaction(environment);
@@ -90,7 +90,7 @@ namespace ao::lmdb::test
 
       {
         auto const snapshot = beginReadTransaction(environment);
-        auto reader = database.reader(snapshot);
+        auto const reader = database.reader(snapshot);
         auto const optValue = reader.get(key);
         REQUIRE(optValue);
         CHECK(utility::bytes::stringView(*optValue) == "after wrapper moves");
@@ -129,7 +129,7 @@ namespace ao::lmdb::test
 
       REQUIRE(owner.commit());
       auto const snapshot = beginReadTransaction(environment);
-      auto reader = database.reader(snapshot);
+      auto const reader = database.reader(snapshot);
       auto const optValue = reader.get(key);
       REQUIRE(optValue);
       CHECK(utility::bytes::stringView(*optValue) == "fresh binding");
@@ -144,11 +144,11 @@ namespace ao::lmdb::test
       auto firstEnvironment = openEnvironment(firstTemp.path(), {.flags = kEnvNoTls, .maxDatabases = 2});
       auto secondEnvironment = openEnvironment(secondTemp.path(), {.flags = kEnvNoTls, .maxDatabases = 2});
       auto setup = beginWriteTransaction(firstEnvironment);
-      auto firstDatabase = openLifetimeDatabase<Database>(setup);
+      auto const firstDatabase = openLifetimeDatabase<Database>(setup);
       REQUIRE(firstDatabase.writer(setup).create(key, createStringData("first baseline")));
       REQUIRE(setup.commit());
       auto secondSetup = beginWriteTransaction(secondEnvironment);
-      auto secondDatabase = openLifetimeDatabase<Database>(secondSetup);
+      auto const secondDatabase = openLifetimeDatabase<Database>(secondSetup);
       REQUIRE(secondDatabase.writer(secondSetup).create(key, createStringData("second baseline")));
       REQUIRE(secondSetup.commit());
       auto owner = beginWriteTransaction(firstEnvironment);
@@ -156,7 +156,7 @@ namespace ao::lmdb::test
       REQUIRE(oldWriter.update(key, createStringData("staged")));
       auto optMovedOwner = std::optional<WriteTransaction>{};
       auto* currentOwner = &owner;
-      auto* currentEnvironment = &firstEnvironment;
+      auto const* currentEnvironment = &firstEnvironment;
       auto const* currentDatabase = &firstDatabase;
       auto expected = std::string_view{"staged"};
 
@@ -240,7 +240,7 @@ namespace ao::lmdb::test
       auto const temp = ao::test::TempDir{};
       auto environment = openEnvironment(temp.path(), {.flags = kEnvNoTls, .maxDatabases = 2});
       auto setup = beginWriteTransaction(environment);
-      auto database = openLifetimeDatabase<Database>(setup);
+      auto const database = openLifetimeDatabase<Database>(setup);
       REQUIRE(database.writer(setup).create(key, createStringData("baseline")));
       REQUIRE(setup.commit());
       auto optWriter = std::optional<typename Database::Writer>{};

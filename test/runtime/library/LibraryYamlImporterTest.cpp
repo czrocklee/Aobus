@@ -333,8 +333,8 @@ namespace ao::rt::test
 
     // The valid peer record and the pre-existing track both stay untouched:
     // the failure happened in the document preflight, before preparation.
-    auto transaction = library.readTransaction();
-    auto reader = library.tracks().reader(transaction);
+    auto const transaction = library.readTransaction();
+    auto const reader = library.tracks().reader(transaction);
     REQUIRE(reader.entryCount() == 1);
     auto const optView = reader.get(existingTrackId, TrackStore::Reader::LoadMode::Both);
     REQUIRE(optView);
@@ -376,7 +376,7 @@ namespace ao::rt::test
         auto const importRes = LibraryYamlImporter{library}.importFromYamlOffline(yamlPath, mode);
         REQUIRE_FALSE(importRes);
         CHECK(importRes.error().code == Error::Code::FormatRejected);
-        auto transaction = library.readTransaction();
+        auto const transaction = library.readTransaction();
         CHECK(library.libraryRevision(transaction) == revision);
         CHECK(library.dictionary().generation() == generation);
         CHECK(library.dictionary().size() == dictionarySize);

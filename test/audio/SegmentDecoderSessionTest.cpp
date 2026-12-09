@@ -441,7 +441,7 @@ namespace ao::audio::test
                     .optSegment = PlaybackSegment{.startFrame = 317, .frameCount = 588, .totalFrames = kCarrierFrames}};
     auto const inspection = ao::test::requireValue(detail::TrackSession::inspect(input, {}));
     CHECK(inspection.info.optTotalFrames == 588);
-    auto prepared =
+    auto const prepared =
       ao::test::requireValue(detail::TrackSession::prepare(input, inspection, inspection.info.outputFormat, {}));
     auto bytes = std::vector<std::byte>(static_cast<std::size_t>(588) * 4);
     CHECK(prepared.sourcePtr->read(bytes) == bytes.size());

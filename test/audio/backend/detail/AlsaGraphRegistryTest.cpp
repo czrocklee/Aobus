@@ -27,12 +27,12 @@ TEST_CASE("AlsaGraphRegistry - delivery-only changes publish without relabelling
   auto registry = AlsaGraphRegistry{};
   auto graph = Graph{};
   std::size_t calls = 0;
-  auto sub = registry.subscribe("hw:0,0",
-                                [&](Graph const& nextGraph)
-                                {
-                                  graph = nextGraph;
-                                  ++calls;
-                                });
+  auto const sub = registry.subscribe("hw:0,0",
+                                      [&](Graph const& nextGraph)
+                                      {
+                                        graph = nextGraph;
+                                        ++calls;
+                                      });
   auto mode = ao::audio::OpenedPcmMode{
     .clientFormat = {.sampleRate = 48000,
                      .channels = 4,
@@ -78,7 +78,7 @@ TEST_CASE("AlsaGraphRegistry - observed endpoint set does not become a canonical
 {
   auto registry = AlsaGraphRegistry{};
   auto graph = Graph{};
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& nextGraph) { graph = nextGraph; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& nextGraph) { graph = nextGraph; });
   auto const mode = ao::audio::OpenedPcmMode{
     .clientFormat = {.sampleRate = 48000,
                      .channels = 4,
@@ -108,12 +108,12 @@ TEST_CASE("AlsaGraphRegistry - initial subscription receives neutral graph")
   auto receivedGraph = Graph{};
   std::int32_t callCount = 0;
 
-  auto sub = registry.subscribe("hw:0,0",
-                                [&](Graph const& g)
-                                {
-                                  receivedGraph = g;
-                                  callCount++;
-                                });
+  auto const sub = registry.subscribe("hw:0,0",
+                                      [&](Graph const& g)
+                                      {
+                                        receivedGraph = g;
+                                        callCount++;
+                                      });
 
   CHECK(callCount == 1);
   REQUIRE(receivedGraph.nodes.size() == 2);
@@ -132,7 +132,7 @@ TEST_CASE("AlsaGraphRegistry - hardware volume publish updates subscribers")
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0", .volume = 0.5F, .muted = false, .volumeMode = AlsaVolumeControlMode::HardwareMixer});
@@ -154,7 +154,7 @@ TEST_CASE("AlsaGraphRegistry - stream shows the client bytes and sink shows the 
     ao::audio::PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = ao::audio::SampleEncoding::Signed32Le};
   auto const endpointSignal = ao::audio::SignalFormat{.sampleRate = 44100, .channels = 2, .precisionBits = 24};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0",
@@ -177,7 +177,7 @@ TEST_CASE("AlsaGraphRegistry - an unconfirmed endpoint leaves the sink format em
   auto const clientFormat =
     ao::audio::PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = ao::audio::SampleEncoding::Signed24PackedLe};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish({.routeAnchor = "hw:0,0", .optMode = ao::audio::OpenedPcmMode{.clientFormat = clientFormat}});
 
@@ -192,7 +192,7 @@ TEST_CASE("AlsaGraphRegistry - software volume publish updates subscribers")
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0", .volume = 0.8F, .muted = false, .volumeMode = AlsaVolumeControlMode::SoftwareGain});
@@ -209,7 +209,7 @@ TEST_CASE("AlsaGraphRegistry - software amplification publishes gain magnitude")
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0", .volume = 1.25F, .muted = false, .volumeMode = AlsaVolumeControlMode::SoftwareGain});
@@ -226,7 +226,7 @@ TEST_CASE("AlsaGraphRegistry - mute publish updates subscribers")
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0", .volume = 1.0F, .muted = true, .volumeMode = AlsaVolumeControlMode::HardwareMixer});
@@ -241,7 +241,7 @@ TEST_CASE("AlsaGraphRegistry - unavailable mode with non-unity volume emits uncl
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0", .volume = 0.5F, .muted = false, .volumeMode = AlsaVolumeControlMode::Unavailable});
@@ -266,7 +266,7 @@ TEST_CASE("AlsaGraphRegistry - clear emits empty graph")
   auto registry = AlsaGraphRegistry{};
   auto receivedGraph = Graph{};
 
-  auto sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
+  auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
   registry.publish(
     {.routeAnchor = "hw:0,0", .volume = 0.5F, .muted = false, .volumeMode = AlsaVolumeControlMode::HardwareMixer});
@@ -284,8 +284,8 @@ TEST_CASE("AlsaGraphRegistry - subscriber only receives updates for its anchor")
   std::int32_t callCountA = 0;
   std::int32_t callCountB = 0;
 
-  auto subA = registry.subscribe("hw:0,0", [&](Graph const&) { callCountA++; });
-  auto subB = registry.subscribe("hw:1,0", [&](Graph const&) { callCountB++; });
+  auto const subA = registry.subscribe("hw:0,0", [&](Graph const&) { callCountA++; });
+  auto const subB = registry.subscribe("hw:1,0", [&](Graph const&) { callCountB++; });
 
   CHECK(callCountA == 1);
   CHECK(callCountB == 1);
@@ -321,7 +321,7 @@ TEST_CASE("AlsaGraphRegistry - volume callback may publish reentrantly")
   std::int32_t maximumDepth = 0;
   bool nestedPublish = false;
   float observedVolume = 1.0F;
-  auto sub = registry.subscribe(
+  auto const sub = registry.subscribe(
     "hw:0,0",
     [&](Graph const& graph)
     {
@@ -357,16 +357,16 @@ TEST_CASE("AlsaGraphRegistry - cancellation removes a callback already copied fo
   std::int32_t firstCalls = 0;
   std::int32_t secondCalls = 0;
   auto secondSub = ao::utility::ScopedRegistration{};
-  auto firstSub = registry.subscribe("hw:0,0",
-                                     [&](Graph const&)
-                                     {
-                                       ++firstCalls;
+  auto const firstSub = registry.subscribe("hw:0,0",
+                                           [&](Graph const&)
+                                           {
+                                             ++firstCalls;
 
-                                       if (cancelSecond)
-                                       {
-                                         secondSub.reset();
-                                       }
-                                     });
+                                             if (cancelSecond)
+                                             {
+                                               secondSub.reset();
+                                             }
+                                           });
   secondSub = registry.subscribe("hw:0,0", [&](Graph const&) { ++secondCalls; });
   cancelSecond = true;
 
@@ -379,7 +379,7 @@ TEST_CASE("AlsaGraphRegistry - cancellation removes a callback already copied fo
 TEST_CASE("AlsaGraphRegistry - shutdown retires subscriptions and retained publishers", "[concurrency]")
 {
   auto registry = AlsaGraphRegistry{};
-  auto publisher = registry.publisher();
+  auto const publisher = registry.publisher();
   auto graphs = std::vector<Graph>{};
   auto sub = registry.subscribe("hw:0,0", [&](Graph const& graph) { graphs.push_back(graph); });
   REQUIRE(sub);

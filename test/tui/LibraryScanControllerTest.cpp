@@ -212,10 +212,10 @@ namespace ao::tui::test
     auto const& progress = fixture.runtime.jobProgress();
     auto& notifications = fixture.runtime.notifications();
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto activity = uimodel::ActivityStatusViewModel{notifications, catalog, {}, {.libraryJobs = &progress}};
+    auto const activity = uimodel::ActivityStatusViewModel{notifications, catalog, {}, {.libraryJobs = &progress}};
     auto controller = LibraryScanController{fixture.runtime.async(), jobs, notifications, catalog};
     std::int32_t finishedCount = 0;
-    auto progressFinishedSub = progress.onProgressFinished([&finishedCount](auto const&) { ++finishedCount; });
+    auto const progressFinishedSub = progress.onProgressFinished([&finishedCount](auto const&) { ++finishedCount; });
 
     controller.start();
     // No planning progress can arrive until the callback executor is driven.

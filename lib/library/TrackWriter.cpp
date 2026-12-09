@@ -161,7 +161,8 @@ namespace ao::library
 
   Result<> TrackWriter::validateResourceReferences(TrackBuilder const& track) const
   {
-    auto& writer = detail::WriteTransactionAccess::resourceStoreWriter(*_transaction, _transaction->resourceStore());
+    auto const& writer =
+      detail::WriteTransactionAccess::resourceStoreWriter(*_transaction, _transaction->resourceStore());
 
     for (auto const& pending : track.coverArt().entries())
     {
@@ -384,11 +385,11 @@ namespace ao::library
       return makeError(Error::Code::InvalidInput, "Cannot add segments to a whole-file Track");
     }
 
-    auto manifestBuilder = FileManifestBuilder::fromView(*optManifest);
+    auto const manifestBuilder = FileManifestBuilder::fromView(*optManifest);
     auto const totalFrames = optManifest->totalFrames();
     auto members = std::vector<CarrierMember>{};
 
-    for (auto id : optManifest->segmentTrackIds())
+    for (auto const id : optManifest->segmentTrackIds())
     {
       auto const optView = get(id);
       AO_INVARIANT(optView, "Validated carrier references a missing Track");
@@ -565,8 +566,8 @@ namespace ao::library
 
     auto const totalFrames = optManifest->totalFrames();
     auto ids = std::vector<TrackId>{optManifest->segmentTrackIds().begin(), optManifest->segmentTrackIds().end()};
-    auto prepared = ids.empty() ? std::move(*unboundRes).bind(optManifest->trackId())
-                                : std::move(*unboundRes).bindCarrier(ids, totalFrames);
+    auto const prepared = ids.empty() ? std::move(*unboundRes).bind(optManifest->trackId())
+                                      : std::move(*unboundRes).bindCarrier(ids, totalFrames);
     return detail::WriteTransactionAccess::manifestStoreWriter(*_transaction).put(prepared);
   }
 
@@ -592,7 +593,7 @@ namespace ao::library
       return makeError(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
     }
 
-    auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
+    auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
 
     requireManifestBinding(manifestWriter, *currentUriRes, id);
 
@@ -636,7 +637,7 @@ namespace ao::library
       return std::unexpected{currentUriRes.error()};
     }
 
-    auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
+    auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
 
     requireManifestBinding(manifestWriter, *currentUriRes, id);
 
@@ -677,7 +678,7 @@ namespace ao::library
       return makeError(Error::Code::InvalidInput, "A normal Track update cannot change its URI; use relink");
     }
 
-    auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
+    auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
 
     requireManifestBinding(manifestWriter, *currentUriRes, id);
 
@@ -809,7 +810,7 @@ namespace ao::library
   {
     requireActiveOperation();
 
-    auto& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
+    auto const& writer = detail::WriteTransactionAccess::trackStoreWriter(*_transaction);
     auto currentUriRes = requireTrackUri(writer, id);
 
     if (!currentUriRes)
@@ -817,7 +818,7 @@ namespace ao::library
       return std::unexpected{currentUriRes.error()};
     }
 
-    auto& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
+    auto const& manifestWriter = detail::WriteTransactionAccess::manifestStoreWriter(*_transaction);
 
     requireManifestBinding(manifestWriter, *currentUriRes, id);
 
@@ -921,7 +922,7 @@ namespace ao::library
     AO_INVARIANT(optManifest, "Validated Track has no manifest binding");
     auto ids = std::vector<TrackId>{optManifest->segmentTrackIds().begin(), optManifest->segmentTrackIds().end()};
     auto const totalFrames = optManifest->totalFrames();
-    auto manifestBuilder = FileManifestBuilder::fromView(*optManifest);
+    auto const manifestBuilder = FileManifestBuilder::fromView(*optManifest);
     std::erase(ids, id);
 
     if (ids.empty())

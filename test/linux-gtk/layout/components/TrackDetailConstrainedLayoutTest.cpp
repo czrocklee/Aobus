@@ -143,7 +143,7 @@ namespace ao::gtk::layout::test
     auto& firstButton = first.editButton();
     auto& secondButton = second.editButton();
     auto& firstEntry = first.entry();
-    auto& secondEntry = second.entry();
+    auto const& secondEntry = second.entry();
     CHECK(first.has_css_class("ao-detail-field-editable"));
     CHECK(firstButton.has_css_class("ao-detail-field-edit-hint"));
 
@@ -259,7 +259,7 @@ namespace ao::gtk::layout::test
   TEST_CASE("TrackFieldGrid - maintains constrained value-column geometry")
   {
     auto fixture = LayoutRuntimeFixture{};
-    auto& registry = fixture.components();
+    auto const& registry = fixture.components();
     auto& window = fixture.window();
     auto& ctx = fixture.context();
 
@@ -274,7 +274,7 @@ namespace ao::gtk::layout::test
     auto* const wrapper = &root;
     REQUIRE(wrapper != nullptr);
 
-    auto gridStats = [&]
+    auto const gridStats = [&]
     {
       std::int32_t maxRow = -1;
       std::int32_t count = 0;
@@ -293,7 +293,7 @@ namespace ao::gtk::layout::test
       return std::make_pair(maxRow, count);
     };
 
-    auto allocate = [&](std::int32_t w, std::int32_t h)
+    auto const allocate = [&](std::int32_t w, std::int32_t h)
     {
       std::int32_t minWidth = 0;
       std::int32_t natWidth = 0;
@@ -304,7 +304,7 @@ namespace ao::gtk::layout::test
       root.size_allocate(Gtk::Allocation{0, 0, w, h}, -1);
     };
 
-    auto measureWidth = [&]
+    auto const measureWidth = [&]
     {
       std::int32_t minWidth = 0;
       std::int32_t natWidth = 0;
@@ -314,7 +314,7 @@ namespace ao::gtk::layout::test
       return std::make_pair(minWidth, natWidth);
     };
 
-    auto measureHeight = [&](Gtk::Widget& widget, std::int32_t width)
+    auto const measureHeight = [&](Gtk::Widget& widget, std::int32_t width)
     {
       std::int32_t minHeight = 0;
       std::int32_t natHeight = 0;
@@ -324,7 +324,7 @@ namespace ao::gtk::layout::test
       return std::make_pair(minHeight, natHeight);
     };
 
-    auto measureGridMinWidth = [&]
+    auto const measureGridMinWidth = [&]
     {
       std::int32_t minWidth = 0;
       std::int32_t natWidth = 0;
@@ -334,7 +334,7 @@ namespace ao::gtk::layout::test
       return minWidth;
     };
 
-    auto findHeaderByClass = [&](std::string_view className) -> Gtk::Button*
+    auto const findHeaderByClass = [&](std::string_view className) -> Gtk::Button*
     { return findWidgetByClass<Gtk::Button>(*grid, className); };
 
     SECTION("Horizontal measure is clamped to panel allocation")
@@ -493,7 +493,7 @@ namespace ao::gtk::layout::test
       walkWidgets(*grid,
                   [&](Gtk::Widget& widget)
                   {
-                    if (auto* label = dynamic_cast<Gtk::Label*>(&widget); label != nullptr)
+                    if (auto const* label = dynamic_cast<Gtk::Label*>(&widget); label != nullptr)
                     {
                       std::int32_t width = -1;
                       std::int32_t height = -1;
@@ -524,7 +524,7 @@ namespace ao::gtk::layout::test
 
                       auto* const editor = dynamic_cast<track_field_grid::DetailFieldEditor*>(&widget);
                       REQUIRE(editor != nullptr);
-                      auto& displayLabel = editor->displayLabel();
+                      auto const& displayLabel = editor->displayLabel();
                       CHECK(displayLabel.get_ellipsize() == Pango::EllipsizeMode::END);
                       CHECK((displayLabel.get_width_chars() == 0 || displayLabel.get_width_chars() == 2));
                       CHECK((displayLabel.get_max_width_chars() == 1 || displayLabel.get_max_width_chars() == -1));
@@ -638,7 +638,7 @@ namespace ao::gtk::layout::test
       REQUIRE(customValueBox != nullptr);
       auto* const customValueEditor = findWidget<track_field_grid::DetailFieldEditor>(*customValueBox);
       REQUIRE(customValueEditor != nullptr);
-      auto& customValueLabel = customValueEditor->displayLabel();
+      auto const& customValueLabel = customValueEditor->displayLabel();
 
       auto* const customValueSlot = customValueBox->get_parent();
       REQUIRE(customValueSlot != nullptr);
@@ -657,7 +657,7 @@ namespace ao::gtk::layout::test
       REQUIRE(builtInValueEditor != nullptr);
       auto* const builtInValueBox = builtInValueEditor->get_parent();
       REQUIRE(builtInValueBox != nullptr);
-      auto& builtInValueLabel = builtInValueEditor->displayLabel();
+      auto const& builtInValueLabel = builtInValueEditor->displayLabel();
       CHECK(scopedRoot.get_width() == 1000);
       CHECK(scopedGrid->get_width() <= 1000);
       CHECK(scopedGrid->get_width() > 0);
@@ -693,7 +693,7 @@ namespace ao::gtk::layout::test
       CHECK(builtInValueLabel.get_width() <= builtInValueEditor->get_width());
 
       auto& editButton = builtInValueEditor->editButton();
-      auto& entry = builtInValueEditor->entry();
+      auto const& entry = builtInValueEditor->entry();
       emitClicked(editButton);
       scopedRoot.measure(Gtk::Orientation::VERTICAL, narrowPanelWidth, minHeight, natHeight, minWidth, natWidth);
       scopedRoot.size_allocate(Gtk::Allocation{0, 0, narrowPanelWidth, 2000}, -1);

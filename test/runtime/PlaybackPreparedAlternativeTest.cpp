@@ -98,7 +98,7 @@ namespace ao::rt::test
   TEST_CASE("PlaybackSuccession - a retired prepared failure leaves a pending replacement intact", "[concurrency]")
   {
     auto failure = audio::test::StagedFailureGate{};
-    auto replacementPtr = std::make_shared<audio::test::BlockingPreparationGate>();
+    auto const replacementPtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
       .blockingGatePtr = replacementPtr,
       .blockedFileName = "relinked.flac",
@@ -212,7 +212,7 @@ namespace ao::rt::test
       // Each matched path gates only its first output open. An erroneous fourth attempt remains observable and finite.
       .stagedFailureGateSequence = {&failure},
     }};
-    auto releaseOnExit = audio::test::StagedFailureReleaseGuard{failure};
+    auto const releaseOnExit = audio::test::StagedFailureReleaseGuard{failure};
     auto const a = fixture.addPlayableTrack("A");
     auto const b = fixture.addPlayableTrack("B");
     auto const c = fixture.addPlayableTrack("C");

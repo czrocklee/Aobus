@@ -98,9 +98,9 @@ namespace ao::tui
 
     for (auto const& assessment : state.quality.assessments)
     {
-      auto nodeLine = qualityNodeLine(formatter, assessment);
+      auto const nodeLine = qualityNodeLine(formatter, assessment);
       contentColumns = std::max(contentColumns, cellWidth(nodeLine));
-      rows.push_back(text(std::move(nodeLine)));
+      rows.push_back(text(nodeLine));
 
       for (auto const& finding : assessment.findings)
       {

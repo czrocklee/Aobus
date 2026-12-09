@@ -104,11 +104,11 @@ namespace ao::async::test
     auto const ownerThread = std::this_thread::get_id();
     auto callbackThread = std::thread::id{};
     auto startLine = std::barrier{2};
-    auto worker = std::jthread{[&]
-                               {
-                                 startLine.arrive_and_wait();
-                                 executor.defer([&] { callbackThread = std::this_thread::get_id(); });
-                               }};
+    auto const worker = std::jthread{[&]
+                                     {
+                                       startLine.arrive_and_wait();
+                                       executor.defer([&] { callbackThread = std::this_thread::get_id(); });
+                                     }};
     startLine.arrive_and_wait();
     REQUIRE(executor.tryRunOneTurnUntil(turnDeadline()));
     CHECK(callbackThread == ownerThread);
@@ -277,7 +277,7 @@ namespace ao::async::test
 
   TEST_CASE("QueuedExecutorBase - a recursive drain cannot reenter the active turn")
   {
-    auto deadline = rt::test::ScopedTestDeadline{};
+    auto const deadline = rt::test::ScopedTestDeadline{};
     auto executor = TestQueuedExecutor{};
     auto order = std::vector<int>{};
     executor.defer(

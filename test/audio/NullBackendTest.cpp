@@ -71,7 +71,7 @@ namespace ao::audio::test
 
   TEST_CASE("NullBackend - reuse preserves exact equality without requiring an open")
   {
-    auto backend = NullBackend{};
+    auto const backend = NullBackend{};
     Backend const& dispatch = backend;
     auto const format =
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
@@ -84,7 +84,7 @@ namespace ao::audio::test
 
   TEST_CASE("NullBackend - reuse accepts bidirectional stereo identity aliases in every encoding")
   {
-    auto backend = NullBackend{};
+    auto const backend = NullBackend{};
     Backend const& dispatch = backend;
     auto const encoding = GENERATE(SampleEncoding::Signed16Le,
                                    SampleEncoding::Signed24PackedLe,
@@ -103,7 +103,7 @@ namespace ao::audio::test
 
   TEST_CASE("NullBackend - reuse refuses changed PCM geometry rate or encoding")
   {
-    auto backend = NullBackend{};
+    auto const backend = NullBackend{};
     auto const first = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto second = first;
     second.speakerMask = 0x3;
@@ -129,7 +129,7 @@ namespace ao::audio::test
 
   TEST_CASE("NullBackend - unidentified masks are not a reuse wildcard for other roles or channel counts")
   {
-    auto backend = NullBackend{};
+    auto const backend = NullBackend{};
     auto unidentified = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     std::uint32_t mask = 0x30;
 
@@ -170,7 +170,7 @@ namespace ao::audio::test
 
   TEST_CASE("NullBackend - stereo aliases with invalid rate or encoding cannot be reused")
   {
-    auto backend = NullBackend{};
+    auto const backend = NullBackend{};
     auto unidentified = PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le};
 
     SECTION("zero rate")

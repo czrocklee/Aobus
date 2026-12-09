@@ -121,14 +121,14 @@ namespace ao::gtk::test
         trackId2 = library::test::addTrackWithUniqueFixtureUri(
           musicLibrary, library::test::TrackSpec{.title = "Track 2", .duration = std::chrono::minutes{3}});
       }};
-    auto cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
-    auto modelPtr = TrackListModel::create(cache);
-    auto selectionModelPtr = Gtk::MultiSelection::create(modelPtr);
+    auto const cache = TrackRowCache{fixture.runtime().library(), ao::test::englishMessageCatalog()};
+    auto const modelPtr = TrackListModel::create(cache);
+    auto const selectionModelPtr = Gtk::MultiSelection::create(modelPtr);
 
-    auto sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
+    auto const sourcePtr = std::make_shared<rt::test::MutableTrackSource>();
     sourcePtr->addInitial(trackId1);
     sourcePtr->addInitial(trackId2);
-    auto projectionPtr = std::shared_ptr<rt::TrackListProjection>{
+    auto const projectionPtr = std::shared_ptr<rt::TrackListProjection>{
       fixture.runtime().views().createTransientTrackListProjection(rt::TrackSourceLease{sourcePtr})};
     modelPtr->bindProjection(projectionPtr);
     drainGtkEvents();

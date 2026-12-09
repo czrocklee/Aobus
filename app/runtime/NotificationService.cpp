@@ -194,7 +194,7 @@ namespace ao::rt
 
       while (!pendingUpdates.empty())
       {
-        auto update = std::move(pendingUpdates.front());
+        auto const update = std::move(pendingUpdates.front());
         pendingUpdates.pop_front();
         feedUpdatedSignal.emit(update);
       }

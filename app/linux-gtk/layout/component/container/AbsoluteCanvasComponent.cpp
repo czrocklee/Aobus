@@ -112,7 +112,7 @@ namespace ao::gtk::layout
 
       void unparentAll()
       {
-        for (auto& child : _children)
+        for (auto const& child : _children)
         {
           child.widget->unparent();
         }

@@ -207,7 +207,7 @@ namespace ao::rt::test
             releaseHash.wait();
           }
         })));
-    auto releaseOnUnwind =
+    auto const releaseOnUnwind =
       utility::ScopedRegistration{[&]
                                   {
                                     std::ignore = stop.request_stop();
@@ -255,7 +255,7 @@ namespace ao::rt::test
     auto const before = fixture.revision();
     auto stop = std::stop_source{};
     double lastFraction = 0.0;
-    auto cancelAfterChunk = [&](double fraction)
+    auto const cancelAfterChunk = [&](double fraction)
     {
       lastFraction = fraction;
 
@@ -339,13 +339,13 @@ namespace ao::rt::test
     double lastFraction = 0.0;
     auto inspect = [&](std::stop_token effectiveToken)
     {
-      auto afterChunk = [&](double fraction)
+      auto const afterChunk = [&](double fraction)
       {
         lastFraction = fraction;
 
         if (fraction > 0.0 && fraction < 1.0 && !parked.load())
         {
-          auto releaseOnStop = std::stop_callback{effectiveToken, [&] { releaseHash.set(true); }};
+          auto const releaseOnStop = std::stop_callback{effectiveToken, [&] { releaseHash.set(true); }};
           parked.set(true);
           // Bound teardown even if Closing no longer reaches the inspection.
           releasedByStop = releaseHash.tryWaitUntil(true, kHandoffTimeout);

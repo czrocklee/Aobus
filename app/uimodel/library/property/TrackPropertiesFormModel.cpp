@@ -501,7 +501,7 @@ namespace ao::uimodel
     addBaselineRows(baseline, spec.propertyRows);
 
     bool first = true;
-    auto loadRows = [&](TrackId const trackId, std::span<TrackPropertiesFormRow const> const rows)
+    auto const loadRows = [&](TrackId const trackId, std::span<TrackPropertiesFormRow const> const rows)
     {
       for (auto const& row : rows)
       {

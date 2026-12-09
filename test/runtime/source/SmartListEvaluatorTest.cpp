@@ -29,7 +29,7 @@ namespace ao::rt::test
     auto libraryFixture = MusicLibraryFixture{};
     auto engine = SmartListEvaluator{libraryFixture.library()};
     auto sourcePtr = makeMutableTrackSource({});
-    auto weakSourcePtr = std::weak_ptr<MutableTrackSource>{sourcePtr};
+    auto const weakSourcePtr = std::weak_ptr<MutableTrackSource>{sourcePtr};
     auto filteredPtr = std::make_unique<SmartListSource>(TrackSourceLease{sourcePtr}, engine);
 
     sourcePtr = nullptr;
@@ -42,10 +42,10 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - evaluator destruction detaches from sources")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto first = libraryFixture.addTrack(makeSmartListSpec("first", 2020));
+    auto const first = libraryFixture.addTrack(makeSmartListSpec("first", 2020));
     auto second = libraryFixture.addTrack(makeSmartListSpec("second", 2021));
-    auto third = libraryFixture.addTrack(makeSmartListSpec("third", 2022));
-    auto sourcePtr = makeMutableTrackSource({first});
+    auto const third = libraryFixture.addTrack(makeSmartListSpec("third", 2022));
+    auto const sourcePtr = makeMutableTrackSource({first});
     auto enginePtr = std::make_unique<SmartListEvaluator>(libraryFixture.library());
     auto listPtr = std::make_unique<SmartListSource>(TrackSourceLease{sourcePtr}, *enginePtr);
     listPtr->setExpression("$year >= 2020");
@@ -75,9 +75,9 @@ namespace ao::rt::test
   TEST_CASE("SmartListEvaluator - upstream invalidation propagates terminally")
   {
     auto libraryFixture = MusicLibraryFixture{};
-    auto trackId = libraryFixture.addTrack(makeSmartListSpec("matching", 2022));
+    auto const trackId = libraryFixture.addTrack(makeSmartListSpec("matching", 2022));
     auto engine = SmartListEvaluator{libraryFixture.library()};
-    auto sourcePtr = makeMutableTrackSource({trackId});
+    auto const sourcePtr = makeMutableTrackSource({trackId});
     auto list = SmartListSource{TrackSourceLease{sourcePtr}, engine};
     list.setExpression("$year >= 2020");
     list.reload();
@@ -85,7 +85,7 @@ namespace ao::rt::test
 
     auto batches = std::vector<TrackSourceDelta>{};
     auto callbackSizes = std::vector<std::size_t>{};
-    auto subscription = list.subscribe(
+    auto const subscription = list.subscribe(
       [&](TrackSourceDelta const& batch) noexcept
       {
         callbackSizes.push_back(list.size());
@@ -107,15 +107,15 @@ namespace ao::rt::test
   {
     auto libraryFixture = MusicLibraryFixture{};
     auto engine = SmartListEvaluator{libraryFixture.library()};
-    auto sourcePtr = makeMutableTrackSource({});
+    auto const sourcePtr = makeMutableTrackSource({});
     auto& source = *sourcePtr;
 
     auto list = SmartListSource{TrackSourceLease{sourcePtr}, engine};
     list.setExpression("$year >= 2020");
     list.reload();
 
-    auto t1 = libraryFixture.addTrack(makeSmartListSpec("Track1", 2020));
-    auto t2 = libraryFixture.addTrack(makeSmartListSpec("Track2", 2010));
+    auto const t1 = libraryFixture.addTrack(makeSmartListSpec("Track1", 2020));
+    auto const t2 = libraryFixture.addTrack(makeSmartListSpec("Track2", 2010));
     auto t3 = libraryFixture.addTrack(makeSmartListSpec("Track3", 2021));
 
     source.batchInsert(std::array{t1, t2, t3});

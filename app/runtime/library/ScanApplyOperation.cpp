@@ -481,7 +481,7 @@ namespace ao::rt
       return {};
     }
 
-    auto binding =
+    auto const binding =
       bindCueSheet(utility::pathToGenericUtf8(utility::pathFromUtf8(item.uri).filename()), *optMediaTrack, *sheetsRes);
 
     if (!tryValidatePreparedBinding(itemIndex, *optMediaTrack, binding))
@@ -1677,7 +1677,7 @@ namespace ao::rt
       return {};
     }
 
-    auto manifestBuilder = makeAvailableManifest(item, std::optional<library::AudioIdentity>{identity});
+    auto const manifestBuilder = makeAvailableManifest(item, std::optional<library::AudioIdentity>{identity});
 
     if (auto replaceRes = trackWriter.replace(item.trackId, merged, manifestBuilder); !replaceRes)
     {
@@ -1778,7 +1778,7 @@ namespace ao::rt
       return false;
     }
 
-    auto manifestBuilder = makeAvailableManifest(item, std::optional<library::AudioIdentity>{identity});
+    auto const manifestBuilder = makeAvailableManifest(item, std::optional<library::AudioIdentity>{identity});
 
     if (auto relinkRes = trackWriter.relink(item.trackId, merged, manifestBuilder); !relinkRes)
     {
@@ -1843,7 +1843,7 @@ namespace ao::rt
     AO_INVARIANT(item.optManifestEvidence, "An existing carrier has no manifest evidence");
     auto const& expected = *item.optManifestEvidence;
     auto parsed = prepared.optBuilder->makeBuilder();
-    auto manifest = makeAvailableManifest(item, prepared.optIdentity);
+    auto const manifest = makeAvailableManifest(item, prepared.optIdentity);
 
     // Rate, range and derived duration belong to the immutable carrier structure.
     auto const mergeMember = [&](TrackId const trackId)
@@ -1932,7 +1932,7 @@ namespace ao::rt
       return {};
     }
 
-    auto manifestBuilder = makeAvailableManifest(item, optIdentity);
+    auto const manifestBuilder = makeAvailableManifest(item, optIdentity);
     auto newTrackIdRes = trackWriter.create(builder, manifestBuilder);
 
     if (!newTrackIdRes)

@@ -85,11 +85,11 @@ namespace ao::library::test
     {
       auto env = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = lmdb::test::beginWriteTransaction(env);
-      auto metadataDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "meta");
-      auto header = MetadataHeader{.magic = kMetadataMagic,
-                                   .libraryVersion = libraryVersion,
-                                   .flags = 0,
-                                   .createdTime = std::chrono::sys_time{std::chrono::milliseconds{1}}};
+      auto const metadataDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "meta");
+      auto const header = MetadataHeader{.magic = kMetadataMagic,
+                                         .libraryVersion = libraryVersion,
+                                         .flags = 0,
+                                         .createdTime = std::chrono::sys_time{std::chrono::milliseconds{1}}};
       REQUIRE(metadataDatabase.writer(transaction).create(kMetadataHeaderRecordId, utility::bytes::view(header)));
       REQUIRE(transaction.commit());
     }
@@ -110,7 +110,7 @@ namespace ao::library::test
     {
       auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = beginWriteTransaction(environment);
-      auto database = openIntegerKeyDatabase(transaction, databaseName);
+      auto const database = openIntegerKeyDatabase(transaction, databaseName);
       REQUIRE(database.writer(transaction).create(id, payload));
 
       if (databaseName == "tracks_hot")
@@ -142,7 +142,8 @@ namespace ao::library::test
     {
       auto* rawEnvironment = static_cast<MDB_env*>(nullptr);
       REQUIRE(::mdb_env_create(&rawEnvironment) == MDB_SUCCESS);
-      auto environmentPtr = std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
+      auto const environmentPtr =
+        std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
       REQUIRE(::mdb_env_set_maxdbs(environmentPtr.get(), 8) == MDB_SUCCESS);
       REQUIRE(::mdb_env_open(environmentPtr.get(), path.string().c_str(), MDB_NOTLS, 0644) == MDB_SUCCESS);
       auto* rawTransaction = static_cast<MDB_txn*>(nullptr);
@@ -166,7 +167,7 @@ namespace ao::library::test
     {
       auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = beginWriteTransaction(environment);
-      auto database = openByteKeyDatabase(transaction, databaseName);
+      auto const database = openByteKeyDatabase(transaction, databaseName);
       REQUIRE(database.writer(transaction).create(key, payload));
       REQUIRE(transaction.commit());
     }
@@ -178,7 +179,7 @@ namespace ao::library::test
     {
       auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = beginWriteTransaction(environment);
-      auto database = openIntegerKeyDatabase(transaction, databaseName);
+      auto const database = openIntegerKeyDatabase(transaction, databaseName);
       REQUIRE(database.writer(transaction).update(id, payload));
       REQUIRE(transaction.commit());
     }
@@ -196,7 +197,8 @@ namespace ao::library::test
     {
       auto* rawEnvironment = static_cast<MDB_env*>(nullptr);
       REQUIRE(::mdb_env_create(&rawEnvironment) == MDB_SUCCESS);
-      auto environmentPtr = std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
+      auto const environmentPtr =
+        std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
       REQUIRE(::mdb_env_set_maxdbs(environmentPtr.get(), 8) == MDB_SUCCESS);
       REQUIRE(::mdb_env_open(environmentPtr.get(), path.string().c_str(), MDB_NOTLS, 0644) == MDB_SUCCESS);
       auto* rawTransaction = static_cast<MDB_txn*>(nullptr);
@@ -229,7 +231,7 @@ namespace ao::library::test
       auto transaction = beginWriteTransaction(environment);
       auto mainDatabaseRes = ByteKeyDatabase::main(transaction);
       REQUIRE(mainDatabaseRes);
-      auto mainDatabase = std::move(*mainDatabaseRes);
+      auto const mainDatabase = std::move(*mainDatabaseRes);
       auto const key = std::string{name} + '\0';
       REQUIRE(mainDatabase.writer(transaction).create(utility::bytes::view(key), createStringData("ordinary")));
       REQUIRE(transaction.commit());
@@ -475,11 +477,11 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
 
     {
-      auto library = makeTestMusicLibrary(temp.path(), temp.path());
+      auto const library = makeTestMusicLibrary(temp.path(), temp.path());
       CHECK(detail::openValidationMetrics().namedDatabaseOpens == 7);
     }
 
-    auto reopened = makeTestMusicLibrary(temp.path(), temp.path());
+    auto const reopened = makeTestMusicLibrary(temp.path(), temp.path());
     CHECK(detail::openValidationMetrics().namedDatabaseOpens == 7);
   }
 
@@ -522,7 +524,7 @@ namespace ao::library::test
     {
       auto const header = [&]
       {
-        auto library = makeTestMusicLibrary(temp.path(), temp.path());
+        auto const library = makeTestMusicLibrary(temp.path(), temp.path());
         return library.metadataHeader();
       }();
       dropNamedDatabase(temp.path(), "meta", RawKeyKind::Byte);
@@ -569,7 +571,8 @@ namespace ao::library::test
     {
       auto* rawEnvironment = static_cast<MDB_env*>(nullptr);
       REQUIRE(::mdb_env_create(&rawEnvironment) == MDB_SUCCESS);
-      auto environmentPtr = std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
+      auto const environmentPtr =
+        std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
       // An existing database keeps the page size it was created with.
       REQUIRE(::mdb_env_set_pagesize(environmentPtr.get(), 1'024) == MDB_SUCCESS);
       REQUIRE(::mdb_env_open(environmentPtr.get(), temp.path().string().c_str(), MDB_NOTLS, 0644) == MDB_SUCCESS);
@@ -638,7 +641,7 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
     auto header = [&]
     {
-      auto library = makeTestMusicLibrary(temp.path(), temp.path());
+      auto const library = makeTestMusicLibrary(temp.path(), temp.path());
       return library.metadataHeader();
     }();
     header.libraryVersion = kLibraryVersion + 1U;
@@ -663,7 +666,7 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
     auto header = [&]
     {
-      auto library = makeTestMusicLibrary(temp.path(), temp.path());
+      auto const library = makeTestMusicLibrary(temp.path(), temp.path());
       return library.metadataHeader();
     }();
 
@@ -768,7 +771,7 @@ namespace ao::library::test
       {
         auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 8});
         auto transaction = beginWriteTransaction(environment);
-        auto database = openIntegerKeyDatabase(transaction, "meta");
+        auto const database = openIntegerKeyDatabase(transaction, "meta");
         REQUIRE(database.writer(transaction).tryDelete(kIdSpaceRecordId));
         REQUIRE(transaction.commit());
       }
@@ -852,8 +855,8 @@ namespace ao::library::test
     constexpr auto kMaximumValidRevision = std::numeric_limits<std::uint64_t>::max() - 1U;
     createRawIntegerRow(temp.path(), "meta", kLibraryRevisionRecordId, utility::bytes::view(kMaximumValidRevision));
 
-    auto library = makeTestMusicLibrary(temp.path(), temp.path());
-    auto read = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path());
+    auto const read = library.readTransaction();
     CHECK(library.libraryRevision(read) == kMaximumValidRevision);
   }
 
@@ -889,7 +892,7 @@ namespace ao::library::test
         REQUIRE(transaction.commit());
       }
 
-      [[maybe_unused]] auto reopened = makeTestMusicLibrary(temp.path(), temp.path());
+      [[maybe_unused]] auto const reopened = makeTestMusicLibrary(temp.path(), temp.path());
       return detail::openValidationMetrics();
     };
 
@@ -921,7 +924,7 @@ namespace ao::library::test
   TEST_CASE("MusicLibrary - injected validation read fault remains a recoverable open result")
   {
     auto const temp = ao::test::TempDir{};
-    auto injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
+    auto const injection = lmdb::detail::ReadFaultInjection{MDB_PANIC};
 
     auto const res = openTestMusicLibrary(temp.path(), temp.path());
 
@@ -1125,7 +1128,7 @@ namespace ao::library::test
     auto libraryRes = openTestMusicLibrary(temp.path(), temp.path());
 
     REQUIRE(libraryRes);
-    auto transaction = libraryRes->readTransaction();
+    auto const transaction = libraryRes->readTransaction();
     auto const optList = libraryRes->lists().reader(transaction).get(ListId{1});
     REQUIRE(optList);
     CHECK(optList->filter() == kInvalidFilter);
@@ -1142,8 +1145,8 @@ namespace ao::library::test
     auto const payload = ao::test::requireValue(builder.serialize());
     createRawIntegerRow(temp.path(), "lists", 1, payload);
 
-    auto library = makeTestMusicLibrary(temp.path(), temp.path());
-    auto read = library.readTransaction();
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path());
+    auto const read = library.readTransaction();
     auto const optList = library.lists().reader(read).get(ListId{1});
     REQUIRE(optList);
     REQUIRE(optList->orderTrackIds().size() == 1);
@@ -1227,8 +1230,8 @@ namespace ao::library::test
                             resourceDescriptorRow(kHomeKey, static_cast<std::uint8_t>(offset)));
       }
 
-      auto library = makeTestMusicLibrary(temp.path(), temp.path());
-      auto read = library.readTransaction();
+      auto const library = makeTestMusicLibrary(temp.path(), temp.path());
+      auto const read = library.readTransaction();
       CHECK(library.resources().reader(read).get(ResourceId{kHomeKey + kClusterLength - 1}));
     }
 
@@ -1239,8 +1242,8 @@ namespace ao::library::test
       createRawIntegerRow(temp.path(), "resources", 1, resourceDescriptorRow(kLastKey, 1));
       createRawIntegerRow(temp.path(), "resources", 2, resourceDescriptorRow(kLastKey, 2));
 
-      auto library = makeTestMusicLibrary(temp.path(), temp.path());
-      auto read = library.readTransaction();
+      auto const library = makeTestMusicLibrary(temp.path(), temp.path());
+      auto const read = library.readTransaction();
       CHECK(library.resources().reader(read).get(ResourceId{2}));
     }
   }
@@ -1256,9 +1259,9 @@ namespace ao::library::test
     createRawIntegerRow(temp.path(), "dictionary", 1, createStringData("unused"));
     createRawIntegerRow(temp.path(), "resources", 1, row);
 
-    auto library = makeTestMusicLibrary(temp.path(), temp.path());
+    auto const library = makeTestMusicLibrary(temp.path(), temp.path());
     CHECK(library.dictionary().getOrDefault(DictionaryId{1}) == "unused");
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     auto const optResource = library.resources().reader(read).get(ResourceId{1});
     REQUIRE(optResource);
     CHECK(deriveResourceId(optResource->digest) == ResourceId{1});
@@ -1527,7 +1530,7 @@ namespace ao::library::test
       {
         auto writerRes = WritableMusicLibrary::acquire(library);
         REQUIRE(writerRes);
-        auto transaction = writerRes->writeTransaction();
+        auto const transaction = writerRes->writeTransaction();
       }
 
       REQUIRE(WritableMusicLibrary::acquire(library));

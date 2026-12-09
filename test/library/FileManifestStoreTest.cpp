@@ -61,7 +61,7 @@ namespace ao::library::test
     REQUIRE(physicalWriter(store, wtxn).put(prepared));
     REQUIRE(wtxn.commit());
 
-    auto rtxn = library.readTransaction();
+    auto const rtxn = library.readTransaction();
     auto const optView = store.reader(rtxn).get("song.flac");
     REQUIRE(optView);
     CHECK(optView->trackId() == TrackId{42});
@@ -100,7 +100,7 @@ namespace ao::library::test
 
       for (auto const& manifest : manifests)
       {
-        auto builder = FileManifestBuilder::makeEmpty().mtime(manifest.optMtime);
+        auto const builder = FileManifestBuilder::makeEmpty().mtime(manifest.optMtime);
         auto const prepared = ao::test::requireValue(builder.validate(manifest.uri)).bind(TrackId{42});
         REQUIRE(writer.put(prepared));
       }
@@ -109,7 +109,7 @@ namespace ao::library::test
     REQUIRE(wtxn.commit());
 
     {
-      auto rtxn = library.readTransaction();
+      auto const rtxn = library.readTransaction();
       auto const reader = store.reader(rtxn);
 
       for (auto const& manifest : manifests)
@@ -207,8 +207,8 @@ namespace ao::library::test
 
   TEST_CASE("FileManifestStore - get returns nullopt for missing URI")
   {
-    auto fixture = LibraryStoreFixture{};
-    auto& library = fixture.library;
+    auto const fixture = LibraryStoreFixture{};
+    auto const& library = fixture.library;
     auto const& store = library.manifest();
 
     auto const rtxn = library.readTransaction();
@@ -277,7 +277,7 @@ namespace ao::library::test
     CHECK_FALSE(writer.tryRemove("song.flac"));
     REQUIRE(wtxn.commit());
 
-    auto rtxn = library.readTransaction();
+    auto const rtxn = library.readTransaction();
     auto const optView = store.reader(rtxn).get("song.flac");
     CHECK_FALSE(optView);
   }
@@ -290,7 +290,7 @@ namespace ao::library::test
       std::memcpy(bytes.data(), &header, sizeof(header));
       return bytes;
     };
-    auto validHeader = FileManifestHeader{.trackId = TrackId{1}};
+    auto const validHeader = FileManifestHeader{.trackId = TrackId{1}};
     auto truncatedCarrier = validHeader;
     truncatedCarrier.trackId = kInvalidTrackId;
     truncatedCarrier.segmentCount = 1;

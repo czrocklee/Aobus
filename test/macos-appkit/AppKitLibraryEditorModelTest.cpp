@@ -35,7 +35,7 @@ namespace ao::appkit::test
 {
   TEST_CASE("LibraryEditorModel - token edits preserve an empty tag until separately toggled")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
@@ -74,7 +74,7 @@ namespace ao::appkit::test
 
   TEST_CASE("LibraryEditorModel - saving removes the empty tag without removing the literal tag")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
@@ -113,7 +113,7 @@ namespace ao::appkit::test
 
   TEST_CASE("LibraryEditorModel - an invalid year keeps its raw spelling until corrected to the baseline")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));
@@ -159,7 +159,7 @@ namespace ao::appkit::test
     auto executor = rt::test::ManualExecutor{};
     auto changes = rt::test::makeLibraryChanges(executor, storage.library());
     auto fixture = rt::test::LibraryCommandsFixture{storage.library(), changes, executor};
-    auto editing = uimodel::LibraryEditing{fixture.commands()};
+    auto const editing = uimodel::LibraryEditing{fixture.commands()};
     auto& runtime = fixture.runtime();
     auto notifications = rt::NotificationService{runtime};
     auto const& catalog = ao::test::englishMessageCatalog();
@@ -335,7 +335,7 @@ namespace ao::appkit::test
   TEST_CASE("LibraryEditorModel - shutdown preserves a committed Properties edit with publication pending",
             "[concurrency]")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<rt::test::ManualExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = rt::test::makeRuntime(tempDir, std::move(executorPtr));

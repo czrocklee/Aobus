@@ -125,7 +125,7 @@ namespace ao::gtk::test
     auto receivedPath = std::filesystem::path{};
     bool receivedScanAfterOpen = false;
     std::int32_t openCallbackCount = 0;
-    auto callbacks = portal::ImportExportCallbacks{
+    auto const callbacks = portal::ImportExportCallbacks{
       .onOpenNewLibrary =
         [&receivedPath, &receivedScanAfterOpen, &openCallbackCount](
           std::filesystem::path const& path, bool const scanAfterOpen)
@@ -136,13 +136,13 @@ namespace ao::gtk::test
       },
     };
     auto& runtime = fixture.runtime();
-    auto coordinator = portal::ImportExportCoordinator{parent,
-                                                       runtime.async(),
-                                                       fixture.owner().libraryJobs(),
-                                                       runtime.notifications(),
-                                                       ao::test::englishMessageCatalog(),
-                                                       callbacks,
-                                                       theme};
+    auto const coordinator = portal::ImportExportCoordinator{parent,
+                                                             runtime.async(),
+                                                             fixture.owner().libraryJobs(),
+                                                             runtime.notifications(),
+                                                             ao::test::englishMessageCatalog(),
+                                                             callbacks,
+                                                             theme};
 
     SECTION("default open does not request a scan")
     {

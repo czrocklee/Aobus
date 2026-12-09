@@ -321,7 +321,7 @@ namespace ao::tui::test
 
   TEST_CASE("Keymap - shipped order movement chords dispatch manual order actions")
   {
-    auto model = uimodel::KeymapModel{defaultKeymap()};
+    auto const model = uimodel::KeymapModel{defaultKeymap()};
     auto const plan = KeymapPlan{model};
 
     CHECK(model.chordsFor("track.orderMoveUp") == std::vector{chord("Alt+Up")});

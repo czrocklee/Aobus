@@ -121,7 +121,7 @@ namespace ao::gtk::test
                                                   delete dialog;
                                                   destroyed = true;
                                                 }};
-    auto nativePtr = std::unique_ptr<GObject, decltype(&::g_object_unref)>{
+    auto const nativePtr = std::unique_ptr<GObject, decltype(&::g_object_unref)>{
       G_OBJECT(g_object_ref(dialogPtr->gobj())), &::g_object_unref};
     auto responses = std::vector<std::int32_t>{};
     dialogPtr->signal_response().connect(

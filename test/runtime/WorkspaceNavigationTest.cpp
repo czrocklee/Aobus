@@ -100,7 +100,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - first navigate opens the target list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     REQUIRE(runtime.workspace().navigate({.target = fixture.listIds().first}));
@@ -113,7 +113,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigate AllTracks opens the global list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     REQUIRE(runtime.workspace().navigate({.target = fixture.listIds().first}));
@@ -125,7 +125,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - filtered AllTracks navigation uses the global list")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     REQUIRE(runtime.workspace().navigate({
@@ -143,7 +143,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource prefers the saved source over the active list")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const ids = fixture.ids();
@@ -203,7 +203,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource falls back to All Tracks when the source loses the track")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const& library = runtime.library();
@@ -245,7 +245,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource opens All Tracks for an unspecified source")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const ids = fixture.ids();
@@ -272,7 +272,7 @@ namespace ao::rt::test
   TEST_CASE(
     "WorkspaceService - navigateToTrackSource reuses inactive plain All Tracks for an explicit All Tracks source")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const ids = fixture.ids();
@@ -311,7 +311,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource opens a plain view when the source filter hides the track")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const ids = fixture.ids();
@@ -343,7 +343,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource opens a plain view despite an inactive matching filtered view")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto& views = runtime.views();
@@ -386,7 +386,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource keeps the active filtered source if it shows the track")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const ids = fixture.ids();
@@ -421,7 +421,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigateToTrackSource leaves workspace and source unchanged for a missing track")
   {
-    auto fixture = TrackSourceNavigationFixture{};
+    auto const fixture = TrackSourceNavigationFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto& views = runtime.views();
@@ -508,7 +508,7 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntime - jumpToAlbum rejects invalid tracks")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     REQUIRE(runtime.workspace().navigate({.target = fixture.listIds().first}));
@@ -532,7 +532,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - onChanged includes the committed focus")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto focusedViewId = kInvalidViewId;
@@ -547,7 +547,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - deleting a list closes its open views")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto listId = fixture.createList("Test List");
@@ -564,7 +564,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - deleting a list closes all matching views in one commit")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     requireNavigation(
       runtime, FilteredListTarget{.listId = fixture.listIds().first, .filterExpression = "$title ~ \"A\""});
@@ -586,7 +586,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - filtered navigation checkpoints the view recovered after list deletion")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const allTracks = requireNavigation(runtime, GlobalViewKind::AllTracks);
@@ -656,7 +656,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - a library restore closes the views of lists it replaced")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto closedViewIds = std::vector<ViewId>{};
     auto allTracksViewId = kInvalidViewId;
@@ -720,7 +720,7 @@ namespace ao::rt::test
 
   TEST_CASE("AppRuntime - jumpToAlbum reveals valid tracks in album presentation")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const trackId =
@@ -754,7 +754,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - invalid navigation targets return an error")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const res = runtime.workspace().navigate({.target = static_cast<GlobalViewKind>(999)});
@@ -766,7 +766,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - empty navigation request rejects its invalid default target")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const res = runtime.workspace().navigate({});
@@ -779,7 +779,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - missing-list navigation leaves views focus and history unchanged")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     REQUIRE(runtime.workspace().navigate({.target = fixture.listIds().first}));
     requireNavigation(runtime, fixture.listIds().second);
@@ -806,7 +806,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - navigating to an open view commits its destination and edited departure together")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const first = requireNavigation(runtime, fixture.listIds().first);
@@ -840,7 +840,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - focus rejects ids outside the open live aggregate")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const activeViewId = requireNavigation(runtime, fixture.listIds().first);
     auto const before = runtime.workspace().snapshot();
@@ -858,7 +858,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - no-op focus and close preserve revision and observation")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& workspace = fixture.runtime().workspace();
     auto const activeViewId = requireNavigation(fixture.runtime(), fixture.listIds().first);
     auto const before = workspace.snapshot();
@@ -875,7 +875,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - focus commits a different open live view once")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& workspace = fixture.runtime().workspace();
     auto const firstViewId = requireNavigation(fixture.runtime(), fixture.listIds().first);
     requireNavigation(fixture.runtime(), fixture.listIds().second);
@@ -894,7 +894,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - recorded navigation does not append a deliberately focused departure")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const first = requireNavigation(runtime, fixture.listIds().first);
@@ -919,7 +919,7 @@ namespace ao::rt::test
     STATIC_REQUIRE(std::is_constructible_v<async::Signal<WorkspaceChanged const&>::Handler,
                                            decltype([](WorkspaceChanged const&) {})>);
 
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));
@@ -948,7 +948,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - reentrant changes cannot mutate the observation being delivered")
   {
-    auto tempDir = ao::test::TempDir{};
+    auto const tempDir = ao::test::TempDir{};
     auto executorPtr = std::make_unique<QueuedExecutor>();
     auto* const executor = executorPtr.get();
     auto ownerPtr = makeRuntime(tempDir, std::move(executorPtr));

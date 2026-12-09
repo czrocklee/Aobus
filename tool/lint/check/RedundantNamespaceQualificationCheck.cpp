@@ -622,7 +622,7 @@ namespace clang::tidy::readability
                                        *parameter, name, useLocation, sourceManager, hasSurvivingQualifier);
                                    });
       };
-      auto hasOuterParameter = [&hasNamedParameter](auto const* owner)
+      auto const hasOuterParameter = [&hasNamedParameter](auto const* owner)
       {
         if (owner == nullptr)
         {
@@ -632,7 +632,7 @@ namespace clang::tidy::readability
         return std::ranges::any_of(owner->getTemplateParameterLists(), hasNamedParameter);
       };
 
-      auto hasPatternParameter =
+      auto const hasPatternParameter =
         [declaration, name, useLocation, &sourceManager, hasSurvivingQualifier](auto const* owner)
       {
         if (owner == nullptr)
@@ -867,7 +867,7 @@ namespace clang::tidy::readability
 
     bool hasInstantiatedSource(Decl const* declaration)
     {
-      auto hasPattern = [](auto const* owner)
+      auto const hasPattern = [](auto const* owner)
       {
         // A primary variable template can report itself as its pattern.
         // That is written source, not an instantiation copy.
@@ -970,7 +970,7 @@ namespace clang::tidy::readability
         return false;
       }
 
-      auto declaresInSingleContext = [name](DeclContext const* candidate)
+      auto const declaresInSingleContext = [name](DeclContext const* candidate)
       {
         return std::ranges::any_of(candidate->decls(),
                                    [name](auto const* decl)

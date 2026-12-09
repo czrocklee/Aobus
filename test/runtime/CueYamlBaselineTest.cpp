@@ -73,7 +73,7 @@ namespace ao::rt::test
 
     ManifestSnapshot manifestSnapshot(library::MusicLibrary const& library)
     {
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optManifest = library.manifest().reader(transaction).get("disc.flac");
       REQUIRE(optManifest);
       return {.fileSize = optManifest->fileSize(),
@@ -148,7 +148,7 @@ namespace ao::rt::test
         CHECK(manifestSnapshot(cleanTarget) == expected);
         CHECK(carrierIds(oldTarget).size() == 2);
         CHECK(carrierIds(cleanTarget).size() == 2);
-        auto transaction = oldTarget.readTransaction();
+        auto const transaction = oldTarget.readTransaction();
         auto const optManifest = oldTarget.manifest().reader(transaction).get("disc.flac");
         REQUIRE(optManifest);
         CHECK(optManifest->totalFrames() == 176400);
@@ -221,7 +221,7 @@ namespace ao::rt::test
       CHECK(after.audioPayloadLength == kKnownPayloadLength);
       CHECK(after.audioSignature == kKnownSignature);
       CHECK(after.status == library::FileStatus::Missing);
-      auto transaction = library.readTransaction();
+      auto const transaction = library.readTransaction();
       auto const optManifest = library.manifest().reader(transaction).get("disc.flac");
       REQUIRE(optManifest);
       auto const optView = library.tracks().reader(transaction).get(optManifest->trackId());
@@ -342,7 +342,7 @@ namespace ao::rt::test
     REQUIRE(ids.size() == 3);
     CHECK(ids.front() == oldIds.front());
     CHECK(ids.back() == oldIds.back());
-    auto transaction = library.readTransaction();
+    auto const transaction = library.readTransaction();
     auto const optManifest = library.manifest().reader(transaction).get("disc.flac");
     REQUIRE(optManifest);
     CHECK(optManifest->totalFrames() == 176400);

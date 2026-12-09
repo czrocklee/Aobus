@@ -308,7 +308,7 @@ namespace ao::tui
     }
 
     auto title = std::string{i18n::requiredText(_textCatalog, MessageId::SettingsTitle)};
-    auto context = std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsGlobal)};
+    auto const context = std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsGlobal)};
 
     title += " · " + context;
     auto const contentColumns = style::popupPanelBodyColumns(width);
@@ -1013,19 +1013,19 @@ namespace ao::tui
       parts.push_back(std::move(chipPtr));
       usedColumns += width;
     };
-    auto button = [&](std::string_view const key, MessageId const id, Event event)
+    auto const button = [&](std::string_view const key, MessageId const id, Event event)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(_textCatalog, id), columns - cellWidth(key) - 1);
       append(
         _mouseBindings.bind(style::shortcutChip(key, label), std::move(event)), cellWidth(key) + 1 + cellWidth(label));
     };
-    auto arrows = [&](bool const vertical, MessageId const id)
+    auto const arrows = [&](bool const vertical, MessageId const id)
     {
       auto const label = ellipsizeToCellWidth(i18n::requiredText(_textCatalog, id), columns - 4);
       append(settingsArrowButton(_mouseBindings, vertical, label), 4 + cellWidth(label));
     };
 
-    auto finish = [&]
+    auto const finish = [&]
     {
       flush();
       return vbox(std::move(rows));

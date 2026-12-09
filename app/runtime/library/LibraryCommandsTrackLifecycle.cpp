@@ -215,7 +215,7 @@ namespace ao::rt
       auto updates = std::vector<PendingListOrderRemoval>{};
 
       {
-        auto listReader = library.lists().reader(transaction);
+        auto const listReader = library.lists().reader(transaction);
 
         for (auto const& [listId, view] : listReader)
         {

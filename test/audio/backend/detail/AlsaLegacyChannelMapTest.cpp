@@ -166,7 +166,7 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("AlsaChannelMap - recognized repeated side positions keep uncertain identity transport")
   {
-    auto accept = [](std::vector<unsigned int> positions, std::initializer_list<std::uint32_t> masks)
+    auto const accept = [](std::vector<unsigned int> positions, std::initializer_list<std::uint32_t> masks)
     {
       for (auto const mask : masks)
       {
@@ -285,7 +285,7 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("AlsaChannelMap - retained side roles still conflict with an incompatible complete source")
   {
-    auto refuse = [](std::vector<unsigned int> positions, std::uint32_t mask)
+    auto const refuse = [](std::vector<unsigned int> positions, std::uint32_t mask)
     {
       CAPTURE(mask, positions.size());
       std::size_t calls = 0;
@@ -466,7 +466,7 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("AlsaChannelMap - legacy offers do not select transport")
   {
-    auto expectOfferOnly = [](std::vector<unsigned int> offer, std::uint32_t mask)
+    auto const expectOfferOnly = [](std::vector<unsigned int> offer, std::uint32_t mask)
     {
       CAPTURE(mask, offer.size());
       std::size_t calls = 0;

@@ -28,12 +28,14 @@ namespace ao::winui::layout::test
       return std::string{std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{}};
     }
 
-    // Ignore commented-out wiring and formatting, not arbitrary C++ syntax;
-    // comment delimiters inside string literals are outside this lexical guard.
+    // Ignore commented-out wiring, formatting, and the const on auto locals (a lint
+    // choice, not wiring), not arbitrary C++ syntax; comment delimiters inside
+    // string literals are outside this lexical guard.
     std::string compactSource(std::string const& source)
     {
       auto const uncommented = std::regex_replace(source, std::regex{R"(/\*[\s\S]*?\*/|//[^\r\n]*)"}, "");
-      return std::regex_replace(uncommented, std::regex{R"(\s+)"}, "");
+      auto const unqualified = std::regex_replace(uncommented, std::regex{R"(\bauto\s+const\b)"}, "auto");
+      return std::regex_replace(unqualified, std::regex{R"(\s+)"}, "");
     }
 
     std::string_view between(std::string_view const source, std::string_view const first, std::string_view const last)
@@ -61,7 +63,7 @@ namespace ao::winui::layout::test
                                 "[this](std::string_viewconstid,std::function<void()>command)"
                                 "{_actions.registerAction(id,[command=std::move(command)]"
                                 "(ActionContextconst&){command();});});"));
-    CHECK(registration.contains("if(autoconst&showSelector=_config.showOutputDeviceSelector;showSelector)"
+    CHECK(registration.contains("if(auto&showSelector=_config.showOutputDeviceSelector;showSelector)"
                                 "{_actions.registerAction(\"playback.showOutputDeviceSelector\","
                                 "[showSelector](ActionContextconst&context){showSelector(context.anchor);});}"));
   }
@@ -83,7 +85,7 @@ namespace ao::winui::layout::test
     CHECK(selector == "[weak](Microsoft::UI::Xaml::FrameworkElementconst&anchor)"
                       "{if(autoself=weak.get();self){self->showOutputDeviceSelector(anchor);}},");
     CHECK(create.contains("autoweak=get_weak();"));
-    CHECK(create.contains("autoconstcommand=[weak](void(MainWindow::*method)())"
+    CHECK(create.contains("autocommand=[weak](void(MainWindow::*method)())"
                           "{return[weak,method]{if(autoself=weak.get();self)"
                           "{((*self).*method)();}};};"));
     CHECK(commands.contains(".openLibrary=[weak]{if(autoself=weak.get();self)"

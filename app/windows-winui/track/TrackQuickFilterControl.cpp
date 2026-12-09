@@ -72,17 +72,17 @@ namespace ao::winui
       using namespace winrt::Microsoft::UI::Xaml;
       using namespace winrt::Microsoft::UI::Xaml::Controls;
 
-      auto panel = StackPanel{};
+      auto const panel = StackPanel{};
       panel.Tag(winrt::box_value(index));
 
-      auto primary = TextBlock{};
+      auto const primary = TextBlock{};
       primary.Text(winrt::to_hstring(row.displayText));
       primary.TextTrimming(TextTrimming::CharacterEllipsis);
       panel.Children().Append(primary);
 
       if (!row.detailText.empty())
       {
-        auto detail = TextBlock{};
+        auto const detail = TextBlock{};
         detail.Text(winrt::to_hstring(row.detailText));
         detail.FontSize(kSuggestionDetailFontSize);
         detail.Opacity(kSuggestionDetailOpacity);

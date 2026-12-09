@@ -154,7 +154,7 @@ namespace ao::cli
                            std::optional<std::string> const& optFilter)
     {
       auto const trackIds = resolveTargets(cli, rawIds, optFilter);
-      auto reader = cli.library().snapshot();
+      auto const reader = cli.library().snapshot();
       auto const tags = reader.selectionTags(trackIds);
       printTags(trackIds, tags, cli.options().format, cli.io().out);
     }
@@ -293,11 +293,11 @@ namespace ao::cli
     tag->add_subcommand("list", "List tags by frequency")->callback([&cli] { listTags(cli); });
 
     auto* add = tag->add_subcommand("add", "Add a tag to tracks");
-    auto* addTagName = add->add_option("tag", "tag name")->required();
-    auto addIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
+    auto const* addTagName = add->add_option("tag", "tag name")->required();
+    auto const addIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
     add->add_option("id", *addIdsPtr, "track id");
-    auto* addFilter = add->add_option("-f,--filter", "track filter expression");
-    auto* addDryRun = addDryRunFlag(*add);
+    auto const* addFilter = add->add_option("-f,--filter", "track filter expression");
+    auto const* addDryRun = addDryRunFlag(*add);
     add->callback(
       [&cli, addTagName, addIdsPtr, addFilter, addDryRun]
       {
@@ -307,11 +307,11 @@ namespace ao::cli
       });
 
     auto* remove = tag->add_subcommand("remove", "Remove a tag from tracks");
-    auto* remTagName = remove->add_option("tag", "tag name")->required();
-    auto remIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
+    auto const* remTagName = remove->add_option("tag", "tag name")->required();
+    auto const remIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
     remove->add_option("id", *remIdsPtr, "track id");
-    auto* remFilter = remove->add_option("-f,--filter", "track filter expression");
-    auto* remDryRun = addDryRunFlag(*remove);
+    auto const* remFilter = remove->add_option("-f,--filter", "track filter expression");
+    auto const* remDryRun = addDryRunFlag(*remove);
     remove->callback(
       [&cli, remTagName, remIdsPtr, remFilter, remDryRun]
       {
@@ -321,9 +321,9 @@ namespace ao::cli
       });
 
     auto* show = tag->add_subcommand("show", "Show tags shared by selected tracks");
-    auto showIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
+    auto const showIdsPtr = std::make_shared<std::vector<std::uint32_t>>();
     show->add_option("id", *showIdsPtr, "track id");
-    auto* showFilter = show->add_option("-f,--filter", "track filter expression");
+    auto const* showFilter = show->add_option("-f,--filter", "track filter expression");
     show->callback(
       [&cli, showIdsPtr, showFilter]
       {

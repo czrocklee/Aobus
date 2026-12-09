@@ -303,7 +303,7 @@ namespace ao::tui::test
 
   TEST_CASE("TrackDetailLines - category summaries count duplicate entries")
   {
-    auto row = rt::TrackRow{.conductor = "A", .conductorCount = 3};
+    auto const row = rt::TrackRow{.conductor = "A", .conductorCount = 3};
     auto const lines = trackDetailLines(ao::test::englishMessageCatalog(), row);
     CHECK(valueFor(lines, "Conductor") == "A +2");
   }

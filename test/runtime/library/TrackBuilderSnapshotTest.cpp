@@ -119,7 +119,7 @@ namespace ao::rt::test
 
     // Views are taken only after this move. Moving the owner does not keep
     // borrows into its previous storage alive.
-    auto moved = std::move(snapshot);
+    auto const moved = std::move(snapshot);
     auto rebuilt = moved.makeBuilder();
     auto const& metadata = rebuilt.metadata();
 
@@ -187,7 +187,7 @@ namespace ao::rt::test
       entry.kind = static_cast<library::CreditKind>(255);
     }
 
-    auto snapshot = [&]
+    auto const snapshot = [&]
     {
       auto const name = std::string{entry.name};
       auto const role = std::string{entry.role};
@@ -215,7 +215,7 @@ namespace ao::rt::test
                         { return write.tracks().create(rebuilt, library::FileManifestBuilder::makeEmpty()); });
     REQUIRE_FALSE(res);
     CHECK(res.error().code == Error::Code::InvalidInput);
-    auto readTransaction = ml.readTransaction();
+    auto const readTransaction = ml.readTransaction();
     CHECK(ml.tracks().reader(readTransaction).entryCount() == 0);
     CHECK_FALSE(ml.manifest().reader(readTransaction).get("invalid.flac"));
     CHECK(ml.dictionary().size() == 0);
@@ -237,7 +237,7 @@ namespace ao::rt::test
 
     auto snapshotRes = TrackBuilderSnapshot::make(builder);
     REQUIRE(snapshotRes);
-    auto moved = std::move(*snapshotRes);
+    auto const moved = std::move(*snapshotRes);
     auto rebuilt = moved.makeBuilder();
     CHECK(rebuilt.metadata().title().empty());
     CHECK(rebuilt.metadata().isTitleExplicitlyCleared() == explicitlyCleared);
@@ -266,7 +266,7 @@ namespace ao::rt::test
 
     // Views are taken only after this move. Moving the owner does not keep
     // borrows into its previous storage alive, and the source text is already gone.
-    auto moved = std::move(snapshot);
+    auto const moved = std::move(snapshot);
     auto rebuilt = moved.makeBuilder();
 
     CHECK(rebuilt.metadata().title() == "Whole Title");
@@ -304,7 +304,7 @@ namespace ao::rt::test
       return std::move(*snapshotRes);
     }();
 
-    auto moved = std::move(snapshot);
+    auto const moved = std::move(snapshot);
     auto rebuilt = moved.makeBuilder();
     auto const optRebuilt = rebuilt.property().segment();
 

@@ -31,7 +31,7 @@ namespace ao::gtk::test
     auto const appPtr = ensureGtkApplication();
     Gtk::Application& application = *appPtr;
 
-    auto model =
+    auto const model =
       uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.install", {chord("Ctrl+P"), chord("Media:Next")}}}};
     applyKeymapAccelerators(application, model);
 
@@ -47,11 +47,11 @@ namespace ao::gtk::test
     // Bind an action whose id is absent from the default keymap, then re-apply a keymap that no
     // longer mentions it (mirrors resetToDefault on a binding with no shipped default, which erases
     // the entry). The stale accelerator must not survive the re-apply.
-    auto bound = uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.drop", {chord("Ctrl+J")}}}};
+    auto const bound = uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.drop", {chord("Ctrl+J")}}}};
     applyKeymapAccelerators(application, bound);
     REQUIRE_FALSE(application.get_accels_for_action("win.applicator.drop").empty());
 
-    auto dropped = uimodel::KeymapModel{uimodel::KeymapBindings{}};
+    auto const dropped = uimodel::KeymapModel{uimodel::KeymapBindings{}};
     applyKeymapAccelerators(application, dropped);
 
     CHECK(application.get_accels_for_action("win.applicator.drop").empty());
@@ -62,12 +62,12 @@ namespace ao::gtk::test
     auto const appPtr = ensureGtkApplication();
     Gtk::Application& application = *appPtr;
 
-    auto bound = uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.unbind", {chord("Ctrl+K")}}}};
+    auto const bound = uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.unbind", {chord("Ctrl+K")}}}};
     applyKeymapAccelerators(application, bound);
     REQUIRE_FALSE(application.get_accels_for_action("win.applicator.unbind").empty());
 
     // An empty chord list (still present in the keymap) means "explicitly unbound".
-    auto unbound = uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.unbind", {}}}};
+    auto const unbound = uimodel::KeymapModel{uimodel::KeymapBindings{{"applicator.unbind", {}}}};
     applyKeymapAccelerators(application, unbound);
 
     CHECK(application.get_accels_for_action("win.applicator.unbind").empty());

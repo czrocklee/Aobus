@@ -200,7 +200,7 @@ namespace ao::winui
     _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonCancel)));
     _dialog.DefaultButton(ContentDialogButton::Primary);
 
-    auto content = StackPanel{};
+    auto const content = StackPanel{};
     content.Spacing(kSectionSpacing);
 
     _errorText = makeWrappedText(kSupportingTextOpacity);
@@ -256,7 +256,7 @@ namespace ao::winui
 
     content.Children().Append(_presentationInput);
 
-    auto previewHeading = TextBlock{};
+    auto const previewHeading = TextBlock{};
     previewHeading.Text(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::ListFieldPreview)));
     previewHeading.FontSize(kPreviewHeadingFontSize);
     content.Children().Append(previewHeading);
@@ -264,7 +264,7 @@ namespace ao::winui
     Automation::AutomationProperties::SetAutomationId(_previewText, L"list-editor-preview-status");
     content.Children().Append(_previewText);
 
-    auto scroll = ScrollViewer{};
+    auto const scroll = ScrollViewer{};
     scroll.MaxHeight(kDialogMaxHeight);
     scroll.VerticalScrollBarVisibility(ScrollBarVisibility::Auto);
     scroll.VerticalScrollMode(ScrollMode::Enabled);
@@ -594,13 +594,13 @@ namespace ao::winui
     _dialog.CloseButtonText(winrt::to_hstring(i18n::requiredText(_textCatalog, i18n::MessageId::CommonCancel)));
     _dialog.DefaultButton(ContentDialogButton::Close);
 
-    auto content = StackPanel{};
+    auto const content = StackPanel{};
     content.Spacing(kSectionSpacing);
     _errorText = makeWrappedText(kSupportingTextOpacity);
     _errorText.Visibility(Visibility::Collapsed);
     content.Children().Append(_errorText);
 
-    auto messageText = makeWrappedText();
+    auto const messageText = makeWrappedText();
     messageText.Text(winrt::to_hstring(description.question));
     content.Children().Append(messageText);
 
@@ -614,7 +614,7 @@ namespace ao::winui
 
       if (!optCleanup->referencesWarning.empty())
       {
-        auto warning = makeWrappedText(kSupportingTextOpacity);
+        auto const warning = makeWrappedText(kSupportingTextOpacity);
         warning.Text(winrt::to_hstring(optCleanup->referencesWarning));
         content.Children().Append(warning);
       }

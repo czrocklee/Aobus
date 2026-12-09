@@ -24,7 +24,7 @@ namespace clang::tidy::modernize
   {
     finder->addMatcher(functionDecl(hasAttr(attr::WarnUnusedResult)).bind("func_nodiscard"), this);
 
-    auto isWhitelistedRaii = aobus::isWhitelistedRaiiName();
+    auto const isWhitelistedRaii = aobus::isWhitelistedRaiiName();
     auto isRAII = aobus::isRAII();
 
     finder->addMatcher(cxxRecordDecl(isDefinition(), isRAII, isWhitelistedRaii).bind("raii_class"), this);

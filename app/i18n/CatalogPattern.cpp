@@ -420,7 +420,7 @@ namespace ao::i18n::detail
 
     for (auto const& positional : kWinUiPositionalResources)
     {
-      auto source = std::ranges::find(result, positional.messageId, &CatalogMessage::id);
+      auto const source = std::ranges::find(result, positional.messageId, &CatalogMessage::id);
 
       if (source == result.end())
       {
@@ -561,7 +561,7 @@ namespace ao::i18n::detail
                                                           std::string_view const locale)
   {
     UErrorCode status = U_ZERO_ERROR;
-    auto bundlePtr = ResourceBundlePtr{
+    auto const bundlePtr = ResourceBundlePtr{
       ::ures_openDirect(std::string{resourceDirectory}.c_str(), std::string{locale}.c_str(), &status), &::ures_close};
 
     if (U_FAILURE(status) != 0 || bundlePtr == nullptr)
@@ -570,7 +570,8 @@ namespace ao::i18n::detail
     }
 
     status = U_ZERO_ERROR;
-    auto messagesPtr = ResourceBundlePtr{::ures_getByKey(bundlePtr.get(), "messages", nullptr, &status), &::ures_close};
+    auto const messagesPtr =
+      ResourceBundlePtr{::ures_getByKey(bundlePtr.get(), "messages", nullptr, &status), &::ures_close};
 
     if (U_FAILURE(status) != 0 || messagesPtr == nullptr)
     {

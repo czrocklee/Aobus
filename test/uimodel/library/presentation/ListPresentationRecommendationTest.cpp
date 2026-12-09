@@ -86,7 +86,7 @@ namespace ao::uimodel::test
     auto const& expectedTagging = requireExpectedSpec(rt::BuiltinPreset::Tagging);
     auto const& expectedTechnical = requireExpectedSpec(rt::BuiltinPreset::Technical);
 
-    auto recommendSaved = [&](std::string const& filter)
+    auto const recommendSaved = [&](std::string const& filter)
     {
       auto const context = ListPresentationContext{
         .sourceKind = ListPresentationSourceKind::SavedList,

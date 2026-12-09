@@ -785,7 +785,7 @@ namespace ao::audio
                                                                          ::FLAC__uint64* absoluteByteOffset,
                                                                          void* clientData) noexcept
   {
-    auto* const impl = utility::unsafeDowncast<Impl>(clientData);
+    auto const* const impl = utility::unsafeDowncast<Impl>(clientData);
     *absoluteByteOffset = impl->fileCursor.position();
 
     return ::FLAC__STREAM_DECODER_TELL_STATUS_OK;
@@ -795,7 +795,7 @@ namespace ao::audio
                                                                              ::FLAC__uint64* streamLength,
                                                                              void* clientData) noexcept
   {
-    auto* const impl = utility::unsafeDowncast<Impl>(clientData);
+    auto const* const impl = utility::unsafeDowncast<Impl>(clientData);
     *streamLength = impl->fileCursor.size();
 
     return ::FLAC__STREAM_DECODER_LENGTH_STATUS_OK;
@@ -804,7 +804,7 @@ namespace ao::audio
   ::FLAC__bool FlacDecoderSession::Impl::eofCallback(::FLAC__StreamDecoder const* /*decoder*/,
                                                      void* clientData) noexcept
   {
-    auto* const impl = utility::unsafeDowncast<Impl>(clientData);
+    auto const* const impl = utility::unsafeDowncast<Impl>(clientData);
 
     return static_cast<::FLAC__bool>(impl->fileCursor.isAtEnd());
   }
@@ -877,7 +877,8 @@ namespace ao::audio
           {
             for (std::uint32_t ch = 0; ch < channels; ++ch)
             {
-              *out++ = static_cast<std::int16_t>(alignSample(buffer[ch][i], sourceBitDepth, outputBitDepth));
+              *out = static_cast<std::int16_t>(alignSample(buffer[ch][i], sourceBitDepth, outputBitDepth));
+              ++out;
             }
           }
         }
@@ -891,9 +892,10 @@ namespace ao::audio
             for (std::uint32_t ch = 0; ch < channels; ++ch)
             {
               auto const val = alignSample(buffer[ch][i], sourceBitDepth, outputBitDepth);
-              *out++ = static_cast<std::uint8_t>(val & kLowByteMask);
-              *out++ = static_cast<std::uint8_t>((val >> 8) & kLowByteMask);
-              *out++ = static_cast<std::uint8_t>((val >> 16) & kLowByteMask);
+              out[0] = static_cast<std::uint8_t>(val & kLowByteMask);
+              out[1] = static_cast<std::uint8_t>((val >> 8) & kLowByteMask);
+              out[2] = static_cast<std::uint8_t>((val >> 16) & kLowByteMask);
+              out += 3;
             }
           }
         }

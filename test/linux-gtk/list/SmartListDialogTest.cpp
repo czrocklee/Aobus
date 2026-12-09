@@ -67,7 +67,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
@@ -91,7 +91,7 @@ namespace ao::gtk::test
     bool foundConfigPane = false;
     bool foundPreviewPane = false;
 
-    for (auto* const box : collectAll<Gtk::Box>(dialog))
+    for (auto const* const box : collectAll<Gtk::Box>(dialog))
     {
       foundTwoPane = foundTwoPane || box->has_css_class("ao-dialog-two-pane");
       foundConfigPane = foundConfigPane || box->has_css_class("ao-dialog-config-pane");
@@ -114,7 +114,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -142,7 +142,7 @@ namespace ao::gtk::test
     addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.title = "Haystack"});
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -168,7 +168,7 @@ namespace ao::gtk::test
     auto& runtime = fixture.runtime();
     auto const trackId = addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.title = "Original"});
     auto window = Gtk::Window{};
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -186,7 +186,7 @@ namespace ao::gtk::test
     REQUIRE(tryPumpGtkEventsUntil(
       [&]
       {
-        auto* const label = findLabelByText(*preview, "Original - Artist (Album)");
+        auto const* const label = findLabelByText(*preview, "Original - Artist (Album)");
         return label != nullptr && label->get_mapped();
       }));
     REQUIRE(previewRows(dialog)->get_n_items() == 1);
@@ -217,7 +217,7 @@ namespace ao::gtk::test
     REQUIRE(optNode);
 
     auto window = Gtk::Window{};
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -249,7 +249,7 @@ namespace ao::gtk::test
     }
 
     auto window = Gtk::Window{};
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -316,7 +316,7 @@ namespace ao::gtk::test
       runtime, commands.createListAsync(rt::ListDraft{.name = "Parent", .expression = R"($title = "Needle")"})));
 
     auto window = Gtk::Window{};
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -373,7 +373,7 @@ namespace ao::gtk::test
     addRuntimeTrack(fixture.owner(), library::test::TrackSpec{.title = "Needle"});
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -394,12 +394,12 @@ namespace ao::gtk::test
     bool invalidEntry = false;
     bool visibleFilterError = false;
 
-    for (auto* const entry : collectAll<Gtk::Entry>(dialog))
+    for (auto const* const entry : collectAll<Gtk::Entry>(dialog))
     {
       invalidEntry = invalidEntry || entry->has_css_class("ao-query-invalid");
     }
 
-    for (auto* const label : collectAll<Gtk::Label>(dialog))
+    for (auto const* const label : collectAll<Gtk::Label>(dialog))
     {
       auto const text = label->get_text().raw();
       visibleFilterError = visibleFilterError || (label->get_visible() && label->has_css_class("ao-layout-error") &&
@@ -425,7 +425,7 @@ namespace ao::gtk::test
                         }};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -442,7 +442,7 @@ namespace ao::gtk::test
 
     bool visibleParentError = false;
 
-    for (auto* const label : collectAll<Gtk::Label>(dialog))
+    for (auto const* const label : collectAll<Gtk::Label>(dialog))
     {
       auto const text = label->get_text().raw();
       visibleParentError =
@@ -462,7 +462,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
@@ -505,7 +505,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -555,7 +555,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -629,7 +629,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -677,7 +677,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
@@ -693,7 +693,7 @@ namespace ao::gtk::test
 
     bool visibleError = false;
 
-    for (auto* const label : collectAll<Gtk::Label>(dialog))
+    for (auto const* const label : collectAll<Gtk::Label>(dialog))
     {
       visibleError =
         visibleError || (label->get_visible() && !label->get_text().empty() && label->has_css_class("ao-layout-error"));
@@ -729,7 +729,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
                                   runtime.views(),
@@ -757,20 +757,20 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
     auto callback = std::function<void()>{};
     std::size_t presentationCount = 0;
 
     {
-      auto dialog = SmartListDialog{window,
-                                    runtime.library(),
-                                    runtime.views(),
-                                    runtime.sources(),
-                                    runtime.completion(),
-                                    runtime.workspace().customPresets(),
-                                    ao::test::englishMessageCatalog(),
-                                    rt::kAllTracksListId,
-                                    cache};
+      auto const dialog = SmartListDialog{window,
+                                          runtime.library(),
+                                          runtime.views(),
+                                          runtime.sources(),
+                                          runtime.completion(),
+                                          runtime.workspace().customPresets(),
+                                          ao::test::englishMessageCatalog(),
+                                          rt::kAllTracksListId,
+                                          cache};
       drainGtkEvents();
       callback = dialog.guardPresentationCallback([&presentationCount] { ++presentationCount; });
       callback();
@@ -796,7 +796,7 @@ namespace ao::gtk::test
                         }};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto preset = rt::CustomTrackPresentationPreset{};
     preset.label = "My Albums View";
@@ -846,17 +846,17 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
-    auto dialog = SmartListDialog{window,
-                                  runtime.library(),
-                                  runtime.views(),
-                                  runtime.sources(),
-                                  runtime.completion(),
-                                  runtime.workspace().customPresets(),
-                                  ao::test::englishMessageCatalog(),
-                                  rt::kAllTracksListId,
-                                  cache};
+    auto const dialog = SmartListDialog{window,
+                                        runtime.library(),
+                                        runtime.views(),
+                                        runtime.sources(),
+                                        runtime.completion(),
+                                        runtime.workspace().customPresets(),
+                                        ao::test::englishMessageCatalog(),
+                                        rt::kAllTracksListId,
+                                        cache};
     drainGtkEvents();
 
     CHECK_FALSE(dialog.presentationId());
@@ -877,7 +877,7 @@ namespace ao::gtk::test
                         }};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto const optNode = runtime.library().snapshot().listNode(listId);
     REQUIRE(optNode);
@@ -958,7 +958,7 @@ namespace ao::gtk::test
                         }};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto preset = rt::CustomTrackPresentationPreset{};
     preset.label = "Labeled View";
@@ -1021,7 +1021,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto preset = rt::CustomTrackPresentationPreset{};
     preset.label = "";
@@ -1068,7 +1068,7 @@ namespace ao::gtk::test
                         }};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto const optNode = runtime.library().snapshot().listNode(listId);
     REQUIRE(optNode);
@@ -1117,7 +1117,7 @@ namespace ao::gtk::test
     auto fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto& runtime = fixture.runtime();
-    auto cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
+    auto const cache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
 
     auto dialog = SmartListDialog{window,
                                   runtime.library(),
@@ -1138,8 +1138,8 @@ namespace ao::gtk::test
     REQUIRE(popupFactoryPtr != nullptr);
 
     auto const* const unavailableText = "Unavailable: 000000000000dead (Auto)";
-    auto stringsPtr = Gtk::StringList::create({Glib::ustring{unavailableText}, "Auto"});
-    auto selectionPtr = Gtk::SingleSelection::create(stringsPtr);
+    auto const stringsPtr = Gtk::StringList::create({Glib::ustring{unavailableText}, "Auto"});
+    auto const selectionPtr = Gtk::SingleSelection::create(stringsPtr);
     auto listView = Gtk::ListView{selectionPtr};
     listView.set_factory(popupFactoryPtr);
 

@@ -35,15 +35,15 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
 
-    auto id1 = env.libraryFixture.addTrack(
+    auto const id1 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T1", .artist = "Zeppelin", .album = "IV", .trackNumber = 1});
-    auto id2 = env.libraryFixture.addTrack(
+    auto const id2 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T2", .artist = "Zeppelin", .album = "IV", .trackNumber = 2});
-    auto id3 = env.libraryFixture.addTrack(
+    auto const id3 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T3", .artist = "Abba", .album = "Gold", .trackNumber = 1});
-    auto id4 = env.libraryFixture.addTrack(
+    auto const id4 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T4", .artist = "Coldplay", .album = "X", .trackNumber = 1});
-    auto id5 = env.libraryFixture.addTrack(
+    auto const id5 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T5", .artist = "Coldplay", .album = "Y", .trackNumber = 1});
     env.setupFiltered({{id1, id2, id3, id4, id5}});
 
@@ -62,17 +62,17 @@ namespace ao::rt::test
     // Groups: Abba(1), Coldplay(2), Zeppelin(2)
     REQUIRE(proj.groupCount() == 3);
 
-    auto s0 = proj.groupAt(0);
+    auto const s0 = proj.groupAt(0);
     CHECK(trackGroupHeadingText(s0.heading.primary) == "Abba");
     CHECK(s0.rows.start == 0);
     CHECK(s0.rows.count == 1);
 
-    auto s1 = proj.groupAt(1);
+    auto const s1 = proj.groupAt(1);
     CHECK(trackGroupHeadingText(s1.heading.primary) == "Coldplay");
     CHECK(s1.rows.start == 1);
     CHECK(s1.rows.count == 2);
 
-    auto s2 = proj.groupAt(2);
+    auto const s2 = proj.groupAt(2);
     CHECK(trackGroupHeadingText(s2.heading.primary) == "Zeppelin");
     CHECK(s2.rows.start == 3);
     CHECK(s2.rows.count == 2);
@@ -448,7 +448,7 @@ namespace ao::rt::test
   TEST_CASE("TrackListProjection - group sections empty for None grouping")
   {
     auto env = TrackListProjectionFixture{};
-    auto id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("T1", 2020));
+    auto const id1 = env.libraryFixture.addTrack(library::test::makeTrackSpec("T1", 2020));
     env.setupFiltered({{id1}});
 
     auto proj = env.createProjection(ViewId{1});
@@ -459,7 +459,7 @@ namespace ao::rt::test
                                                }});
 
     CHECK(proj.groupCount() == 0);
-    auto s = proj.groupAt(0);
+    auto const s = proj.groupAt(0);
     CHECK(s.rows.count == 0);
     CHECK(std::holds_alternative<std::monostate>(s.heading.primary));
     CHECK_FALSE(proj.groupIndexAt(0).has_value());
@@ -487,7 +487,7 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
 
-    auto id1 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "T1", .artist = "", .album = "A"});
+    auto const id1 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "T1", .artist = "", .album = "A"});
     env.setupFiltered({{id1}});
 
     auto proj = env.createProjection(ViewId{1});
@@ -506,7 +506,7 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
 
-    auto id1 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "T1", .year = 0});
+    auto const id1 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "T1", .year = 0});
     env.setupFiltered({{id1}});
 
     auto proj = env.createProjection(ViewId{1});
@@ -543,9 +543,9 @@ namespace ao::rt::test
     auto env = TrackListProjectionFixture{};
 
     // Same album title, different album artists
-    auto id1 = env.libraryFixture.addTrack(
+    auto const id1 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T1", .artist = "Ari", .album = "Greatest Hits", .albumArtist = "Artist One"});
-    auto id2 = env.libraryFixture.addTrack(
+    auto const id2 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T2", .artist = "Ari", .album = "Greatest Hits", .albumArtist = "Artist Two"});
     env.setupFiltered({{id1, id2}});
 
@@ -826,7 +826,7 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
 
-    auto id1 = env.libraryFixture.addTrack(
+    auto const id1 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "T1", .artist = "", .album = "", .albumArtist = ""});
     env.setupFiltered({{id1}});
 
@@ -848,14 +848,14 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
 
-    auto id1 = env.libraryFixture.addTrack(
+    auto const id1 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "A",
                                .genre = "Pop",
                                .composer = "Mozart",
                                .work = "Opus 1",
                                .credits = {{.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
                                            {.name = "Vienna Philharmonic", .kind = library::CreditKind::Ensemble}}});
-    auto id2 = env.libraryFixture.addTrack(
+    auto const id2 = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "B",
                                .genre = "Rock",
                                .composer = "Bach",
@@ -995,7 +995,7 @@ namespace ao::rt::test
     checkRow(missing, "", 0);
     auto const heading = projection.groupAt(1).heading;
 
-    auto replace = [&](std::vector<library::Credit> const& entries, std::uint16_t count)
+    auto const replace = [&](std::vector<library::Credit> const& entries, std::uint16_t count)
     {
       auto replacement = CreditReplacement{.entries = entries};
       replacement.kinds.set(static_cast<std::size_t>(kind));

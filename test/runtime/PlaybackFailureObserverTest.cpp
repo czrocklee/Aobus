@@ -86,7 +86,7 @@ namespace ao::rt::test
 
       void issueOnReport(PlaybackService& playback, NotificationReportTemplate trigger, auto issueCommand)
       {
-        auto guard = audio::test::StagedFailureReleaseGuard{gate};
+        auto const guard = audio::test::StagedFailureReleaseGuard{gate};
         auto postedSkipId = kInvalidNotificationId;
         bool sawGroupedSkip = false;
         bool issued = false;

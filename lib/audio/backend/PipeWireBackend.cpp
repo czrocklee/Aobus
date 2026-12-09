@@ -136,7 +136,7 @@ namespace ao::audio::backend
       }
 
       {
-        auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+        auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
         streamListener.reset();
         streamPtr.reset();
         corePtr.reset();
@@ -148,7 +148,7 @@ namespace ao::audio::backend
 
     void destroyStream()
     {
-      auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+      auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
 
       streamListener.reset();
       streamPtr.reset();
@@ -295,7 +295,7 @@ namespace ao::audio::backend
     // whole multiple of the frame stride.
     auto const strideBytes = static_cast<std::size_t>(stride);
     auto const requestBytes = (static_cast<std::size_t>(maxSize) / strideBytes) * strideBytes;
-    auto commitPcm = [&](RenderPcmResult const& result) -> bool
+    auto const commitPcm = [&](RenderPcmResult const& result) -> bool
     {
       auto const bytesRead = result.bytesWritten;
       auto const framesRead = bytesRead / strideBytes;
@@ -519,7 +519,7 @@ namespace ao::audio::backend
                                                             std::size_t /*size*/,
                                                             void* userData) noexcept
   {
-    auto& impl = *static_cast<Impl*>(userData);
+    auto const& impl = *static_cast<Impl*>(userData);
     AO_RT_INVARIANT(impl.renderTarget != nullptr, "PipeWire drain target must remain alive");
     impl.renderTarget->handleDrainComplete();
     return 0;
@@ -534,7 +534,7 @@ namespace ao::audio::backend
     auto* dataLoop = static_cast<::pw_loop*>(nullptr);
     auto* mainLoop = static_cast<::pw_loop*>(nullptr);
     {
-      auto guard = PwThreadLoopGuard{threadLoopPtr.get()};
+      auto const guard = PwThreadLoopGuard{threadLoopPtr.get()};
 
       if (!streamPtr)
       {
@@ -594,7 +594,7 @@ namespace ao::audio::backend
 
       if (_implPtr->contextPtr && ::pw_thread_loop_start(_implPtr->threadLoopPtr.get()) >= 0)
       {
-        auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+        auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
         _implPtr->corePtr.reset(::pw_context_connect(_implPtr->contextPtr.get(), nullptr, 0));
       }
     }
@@ -686,7 +686,7 @@ namespace ao::audio::backend
     auto channelDelivery = ChannelDeliveryEvidence{};
     auto optRouteAnchor = std::optional<std::string>{};
     {
-      auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+      auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
       // PipeWire's property constructor is a variadic C API terminated by null keys.
       // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
       auto propsPtr = utility::makeUniquePtr<::pw_properties_free>(::pw_properties_new(nullptr, nullptr));
@@ -854,7 +854,7 @@ namespace ao::audio::backend
     constexpr auto kActivationFailure = "Failed to activate PipeWire PCM stream";
     RenderTarget* failedTarget = nullptr;
     {
-      auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+      auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
 
       if (!_implPtr->streamPtr || _implPtr->optOpenFailure)
       {
@@ -883,7 +883,7 @@ namespace ao::audio::backend
 
   void PipeWireBackend::pause()
   {
-    auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+    auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
 
     if (!_implPtr->streamPtr)
     {
@@ -901,7 +901,7 @@ namespace ao::audio::backend
   void PipeWireBackend::flush()
   {
     _implPtr->drainPending.store(false, std::memory_order_release);
-    auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+    auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
 
     if (!_implPtr->streamPtr)
     {
@@ -947,7 +947,7 @@ namespace ao::audio::backend
 
       auto vol = clamped;
       {
-        auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+        auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
 
         if (!_implPtr->streamPtr)
         {
@@ -967,7 +967,7 @@ namespace ao::audio::backend
 
       auto mutedFloat = muted ? 1.0F : 0.0F;
       {
-        auto guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
+        auto const guard = PwThreadLoopGuard{_implPtr->threadLoopPtr.get()};
 
         if (!_implPtr->streamPtr)
         {

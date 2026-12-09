@@ -33,7 +33,7 @@ namespace ao::gtk::layout::test
   TEST_CASE("ComponentInteractionController - routes configured gestures to layout actions")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
-    auto fixture = GtkRuntimeFixture{};
+    auto const fixture = GtkRuntimeFixture{};
     auto window = Gtk::Window{};
     auto compRegistry = ComponentRegistry{};
     auto registry = ActionRegistry{compRegistry.schema()};
@@ -81,14 +81,14 @@ namespace ao::gtk::layout::test
     SECTION("attaches and triggers default actions when node props are missing")
     {
       auto button = Gtk::Button{};
-      auto node = uimodel::LayoutNode{.type = "btn"};
+      auto const node = uimodel::LayoutNode{.type = "btn"};
 
-      auto schema = ComponentSchema{.id = "primary",
-                                    .displayName = "Primary",
-                                    .actionSlots = actionSlotBit(ActionSlot::PrimaryClick),
-                                    .defaultActions = {
-                                      {.slot = ActionSlot::PrimaryClick, .actionId = "primary"},
-                                    }};
+      auto const schema = ComponentSchema{.id = "primary",
+                                          .displayName = "Primary",
+                                          .actionSlots = actionSlotBit(ActionSlot::PrimaryClick),
+                                          .defaultActions = {
+                                            {.slot = ActionSlot::PrimaryClick, .actionId = "primary"},
+                                          }};
 
       auto controller = ComponentInteractionController{};
       controller.attach(ctx, node, button, schema);

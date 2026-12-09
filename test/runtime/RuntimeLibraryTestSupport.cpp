@@ -184,13 +184,13 @@ namespace ao::rt::test
     auto const detail = projectionPtr->snapshot();
     REQUIRE(detail.selectionKind == SelectionKind::Single);
 
-    auto stringField = [&detail](TrackField const field)
+    auto const stringField = [&detail](TrackField const field)
     {
       auto const& aggregate = trackFieldArrayAt(detail.fields, field);
       auto const* value = aggregate.optValue ? std::get_if<std::string>(&*aggregate.optValue) : nullptr;
       return value != nullptr ? *value : std::string{};
     };
-    auto numberField = [&detail](TrackField const field)
+    auto const numberField = [&detail](TrackField const field)
     {
       auto const& aggregate = trackFieldArrayAt(detail.fields, field);
       auto const* value = aggregate.optValue ? std::get_if<std::uint16_t>(&*aggregate.optValue) : nullptr;
@@ -229,7 +229,7 @@ namespace ao::rt::test
       spec.credits.insert(spec.credits.end(), section.optValue->begin(), section.optValue->end());
     }
 
-    auto snapshot = runtime.library().snapshot();
+    auto const snapshot = runtime.library().snapshot();
 
     for (auto const tagId : detail.commonTagIds)
     {
@@ -348,7 +348,7 @@ namespace ao::rt::test
                                    async::Executor& executor)
     {
       auto asyncRuntime = async::Runtime{executor, kFixtureWorkerCount};
-      auto writeLane =
+      auto const writeLane =
         LibraryWriteLane{asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(storage), changes};
       auto task = executeInteractiveMutationAsync(
         writeLane.captureSubmission(),

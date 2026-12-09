@@ -31,14 +31,14 @@ namespace ao::gtk
     auto result = BuildResult{};
     result.storePtr = Gio::ListStore<ListTreeItem>::create();
 
-    auto scope = reads.snapshot();
+    auto const scope = reads.snapshot();
     auto const snapshot = scope.lists();
     result.projection = uimodel::buildListTreeProjection(textCatalog, snapshot);
     auto nodesById = std::map<ListId, Glib::RefPtr<ListTreeItem>>{};
 
     for (auto const& [id, row] : result.projection.rowsById)
     {
-      auto listRowPtr = ListRowObject::create(id, row.isSystem, row.name, row.localExpression);
+      auto const listRowPtr = ListRowObject::create(id, row.isSystem, row.name, row.localExpression);
       auto treeNodePtr = ListTreeItem::create(listRowPtr);
       nodesById.emplace(id, treeNodePtr);
     }
@@ -70,7 +70,7 @@ namespace ao::gtk
       result.storePtr,
       [](Glib::RefPtr<Glib::ObjectBase> const& itemPtr) -> Glib::RefPtr<Gio::ListModel>
       {
-        auto nodePtr = std::dynamic_pointer_cast<ListTreeItem>(itemPtr);
+        auto const nodePtr = std::dynamic_pointer_cast<ListTreeItem>(itemPtr);
 
         if (!nodePtr || !nodePtr->hasChildren())
         {

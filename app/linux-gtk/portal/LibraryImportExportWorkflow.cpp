@@ -213,7 +213,7 @@ namespace ao::gtk::portal
         }
 
         auto const report = res->report();
-        auto pendingPlanPtr = std::make_shared<std::optional<rt::LibraryImportPlan>>(std::move(*res));
+        auto const pendingPlanPtr = std::make_shared<std::optional<rt::LibraryImportPlan>>(std::move(*res));
         requestConfirmation(report,
                             _presentationCallbacks.guard(
                               [this, pendingPlanPtr](bool const confirmed) mutable

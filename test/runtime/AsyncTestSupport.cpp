@@ -107,8 +107,8 @@ namespace ao::rt::test
 
     async::Task<void> waitForSignalAsync(Delay const delay, std::stop_token const stopToken)
     {
-      auto executor = co_await boost::asio::this_coro::executor;
-      auto timerPtr = std::make_shared<boost::asio::steady_timer>(executor);
+      auto const executor = co_await boost::asio::this_coro::executor;
+      auto const timerPtr = std::make_shared<boost::asio::steady_timer>(executor);
       timerPtr->expires_at(std::chrono::steady_clock::time_point::max());
       std::size_t index = 0;
 
@@ -120,7 +120,7 @@ namespace ao::rt::test
       }
 
       // Entries are append-only, so this index remains valid across registrations.
-      auto stopCallback = std::stop_callback{
+      auto const stopCallback = std::stop_callback{
         stopToken,
         [this, index, timerPtr]
         {
@@ -185,8 +185,8 @@ namespace ao::rt::test
 
   async::Task<void> ControlledSleeper::sleepForAsync(Delay const delay, std::stop_token const stopToken)
   {
-    auto executor = co_await boost::asio::this_coro::executor;
-    auto timerExecutor = boost::asio::make_strand(executor);
+    auto const executor = co_await boost::asio::this_coro::executor;
+    auto const timerExecutor = boost::asio::make_strand(executor);
     co_await boost::asio::co_spawn(
       timerExecutor, _implPtr->waitForSignalAsync(delay, stopToken), boost::asio::use_awaitable);
   }

@@ -33,7 +33,7 @@ namespace
 
     for (std::int32_t depth = 0; depth < kMaxParentWalkDepth; ++depth)
     {
-      auto parents = context.getParents(*current);
+      auto const parents = context.getParents(*current);
 
       if (parents.empty())
       {
@@ -106,7 +106,7 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
-    auto isOptionalType = hasType(qualType(hasUnqualifiedDesugaredType(
+    auto const isOptionalType = hasType(qualType(hasUnqualifiedDesugaredType(
       recordType(hasDeclaration(classTemplateSpecializationDecl(hasName("::std::optional")))))));
 
     finder->addMatcher(

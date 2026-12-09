@@ -22,7 +22,7 @@ namespace ao::desktop
     }
 
     auto error = std::error_code{};
-    auto absolute = std::filesystem::absolute(std::move(root), error);
+    auto const absolute = std::filesystem::absolute(std::move(root), error);
 
     if (error)
     {

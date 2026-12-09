@@ -143,7 +143,7 @@ namespace ao::library::test
     {
       auto environment = lmdb::test::openEnvironment(path, {.flags = lmdb::kEnvNoTls, .maxDatabases = 8});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
-      auto database = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
+      auto const database = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
       auto writer = database.writer(transaction);
       auto const optBytes = writer.get(id.raw());
       REQUIRE(optBytes);
@@ -167,7 +167,7 @@ namespace ao::library::test
     std::uint64_t committedRevision = 0;
 
     {
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       committedRevision = library.libraryRevision(read);
       CHECK(library.tracks().reader(read).entryCount() == 0);
       CHECK(library.dictionary().size() == 0);
@@ -198,7 +198,7 @@ namespace ao::library::test
     }
 
     {
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       CHECK(library.libraryRevision(read) == committedRevision);
       CHECK(library.tracks().reader(read).entryCount() == 0);
       CHECK(library.manifest().reader(read).begin() == FileManifestStore::Reader::EndSentinel{});
@@ -215,7 +215,7 @@ namespace ao::library::test
     CHECK(*idsRes == std::vector<TrackId>{TrackId{1}, TrackId{2}});
     REQUIRE(transaction.commit());
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.tracks().reader(read).entryCount() == 2);
     auto const optManifest = library.manifest().reader(read).get("disc.flac");
     REQUIRE(optManifest);
@@ -279,8 +279,8 @@ namespace ao::library::test
     REQUIRE(trackId == TrackId{1});
 
     {
-      auto library = makeTestMusicLibrary(temp.path(), databasePath);
-      auto read = library.readTransaction();
+      auto const library = makeTestMusicLibrary(temp.path(), databasePath);
+      auto const read = library.readTransaction();
       auto const optView = library.tracks().reader(read).get(trackId);
       REQUIRE(optView);
       CHECK_FALSE(optView->property().segment());
@@ -345,7 +345,7 @@ namespace ao::library::test
     std::uint64_t committedRevision = 0;
 
     {
-      auto read = library.readTransaction();
+      auto const read = library.readTransaction();
       committedRevision = library.libraryRevision(read);
       auto const optView = library.tracks().reader(read).get(memberId);
       REQUIRE(optView);
@@ -387,7 +387,7 @@ namespace ao::library::test
     auto retry = writable.writeTransaction();
     retry.abort();
 
-    auto read = library.readTransaction();
+    auto const read = library.readTransaction();
     CHECK(library.libraryRevision(read) == committedRevision);
     CHECK_FALSE(library.lists().reader(read).get(stagedListId));
     CHECK(library.lists().reader(read).begin() == ListStore::Reader::EndSentinel{});

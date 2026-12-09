@@ -20,7 +20,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - NewViewDefault applies to a newly created view")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
 
@@ -38,7 +38,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - NewViewDefault preserves a reused view's exact presentation")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto songs = builtinTrackPresentationPreset(BuiltinPreset::Songs).spec;
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
@@ -72,7 +72,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - NewViewDefault creates a plain view beside a filtered view")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const& songs = builtinTrackPresentationPreset(BuiltinPreset::Songs).spec;
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
@@ -109,7 +109,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - Override changes a reused view's presentation")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
     auto const firstViewId = requireNavigation(runtime, fixture.listIds().first);
@@ -129,7 +129,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - setActivePresentation records presentation history")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -143,7 +143,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - setActivePresentation rejects a missing active view")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const res =
@@ -154,7 +154,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - setActivePresentation deduplicates the current spec")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const& albums = builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
@@ -172,7 +172,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - setActivePresentation can skip recording history")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -188,7 +188,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - setActivePresentation resolves preset ids")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -202,7 +202,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - reselecting the active preset clears its column sort")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const viewId = requireNavigation(runtime, fixture.listIds().first);
@@ -243,7 +243,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - a full presentation cannot set an unsortable column override")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
     auto& workspace = runtime.workspace();
     auto const viewId = requireNavigation(runtime, fixture.listIds().first);
@@ -280,7 +280,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - setActivePresentation rejects unknown ids")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     requireNavigation(runtime, fixture.listIds().first);
@@ -292,7 +292,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - preset resolution rejects unknown ids before checking focus")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     auto const res = runtime.workspace().setActivePresentation(CustomPresetId{42});
@@ -303,7 +303,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - custom presets can be added, updated, selected, and removed")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& runtime = fixture.runtime();
 
     std::int32_t emitCount = 0;
@@ -349,7 +349,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - rejects invalid custom preset definitions before publication")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& workspace = fixture.runtime().workspace();
     auto preset = CustomTrackPresentationPreset{.label = "Title order"};
 
@@ -379,7 +379,7 @@ namespace ao::rt::test
 
   TEST_CASE("WorkspaceService - custom preset identity is its spec id rather than its label")
   {
-    auto fixture = WorkspaceRuntimeFixture{};
+    auto const fixture = WorkspaceRuntimeFixture{};
     auto& workspace = fixture.runtime().workspace();
     auto first = CustomTrackPresentationPreset{};
     first.label = "Shared label";

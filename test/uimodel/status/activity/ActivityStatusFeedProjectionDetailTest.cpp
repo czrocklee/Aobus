@@ -18,7 +18,7 @@ namespace ao::uimodel::test
       rt::NotificationId{12}, rt::NotificationSeverity::Error, "Write failed", rt::NotificationLifetime::pinned());
     auto const clearableWarning = entry(rt::NotificationId{13}, rt::NotificationSeverity::Warning, "Clearable warning");
     auto const latestWarning = entry(rt::NotificationId{14}, rt::NotificationSeverity::Warning, "Latest warning");
-    auto currentFeed = feed({clearableWarning, retainedError, latestWarning});
+    auto const currentFeed = feed({clearableWarning, retainedError, latestWarning});
     auto feedProjection = ActivityStatusFeedProjection{ao::test::englishMessageCatalog(), currentFeed};
 
     SECTION("detail items use latest-first ordering")

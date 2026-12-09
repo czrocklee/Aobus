@@ -258,7 +258,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - long artist and album values yield space to the track title")
   {
-    auto state = rt::PlaybackTransportSnapshot{
+    auto const state = rt::PlaybackTransportSnapshot{
       .nowPlaying = {.trackId = TrackId{42},
                      .title = "A distinctive track title that should stay readable",
                      .artist = std::string(200, 'A'),
@@ -278,7 +278,7 @@ namespace ao::tui::test
 
   TEST_CASE("PlaybackPanel - hover highlights only its painted metadata target")
   {
-    auto state = rt::PlaybackTransportSnapshot{
+    auto const state = rt::PlaybackTransportSnapshot{
       .nowPlaying = {.trackId = TrackId{42}, .title = "Title", .artist = "Artist", .album = "Album"},
     };
     auto regions = HitRegions{};
@@ -448,7 +448,7 @@ namespace ao::tui::test
     auto const source = fixture.addList("Source");
     auto const browsing = fixture.addList("Browsing");
     auto library = fixture.makeLibrary();
-    auto events = fixture.makeEvents(library);
+    auto const events = fixture.makeEvents(library);
     fixture.addReadyAudioProvider();
     auto& runtime = fixture.runtime;
     REQUIRE(library.openList(source));
@@ -587,7 +587,7 @@ namespace ao::tui::test
     }
 
     auto available = std::vector<bool>{};
-    auto sub = library.signalTrackCursorAvailable().connect([&](bool value) { available.push_back(value); });
+    auto const sub = library.signalTrackCursorAvailable().connect([&](bool value) { available.push_back(value); });
     rt::test::inspectBeforePublication(
       fixture.runtime,
       *fixture.executor,
@@ -641,7 +641,7 @@ namespace ao::tui::test
     auto const deleted =
       fixture.addTrack(library::test::TrackSpec{.title = "Third", .album = "Solo", .uri = "third.flac"});
     fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Albums);
-    auto library = fixture.makeLibrary();
+    auto const library = fixture.makeLibrary();
     REQUIRE(library.tracks().size() == 3);
     REQUIRE(library.sections().size() == 2);
     REQUIRE(library.tracks().indexOf(deleted) == std::size_t{0});
@@ -674,7 +674,7 @@ namespace ao::tui::test
   TEST_CASE("LibraryController - rows read on either side of an unpublished edit converge when it is published")
   {
     auto fixture = EventControllerFixture{};
-    auto library = fixture.makeLibrary();
+    auto const library = fixture.makeLibrary();
     auto const& rows = library.tracks();
     REQUIRE(rows.size() == 2);
     auto const order = std::vector<TrackId>{rows.ids().begin(), rows.ids().end()};

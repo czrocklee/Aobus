@@ -277,11 +277,11 @@ namespace ao::gtk
       _entry.set_visible(false);
       _entry.signal_activate().connect(sigc::mem_fun(*this, &AddTagTrigger::handleActivate));
       _entry.signal_changed().connect([this] { _filterChanged.emit(); });
-      auto focusControllerPtr = Gtk::EventControllerFocus::create();
+      auto const focusControllerPtr = Gtk::EventControllerFocus::create();
       focusControllerPtr->signal_leave().connect(sigc::mem_fun(*this, &AddTagTrigger::handleFocusLeave));
       _entry.add_controller(focusControllerPtr);
 
-      auto keyControllerPtr = Gtk::EventControllerKey::create();
+      auto const keyControllerPtr = Gtk::EventControllerKey::create();
       keyControllerPtr->signal_key_pressed().connect(
         [this](guint keyval, guint, Gdk::ModifierType) -> bool
         {
@@ -479,7 +479,7 @@ namespace ao::gtk
       return;
     }
 
-    auto scope = reads.snapshot();
+    auto const scope = reads.snapshot();
 
     _currentTags = scope.selectionTags(selectedTrackIds);
 

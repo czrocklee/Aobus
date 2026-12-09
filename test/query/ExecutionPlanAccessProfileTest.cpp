@@ -45,8 +45,8 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports HotAndCold access for mixed predicates")
   {
-    auto expr = parseOk("$artist = Bach && %customkey = value");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("$artist = Bach && %customkey = value");
+    auto const plan = compileOk(expr);
 
     CHECK(plan.accessProfile == AccessProfile::HotAndCold);
   }
@@ -78,68 +78,68 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - reports HotOnly access for tag fields")
   {
-    auto expr = parseOk("#rock");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("#rock");
+    auto const plan = compileOk(expr);
 
     CHECK(plan.accessProfile == AccessProfile::HotOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for cold metadata fields")
   {
-    auto expr = parseOk("$trackNumber > 5");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("$trackNumber > 5");
+    auto const plan = compileOk(expr);
 
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for classical role metadata")
   {
-    auto expr = parseOk("$conductor = Kleiber");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("$conductor = Kleiber");
+    auto const plan = compileOk(expr);
 
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for duration")
   {
-    auto expr = parseOk("@duration > 180000");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@duration > 180000");
+    auto const plan = compileOk(expr);
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for bitrate")
   {
-    auto expr = parseOk("@bitrate > 320");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@bitrate > 320");
+    auto const plan = compileOk(expr);
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports HotOnly access for sample rate")
   {
-    auto expr = parseOk("@sampleRate = 44100");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@sampleRate = 44100");
+    auto const plan = compileOk(expr);
     CHECK(plan.accessProfile == AccessProfile::HotOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for channels")
   {
-    auto expr = parseOk("@channels = 2");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("@channels = 2");
+    auto const plan = compileOk(expr);
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
   }
 
   TEST_CASE("ExecutionPlan - reports HotAndCold access for hot and cold fields")
   {
-    auto expr = parseOk("$year > 2020 && $trackNumber > 5");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("$year > 2020 && $trackNumber > 5");
+    auto const plan = compileOk(expr);
 
     CHECK(plan.accessProfile == AccessProfile::HotAndCold);
   }
 
   TEST_CASE("ExecutionPlan - reports ColdOnly access for custom fields")
   {
-    auto expr = parseOk("%customkey = value");
-    auto plan = compileOk(expr);
+    auto const expr = parseOk("%customkey = value");
+    auto const plan = compileOk(expr);
 
     CHECK(plan.accessProfile == AccessProfile::ColdOnly);
   }
@@ -172,7 +172,7 @@ namespace ao::query::test
     {
       for (auto const* f : {"true", "false"})
       {
-        auto plan = compileOk(parseOk(f));
+        auto const plan = compileOk(parseOk(f));
         CHECK(plan.accessProfile == AccessProfile::NoTrackData);
       }
     }
@@ -198,7 +198,7 @@ namespace ao::query::test
         CHECK(plan.accessProfile == AccessProfile::ColdOnly);
       }
 
-      auto workPlan = compileOk(parseOk("$work = w"));
+      auto const workPlan = compileOk(parseOk("$work = w"));
       CHECK(workPlan.accessProfile == AccessProfile::ColdOnly);
 
       for (auto const* field : {"$conductor", "$ensemble", "$soloist", "$performer", "$credit", "$movement"})
@@ -211,8 +211,8 @@ namespace ao::query::test
 
     SECTION("HotAndCold")
     {
-      auto expr = parseOk("$year >= 2020 and @duration >= 3m");
-      auto plan = compileOk(expr);
+      auto const expr = parseOk("$year >= 2020 and @duration >= 3m");
+      auto const plan = compileOk(expr);
       CHECK(plan.accessProfile == AccessProfile::HotAndCold);
     }
   }

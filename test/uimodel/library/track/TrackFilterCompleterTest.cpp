@@ -171,7 +171,7 @@ namespace ao::uimodel::test
       libraryFixture.library(), library::test::TrackSpec{.title = "Second", .artist = "Alpha", .album = ""});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Third", .album = "Albatross"});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
 
@@ -196,7 +196,7 @@ namespace ao::uimodel::test
       libraryFixture.library(), library::test::TrackSpec{.title = "Match Zulu", .album = ""});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Match Zulu", .album = ""});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
 
@@ -212,7 +212,7 @@ namespace ao::uimodel::test
     auto libraryFixture = rt::test::MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Track", .artist = "Alpha", .album = ""});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
     auto const text = std::string{"road Alzz trip"};
@@ -258,7 +258,7 @@ namespace ao::uimodel::test
     auto libraryFixture = rt::test::MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "One", .artist = "Trevor Pinnock"});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
     auto const prefix = std::string{"pinnock"};
@@ -276,7 +276,7 @@ namespace ao::uimodel::test
     auto libraryFixture = rt::test::MusicLibraryFixture{};
     auto const value = std::string{R"(C:\Music "Live")"};
     library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(), library::test::TrackSpec{.title = value});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
     auto const optResult = completer.complete("C:", 2);
@@ -313,7 +313,7 @@ namespace ao::uimodel::test
                                        add("NEL", "NEL\u0085Song"),
                                        add("NEL", R"(NEL\x85Song)"),
                                        add("Line", "Line\nBreak")};
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
 
@@ -340,7 +340,7 @@ namespace ao::uimodel::test
     auto const literalTitle = std::string{R"(NEL\x85Song)"};
     libraryFixture.addTrack(nelTitle);
     libraryFixture.addTrack(literalTitle);
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
     auto const text = std::string{R"(déjà "NEL\x85junk" coda)"};
@@ -363,7 +363,7 @@ namespace ao::uimodel::test
     auto libraryFixture = rt::test::MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "P!nk Live", .artist = "P!nk"});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = TrackFilterCompleter{vocabulary};
 
@@ -389,8 +389,8 @@ namespace ao::uimodel::test
     auto libraryFixture = rt::test::MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "One", .artist = "周杰倫"});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
     auto completer = TrackFilterCompleter{vocabulary};
     auto const optResult = completer.complete("zhoujielun", std::string_view{"zhoujielun"}.size());
@@ -424,8 +424,8 @@ namespace ao::uimodel::test
       libraryFixture.library(), library::test::TrackSpec{.title = "Six", .artist = "宇多田ヒカル"});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Seven", .artist = "久石譲"});
-    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
-    auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
     auto completer = TrackFilterCompleter{vocabulary};
 

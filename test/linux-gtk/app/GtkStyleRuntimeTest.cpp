@@ -47,7 +47,7 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto& manager = GtkStyleRuntime::instance();
-    auto runtimeScope = StyleRuntimeScope{manager};
+    auto const runtimeScope = StyleRuntimeScope{manager};
 
     CHECK(&manager == &GtkStyleRuntime::instance());
 
@@ -73,13 +73,14 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto& manager = GtkStyleRuntime::instance();
-    auto runtimeScope = StyleRuntimeScope{manager};
+    auto const runtimeScope = StyleRuntimeScope{manager};
     manager.initialize();
 
     SECTION("reload triggers signal after debounce")
     {
       std::int32_t refreshCount = 0;
-      auto refreshConnection = sigc::scoped_connection{manager.signalRefreshed().connect([&] { ++refreshCount; })};
+      auto const refreshConnection =
+        sigc::scoped_connection{manager.signalRefreshed().connect([&] { ++refreshCount; })};
 
       manager.reload();
       manager.reload();
@@ -87,7 +88,7 @@ namespace ao::gtk::test
       REQUIRE(tryPumpGtkEventsUntil([&] { return refreshCount == 1; }));
 
       bool deadlineReached = false;
-      auto deadlineConnection = sigc::scoped_connection{Glib::signal_timeout().connect(
+      auto const deadlineConnection = sigc::scoped_connection{Glib::signal_timeout().connect(
         [&]
         {
           deadlineReached = true;
@@ -101,7 +102,8 @@ namespace ao::gtk::test
     SECTION("shutdown cancels a pending reload")
     {
       std::int32_t refreshCount = 0;
-      auto refreshConnection = sigc::scoped_connection{manager.signalRefreshed().connect([&] { ++refreshCount; })};
+      auto const refreshConnection =
+        sigc::scoped_connection{manager.signalRefreshed().connect([&] { ++refreshCount; })};
 
       // First establish that this live runtime and connection deliver a reload.
       manager.reload();
@@ -111,7 +113,7 @@ namespace ao::gtk::test
       manager.shutdown();
 
       bool deadlineReached = false;
-      auto deadlineConnection = sigc::scoped_connection{Glib::signal_timeout().connect(
+      auto const deadlineConnection = sigc::scoped_connection{Glib::signal_timeout().connect(
         [&]
         {
           deadlineReached = true;
@@ -127,13 +129,13 @@ namespace ao::gtk::test
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
     auto& manager = GtkStyleRuntime::instance();
-    auto runtimeScope = StyleRuntimeScope{manager};
+    auto const runtimeScope = StyleRuntimeScope{manager};
     manager.initialize();
 
     auto label = Gtk::Label{"Styled Label"};
     auto providerPtr = Gtk::CssProvider::create();
     providerPtr->load_from_data("@define-color ao_style_runtime_probe rgb(18, 52, 86);");
-    auto styleContextPtr = label.get_style_context();
+    auto const styleContextPtr = label.get_style_context();
     auto color = Gdk::RGBA{};
     CHECK_FALSE(styleContextPtr->lookup_color("ao_style_runtime_probe", color));
 
