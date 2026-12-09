@@ -55,9 +55,15 @@ Additional Linux and Windows CI probes:
 
 Dispatch **Actions → Release validation** (`release.yml`) on a branch to run
 `./ao check --extend --config release` (`ao.bat check --extend --config release`
-on Windows) across Linux, macOS Intel, macOS ARM64, and Windows. Each job starts
-without cross-run cache restoration, omits Windows UIA desktop tests, and
-uploads failure diagnostics without signing or publishing artifacts.
+on Windows) across Linux, macOS ARM64, and Windows. macOS Intel runs the same
+Release build and tests without native lint by passing the dispatched commit as
+`--lint-base`, because whole-graph lint would push the job past its 6-hour limit.
+macOS ARM64 lints the same target graph, but diagnostics that depend on the
+x86_64 target go unchecked in the Release configuration; CI still lints macOS
+Intel in its default configuration, the changed sources of each pull request and
+the whole graph on every push to `main`. Each job starts without cross-run cache
+restoration, omits Windows UIA desktop tests, and uploads failure diagnostics
+without signing or publishing artifacts.
 
 ## Validation evidence
 

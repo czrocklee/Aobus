@@ -266,15 +266,27 @@ class GateRoutingTest(unittest.TestCase):
                 argv = ["check", "--native-only", "--desktop-tests", "--path", str(tree), "--jobs", "4", lint_arg]
                 self._assert_completion_output(result, tree / "completion.log", argv, status)
 
-    def test_release_completion_requests_full_release_lint_without_desktop_tests(self):
+    def test_release_completion_requests_release_checks_without_desktop_tests(self):
         for job in ("linux", "macos", "windows"):
             with self.subTest(job=job):
                 step = _step(_job(job, RELEASE_WORKFLOW), "Check Release")
                 argv = shlex.split(_field(step, 8, "run"), comments=True)
                 args = argv[argv.index("check") + 1 :]
-                self.assertIn("--extend", args)
+                self.assertIn("$LINT_ARG" if job == "macos" else "--extend", args)
                 self.assertEqual(args[args.index("--config") + 1], "release")
                 self.assertTrue({"--native-only", "--desktop-tests"}.isdisjoint(args))
+
+    def test_release_lints_the_macos_graph_on_arm64_only(self):
+        macos = _job("macos", RELEASE_WORKFLOW)
+        step = _step(macos, "Check Release")
+        entries = [
+            dict(re.findall(r"(?m)^[ \t]*([\w-]+): (.*)$", entry))
+            for entry in re.split(r"(?m)^ *- ", _field(macos, 6, "matrix"))[1:]
+        ]
+        lint_args = {
+            entry["label"]: _step_env(step, {"matrix.lint-arg": entry["lint-arg"]}).get("LINT_ARG") for entry in entries
+        }
+        self.assertEqual(lint_args, {"ARM64": "--extend", "Intel": "--lint-base=${{ github.sha }}"})
 
     def test_native_artifacts_include_transcript_and_scoped_lint_evidence(self):
         for job, step in (
