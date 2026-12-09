@@ -111,29 +111,73 @@ ClangTidyMain.cpp.obj:
         self.assertEqual(libraries, [target_library, support])
         self.assertEqual(systems, ["advapi32.lib"])
 
-    def test_unused_global_xml_token_is_dropped_only_after_scanning_selected_archives(self):
+    def test_windows_archive_scan_collects_compression_and_xml_evidence_in_one_pass(self):
         root = self.module_sdk()
         support = _write(root / "lib/LLVMSupport.lib", "!<arch>\n")
-        selected = [root / "lib/clangTidyMain.lib", support]
-        inspected = []
+        manifest = _write(root / "lib/LLVMWindowsManifest.lib", "!<arch>\n")
+        selected = [root / "lib/clangTidyMain.lib", support, manifest]
 
         def query(command, **_kwargs):
             self.assertEqual(command[:3], [str(root / "bin/llvm-nm.exe"), "--undefined-only", "--format=posix"])
-            self.assertEqual(len(command), 4)
-            archive = Path(command[3])
-            self.assertIn(archive, selected)
-            inspected.append(archive)
-            output = "LLVMInitializeX86TargetInfo U 0 0\n" if archive == selected[0] else "malloc U 0 0\n"
-            return subprocess.CompletedProcess(command, 0, output, "")
+            text = (
+                "compress2 U 0 0\n__imp_ZSTD_compress2 U 0 0\nxmlParseDocument U 0 0\n"
+                if Path(command[3]) == support
+                else "malloc U 0 0\n"
+            )
+            return subprocess.CompletedProcess(command, 0, text, "")
 
         with patch.object(sdk.subprocess, "run", side_effect=query):
-            systems, extra, reported = sdk._windows_system_libraries(
-                ["advapi32.lib", "xml2s.lib"], [root], selected, root / "bin/llvm-nm.exe"
-            )
-        self.assertCountEqual(inspected, selected)
-        self.assertEqual(reported, inspected)
+            needs_xml, needed, opened = sdk._windows_archive_requirements(selected, root / "bin/llvm-nm.exe")
+        self.assertTrue(needs_xml)
+        self.assertEqual(needed, {"zlib", "zstd"})
+        self.assertEqual(opened, [root / "lib/clangTidyMain.lib", support])
+
+        prefix = self.root / "vcpkg" / "x64-windows"
+        z_lib = _write(prefix / "lib" / "z.lib")
+        z_dll = _write(prefix / "bin" / "z.dll")
+        zstd_lib = _write(prefix / "lib" / "zstd.lib")
+        zstd_dll = _write(prefix / "bin" / "zstd.dll")
+        imports, runtime = sdk._windows_compression_libraries({"AOBUS_BAZEL_VCPKG_PREFIX": str(prefix)}, needed)
+        self.assertEqual(imports, [z_lib, zstd_lib])
+        self.assertEqual(runtime, [z_dll, zstd_dll])
+
+    def test_windows_compression_scan_without_undefined_symbols_admits_nothing(self):
+        root = self.module_sdk()
+        support = _write(root / "lib/LLVMSupport.lib", "!<arch>\n")
+
+        def query(command, **_kwargs):
+            return subprocess.CompletedProcess(command, 0, "malloc U 0 0\n", "")
+
+        with patch.object(sdk.subprocess, "run", side_effect=query):
+            _needs_xml, needed, _opened = sdk._windows_archive_requirements([support], root / "bin/llvm-nm.exe")
+        imports, runtime = sdk._windows_compression_libraries({}, needed)
+        self.assertEqual(imports, [])
+        self.assertEqual(runtime, [])
+
+    def test_windows_llvm23_compression_tokens_are_dropped_and_real_system_libraries_kept(self):
+        systems = [
+            "psapi.lib",
+            "zs.lib",
+            "S:/llvm/utils/release/llvm_package_23.1.3/build_amd64_stage0/zstdbuild/install/lib/zstd_static.lib",
+            "S:\\llvm\\build_amd64_stage0\\zstdbuild\\install\\lib\\zstd_static.lib",
+            "S:/zstdbuild/lib/provider.lib",
+            "C:/sdk/lib/zstd_static.lib",
+            "version.lib",
+        ]
+        kept = [value for value in systems if not sdk._windows_unresolvable_compression_token(value)]
+        self.assertEqual(
+            kept, ["psapi.lib", "S:/zstdbuild/lib/provider.lib", "C:/sdk/lib/zstd_static.lib", "version.lib"]
+        )
+
+    def test_unused_global_xml_token_is_dropped_with_archive_evidence_and_kept_with_real_bytes(self):
+        root = self.module_sdk()
+        xml = _write(root / "lib/xml2s.lib", "!<arch>\n")
+        systems, extra = sdk._windows_system_libraries(["advapi32.lib", "xml2s.lib"], [root], needs_xml=False)
         self.assertEqual(systems, ["advapi32.lib"])
         self.assertEqual(extra, [])
+        systems, extra = sdk._windows_system_libraries(["advapi32.lib", "xml2s.lib"], [root], needs_xml=True)
+        self.assertEqual(systems, ["advapi32.lib"])
+        self.assertEqual(extra, [xml])
 
     def test_missing_windows_selected_files_project_the_exact_typed_lint_cause(self):
         manifest = _write(
@@ -230,6 +274,26 @@ ClangTidyMain.cpp.obj:
         self.assertNotIn(dll, projected.watch_files)
         self.assertNotIn(xml, projected.libraries)
 
+        prefix = self.root / "vcpkg" / "x64-windows"
+        z_lib = _write(prefix / "lib" / "z.lib")
+        z_dll = _write(prefix / "bin" / "z.dll")
+        zstd_lib = _write(prefix / "lib" / "zstd.lib")
+        zstd_dll = _write(prefix / "bin" / "zstd.dll")
+        support.write_text("compress2 U 0 0\n__imp_ZSTD_decompress U 0 0\n", encoding="utf-8", newline="\n")
+        with patch.object(sdk, "_run", side_effect=run):
+            compressed = sdk.discover_sdk(
+                "windows",
+                {"AOBUS_LLVM_SDK_ROOT": str(root), "AOBUS_BAZEL_VCPKG_PREFIX": str(prefix)},
+                manifest,
+                self.root / "unused-macos.json",
+            )
+        self.assertIn(z_lib, compressed.libraries)
+        self.assertIn(zstd_lib, compressed.libraries)
+        self.assertIn(z_dll, compressed.runtime)
+        self.assertIn(zstd_dll, compressed.runtime)
+        self.assertIn(z_lib, compressed.watch_files)
+        self.assertIn(zstd_dll, compressed.watch_files)
+
 
 class PosixSdkProjectionTest(unittest.TestCase):
     def setUp(self):
@@ -319,7 +383,7 @@ class PosixSdkProjectionTest(unittest.TestCase):
         self.environment.update(AOBUS_LLVM_ROOT=str(self.llvm_dev), AOBUS_LIBCXX_EXPECTED_SHIM=str(self.shim))
         _write(
             self.root / "unused-macos.json",
-            json.dumps({"homebrew": {"llvmMajorVersion": "31"}, "deploymentTarget": "15.0"}),
+            json.dumps({"llvm": {"version": "31.2.3"}, "deploymentTarget": "15.0"}),
         )
         projection = self.discover("macos")
         self.assertFalse(
@@ -327,6 +391,25 @@ class PosixSdkProjectionTest(unittest.TestCase):
         )
         self.assertIn(str(self.macos_sdk), projection.fixture_arguments)
         self.assertIn("-mmacosx-version-min=15.0", projection.fixture_arguments)
+
+    def test_macos_links_only_the_shared_clang_cpp_and_binds_plugin_symbols_late(self):
+        self.environment.update(AOBUS_LLVM_ROOT=str(self.llvm_dev), AOBUS_LIBCXX_EXPECTED_SHIM=str(self.shim))
+        _write(
+            self.root / "unused-macos.json",
+            json.dumps({"llvm": {"version": "31.2.3"}, "deploymentTarget": "15.0"}),
+        )
+        projection = self.discover("macos")
+        self.assertEqual(projection.libraries, [self.clang_cpp, self.llvm_library])
+        self.assertIn("-Wl,-undefined,dynamic_lookup", projection.linkopts)
+
+    def test_macos_rejects_an_sdk_other_than_the_pinned_toolchain_version(self):
+        self.environment.update(AOBUS_LLVM_ROOT=str(self.llvm_dev), AOBUS_LIBCXX_EXPECTED_SHIM=str(self.shim))
+        _write(
+            self.root / "unused-macos.json",
+            json.dumps({"llvm": {"version": "31.2.4"}, "deploymentTarget": "15.0"}),
+        )
+        with self.assertRaisesRegex(sdk.LintSdkError, "31.2.3 does not match the governed toolchain"):
+            self.discover("macos")
 
     def test_the_cli_payload_carries_flat_admitted_facts_only(self):
         projection = self.discover()

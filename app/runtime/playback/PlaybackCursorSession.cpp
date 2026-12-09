@@ -39,7 +39,7 @@ namespace ao::rt
                                                                 TrackId const currentTrackId,
                                                                 std::optional<std::size_t> const optGapFallback,
                                                                 TrackSourceCache& sources,
-                                                                ViewService& views,
+                                                                ViewService const& views,
                                                                 RepeatMode const repeatMode,
                                                                 ShuffleMode const shuffleMode,
                                                                 ShuffleHistory::CandidateChooser candidateChooser)
@@ -113,7 +113,7 @@ namespace ao::rt
     PlaybackLaunchSpec launchSpec,
     TrackId const startTrackId,
     TrackSourceCache& sources,
-    ViewService& views,
+    ViewService const& views,
     RepeatMode const repeatMode,
     ShuffleMode const shuffleMode,
     ShuffleHistory::CandidateChooser candidateChooser)
@@ -133,7 +133,7 @@ namespace ao::rt
     TrackId const currentTrackId,
     std::size_t const anchorIndex,
     TrackSourceCache& sources,
-    ViewService& views,
+    ViewService const& views,
     RepeatMode const repeatMode,
     ShuffleMode const shuffleMode,
     ShuffleHistory::CandidateChooser candidateChooser)

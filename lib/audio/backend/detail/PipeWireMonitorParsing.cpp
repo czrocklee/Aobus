@@ -169,16 +169,14 @@ namespace ao::audio::backend::detail
       }
     }
 
-    if (auto const* prop = ::spa_pod_find_prop(param, nullptr, SPA_PROP_channelVolumes); prop != nullptr)
+    if (auto const* prop = ::spa_pod_find_prop(param, nullptr, SPA_PROP_channelVolumes);
+        prop != nullptr && tryCopyFloatValues(prop->value, sinkProps.channelVolumes))
     {
-      if (tryCopyFloatValues(prop->value, sinkProps.channelVolumes))
-      {
-        sinkProps.hasChannelVolumes = true;
+      sinkProps.hasChannelVolumes = true;
 
-        if ((prop->flags & SPA_POD_PROP_FLAG_HARDWARE) != 0)
-        {
-          sinkProps.channelVolumesAreHardware = true;
-        }
+      if ((prop->flags & SPA_POD_PROP_FLAG_HARDWARE) != 0)
+      {
+        sinkProps.channelVolumesAreHardware = true;
       }
     }
 
@@ -190,12 +188,10 @@ namespace ao::audio::backend::detail
       }
     }
 
-    if (auto const* prop = ::spa_pod_find_prop(param, nullptr, SPA_PROP_softVolumes); prop != nullptr)
+    if (auto const* prop = ::spa_pod_find_prop(param, nullptr, SPA_PROP_softVolumes);
+        prop != nullptr && tryCopyFloatValues(prop->value, sinkProps.softVolumes))
     {
-      if (tryCopyFloatValues(prop->value, sinkProps.softVolumes))
-      {
-        sinkProps.hasSoftVolumes = true;
-      }
+      sinkProps.hasSoftVolumes = true;
     }
   }
 

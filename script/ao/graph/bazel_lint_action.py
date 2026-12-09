@@ -173,6 +173,27 @@ def _invoke(command: list[str], *, env: dict[str, str] | None = None) -> subproc
     )
 
 
+def _runtime_path_env(sdk_path: PurePath | str, windows: bool) -> dict[str, str] | None:
+    """Prepend the SDK repository's runtime DLL directories to PATH on Windows.
+
+    The projected runtime set lives next to metadata.json, so the declared
+    action inputs materialize under the same relative layout in the sandbox.
+    Strict action environments drop the caller PATH, so the standalone host
+    resolves its DLL dependencies (zlib, zstd) only through this extension.
+    """
+    if not windows:
+        return None
+    directories: list[str] = []
+    for dll in sorted((Path(sdk_path).absolute().parent / "runtime").glob("*/*.dll")):
+        if dll.is_file():
+            directory = str(dll.parent)
+            if directory not in directories:
+                directories.append(directory)
+    if not directories:
+        return None
+    return {**os.environ, "PATH": os.pathsep.join([*directories, os.environ.get("PATH", "")])}
+
+
 def _verification_identity(args: argparse.Namespace, policy: dict[str, Any], sdk: dict[str, Any]) -> dict[str, Any]:
     return {
         "sdk": sdk,
@@ -203,15 +224,16 @@ def verify(args: argparse.Namespace) -> int:
     args.output.unlink(missing_ok=True)
     policy, sdk = _policy(args.policy), _sdk(args.sdk)
     host, plugin = _tools(args, sdk)
+    runtime_env = _runtime_path_env(args.sdk, sdk["platform"] == "windows")
     args.log.parent.mkdir(parents=True, exist_ok=True)
     with args.log.open("w", encoding="utf-8") as log:
-        version = _invoke([host, "--version"])
+        version = _invoke([host, "--version"], env=runtime_env)
         log.write(f"=== version ===\n{version.stdout}")
         log.flush()
         pattern = rf"\b(?:LLVM|clang) version\s+{re.escape(sdk['version'])}(?![0-9.])"
         if version.returncode != 0 or re.search(pattern, version.stdout, re.IGNORECASE) is None:
             raise ValueError("clang-tidy version does not match the governed SDK")
-        registry = _invoke([host, *plugin, "-checks=-*,aobus-*", "-list-checks"])
+        registry = _invoke([host, *plugin, "-checks=-*,aobus-*", "-list-checks"], env=runtime_env)
         log.write(f"=== registry ===\n{registry.stdout}\nexit: {registry.returncode}\n")
         log.flush()
         if registry.returncode != 0:
@@ -728,7 +750,7 @@ def analyze(args: argparse.Namespace) -> int:
             str(work.absolute()),
             main,
         ]
-        result = _invoke(command)
+        result = _invoke(command, env=_runtime_path_env(args.sdk, windows))
         includes = _includes(listing, roots, virtual_headers, windows=windows)
     if fragment and result.returncode == 0 and identity.main not in includes:
         raise ValueError(f"consumer {identity.source} did not include fragment {identity.main}")

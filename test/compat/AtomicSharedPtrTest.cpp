@@ -81,7 +81,6 @@ namespace ao::compat::test
 
     // If retirement holds the slot lock, the reader cannot finish before the
     // bounded wait expires; the deleter then returns and the reader can join.
-    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
     auto retiredPtr = std::shared_ptr<std::int32_t>{
       new std::int32_t{1},
       [&](std::int32_t* ptr) noexcept
@@ -143,7 +142,6 @@ namespace ao::compat::test
     auto const rejectedPtr = std::make_shared<std::int32_t>(9);
     auto slot = Portable<std::int32_t>{currentPtr};
 
-    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
     auto stalePtr = std::shared_ptr<std::int32_t>{
       new std::int32_t{1},
       [&](std::int32_t* ptr) noexcept
@@ -286,6 +284,8 @@ namespace ao::compat::test
     using Slot = AtomicSharedPtr<std::int32_t>;
     using Pointer = std::shared_ptr<std::int32_t>;
 
+    STATIC_CHECK(std::is_nothrow_constructible_v<Slot, Pointer>);
+    STATIC_CHECK_FALSE(std::is_convertible_v<Pointer, Slot>);
     STATIC_CHECK_FALSE(std::is_convertible_v<Slot, Pointer>);
     STATIC_CHECK_FALSE(std::is_assignable_v<Slot&, Pointer>);
   }

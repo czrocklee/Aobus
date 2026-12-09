@@ -33,7 +33,7 @@ namespace clang::tidy::readability
     class UsageVisitor : public RecursiveASTVisitor<UsageVisitor>
     {
     public:
-      UsageVisitor(VarDecl const* varDecl)
+      explicit UsageVisitor(VarDecl const* varDecl)
         : _varDecl{varDecl}
       {
       }

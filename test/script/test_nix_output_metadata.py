@@ -40,10 +40,10 @@ class NixOutputMetadataSourceTest(unittest.TestCase):
         self.assertNotIn("outputs =", self.dependencies)
 
     def test_wrapper_salts_are_reported_without_changing_hardening_authority(self):
-        self.assertIn("suffixSalt = pkgs.llvmPackages_22.clang.suffixSalt;", self.shell)
+        self.assertIn("suffixSalt = pkgs.llvmPackages_23.clang.suffixSalt;", self.shell)
         self.assertIn("suffixSalt = pkgs.gcc.suffixSalt;", self.shell)
         self.assertIn("hardeningEnable = pkgs.gcc.defaultHardeningFlags;", self.shell)
-        self.assertIn("hardeningEnable = pkgs.llvmPackages_22.clang.defaultHardeningFlags;", self.shell)
+        self.assertIn("hardeningEnable = pkgs.llvmPackages_23.clang.defaultHardeningFlags;", self.shell)
         self.assertIn("hardeningFlags = pkgs.stdenv.cc.defaultHardeningFlags;", self.shell)
         self.assertEqual(self.shell.count("hardeningEnable = hardeningFlags;"), 1)
         self.assertIn("schemaVersion = 1;", self.shell)

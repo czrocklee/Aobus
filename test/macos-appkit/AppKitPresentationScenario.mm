@@ -4,6 +4,7 @@
 #include "AppKitPlaybackScenario.h"
 #include "AppKitScenarioSupport.h"
 #include "app/macos-appkit/ActivityPopover.h"
+#include "app/macos-appkit/AppKitKeys.h"
 #include "app/macos-appkit/AppKitText.h"
 #include "app/macos-appkit/DesktopControls.h"
 #include "app/macos-appkit/LibraryBrowser.h"
@@ -1125,7 +1126,7 @@ namespace
     AO_INVARIANT(writer != nil, "The selected track must expose its native drag payload");
     auto const written = [info.draggingPasteboard writeObjects:@[writer]];
     AO_INVARIANT(written != NO, "The isolated drag pasteboard must accept the native track payload");
-    auto* const item = @(listId.raw());
+    auto* const item = ao::appkit::idKey(listId);
     auto const operation = [browser outlineView:browser.lists
                                    validateDrop:info
                                    proposedItem:item
@@ -1305,11 +1306,11 @@ namespace
       [browser prepareContextMenu:[[NSMenu alloc] init]] == 0, "detached library must reject context menu preparation");
     auto const operation = [browser outlineView:browser.lists
                                    validateDrop:info
-                                   proposedItem:@(dropListId.raw())
+                                   proposedItem:ao::appkit::idKey(dropListId)
                              proposedChildIndex:NSOutlineViewDropOnItemIndex];
     auto const accepted = [browser outlineView:browser.lists
                                     acceptDrop:info
-                                          item:@(dropListId.raw())
+                                          item:ao::appkit::idKey(dropListId)
                                     childIndex:NSOutlineViewDropOnItemIndex];
     AO_INVARIANT(operation == NSDragOperationNone && accepted == NO,
                  "A detached browser must reject a formerly valid track drop after session release");
@@ -1318,7 +1319,7 @@ namespace
                  "late native callbacks after session release must not reach the delegate");
   }
   ao::uimodel::ListPresentations::Snapshot readPreferences(std::filesystem::path const& musicRoot,
-                                                           ao::rt::AppRuntime& runtime)
+                                                           ao::rt::AppRuntime const& runtime)
   {
     auto store = ao::rt::ConfigStore{ao::rt::LibraryPaths{musicRoot}.databasePath() / "appkit-workspace.yaml",
                                      ao::rt::ConfigStore::OpenMode::ReadOnly};

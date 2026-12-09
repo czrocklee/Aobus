@@ -49,7 +49,7 @@ class NativePortalTest(unittest.TestCase):
                 [
                     bash,
                     "-ec",
-                    'source "$1"; aobus_macos_prepare_expected_shim "$2" 22.1.8 "$3"; '
+                    'source "$1"; aobus_macos_prepare_expected_shim "$2" 23.1.7 "$3"; '
                     'cat "$AOBUS_LIBCXX_EXPECTED_SHIM/__expected/expected.h"',
                     "fixture",
                     str(helper),

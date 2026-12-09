@@ -325,7 +325,7 @@ def _macos_environment(environment: dict[str, str], inventory: _Inventory) -> No
         raise EnvironmentError("unsupported macOS toolchain schema")
     llvm = inventory.require(_absolute(environment.get("AOBUS_LLVM_ROOT"), "AOBUS_LLVM_ROOT"), directory=True)
     compiler = inventory.require(llvm / "bin/clang++")
-    if _query([str(compiler), "-dumpversion"], environment).split(".", 1)[0] != lock["homebrew"]["llvmMajorVersion"]:
+    if _query([str(compiler), "-dumpversion"], environment) != lock["llvm"]["version"]:
         raise EnvironmentError("selected Clang does not match macos-toolchain.json")
     inventory.require(llvm / "include/c++/v1/__expected/expected.h")
     shim = _absolute(environment.get("AOBUS_LIBCXX_EXPECTED_SHIM"), "AOBUS_LIBCXX_EXPECTED_SHIM")

@@ -15,7 +15,7 @@
 #include <optional>
 #include <vector>
 
-using AobusInspectorAction = void (^)(void);
+using AobusInspectorAction = void (^)();
 
 // Presentation only: all supplied model values are consumed synchronously.
 @interface AobusTrackInspector : NSViewController

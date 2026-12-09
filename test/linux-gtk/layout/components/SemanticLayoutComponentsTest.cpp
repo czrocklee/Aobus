@@ -143,7 +143,7 @@ namespace ao::gtk::layout::test
       return **it;
     }
 
-    bool hasNotification(rt::NotificationService& notifications,
+    bool hasNotification(rt::NotificationService const& notifications,
                          rt::NotificationSeverity const severity,
                          std::string_view const message)
     {

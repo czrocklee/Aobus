@@ -21,7 +21,7 @@
 #include <llvm/ADT/StringRef.h>
 #include <llvm/Support/Error.h>
 #ifdef _MSC_VER
-// LLVM 22's unused JSON numeric accessors instantiate narrowing std::optional
+// LLVM's unused JSON numeric accessors instantiate narrowing std::optional
 // conversions under MSVC /W4. This adapter reads only arrays and strings.
 #pragma warning(push)
 #pragma warning(disable : 4244)

@@ -13,7 +13,6 @@
 #include "Style.h"
 #include "TextCell.h"
 #include "TextField.h"
-#include <ao/compat/Enumerate.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/input/KeyChord.h>
 #include <ao/uimodel/input/KeymapModel.h>
@@ -28,6 +27,7 @@
 #include <cstdint>
 #include <format>
 #include <iterator>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -877,7 +877,7 @@ namespace ao::tui
       if (chords.empty())
       {
         _chordBoxes.push_back(ChordHit{.row = index});
-        cells.push_back(text(std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsUnbound)}) |
+        cells.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiSettingsUnbound)) |
                         ftxui::reflect(_chordBoxes.back().box));
       }
 
@@ -896,7 +896,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      rows.push_back(text(std::string{i18n::requiredText(_textCatalog, MessageId::TuiListSearchEmpty)}) | dim);
+      rows.push_back(text(i18n::requiredText(_textCatalog, MessageId::TuiListSearchEmpty)) | dim);
     }
 
     auto warningPtr = emptyElement();
@@ -912,12 +912,12 @@ namespace ao::tui
       }
     }
 
-    return vbox({style::panelBody(
-                   paragraph(std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope)}) | dim),
-                 _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
-                 style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
-                                            reflect(_keyboardViewport)),
-                 std::move(warningPtr)}) |
+    return vbox(
+             {style::panelBody(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsKeyboardScope)) | dim),
+              _search.isActive() ? style::panelBody(_search.render(_textCatalog, !_editingChord)) : emptyElement(),
+              style::scrollablePanelBody(vbox(std::move(rows)) | vscroll_indicator | yframe | flex |
+                                         reflect(_keyboardViewport)),
+              std::move(warningPtr)}) |
            flex;
   }
 
@@ -935,7 +935,7 @@ namespace ao::tui
     {
       _rowBoxes.assign(languageChoices().size(), kEmptyMouseBox);
 
-      for (auto const& [index, choice] : compat::views::enumerate(languageChoices()))
+      for (auto const& [index, choice] : std::views::enumerate(languageChoices()))
       {
         rows.push_back(
           selectedRow(std::string{choice.tag.empty() ? i18n::requiredText(_textCatalog, MessageId::TuiSettingsSystem)
@@ -969,8 +969,7 @@ namespace ao::tui
 
         if (_page == SettingsPage::General)
         {
-          rows.push_back(paragraph(std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsLanguageHint)}) |
-                         dim);
+          rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsLanguageHint)) | dim);
         }
         else if (_page == SettingsPage::Appearance &&
                  kAppearanceRows[index].preference == AppearancePreference::CoverArt)
@@ -1125,7 +1124,7 @@ namespace ao::tui
 
     if (_confirmClose)
     {
-      rows.push_back(paragraph(std::string{i18n::requiredText(_textCatalog, MessageId::TuiSettingsClosePrompt)}));
+      rows.push_back(paragraph(i18n::requiredText(_textCatalog, MessageId::TuiSettingsClosePrompt)));
     }
     else
     {

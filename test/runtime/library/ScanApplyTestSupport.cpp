@@ -115,7 +115,7 @@ namespace ao::rt::test
     REQUIRE(output.good());
   }
 
-  library::test::TrackSpec storedTrackSpec(library::MusicLibrary& library, TrackId const trackId)
+  library::test::TrackSpec storedTrackSpec(library::MusicLibrary const& library, TrackId const trackId)
   {
     auto transaction = library.readTransaction();
     auto const optView = library.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);

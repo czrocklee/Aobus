@@ -539,7 +539,7 @@ namespace ao::rt::test
     }
 
     OperationResult incrementalUpdate(Dataset const& dataset,
-                                      PreparedOrder& baseline,
+                                      PreparedOrder const& baseline,
                                       TextOrderingPolicy const* const optPolicy,
                                       std::size_t const sequence)
     {

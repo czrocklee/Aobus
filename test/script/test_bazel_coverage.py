@@ -73,7 +73,7 @@ class CollectionFixture:
 
     def reader(self, argv, **kwargs):
         if argv == [str(self.tool), "gcov", "--version"]:
-            return subprocess.CompletedProcess(argv, 0, "LLVM version 22.1.8\n", "")
+            return subprocess.CompletedProcess(argv, 0, "LLVM version 23.1.3\n", "")
         pair = Path(kwargs["cwd"])
         if argv != [str(self.tool), "gcov", "-i", "-o", str(pair), str(pair / "object.gcda")]:
             raise AssertionError(f"unexpected gcov command: {argv}")

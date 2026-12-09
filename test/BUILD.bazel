@@ -136,7 +136,6 @@ windows_utf8_manifest_checks(
 # Invalid arguments and fixture validation must complete without a GUI session.
 py_test(
     name = "appkit_cli_test",
-    size = "small",
     srcs = ["macos-appkit/appkit_cli_test.py"],
     args = [
         "$(rlocationpath //app/macos-appkit:aobus-appkit-bin)",
@@ -334,7 +333,6 @@ cc_test(
         "core/*Test.cpp",
     ]) + [
         "CoreTestMain.cpp",
-        "//include:media_compat_headers",
     ],
     copts = TEST_WARNING_COPTS,
     data = [":ao_fatal_probe"],
@@ -2054,7 +2052,7 @@ cc_binary(
     srcs = glob([
         "perf/baseline/*.cpp",
         "perf/baseline/*.h",
-    ]) + ["//include:media_compat_headers"],
+    ]),
     copts = AUDIO_TEST_COPTS,
     tags = ["manual"],
     deps = [

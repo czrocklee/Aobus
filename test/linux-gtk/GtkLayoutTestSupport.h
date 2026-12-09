@@ -47,5 +47,5 @@ namespace ao::gtk::test
     std::int32_t naturalBaseline = -1;
   };
 
-  WidgetMeasure measureWidget(Gtk::Widget& widget, Gtk::Orientation orientation, std::int32_t forSize = -1);
+  WidgetMeasure measureWidget(Gtk::Widget const& widget, Gtk::Orientation orientation, std::int32_t forSize = -1);
 } // namespace ao::gtk::test

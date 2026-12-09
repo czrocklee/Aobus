@@ -11,7 +11,6 @@
 #include <ao/async/ChunkRunner.h>
 #include <ao/async/Signal.h>
 #include <ao/async/Subscription.h>
-#include <ao/compat/Enumerate.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/Credits.h>
 #include <ao/library/DictionaryStore.h>
@@ -48,6 +47,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -1277,7 +1277,7 @@ namespace ao::rt
       rowIndexByTrackId.clear();
       rowIndexByTrackId.reserve(orderIndex.size());
 
-      for (auto const& [index, entry] : compat::views::enumerate(orderIndex))
+      for (auto const& [index, entry] : std::views::enumerate(orderIndex))
       {
         rowIndexByTrackId[entry.trackId] = static_cast<std::size_t>(index);
       }

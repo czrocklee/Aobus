@@ -88,7 +88,7 @@ namespace ao::rt::test
 
   namespace
   {
-    utility::UuidBytes libraryIdOf(AppRuntime& runtime)
+    utility::UuidBytes libraryIdOf(AppRuntime const& runtime)
     {
       return runtime.library().snapshot().libraryId();
     }

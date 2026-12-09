@@ -99,13 +99,12 @@ namespace clang::tidy::readability
               {
                 obj = obj->IgnoreParenImpCasts();
 
-                if (auto const* dre = dyn_cast<DeclRefExpr>(obj); dre != nullptr)
+                if (auto const* dre = dyn_cast<DeclRefExpr>(obj);
+                    dre != nullptr &&
+                    (dre->getDecl() == target || dre->getDecl()->getCanonicalDecl() == target->getCanonicalDecl()))
                 {
-                  if (dre->getDecl() == target || dre->getDecl()->getCanonicalDecl() == target->getCanonicalDecl())
-                  {
-                    found = true;
-                    return false;
-                  }
+                  found = true;
+                  return false;
                 }
               }
             }
@@ -194,12 +193,10 @@ namespace clang::tidy::readability
             continue;
           }
 
-          if (dre->getDecl() == target || dre->getDecl()->getCanonicalDecl() == target->getCanonicalDecl())
+          if ((dre->getDecl() == target || dre->getDecl()->getCanonicalDecl() == target->getCanonicalDecl()) &&
+              (isConditionVariableWait(call) || isUniqueLockParameter(call, i)))
           {
-            if (isConditionVariableWait(call) || isUniqueLockParameter(call, i))
-            {
-              return true;
-            }
+            return true;
           }
         }
 
@@ -280,15 +277,13 @@ namespace clang::tidy::readability
         << threadVar;
     }
 
-    if (auto const* lockVar = result.Nodes.getNodeAs<VarDecl>("uniqueLock"); lockVar != nullptr)
+    if (auto const* lockVar = result.Nodes.getNodeAs<VarDecl>("uniqueLock");
+        lockVar != nullptr && !needsUniqueLock(lockVar, *result.Context))
     {
-      if (!needsUniqueLock(lockVar, *result.Context))
-      {
-        diag(lockVar->getLocation(),
-             "prefer std::scoped_lock over std::unique_lock for %0 unless you need deferred locking, early unlock, or "
-             "condition_variable integration")
-          << lockVar;
-      }
+      diag(lockVar->getLocation(),
+           "prefer std::scoped_lock over std::unique_lock for %0 unless you need deferred locking, early unlock, or "
+           "condition_variable integration")
+        << lockVar;
     }
 
     if (auto const* volatileVar = result.Nodes.getNodeAs<VarDecl>("volatileVar"); volatileVar != nullptr)

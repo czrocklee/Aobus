@@ -819,7 +819,7 @@ namespace ao::uimodel::test
       CHECK(gainLabel != englishGainLabel);
       REQUIRE(gainLabel.contains(kMagnitude));
       CHECK_FALSE(plainLabel.contains("dB"));
-      CHECK_FALSE(plainLabel.contains("{"));
+      CHECK_FALSE(plainLabel.contains('{'));
 
       // Erasing the magnitude from the gain form must not reproduce the fallback form. A
       // translation that keeps only an `other` branch renders the gain sentence with an empty

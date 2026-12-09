@@ -570,7 +570,7 @@ namespace
       [field selectText:nil];
       _searchEditor = static_cast<NSTextView*>(field.currentEditor);
       AO_INVARIANT(_searchEditor != nil, "Search must use the native field editor");
-      [_searchEditor insertText:@"abcd" replacementRange:(::NSMakeRange(0, _searchEditor.string.length))];
+      [_searchEditor insertText:@"abcd" replacementRange: ::NSMakeRange(0, _searchEditor.string.length)];
       _searchEditor.selectedRange = ::NSMakeRange(2, 0);
       [_searchEditor insertText:@"x" replacementRange:_searchEditor.selectedRange];
       [self activateControl:field obligation:@"filter tracks"];
@@ -608,7 +608,7 @@ namespace
                    "The second filter update must keep the same field editor");
       AO_INVARIANT(::NSEqualRanges(_searchEditor.selectedRange, ::NSMakeRange(4, 0)),
                    "The second filter update must preserve the mid-string caret");
-      [_searchEditor insertText:@"" replacementRange:(::NSMakeRange(0, _searchEditor.string.length))];
+      [_searchEditor insertText:@"" replacementRange: ::NSMakeRange(0, _searchEditor.string.length)];
       [self activateControl:field obligation:@"clear filter"];
       [_window makeFirstResponder:_table];
       _searchStep = 4;
@@ -637,7 +637,7 @@ namespace
       }
 
       _searchEditor = static_cast<NSTextView*>(field.currentEditor);
-      [_searchEditor insertText:@"\"Aobus Fixture Ar" replacementRange:(::NSMakeRange(0, _searchEditor.string.length))];
+      [_searchEditor insertText:@"\"Aobus Fixture Ar" replacementRange: ::NSMakeRange(0, _searchEditor.string.length)];
       _searchStep = 6;
       return NO;
     }
@@ -670,7 +670,7 @@ namespace
         return NO;
       }
 
-      [_searchEditor insertText:@"$ti" replacementRange:(::NSMakeRange(0, _searchEditor.string.length))];
+      [_searchEditor insertText:@"$ti" replacementRange: ::NSMakeRange(0, _searchEditor.string.length)];
       _searchStep = 8;
       return NO;
     }
@@ -686,7 +686,7 @@ namespace
       [_searchEditor doCommandBySelector:@selector(insertTab:)];
       AO_INVARIANT([_searchEditor.string isEqual:@"$title"] != NO,
                    "Explicit-expression search completion must apply the shared field token");
-      [_searchEditor insertText:@"" replacementRange:(::NSMakeRange(0, _searchEditor.string.length))];
+      [_searchEditor insertText:@"" replacementRange: ::NSMakeRange(0, _searchEditor.string.length)];
       [self activateControl:findSearchField(_window) obligation:@"clear completed search"];
       [_window makeFirstResponder:_table];
       _searchStep = 9;
@@ -1292,7 +1292,7 @@ namespace
 
         break;
       case Stage::ResizeForInspector:
-        [_window setContentSize:(::NSMakeSize(780, 520))];
+        [_window setContentSize: ::NSMakeSize(780, 520)];
         _stage = Stage::ShowCompactInspector;
         break;
       case Stage::ShowCompactInspector:

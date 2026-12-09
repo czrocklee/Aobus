@@ -9,22 +9,22 @@ and digests; follow [dependency upgrade](dependency-upgrade.md) to change pins.
 
 ## Find the source of truth
 
-| Surface                                                               | Authoritative file(s)                                                                        |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Cross-platform C++/Windows SDK versions, capabilities, and exceptions | `config/dependency-contract.json`                                                            |
-| Linux Nixpkgs snapshot and local source-hashed derivations            | `config/nixpkgs.json`, `shell.nix`                                                           |
-| vcpkg default/scoped registries, ports, features, and overrides       | `config/vcpkg/vcpkg-configuration.json`, `config/vcpkg/vcpkg.json`, `config/vcpkg/triplets/` |
-| Bazel build-rule modules, local patches, and test-only sdist pins     | `MODULE.bazel`, `MODULE.bazel.lock`                                                          |
-| Structural C++ import closures, ABI defines, and metadata repairs     | `config/bazel/dependencies.json` (no accepted-version table)                                 |
-| Bazel executable version                                              | `.bazelversion`, `script/ao/bazel-toolchain.json`                                            |
-| macOS compiler formula, deployment target, and vcpkg source archive   | `script/ao/macos-toolchain.json`                                                             |
-| macOS LLVM toolchain archive source, revision, and build recipe       | `script/ao/macos-llvm-toolchain.json`, `script/ao/macos-llvm-build.sh`                       |
-| Windows LLVM SDK archive, SHA-256, and required files                 | `script/ao/windows-llvm-sdk.json`                                                            |
-| CI `bazel-remote` proxy and Windows WSL2 rootfs digests               | `script/ao/bazel-remote.json`                                                                |
-| Buildifier and Prettier/Node runtime versions and digests             | `script/ao/buildifier.json`, `script/ao/prettier.json`                                       |
-| WinUI NuGet closure, signer fingerprints, and source mapping          | `app/windows-winui/packages.config`, `app/windows-winui/NuGet.Config`                        |
-| Python, Ruff, mypy, and Markdown-parser versions and wheel digests    | `script/ao/toolchain.json`, `script/ao/python-wheels.json` (`*-requirements.txt` generated)  |
-| Installed native/test SDK admission and input digests                 | `./ao check deps` (`--config fastbuild\|debug\|release`, `--json <path>`)                    |
+| Surface                                                                        | Authoritative file(s)                                                                        |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Cross-platform C++/Windows SDK versions, capabilities, and exceptions          | `config/dependency-contract.json`                                                            |
+| Linux Nixpkgs snapshot and local source-hashed derivations                     | `config/nixpkgs.json`, `shell.nix`                                                           |
+| vcpkg default/scoped registries, ports, features, and overrides                | `config/vcpkg/vcpkg-configuration.json`, `config/vcpkg/vcpkg.json`, `config/vcpkg/triplets/` |
+| Bazel build-rule modules, local patches, and test-only sdist pins              | `MODULE.bazel`, `MODULE.bazel.lock`                                                          |
+| Structural C++ import closures, ABI defines, and metadata repairs              | `config/bazel/dependencies.json` (no accepted-version table)                                 |
+| Bazel executable version                                                       | `.bazelversion`, `script/ao/bazel-toolchain.json`                                            |
+| macOS LLVM toolchain archive pins, deployment target, and vcpkg source archive | `script/ao/macos-toolchain.json`                                                             |
+| macOS LLVM toolchain archive source, revision, and build recipe                | `script/ao/macos-llvm-toolchain.json`, `script/ao/macos-llvm-build.sh`                       |
+| Windows LLVM SDK archive, SHA-256, and required files                          | `script/ao/windows-llvm-sdk.json`                                                            |
+| CI `bazel-remote` proxy and Windows WSL2 rootfs digests                        | `script/ao/bazel-remote.json`                                                                |
+| Buildifier and Prettier/Node runtime versions and digests                      | `script/ao/buildifier.json`, `script/ao/prettier.json`                                       |
+| WinUI NuGet closure, signer fingerprints, and source mapping                   | `app/windows-winui/packages.config`, `app/windows-winui/NuGet.Config`                        |
+| Python, Ruff, mypy, and Markdown-parser versions and wheel digests             | `script/ao/toolchain.json`, `script/ao/python-wheels.json` (`*-requirements.txt` generated)  |
+| Installed native/test SDK admission and input digests                          | `./ao check deps` (`--config fastbuild\|debug\|release`, `--json <path>`)                    |
 
 Linux Nix is the routine lead resolver for updates, but a resolved version
 becomes policy only when `config/dependency-contract.json` is updated explicitly.

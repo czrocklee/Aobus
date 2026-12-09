@@ -88,8 +88,7 @@ namespace ao::tui
 
     if (state.detail.optLibraryTask)
     {
-      rows.push_back(text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)}) |
-                     style::accent() | bold);
+      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)) | style::accent() | bold);
       rows.push_back(hbox({
         text(state.detail.optLibraryTask->message) | flex,
         text(" "),
@@ -117,7 +116,7 @@ namespace ao::tui
       }
 
       auto rowPtr = hbox({
-        text(std::string{label}) | activityKindColor(itemKind) | bold,
+        text(label) | activityKindColor(itemKind) | bold,
         text(" "),
         vbox(std::move(bodyRows)) | flex,
         item.dismissible ? text(" x") | dim : emptyElement(),
@@ -134,7 +133,7 @@ namespace ao::tui
 
     if (rows.empty())
     {
-      rows.push_back(text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)}) | dim);
+      rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)) | dim);
     }
 
     rows.push_back(separator());

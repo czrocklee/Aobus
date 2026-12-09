@@ -22,5 +22,5 @@ namespace ao::rt
 namespace ao::cli
 {
   std::vector<TrackId> queryMatchingTrackIds(library::MusicLibrary const& library, std::string const& filter);
-  std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot& snapshot, std::vector<std::uint32_t> const& rawIds);
+  std::vector<TrackId> requireTrackIds(rt::LibrarySnapshot const& snapshot, std::vector<std::uint32_t> const& rawIds);
 } // namespace ao::cli

@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ao.core import bazel_native as native
-from ao.policy import dependency_policy, windows_llvm_sdk
+from ao.policy import dependency_policy, macos_llvm_toolchain, windows_llvm_sdk
 from ao.portal import bazel_providers as providers
 from ao.portal import bazel_provision as provision
 from ao.portal import bazel_workspace as workspace
@@ -240,7 +240,8 @@ class LlvmSdkProvisionTest(unittest.TestCase):
         self.cache = self.root / "cache"
         self.archive = self.archive_of({f"clang+llvm-{self.VERSION}-x86_64-pc-windows-msvc": self.REQUIRED})
         self.manifest = self.root / "windows-llvm-sdk.json"
-        self.write_manifest(hashlib.sha256(self.archive.read_bytes()).hexdigest())
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        self.write_manifest(digest)
         self.enterContext(patch.object(windows_llvm_sdk, "MANIFEST", self.manifest))
         self.environment = {"AOBUS_LLVM_SDK_CACHE_ROOT": str(self.cache)}
         self.downloads = []
@@ -248,7 +249,7 @@ class LlvmSdkProvisionTest(unittest.TestCase):
         self.sdk = self.cache / f"toolchains/llvm-{self.VERSION}-x86_64-windows-msvc"
         name = f"clang%2Bllvm-{self.VERSION}-x86_64-pc-windows-msvc.tar.xz"
         self.url = f"https://github.com/llvm/llvm-project/releases/download/llvmorg-{self.VERSION}/{name}"
-        self.download = self.cache / f"downloads/llvm-{self.VERSION}" / name
+        self.download = self.cache / f"downloads/llvm-{self.VERSION}-{digest[:12]}" / name
 
     def archive_of(self, trees, name="archive.tar.xz"):
         source = self.root / "source" / name
@@ -309,8 +310,20 @@ class LlvmSdkProvisionTest(unittest.TestCase):
         self.write_manifest("0" * 64)
         with self.assertRaisesRegex(native.BazelWorkspaceError, "SHA-256"):
             self.install()
-        self.assertEqual(list(self.download.parent.iterdir()), [])
+        self.assertEqual(list((self.cache / f"downloads/llvm-{self.VERSION}-{'0' * 12}").iterdir()), [])
         self.assertFalse(self.sdk.exists())
+
+    def test_an_incomplete_archive_leaves_the_current_root_in_place(self):
+        incomplete = self.archive_of(
+            {f"clang+llvm-{self.VERSION}-x86_64-pc-windows-msvc": self.REQUIRED[:1]}, name="incomplete.tar.xz"
+        )
+        self.write_manifest(hashlib.sha256(incomplete.read_bytes()).hexdigest())
+        (self.sdk / "bin").mkdir(parents=True)
+        (self.sdk / "bin/previous.exe").write_bytes(b"")
+        with self.assertRaisesRegex(native.BazelWorkspaceError, "incomplete"):
+            self.install(served=incomplete)
+        self.assertTrue((self.sdk / "bin/previous.exe").is_file())
+        self.assertEqual(sorted(path.name for path in self.sdk.parent.iterdir()), [self.sdk.name])
 
     def test_invalid_cached_sdk_is_replaced_from_the_verified_cached_archive(self):
         self.download.parent.mkdir(parents=True)
@@ -353,6 +366,93 @@ class LlvmSdkProvisionTest(unittest.TestCase):
         self.assertEqual(marker.read_bytes(), b"\xff\xfeignored explicit marker")
         self.assertEqual(self.downloads, [])
         self.assertFalse(self.cache.exists())
+
+
+class MacosLlvmToolchainProvisionTest(unittest.TestCase):
+    VERSION = "31.2.3"
+    TOP = "llvm-31.2.3-arm64-apple-darwin"
+    REQUIRED = ("bin/clang", "lib/libLTO.dylib", "lib/clang/31/include/stddef.h")
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="aobus-macos-llvm-provision-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        source = self.root / "source" / self.TOP
+        for relative in self.REQUIRED:
+            (source / relative).parent.mkdir(parents=True, exist_ok=True)
+            (source / relative).write_text(relative, encoding="utf-8")
+        self.archive = self.root / f"{self.TOP}.tar.xz"
+        with tarfile.open(self.archive, "w:xz") as output:
+            output.add(source, arcname=self.TOP)
+            link = tarfile.TarInfo(f"{self.TOP}/bin/clang++")
+            link.type, link.linkname = tarfile.SYMTYPE, "clang"
+            output.addfile(link)
+        self.lock = self.root / "macos-toolchain.json"
+        self.release = "https://example.invalid/download/macos-llvm-31.2.3-1"
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        self.write_lock(digest)
+        self.state = self.root / "state"
+        self.toolchain = self.state / f"cache/llvm/toolchains/{self.TOP}-{digest[:12]}"
+        self.downloads = []
+        self.enterContext(patch.object(macos_llvm_toolchain, "LOCK", self.lock))
+        self.enterContext(patch.object(provision.native, "native_platform", return_value="macos"))
+        self.enterContext(patch.object(provision.platform, "machine", return_value="arm64"))
+
+    def write_lock(self, checksum):
+        llvm = {
+            "version": self.VERSION,
+            "releaseUrl": self.release,
+            "archiveSha256": {"arm64": checksum, "x86_64": "0" * 64},
+            "requiredFiles": [entry for entry in self.REQUIRED if not entry.startswith("lib/clang/")],
+        }
+        self.lock.write_text(json.dumps({"llvm": llvm}), encoding="utf-8")
+
+    def install(self, served=None):
+        def retrieve(url, destination):
+            self.downloads.append(url)
+            Path(destination).write_bytes((served or self.archive).read_bytes())
+
+        with (
+            patch.dict(os.environ, {"AOBUS_STATE_ROOT": str(self.state)}, clear=True),
+            patch.object(provision, "download", side_effect=retrieve),
+        ):
+            return provision.install_llvm_sdk()
+
+    def test_the_host_architecture_archive_is_verified_extracted_with_its_links_and_marked(self):
+        self.assertEqual(self.install(), self.toolchain)
+        self.assertEqual(self.downloads, [f"{self.release}/{self.TOP}.tar.xz"])
+        # Hosts without symlink privilege (Windows) extract the link as a copy.
+        self.assertEqual((self.toolchain / "bin/clang++").read_text(encoding="utf-8"), "bin/clang")
+        if os.name != "nt":
+            self.assertEqual(os.readlink(self.toolchain / "bin/clang++"), "clang")
+        manifest = macos_llvm_toolchain.read_manifest(self.lock, "arm64")
+        self.assertEqual(
+            macos_llvm_toolchain.ready_root({"AOBUS_STATE_ROOT": str(self.state)}, manifest), (self.toolchain, True)
+        )
+        self.assertEqual(self.install(), self.toolchain)
+        self.assertEqual(len(self.downloads), 1)
+
+    def test_a_rebuilt_archive_of_the_same_version_leaves_the_installed_root_alone(self):
+        installed = self.install()
+        manifest = macos_llvm_toolchain.read_manifest(self.lock, "arm64")
+        environment = {"AOBUS_STATE_ROOT": str(self.state)}
+        self.write_lock("c" * 64)
+        with self.assertRaisesRegex(native.BazelWorkspaceError, "does not match"):
+            self.install()
+        self.assertEqual(macos_llvm_toolchain.ready_root(environment, manifest), (installed, True))
+        (self.root / "source" / self.TOP / "REBUILD").write_text("2\n", encoding="utf-8")
+        rebuilt = self.root / "rebuilt.tar.xz"
+        with tarfile.open(rebuilt, "w:xz") as output:
+            output.add(self.root / "source" / self.TOP, arcname=self.TOP)
+        self.write_lock(hashlib.sha256(rebuilt.read_bytes()).hexdigest())
+        self.assertNotEqual(self.install(served=rebuilt), installed)
+        self.assertEqual(macos_llvm_toolchain.ready_root(environment, manifest), (installed, True))
+
+    def test_an_archive_other_than_the_pinned_one_is_never_extracted(self):
+        self.write_lock("c" * 64)
+        with self.assertRaisesRegex(native.BazelWorkspaceError, "does not match"):
+            self.install()
+        self.assertFalse(self.toolchain.exists())
 
 
 class PreparedNugetSelectionTest(unittest.TestCase):

@@ -71,12 +71,9 @@ namespace clang::tidy::readability
         return false;
       }
 
-      if (auto const* dtor = record->getDestructor(); dtor != nullptr)
+      if (auto const* dtor = record->getDestructor(); dtor != nullptr && dtor->getAccess() == AS_protected)
       {
-        if (dtor->getAccess() == AS_protected)
-        {
-          return false;
-        }
+        return false;
       }
 
       if (record->getTemplateSpecializationKind() != TSK_Undeclared)
@@ -123,12 +120,9 @@ namespace clang::tidy::readability
         inAnonymousNamespace = true;
       }
     }
-    else if ((dc != nullptr) && isa<CXXRecordDecl>(dc))
+    else if ((dc != nullptr) && isa<CXXRecordDecl>(dc) && record->getAccess() == AS_private)
     {
-      if (record->getAccess() == AS_private)
-      {
-        isPrivateNested = true;
-      }
+      isPrivateNested = true;
     }
 
     if (!inAnonymousNamespace && !isPrivateNested)

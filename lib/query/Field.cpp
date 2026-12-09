@@ -72,7 +72,7 @@ namespace ao::query::detail
             result += variableDisplayName(type, descriptor.aliases[index]);
           }
 
-          result += ")";
+          result += ')';
         }
       }
 
@@ -141,7 +141,7 @@ namespace ao::query::detail
       return variableDisplayName(type, bestName);
     }
 
-    std::string variableDomainName(VariableType type)
+    std::string_view variableDomainName(VariableType type)
     {
       switch (type)
       {

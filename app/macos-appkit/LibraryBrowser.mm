@@ -3,6 +3,7 @@
 
 #include "LibraryBrowser.h"
 
+#include "AppKitKeys.h"
 #include "AppKitText.h"
 #include "LibraryBrowserModel.h"
 #include "NativeCallback.h"
@@ -170,11 +171,13 @@ namespace
 
   if (modifiers == 0 && [characters isEqual:@" "] != NO && !continuingTypeSelection)
   {
-    [NSApp sendAction:(::NSSelectorFromString(@"togglePlayback:")) to:self.target from:self];
+    SEL const togglePlayback = ::NSSelectorFromString(@"togglePlayback:");
+    [NSApp sendAction:togglePlayback to:self.target from:self];
   }
   else if (modifiers == 0 && [characters isEqual:@"\r"] != NO)
   {
-    [NSApp sendAction:(::NSSelectorFromString(@"playSelection:")) to:self.target from:self];
+    SEL const playSelection = ::NSSelectorFromString(@"playSelection:");
+    [NSApp sendAction:playSelection to:self.target from:self];
   }
   else
   {
@@ -241,7 +244,8 @@ namespace
     _listRevision = UINT64_MAX;
     _activeListTitle = ao::appkit::catalogText(model.catalog(), MessageId::LibraryAllTracks);
     _listItems = [NSMutableDictionary dictionary];
-    _listItems[@(ao::rt::kAllTracksListId.raw())] = @(ao::rt::kAllTracksListId.raw());
+    auto* const allTracksKey = ao::appkit::idKey(ao::rt::kAllTracksListId);
+    _listItems[allTracksKey] = allTracksKey;
     _lists = [[NSOutlineView alloc] initWithFrame:NSZeroRect];
     auto* const listColumn = [[NSTableColumn alloc] initWithIdentifier:@"list"];
     [_lists addTableColumn:listColumn];
@@ -478,7 +482,7 @@ namespace
 
         for (auto const& [id, row] : _sidebar.tree.rowsById)
         {
-          auto* const key = @(id.raw());
+          auto* const key = ao::appkit::idKey(id);
           currentItems[key] = _listItems[key] != nil ? _listItems[key] : key;
         }
 
@@ -512,11 +516,11 @@ namespace
         return;
       }
 
-      NSNumber* selectedItem = _listItems[@(ao::rt::kAllTracksListId.raw())];
+      NSNumber* selectedItem = _listItems[ao::appkit::idKey(ao::rt::kAllTracksListId)];
 
       if (auto const row = _sidebar.tree.rowsById.find(activeListId); row != _sidebar.tree.rowsById.end())
       {
-        selectedItem = _listItems[@(row->first.raw())];
+        selectedItem = _listItems[ao::appkit::idKey(row->first)];
         _activeListTitle = nativeText(row->second.name);
       }
 
@@ -525,7 +529,7 @@ namespace
 
       for (auto const parentId : ao::uimodel::listTreeAncestorIds(_sidebar.tree, activeListId))
       {
-        auto* const parent = _listItems[@(parentId.raw())];
+        auto* const parent = _listItems[ao::appkit::idKey(parentId)];
 
         if (parent == nil)
         {
@@ -541,7 +545,7 @@ namespace
         [_lists expandItem:activeListId == ao::rt::kAllTracksListId ? @"Library" : @"Saved Lists"];
 
         // Objective-C fast enumeration assigns parent before each iteration.
-        // NOLINTNEXTLINE(aobus-modernize-local-initialization-style,cppcoreguidelines-init-variables)
+        // NOLINTNEXTLINE(aobus-modernize-local-initialization-style)
         for (NSNumber* parent in ancestors.reverseObjectEnumerator)
         {
           [_lists expandItem:parent];
@@ -730,17 +734,17 @@ namespace
 
   if ([item isEqual:@"Library"] != NO)
   {
-    return _listItems[@(ao::rt::kAllTracksListId.raw())];
+    return _listItems[ao::appkit::idKey(ao::rt::kAllTracksListId)];
   }
 
   if ([item isEqual:@"Saved Lists"] != NO)
   {
-    return _listItems[@(_sidebar.tree.rootIds.at(static_cast<std::size_t>(index) + 1).raw())];
+    return _listItems[ao::appkit::idKey(_sidebar.tree.rootIds.at(static_cast<std::size_t>(index) + 1))];
   }
 
   auto const id = ao::ListId{[static_cast<NSNumber*>(item) unsignedIntValue]};
   auto const childId = _sidebar.tree.rowsById.at(id).childIds.at(static_cast<std::size_t>(index));
-  return _listItems[@(childId.raw())];
+  return _listItems[ao::appkit::idKey(childId)];
 }
 
 - (BOOL)outlineView:(NSOutlineView*)outline isItemExpandable:(id)item

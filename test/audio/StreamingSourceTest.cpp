@@ -292,7 +292,7 @@ namespace ao::audio::test
     decoderPtr->setWorkerSeek(offset,
                               [&](std::stop_token token) -> Result<>
                               {
-                                workerToken = token;
+                                workerToken = std::move(token);
                                 return {};
                               });
     // The ordinary seek has committed past the fake's cancellation check and will return success.
@@ -323,7 +323,7 @@ namespace ao::audio::test
     decoderPtr->setWorkerSeek(offset,
                               [&](std::stop_token token) -> Result<>
                               {
-                                workerToken = token;
+                                workerToken = std::move(token);
                                 return {};
                               });
     decoderPtr->setSeekReadScript(

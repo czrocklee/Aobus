@@ -16,7 +16,7 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 # Supports both the portal package and the repository rule's script execution.
@@ -111,6 +111,13 @@ _WINDOWS_CLANG_LIBRARIES = (
     "clangStaticAnalyzerCore",
     "clangCrossTU",
     "clangIndex",
+    # clang::index USR generation lives in clangUnifiedSymbolResolution, and
+    # clangDriver and the analyzer core reference the Scalable Static Analysis
+    # Foundation registries through anchor objects and print helpers.
+    "clangUnifiedSymbolResolution",
+    "clangScalableStaticAnalysisCore",
+    "clangScalableStaticAnalysisAnalyses",
+    "clangScalableStaticAnalysisSourceTransformation",
     "clangTooling",
     "clangToolingCore",
     "clangDependencyScanning",
@@ -297,48 +304,103 @@ def _llvm_link_interface(
     return libraries, systems
 
 
-def _windows_system_libraries(
-    systems: Sequence[str], roots: Sequence[Path], libraries: Sequence[Path], llvm_nm: Path
-) -> tuple[list[str], list[Path], list[Path]]:
-    """Return system tokens, extra libraries, and archives whose symbols were read.
+def _windows_unresolvable_compression_token(value: str) -> bool:
+    """Whether one llvm-config system-lib token names an LLVM 23 compression library.
 
-    The third list is the precise content input of this decision. Archives skipped
-    after xml evidence, and archives never opened, are not inputs.
+    The 23.x Windows llvm-config reports LLVMSupport's static zlib as the bare
+    "zs.lib" and its static zstd as an absolute path to zstd_static.lib in the
+    official release build machine's zstdbuild tree. The distributed SDK ships
+    neither library, so neither token resolves on a consumer machine.
     """
-    if not any(value.casefold() == "xml2s.lib" for value in systems):
-        return list(systems), [], []
-    # This SDK's llvm-config reports a global xml2s.lib even for Support alone.
-    # LLVMWindowsManifest is not part of clang-tidy's target initializer closure.
-    # Repair that token only with evidence from the actual selected archives.
+    path = PureWindowsPath(value.casefold())
+    return str(path) == "zs.lib" or (path.name == "zstd_static.lib" and "zstdbuild" in path.parts)
+
+
+_ZLIB_SYMBOLS = ("compress2", "compressBound", "uncompress", "crc32")
+
+
+def _windows_archive_requirements(libraries: Sequence[Path], llvm_nm: Path) -> tuple[bool, set[str], list[Path]]:
+    """One llvm-nm pass answers the xml and compression questions together.
+
+    Returns (needs_xml, needed_compression_providers, opened_archives). The
+    pass stops once every question is answered; the opened archives are the
+    precise content inputs of both derived decisions, so repository refresh
+    re-runs exactly when one of them changes.
+    """
     needs_xml = any(path.stem.casefold().removeprefix("lib") == "llvmwindowsmanifest" for path in libraries)
-    inspected: list[Path] = []
+    needed: set[str] = set()
+    opened: list[Path] = []
     for library in libraries:
-        if needs_xml:
+        if needs_xml and needed == {"zlib", "zstd"}:
             break
         archive = _file(library)
-        inspected.append(archive)
+        opened.append(archive)
         symbols = _run(llvm_nm, "--undefined-only", "--format=posix", str(archive)).stdout
         for line in symbols.splitlines():
             fields = line.split()
             if len(fields) < 2 or fields[1] != "U":
                 continue
             name = fields[0].removeprefix("__imp_").lstrip("_")
-            if (
+            if not needs_xml and (
                 name.startswith(("xml", "html", "docb"))
                 or name in ("initGenericErrorDefaultFunc", "isolat1ToUTF8", "UTF8Toisolat1", "UTF8ToHtml")
                 or "windowsmanifest" in name.casefold()
                 or "windows_manifest" in name.casefold()
             ):
                 needs_xml = True
-                break
-    # A required non-OS dependency must have real governed bytes, not a bare
-    # linker token justified by the MSVC/Windows system-library trust boundary.
+            if name in _ZLIB_SYMBOLS:
+                needed.add("zlib")
+            if name.startswith("ZSTD_"):
+                needed.add("zstd")
+    return needs_xml, needed, opened
+
+
+def _windows_compression_libraries(environment: Mapping[str, str], needed: set[str]) -> tuple[list[Path], list[Path]]:
+    """Return (import libraries, runtime DLLs) for LLVM 23's compression deps.
+
+    LLVMSupport's compression layer references zlib and zstd, but the
+    distributed SDK links both statically and ships neither their bytes nor
+    resolvable tokens for them (llvm-config reports a bare zs.lib and a path
+    on its own release build machine). The governed vcpkg installed prefix
+    provides the import libraries and their DLLs; the analysis actions expose
+    the DLLs through the runtime set and PATH. Only providers whose signatures
+    are actually undefined in the selected closure are admitted.
+    """
+    if not needed:
+        return [], []
+    prefix = _absolute(environment.get("AOBUS_BAZEL_VCPKG_PREFIX", ""), "AOBUS_BAZEL_VCPKG_PREFIX")
+    providers = {
+        "zlib": (prefix / "lib" / "z.lib", prefix / "bin" / "z.dll"),
+        "zstd": (prefix / "lib" / "zstd.lib", prefix / "bin" / "zstd.dll"),
+    }
+    imports: list[Path] = []
+    runtime: list[Path] = []
+    for provider in sorted(needed):
+        library, dll = providers[provider]
+        imports.append(_file(library))
+        runtime.append(_file(dll))
+    return imports, runtime
+
+
+def _windows_system_libraries(
+    systems: Sequence[str], roots: Sequence[Path], needs_xml: bool
+) -> tuple[list[str], list[Path]]:
+    """Return system tokens without the repairable xml2s.lib, plus its real bytes.
+
+    This SDK's llvm-config reports a global xml2s.lib even for Support alone,
+    while LLVMWindowsManifest is not part of clang-tidy's target initializer
+    closure: the token is honored only with the archive evidence *needs_xml*.
+    A required non-OS dependency must have real governed bytes, not a bare
+    linker token justified by the MSVC/Windows system-library trust boundary.
+    """
+    if not any(value.casefold() == "xml2s.lib" for value in systems):
+        return list(systems), []
     extra = (
         [_one_library(roots, ["xml2s.lib"], "xml2s.lib required by the selected Windows LLVM archives")]
         if needs_xml
         else []
     )
-    return [value for value in systems if value.casefold() != "xml2s.lib"], extra, inspected
+    return [value for value in systems if value.casefold() != "xml2s.lib"], extra
 
 
 def discover_sdk(
@@ -378,8 +440,8 @@ def discover_sdk(
         raise LintSdkError(f"Windows LLVM SDK {version} does not match the shared manifest {manifest.version}")
     if host == "macos":
         contract = json.loads(macos_contract.read_text(encoding="utf-8"))
-        if version.split(".")[0] != contract["homebrew"]["llvmMajorVersion"]:
-            raise LintSdkError("LLVM SDK does not match the governed macOS compiler major")
+        if version != contract["llvm"]["version"]:
+            raise LintSdkError(f"macOS LLVM SDK {version} does not match the governed toolchain")
     prefix = _absolute(_run(llvm_config, "--prefix").stdout.strip(), "llvm-config --prefix")
     llvm_include = _absolute(_run(llvm_config, "--includedir").stdout.strip(), "llvm-config --includedir")
     llvm_lib = _absolute(_run(llvm_config, "--libdir").stdout.strip(), "llvm-config --libdir")
@@ -428,10 +490,18 @@ def discover_sdk(
         systems = [
             value.removeprefix("-l") + ".lib" if value.startswith("-l") else value.strip('"') for value in systems
         ]
-        systems, xml_libraries, xml_archives = _windows_system_libraries(
-            systems, roots, [*libraries, *llvm_libraries], llvm_nm
+        # Drop the unlinkable compression tokens first: a missing input file fails the
+        # link even when no archive member references llvm::compression. The governed
+        # vcpkg providers below supply the real bytes instead.
+        systems = [value for value in systems if not _windows_unresolvable_compression_token(value)]
+        needs_xml, compression_needed, opened_archives = _windows_archive_requirements(
+            [*libraries, *llvm_libraries], llvm_nm
         )
-        inspected_archives.extend(xml_archives)
+        compression_imports, compression_runtime = _windows_compression_libraries(environment, compression_needed)
+        libraries.extend(compression_imports)
+        policy.extend([*compression_imports, *compression_runtime])
+        systems, xml_libraries = _windows_system_libraries(systems, roots, needs_xml)
+        inspected_archives.extend(opened_archives)
         # clangDriver's MSVC discovery uses the Windows version APIs; llvm-config
         # describes LLVM's system interface, not this Clang dependency.
         systems.append("version.lib")
@@ -448,15 +518,28 @@ def discover_sdk(
         # Enumerate bin even when it currently has no DLLs: membership, not a
         # hash of each runtime file, is what admits a newly added DLL.
         runtime = sorted((root / "bin").glob("*.dll")) if root is not None else []
+        # The compression DLLs from the governed vcpkg prefix join the same
+        # runtime admission; the analysis actions resolve them through PATH.
+        runtime.extend(compression_runtime)
     else:
-        libraries = [
-            _one_library(roots, [f"lib{name}.a"], name)
-            for name in ("clangTidyReadabilityModule", "clangTidyUtils", "clangTidy")
-        ]
         cpp = _one_library(
             roots, ["libclang-cpp.so", "libclang-cpp.so.*", "libclang-cpp.dylib", "libclang-cpp.*.dylib"], "clang-cpp"
         )
-        libraries.append(cpp)
+        if host == "macos":
+            # The pinned toolchain's clang-tidy executable statically links and
+            # exports the full clang-tidy surface; plugins bind those symbols at
+            # load. Bundling the static archives instead privatizes the LLVM 23
+            # Registry storage under Mach-O two-level namespaces: the archive
+            # member ClangTidy.cpp.o defines the storage accessor, the plugin
+            # links its own copy, and the host sees no checks. macOS therefore
+            # links only the shared libclang-cpp.
+            libraries = [cpp]
+        else:
+            libraries = [
+                _one_library(roots, [f"lib{name}.a"], name)
+                for name in ("clangTidyReadabilityModule", "clangTidyUtils", "clangTidy")
+            ]
+            libraries.append(cpp)
         runtime = [cpp, *llvm_libraries]
         analysis_arguments = [f"-resource-dir={resource_dir}"]
         system_arguments = []
@@ -473,6 +556,10 @@ def discover_sdk(
                     system_arguments.append(argument)
         # llvm-config's standard-library selection is a link contract as well.
         systems.extend(flag for flag in copts if flag.startswith("-stdlib="))
+        if host == "macos":
+            # The plugin binds the host-executable's exported clang-tidy
+            # surface at load; its references stay undefined through the link.
+            systems.append("-Wl,-undefined,dynamic_lookup")
     fixture_arguments = list(system_arguments)
     if host == "macos":
         xcrun = _tool(environment, "AOBUS_LINT_XCRUN", "xcrun")

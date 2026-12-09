@@ -129,17 +129,14 @@ namespace clang::tidy::readability
 
       bool VisitCallExpr(CallExpr* call)
       {
-        if (auto const* calleeDecl = call->getDirectCallee(); calleeDecl != nullptr)
+        if (auto const* calleeDecl = call->getDirectCallee(); calleeDecl != nullptr && calleeDecl->isExternC())
         {
-          if (calleeDecl->isExternC())
+          for (auto const* argument : call->arguments())
           {
-            for (auto const* argument : call->arguments())
+            if (hasDeclReference(argument))
             {
-              if (hasDeclReference(argument))
-              {
-                found = true;
-                return false;
-              }
+              found = true;
+              return false;
             }
           }
         }
@@ -255,17 +252,14 @@ namespace clang::tidy::readability
       {
         for (auto const* member : field->getParent()->decls())
         {
-          if (auto const* method = llvm::dyn_cast<FunctionDecl>(member); method != nullptr)
+          if (auto const* method = llvm::dyn_cast<FunctionDecl>(member); method != nullptr && method->hasBody())
           {
-            if (method->hasBody())
-            {
-              auto visitor = ExternCUsageVisitor{field};
-              visitor.TraverseStmt(method->getBody());
+            auto visitor = ExternCUsageVisitor{field};
+            visitor.TraverseStmt(method->getBody());
 
-              if (visitor.found)
-              {
-                return true;
-              }
+            if (visitor.found)
+            {
+              return true;
             }
           }
         }
@@ -350,12 +344,10 @@ namespace clang::tidy::readability
           return true;
         }
 
-        if (auto const* valDecl = llvm::dyn_cast<ValueDecl>(match.contextDecl); valDecl != nullptr)
+        if (auto const* valDecl = llvm::dyn_cast<ValueDecl>(match.contextDecl);
+            valDecl != nullptr && isPassedToExternC(valDecl))
         {
-          if (isPassedToExternC(valDecl))
-          {
-            return true;
-          }
+          return true;
         }
       }
 

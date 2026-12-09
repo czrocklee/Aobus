@@ -32,7 +32,7 @@ namespace ao::winui
 {
   namespace
   {
-    using Window = winrt::Microsoft::UI::Xaml::Window;
+    using winrt::Microsoft::UI::Xaml::Window;
 
     Error hresultError(std::string_view const operation, winrt::hresult_error const& error)
     {

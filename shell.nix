@@ -196,7 +196,7 @@ let
     nixpkgsRevision = pin.rev;
     # The sanitizer runtime symbolizer is LLVM regardless of the selected
     # compiler wrapper; sanitizers must not derive it beside a compiler tool.
-    llvmTools.symbolizer = "${pkgs.llvmPackages_22.llvm}/bin/llvm-symbolizer";
+    llvmTools.symbolizer = "${pkgs.llvmPackages_23.llvm}/bin/llvm-symbolizer";
     ccWrappers = {
       gcc = {
         suffixSalt = pkgs.gcc.suffixSalt;
@@ -218,25 +218,25 @@ let
         ltoMake = "${pkgs.gnumake}/bin/make";
       };
       clang = {
-        suffixSalt = pkgs.llvmPackages_22.clang.suffixSalt;
-        hardeningEnable = pkgs.llvmPackages_22.clang.defaultHardeningFlags;
-        version = pkgs.llvmPackages_22.clang.version;
+        suffixSalt = pkgs.llvmPackages_23.clang.suffixSalt;
+        hardeningEnable = pkgs.llvmPackages_23.clang.defaultHardeningFlags;
+        version = pkgs.llvmPackages_23.clang.version;
         tools = {
-          cc = "${pkgs.llvmPackages_22.clang}/bin/clang";
-          cxx = "${pkgs.llvmPackages_22.clang}/bin/clang++";
-          ar = "${pkgs.llvmPackages_22.llvm}/bin/llvm-ar";
-          strip = "${pkgs.llvmPackages_22.llvm}/bin/llvm-strip";
-          objcopy = "${pkgs.llvmPackages_22.llvm}/bin/llvm-objcopy";
-          gcov = "${pkgs.llvmPackages_22.llvm}/bin/llvm-cov";
+          cc = "${pkgs.llvmPackages_23.clang}/bin/clang";
+          cxx = "${pkgs.llvmPackages_23.clang}/bin/clang++";
+          ar = "${pkgs.llvmPackages_23.llvm}/bin/llvm-ar";
+          strip = "${pkgs.llvmPackages_23.llvm}/bin/llvm-strip";
+          objcopy = "${pkgs.llvmPackages_23.llvm}/bin/llvm-objcopy";
+          gcov = "${pkgs.llvmPackages_23.llvm}/bin/llvm-cov";
         };
         builtinRoots = map toString (
           [
-            pkgs.llvmPackages_22.clang-unwrapped.lib
+            pkgs.llvmPackages_23.clang-unwrapped.lib
             pkgs.gcc.cc
           ]
           ++ glibcBuiltinRoots
         );
-        sanitizerIncludeDirectory = "${pkgs.llvmPackages_22.compiler-rt.dev}/include";
+        sanitizerIncludeDirectory = "${pkgs.llvmPackages_23.compiler-rt.dev}/include";
       };
     };
     dependencies = {
@@ -357,7 +357,7 @@ pkgs.mkShell {
   ) portalInputs;
   AO_NIX_PORTAL_PYTHON = "${portalPython}/bin/python3";
   AO_NIX_BUILDIFIER = "${pkgs.buildifier}/bin/buildifier";
-  AO_NIX_CLANG_FORMAT = "${pkgs.llvmPackages_22.clang-unwrapped}/bin/clang-format";
+  AO_NIX_CLANG_FORMAT = "${pkgs.llvmPackages_23.clang-unwrapped}/bin/clang-format";
   AO_NIX_PRETTIER = "${aobus-prettier}/bin/prettier";
   AO_NIX_ACTIONLINT = "${pkgs.actionlint}/bin/actionlint";
   buildInputs =
@@ -370,11 +370,11 @@ pkgs.mkShell {
       ripgrep
       pkg-config
       ninja
-      llvmPackages_22.clang
+      llvmPackages_23.clang
       portalPython # runs ./ao with the pinned Ruff, mypy, and documentation parser packages
-      llvmPackages_22.clang-tools
-      llvmPackages_22.llvm.dev
-      llvmPackages_22.clang-unwrapped.dev
+      llvmPackages_23.clang-tools
+      llvmPackages_23.llvm.dev
+      llvmPackages_23.clang-unwrapped.dev
       boost.dev
       aobus-icu
       aobus-icu.dev

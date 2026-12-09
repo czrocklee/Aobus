@@ -1,9 +1,29 @@
 {
   "schemaVersion": 1,
   "deploymentTarget": "15.0",
+  "llvm": {
+    "version": "23.1.7",
+    "releaseUrl": "https://github.com/czrocklee/Aobus/releases/download/macos-llvm-23.1.7-1",
+    "archiveSha256": {
+      "arm64": "9fd5d6f3b6457c94b8b89bb77093d36e9139252ae8a8c48a00c5ab24df89cb4d",
+      "x86_64": "9e67067c441ebb40420c5e6b6fd0a2242f644189920d53b16e4f92b9665232bb"
+    },
+    "requiredFiles": [
+      "bin/clang",
+      "bin/clang++",
+      "bin/clang-format",
+      "bin/clang-tidy",
+      "bin/llvm-config",
+      "bin/llvm-libtool-darwin",
+      "bin/llvm-strip",
+      "bin/llvm-symbolizer",
+      "include/c++/v1/__expected/expected.h",
+      "include/clang-tidy/ClangTidy.h",
+      "lib/libLTO.dylib",
+      "lib/libclang-cpp.dylib"
+    ]
+  },
   "homebrew": {
-    "llvmFormula": "llvm@22",
-    "llvmMajorVersion": "22",
     "pythonFormula": "python@3.14",
     "pythonMajorMinorVersion": "3.14"
   },

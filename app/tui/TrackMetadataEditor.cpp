@@ -628,7 +628,7 @@ namespace ao::tui
       {
         auto const hint = uimodel::trackPropertiesInputHint(_textCatalog, row.spec.editorKind);
         cells.push_back(text(" "));
-        cells.push_back(text(std::string{hint}) | style::danger());
+        cells.push_back(text(hint) | style::danger());
       }
 
       auto rowElementPtr = hbox(std::move(cells)) | ftxui::reflect(_rowBoxes[index]);

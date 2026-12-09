@@ -49,13 +49,12 @@ namespace ao::tui
 
     ftxui::Element columnSeparator(std::size_t const index, std::string_view const interColumnSeparator)
     {
-      return ftxui::text(std::string{index == 0 ? kTrackTableLeadingColumnSeparator : interColumnSeparator}) |
-             ftxui::dim;
+      return ftxui::text(index == 0 ? kTrackTableLeadingColumnSeparator : interColumnSeparator) | ftxui::dim;
     }
 
     ftxui::Element trailingColumnSeparator()
     {
-      return ftxui::text(std::string{kTrackTableTrailingColumnSeparator}) | ftxui::dim;
+      return ftxui::text(kTrackTableTrailingColumnSeparator) | ftxui::dim;
     }
 
     // Cell text plus whether the underlying value is missing. Every field

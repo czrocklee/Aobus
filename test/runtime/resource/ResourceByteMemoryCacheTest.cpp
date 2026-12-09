@@ -264,7 +264,7 @@ namespace ao::rt::test
     }
 
     std::vector<std::byte> requestAndWait(ResourceByteMemoryCache& cache,
-                                          RuntimeOwner& owner,
+                                          RuntimeOwner const& owner,
                                           ResourceId const resourceId)
     {
       auto received = std::vector<std::byte>{};
@@ -324,7 +324,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - equal requests share one read and cache immutable bytes", "[concurrency]")
   {
     auto release = AsyncBarrier{};
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto releaseGuard = gsl_lite::finally([&] { release.release(); });
     auto readCount = AsyncTestState<std::size_t>::create(0);
     auto const expected = std::vector{std::byte{0x31}, std::byte{0x32}};
@@ -368,7 +368,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - entry budget evicts the least recently used id")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto readCount = AsyncTestState<std::size_t>::create(0);
     auto cache = ResourceByteMemoryCache{
       owner.runtimePtr()->async(), std::bind_front(readSizedBytesAsync, readCount, false), 2, 100};
@@ -385,7 +385,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - invalid id starts no read and invokes no callback")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto readCount = AsyncTestState<std::size_t>::create(0);
     auto cache =
       ResourceByteMemoryCache{owner.runtimePtr()->async(), std::bind_front(readSizedBytesAsync, readCount, false)};
@@ -401,7 +401,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - byte budget evicts entries and does not retain an oversized payload")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto readCount = AsyncTestState<std::size_t>::create(0);
     auto cache =
       ResourceByteMemoryCache{owner.runtimePtr()->async(), std::bind_front(readSizedBytesAsync, readCount, true), 4, 5};
@@ -420,7 +420,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - zero capacities clamp to the smallest usable budgets")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto readCount = AsyncTestState<std::size_t>::create(0);
 
     SECTION("zero entries retains exactly one entry")
@@ -457,7 +457,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - cached request completes synchronously")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto const expected = std::vector{std::byte{0x23}, std::byte{0x24}};
     auto cache = ResourceByteMemoryCache{owner.runtimePtr()->async(), std::bind_front(readCustomBytesAsync, expected)};
     auto warmedBytes = ResourceBytes{};
@@ -487,7 +487,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - custom source delivers bytes that survive cache destruction", "[concurrency]")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto const expected = std::vector{std::byte{0x27}, std::byte{0x28}};
     auto cachePtr = std::make_unique<ResourceByteMemoryCache>(
       owner.runtimePtr()->async(), std::bind_front(readCustomBytesAsync, expected));
@@ -505,7 +505,7 @@ namespace ao::rt::test
 
   TEST_CASE("ResourceByteMemoryCache - retained bytes survive eviction and reloading the same id")
   {
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto readCount = AsyncTestState<std::size_t>::create(0);
     auto const expected = std::vector{std::byte{0x27}, std::byte{0x28}};
     auto const other = std::vector{std::byte{0x51}, std::byte{0x52}};
@@ -553,6 +553,9 @@ namespace ao::rt::test
 
         if (failure == ReadFailure::InvocationException)
         {
+          // The injection sentinel deliberately derives from nothing, proving
+          // the cache propagates arbitrary exception types.
+          // NOLINTNEXTLINE(bugprone-std-exception-baseclass)
           throw InjectedReaderException{};
         }
 
@@ -648,7 +651,7 @@ namespace ao::rt::test
   TEST_CASE("ResourceByteMemoryCache - destruction fences an old flight from a same-id replacement", "[concurrency]")
   {
     auto release = AsyncBarrier{};
-    auto owner = RuntimeOwner{};
+    auto const owner = RuntimeOwner{};
     auto releaseGuard = gsl_lite::finally([&] { release.release(); });
     auto readCount = AsyncTestState<std::size_t>::create(0);
     auto firstReadReleased = AsyncTestState<bool>::create(false);

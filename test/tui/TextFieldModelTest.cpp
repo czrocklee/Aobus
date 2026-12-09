@@ -256,7 +256,7 @@ namespace ao::tui::test
 
     SECTION("Correctly settles caret with multibyte and emoji replacements")
     {
-      CHECK(field.tryReplaceRange(0, 4, std::string{kJapanFlag}));
+      CHECK(field.tryReplaceRange(0, 4, kJapanFlag));
       CHECK(field.value() == kJapanFlag);
       CHECK(field.cursor() == kJapanFlag.size());
     }
@@ -276,7 +276,7 @@ namespace ao::tui::test
     CHECK_FALSE(field.tryApplyEvent(ftxui::Event::Backspace));
     CHECK_FALSE(field.tryApplyEvent(ftxui::Event::ArrowRight));
     CHECK(field.cursor() == 1);
-    REQUIRE(field.tryApplyEvent(ftxui::Event::Character(std::string{kCombiningAcute})));
+    REQUIRE(field.tryApplyEvent(ftxui::Event::Character(kCombiningAcute)));
     CHECK(field.value() == std::string{"a"} + std::string{kCombiningAcute});
     CHECK_FALSE(field.tryApplyEvent(ftxui::Event::End));
     CHECK(field.cursor() == field.value().size());
@@ -299,7 +299,7 @@ namespace ao::tui::test
     SECTION("Rejected text leaves the draft intact")
     {
       CHECK_FALSE(field.tryApplyEvent(ftxui::Event::Character("red\nwhite")));
-      CHECK_FALSE(field.tryApplyEvent(ftxui::Event::Character(std::string{"\x80"})));
+      CHECK_FALSE(field.tryApplyEvent(ftxui::Event::Character("\x80")));
     }
 
     CHECK(field.value() == "Blue");

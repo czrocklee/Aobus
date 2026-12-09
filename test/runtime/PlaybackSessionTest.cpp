@@ -260,7 +260,7 @@ namespace ao::rt::test
 
     // Stamps a payload with the identity a save on @p runtime records, so the
     // restore reaches the restore matrix instead of failing the identity check.
-    PlaybackSessionState savedFor(AppRuntime& runtime, PlaybackSessionState session)
+    PlaybackSessionState savedFor(AppRuntime const& runtime, PlaybackSessionState session)
     {
       auto const reader = runtime.library().snapshot();
       session.libraryId = reader.libraryId();
@@ -269,7 +269,7 @@ namespace ao::rt::test
       return session;
     }
 
-    void storeSavedSession(AppRuntime& runtime, ConfigStore& store, PlaybackSessionState const& session)
+    void storeSavedSession(AppRuntime const& runtime, ConfigStore& store, PlaybackSessionState const& session)
     {
       storeSession(store, savedFor(runtime, session));
     }

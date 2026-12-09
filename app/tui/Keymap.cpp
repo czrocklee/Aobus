@@ -318,7 +318,7 @@ namespace ao::tui
       {
         if (key == name)
         {
-          return ftxui::Event::Special(std::string{input});
+          return ftxui::Event::Special(input);
         }
       }
 

@@ -324,42 +324,41 @@ namespace ao::cli
       };
     }
 
-    if (auto const applyRes = cli.runTask(cli.core().libraryJobs().applyScanPlanAsync(
-          std::move(plan),
-          options,
-          {},
-          std::move(applyProgress),
-          [&cli](rt::ScanFailure const& failure) { printFailure(failure, cli.io().err); }));
-        !applyRes)
+    auto const applyRes = cli.runTask(cli.core().libraryJobs().applyScanPlanAsync(
+      std::move(plan),
+      options,
+      {},
+      std::move(applyProgress),
+      [&cli](rt::ScanFailure const& failure) { printFailure(failure, cli.io().err); }));
+
+    if (!applyRes)
     {
       auto const& error = applyRes.error();
       throwCommandError(error, "scan apply failed: {}", error.message);
     }
-    else
+
+    if (cli.options().format == OutputFormat::Plain)
     {
-      if (cli.options().format == OutputFormat::Plain)
-      {
-        printApplySummary(*applyRes, cli.io().out);
+      printApplySummary(*applyRes, cli.io().out);
 
-        if (deferFingerprint)
-        {
-          std::println(
-            cli.io().out,
-            "Audio identity fingerprinting was deferred; run `aobus lib fingerprint --pending` to finish indexing.");
-        }
-      }
-
-      // Per-item failures are already diagnostic rows on stderr; the command
-      // still fails so automation does not read a partial apply as success.
-      // Structured reports are emitted before apply, so the failure reaches
-      // callers through this error and the exit status, not the document.
-      if (applyRes->failureCount != 0)
+      if (deferFingerprint)
       {
-        throwCommandError(Error::Code::IoError,
-                          "scan apply failed: {} item{} could not be applied",
-                          applyRes->failureCount,
-                          applyRes->failureCount == 1 ? "" : "s");
+        std::println(
+          cli.io().out,
+          "Audio identity fingerprinting was deferred; run `aobus lib fingerprint --pending` to finish indexing.");
       }
+    }
+
+    // Per-item failures are already diagnostic rows on stderr; the command
+    // still fails so automation does not read a partial apply as success.
+    // Structured reports are emitted before apply, so the failure reaches
+    // callers through this error and the exit status, not the document.
+    if (applyRes->failureCount != 0)
+    {
+      throwCommandError(Error::Code::IoError,
+                        "scan apply failed: {} item{} could not be applied",
+                        applyRes->failureCount,
+                        applyRes->failureCount == 1 ? "" : "s");
     }
   }
 

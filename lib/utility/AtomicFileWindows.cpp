@@ -208,7 +208,7 @@ namespace ao::utility
 
       auto descriptorText = std::wstring{L"D:P(A;;FA;;;SY)(A;;FA;;;"};
       descriptorText += *sidRes;
-      descriptorText += L")";
+      descriptorText += L')';
 
       PSECURITY_DESCRIPTOR rawDescriptor = nullptr;
 

@@ -431,7 +431,7 @@ namespace ao::media::cue
       return {};
     }
 
-    Result<> parseFlags(ParseState& state, std::string_view text)
+    Result<> parseFlags(ParseState const& state, std::string_view text)
     {
       if (state.sheet.tracks.empty() || text.empty())
       {
@@ -451,7 +451,7 @@ namespace ao::media::cue
       return {};
     }
 
-    Result<> parseIgnoredDirective(ParseState& state, std::string_view const command, std::string_view text)
+    Result<> parseIgnoredDirective(ParseState const& state, std::string_view const command, std::string_view text)
     {
       if ((isEqualAscii(command, "ISRC") && state.sheet.tracks.empty()) ||
           (!isEqualAscii(command, "ISRC") && !state.sheet.tracks.empty()))

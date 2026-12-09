@@ -46,7 +46,7 @@ cc_library(
 )
 
 # Media container, tag, and codec probing sources; private headers stay in srcs.
-# Neither the generated tables nor Enumerate.h are public media interfaces.
+# The generated tables are not public media interfaces.
 # Only utility is a Core library dependency: no audio, library, or runtime.
 cc_library(
     name = "media",
@@ -94,7 +94,6 @@ cc_library(
         "opus/Header.cpp",
         "opus/Timeline.cpp",
         "wav/Riff.cpp",
-        "//include:media_compat_headers",
     ],
     # CUE sheet parsing calls the UnicodeText facade's UTF-8 validation.
     implementation_deps = [

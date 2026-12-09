@@ -5,6 +5,7 @@
 
 #include "layout/runtime/LayoutComponent.h"
 #include "layout/runtime/SurfaceBrushResolver.h"
+#include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/uimodel/layout/document/LayoutNode.h>
 #include <ao/winui/layout/ElementKind.h>
@@ -115,7 +116,10 @@ namespace ao::winui::layout
 
       switch (resolveStyle(plan, scope, optTarget))
       {
-        case StyleResolution::Applied: element.Style(*optStyle); return {};
+        case StyleResolution::Applied:
+          AO_INVARIANT(optStyle, "An applied style resolution must carry the looked-up Style");
+          element.Style(*optStyle);
+          return {};
         case StyleResolution::MissingKey:
           return makeError(Error::Code::NotFound,
                            std::format("styleKey '{}' does not name a Style in the window resources", plan.key));

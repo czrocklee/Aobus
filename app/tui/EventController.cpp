@@ -600,7 +600,7 @@ namespace ao::tui
 
     for (auto const& command : commands)
     {
-      if (event == ftxui::Event::Character(std::string{command.goToKey}))
+      if (event == ftxui::Event::Character(command.goToKey))
       {
         activateGoTo(command.action);
         return true;

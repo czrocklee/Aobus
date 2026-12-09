@@ -100,7 +100,7 @@ namespace ao::tui
      * diagnostic, and sample rows all describe the definition being drafted.
      */
     ListPreview computeListPreview(rt::Library const& library,
-                                   rt::ViewService& views,
+                                   rt::ViewService const& views,
                                    rt::TrackSourceCache& sources,
                                    i18n::MessageCatalog const& textCatalog,
                                    ListId const parentListId,
@@ -1033,7 +1033,7 @@ namespace ao::tui
     {
       // The runtime is still answering, and the question has nothing
       // truthful to say about the scope yet.
-      rows.push_back(text(std::string{kCellEllipsis}) | style::muted());
+      rows.push_back(text(kCellEllipsis) | style::muted());
       return rows;
     }
 
@@ -1115,8 +1115,7 @@ namespace ao::tui
 
     if (confirmation.deleting)
     {
-      footer.push_back(text(std::string{i18n::requiredText(state.textCatalog, MessageId::TuiListStatusDeleting)}) |
-                       bold);
+      footer.push_back(text(i18n::requiredText(state.textCatalog, MessageId::TuiListStatusDeleting)) | bold);
     }
     else
     {

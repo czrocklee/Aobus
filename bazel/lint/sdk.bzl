@@ -35,7 +35,7 @@ _GCC_LLVM_NONNULL_COMPATIBILITY_HEADER = """// SPDX-License-Identifier: MIT
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ == 16
 #include <clang/Basic/Version.inc>
 
-#if CLANG_VERSION_MAJOR == 22
+#if CLANG_VERSION_MAJOR == 23
 // GCC diagnoses LLVM's guarded LazyOffsetPtr::get(nullptr) fast path before
 // optimization removes its unreachable offset branch. Parse only this SDK
 // header with the diagnostic disabled, then restore the checker's full policy.
@@ -69,17 +69,32 @@ def _absolute_wire_path(path):
         return True
     return len(path) > 3 and path[1:3] == ":/" and path[0] in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
+# Pinned MSVC repairs applied to private copies of SDK headers; the installed
+# SDK itself is never patched.
+_LLVM_HEADER_PATCHES = [
+    ("Diagnostic.h", "llvm_diagnostic_consumer.patch"),
+    ("Module.h", "llvm_module_narrowing.patch"),
+]
+
 def _project_windows_llvm_headers(ctx, root, destination):
-    # Preserve one include tree for both quoted and angle includes. Link siblings
-    # wholesale; only Diagnostic.h is a private copy, never patch the installed SDK.
-    for name in ["clang", "Basic", "Diagnostic.h"]:
+    """Preserve one include tree for both quoted and angle includes.
+
+    Link siblings wholesale; the patched headers stay private copies so the
+    repairs stay reviewable and the SDK's own bytes never change.
+    """
+    for name in ["clang", "Basic"]:
         for child in root.readdir(watch = "yes"):
             if child.basename != name:
                 ctx.symlink(child, destination + "/" + child.basename)
         root = root.get_child(name)
         destination += "/" + name
-    ctx.file(destination, ctx.read(root), executable = False)
-    ctx.patch(ctx.path(Label("//bazel/lint:llvm_22_diagnostic_consumer.patch")))
+    private = [header for header, _ in _LLVM_HEADER_PATCHES]
+    for child in root.readdir(watch = "yes"):
+        if child.basename not in private:
+            ctx.symlink(child, destination + "/" + child.basename)
+    for header, patch in _LLVM_HEADER_PATCHES:
+        ctx.file(destination + "/" + header, ctx.read(root.get_child(header)), executable = False)
+        ctx.patch(ctx.path(Label("//bazel/lint:" + patch)))
 
 def _project_sdk(ctx, host, facts):
     """Materialize admitted native files and write the repository's graph data.
@@ -188,6 +203,11 @@ def _lint_sdk_impl(ctx):
     for key in _ENVIRONMENT:
         if key in prepared:
             environment[key] = prepared[key]
+    if host == "windows" and selected.get("prefix") != None:
+        # The validated vcpkg installed prefix reaches the Windows compression
+        # providers through the shared environment metadata, never the client
+        # environment: a bare launch still resolves the governed prefix.
+        environment["AOBUS_BAZEL_VCPKG_PREFIX"] = selected["prefix"]
     helper = ctx.path(ctx.attr.helper)
     windows_manifest = ctx.path(ctx.attr.windows_manifest)
     macos_contract = ctx.path(ctx.attr.macos_contract)

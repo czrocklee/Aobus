@@ -368,6 +368,7 @@ class BazelFixtureTransportTest(unittest.TestCase):
     def test_sdk_profiles_are_driver_arguments_not_product_compile_commands(self):
         tools = bazel_lint_fixture._fixture_tools(self.args, self.sdk_data, str(self.tidy))
         self.assertFalse(tools.windows)
+        self.assertIsNone(tools.environment)
         self.assertEqual(tools.flags, ("-isystem/native/include", "-resource-dir=/sdk/resource"))
         macos = {
             **self.sdk_data,
@@ -405,9 +406,14 @@ class BazelFixtureTransportTest(unittest.TestCase):
             path.touch()
         resource = sdk_root / "lib/clang/22"
         sdk = {**self.sdk_data, "platform": "windows", "sdk_root": str(sdk_root), "resource_dir": str(resource)}
-        with mock.patch.dict(os.environ, {"INCLUDE": "VS headers;;Windows SDK;"}):
+        runtime = self.root / "runtime/zlib/z.dll"
+        runtime.parent.mkdir(parents=True)
+        runtime.touch()
+        with mock.patch.dict(os.environ, {"INCLUDE": "VS headers;;Windows SDK;", "PATH": "inherited"}):
             tools = bazel_lint_fixture._fixture_tools(self.args, sdk, "verified-linked-host")
         self.assertTrue(tools.windows)
+        self.assertIsNotNone(tools.environment)
+        self.assertEqual(tools.environment["PATH"].split(os.pathsep), [str(runtime.parent.absolute()), "inherited"])
         self.assertIsNone(tools.plugin)
         self.assertEqual(tools.tidy, "verified-linked-host")
         self.assertIn("--driver-mode=cl", tools.flags)

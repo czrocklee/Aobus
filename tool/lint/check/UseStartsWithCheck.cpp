@@ -56,7 +56,7 @@ namespace clang::tidy::readability
     // comparison keeps its meaning only when the proven count covers the
     // exact literal and the literal contains no NUL code unit. Unknown
     // counts, truncated counts, and unknown needles stay undiagnosed.
-    bool hasEquivalentNeedleLength(CXXMemberCallExpr const& findCall, ASTContext& context)
+    bool hasEquivalentNeedleLength(CXXMemberCallExpr const& findCall, ASTContext const& context)
     {
       auto const* needle = findCall.getArg(0);
       auto const* countArgument = findCall.getArg(2);

@@ -44,9 +44,9 @@ OPT_LINK_ARGS = ["-Wl,--gc-sections"]
 
 FASTBUILD_COMPILE_ARGS = ["-O0", "-g0"]
 
-# Driver-managed ThinLTO release IPO. ThinLTO under the pinned LLVM 22 can
-# localize vtable copies across shared objects, so exact-vptr identity is not
-# admitted for Linux C++ compilation.
+# Driver-managed ThinLTO release IPO. ThinLTO can localize vtable copies across
+# shared objects, so exact-vptr identity is not admitted for Linux C++
+# compilation.
 RELEASE_IPO_COMPILE_ARGS = ["-flto=thin", "-fno-assume-unique-vtables"]
 RELEASE_IPO_LINK_ARGS = ["-flto=thin"]
 

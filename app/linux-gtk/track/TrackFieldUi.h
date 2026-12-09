@@ -15,7 +15,7 @@ namespace ao::gtk
 {
   class TrackRowObject;
 
-  using TrackFieldEditValue = uimodel::TrackFieldEditValue;
+  using uimodel::TrackFieldEditValue;
 
   constexpr auto kTagsCellCssClass = "ao-track-tags-cell";
 

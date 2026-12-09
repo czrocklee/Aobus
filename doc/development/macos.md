@@ -3,8 +3,9 @@
 The native macOS profile builds Core, CLI, the FTXUI terminal frontend, the
 AppKit desktop development slice (`//app/macos-appkit:aobus-appkit`), the Core
 Audio backend, and native tests; `shell.nix` and GTK are Linux-only.
-`script/ao/macos-toolchain.json` pins the `15.0` deployment target, Homebrew
-`llvm@22` and `python@3.14` formulas, and the SHA-256-verified vcpkg archive.
+`script/ao/macos-toolchain.json` pins the `15.0` deployment target, the
+SHA-256-verified LLVM toolchain archive for each architecture, the Homebrew
+`python@3.14` formula, and the SHA-256-verified vcpkg archive.
 Runtime behavior belongs to the [AppKit frontend](../system/frontend/appkit.md),
 [session lifecycle](../system/session-lifecycle.md), and
 [playback](../system/playback/README.md) contracts; active compiler and `libc++`
@@ -13,16 +14,27 @@ workarounds live in [macOS portability](macos-portability.md).
 ## Host setup
 
 Install Xcode Command Line Tools and the locked Homebrew formulas, then
-provision the pinned Bazel binary and vcpkg SDK from the repository root:
+provision the pinned LLVM toolchain, Bazel binary, and vcpkg SDK from the
+repository root:
 
 ```bash
 xcode-select --install
-brew install llvm@22 cmake ninja pkgconf python@3.14 \
+brew install cmake ninja pkgconf python@3.14 \
   autoconf autoconf-archive automake libtool
 
+./ao setup llvm-sdk
 ./ao setup bazel
 ./ao setup deps --path /tmp/build/aobus-native-sdk
 ```
+
+`./ao setup llvm-sdk` downloads the host architecture's LLVM archive from the
+`macos-llvm-<version>-<revision>` release that the lock names, verifies its
+SHA-256, and extracts it once into a directory named for that digest, so
+checkouts that pin different builds of one version keep separate toolchains.
+Every `./ao` command then uses that toolchain and rejects a Clang other than the
+pinned version.
+`AOBUS_LLVM_SDK_ROOT` selects an already extracted toolchain instead, and is
+only checked for the required files.
 
 `./ao setup deps` verifies the pinned vcpkg archive, selects `x64-aobus-osx` or
 `arm64-aobus-osx` for the host architecture, and installs both Debug and Release
@@ -62,7 +74,8 @@ including mpg123 LGPL-2.1 relinking requirements.
 ## Local state and Git metadata
 
 Managed tool and package state defaults to `$HOME/Library/Caches/Aobus`
-(`tools/vcpkg/<revision>`, `cache/vcpkg/{downloads,binaries}`,
+(`cache/llvm/toolchains/llvm-<version>-<arch>-apple-darwin-<sha256-prefix>`,
+`tools/vcpkg/<revision>`, `cache/vcpkg/{downloads,binaries}`,
 `tools/venvs/<checkout>/<fingerprint>`, and
 `tools/libcxx-expected-shim/<llvm-version>`). `AOBUS_STATE_ROOT` relocates this
 root without moving the [shared Bazel disk cache](bazel.md#shared-local-action-cache);

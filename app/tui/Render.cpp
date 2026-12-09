@@ -609,7 +609,7 @@ namespace ao::tui
 
     if (artworkPtr == nullptr)
     {
-      return text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::CoverArtNone)}) | dim;
+      return text(i18n::requiredText(textCatalog, i18n::MessageId::CoverArtNone)) | dim;
     }
 
     if (optArtworkBox != nullptr)

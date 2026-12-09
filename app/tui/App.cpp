@@ -844,7 +844,7 @@ namespace ao::tui
       {
         using namespace ftxui;
         return exitController.isWaitingForSubmittedWrite()
-                 ? text(std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)}) | bold |
+                 ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | bold |
                      style::warning()
                  : statusBar(textCatalog,
                              StatusBarViewState{.activityStatus = &activityStatusViewModel.viewState(),

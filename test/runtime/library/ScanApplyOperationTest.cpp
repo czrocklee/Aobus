@@ -128,7 +128,7 @@ namespace ao::rt::test
       std::optional<library::ResourceDescriptor> optDescriptor{};
     };
 
-    CoverFacts readCoverFacts(library::MusicLibrary& ml, TrackId const trackId)
+    CoverFacts readCoverFacts(library::MusicLibrary const& ml, TrackId const trackId)
     {
       auto transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);
@@ -145,7 +145,7 @@ namespace ao::rt::test
       return facts;
     }
 
-    std::size_t resourceRowCount(library::MusicLibrary& ml)
+    std::size_t resourceRowCount(library::MusicLibrary const& ml)
     {
       auto transaction = ml.readTransaction();
       auto reader = ml.resources().reader(transaction);
@@ -159,7 +159,7 @@ namespace ao::rt::test
       return count;
     }
 
-    std::uint64_t readLibraryRevision(library::MusicLibrary& ml)
+    std::uint64_t readLibraryRevision(library::MusicLibrary const& ml)
     {
       auto transaction = ml.readTransaction();
       return ml.libraryRevision(transaction);
@@ -230,7 +230,7 @@ namespace ao::rt::test
                       });
     }
 
-    void checkCurationSurvived(library::MusicLibrary& ml, TrackId const trackId)
+    void checkCurationSurvived(library::MusicLibrary const& ml, TrackId const trackId)
     {
       auto transaction = ml.readTransaction();
       auto const optView = ml.tracks().reader(transaction).get(trackId, library::TrackStore::Reader::LoadMode::Both);

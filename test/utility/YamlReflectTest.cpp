@@ -22,7 +22,6 @@ namespace ao::yaml::test
   // NOTE: fixture types deliberately have external linkage (no anonymous
   // namespace): boost.pfr reflection rejects internal-linkage types under
   // MSVC (error C7631).
-  // NOLINTBEGIN(misc-use-internal-linkage) — external linkage is required by boost.pfr on MSVC.
   struct NestedDto final
   {
     std::string name;
@@ -46,7 +45,6 @@ namespace ao::yaml::test
     std::filesystem::path path;
     std::uint32_t newCount = 0;
   };
-  // NOLINTEND(misc-use-internal-linkage)
 
   namespace
   {

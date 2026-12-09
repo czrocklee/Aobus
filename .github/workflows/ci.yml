@@ -408,7 +408,6 @@ jobs:
         shell: bash
         run: |
           brew install \
-            llvm@22 \
             cmake \
             ninja \
             pkgconf \
@@ -417,6 +416,9 @@ jobs:
             autoconf-archive \
             automake \
             libtool
+
+      - name: Install the pinned LLVM toolchain
+        run: ./ao setup llvm-sdk
 
       - name: Capture macOS toolchain identity
         id: macos-toolchain
@@ -436,9 +438,15 @@ jobs:
             exit 1
           fi
 
-          llvm_root="$(brew --prefix llvm@22)"
           python_root="$(brew --prefix python@3.14)"
+          selection="$("$python_root/bin/python3.14" -I script/ao/policy/macos_llvm_toolchain.py \
+            script/ao/macos-toolchain.json "$actual_arch")"
+          IFS=$'\t' read -r llvm_root pinned_llvm <<< "$selection"
           llvm_version="$("$llvm_root/bin/clang++" -dumpversion)"
+          if [[ "$llvm_version" != "$pinned_llvm" ]]; then
+            echo "The pinned LLVM toolchain reports Clang $llvm_version; the lock pins $pinned_llvm." >&2
+            exit 1
+          fi
           python_version="$("$python_root/bin/python3.14" -c \
             'import platform; print(platform.python_version())')"
           sdk_version="$(xcrun --sdk macosx --show-sdk-version)"

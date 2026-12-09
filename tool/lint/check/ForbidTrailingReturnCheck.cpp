@@ -41,12 +41,9 @@ namespace clang::tidy::readability
     // Skip lambda call operators — trailing return is allowed on lambdas
     if (func->isCXXClassMember())
     {
-      if (auto const* rd = dyn_cast<CXXRecordDecl>(func->getDeclContext()); rd != nullptr)
+      if (auto const* rd = dyn_cast<CXXRecordDecl>(func->getDeclContext()); rd != nullptr && rd->isLambda())
       {
-        if (rd->isLambda())
-        {
-          return;
-        }
+        return;
       }
     }
 

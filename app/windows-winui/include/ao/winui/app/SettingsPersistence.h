@@ -53,7 +53,7 @@ namespace ao::winui
    * a failed desktop save stays written, and a failed desktop save leaves the
    * settings store unchanged.
    */
-  Result<> persistDesktopSettingsCandidate(rt::WorkspaceService& workspace,
+  Result<> persistDesktopSettingsCandidate(rt::WorkspaceService const& workspace,
                                            rt::ConfigStore& workspaceStore,
                                            rt::ConfigStore& settingsStore,
                                            DesktopSettings const& settings);

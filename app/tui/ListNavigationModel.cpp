@@ -94,12 +94,9 @@ namespace ao::tui
         _cursor = rt::kAllTracksListId;
       }
 
-      if (_cursor == kInvalidListId)
+      if (_cursor == kInvalidListId && !_projection.empty())
       {
-        if (!_projection.empty())
-        {
-          _cursor = _projection.front().row.id;
-        }
+        _cursor = _projection.front().row.id;
       }
 
       expandAncestors(_cursor);

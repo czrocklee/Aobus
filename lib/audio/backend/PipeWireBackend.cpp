@@ -425,12 +425,12 @@ namespace ao::audio::backend
     {
       if (float volFloat = 0.0F; ::spa_pod_get_float(&prop->value, &volFloat) == 0)
       {
-        if (std::abs(volFloat - volume.exchange(volFloat)) > detail::kVolumeEpsilon)
+        // The exchange stays in the init-statement so the cached volume updates
+        // even when no notification is sent.
+        if (auto const previousVolume = volume.exchange(volFloat);
+            std::abs(volFloat - previousVolume) > detail::kVolumeEpsilon && !opening && renderTarget != nullptr)
         {
-          if (!opening && renderTarget != nullptr)
-          {
-            renderTarget->handlePropertyChanged(propertySnapshot(PropertyId::Volume, PropertyValue{volFloat}));
-          }
+          renderTarget->handlePropertyChanged(propertySnapshot(PropertyId::Volume, PropertyValue{volFloat}));
         }
       }
     }
@@ -439,12 +439,11 @@ namespace ao::audio::backend
     {
       if (bool muteBool = false; ::spa_pod_get_bool(&prop->value, &muteBool) == 0)
       {
-        if (muteBool != muted.exchange(muteBool))
+        // Likewise, the cached mute state updates even when no notification is sent.
+        if (auto const previousMuted = muted.exchange(muteBool);
+            muteBool != previousMuted && !opening && renderTarget != nullptr)
         {
-          if (!opening && renderTarget != nullptr)
-          {
-            renderTarget->handlePropertyChanged(propertySnapshot(PropertyId::Muted, PropertyValue{muteBool}));
-          }
+          renderTarget->handlePropertyChanged(propertySnapshot(PropertyId::Muted, PropertyValue{muteBool}));
         }
       }
     }
@@ -573,12 +572,10 @@ namespace ao::audio::backend
 
     auto vol = volume.load(std::memory_order_relaxed);
     // PipeWire's variadic control list ends with a zero property-id sentinel.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
     ::pw_stream_set_control(streamPtr.get(), SPA_PROP_volume, 1, &vol, 0U);
 
     auto mutedFloat = muted.load(std::memory_order_relaxed) ? 1.0F : 0.0F;
     // PipeWire's variadic control list ends with a zero property-id sentinel.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
     ::pw_stream_set_control(streamPtr.get(), SPA_PROP_mute, 1, &mutedFloat, 0U);
   }
 
@@ -958,7 +955,6 @@ namespace ao::audio::backend
         }
 
         // PipeWire's variadic control list ends with a zero property-id sentinel.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
         ::pw_stream_set_control(_implPtr->streamPtr.get(), SPA_PROP_volume, 1, &vol, 0U);
       }
       return {};
@@ -979,7 +975,6 @@ namespace ao::audio::backend
         }
 
         // PipeWire's variadic control list ends with a zero property-id sentinel.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg)
         ::pw_stream_set_control(_implPtr->streamPtr.get(), SPA_PROP_mute, 1, &mutedFloat, 0U);
       }
       return {};

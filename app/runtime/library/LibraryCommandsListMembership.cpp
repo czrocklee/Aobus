@@ -94,8 +94,8 @@ namespace ao::rt
       return error;
     }
 
-    Result<std::vector<ParentFilterPlan>> compileParentFilterPlans(library::MusicLibrary& library,
-                                                                   library::LibraryWrite& transaction,
+    Result<std::vector<ParentFilterPlan>> compileParentFilterPlans(library::MusicLibrary const& library,
+                                                                   library::LibraryWrite const& transaction,
                                                                    library::ListView const& targetView)
     {
       auto plans = std::vector<ParentFilterPlan>{};
@@ -138,8 +138,8 @@ namespace ao::rt
       return plans;
     }
 
-    Result<> validateTracksExist(library::MusicLibrary& library,
-                                 library::LibraryWrite& transaction,
+    Result<> validateTracksExist(library::MusicLibrary const& library,
+                                 library::LibraryWrite const& transaction,
                                  std::span<TrackId const> trackIds)
     {
       auto reader = library.tracks().reader(transaction);
@@ -155,8 +155,8 @@ namespace ao::rt
       return {};
     }
 
-    Result<> validateParentMembership(library::MusicLibrary& library,
-                                      library::LibraryWrite& transaction,
+    Result<> validateParentMembership(library::MusicLibrary const& library,
+                                      library::LibraryWrite const& transaction,
                                       library::ListView const& targetView,
                                       ListId const targetListId,
                                       std::span<TrackId const> trackIds)
@@ -216,7 +216,7 @@ namespace ao::rt
       return {};
     }
 
-    Result<AddTracksToListReply> applyAddTracksToListInTransaction(library::MusicLibrary& library,
+    Result<AddTracksToListReply> applyAddTracksToListInTransaction(library::MusicLibrary const& library,
                                                                    library::LibraryWrite& transaction,
                                                                    ListId const listId,
                                                                    std::span<TrackId const> trackIds)
@@ -277,7 +277,7 @@ namespace ao::rt
       std::optional<ListOrderChange> optOrderChange{};
     };
 
-    Result<RemoveTracksFromListWork> applyRemoveTracksFromListInTransaction(library::MusicLibrary& library,
+    Result<RemoveTracksFromListWork> applyRemoveTracksFromListInTransaction(library::MusicLibrary const& library,
                                                                             library::LibraryWrite& transaction,
                                                                             ListId const listId,
                                                                             std::span<TrackId const> trackIds)

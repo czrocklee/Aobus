@@ -61,7 +61,7 @@ namespace ao::rt::test
 
     void configurePlaybackTransportFixture(std::shared_ptr<PlaybackFixtureSpyBackend>& spyBackendPtr,
                                            fakeit::Mock<audio::BackendProvider>& mockProvider,
-                                           audio::BackendProvider::Status& status,
+                                           audio::BackendProvider::Status const& status,
                                            audio::BackendProvider::OnDevicesChangedCallback& onDevicesChangedCb,
                                            audio::BackendProvider::OnGraphChangedCallback& onGraphChangedCb,
                                            audio::RenderTarget*& renderTarget,

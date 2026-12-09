@@ -25,7 +25,7 @@ class MacosToolchainIdentityTest(unittest.TestCase):
         self.apple_strip = self.root / "developer/usr/bin/strip"
         self.xcrun = self.root / "selected/xcrun"
         self.developer = self.root / "Åsa/Developer"
-        self.version, self.sdk_version, self.sdk_build = "22.1.8", "26.5", "25F70"
+        self.version, self.sdk_version, self.sdk_build = "23.1.7", "26.5", "25F70"
         self.calls = []
         self.executables = [
             *[self.llvm / "bin" / name for name in ("clang", "clang++", "llvm-libtool-darwin", "llvm-strip")],
@@ -94,7 +94,7 @@ class MacosToolchainIdentityTest(unittest.TestCase):
         self.assertEqual(data["identity"], {"schema": 2, "platform": "macos", "sdk": sdk})
         self.assertNotIn("files", data["identity"])
         self.assertEqual(sdk["machine"], "ARM64")
-        self.assertEqual(sdk["llvm_version"], "22.1.8")
+        self.assertEqual(sdk["llvm_version"], "23.1.7")
         self.assertEqual(sdk["sdk_version"], "26.5")
         self.assertEqual(sdk["sdk_build_version"], "25F70")
         self.assertEqual(sdk["sdk"], str(self.sdk))

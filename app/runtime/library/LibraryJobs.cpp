@@ -701,7 +701,6 @@ namespace ao::rt
     co_return std::move(*optRes);
   }
 
-  // NOLINTNEXTLINE(readability-function-cognitive-complexity): Import settlement keeps the staged transaction visible.
   async::Task<Result<ImportReport>> LibraryJobs::applyLibraryImportPlanAsync(LibraryImportPlan plan,
                                                                              std::stop_token const stopToken)
   {

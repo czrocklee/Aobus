@@ -151,13 +151,10 @@ namespace ao::tui
                                               index,
                                               track.trackId != kInvalidTrackId && hovered[index]);
 
-        if (track.trackId != kInvalidTrackId)
+        if (track.trackId != kInvalidTrackId && hitRegions != nullptr)
         {
-          if (hitRegions != nullptr)
-          {
-            auto const boxes = std::array{&hitRegions->title, &hitRegions->artist, &hitRegions->album};
-            valuePtr = std::move(valuePtr) | reflect(*boxes[index]);
-          }
+          auto const boxes = std::array{&hitRegions->title, &hitRegions->artist, &hitRegions->album};
+          valuePtr = std::move(valuePtr) | reflect(*boxes[index]);
         }
 
         elements.push_back(std::move(valuePtr));

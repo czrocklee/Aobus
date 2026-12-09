@@ -15,7 +15,6 @@
 #include "backend/detail/BackendObserverDispatcher.h"
 #include <ao/Contract.h>
 // Preload Asio's GCC TSan fence guard before including Asio.
-// NOLINTNEXTLINE(misc-include-cleaner)
 #include <ao/async/detail/BoostAsioTsanPrelude.h>
 #include <ao/audio/Backend.h>
 #include <ao/audio/BackendIds.h>

@@ -40,7 +40,7 @@ namespace ao::compat::detail
 
     PortableAtomicSharedPtr() noexcept = default;
 
-    PortableAtomicSharedPtr(std::shared_ptr<T> desired) noexcept
+    explicit PortableAtomicSharedPtr(std::shared_ptr<T> desired) noexcept
       : _value{std::move(desired)}
     {
     }
@@ -173,7 +173,7 @@ namespace ao::compat
 
     AtomicSharedPtr() noexcept = default;
 
-    AtomicSharedPtr(std::shared_ptr<T> desired) noexcept
+    explicit AtomicSharedPtr(std::shared_ptr<T> desired) noexcept
       : _backend{std::move(desired)}
     {
     }

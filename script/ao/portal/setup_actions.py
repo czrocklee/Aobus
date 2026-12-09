@@ -1,23 +1,29 @@
 """Explicit, scoped provisioning through each component's existing authority."""
 
+import platform
+
 from ao.core import bazel_native
 from ao.core.paths import PROJECT_ROOT
 from ao.core.proc import die, run
-from ao.policy import windows_llvm_sdk
+from ao.policy import macos_llvm_toolchain, windows_llvm_sdk
 from ao.portal import bazel_provision, bazel_workspace, build_dir, buildifier, git_files, prettier, winui
 
 COMPONENTS = ("bazel", "deps", "llvm-sdk", "winui-runtime", "buildifier", "prettier", "git-hooks")
 
 
 def _setup_llvm_sdk() -> int:
-    if build_dir.platform_profile().name != "windows":
-        raise die("setup llvm-sdk provisions the pinned Windows LLVM SDK; it is defined only on native Windows hosts.")
+    host = build_dir.platform_profile().name
+    if host == "linux":
+        raise die("setup llvm-sdk provisions the pinned Windows LLVM SDK or macOS LLVM toolchain; Linux uses Nix.")
     try:
         root = bazel_provision.install_llvm_sdk()
-        manifest = windows_llvm_sdk.read_manifest(windows_llvm_sdk.MANIFEST)
+        if host == "macos":
+            version = macos_llvm_toolchain.read_manifest(macos_llvm_toolchain.LOCK, platform.machine()).version
+        else:
+            version = windows_llvm_sdk.read_manifest(windows_llvm_sdk.MANIFEST).version
     except (bazel_native.BazelWorkspaceError, OSError, ValueError) as error:
         raise die(str(error)) from error
-    print(f"Pinned LLVM SDK {manifest.version} ready at {root}.")
+    print(f"Pinned LLVM SDK {version} ready at {root}.")
     return 0
 
 

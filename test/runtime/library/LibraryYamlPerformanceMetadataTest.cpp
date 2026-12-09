@@ -80,7 +80,7 @@ namespace ao::rt::test
       bool operator==(LibraryStamp const&) const = default;
     };
 
-    LibraryStamp libraryStamp(MusicLibrary& ml)
+    LibraryStamp libraryStamp(MusicLibrary const& ml)
     {
       auto const transaction = ml.readTransaction();
       return LibraryStamp{.revision = ml.libraryRevision(transaction),

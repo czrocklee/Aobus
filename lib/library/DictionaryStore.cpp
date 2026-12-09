@@ -95,8 +95,7 @@ namespace ao::library
     // Only a snapshot that actually needs more ids takes this slow path.
     // If it observed the local native commit before publish(), wait for that
     // publication instead of appending its prepared tail a second time.
-    auto const publicationLock = std::scoped_lock{_tailPublicationMutex};
-    auto const lock = std::scoped_lock{_mutex};
+    auto const publicationLock = std::scoped_lock{_tailPublicationMutex, _mutex};
     auto const previousSize = _publishedSize.load(std::memory_order_relaxed);
 
     if (count <= previousSize)

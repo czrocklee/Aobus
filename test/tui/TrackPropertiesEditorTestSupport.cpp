@@ -185,7 +185,7 @@ namespace ao::tui::test
 
   void typeText(TrackPropertiesEditor& editor, std::string_view const text)
   {
-    editor.tryHandleEvent(ftxui::Event::Character(std::string{text}));
+    editor.tryHandleEvent(ftxui::Event::Character(text));
   }
 
   /// Whether @p line carries an inverted cell, which is how an input draws its caret.

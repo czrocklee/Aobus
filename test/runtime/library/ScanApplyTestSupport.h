@@ -36,7 +36,7 @@ namespace ao::rt::test
                                     std::uint64_t totalSamples = 44100);
 
   /// Reads one stored track's complete metadata spec through its cold record.
-  library::test::TrackSpec storedTrackSpec(library::MusicLibrary& library, TrackId trackId);
+  library::test::TrackSpec storedTrackSpec(library::MusicLibrary const& library, TrackId trackId);
 
   void requirePrepared(ScanApplyOperation& operation);
 } // namespace ao::rt::test

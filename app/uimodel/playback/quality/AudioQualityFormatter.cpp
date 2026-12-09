@@ -137,7 +137,7 @@ namespace ao::uimodel
 
         if (!roles.empty())
         {
-          roles += " ";
+          roles += ' ';
         }
 
         roles += role.token;
@@ -410,7 +410,7 @@ namespace ao::uimodel
 
   std::string AudioQualityFormatter::qualityConclusion(audio::Quality const quality) const
   {
-    using Quality = audio::Quality;
+    using audio::Quality;
 
     switch (quality)
     {
@@ -438,7 +438,7 @@ namespace ao::uimodel
 
   AudioQualityCategory audioQualityCategory(audio::Quality const quality) noexcept
   {
-    using Quality = audio::Quality;
+    using audio::Quality;
 
     switch (quality)
     {

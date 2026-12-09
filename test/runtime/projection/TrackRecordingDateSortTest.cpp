@@ -47,7 +47,7 @@ namespace ao::rt::test
     };
 
     void expectIncrementalDateOrder(TrackListProjectionFixture& fixture,
-                                    TrackListProjection& projection,
+                                    TrackListProjection const& projection,
                                     std::vector<TrackListProjectionDeltaBatch> const& batches,
                                     ProjectionCounts const& before,
                                     std::vector<TrackId> const& expected,

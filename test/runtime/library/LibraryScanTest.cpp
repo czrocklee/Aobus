@@ -30,7 +30,7 @@ namespace ao::rt::test
 {
   namespace
   {
-    void copyBasicAudioFixture(MusicLibraryFixture& libraryFixture, std::string_view uri = "song.flac")
+    void copyBasicAudioFixture(MusicLibraryFixture const& libraryFixture, std::string_view uri = "song.flac")
     {
       auto const sourceFile = audio::test::requireAudioFixture("basic_metadata.flac");
       std::filesystem::copy_file(sourceFile, libraryFixture.root() / std::filesystem::path{uri});

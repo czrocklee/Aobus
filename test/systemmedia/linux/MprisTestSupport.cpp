@@ -58,7 +58,7 @@ namespace ao::systemmedia::test
     using ObjectPtr = std::unique_ptr<void, GObjectDeleter>;
     using FreePtr = std::unique_ptr<char, GFreeDeleter>;
 
-    std::string errorMessage(::GError* const error, std::string_view const fallback)
+    std::string errorMessage(::GError const* error, std::string_view const fallback)
     {
       return error != nullptr ? std::string{error->message} : std::string{fallback};
     }

@@ -94,7 +94,7 @@ namespace ao::rt::test
     VocabularyTiming measureVocabularyRebuilds(CompletionService& service,
                                                async::Runtime& asyncRuntime,
                                                async::LoopExecutor& executor,
-                                               LibraryWriteLane& writeLane,
+                                               LibraryWriteLane const& writeLane,
                                                std::size_t const warmups,
                                                std::size_t const measuredRuns)
     {
@@ -319,7 +319,7 @@ namespace ao::rt::test
     auto executor = async::LoopExecutor{};
     auto asyncRuntime = async::Runtime{executor};
     auto changes = makeLibraryChanges(executor, libraryFixture.library());
-    auto writeLane = LibraryWriteLane{
+    auto const writeLane = LibraryWriteLane{
       asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(libraryFixture.library()), changes};
     auto aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};

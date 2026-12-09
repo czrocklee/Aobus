@@ -402,7 +402,7 @@ namespace ao::cli
       };
     }
 
-    rt::ListDraft requireListDraft(ListId const listId, rt::LibrarySnapshot& snapshot)
+    rt::ListDraft requireListDraft(ListId const listId, rt::LibrarySnapshot const& snapshot)
     {
       auto optNode = snapshot.listNode(listId);
 

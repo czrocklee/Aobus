@@ -132,7 +132,7 @@ namespace ao::cli
 
       if (!rawIds.empty())
       {
-        auto snapshot = cli.library().snapshot();
+        auto const snapshot = cli.library().snapshot();
         return requireTrackIds(snapshot, rawIds);
       }
 
@@ -150,7 +150,7 @@ namespace ao::cli
     }
 
     std::vector<TrackId> resolveShowTargets(library::MusicLibrary const& ml,
-                                            rt::LibrarySnapshot& snapshot,
+                                            rt::LibrarySnapshot const& snapshot,
                                             std::vector<std::uint32_t> const& rawIds,
                                             std::optional<std::string> const& optFilter)
     {
@@ -246,6 +246,8 @@ struct ao::yaml::ReflectScalarTraits<ao::rt::TrackFieldChangeReason>
 {
   static void write(ryml::NodeRef node, rt::TrackFieldChangeReason reason)
   {
+    // An exhaustive switch turns a new reason into a -Wswitch build error.
+    // NOLINTNEXTLINE(readability-trivial-switch)
     switch (reason)
     {
       case rt::TrackFieldChangeReason::ExplicitClearRecorded:
@@ -1223,7 +1225,7 @@ namespace ao::cli
       showCmd->callback(
         [&cli, ids, filter, limit, offset, formatExpression]
         {
-          auto snapshot = cli.library().snapshot();
+          auto const snapshot = cli.library().snapshot();
           auto const rawIds = ids->count() > 0 ? ids->as<std::vector<std::uint32_t>>() : std::vector<std::uint32_t>{};
           auto const optFilter = filter->count() > 0 ? std::optional{filter->as<std::string>()} : std::nullopt;
           auto const targetIds = resolveShowTargets(cli.musicLibrary(), snapshot, rawIds, optFilter);

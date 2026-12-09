@@ -87,7 +87,7 @@ namespace
           return ao::makeError(ao::Error::Code::InvalidInput, "Missing value for " + std::string{name});
         }
 
-        options.*(singlePathOption->destination) = ao::utility::pathFromUtf8(args[index + 1]);
+        options.*singlePathOption->destination = ao::utility::pathFromUtf8(args[index + 1]);
         singlePathOption->assigned = true;
         index += 2;
         continue;

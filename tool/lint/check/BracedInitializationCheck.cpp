@@ -139,12 +139,10 @@ namespace clang::tidy::readability
         {
           if (Expr const* const ignoredFirstArgument = firstArgument->IgnoreImplicit();
               ignoredFirstArgument != nullptr &&
-              (isa<StringLiteral>(ignoredFirstArgument) || isa<CXXBindTemporaryExpr>(ignoredFirstArgument)))
+              (isa<StringLiteral>(ignoredFirstArgument) || isa<CXXBindTemporaryExpr>(ignoredFirstArgument)) &&
+              var->getType().getCanonicalType().getAsString().contains("string"))
           {
-            if (var->getType().getCanonicalType().getAsString().contains("string"))
-            {
-              return true;
-            }
+            return true;
           }
         }
       }

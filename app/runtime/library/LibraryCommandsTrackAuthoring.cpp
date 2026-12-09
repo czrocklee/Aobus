@@ -530,7 +530,7 @@ namespace ao::rt
      */
     Result<bool> writeChangedTrackHalves(library::TrackWriter& writer,
                                          TrackId const trackId,
-                                         library::TrackBuilder& builder,
+                                         library::TrackBuilder const& builder,
                                          PatchResult const& patchResult,
                                          char const* const action)
     {

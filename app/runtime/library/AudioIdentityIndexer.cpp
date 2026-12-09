@@ -100,7 +100,7 @@ namespace ao::rt
       return parsedRes->resolveFileUnder(root);
     }
 
-    std::vector<PendingIdentityRow> collectPendingRows(library::MusicLibrary& ml,
+    std::vector<PendingIdentityRow> collectPendingRows(library::MusicLibrary const& ml,
                                                        std::optional<std::string> const& optAfterUri)
     {
       auto rows = std::vector<PendingIdentityRow>{};
@@ -148,7 +148,7 @@ namespace ao::rt
       return rows;
     }
 
-    std::int32_t countPendingRows(library::MusicLibrary& ml)
+    std::int32_t countPendingRows(library::MusicLibrary const& ml)
     {
       std::int32_t count = 0;
       auto const transaction = ml.readTransaction();

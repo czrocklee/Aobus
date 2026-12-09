@@ -564,23 +564,21 @@ namespace ao::tui
 
     if (_confirmingReload)
     {
-      return vbox(
-        {paragraph(std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorReloadPrompt)}) | style::warning(),
-         hbox({_mouseBindings.bind(text(" [Enter] "), Event::Return),
-               _mouseBindings.bind(text(" [Esc] "), Event::Escape)})});
+      return vbox({paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorReloadPrompt)) | style::warning(),
+                   hbox({_mouseBindings.bind(text(" [Enter] "), Event::Return),
+                         _mouseBindings.bind(text(" [Esc] "), Event::Escape)})});
     }
 
     if (_confirmingDiscard)
     {
-      return vbox(
-        {paragraph(std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorDiscardPrompt)}) | style::warning(),
-         hbox({_mouseBindings.bind(text(" [Enter] "), Event::Return),
-               _mouseBindings.bind(text(" [Esc] "), Event::Escape)})});
+      return vbox({paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorDiscardPrompt)) | style::warning(),
+                   hbox({_mouseBindings.bind(text(" [Enter] "), Event::Return),
+                         _mouseBindings.bind(text(" [Esc] "), Event::Escape)})});
     }
 
     if (_status == TrackEditorStatus::Submitting)
     {
-      return text(std::string{i18n::requiredText(_textCatalog, MessageId::TuiEditorStatusSubmitting)}) | bold;
+      return text(i18n::requiredText(_textCatalog, MessageId::TuiEditorStatusSubmitting)) | bold;
     }
 
     if (_status != TrackEditorStatus::Ready)

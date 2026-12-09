@@ -91,7 +91,7 @@ namespace ao::tui
     {
       auto const empty = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoAudioPipeline);
       contentColumns = std::max(contentColumns, cellWidth(empty));
-      rows.push_back(text(std::string{empty}) | dim);
+      rows.push_back(text(empty) | dim);
     }
 
     auto const formatter = uimodel::AudioQualityFormatter{textCatalog};

@@ -870,8 +870,8 @@ namespace ao::winui
 {
   namespace
   {
-    using Window = winrt::Microsoft::UI::Xaml::Window;
-    using MainWindow = winrt::Aobus::implementation::MainWindow;
+    using winrt::Aobus::implementation::MainWindow;
+    using winrt::Microsoft::UI::Xaml::Window;
 
     MainWindow& mainWindowImplementation(Window const& window)
     {

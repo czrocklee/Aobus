@@ -374,14 +374,14 @@ namespace ao::audio::backend::test
                                          }};
     }
 
-    PcmFault* workerFault(::snd_pcm_t* pcm)
+    PcmFault* workerFault(::snd_pcm_t const* pcm)
     {
       // Only this open handle, and not the owner's drop/prepare after join.
       auto& active = registration();
       return active.pcm.load() == pcm && active.script->owner != std::this_thread::get_id() ? active.script : nullptr;
     }
 
-    void observePreparedPause(::snd_pcm_t* pcm)
+    void observePreparedPause(::snd_pcm_t const* pcm)
     {
       // The owner has requested pause, and the worker is applying it before
       // another availability check. An ordinary readiness probe cannot wake us.

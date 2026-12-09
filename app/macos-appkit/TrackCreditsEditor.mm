@@ -38,7 +38,7 @@ namespace
 @implementation AobusTrackCreditsEditor {
   ao::appkit::LibraryEditorModel* _model;
   ao::rt::CompletionService* _completion;
-  void (^_changed)(void);
+  void (^_changed)();
   NSStackView* _stack;
   NSMutableArray<NSTextField*>* _fields;
   NSMutableArray<NSPopUpButton*>* _kindControls;
@@ -56,7 +56,7 @@ namespace
 
 - (instancetype)initWithModel:(ao::appkit::LibraryEditorModel&)model
                    completion:(ao::rt::CompletionService&)completion
-                      changed:(void (^)(void))changed
+                      changed:(void (^)())changed
 {
   self = [super initWithNibName:nil bundle:nil];
 

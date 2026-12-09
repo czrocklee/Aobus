@@ -44,7 +44,7 @@ namespace ao::rt::test
       return trackId;
     }
 
-    std::string exportMetadataText(MusicLibrary& ml)
+    std::string exportMetadataText(MusicLibrary const& ml)
     {
       auto const temp = ao::test::TempDir{};
       auto const yamlPath = temp.path() / "export.yaml";
@@ -52,7 +52,7 @@ namespace ao::rt::test
       return ao::test::readFile(yamlPath);
     }
 
-    std::string exportDeltaText(MusicLibrary& ml)
+    std::string exportDeltaText(MusicLibrary const& ml)
     {
       auto const temp = ao::test::TempDir{};
       auto const yamlPath = temp.path() / "export.yaml";

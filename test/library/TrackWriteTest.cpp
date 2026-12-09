@@ -50,7 +50,7 @@ namespace ao::library::test
     static_assert(noexcept(std::declval<TrackBuilder::PreparedHot const&>().writeTo(std::span<std::byte>{})));
     static_assert(noexcept(std::declval<TrackBuilder::PreparedCold const&>().writeTo(std::span<std::byte>{})));
 
-    std::pair<TrackBuilder::PreparedHot, TrackBuilder::PreparedCold> prepareTrack(TrackBuilder& builder,
+    std::pair<TrackBuilder::PreparedHot, TrackBuilder::PreparedCold> prepareTrack(TrackBuilder const& builder,
                                                                                   WriteTransaction& transaction,
                                                                                   ResourceStore const& resources)
     {

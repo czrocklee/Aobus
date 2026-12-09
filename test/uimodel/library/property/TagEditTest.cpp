@@ -30,7 +30,7 @@ namespace ao::uimodel::test
 {
   namespace
   {
-    TrackAuthoringSession beginSession(TrackAuthoringFixture& fixture, std::span<TrackId const> trackIds)
+    TrackAuthoringSession beginSession(TrackAuthoringFixture const& fixture, std::span<TrackId const> trackIds)
     {
       auto res = TrackAuthoringSession::begin(fixture.editing(), trackIds);
       REQUIRE(res);

@@ -1034,8 +1034,8 @@ class BazelProfileCompileContractTest(unittest.TestCase):
         )
 
     def test_linux_release_compiles_require_effective_no_assume_unique_vtables(self):
-        # The pinned LLVM 22 can localize vtable copies across shared objects,
-        # so Linux Release C++ compilation must not admit exact-vptr identity;
+        # ThinLTO can localize vtable copies across shared objects, so Linux
+        # Release C++ compilation must not admit exact-vptr identity;
         # the last effective switch wins in either ordering.
         for mutation in (
             [],

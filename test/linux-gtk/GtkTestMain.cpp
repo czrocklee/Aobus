@@ -87,16 +87,14 @@ namespace
                           [](::GLogField const& field)
                           { return field.key != nullptr && std::string_view{field.key} == "GLIB_OLD_LOG_API"; });
 
+    // Keep the original warning visible without the default writer's fatal
+    // promotion. Never recurse into GLib logging from this callback.
     if (level == G_LOG_LEVEL_WARNING && !legacyRecord && hasExactLogField(record, "GLIB_DOMAIN", "Gdk") &&
-        hasExactLogField(record, "MESSAGE", kFrameSubmissionWarning))
+        hasExactLogField(record, "MESSAGE", kFrameSubmissionWarning) &&
+        std::fputs("Aobus GTK test: temporary GTK 4.24.0 X11/Cairo frame-submission exception\n", stderr) >= 0 &&
+        ::g_log_writer_standard_streams(level, fields, count, nullptr) == G_LOG_WRITER_HANDLED)
     {
-      // Keep the original warning visible without the default writer's fatal
-      // promotion. Never recurse into GLib logging from this callback.
-      if (std::fputs("Aobus GTK test: temporary GTK 4.24.0 X11/Cairo frame-submission exception\n", stderr) >= 0 &&
-          ::g_log_writer_standard_streams(level, fields, count, nullptr) == G_LOG_WRITER_HANDLED)
-      {
-        return G_LOG_WRITER_HANDLED;
-      }
+      return G_LOG_WRITER_HANDLED;
     }
 
     return ::g_log_writer_default(level, fields, count, nullptr);
@@ -109,7 +107,7 @@ namespace
     if (auto const* const display = ::g_getenv("DISPLAY");
         ::gtk_get_major_version() == 4 && ::gtk_get_minor_version() == 24 && ::gtk_get_micro_version() == 0 &&
         matchesEnv("AOBUS_OWNED_GTK_DISPLAY", "1") && display != nullptr &&
-        std::string_view{display}.starts_with(":") && matchesEnv("GDK_BACKEND", "x11") &&
+        std::string_view{display}.starts_with(':') && matchesEnv("GDK_BACKEND", "x11") &&
         matchesEnv("GSK_RENDERER", "cairo") &&
         ao::gtk::test::isOwnedGtkSessionBus(::g_getenv("DBUS_SESSION_BUS_ADDRESS"), ::g_getenv("AOBUS_OWNED_GTK_BUS")))
     {

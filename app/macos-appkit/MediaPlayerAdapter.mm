@@ -590,8 +590,8 @@ namespace ao::appkit
       info[MPMediaItemPropertyTitle] = nativeText(nowPlaying.title);
       info[MPMediaItemPropertyArtist] = nativeText(nowPlaying.artist);
       info[MPMediaItemPropertyAlbumTitle] = nativeText(nowPlaying.album);
-      info[MPMediaItemPropertyPlaybackDuration] = @(nativeSeconds(duration));
-      info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(nativeSeconds(elapsed));
+      info[MPMediaItemPropertyPlaybackDuration] = [NSNumber numberWithDouble:nativeSeconds(duration)];
+      info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = [NSNumber numberWithDouble:nativeSeconds(elapsed)];
       info[MPNowPlayingInfoPropertyPlaybackRate] = @(currentTransport == audio::Transport::Playing ? 1.0 : 0.0);
 
       if (artwork != nil && displayedCoverId == nowPlaying.coverArtId)

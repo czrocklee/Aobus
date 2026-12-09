@@ -232,8 +232,8 @@ namespace ao::rt
     };
 
     Result<std::optional<DeleteListTagImpactWork>> analyzeDeleteListTagImpact(
-      library::MusicLibrary& library,
-      library::LibraryWrite& transaction,
+      library::MusicLibrary const& library,
+      library::LibraryWrite const& transaction,
       library::ListView const& targetView,
       std::span<ListId const> const deletedListIds)
     {
@@ -313,8 +313,8 @@ namespace ao::rt
       return tagEditRes->changes | std::views::transform(&TrackTagsChange::trackId) | std::ranges::to<std::vector>();
     }
 
-    Result<std::vector<DeleteListReply>> collectDeleteListSubtree(library::MusicLibrary& library,
-                                                                  library::LibraryWrite& transaction,
+    Result<std::vector<DeleteListReply>> collectDeleteListSubtree(library::MusicLibrary const& library,
+                                                                  library::LibraryWrite const& transaction,
                                                                   ListId const rootListId)
     {
       auto records = std::unordered_map<ListId, DeleteListReply>{};
@@ -457,7 +457,7 @@ namespace ao::rt
                               }};
     }
 
-    Result<detail::ChangedWork<DeleteListReply>> applyDeleteListInTransaction(library::MusicLibrary& library,
+    Result<detail::ChangedWork<DeleteListReply>> applyDeleteListInTransaction(library::MusicLibrary const& library,
                                                                               library::LibraryWrite& transaction,
                                                                               ListId const listId,
                                                                               DeleteListOptions const options)
@@ -538,7 +538,7 @@ namespace ao::rt
     }
 
     Result<detail::ChangedWork<DeleteListSubtreeReply>> applyDeleteListSubtreeInTransaction(
-      library::MusicLibrary& library,
+      library::MusicLibrary const& library,
       library::LibraryWrite& transaction,
       ListId const listId,
       DeleteListOptions const options)

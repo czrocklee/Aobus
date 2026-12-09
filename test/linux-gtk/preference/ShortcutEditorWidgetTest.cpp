@@ -97,7 +97,7 @@ namespace ao::gtk::test
       emitClicked(*buttons[index]);
     }
 
-    void emitShortcutCapture(ShortcutEditorWidget& editor,
+    void emitShortcutCapture(ShortcutEditorWidget const& editor,
                              guint const keyval,
                              Gdk::ModifierType const modifiers = Gdk::ModifierType{})
     {

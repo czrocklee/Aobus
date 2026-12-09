@@ -59,7 +59,9 @@ namespace ao::gtk
       }
     }
 
-    std::string severityClass(rt::NotificationSeverity const severity)
+    // Gtk::Widget::add_css_class() takes Glib::ustring, which has no
+    // std::string_view constructor.
+    std::string severityClass(rt::NotificationSeverity const severity) // NOLINT(modernize-use-string-view)
     {
       switch (severity)
       {

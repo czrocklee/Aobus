@@ -24,7 +24,7 @@ namespace ao::utility
 
     std::optional<std::filesystem::path> environmentPath(char const* name)
     {
-      // NOLINTNEXTLINE(concurrency-mt-unsafe): read during composition, before worker threads exist.
+      // Read during composition, before worker threads exist.
       auto const* const value = std::getenv(name);
 
       if (value == nullptr || *value == '\0')

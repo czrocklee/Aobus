@@ -116,7 +116,7 @@ class EnvironmentDiscoveryTests(unittest.TestCase):
         self.queries.append(command)
         self.assertNotIn("SECRET_TOKEN", kwargs["env"])
         answers = {
-            (str(self.llvm / "bin/clang++"), "-dumpversion"): self.mac_policy["homebrew"]["llvmMajorVersion"] + ".1.2",
+            (str(self.llvm / "bin/clang++"), "-dumpversion"): self.mac_policy["llvm"]["version"],
             ("/usr/bin/xcrun", "--show-sdk-path"): str(self.sdk),
             ("/usr/bin/xcrun", "--find", "ld"): str(self.linker),
         }
@@ -300,6 +300,16 @@ class EnvironmentDiscoveryTests(unittest.TestCase):
         self.assertIn(str(self.linker), result["watch_files"])
         self.assertIn(str(self.sdk / "SDKSettings.plist"), result["watch_files"])
         self.assertNotIn("compiler_environment", result)
+
+    def test_macos_rejects_a_compiler_other_than_the_pinned_toolchain_version(self):
+        self.macos()
+        self.source_file(
+            "script/ao/macos-toolchain.json",
+            json.dumps({**self.mac_policy, "llvm": {**self.mac_policy["llvm"], "version": "23.0.0"}}),
+        )
+        with patch.object(bootstrap.subprocess, "run", side_effect=self.mac_query):
+            with self.assertRaisesRegex(bootstrap.EnvironmentError, "does not match macos-toolchain.json"):
+                self.discover()
 
     def test_macos_rejects_an_xcrun_fallback_instead_of_accepting_another_sdk(self):
         self.macos()

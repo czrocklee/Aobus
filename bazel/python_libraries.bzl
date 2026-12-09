@@ -65,6 +65,7 @@ _POLICY = [
     "script/ao/policy/lint_toolchain.py",
     "script/ao/policy/lint_fixtures.py",
     "script/ao/policy/lint_ownership.py",
+    "script/ao/policy/macos_llvm_toolchain.py",
     "script/ao/policy/tidy_config.py",
     "script/ao/policy/tidy_diagnostics.py",
     "script/ao/policy/tidy_policy.py",
@@ -168,9 +169,10 @@ _CHECK_ENTRIES = [
 
 # Runtime inputs read by the role's own modules, next to their sources.
 # compiler_policy and bazel_contract read flags and exceptions from the bazel
-# package; dependency_policy reads the dependency contract and
-# windows_llvm_sdk reads its admitted LLVM manifest.
+# package; dependency_policy reads the dependency contract, and
+# windows_llvm_sdk and macos_llvm_toolchain read their admitted LLVM pins.
 _POLICY_DATA = [
+    "script/ao/macos-toolchain.json",
     "script/ao/windows-llvm-sdk.json",
     "//bazel:compiler_policy.bzl",
     "//bazel:gcc_linux_policy.bzl",

@@ -93,19 +93,25 @@ namespace ao::async
     // restate exactly that edge on the claim state in TSan builds only; they
     // add no ordering between chunks or before the join, so races in chunk
     // code stay visible. Other builds compile them to nothing.
-    void annotateChunkCompleted([[maybe_unused]] void* const claimState) noexcept
-    {
 #ifdef AO_ASYNC_ANNOTATE_TSAN
+    void annotateChunkCompleted(void* const claimState) noexcept
+    {
       __tsan_release(claimState);
-#endif
     }
 
-    void annotateChunksJoined([[maybe_unused]] void* const claimState) noexcept
+    void annotateChunksJoined(void* const claimState) noexcept
     {
-#ifdef AO_ASYNC_ANNOTATE_TSAN
       __tsan_acquire(claimState);
-#endif
     }
+#else
+    void annotateChunkCompleted(void* /*claimState*/) noexcept
+    {
+    }
+
+    void annotateChunksJoined(void* /*claimState*/) noexcept
+    {
+    }
+#endif
   } // namespace
 
   struct Runtime::CallbackState final

@@ -119,7 +119,6 @@ cc_library(
         "source/TrackSourceDelta.cpp",
         "source/TrackSourceDeltaBuilder.cpp",
         "source/TrackSourceLease.cpp",
-        "//include:media_compat_headers",
     ],
     implementation_deps = [
         ":prepared_next_contract",

@@ -159,7 +159,7 @@ namespace ao::media::file::detail::test
 
   TEST_CASE("Content credits - visitor receives one borrowed list synchronously after scalar and cover callbacks")
   {
-    using RecordedContent = ao::media::file::test::RecordedContent;
+    using ao::media::file::test::RecordedContent;
     using Event = RecordedContent::CallbackEvent;
     using Kind = RecordedContent::CallbackKind;
     using Credit = RecordedContent::Credit;

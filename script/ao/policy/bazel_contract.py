@@ -149,8 +149,8 @@ GCC_LINK_WARNING_ERROR_PATTERN = re.compile(r"-W(?:no-)?error")
 FAT_LTO_OBJECTS_PATTERN = re.compile(r"-f(?:no-)?fat-lto-objects")
 # GCC cc1 spells Nix hardening protection with its own driver switches.
 GCC_STACK_PROTECTOR_PATTERN = re.compile(r"-f(?:no-)?stack-protector(?:-strong|-all)?")
-# ThinLTO under the pinned LLVM 22 can localize vtable copies across shared
-# objects, so Linux Release C++ compilation must not admit exact-vptr identity.
+# ThinLTO can localize vtable copies across shared objects, so Linux Release
+# C++ compilation must not admit exact-vptr identity.
 ASSUME_UNIQUE_VTABLES_PATTERN = re.compile(r"-f(?:no-)?assume-unique-vtables")
 LTCG_FLAG_PATTERN = re.compile(r"[/-]LTCG(?::[A-Za-z]+)?-?")
 WINDOWS_GL_PATTERN = re.compile(r"[/-]GL-?")

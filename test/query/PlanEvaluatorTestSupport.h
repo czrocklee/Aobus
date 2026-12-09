@@ -106,17 +106,17 @@ namespace ao::query::test
     TrackFixture();
     explicit TrackFixture(TrackSpec const& spec);
 
-    TrackFixture(std::string title,
-                 std::string artist = "Test Artist",
-                 std::string album = "Test Album",
-                 std::string uri = "path/to/track.flac",
-                 std::uint16_t year = 2020,
-                 std::uint16_t trackNumber = 5,
-                 std::uint32_t durationMillis = 180000,
-                 std::uint32_t bitrate = 320000,
-                 std::uint32_t sampleRate = 44100,
-                 std::uint8_t channels = 2,
-                 std::uint8_t bitDepth = 16);
+    explicit TrackFixture(std::string title,
+                          std::string artist = "Test Artist",
+                          std::string album = "Test Album",
+                          std::string uri = "path/to/track.flac",
+                          std::uint16_t year = 2020,
+                          std::uint16_t trackNumber = 5,
+                          std::uint32_t durationMillis = 180000,
+                          std::uint32_t bitrate = 320000,
+                          std::uint32_t sampleRate = 44100,
+                          std::uint8_t channels = 2,
+                          std::uint8_t bitDepth = 16);
 
     ~TrackFixture();
 

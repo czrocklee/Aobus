@@ -52,7 +52,7 @@ namespace ao::gtk::test
       return std::make_shared<AppConfigStore>(tempDir.path() / "app-config.yaml");
     }
 
-    void savePresentationPreference(rt::AppRuntime& runtime, ListId const listId, rt::BuiltinPreset const preset)
+    void savePresentationPreference(rt::AppRuntime const& runtime, ListId const listId, rt::BuiltinPreset const preset)
     {
       auto layoutState = uimodel::TrackColumnLayouts::Snapshot{};
       auto preferenceState = uimodel::ListPresentations::Snapshot{};

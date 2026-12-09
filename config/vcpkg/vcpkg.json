@@ -40,6 +40,16 @@
       "host": true,
       "platform": "windows"
     },
+    {
+      "name": "zlib",
+      "platform": "windows",
+      "$reason": "The Windows lint host links LLVM 23's compression layer against this prefix's z.lib and z.dll (script/ao/portal/bazel_lint_sdk.py); remove when the official LLVM SDK no longer requires an external zlib."
+    },
+    {
+      "name": "zstd",
+      "platform": "windows",
+      "$reason": "The Windows lint host links LLVM 23's compression layer against this prefix's zstd.lib and zstd.dll (script/ao/portal/bazel_lint_sdk.py); remove when the official LLVM SDK no longer requires an external zstd."
+    },
     "libflac",
     "lmdb",
     "mimalloc",

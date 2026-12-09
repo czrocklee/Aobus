@@ -387,7 +387,10 @@ namespace ao::systemmedia::test
       std::string _output;
     };
 
-    CallResult busCall(BusClient& client, char const* method, ::GVariant* parameters, ::GVariantType const* replyType)
+    CallResult busCall(BusClient const& client,
+                       char const* method,
+                       ::GVariant* parameters,
+                       ::GVariantType const* replyType)
     {
       ::GError* error = nullptr;
       auto* const reply = ::g_dbus_connection_call_sync(client.nativeConnection(),
@@ -404,7 +407,7 @@ namespace ao::systemmedia::test
       return CallResult{reply, error};
     }
 
-    std::vector<std::string> tuiNames(BusClient& client)
+    std::vector<std::string> tuiNames(BusClient const& client)
     {
       auto reply = busCall(client, "ListNames", nullptr, G_VARIANT_TYPE("(as)"));
       REQUIRE(reply);
@@ -425,7 +428,7 @@ namespace ao::systemmedia::test
       return names;
     }
 
-    void awaitNoNames(BusClient& client)
+    void awaitNoNames(BusClient const& client)
     {
       // Process exit closes its socket, but the daemon may not have handled the
       // HUP yet. This positive absence observation must not stop at child exit.

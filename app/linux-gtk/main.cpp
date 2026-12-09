@@ -183,7 +183,7 @@ namespace
 
   void handleOpenNewLibrary(std::filesystem::path const& path,
                             Glib::RefPtr<Gtk::Application> const& appPtr,
-                            Glib::RefPtr<MainWindow>& mainWindowPtr,
+                            Glib::RefPtr<MainWindow> const& mainWindowPtr,
                             std::optional<LibraryRestartRequest>& optRestartRequest,
                             bool const scanAfterOpen)
   {
@@ -511,7 +511,7 @@ namespace
     appPtr->quit();
   }
 
-  void handleAppActivate(Glib::RefPtr<Gtk::Application>& appPtr,
+  void handleAppActivate(Glib::RefPtr<Gtk::Application> const& appPtr,
                          Glib::RefPtr<MainWindow>& mainWindowPtr,
                          MainContextCallbackScope const& callbackScope,
                          utility::ScopedRegistration& openLibraryIdleRegistration,

@@ -49,7 +49,7 @@ namespace ao::rt
     static Result<std::unique_ptr<PlaybackCursorSession>> create(PlaybackLaunchSpec launchSpec,
                                                                  TrackId startTrackId,
                                                                  TrackSourceCache& sources,
-                                                                 ViewService& views,
+                                                                 ViewService const& views,
                                                                  RepeatMode repeatMode,
                                                                  ShuffleMode shuffleMode,
                                                                  ShuffleHistory::CandidateChooser candidateChooser);
@@ -60,7 +60,7 @@ namespace ao::rt
       TrackId currentTrackId,
       std::size_t anchorIndex,
       TrackSourceCache& sources,
-      ViewService& views,
+      ViewService const& views,
       RepeatMode repeatMode,
       ShuffleMode shuffleMode,
       ShuffleHistory::CandidateChooser candidateChooser);

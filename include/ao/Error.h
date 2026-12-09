@@ -49,9 +49,6 @@ namespace ao
   public:
     using Base = std::expected<T, Error>;
 
-    // clang-tidy misattributes std::expected's inherited forwarding constructors
-    // to this declaration and reports its internal rvalue references as unused.
-    // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved)
     using Base::Base;
 
     Result() = default;
@@ -61,12 +58,15 @@ namespace ao
     Result& operator=(Result&&) = default;
     ~Result() = default;
 
-    Result(Base const& value)
+    // Monadic operations (transform, and_then) yield std::expected; it
+    // converts back into Result implicitly, like std::expected's own
+    // converting constructors.
+    Result(Base const& value) // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
       : Base{value}
     {
     }
 
-    Result(Base&& value)
+    Result(Base&& value) // NOLINT(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
       : Base{std::move(value)}
     {
     }

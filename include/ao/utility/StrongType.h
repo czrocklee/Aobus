@@ -37,6 +37,8 @@ namespace ao::utility
       return _value.empty();
     }
 
+    // Text-backed strong types read as views implicitly, as std::string does.
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     operator std::string_view() const noexcept
       requires std::convertible_to<T const&, std::string_view>
     {
@@ -87,7 +89,6 @@ namespace ao::utility
 namespace std
 {
   template<typename T, typename Tag>
-  // NOLINTNEXTLINE(bugprone-std-namespace-modification) -- permitted user-type specialization
   struct hash<ao::utility::StrongType<T, Tag>>
   {
     size_t operator()(ao::utility::StrongType<T, Tag> const& id) const noexcept { return hash<T>{}(id.raw()); }

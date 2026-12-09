@@ -210,7 +210,7 @@ namespace ao::audio::test
         decoderPtr->setWorkerSeek(kOffset,
                                   [&](std::stop_token token) -> Result<>
                                   {
-                                    workerToken = token;
+                                    workerToken = std::move(token);
                                     return {};
                                   });
         // 500 ms in the fixture format. The worker publishes ready before the
@@ -355,7 +355,7 @@ namespace ao::audio::test
     decoder->setWorkerSeek(kOffset,
                            [&](std::stop_token token) -> Result<>
                            {
-                             workerToken = token;
+                             workerToken = std::move(token);
                              return {};
                            });
     // Park the final seek after the scripted decoder's last cancellation check.

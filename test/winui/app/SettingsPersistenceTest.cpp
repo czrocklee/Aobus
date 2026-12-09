@@ -52,7 +52,7 @@ namespace ao::winui::test
       return *navigateRes;
     }
 
-    void requirePersisted(rt::WorkspaceService& workspace,
+    void requirePersisted(rt::WorkspaceService const& workspace,
                           rt::ConfigStore& workspaceStore,
                           rt::ConfigStore& settingsStore,
                           DesktopSettings const& settings)

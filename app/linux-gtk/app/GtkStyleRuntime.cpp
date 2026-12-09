@@ -373,14 +373,12 @@ namespace ao::gtk
       {
         using Event = Gio::FileMonitor::Event;
 
-        if (event == Event::CHANGED || event == Event::CREATED || event == Event::CHANGES_DONE_HINT)
+        if ((event == Event::CHANGED || event == Event::CREATED || event == Event::CHANGES_DONE_HINT) &&
+            filePtr->get_basename() == "user.css")
         {
-          if (filePtr->get_basename() == "user.css")
-          {
-            APP_LOG_DEBUG("GtkStyleRuntime: user.css change detected, reloading...");
-            reloadUserCss();
-            _refreshedSignal.emit();
-          }
+          APP_LOG_DEBUG("GtkStyleRuntime: user.css change detected, reloading...");
+          reloadUserCss();
+          _refreshedSignal.emit();
         }
       });
   }

@@ -23,7 +23,7 @@ Missing explicit paths fail closed before preparation; empty stage subsets skip 
 
 ### Bazel-backed reports
 
-The C++ stage of `./ao check lint` consumes Bazel native Debug lint-report actions on Linux, macOS, and Windows using pinned LLVM 22 `clang-tidy` (replaying actual compile flags, generated headers, and SDKs — including GCC flags when GCC is the Linux target compiler — with `-Wno-error` appended on Unix and `/WX` stripped on Windows so Clang-only warnings never become compiler hard errors):
+The C++ stage of `./ao check lint` consumes Bazel native Debug lint-report actions on Linux, macOS, and Windows using pinned LLVM 23 `clang-tidy` (replaying actual compile flags, generated headers, and SDKs — including GCC flags when GCC is the Linux target compiler — with `-Wno-error` appended on Unix and `/WX` stripped on Windows so Clang-only warnings never become compiler hard errors):
 
 - Pass file/directory paths, `--commit` / `--all`, and repeatable `--target` to scope owners. `--target` alone covers every translation unit and paired header main in those owners (`./ao check lint --target //lib/utility:utility include/ao/utility/Base64.h` checks just that header in its owner's context without requiring its sibling `.cpp` report).
 - Unpaired headers and include fragments replay through an observed consuming translation unit; compatible files without a compile owner or consumer fail closed, while host-incompatible files defer in batch scans (Linux owns PipeWire, ALSA, POSIX, and GTK; macOS owns Darwin; Windows owns WASAPI, Win32, and WinUI; shared units run on every host).

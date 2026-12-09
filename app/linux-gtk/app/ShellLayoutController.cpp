@@ -110,7 +110,7 @@ namespace ao::gtk
     }
 
     uimodel::LayoutComponentStateDocument componentStateForEditorSave(
-      ShellLayoutComponentStateStore* const componentStateStore,
+      ShellLayoutComponentStateStore const* componentStateStore,
       std::string_view const presetId,
       bool const reset,
       uimodel::PreparedLayout const& preparedLayout,
@@ -128,8 +128,8 @@ namespace ao::gtk
       return state;
     }
 
-    LayoutLoadResult loadLayoutOnWorker(ShellLayoutStore& store,
-                                        ShellLayoutComponentStateStore* componentStateStore,
+    LayoutLoadResult loadLayoutOnWorker(ShellLayoutStore const& store,
+                                        ShellLayoutComponentStateStore const* componentStateStore,
                                         std::string_view const lastLayoutPreset,
                                         uimodel::LayoutSchema const& schema)
     {

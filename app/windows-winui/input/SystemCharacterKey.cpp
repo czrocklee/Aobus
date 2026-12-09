@@ -34,7 +34,7 @@ namespace ao::winui
         return std::nullopt;
       }
 
-      auto const state = static_cast<std::uint32_t>((static_cast<std::uint32_t>(scan) >> 8U) & kScanByteMask);
+      auto const state = (static_cast<std::uint32_t>(scan) >> 8U) & kScanByteMask;
 
       if ((state & (kScanControl | kScanAlt)) != 0)
       {

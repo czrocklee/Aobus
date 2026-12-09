@@ -88,19 +88,19 @@ namespace ao::tui
              overlayLabel(textCatalog, Overlay::ListChooser),
              vbox({
                style::panelBody(search.render(textCatalog)),
-               (labels.empty() ? style::panelBody : style::scrollablePanelBody)(
-                 selectableList(std::move(rows),
-                                SelectableListOptions{.focusRow = focusRow,
-                                                      .emptyText = std::string{i18n::requiredText(
-                                                        textCatalog,
-                                                        search.isActive() ? i18n::MessageId::TuiListSearchEmpty
-                                                                          : i18n::MessageId::TuiLibraryNoListsFound)},
-                                                      .framed = !labels.empty(),
-                                                      .horizontalScroll = false,
-                                                      .scrollIndicator = !labels.empty(),
-                                                      .flex = !labels.empty(),
-                                                      .centerEmpty = labels.empty(),
-                                                      .viewportBox = &viewportBox})),
+               (labels.empty() ? style::panelBody : style::scrollablePanelBody)(selectableList(
+                 std::move(rows),
+                 SelectableListOptions{
+                   .focusRow = focusRow,
+                   .emptyText = i18n::requiredText(
+                     textCatalog,
+                     search.isActive() ? i18n::MessageId::TuiListSearchEmpty : i18n::MessageId::TuiLibraryNoListsFound),
+                   .framed = !labels.empty(),
+                   .horizontalScroll = false,
+                   .scrollIndicator = !labels.empty(),
+                   .flex = !labels.empty(),
+                   .centerEmpty = labels.empty(),
+                   .viewportBox = &viewportBox})),
                style::panelBody(separator()),
                style::panelBody(style::panelFooterHint(
                  search.isActive() ? std::string{i18n::requiredText(textCatalog, i18n::MessageId::TuiListSearchHint)}

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -201,6 +201,9 @@ class FixtureTools:
     flags: tuple[str, ...]
     windows: bool
     plugin: Path | None = None
+    # Complete environment override for the host processes, or None to inherit.
+    # Windows fills it with the SDK runtime DLL directories on PATH.
+    environment: Mapping[str, str] | None = None
 
 
 def _windows_fixture_tools(build_dir: Path, toolchain: TidyToolchain) -> FixtureTools:
@@ -397,6 +400,7 @@ def _run_diagnostic(fixture: Fixture, build_dir: Path, run_dir: Path, *, tools: 
             tools=tools,
         ),
         cwd=PROJECT_ROOT,
+        env=tools.environment,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -648,6 +652,7 @@ def _run_source_policy_smoke(
             dumped = subprocess.run(
                 [*command[:separator], "--dump-config", *command[separator:]],
                 cwd=PROJECT_ROOT,
+                env=tools.environment,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -659,7 +664,14 @@ def _run_source_policy_smoke(
                 if f"{alias}.AobusSourceRoots" not in dumped.stdout:
                     errors.append(f"{profile}: ERROR: missing dumped source-root option for {alias}")
             command = [f"-config={dumped.stdout}" if arg.startswith("-config=") else arg for arg in command]
-        result = subprocess.run(command, cwd=PROJECT_ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        result = subprocess.run(
+            command,
+            cwd=PROJECT_ROOT,
+            env=tools.environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         configuration_warnings = [
             line
             for line in result.stdout.splitlines()
@@ -728,6 +740,7 @@ def _run_compiler_error_smoke(build_dir: Path, run_dir: Path, *, tools: FixtureT
                 tools=tools,
             ),
             cwd=PROJECT_ROOT,
+            env=tools.environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

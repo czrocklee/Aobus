@@ -25,7 +25,7 @@ namespace ao::rt::test
 
   namespace
   {
-    void checkStoredCredits(MusicLibrary& library, library::test::TrackSpec const& expected)
+    void checkStoredCredits(MusicLibrary const& library, library::test::TrackSpec const& expected)
     {
       auto const transaction = library.readTransaction();
       auto const reader = library.tracks().reader(transaction);

@@ -36,7 +36,6 @@
 #include <llvm/ADT/SmallVector.h>
 
 #include <algorithm>
-#include <cstdint>
 #include <optional>
 
 using clang::ast_matchers::MatchFinder;
@@ -630,15 +629,7 @@ namespace clang::tidy::readability
           return false;
         }
 
-        for (std::uint32_t index = 0; index < owner->getNumTemplateParameterLists(); ++index)
-        {
-          if (hasNamedParameter(owner->getTemplateParameterList(index)))
-          {
-            return true;
-          }
-        }
-
-        return false;
+        return std::ranges::any_of(owner->getTemplateParameterLists(), hasNamedParameter);
       };
 
       auto hasPatternParameter =

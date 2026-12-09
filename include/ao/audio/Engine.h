@@ -232,10 +232,7 @@ namespace ao::audio
     using OnTrackAdvanced = std::function<void(TrackAdvanced const&)>;
     using OnPlaybackFailure = std::function<void(PlaybackFailure const&)>;
 
-    // Device.h also owns DeviceId, which Status stores by value.
-    Engine(std::unique_ptr<Backend> backendPtr,
-           Device const& device, // NOLINT(aobus-strict-forward-declaration)
-           DecoderFactoryFn decoderFactory = nullptr);
+    Engine(std::unique_ptr<Backend> backendPtr, Device const& device, DecoderFactoryFn decoderFactory = nullptr);
     ~Engine();
 
     /// Stops worker threads and closes the backend while Engine remains addressable.
@@ -248,11 +245,10 @@ namespace ao::audio
     Engine& operator=(Engine&&) = delete;
 
     /// Installs the backend for a selected output. Even an installation with the same IDs retires the old route.
-    void setBackend(std::unique_ptr<Backend> backendPtr,
-                    Device const& device); // NOLINT(aobus-strict-forward-declaration)
+    void setBackend(std::unique_ptr<Backend> backendPtr, Device const& device);
     /// Records a device descriptor without switching or reopening the backend. Changing only its name, description,
     /// or default flag preserves preparations; a different backend or device ID invalidates them.
-    void updateDevice(Device const& device); // NOLINT(aobus-strict-forward-declaration)
+    void updateDevice(Device const& device);
 
     void setOnTrackEnded(OnTrackEnded callback);
     void setOnTrackAdvanced(OnTrackAdvanced callback);
