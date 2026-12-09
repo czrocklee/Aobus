@@ -1,0 +1,5 @@
+# Revisions that git blame skips. GitHub reads this file; for local blame, run
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# refactor: add trailing commas to multi-line lists and enums
+26835c1c0bb872d17b8ee7863ce50156b4fbb5a8
