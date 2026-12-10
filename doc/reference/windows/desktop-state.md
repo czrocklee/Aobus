@@ -6,21 +6,22 @@ The Windows (WinUI) frontend persists global shell settings in the `desktop` gro
 
 `windows-settings.yaml` is a `ConfigStore` YAML file containing `desktop` and `shortcuts` ([application managed state](../persistence/application-config.md)). The closed `desktop` mapping requires `version` (`1`) and treats every other field (including nested `window` keys) as optional over the caller's seed:
 
-| Field                 | YAML type               | Default  | Bounds and rules                                                                                 |
-| --------------------- | ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `version`             | Unsigned 32-bit integer | `1`      | Required (`1`); checked before sibling fields                                                    |
-| `window.x`            | Signed 32-bit integer   | `80`     | Normal-state window X in Windows workspace coordinates                                           |
-| `window.y`            | Signed 32-bit integer   | `80`     | Normal-state window Y in Windows workspace coordinates                                           |
-| `window.width`        | Signed 32-bit integer   | `1280`   | Normal-state width (`>= 640`)                                                                    |
-| `window.height`       | Signed 32-bit integer   | `800`    | Normal-state height (`>= 480`)                                                                   |
-| `window.maximized`    | Boolean                 | `false`  | Applied independently of normal-state bounds                                                     |
-| `shellMode`           | `modern` or `classic`   | `modern` | Selects `windows.modern` or `windows.classic` ([shell layout schema](../shell/layout-schema.md)) |
-| `lastLibraryPath`     | String                  | `""`     | Selected music-library root path                                                                 |
-| `lastOutputBackendId` | String                  | `""`     | Preferred audio backend ID                                                                       |
-| `lastOutputProfileId` | String                  | `""`     | Preferred backend profile ID                                                                     |
-| `lastOutputDeviceId`  | String                  | `""`     | Preferred concrete endpoint ID                                                                   |
-| `navigationPaneWidth` | Finite number           | `240`    | Inclusive range `120..360`                                                                       |
-| `inspectorPaneWidth`  | Finite number           | `320`    | Inclusive range `160..480`                                                                       |
+| Field                  | YAML type               | Default  | Bounds and rules                                                                                 |
+| ---------------------- | ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `version`              | Unsigned 32-bit integer | `1`      | Required (`1`); checked before sibling fields                                                    |
+| `window.x`             | Signed 32-bit integer   | `80`     | Normal-state window X in Windows workspace coordinates                                           |
+| `window.y`             | Signed 32-bit integer   | `80`     | Normal-state window Y in Windows workspace coordinates                                           |
+| `window.width`         | Signed 32-bit integer   | `1280`   | Normal-state width (`>= 640`)                                                                    |
+| `window.height`        | Signed 32-bit integer   | `800`    | Normal-state height (`>= 480`)                                                                   |
+| `window.maximized`     | Boolean                 | `false`  | Applied independently of normal-state bounds                                                     |
+| `shellMode`            | `modern` or `classic`   | `modern` | Selects `windows.modern` or `windows.classic` ([shell layout schema](../shell/layout-schema.md)) |
+| `lastLibraryPath`      | String                  | `""`     | Selected music-library root path                                                                 |
+| `lastOutputBackendId`  | String                  | `""`     | Preferred audio backend ID                                                                       |
+| `lastOutputProfileId`  | String                  | `""`     | Preferred backend profile ID                                                                     |
+| `lastOutputDeviceId`   | String                  | `""`     | Preferred concrete endpoint ID                                                                   |
+| `navigationPaneWidth`  | Finite number           | `240`    | Inclusive range `120..360`                                                                       |
+| `inspectorPaneWidth`   | Finite number           | `320`    | Inclusive range `160..480`                                                                       |
+| `recordPlayStatistics` | Boolean                 | `true`   | Reserved opt-out for recording play statistics; this build stores it and records no plays        |
 
 - **Window bounds normalization:** Capturing live window bounds floors normal `width` and `height` to `640x480` in memory without resizing the native window so small normal bounds never block later settings saves; YAML deserialization still rejects stored values below `640x480`.
 - **Output route restore:** When `lastOutputBackendId`, `lastOutputProfileId`, and `lastOutputDeviceId` are all non-empty, Windows restores that route as a binding pending request even if the endpoint is currently absent, without rewriting the file or substituting another device ([playback application commit](../../system/playback/application-commit.md)). Because WASAPI publishes concrete endpoint IDs, an empty `lastOutputDeviceId` does not restore a WASAPI route, and `desktop` carries no system-rerouting consent flag.
@@ -71,6 +72,7 @@ desktop:
   lastOutputDeviceId: '{0.0.0.00000000}.example'
   navigationPaneWidth: 240
   inspectorPaneWidth: 320
+  recordPlayStatistics: true
 ```
 
 `windows-theme.yaml`:
