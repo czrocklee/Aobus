@@ -22,5 +22,6 @@ For cross-object runtime contracts, see the [system guide](../system/README.md);
 - [Supported audio files and imported metadata](media/audio-file.md)
 - [CUE sheet grammar and segment ranges](media/cue-sheet.md)
 - [Channel order and codec slot conventions](media/channel-order.md)
+- [ALAC bitstream and rejected streams](media/alac-bitstream.md)
 - [Linux MPRIS interfaces and mappings](linux/mpris.md)
 - [Desktop successor-process protocol](application/desktop-successor-protocol.md)
