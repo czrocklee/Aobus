@@ -76,9 +76,11 @@ namespace ao::uimodel::test
     REQUIRE(appendCommonTag(current, "Promote"));
     auto changes = diffCommonTags(baseline, current);
     auto const revision = session.boundRevision();
-    auto patch = rt::TrackPropertiesPatch{.metadata = {.optTitle = "Both"},
-                                          .tagsToAdd = std::move(changes.tagsToAdd),
-                                          .tagsToRemove = std::move(changes.tagsToRemove)};
+    auto patch = rt::TrackPropertiesPatch{
+      .metadata = {.optTitle = "Both"},
+      .tagsToAdd = std::move(changes.tagsToAdd),
+      .tagsToRemove = std::move(changes.tagsToRemove),
+    };
     auto const res = fixture.runTask(session.submitPropertiesAsync(std::move(patch)));
     REQUIRE(res);
     CHECK(res->status == rt::AuthoringStatus::Applied);

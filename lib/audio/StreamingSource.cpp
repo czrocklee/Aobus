@@ -53,7 +53,8 @@ namespace ao::audio
     , _bytesPerSecond{bytesPerSecond(streamInfo.outputFormat)}
     , _prerollDuration{prerollDuration}
     , _decodeHighWatermarkByteCount{
-        detail::bufferByteCountForDuration(_bytesPerSecond, decodeHighWatermarkThreshold, _frameRing.byteCapacity())}
+        detail::bufferByteCountForDuration(_bytesPerSecond, decodeHighWatermarkThreshold, _frameRing.byteCapacity()),
+      }
   {
   }
 

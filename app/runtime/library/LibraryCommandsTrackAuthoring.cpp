@@ -188,7 +188,10 @@ namespace ao::rt
     TrackFieldChange numberChange(std::string_view field, std::uint16_t oldValue, std::uint16_t newValue)
     {
       return TrackFieldChange{
-        .field = std::string{field}, .oldValue = std::format("{}", oldValue), .newValue = std::format("{}", newValue)};
+        .field = std::string{field},
+        .oldValue = std::format("{}", oldValue),
+        .newValue = std::format("{}", newValue),
+      };
     }
 
     template<typename Setter>
@@ -370,9 +373,11 @@ namespace ao::rt
         return;
       }
 
-      changes.push_back(TrackFieldChange{.field = "recordingDate",
-                                         .oldValue = library::formatRecordingDate(metadata.recordingDate()),
-                                         .newValue = library::formatRecordingDate(*patch.optRecordingDate)});
+      changes.push_back(TrackFieldChange{
+        .field = "recordingDate",
+        .oldValue = library::formatRecordingDate(metadata.recordingDate()),
+        .newValue = library::formatRecordingDate(*patch.optRecordingDate),
+      });
       metadata.recordingDate(*patch.optRecordingDate);
       result.changedCold = true;
     }
@@ -493,10 +498,11 @@ namespace ao::rt
           continue;
         }
 
-        changes.push_back(
-          TrackFieldChange{.field = "custom." + key,
-                           .oldValue = existing != pairs.end() ? std::string{existing->second} : std::string{},
-                           .newValue = optValue ? *optValue : std::string{}});
+        changes.push_back(TrackFieldChange{
+          .field = "custom." + key,
+          .oldValue = existing != pairs.end() ? std::string{existing->second} : std::string{},
+          .newValue = optValue ? *optValue : std::string{},
+        });
         builder.customMetadata().remove(key);
 
         if (optValue)
@@ -571,18 +577,26 @@ namespace ao::rt
 
     constexpr auto kTrackNumberFields = std::to_array<TrackNumberField>({
       {.name = "year", .metadataMember = &MetadataPatch::optYear, .numberMember = &library::TrackNumberPatch::optYear},
-      {.name = "trackNumber",
-       .metadataMember = &MetadataPatch::optTrackNumber,
-       .numberMember = &library::TrackNumberPatch::optTrackNumber},
-      {.name = "trackTotal",
-       .metadataMember = &MetadataPatch::optTrackTotal,
-       .numberMember = &library::TrackNumberPatch::optTrackTotal},
-      {.name = "discNumber",
-       .metadataMember = &MetadataPatch::optDiscNumber,
-       .numberMember = &library::TrackNumberPatch::optDiscNumber},
-      {.name = "discTotal",
-       .metadataMember = &MetadataPatch::optDiscTotal,
-       .numberMember = &library::TrackNumberPatch::optDiscTotal},
+      {
+        .name = "trackNumber",
+        .metadataMember = &MetadataPatch::optTrackNumber,
+        .numberMember = &library::TrackNumberPatch::optTrackNumber,
+      },
+      {
+        .name = "trackTotal",
+        .metadataMember = &MetadataPatch::optTrackTotal,
+        .numberMember = &library::TrackNumberPatch::optTrackTotal,
+      },
+      {
+        .name = "discNumber",
+        .metadataMember = &MetadataPatch::optDiscNumber,
+        .numberMember = &library::TrackNumberPatch::optDiscNumber,
+      },
+      {
+        .name = "discTotal",
+        .metadataMember = &MetadataPatch::optDiscTotal,
+        .numberMember = &library::TrackNumberPatch::optDiscTotal,
+      },
     });
 
     std::optional<library::TrackNumberPatch> numberOnlyPatch(MetadataPatch const& patch)
@@ -785,9 +799,11 @@ namespace ao::rt
       return std::unexpected{tagsRes.error()};
     }
 
-    return TrackPropertiesPatch{.metadata = std::move(*metadataRes),
-                                .tagsToAdd = std::move(tagsRes->tagsToAdd),
-                                .tagsToRemove = std::move(tagsRes->tagsToRemove)};
+    return TrackPropertiesPatch{
+      .metadata = std::move(*metadataRes),
+      .tagsToAdd = std::move(tagsRes->tagsToAdd),
+      .tagsToRemove = std::move(tagsRes->tagsToRemove),
+    };
   }
 
   async::Task<Result<UpdateTrackMetadataReply>> LibraryCommands::Impl::previewUpdateMetadataAsync(

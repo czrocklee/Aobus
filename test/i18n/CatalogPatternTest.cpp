@@ -70,8 +70,12 @@ namespace ao::i18n::detail::test
                              {.name = "count", .kind = MessageArgumentKind::Plural},
                            });
 
-    auto const root = std::array{CatalogMessage{
-      .id = "message", .pattern = "Open {application}: {count, plural, one {# track} other {# tracks}}"}};
+    auto const root = std::array{
+      CatalogMessage{
+        .id = "message",
+        .pattern = "Open {application}: {count, plural, one {# track} other {# tracks}}",
+      },
+    };
     auto const pseudo = std::array{CatalogMessage{.id = "message", .pattern = *pseudoRes}};
     CHECK(validateTranslationCatalog(root, pseudo));
   }

@@ -87,11 +87,13 @@ namespace ao::audio::backend::detail::test
 
     ::spa_pod_builder makePodBuilder(std::span<std::byte> buffer)
     {
-      return ::spa_pod_builder{.data = buffer.data(),
-                               .size = static_cast<std::uint32_t>(buffer.size()),
-                               ._padding = 0,
-                               .state = {.offset = 0, .flags = 0, .frame = nullptr},
-                               .callbacks = {.funcs = nullptr, .data = nullptr}};
+      return ::spa_pod_builder{
+        .data = buffer.data(),
+        .size = static_cast<std::uint32_t>(buffer.size()),
+        ._padding = 0,
+        .state = {.offset = 0, .flags = 0, .frame = nullptr},
+        .callbacks = {.funcs = nullptr, .data = nullptr},
+      };
     }
   } // namespace
 
@@ -123,11 +125,12 @@ namespace ao::audio::backend::detail::test
   {
     SECTION("reported properties")
     {
-      auto const items =
-        std::to_array<::spa_dict_item>({::spa_dict_item{.key = PW_KEY_MEDIA_CLASS, .value = "Audio/Sink"},
-                                        ::spa_dict_item{.key = PW_KEY_NODE_NAME, .value = "test-node"},
-                                        ::spa_dict_item{.key = PW_KEY_NODE_NICK, .value = "Test Speakers"},
-                                        ::spa_dict_item{.key = PW_KEY_OBJECT_SERIAL, .value = "4294967303"}});
+      auto const items = std::to_array<::spa_dict_item>({
+        ::spa_dict_item{.key = PW_KEY_MEDIA_CLASS, .value = "Audio/Sink"},
+        ::spa_dict_item{.key = PW_KEY_NODE_NAME, .value = "test-node"},
+        ::spa_dict_item{.key = PW_KEY_NODE_NICK, .value = "Test Speakers"},
+        ::spa_dict_item{.key = PW_KEY_OBJECT_SERIAL, .value = "4294967303"},
+      });
       auto const dict = makeDict(items);
 
       auto const record = parseNodeRecord(1, &dict);

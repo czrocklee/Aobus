@@ -29,7 +29,8 @@ namespace ao::uimodel::test
     doc.templates["playback.transportGroup"] = LayoutNode{
       .type = "box",
       .props = {{"spacing", LayoutValue{static_cast<std::int64_t>(0)}}},
-      .children = {LayoutNode{.type = "playback.transportButton"}, LayoutNode{.type = "playback.soulButton"}}};
+      .children = {LayoutNode{.type = "playback.transportButton"}, LayoutNode{.type = "playback.soulButton"}},
+    };
 
     doc.root.type = "template";
     doc.root.props["templateId"] = LayoutValue{std::string{"playback.transportGroup"}};
@@ -107,9 +108,10 @@ namespace ao::uimodel::test
   TEST_CASE("LayoutTemplateExpansion - merges prop overrides except templateId")
   {
     auto doc = LayoutDocument{};
-    doc.templates["my.template"] =
-      LayoutNode{.type = "actionButton",
-                 .props = {{"text", LayoutValue{std::string{"Original"}}}, {"role", LayoutValue{std::string{"base"}}}}};
+    doc.templates["my.template"] = LayoutNode{
+      .type = "actionButton",
+      .props = {{"text", LayoutValue{std::string{"Original"}}}, {"role", LayoutValue{std::string{"base"}}}},
+    };
 
     doc.root.type = "template";
     doc.root.props["templateId"] = LayoutValue{std::string{"my.template"}};
@@ -147,7 +149,8 @@ namespace ao::uimodel::test
 
     doc.root.type = "box";
     doc.root.children = {
-      LayoutNode{.type = "template", .props = {{"templateId", LayoutValue{std::string{"inner.template"}}}}}};
+      LayoutNode{.type = "template", .props = {{"templateId", LayoutValue{std::string{"inner.template"}}}}},
+    };
 
     auto const expanded = expandedRoot(doc);
 
@@ -277,7 +280,10 @@ namespace ao::uimodel::test
       auto doc = LayoutDocument{};
       doc.templates["a"] = LayoutNode{.type = "template", .props = {{"templateId", LayoutValue{std::string{"b"}}}}};
       doc.templates["b"] = LayoutNode{
-        .id = "nested-cycle-edge", .type = "template", .props = {{"templateId", LayoutValue{std::string{"a"}}}}};
+        .id = "nested-cycle-edge",
+        .type = "template",
+        .props = {{"templateId", LayoutValue{std::string{"a"}}}},
+      };
       doc.root.type = "template";
       doc.root.props["templateId"] = LayoutValue{std::string{"a"}};
 

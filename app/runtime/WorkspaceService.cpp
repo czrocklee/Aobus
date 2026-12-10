@@ -533,7 +533,9 @@ namespace ao::rt
       if (newViewPresentation)
       {
         request.optPresentation = NavigationPresentation{
-          .mode = NavigationPresentationMode::NewViewDefault, .spec = newViewPresentation(*listRes)};
+          .mode = NavigationPresentationMode::NewViewDefault,
+          .spec = newViewPresentation(*listRes),
+        };
       }
 
       return navigateToNewView(target, request, std::move(nextHistory));

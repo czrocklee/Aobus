@@ -89,10 +89,12 @@ namespace ao::winui::layout
         auto coverFrame = Border{};
         coverFrame.Width(kCoverSize);
         coverFrame.Height(kCoverSize);
-        coverFrame.CornerRadius(winrt::Microsoft::UI::Xaml::CornerRadius{.TopLeft = kCoverCornerRadius,
-                                                                         .TopRight = kCoverCornerRadius,
-                                                                         .BottomRight = kCoverCornerRadius,
-                                                                         .BottomLeft = kCoverCornerRadius});
+        coverFrame.CornerRadius(winrt::Microsoft::UI::Xaml::CornerRadius{
+          .TopLeft = kCoverCornerRadius,
+          .TopRight = kCoverCornerRadius,
+          .BottomRight = kCoverCornerRadius,
+          .BottomLeft = kCoverCornerRadius,
+        });
         coverFrame.Child(coverLayers);
 
         if (auto const brush = lookupResource(ctx.resources, kCoverBackgroundKey).try_as<Brush>(); brush)

@@ -89,14 +89,16 @@ namespace ao::gtk::test
     TrackId addAlbumTrack(library::MusicLibrary& library, std::string const& album)
     {
       return library::test::addTrackWithUniqueFixtureUri(library,
-                                                         library::test::TrackSpec{.title = "Track",
-                                                                                  .artist = "Artist",
-                                                                                  .album = album,
-                                                                                  .albumArtist = "Album Artist",
-                                                                                  .uri = "track.flac",
-                                                                                  .year = 2023,
-                                                                                  .trackNumber = 1,
-                                                                                  .duration = std::chrono::minutes{3}});
+                                                         library::test::TrackSpec{
+                                                           .title = "Track",
+                                                           .artist = "Artist",
+                                                           .album = album,
+                                                           .albumArtist = "Album Artist",
+                                                           .uri = "track.flac",
+                                                           .year = 2023,
+                                                           .trackNumber = 1,
+                                                           .duration = std::chrono::minutes{3},
+                                                         });
     }
 
     std::vector<TrackId> seedLargeProjection(library::MusicLibrary& library, std::size_t count)
@@ -346,7 +348,10 @@ namespace ao::gtk::test
     auto columnLayouts = uimodel::TrackColumnLayouts{runtime.library().changes()};
     auto const& presentation = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums).spec;
     auto const showAlbum = uimodel::TrackColumnState{
-      .field = rt::TrackField::Album, .weight = 1.75, .visibility = uimodel::TrackColumnVisibility::Show};
+      .field = rt::TrackField::Album,
+      .weight = 1.75,
+      .visibility = uimodel::TrackColumnVisibility::Show,
+    };
     columnLayouts.restore({{rt::kAllTracksListId, {showAlbum}}}, {});
 
     auto page = TrackViewPage{rt::kAllTracksListId,

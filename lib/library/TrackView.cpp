@@ -215,9 +215,11 @@ namespace ao::library
     }
 
     auto const& block = *utility::layout::view<TrackSegmentBlock>(payload);
-    return TrackSegment{.startFrame = (std::uint64_t{block.startFrameHi} << 32) | block.startFrameLo,
-                        .frameCount = (std::uint64_t{block.frameCountHi} << 32) | block.frameCountLo,
-                        .ordinal = block.ordinal};
+    return TrackSegment{
+      .startFrame = (std::uint64_t{block.startFrameHi} << 32) | block.startFrameLo,
+      .frameCount = (std::uint64_t{block.frameCountHi} << 32) | block.frameCountLo,
+      .ordinal = block.ordinal,
+    };
   }
 
   DictionaryId TrackView::TagProxy::id(std::uint16_t index) const noexcept

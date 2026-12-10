@@ -145,10 +145,12 @@ namespace ao::audio::backend::detail::test
       std::uint32_t mask;
       std::array<std::uint32_t, 2> roles;
     };
-    auto const cases = std::array{OfferCase{0x0, {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}},
-                                  OfferCase{0x3, {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}},
-                                  OfferCase{0x30, {SPA_AUDIO_CHANNEL_RL, SPA_AUDIO_CHANNEL_RR}},
-                                  OfferCase{0x5, {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FC}}};
+    auto const cases = std::array{
+      OfferCase{0x0, {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}},
+      OfferCase{0x3, {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}},
+      OfferCase{0x30, {SPA_AUDIO_CHANNEL_RL, SPA_AUDIO_CHANNEL_RR}},
+      OfferCase{0x5, {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FC}},
+    };
     auto const encodings = std::to_array({SampleEncoding::Signed16Le});
 
     for (auto const& fixture : cases)
@@ -182,38 +184,50 @@ namespace ao::audio::backend::detail::test
     };
     // Two S16LE frames: L=0x1211, R=0x2221; L=-2, R=0x4241.
     // Expected native bytes are literal oracles, not another delivery result.
-    auto const canonical = std::to_array<std::byte>({std::byte{0x11},
-                                                     std::byte{0x12},
-                                                     std::byte{0x21},
-                                                     std::byte{0x22},
-                                                     std::byte{0xfe},
-                                                     std::byte{0xff},
-                                                     std::byte{0x41},
-                                                     std::byte{0x42}});
-    auto const cases = std::array{NativeOrderCase{{SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR},
-                                                  {0, 1},
-                                                  3,
-                                                  false,
-                                                  {std::byte{0x11},
-                                                   std::byte{0x12},
-                                                   std::byte{0x21},
-                                                   std::byte{0x22},
-                                                   std::byte{0xfe},
-                                                   std::byte{0xff},
-                                                   std::byte{0x41},
-                                                   std::byte{0x42}}},
-                                  NativeOrderCase{{SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FL},
-                                                  {1, 0},
-                                                  0,
-                                                  true,
-                                                  {std::byte{0x21},
-                                                   std::byte{0x22},
-                                                   std::byte{0x11},
-                                                   std::byte{0x12},
-                                                   std::byte{0x41},
-                                                   std::byte{0x42},
-                                                   std::byte{0xfe},
-                                                   std::byte{0xff}}}};
+    auto const canonical = std::to_array<std::byte>({
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0xfe},
+      std::byte{0xff},
+      std::byte{0x41},
+      std::byte{0x42},
+    });
+    auto const cases = std::array{
+      NativeOrderCase{
+        {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR},
+        {0, 1},
+        3,
+        false,
+        {
+          std::byte{0x11},
+          std::byte{0x12},
+          std::byte{0x21},
+          std::byte{0x22},
+          std::byte{0xfe},
+          std::byte{0xff},
+          std::byte{0x41},
+          std::byte{0x42},
+        },
+      },
+      NativeOrderCase{
+        {SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FL},
+        {1, 0},
+        0,
+        true,
+        {
+          std::byte{0x21},
+          std::byte{0x22},
+          std::byte{0x11},
+          std::byte{0x12},
+          std::byte{0x41},
+          std::byte{0x42},
+          std::byte{0xfe},
+          std::byte{0xff},
+        },
+      },
+    };
     auto const encodings = std::to_array({SampleEncoding::Signed16Le});
 
     for (auto const sourceMask : std::to_array<std::uint32_t>({0, 3}))
@@ -276,11 +290,13 @@ namespace ao::audio::backend::detail::test
       std::uint32_t nativeMask;
       std::uint32_t canonicalMask;
     };
-    auto const cases = std::array{NativeCase{{SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}, 0x3, 0x3},
-                                  NativeCase{{SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FL}, 0x3, 0},
-                                  NativeCase{{SPA_AUDIO_CHANNEL_RL, SPA_AUDIO_CHANNEL_RR}, 0x30, 0x30},
-                                  NativeCase{{SPA_AUDIO_CHANNEL_RR, SPA_AUDIO_CHANNEL_RL}, 0x30, 0},
-                                  NativeCase{{SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FC}, 0x5, 0x5}};
+    auto const cases = std::array{
+      NativeCase{{SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FR}, 0x3, 0x3},
+      NativeCase{{SPA_AUDIO_CHANNEL_FR, SPA_AUDIO_CHANNEL_FL}, 0x3, 0},
+      NativeCase{{SPA_AUDIO_CHANNEL_RL, SPA_AUDIO_CHANNEL_RR}, 0x30, 0x30},
+      NativeCase{{SPA_AUDIO_CHANNEL_RR, SPA_AUDIO_CHANNEL_RL}, 0x30, 0},
+      NativeCase{{SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_FC}, 0x5, 0x5},
+    };
 
     for (auto const& fixture : cases)
     {
@@ -588,10 +604,11 @@ namespace ao::audio::backend::detail::test
   {
     auto const encodings = std::to_array({SampleEncoding::Signed16Le});
 
-    for (auto const source :
-         {SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 1},
-          SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 4},
-          SignalFormat{.sampleRate = 48000, .channels = 4, .precisionBits = 16, .speakerMask = 0x33}})
+    for (auto const source : {
+           SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 1},
+           SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 4},
+           SignalFormat{.sampleRate = 48000, .channels = 4, .precisionBits = 16, .speakerMask = 0x33},
+         })
     {
       auto buffer = std::array<std::byte, 1024>{};
       auto const* pod = buildRawStreamFormatOffer(buffer, source, encodings);
@@ -684,28 +701,34 @@ namespace ao::audio::backend::detail::test
       std::uint32_t nativeEncoding;
       std::size_t sampleBytes;
     };
-    auto const cases = std::array{EncodingCase{SampleEncoding::Signed16Le, SPA_AUDIO_FORMAT_S16_LE, 2},
-                                  EncodingCase{SampleEncoding::Signed24PackedLe, SPA_AUDIO_FORMAT_S24_LE, 3},
-                                  EncodingCase{SampleEncoding::Signed24In32Le, SPA_AUDIO_FORMAT_S24_32_LE, 4},
-                                  EncodingCase{SampleEncoding::Signed32Le, SPA_AUDIO_FORMAT_S32_LE, 4},
-                                  EncodingCase{SampleEncoding::Float32Le, SPA_AUDIO_FORMAT_F32_LE, 4}};
+    auto const cases = std::array{
+      EncodingCase{SampleEncoding::Signed16Le, SPA_AUDIO_FORMAT_S16_LE, 2},
+      EncodingCase{SampleEncoding::Signed24PackedLe, SPA_AUDIO_FORMAT_S24_LE, 3},
+      EncodingCase{SampleEncoding::Signed24In32Le, SPA_AUDIO_FORMAT_S24_32_LE, 4},
+      EncodingCase{SampleEncoding::Signed32Le, SPA_AUDIO_FORMAT_S32_LE, 4},
+      EncodingCase{SampleEncoding::Float32Le, SPA_AUDIO_FORMAT_F32_LE, 4},
+    };
     auto const roles = std::to_array<std::uint32_t>({SPA_AUDIO_CHANNEL_RR, SPA_AUDIO_CHANNEL_RL});
-    auto const canonical = std::to_array<std::byte>({std::byte{0x11},
-                                                     std::byte{0x12},
-                                                     std::byte{0x13},
-                                                     std::byte{0x00},
-                                                     std::byte{0x21},
-                                                     std::byte{0x22},
-                                                     std::byte{0x23},
-                                                     std::byte{0x00}});
-    auto const expected = std::to_array<std::byte>({std::byte{0x21},
-                                                    std::byte{0x22},
-                                                    std::byte{0x23},
-                                                    std::byte{0x00},
-                                                    std::byte{0x11},
-                                                    std::byte{0x12},
-                                                    std::byte{0x13},
-                                                    std::byte{0x00}});
+    auto const canonical = std::to_array<std::byte>({
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x13},
+      std::byte{0x00},
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x23},
+      std::byte{0x00},
+    });
+    auto const expected = std::to_array<std::byte>({
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x23},
+      std::byte{0x00},
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x13},
+      std::byte{0x00},
+    });
 
     for (auto const& fixture : cases)
     {
@@ -747,22 +770,26 @@ namespace ao::audio::backend::detail::test
     CHECK(optNative->channelDelivery().isMapped);
     CHECK(optNative->channelDelivery().nativeSpeakerMask == 0x33U);
     CHECK(optNative->format.speakerMask == 0U);
-    auto bytes = std::to_array<std::byte>({std::byte{0x11},
-                                           std::byte{0x12},
-                                           std::byte{0x21},
-                                           std::byte{0x22},
-                                           std::byte{0x31},
-                                           std::byte{0x32},
-                                           std::byte{0x41},
-                                           std::byte{0x42}});
-    auto const expected = std::to_array<std::byte>({std::byte{0x41},
-                                                    std::byte{0x42},
-                                                    std::byte{0x11},
-                                                    std::byte{0x12},
-                                                    std::byte{0x31},
-                                                    std::byte{0x32},
-                                                    std::byte{0x21},
-                                                    std::byte{0x22}});
+    auto bytes = std::to_array<std::byte>({
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x31},
+      std::byte{0x32},
+      std::byte{0x41},
+      std::byte{0x42},
+    });
+    auto const expected = std::to_array<std::byte>({
+      std::byte{0x41},
+      std::byte{0x42},
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x31},
+      std::byte{0x32},
+      std::byte{0x21},
+      std::byte{0x22},
+    });
     applyRawStreamDelivery(bytes, *deliveryRes);
     CHECK(bytes == expected);
   }
@@ -966,14 +993,16 @@ namespace ao::audio::backend::detail::test
     auto roles = std::to_array<std::uint32_t>(
       {SPA_AUDIO_CHANNEL_FL, SPA_AUDIO_CHANNEL_UNKNOWN, SPA_AUDIO_CHANNEL_UNKNOWN, SPA_AUDIO_CHANNEL_UNKNOWN});
     auto const source = SignalFormat{.sampleRate = 48000, .channels = 4, .speakerMask = 0x33};
-    auto expected = std::to_array<std::byte>({std::byte{0x11},
-                                              std::byte{0x12},
-                                              std::byte{0x21},
-                                              std::byte{0x22},
-                                              std::byte{0x31},
-                                              std::byte{0x32},
-                                              std::byte{0x41},
-                                              std::byte{0x42}});
+    auto expected = std::to_array<std::byte>({
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x31},
+      std::byte{0x32},
+      std::byte{0x41},
+      std::byte{0x42},
+    });
     auto bytes = expected;
     std::uint32_t expectedKnownMask = 1;
     bool needsPermutation = false;
@@ -990,14 +1019,16 @@ namespace ao::audio::backend::detail::test
       roles[0] = SPA_AUDIO_CHANNEL_RR;
       expectedKnownMask = 0x20;
       needsPermutation = true;
-      expected = {std::byte{0x41},
-                  std::byte{0x42},
-                  std::byte{0x21},
-                  std::byte{0x22},
-                  std::byte{0x31},
-                  std::byte{0x32},
-                  std::byte{0x11},
-                  std::byte{0x12}};
+      expected = {
+        std::byte{0x41},
+        std::byte{0x42},
+        std::byte{0x21},
+        std::byte{0x22},
+        std::byte{0x31},
+        std::byte{0x32},
+        std::byte{0x11},
+        std::byte{0x12},
+      };
     }
 
     SECTION("an identified FC cannot be supplied by quad source bytes")
@@ -1233,14 +1264,16 @@ namespace ao::audio::backend::detail::test
       auto const partial4Res = rawStreamDelivery({.sampleRate = 48000, .channels = 4}, *optPartial4);
       REQUIRE(partial4Res);
       CHECK_FALSE(partial4Res->needsPermutation);
-      auto partial4Bytes = std::to_array<std::byte>({std::byte{0x11},
-                                                     std::byte{0x12},
-                                                     std::byte{0x21},
-                                                     std::byte{0x22},
-                                                     std::byte{0x31},
-                                                     std::byte{0x32},
-                                                     std::byte{0x41},
-                                                     std::byte{0x42}});
+      auto partial4Bytes = std::to_array<std::byte>({
+        std::byte{0x11},
+        std::byte{0x12},
+        std::byte{0x21},
+        std::byte{0x22},
+        std::byte{0x31},
+        std::byte{0x32},
+        std::byte{0x41},
+        std::byte{0x42},
+      });
       applyRawStreamDelivery(partial4Bytes, *partial4Res);
       CHECK(partial4Bytes == std::to_array<std::byte>({std::byte{0x11},
                                                        std::byte{0x12},
@@ -1272,14 +1305,16 @@ namespace ao::audio::backend::detail::test
       auto const allNa4Res = rawStreamDelivery({.sampleRate = 48000, .channels = 4}, *optAllNa4);
       REQUIRE(allNa4Res);
       CHECK_FALSE(allNa4Res->needsPermutation);
-      auto allNa4Bytes = std::to_array<std::byte>({std::byte{0x81},
-                                                   std::byte{0x82},
-                                                   std::byte{0x91},
-                                                   std::byte{0x92},
-                                                   std::byte{0xa1},
-                                                   std::byte{0xa2},
-                                                   std::byte{0xb1},
-                                                   std::byte{0xb2}});
+      auto allNa4Bytes = std::to_array<std::byte>({
+        std::byte{0x81},
+        std::byte{0x82},
+        std::byte{0x91},
+        std::byte{0x92},
+        std::byte{0xa1},
+        std::byte{0xa2},
+        std::byte{0xb1},
+        std::byte{0xb2},
+      });
       applyRawStreamDelivery(allNa4Bytes, *allNa4Res);
       CHECK(allNa4Bytes == std::to_array<std::byte>({std::byte{0x81},
                                                      std::byte{0x82},
@@ -1319,22 +1354,24 @@ namespace ao::audio::backend::detail::test
       CHECK(optNative->channelDelivery().nativeSpeakerMask == 0U);
       CHECK_FALSE(optNative->channelDelivery().isMapped);
       CHECK_FALSE(deliveryRes->needsPermutation);
-      auto bytes = std::to_array<std::byte>({std::byte{0x10},
-                                             std::byte{0x11},
-                                             std::byte{0x20},
-                                             std::byte{0x21},
-                                             std::byte{0x30},
-                                             std::byte{0x31},
-                                             std::byte{0x40},
-                                             std::byte{0x41},
-                                             std::byte{0x50},
-                                             std::byte{0x51},
-                                             std::byte{0x60},
-                                             std::byte{0x61},
-                                             std::byte{0x70},
-                                             std::byte{0x71},
-                                             std::byte{0x80},
-                                             std::byte{0x81}});
+      auto bytes = std::to_array<std::byte>({
+        std::byte{0x10},
+        std::byte{0x11},
+        std::byte{0x20},
+        std::byte{0x21},
+        std::byte{0x30},
+        std::byte{0x31},
+        std::byte{0x40},
+        std::byte{0x41},
+        std::byte{0x50},
+        std::byte{0x51},
+        std::byte{0x60},
+        std::byte{0x61},
+        std::byte{0x70},
+        std::byte{0x71},
+        std::byte{0x80},
+        std::byte{0x81},
+      });
       auto const expected = bytes;
       applyRawStreamDelivery(bytes, *deliveryRes);
       CHECK(bytes == expected);
@@ -1444,14 +1481,16 @@ namespace ao::audio::backend::detail::test
     CHECK(optCurrent->channelDelivery().nativeSpeakerMask == 0U);
     CHECK_FALSE(optCurrent->channelDelivery().isMapped);
     CHECK_FALSE(currentRes->needsPermutation);
-    auto bytes = std::to_array<std::byte>({std::byte{0x11},
-                                           std::byte{0x12},
-                                           std::byte{0x21},
-                                           std::byte{0x22},
-                                           std::byte{0x31},
-                                           std::byte{0x32},
-                                           std::byte{0x41},
-                                           std::byte{0x42}});
+    auto bytes = std::to_array<std::byte>({
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x31},
+      std::byte{0x32},
+      std::byte{0x41},
+      std::byte{0x42},
+    });
     auto const expected = bytes;
     applyRawStreamDelivery(bytes, *currentRes);
     CHECK(bytes == expected);

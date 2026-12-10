@@ -34,9 +34,14 @@ namespace ao::winui::test
 
       Status status() const override
       {
-        return {.descriptor = {.id = silentAudioDevice().backendId,
-                               .supportedProfiles = {{.id = audio::ProfileId{audio::kProfileShared}}}},
-                .devices = _closed ? std::vector<audio::Device>{} : std::vector{silentAudioDevice()}};
+        return {
+          .descriptor =
+            {
+              .id = silentAudioDevice().backendId,
+              .supportedProfiles = {{.id = audio::ProfileId{audio::kProfileShared}}},
+            },
+          .devices = _closed ? std::vector<audio::Device>{} : std::vector{silentAudioDevice()},
+        };
       }
 
       utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
@@ -68,10 +73,12 @@ namespace ao::winui::test
 
   audio::Device silentAudioDevice()
   {
-    return {.id = audio::DeviceId{"silent"},
-            .displayName = "Silent transport probe",
-            .isDefault = true,
-            .backendId = audio::BackendId{"winui-transport-probe"}};
+    return {
+      .id = audio::DeviceId{"silent"},
+      .displayName = "Silent transport probe",
+      .isDefault = true,
+      .backendId = audio::BackendId{"winui-transport-probe"},
+    };
   }
 
   void registerSilentAudioProvider(rt::AppRuntime& runtime)

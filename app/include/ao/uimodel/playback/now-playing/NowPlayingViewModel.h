@@ -31,7 +31,7 @@ namespace ao::uimodel
     None,
     Reveal,
     PlayPause,
-    FilterByField
+    FilterByField,
   };
 
   struct NowPlayingActionCommand final
@@ -41,7 +41,7 @@ namespace ao::uimodel
       None,
       Reveal,
       PlayPause,
-      Navigate
+      Navigate,
     };
 
     Type type = Type::None;

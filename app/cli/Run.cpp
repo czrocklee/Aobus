@@ -55,7 +55,10 @@ namespace ao::cli
     app.fallthrough();
     app.add_option("-C,--root", cli.options().root, "music root")->envname("AOBUS_ROOT");
     auto const outputMapping = std::map<std::string, OutputFormat>{
-      {"plain", OutputFormat::Plain}, {"yaml", OutputFormat::Yaml}, {"json", OutputFormat::Json}};
+      {"plain", OutputFormat::Plain},
+      {"yaml", OutputFormat::Yaml},
+      {"json", OutputFormat::Json},
+    };
     app.add_option("-O,--output", cli.options().format, "output format (plain, yaml, json)")
       ->transform(CLI::CheckedTransformer{outputMapping, CLI::ignore_case});
     app.set_help_all_flag("--help-all", "Print this help message and all subcommand help");

@@ -552,10 +552,12 @@ namespace ao::tui
     // plus a path line, so the target index has to be scaled or the second
     // half of a large capture can never be scrolled into view.
     return selectableList(std::move(rows),
-                          SelectableListOptions{.focusRow = static_cast<std::int32_t>(_tracksRow) * kTargetRowLines,
-                                                .horizontalScroll = false,
-                                                .flex = true,
-                                                .viewportBox = &_targetViewport});
+                          SelectableListOptions{
+                            .focusRow = static_cast<std::int32_t>(_tracksRow) * kTargetRowLines,
+                            .horizontalScroll = false,
+                            .flex = true,
+                            .viewportBox = &_targetViewport,
+                          });
   }
 
   ftxui::Element TrackPropertiesEditor::renderFooter() const
@@ -564,16 +566,24 @@ namespace ao::tui
 
     if (_confirmingReload)
     {
-      return vbox({paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorReloadPrompt)) | style::warning(),
-                   hbox({_mouseBindings.bind(text(" [Enter] "), Event::Return),
-                         _mouseBindings.bind(text(" [Esc] "), Event::Escape)})});
+      return vbox({
+        paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorReloadPrompt)) | style::warning(),
+        hbox({
+          _mouseBindings.bind(text(" [Enter] "), Event::Return),
+          _mouseBindings.bind(text(" [Esc] "), Event::Escape),
+        }),
+      });
     }
 
     if (_confirmingDiscard)
     {
-      return vbox({paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorDiscardPrompt)) | style::warning(),
-                   hbox({_mouseBindings.bind(text(" [Enter] "), Event::Return),
-                         _mouseBindings.bind(text(" [Esc] "), Event::Escape)})});
+      return vbox({
+        paragraph(i18n::requiredText(_textCatalog, MessageId::TuiEditorDiscardPrompt)) | style::warning(),
+        hbox({
+          _mouseBindings.bind(text(" [Enter] "), Event::Return),
+          _mouseBindings.bind(text(" [Esc] "), Event::Escape),
+        }),
+      });
     }
 
     if (_status == TrackEditorStatus::Submitting)

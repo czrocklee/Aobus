@@ -159,9 +159,11 @@ namespace ao::tui
 
         auto rowPtr = hbox(std::move(cells));
 
-        rows.push_back(SelectableListRow{.elementPtr = std::move(rowPtr),
-                                         .selected = selected,
-                                         .box = hitRegions != nullptr ? &hitRegions->rows[index] : nullptr});
+        rows.push_back(SelectableListRow{
+          .elementPtr = std::move(rowPtr),
+          .selected = selected,
+          .box = hitRegions != nullptr ? &hitRegions->rows[index] : nullptr,
+        });
       }
 
       return rows;
@@ -183,10 +185,12 @@ namespace ao::tui
         return style::scrollablePanelBody(selectableList(
           commandCompletionRows(
             *optCompletion, textCatalog, keymapPlan, shell.commandCompletionSelection(), contentColumns, hitRegions),
-          SelectableListOptions{.focusRow = shell.commandCompletionSelection(),
-                                .horizontalScroll = false,
-                                .flex = true,
-                                .viewportBox = (hitRegions != nullptr) ? &hitRegions->listBox : nullptr}));
+          SelectableListOptions{
+            .focusRow = shell.commandCompletionSelection(),
+            .horizontalScroll = false,
+            .flex = true,
+            .viewportBox = (hitRegions != nullptr) ? &hitRegions->listBox : nullptr,
+          }));
       }
 
       if (shell.inputMode() == ShellInputMode::QuickFilter)
@@ -196,13 +200,15 @@ namespace ao::tui
           ftxui::flex);
       }
 
-      return style::scrollablePanelBody(selectableList(
-        {},
-        SelectableListOptions{.emptyText = chromeText(textCatalog, i18n::MessageId::TuiShellCommandPaletteNoMatches),
-                              .horizontalScroll = false,
-                              .flex = true,
-                              .centerEmpty = true,
-                              .viewportBox = (hitRegions != nullptr) ? &hitRegions->listBox : nullptr}));
+      return style::scrollablePanelBody(
+        selectableList({},
+                       SelectableListOptions{
+                         .emptyText = chromeText(textCatalog, i18n::MessageId::TuiShellCommandPaletteNoMatches),
+                         .horizontalScroll = false,
+                         .flex = true,
+                         .centerEmpty = true,
+                         .viewportBox = (hitRegions != nullptr) ? &hitRegions->listBox : nullptr,
+                       }));
     }
   } // namespace
 

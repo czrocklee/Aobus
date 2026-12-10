@@ -432,11 +432,13 @@ namespace ao::rt::test
     }};
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
     fixture.buildThreeTrackManualView();
-    fixture.transport.status.devices.push_back(audio::Device{.id = audio::DeviceId{"alternate-device"},
-                                                             .displayName = "Alternate",
-                                                             .description = "Alternate output",
-                                                             .isDefault = false,
-                                                             .backendId = audio::BackendId{"mock_backend"}});
+    fixture.transport.status.devices.push_back(audio::Device{
+      .id = audio::DeviceId{"alternate-device"},
+      .displayName = "Alternate",
+      .description = "Alternate output",
+      .isDefault = false,
+      .backendId = audio::BackendId{"mock_backend"},
+    });
     fixture.transport.onDevicesChangedCb(fixture.transport.status.devices);
     fixture.transport.executor.drain();
     REQUIRE(fixture.playAndWait(fixture.firstTrackId));

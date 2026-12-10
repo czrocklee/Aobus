@@ -984,10 +984,12 @@ namespace ao::library::test
       }
 
       {
-        auto environmentRes = lmdb::Environment::open(
-          databasePath,
-          lmdb::Environment::Options{
-            .flags = lmdb::kEnvNoTls, .maxDatabases = 8, .pinnedMapBytes = std::size_t{16} * 1024U * 1024U});
+        auto environmentRes = lmdb::Environment::open(databasePath,
+                                                      lmdb::Environment::Options{
+                                                        .flags = lmdb::kEnvNoTls,
+                                                        .maxDatabases = 8,
+                                                        .pinnedMapBytes = std::size_t{16} * 1024U * 1024U,
+                                                      });
 
         if (!environmentRes)
         {
@@ -1291,10 +1293,12 @@ namespace ao::library::test
       // Apple Silicon uses 16 KiB pages; this still leaves room for the named
       // database and its staged record before an oversized value exhausts it.
       constexpr std::uint64_t kSmallMapBytes = std::uint64_t{256} * 1024;
-      auto firstEnvironmentRes = lmdb::Environment::open(
-        firstPath,
-        lmdb::Environment::Options{
-          .flags = lmdb::kEnvNoTls, .maxDatabases = 8, .pinnedMapBytes = failsCommit ? kSmallMapBytes : 0});
+      auto firstEnvironmentRes = lmdb::Environment::open(firstPath,
+                                                         lmdb::Environment::Options{
+                                                           .flags = lmdb::kEnvNoTls,
+                                                           .maxDatabases = 8,
+                                                           .pinnedMapBytes = failsCommit ? kSmallMapBytes : 0,
+                                                         });
       auto secondEnvironmentRes =
         lmdb::Environment::open(secondPath, lmdb::Environment::Options{.flags = lmdb::kEnvNoTls, .maxDatabases = 8});
 

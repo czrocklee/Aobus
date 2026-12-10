@@ -76,11 +76,13 @@ namespace ao::rt::test
       auto const transaction = library.readTransaction();
       auto const optManifest = library.manifest().reader(transaction).get("disc.flac");
       REQUIRE(optManifest);
-      return {.fileSize = optManifest->fileSize(),
-              .optMtime = optManifest->mtime(),
-              .audioPayloadLength = optManifest->audioPayloadLength(),
-              .audioSignature = optManifest->audioSignature(),
-              .status = optManifest->status()};
+      return {
+        .fileSize = optManifest->fileSize(),
+        .optMtime = optManifest->mtime(),
+        .audioPayloadLength = optManifest->audioPayloadLength(),
+        .audioSignature = optManifest->audioSignature(),
+        .status = optManifest->status(),
+      };
     }
 
     ManifestSnapshot filesystemBaseline(std::filesystem::path const& path)
@@ -107,9 +109,11 @@ namespace ao::rt::test
   {
     for (bool const hasMedia : {false, true})
     {
-      for (auto const facts : {std::string_view{},
-                               std::string_view{"      file-size: 789\n      mtime: {seconds: 20, nanoseconds: 30}\n"},
-                               std::string_view{"      file-size: 789\n      mtime: null\n"}})
+      for (auto const facts : {
+             std::string_view{},
+             std::string_view{"      file-size: 789\n      mtime: {seconds: 20, nanoseconds: 30}\n"},
+             std::string_view{"      file-size: 789\n      mtime: null\n"},
+           })
       {
         CAPTURE(hasMedia, facts);
         auto const temp = ao::test::TempDir{};
@@ -250,13 +254,17 @@ namespace ao::rt::test
       {.facts = "      file-size: 14\n", .expectedSize = 14},
       {.facts = "      mtime: {seconds: 1, nanoseconds: 3}\n", .optExpectedMtime = FileTimestamp{1, 3}},
       {.facts = "      mtime: null\n", .optExpectedMtime = std::nullopt, .baseline = kEpochFileFacts},
-      {.facts = "      mtime: {seconds: 0, nanoseconds: 0}\n",
-       .optExpectedMtime = FileTimestamp{},
-       .baseline = kNullFileFacts},
-      {.facts = "      mtime: null\n",
-       .optExpectedMtime = std::nullopt,
-       .preservesIdentity = true,
-       .baseline = kNullFileFacts},
+      {
+        .facts = "      mtime: {seconds: 0, nanoseconds: 0}\n",
+        .optExpectedMtime = FileTimestamp{},
+        .baseline = kNullFileFacts,
+      },
+      {
+        .facts = "      mtime: null\n",
+        .optExpectedMtime = std::nullopt,
+        .preservesIdentity = true,
+        .baseline = kNullFileFacts,
+      },
     });
 
     for (auto const& testCase : kCases)

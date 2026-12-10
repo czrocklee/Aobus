@@ -36,13 +36,16 @@ namespace ao::audio::backend::detail::test
 
     constexpr auto kFormatCases = std::array{
       FormatCase{SampleEncoding::Signed16Le, ::kAudioFormatFlagIsSignedInteger | ::kAudioFormatFlagIsPacked, 2U, 16U},
-      FormatCase{SampleEncoding::Signed24PackedLe,
-                 ::kAudioFormatFlagIsSignedInteger | ::kAudioFormatFlagIsPacked,
-                 3U,
-                 24U},
+      FormatCase{
+        SampleEncoding::Signed24PackedLe,
+        ::kAudioFormatFlagIsSignedInteger | ::kAudioFormatFlagIsPacked,
+        3U,
+        24U,
+      },
       FormatCase{SampleEncoding::Signed24In32Le, ::kAudioFormatFlagIsSignedInteger, 4U, 24U},
       FormatCase{SampleEncoding::Signed32Le, ::kAudioFormatFlagIsSignedInteger | ::kAudioFormatFlagIsPacked, 4U, 32U},
-      FormatCase{SampleEncoding::Float32Le, ::kAudioFormatFlagIsFloat | ::kAudioFormatFlagIsPacked, 4U, 32U}};
+      FormatCase{SampleEncoding::Float32Le, ::kAudioFormatFlagIsFloat | ::kAudioFormatFlagIsPacked, 4U, 32U},
+    };
   } // namespace
 
   TEST_CASE("CoreAudioFormat - maps every lossless encoding to strict interleaved little-endian PCM")
@@ -111,8 +114,10 @@ namespace ao::audio::backend::detail::test
 
         if (candidate.mBytesPerFrame == 6U)
         {
-          return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::FormatRejected).error(),
-                                                    .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+          return std::unexpected{BackendOpenFailure{
+            .error = makeError(Error::Code::FormatRejected).error(),
+            .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+          }};
         }
 
         return candidate;
@@ -137,9 +142,10 @@ namespace ao::audio::backend::detail::test
 
         if (attempts == 1U)
         {
-          return std::unexpected{
-            BackendOpenFailure{.error = makeError(Error::Code::FormatRejected, "packed refused").error(),
-                               .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+          return std::unexpected{BackendOpenFailure{
+            .error = makeError(Error::Code::FormatRejected, "packed refused").error(),
+            .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+          }};
         }
 
         return candidate;
@@ -235,8 +241,10 @@ namespace ao::audio::backend::detail::test
       [&](::AudioStreamBasicDescription const&) -> std::expected<::AudioStreamBasicDescription, BackendOpenFailure>
       {
         ++attempts;
-        return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::FormatRejected).error(),
-                                                  .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        return std::unexpected{BackendOpenFailure{
+          .error = makeError(Error::Code::FormatRejected).error(),
+          .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+        }};
       });
 
     REQUIRE_FALSE(rejectedRes);
@@ -268,8 +276,10 @@ namespace ao::audio::backend::detail::test
       [&](::AudioStreamBasicDescription const&) -> std::expected<::AudioStreamBasicDescription, BackendOpenFailure>
       {
         ++attempts;
-        return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::IoError, "native read fault").error(),
-                                                  .cause = BackendOpenFailure::Cause::OutputFailure}};
+        return std::unexpected{BackendOpenFailure{
+          .error = makeError(Error::Code::IoError, "native read fault").error(),
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       });
 
     // The 24-bit lossless set has several candidates, but a conservative
@@ -330,8 +340,10 @@ namespace ao::audio::backend::detail::test
       [&](::AudioStreamBasicDescription const&) -> std::expected<::AudioStreamBasicDescription, BackendOpenFailure>
       {
         ++attempts;
-        return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::FormatRejected).error(),
-                                                  .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        return std::unexpected{BackendOpenFailure{
+          .error = makeError(Error::Code::FormatRejected).error(),
+          .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+        }};
       });
 
     REQUIRE_FALSE(selectedRes);

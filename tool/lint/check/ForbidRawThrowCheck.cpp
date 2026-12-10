@@ -166,9 +166,11 @@ namespace clang::tidy::readability
 
     CatchFlow alternativeFlow(CatchFlow const& first, CatchFlow const& second) noexcept
     {
-      return CatchFlow{.fallsThrough = first.fallsThrough || second.fallsThrough,
-                       .approvedTerminal = first.approvedTerminal || second.approvedTerminal,
-                       .unapprovedTransfer = first.unapprovedTransfer || second.unapprovedTransfer};
+      return CatchFlow{
+        .fallsThrough = first.fallsThrough || second.fallsThrough,
+        .approvedTerminal = first.approvedTerminal || second.approvedTerminal,
+        .unapprovedTransfer = first.unapprovedTransfer || second.unapprovedTransfer,
+      };
     }
 
     CatchFlow sequenceFlow(CatchFlow const& first, CatchFlow const& second) noexcept
@@ -178,9 +180,11 @@ namespace clang::tidy::readability
         return first;
       }
 
-      return CatchFlow{.fallsThrough = second.fallsThrough,
-                       .approvedTerminal = first.approvedTerminal || second.approvedTerminal,
-                       .unapprovedTransfer = first.unapprovedTransfer || second.unapprovedTransfer};
+      return CatchFlow{
+        .fallsThrough = second.fallsThrough,
+        .approvedTerminal = first.approvedTerminal || second.approvedTerminal,
+        .unapprovedTransfer = first.unapprovedTransfer || second.unapprovedTransfer,
+      };
     }
 
     CatchFlow expressionFlow(Expr const& expression);

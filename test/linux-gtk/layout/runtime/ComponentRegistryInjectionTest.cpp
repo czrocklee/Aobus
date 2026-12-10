@@ -22,18 +22,21 @@ namespace ao::gtk::layout::test
     auto registry = ComponentRegistry{};
 
     registry.registerComponent(
-      {.id = "test.secondary",
-       .displayName = "Secondary",
-       .category = ComponentCategory::Generic,
-       .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress)},
+      {
+        .id = "test.secondary",
+        .displayName = "Secondary",
+        .category = ComponentCategory::Generic,
+        .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress),
+      },
       nullptr);
 
     auto const optComponentSchema = registry.schema().component("test.secondary");
     REQUIRE(optComponentSchema);
 
-    auto const expectations =
-      std::to_array({std::pair{uimodel::kSecondaryActionProp, ActionSlot::SecondaryClick},
-                     std::pair{uimodel::kSecondaryLongPressActionProp, ActionSlot::SecondaryLongPress}});
+    auto const expectations = std::to_array({
+      std::pair{uimodel::kSecondaryActionProp, ActionSlot::SecondaryClick},
+      std::pair{uimodel::kSecondaryLongPressActionProp, ActionSlot::SecondaryLongPress},
+    });
 
     for (auto const& [propertyName, expectedSlot] : expectations)
     {

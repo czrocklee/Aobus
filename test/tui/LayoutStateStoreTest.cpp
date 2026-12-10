@@ -118,7 +118,10 @@ namespace ao::tui::test
     columnLayouts[ListId{10}] = {
       uimodel::TrackColumnState{.field = rt::TrackField::Artist, .width = -1, .weight = 1.75},
       uimodel::TrackColumnState{
-        .field = rt::TrackField::Duration, .width = 17, .visibility = uimodel::TrackColumnVisibility::Show},
+        .field = rt::TrackField::Duration,
+        .width = 17,
+        .visibility = uimodel::TrackColumnVisibility::Show,
+      },
       uimodel::TrackColumnState{.field = rt::TrackField::Album, .visibility = uimodel::TrackColumnVisibility::Hide},
     };
     auto presentations = uimodel::ListPresentations::Snapshot{{ListId{10}, rt::BuiltinPreset::Albums}};
@@ -269,10 +272,17 @@ namespace ao::tui::test
     auto columns = uimodel::TrackColumnLayouts::Snapshot{};
     auto presentations = uimodel::ListPresentations::Snapshot{{ListId{7}, rt::BuiltinPreset::Songs}};
     auto const expectedColumns = uimodel::TrackColumnLayouts::Snapshot{
-      {ListId{42},
-       {uimodel::TrackColumnState{
-          .field = rt::TrackField::Duration, .width = 17, .visibility = uimodel::TrackColumnVisibility::Hide},
-        uimodel::TrackColumnState{.field = rt::TrackField::Artist, .weight = 1.75}}},
+      {
+        ListId{42},
+        {
+          uimodel::TrackColumnState{
+            .field = rt::TrackField::Duration,
+            .width = 17,
+            .visibility = uimodel::TrackColumnVisibility::Hide,
+          },
+          uimodel::TrackColumnState{.field = rt::TrackField::Artist, .weight = 1.75},
+        },
+      },
     };
 
     auto widths = PanelWidths{};
@@ -367,10 +377,12 @@ namespace ao::tui::test
 
   TEST_CASE("LayoutStateStore - malformed navigation defaults without discarding other groups")
   {
-    for (auto const* group : {"navigation: {version: 2, enabled: false}",
-                              "navigation: {version: 1, enabled: nope}",
-                              "navigation: []",
-                              "navigation: {enabled: false}"})
+    for (auto const* group : {
+           "navigation: {version: 2, enabled: false}",
+           "navigation: {version: 1, enabled: nope}",
+           "navigation: []",
+           "navigation: {enabled: false}",
+         })
     {
       auto const directory = ao::test::TempDir{};
       auto const path = layoutStatePath(directory.path());
@@ -415,10 +427,12 @@ namespace ao::tui::test
     auto const path = layoutStatePath(directory.path());
     std::filesystem::create_directories(path.parent_path());
 
-    for (auto const* document : {"navigation: {version: 1, enabled: false}\n",
-                                 "panels: {version: 2, navigation: 32, detail: 48}\n",
-                                 "panels: {version: 1, navigation: -1, detail: 48}\n",
-                                 "panels: {version: 1, navigation: 32, detail: broken}\n"})
+    for (auto const* document : {
+           "navigation: {version: 1, enabled: false}\n",
+           "panels: {version: 2, navigation: 32, detail: 48}\n",
+           "panels: {version: 1, navigation: -1, detail: 48}\n",
+           "panels: {version: 1, navigation: 32, detail: broken}\n",
+         })
     {
       std::ofstream{path} << document;
       auto const invalid = LayoutStateStore{directory.path(), kLibraryId};

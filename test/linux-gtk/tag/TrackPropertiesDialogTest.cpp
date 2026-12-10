@@ -471,37 +471,41 @@ namespace ao::gtk::test
       GtkRuntimeFixture{[&](library::MusicLibrary& musicLibrary)
                         {
                           trackId1 = library::test::addTrackWithUniqueFixtureUri(musicLibrary,
-                                                                                 {.title = "Track 1",
-                                                                                  .artist = "Artist 1",
-                                                                                  .album = "Album 1",
-                                                                                  .albumArtist = "AA",
-                                                                                  .genre = "Rock",
-                                                                                  .uri = "music/track1.flac",
-                                                                                  .year = 2023,
-                                                                                  .discNumber = 1,
-                                                                                  .trackNumber = 1,
-                                                                                  .duration = std::chrono::seconds{1},
-                                                                                  .bitrate = Bitrate{320},
-                                                                                  .sampleRate = SampleRate{44100},
-                                                                                  .channels = Channels{2},
-                                                                                  .bitDepth = BitDepth{16},
-                                                                                  .codec = AudioCodec::Flac});
+                                                                                 {
+                                                                                   .title = "Track 1",
+                                                                                   .artist = "Artist 1",
+                                                                                   .album = "Album 1",
+                                                                                   .albumArtist = "AA",
+                                                                                   .genre = "Rock",
+                                                                                   .uri = "music/track1.flac",
+                                                                                   .year = 2023,
+                                                                                   .discNumber = 1,
+                                                                                   .trackNumber = 1,
+                                                                                   .duration = std::chrono::seconds{1},
+                                                                                   .bitrate = Bitrate{320},
+                                                                                   .sampleRate = SampleRate{44100},
+                                                                                   .channels = Channels{2},
+                                                                                   .bitDepth = BitDepth{16},
+                                                                                   .codec = AudioCodec::Flac,
+                                                                                 });
                           trackId2 = library::test::addTrackWithUniqueFixtureUri(musicLibrary,
-                                                                                 {.title = "Track 2",
-                                                                                  .artist = "Artist 2",
-                                                                                  .album = "Album 1",
-                                                                                  .albumArtist = "AA",
-                                                                                  .genre = "Rock",
-                                                                                  .uri = "music/track2.flac",
-                                                                                  .year = 2023,
-                                                                                  .discNumber = 1,
-                                                                                  .trackNumber = 2,
-                                                                                  .duration = std::chrono::seconds{2},
-                                                                                  .bitrate = Bitrate{320},
-                                                                                  .sampleRate = SampleRate{48000},
-                                                                                  .channels = Channels{2},
-                                                                                  .bitDepth = BitDepth{24},
-                                                                                  .codec = AudioCodec::Flac});
+                                                                                 {
+                                                                                   .title = "Track 2",
+                                                                                   .artist = "Artist 2",
+                                                                                   .album = "Album 1",
+                                                                                   .albumArtist = "AA",
+                                                                                   .genre = "Rock",
+                                                                                   .uri = "music/track2.flac",
+                                                                                   .year = 2023,
+                                                                                   .discNumber = 1,
+                                                                                   .trackNumber = 2,
+                                                                                   .duration = std::chrono::seconds{2},
+                                                                                   .bitrate = Bitrate{320},
+                                                                                   .sampleRate = SampleRate{48000},
+                                                                                   .channels = Channels{2},
+                                                                                   .bitDepth = BitDepth{24},
+                                                                                   .codec = AudioCodec::Flac,
+                                                                                 });
                         }};
     auto& runtime = fixture.runtime();
     auto const& catalog = ao::test::englishMessageCatalog();
@@ -637,11 +641,18 @@ namespace ao::gtk::test
     using i18n::MessageId;
     auto const wouldRecordClear = [](TrackId id)
     {
-      return rt::TrackChangeRecord{.trackId = id,
-                                   .fields = {{.field = "title",
-                                               .oldValue = "",
-                                               .newValue = "",
-                                               .optReason = rt::TrackFieldChangeReason::ExplicitClearRecorded}}};
+      return rt::TrackChangeRecord{
+        .trackId = id,
+        .fields =
+          {
+            {
+              .field = "title",
+              .oldValue = "",
+              .newValue = "",
+              .optReason = rt::TrackFieldChangeReason::ExplicitClearRecorded,
+            },
+          },
+      };
     };
     // Only an ordinary blank still needs an explicit clear; the displayed text cannot distinguish them.
     auto const checkClearPreview = [&](std::vector<rt::TrackChangeRecord> const& expected)

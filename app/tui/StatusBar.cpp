@@ -246,9 +246,10 @@ namespace ao::tui
         *state.activityStatusBox = kEmptyMouseBox;
       }
 
-      auto parts =
-        Elements{text(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)) | style::accent() | bold,
-                 filler()};
+      auto parts = Elements{
+        text(i18n::requiredText(textCatalog, i18n::MessageId::TuiLibraryVisualMode)) | style::accent() | bold,
+        filler(),
+      };
       auto const keepKey = keymapPlan.shortcutFor(KeyAction::SelectVisual);
 
       if (!keepKey.empty())
@@ -419,10 +420,12 @@ namespace ao::tui
       auto const hint = cellWidth(fullHint) <= columns
                           ? fullHint
                           : i18n::requiredText(textCatalog, i18n::MessageId::TuiPanelResizeKeysCompact);
-      return hbox({hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
-                   text(target) | style::accent() | bold,
-                   text("  "),
-                   text(ellipsizeToCellWidth(hint, columns)) | dim});
+      return hbox({
+        hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
+        text(target) | style::accent() | bold,
+        text("  "),
+        text(ellipsizeToCellWidth(hint, columns)) | dim,
+      });
     }
 
     ftxui::Element detailStatus(i18n::MessageCatalog const& textCatalog,
@@ -436,8 +439,10 @@ namespace ao::tui
       auto const hint = cellWidth(fullHint) <= hintColumns
                           ? fullHint
                           : i18n::requiredText(textCatalog, i18n::MessageId::TuiDetailKeysCompact);
-      return hbox({hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
-                   text(ellipsizeToCellWidth(hint, hintColumns)) | dim});
+      return hbox({
+        hasActivity ? activityStatusSlot(state, 0) | xflex : filler() | xflex,
+        text(ellipsizeToCellWidth(hint, hintColumns)) | dim,
+      });
     }
 
     ftxui::Element navigationStatus(i18n::MessageCatalog const& catalog,
@@ -451,12 +456,14 @@ namespace ao::tui
       auto availableColumns = std::max(
         0, state.terminalColumns - cellWidth(title) - 2 - (hasActivity ? style::kClassicStatusSlotColumns : 0));
 
-      auto const unavailable = std::to_array({Event::ArrowLeft,
-                                              Event::ArrowRight,
-                                              Event::Return,
-                                              Event::Character("j"),
-                                              Event::Character("k"),
-                                              Event::Character("/")});
+      auto const unavailable = std::to_array({
+        Event::ArrowLeft,
+        Event::ArrowRight,
+        Event::Return,
+        Event::Character("j"),
+        Event::Character("k"),
+        Event::Character("/"),
+      });
       auto const returnKey = state.navigationSearching
                                ? std::string_view{"Tab"}
                                : keymap.shortcutFor(KeyAction::SwitchWorkspaceFocus, unavailable);
@@ -495,20 +502,22 @@ namespace ao::tui
         // The pane keeps the workspace's Edit key, so the hint names the key
         // that reaches it after the pane's own movement, open, and delete
         // keys, and drops the verb when none does.
-        auto const paneKeys = std::to_array({Event::ArrowUp,
-                                             Event::ArrowDown,
-                                             Event::ArrowLeft,
-                                             Event::ArrowRight,
-                                             Event::PageUp,
-                                             Event::PageDown,
-                                             Event::Home,
-                                             Event::End,
-                                             Event::Return,
-                                             Event::Escape,
-                                             Event::Delete,
-                                             Event::Character("j"),
-                                             Event::Character("k"),
-                                             Event::Character("/")});
+        auto const paneKeys = std::to_array({
+          Event::ArrowUp,
+          Event::ArrowDown,
+          Event::ArrowLeft,
+          Event::ArrowRight,
+          Event::PageUp,
+          Event::PageDown,
+          Event::Home,
+          Event::End,
+          Event::Return,
+          Event::Escape,
+          Event::Delete,
+          Event::Character("j"),
+          Event::Character("k"),
+          Event::Character("/"),
+        });
         auto const editKey = keymap.shortcutFor(KeyAction::EditProperties, paneKeys);
         keys = i18n::requiredFormat(
           catalog,
@@ -517,10 +526,12 @@ namespace ao::tui
       }
 
       hints.push_back(text(ellipsizeToCellWidth(keys, availableColumns)) | dim);
-      return hbox({hasActivity ? activityStatusSlot(state) | xflex : filler() | xflex,
-                   text(title) | style::accent() | bold,
-                   text("  "),
-                   hbox(std::move(hints))});
+      return hbox({
+        hasActivity ? activityStatusSlot(state) | xflex : filler() | xflex,
+        text(title) | style::accent() | bold,
+        text("  "),
+        hbox(std::move(hints)),
+      });
     }
   } // namespace
 

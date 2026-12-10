@@ -66,7 +66,8 @@ namespace ao::tui::test
       std::unique_ptr<rt::test::ControlledSleeper> sleeperPtr{std::make_unique<rt::test::ControlledSleeper>()};
       rt::test::QueuedExecutor* executor = nullptr;
       std::unique_ptr<rt::AppRuntimeOwner> runtimeOwnerPtr{
-        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor), nullptr, sleeperPtr.get())};
+        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor), nullptr, sleeperPtr.get()),
+      };
       rt::AppRuntime& runtime = runtimeOwnerPtr->runtime();
       uimodel::TrackPresentationCatalog presentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
       uimodel::ListPresentations listPresentations{presentationCatalog, runtime.library().changes()};
@@ -219,9 +220,11 @@ namespace ao::tui::test
 
     for (std::size_t index = 0; index < matchCount; ++index)
     {
-      fixture.addTrack({.title = std::format("Sample track {:02}", index),
-                        .uri = std::format("sample-{}.flac", index),
-                        .tags = {"preview"}});
+      fixture.addTrack({
+        .title = std::format("Sample track {:02}", index),
+        .uri = std::format("sample-{}.flac", index),
+        .tags = {"preview"},
+      });
     }
 
     auto targetId = rt::kAllTracksListId;
@@ -403,10 +406,11 @@ namespace ao::tui::test
     // The saved Auto view still opens with a recommendation, asserted against
     // the literal builtin artists preset rather than the recommendation
     // algorithm: an album-artist query recommends the artists presentation.
-    auto const recommended =
-      fixture.listPresentations.presentationForList({.listId = savedIt->id,
-                                                     .sourceKind = uimodel::ListPresentationSourceKind::SavedList,
-                                                     .listExpression = "$albumArtist = 'Queen'"});
+    auto const recommended = fixture.listPresentations.presentationForList({
+      .listId = savedIt->id,
+      .sourceKind = uimodel::ListPresentationSourceKind::SavedList,
+      .listExpression = "$albumArtist = 'Queen'",
+    });
     CHECK(recommended.isPreset(rt::BuiltinPreset::Artists));
   }
 
@@ -907,10 +911,12 @@ namespace ao::tui::test
     // not its answer.
     REQUIRE(controller.tryDelete(keptId));
     auto const click = ftxui::Event::Mouse("",
-                                           ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                                        .motion = ftxui::Mouse::Pressed,
-                                                        .x = optCancelChip->x_min,
-                                                        .y = optCancelChip->y_min});
+                                           ftxui::Mouse{
+                                             .button = ftxui::Mouse::Left,
+                                             .motion = ftxui::Mouse::Pressed,
+                                             .x = optCancelChip->x_min,
+                                             .y = optCancelChip->y_min,
+                                           });
     CHECK(controller.tryHandleEvent(click));
     REQUIRE(controller.activeDeleteConfirmation() != nullptr);
     CHECK(controller.activeDeleteConfirmation()->listId == keptId);

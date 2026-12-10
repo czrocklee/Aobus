@@ -55,7 +55,8 @@ namespace ao::rt::test
       library::MusicLibrary library{
         ao::test::requireValue(library::MusicLibrary::open(tempDir.path(),
                                                            tempDir.path(),
-                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024}))};
+                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024})),
+      };
       std::vector<TrackId> ids;
     };
 
@@ -69,8 +70,10 @@ namespace ao::rt::test
 
       for (std::size_t entry = 0; entry < listLength; ++entry)
       {
-        musicians.push_back(library::Credit{.name = std::format("Musician {:03}", entry % kTemplateNameCount),
-                                            .role = std::format("Instrument {:02}", entry % 8)});
+        musicians.push_back(library::Credit{
+          .name = std::format("Musician {:03}", entry % kTemplateNameCount),
+          .role = std::format("Instrument {:02}", entry % 8),
+        });
       }
 
       return musicians;
@@ -238,7 +241,8 @@ namespace ao::rt::test
       auto const deliverFirstTrack = [&sourcePtr, sourcePosition = count - 1](TrackId const trackId)
       {
         sourcePtr->publishBatch(TrackSourceDelta{delta::RegularTrackEditScript{
-          .edits = {delta::UpdateRange{.start = sourcePosition, .trackIds = {trackId}}}}});
+          .edits = {delta::UpdateRange{.start = sourcePosition, .trackIds = {trackId}}},
+        }});
       };
 
       auto erasureElapsed = std::vector<std::int64_t>{};

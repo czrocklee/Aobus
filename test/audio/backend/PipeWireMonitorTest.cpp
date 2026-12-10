@@ -44,10 +44,12 @@ namespace ao::audio::backend::test
 
     Device syntheticSink()
     {
-      return {.id = DeviceId{"91"},
-              .displayName = "Synthetic PipeWire Sink",
-              .description = "Deterministic monitor sink",
-              .backendId = kBackendPipeWire};
+      return {
+        .id = DeviceId{"91"},
+        .displayName = "Synthetic PipeWire Sink",
+        .description = "Deterministic monitor sink",
+        .backendId = kBackendPipeWire,
+      };
     }
 
     std::shared_ptr<detail::PipeWireMonitorHooks> makeMonitorHooks()

@@ -142,10 +142,12 @@ namespace ao::uimodel::test
     auto const res = fixture.runScan(LibraryScanMode::Eager);
 
     auto const expectedSummary = LibraryScanPlanSummary{.errorCount = 1};
-    auto const expectedIssues = std::vector<LibraryScanIssue>{{
-      .uri = "alias.flac",
-      .message = "Library URI 'alias.flac' resolves outside the library root",
-    }};
+    auto const expectedIssues = std::vector<LibraryScanIssue>{
+      {
+        .uri = "alias.flac",
+        .message = "Library URI 'alias.flac' resolves outside the library root",
+      },
+    };
     REQUIRE(res);
     CHECK(res->disposition == LibraryScanPlanDisposition::ErrorsOnly);
     CHECK(res->summary == expectedSummary);

@@ -189,25 +189,31 @@ namespace ao::rt::test
     auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
 
     auto const targetIds = std::array{trackId};
-    auto const patch = MetadataPatch{.optTitle = "New Title",
-                                     .optArtist = "Artist",
-                                     .optAlbum = "Album",
-                                     .optAlbumArtist = "Album Artist",
-                                     .optGenre = "Rock",
-                                     .optComposer = "Composer",
-                                     .optWork = "Work",
-                                     .optMovement = "Movement",
-                                     .optYear = 2024,
-                                     .optTrackNumber = 1,
-                                     .optTrackTotal = 10,
-                                     .optDiscNumber = 1,
-                                     .optDiscTotal = 2,
-                                     .optCredits = CreditReplacement{
-                                       .kinds = std::bitset<library::kCreditKindCount>{0b1111},
-                                       .entries = {{.name = "Conductor", .kind = library::CreditKind::Conductor},
-                                                   {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
-                                                   {.name = "Soloist", .kind = library::CreditKind::Soloist}},
-                                     }};
+    auto const patch = MetadataPatch{
+      .optTitle = "New Title",
+      .optArtist = "Artist",
+      .optAlbum = "Album",
+      .optAlbumArtist = "Album Artist",
+      .optGenre = "Rock",
+      .optComposer = "Composer",
+      .optWork = "Work",
+      .optMovement = "Movement",
+      .optYear = 2024,
+      .optTrackNumber = 1,
+      .optTrackTotal = 10,
+      .optDiscNumber = 1,
+      .optDiscTotal = 2,
+      .optCredits =
+        CreditReplacement{
+          .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+          .entries =
+            {
+              {.name = "Conductor", .kind = library::CreditKind::Conductor},
+              {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
+              {.name = "Soloist", .kind = library::CreditKind::Soloist},
+            },
+        },
+    };
 
     auto const res = commandsFixture.updateMetadata(targetIds, patch);
     REQUIRE(res);

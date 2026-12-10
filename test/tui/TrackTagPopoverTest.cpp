@@ -251,10 +251,12 @@ namespace ao::tui::test
 
             auto const clickColumn = clickLabel ? optExitKeyBox->x_max + 2 : optExitKeyBox->x_min;
             CHECK(rendered.screen.PixelAt(clickColumn, optExitKeyBox->y_min).character != " ");
-            auto const mouse = ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                            .motion = ftxui::Mouse::Pressed,
-                                            .x = clickColumn,
-                                            .y = optExitKeyBox->y_min};
+            auto const mouse = ftxui::Mouse{
+              .button = ftxui::Mouse::Left,
+              .motion = ftxui::Mouse::Pressed,
+              .x = clickColumn,
+              .y = optExitKeyBox->y_min,
+            };
             editor.tryHandleEvent(ftxui::Event::Mouse("", mouse));
             CHECK(editor.takeRequest() == TrackEditorRequest::Close);
             CHECK_FALSE(editor.isConfirmingDiscard());
@@ -292,10 +294,12 @@ namespace ao::tui::test
           CHECK_FALSE(rendered.text.contains(hasEdits ? close : discardPrefix));
           auto const optReloadBox = findTextCells(rendered.screen, "Ctrl-R");
           REQUIRE(optReloadBox);
-          auto mouse = ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                    .motion = ftxui::Mouse::Pressed,
-                                    .x = optReloadBox->x_min,
-                                    .y = optReloadBox->y_min};
+          auto mouse = ftxui::Mouse{
+            .button = ftxui::Mouse::Left,
+            .motion = ftxui::Mouse::Pressed,
+            .x = optReloadBox->x_min,
+            .y = optReloadBox->y_min,
+          };
           editor.tryHandleEvent(ftxui::Event::Mouse("", mouse));
           CHECK(editor.takeRequest() == TrackEditorRequest::Reload);
           CHECK(editor.buildPatch().tagsToRemove == expectedRemovals);
@@ -434,7 +438,11 @@ namespace ao::tui::test
         auto const optAction = findTextCells(rendered.screen, apply ? "Enter" : "Esc");
         REQUIRE(optAction);
         auto const mouse = ftxui::Mouse{
-          .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optAction->x_min, .y = optAction->y_min};
+          .button = ftxui::Mouse::Left,
+          .motion = ftxui::Mouse::Pressed,
+          .x = optAction->x_min,
+          .y = optAction->y_min,
+        };
         editor.tryHandleEvent(ftxui::Event::Mouse("", mouse));
         CHECK(editor.takeRequest() == (apply ? TrackEditorRequest::Apply : TrackEditorRequest::Close));
 

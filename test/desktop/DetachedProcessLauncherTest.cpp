@@ -58,11 +58,14 @@ namespace ao::desktop::test
 
     auto const launch = DetachedProcessLaunch{
       .executable = "/bin/sh",
-      .arguments = {"-c",
-                    R"(dd if="$1" of=/dev/null bs=1 count=1 2>/dev/null && printf x > "$2")",
-                    "aobus-detached-process-probe",
-                    gatePath.string(),
-                    completionPath.string()},
+      .arguments =
+        {
+          "-c",
+          R"(dd if="$1" of=/dev/null bs=1 count=1 2>/dev/null && printf x > "$2")",
+          "aobus-detached-process-probe",
+          gatePath.string(),
+          completionPath.string(),
+        },
       .standardStreams = DetachedProcessStandardStreams::InheritParent,
     };
     auto launchTask = std::future<Result<>>{};

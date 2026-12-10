@@ -19,12 +19,18 @@ namespace ao::audio::backend::detail::test
   {
     AlsaPlaybackEndpoint usbEndpoint()
     {
-      return {.card = 2,
-              .device = 0,
-              .displayName = "USB Audio",
-              .pcmId = "USB Audio",
-              .cardIdentity = AlsaCardIdentity{
-                .topology = "pci-0000:0e:00.0-usb-0:2.4:1.0", .model = "usb:22e1:f00d", .usbInterface = "00"}};
+      return {
+        .card = 2,
+        .device = 0,
+        .displayName = "USB Audio",
+        .pcmId = "USB Audio",
+        .cardIdentity =
+          AlsaCardIdentity{
+            .topology = "pci-0000:0e:00.0-usb-0:2.4:1.0",
+            .model = "usb:22e1:f00d",
+            .usbInterface = "00",
+          },
+      };
     }
   } // namespace
 
@@ -44,7 +50,8 @@ namespace ao::audio::backend::detail::test
       .device = 0,
       .displayName = "Onboard Audio",
       .pcmId = "Analog",
-      .cardIdentity = AlsaCardIdentity{.topology = "pci-0000:7a:00.6", .model = "pci:0x1022:0x15e3:0x1043:0x886b"}};
+      .cardIdentity = AlsaCardIdentity{.topology = "pci-0000:7a:00.6", .model = "pci:0x1022:0x15e3:0x1043:0x886b"},
+    };
     endpoint.card = 4;
     endpoint.displayName = "USB Audio (renamed)";
     auto const current = std::array{onboard, endpoint};

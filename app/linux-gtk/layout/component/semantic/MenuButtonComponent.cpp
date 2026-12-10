@@ -67,12 +67,19 @@ namespace ao::gtk::layout
   {
     registry.registerSharedComponent(
       "menuButton",
-      {.properties = {{.name = "icon", .kind = PropertyKind::String, .label = "Icon (Symbolic)"},
-                      {.name = "style",
-                       .kind = PropertyKind::Enum,
-                       .label = "Style",
-                       .defaultValue = LayoutValue{"flat"},
-                       .enumValues = {"flat", "raised"}}}},
+      {
+        .properties =
+          {
+            {.name = "icon", .kind = PropertyKind::String, .label = "Icon (Symbolic)"},
+            {
+              .name = "style",
+              .kind = PropertyKind::Enum,
+              .label = "Style",
+              .defaultValue = LayoutValue{"flat"},
+              .enumValues = {"flat", "raised"},
+            },
+          },
+      },
       [menuModelPtr, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
       { return std::make_unique<MenuButtonComponent>(menuModelPtr, textCatalog, node); });
   }

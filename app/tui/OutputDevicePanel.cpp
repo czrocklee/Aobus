@@ -123,10 +123,11 @@ namespace ao::tui
                                         std::int32_t const terminalColumns)
   {
     auto const title = i18n::requiredText(textCatalog, i18n::MessageId::PlaybackOutputDevices);
-    auto contentColumns =
-      std::max({outputDeviceHeaderColumns(title, outputDeviceSummary(&view)) - (2 * style::kPanelBodyPaddingColumns),
-                cellWidth(outputDeviceFooter(textCatalog, view)),
-                cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::OutputDevices))});
+    auto contentColumns = std::max({
+      outputDeviceHeaderColumns(title, outputDeviceSummary(&view)) - (2 * style::kPanelBodyPaddingColumns),
+      cellWidth(outputDeviceFooter(textCatalog, view)),
+      cellWidth(overlayHint(textCatalog, keymapPlan, Overlay::OutputDevices)),
+    });
 
     if (std::ranges::none_of(view.rows, isOutputDeviceListRow))
     {
@@ -218,12 +219,14 @@ namespace ao::tui
 
       if (rowHitRegions != nullptr)
       {
-        rowHitRegions->push_back(OutputDeviceRowHitRegion{.rowIndex = static_cast<std::int32_t>(index),
-                                                          .kind = row.kind,
-                                                          .backendId = row.backendId,
-                                                          .deviceId = row.deviceId,
-                                                          .profileId = row.profileId,
-                                                          .optRoutingPolicySelection = row.optRoutingPolicySelection});
+        rowHitRegions->push_back(OutputDeviceRowHitRegion{
+          .rowIndex = static_cast<std::int32_t>(index),
+          .kind = row.kind,
+          .backendId = row.backendId,
+          .deviceId = row.deviceId,
+          .profileId = row.profileId,
+          .optRoutingPolicySelection = row.optRoutingPolicySelection,
+        });
         rowBox = &rowHitRegions->back().box;
         secondaryBox = &rowHitRegions->back().secondaryBox;
       }
@@ -245,7 +248,10 @@ namespace ao::tui
 
       auto titleLine = std::string{row.isActive ? "* " : "  "} + row.title;
       listRows.push_back(SelectableListRow{
-        .elementPtr = outputText(std::move(titleLine), bodyColumns), .selected = selected, .box = rowBox});
+        .elementPtr = outputText(std::move(titleLine), bodyColumns),
+        .selected = selected,
+        .box = rowBox,
+      });
 
       if (!row.description.empty())
       {
@@ -261,7 +267,8 @@ namespace ao::tui
                        .height = kOutputDeviceRows,
                        .emptyText = i18n::requiredText(textCatalog, i18n::MessageId::TuiPlaybackNoOutputDevicesFound),
                        .horizontalScroll = false,
-                       .viewportBox = viewportBox})));
+                       .viewportBox = viewportBox,
+                     })));
     rows.push_back(style::panelBody(separator()));
     rows.push_back(style::panelBody(
       vbox(wrappedOutputLines(outputDeviceFooter(textCatalog, view), "", bodyColumns, true, kMaximumStatusLines))));

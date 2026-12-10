@@ -76,7 +76,7 @@ namespace ao::library
     {
       Hot,
       Cold,
-      Both
+      Both,
     };
 
     struct EndSentinel

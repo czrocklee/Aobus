@@ -69,10 +69,12 @@ namespace ao::rt::test
       static constexpr std::uint64_t kPinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024;
 
       ao::test::TempDir tempDir;
-      library::MusicLibrary musicLibrary{ao::test::requireValue(
-        library::MusicLibrary::open(tempDir.path(),
-                                    tempDir.path(),
-                                    library::MusicLibrary::Options{.pinnedMapBytes = kPinnedMapBytes}))};
+      library::MusicLibrary musicLibrary{
+        ao::test::requireValue(
+          library::MusicLibrary::open(tempDir.path(),
+                                      tempDir.path(),
+                                      library::MusicLibrary::Options{.pinnedMapBytes = kPinnedMapBytes})),
+      };
       std::vector<TrackId> ids;
     };
 
@@ -232,11 +234,13 @@ namespace ao::rt::test
 
           REQUIRE((policy.runner.isParallel() || parallelRebuilds == 0));
           reportPartitioning(dataset, "projection-construct", scenario, policy, parallelRebuilds > 0);
-          auto measurement = Measurement{.capability = "projection-construct",
-                                         .optPolicy = policy.name,
-                                         .scenario = std::string{scenario},
-                                         .dataset = dataset,
-                                         .inputCount = trackCount};
+          auto measurement = Measurement{
+            .capability = "projection-construct",
+            .optPolicy = policy.name,
+            .scenario = std::string{scenario},
+            .dataset = dataset,
+            .inputCount = trackCount,
+          };
           setPercentiles(measurement, elapsed);
           measurements.push_back(std::move(measurement));
         }
@@ -260,9 +264,10 @@ namespace ao::rt::test
         auto reprioritizedSpec = spec;
         std::ranges::rotate(reprioritizedSpec.sortBy, std::next(reprioritizedSpec.sortBy.begin()));
 
-        for (auto const& [capability, resortSpec] :
-             {std::pair{std::string_view{"projection-resort"}, reversedSpec},
-              std::pair{std::string_view{"projection-reprioritize"}, reprioritizedSpec}})
+        for (auto const& [capability, resortSpec] : {
+               std::pair{std::string_view{"projection-resort"}, reversedSpec},
+               std::pair{std::string_view{"projection-reprioritize"}, reprioritizedSpec},
+             })
         {
           auto const expectedResortOrder = projectionOrder(
             TrackListProjection{ViewId{1}, TrackSourceLease{sourcePtr}, bench.musicLibrary, resortSpec, nullptr, {}});
@@ -285,11 +290,13 @@ namespace ao::rt::test
                 REQUIRE(projectionOrder(projection) == expectedResortOrder);
               });
 
-            auto measurement = Measurement{.capability = std::string{capability},
-                                           .optPolicy = policy.name,
-                                           .scenario = std::string{scenario},
-                                           .dataset = dataset,
-                                           .inputCount = trackCount};
+            auto measurement = Measurement{
+              .capability = std::string{capability},
+              .optPolicy = policy.name,
+              .scenario = std::string{scenario},
+              .dataset = dataset,
+              .inputCount = trackCount,
+            };
             setPercentiles(measurement, elapsed);
             measurements.push_back(std::move(measurement));
           }
@@ -341,11 +348,13 @@ namespace ao::rt::test
           REQUIRE(members == *optExpectedMembers);
           REQUIRE((policy.runner.isParallel() || partitionedScans == 0));
           reportPartitioning(dataset, "smart-list-scan", scenario, policy, partitionedScans > 0);
-          auto measurement = Measurement{.capability = "smart-list-scan",
-                                         .optPolicy = policy.name,
-                                         .scenario = std::string{scenario},
-                                         .dataset = dataset,
-                                         .inputCount = trackCount};
+          auto measurement = Measurement{
+            .capability = "smart-list-scan",
+            .optPolicy = policy.name,
+            .scenario = std::string{scenario},
+            .dataset = dataset,
+            .inputCount = trackCount,
+          };
           setPercentiles(measurement, elapsed);
           measurements.push_back(std::move(measurement));
         }

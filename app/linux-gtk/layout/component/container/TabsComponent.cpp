@@ -86,14 +86,18 @@ namespace ao::gtk::layout
   void registerTabsComponent(ComponentRegistry& registry)
   {
     registry.registerComponent(
-      {.id = "tabs",
-       .displayName = "Tabs",
-       .category = ComponentCategory::Container,
-       .layoutProperties =
-         {{.name = "title", .kind = PropertyKind::String, .label = "Tab Title", .defaultValue = LayoutValue{""}},
-          {.name = "icon", .kind = PropertyKind::String, .label = "Tab Icon", .defaultValue = LayoutValue{""}}},
-       .minChildren = 1,
-       .optMaxChildren = std::nullopt},
+      {
+        .id = "tabs",
+        .displayName = "Tabs",
+        .category = ComponentCategory::Container,
+        .layoutProperties =
+          {
+            {.name = "title", .kind = PropertyKind::String, .label = "Tab Title", .defaultValue = LayoutValue{""}},
+            {.name = "icon", .kind = PropertyKind::String, .label = "Tab Icon", .defaultValue = LayoutValue{""}},
+          },
+        .minChildren = 1,
+        .optMaxChildren = std::nullopt,
+      },
       createTabs);
   }
 } // namespace ao::gtk::layout

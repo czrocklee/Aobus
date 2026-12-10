@@ -524,10 +524,12 @@ namespace ao::audio
         detail::throwDecoderError(Error::Code::NotSupported, "MP3 decoder changed its native PCM encoding");
       }
 
-      auto sourceFormat = SignalFormat{.sampleRate = static_cast<std::uint32_t>(rate),
-                                       .channels = channelCountFromMpg123(channels),
-                                       .precisionBits = kMp3PcmBitDepth,
-                                       .sampleKind = SampleKind::Integer};
+      auto sourceFormat = SignalFormat{
+        .sampleRate = static_cast<std::uint32_t>(rate),
+        .channels = channelCountFromMpg123(channels),
+        .precisionBits = kMp3PcmBitDepth,
+        .sampleKind = SampleKind::Integer,
+      };
 
       if (auto frameInfo = mpg123_frameinfo2{}; ::mpg123_info2(mh, &frameInfo) == MPG123_OK)
       {
@@ -820,7 +822,11 @@ namespace ao::audio
       }
 
       return PcmBlock{
-        .bytes = *convertedRes, .frames = frames, .firstFrameIndex = currentFrameIndex, .endOfStream = false};
+        .bytes = *convertedRes,
+        .frames = frames,
+        .firstFrameIndex = currentFrameIndex,
+        .endOfStream = false,
+      };
     }
     catch (detail::DecoderException const& ex)
     {

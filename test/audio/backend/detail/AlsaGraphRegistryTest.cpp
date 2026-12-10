@@ -34,13 +34,17 @@ TEST_CASE("AlsaGraphRegistry - delivery-only changes publish without relabelling
                                         ++calls;
                                       });
   auto mode = ao::audio::OpenedPcmMode{
-    .clientFormat = {.sampleRate = 48000,
-                     .channels = 4,
-                     .encoding = ao::audio::SampleEncoding::Signed32Le,
-                     .speakerMask = 0x33},
+    .clientFormat =
+      {
+        .sampleRate = 48000,
+        .channels = 4,
+        .encoding = ao::audio::SampleEncoding::Signed32Le,
+        .speakerMask = 0x33,
+      },
     .optEndpoint =
       ao::audio::ConfirmedEndpoint{.signalFormat = {.sampleRate = 48000, .channels = 4, .precisionBits = 24}},
-    .channelDelivery = {.isMapped = false}};
+    .channelDelivery = {.isMapped = false},
+  };
 
   registry.publish({.routeAnchor = "hw:0,0", .optMode = mode});
 
@@ -80,14 +84,19 @@ TEST_CASE("AlsaGraphRegistry - observed endpoint set does not become a canonical
   auto graph = Graph{};
   auto const sub = registry.subscribe("hw:0,0", [&](Graph const& nextGraph) { graph = nextGraph; });
   auto const mode = ao::audio::OpenedPcmMode{
-    .clientFormat = {.sampleRate = 48000,
-                     .channels = 4,
-                     .encoding = ao::audio::SampleEncoding::Signed24PackedLe,
-                     .speakerMask = 0x33},
+    .clientFormat =
+      {
+        .sampleRate = 48000,
+        .channels = 4,
+        .encoding = ao::audio::SampleEncoding::Signed24PackedLe,
+        .speakerMask = 0x33,
+      },
     .optEndpoint =
       ao::audio::ConfirmedEndpoint{
-        .signalFormat = {.sampleRate = 48000, .channels = 4, .precisionBits = 24, .speakerMask = 0x33}},
-    .channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x33}};
+        .signalFormat = {.sampleRate = 48000, .channels = 4, .precisionBits = 24, .speakerMask = 0x33},
+      },
+    .channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x33},
+  };
 
   registry.publish({.routeAnchor = "hw:0,0", .optMode = mode});
 
@@ -156,10 +165,14 @@ TEST_CASE("AlsaGraphRegistry - stream shows the client bytes and sink shows the 
 
   auto const sub = registry.subscribe("hw:0,0", [&](Graph const& g) { receivedGraph = g; });
 
-  registry.publish(
-    {.routeAnchor = "hw:0,0",
-     .optMode = ao::audio::OpenedPcmMode{
-       .clientFormat = clientFormat, .optEndpoint = ao::audio::ConfirmedEndpoint{.signalFormat = endpointSignal}}});
+  registry.publish({
+    .routeAnchor = "hw:0,0",
+    .optMode =
+      ao::audio::OpenedPcmMode{
+        .clientFormat = clientFormat,
+        .optEndpoint = ao::audio::ConfirmedEndpoint{.signalFormat = endpointSignal},
+      },
+  });
 
   REQUIRE(receivedGraph.nodes.size() == 2);
   REQUIRE(receivedGraph.nodes[0].optFormat);

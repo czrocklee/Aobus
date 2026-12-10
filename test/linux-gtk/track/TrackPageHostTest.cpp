@@ -182,10 +182,12 @@ namespace ao::gtk::test
       auto const snapshot = runtime.library().snapshot();
       auto const optUri = snapshot.trackUri(trackId);
       REQUIRE(optUri);
-      auto const session = rt::PlaybackSessionState{.libraryId = snapshot.libraryId(),
-                                                    .sourceListId = rt::kAllTracksListId,
-                                                    .currentTrackId = trackId,
-                                                    .currentTrackUri = *optUri};
+      auto const session = rt::PlaybackSessionState{
+        .libraryId = snapshot.libraryId(),
+        .sourceListId = rt::kAllTracksListId,
+        .currentTrackId = trackId,
+        .currentTrackUri = *optUri,
+      };
       REQUIRE(
         runtime.workspaceConfigStore().save(rt::kPlaybackSessionConfigGroup, session, rt::PlaybackSessionYamlSchema{}));
       REQUIRE(ao::test::requireValue(runtime.restorePlaybackSession()).restored);
@@ -503,7 +505,9 @@ namespace ao::gtk::test
 
         REQUIRE(runtime.views().setColumnSort(viewId, {.column = rt::TrackField::TrackNumber, .ascending = true}));
         auto const hideArtist = uimodel::TrackColumnState{
-          .field = rt::TrackField::Artist, .visibility = uimodel::TrackColumnVisibility::Hide};
+          .field = rt::TrackField::Artist,
+          .visibility = uimodel::TrackColumnVisibility::Hide,
+        };
         columnLayouts.updateLayout(rt::kAllTracksListId, {hideArtist});
         drainGtkEvents();
 
@@ -584,9 +588,12 @@ namespace ao::gtk::test
         .target = rt::kAllTracksListId,
         .optPresentation =
           rt::NavigationPresentation{
-            .spec = {.presetId = rt::CustomPresetId{1},
-                     .groupBy = rt::TrackGroupKey::Album,
-                     .visibleFields = {rt::TrackField::Title}},
+            .spec =
+              {
+                .presetId = rt::CustomPresetId{1},
+                .groupBy = rt::TrackGroupKey::Album,
+                .visibleFields = {rt::TrackField::Title},
+              },
           },
       }));
       host.rebuild(cache);
@@ -790,10 +797,11 @@ namespace ao::gtk::test
     SECTION("track activation starts from the owning view identity")
     {
       rt::test::addReadyAudioProvider(runtime);
-      auto const trackId = addRuntimeTrack(
-        fixture.owner(),
-        library::test::TrackSpec{
-          .title = "Activated", .uri = audio::test::requireAudioFixture("basic_metadata.flac").string()});
+      auto const trackId = addRuntimeTrack(fixture.owner(),
+                                           library::test::TrackSpec{
+                                             .title = "Activated",
+                                             .uri = audio::test::requireAudioFixture("basic_metadata.flac").string(),
+                                           });
       runtime.sources().reloadAllTracks();
       REQUIRE(runtime.workspace().navigate({.target = rt::GlobalViewKind::AllTracks}));
       auto const viewId = runtime.workspace().snapshot().activeViewId;

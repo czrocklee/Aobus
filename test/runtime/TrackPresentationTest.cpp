@@ -91,17 +91,23 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Library,
                 .groupBy = TrackGroupKey::None,
-                .sortBy = {{TrackSortField::AlbumArtist, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::DisplayTrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::Year,
-                                  TrackField::Duration},
+                .sortBy =
+                  {
+                    {TrackSortField::AlbumArtist, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Title,
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::Year,
+                    TrackField::Duration,
+                  },
                 .redundantFields = {},
               });
   }
@@ -113,12 +119,15 @@ namespace ao::rt::test
                 .presetId = BuiltinPreset::ListOrder,
                 .groupBy = TrackGroupKey::None,
                 .sortBy = {},
-                .visibleFields = {TrackField::DisplayTrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::Year,
-                                  TrackField::Duration},
+                .visibleFields =
+                  {
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Title,
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::Year,
+                    TrackField::Duration,
+                  },
                 .redundantFields = {},
               });
   }
@@ -144,11 +153,14 @@ namespace ao::rt::test
       TrackPresentationSpec{
         .presetId = BuiltinPreset::Albums,
         .groupBy = TrackGroupKey::Album,
-        .sortBy = {{TrackSortField::AlbumArtist, true},
-                   {TrackSortField::Album, true},
-                   {TrackSortField::DiscNumber, true},
-                   {TrackSortField::TrackNumber, true},
-                   {TrackSortField::Title, true}},
+        .sortBy =
+          {
+            {TrackSortField::AlbumArtist, true},
+            {TrackSortField::Album, true},
+            {TrackSortField::DiscNumber, true},
+            {TrackSortField::TrackNumber, true},
+            {TrackSortField::Title, true},
+          },
         .visibleFields = {TrackField::DisplayTrackNumber, TrackField::Title, TrackField::Artist, TrackField::Duration},
         .redundantFields = {TrackField::Album, TrackField::AlbumArtist},
       });
@@ -161,18 +173,24 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Artists,
                 .groupBy = TrackGroupKey::AlbumArtist,
-                .sortBy = {{TrackSortField::AlbumArtist, true},
-                           {TrackSortField::Year, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Year,
-                                  TrackField::Album,
-                                  TrackField::DisplayTrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Artist,
-                                  TrackField::Duration},
+                .sortBy =
+                  {
+                    {TrackSortField::AlbumArtist, true},
+                    {TrackSortField::Year, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Year,
+                    TrackField::Album,
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Title,
+                    TrackField::Artist,
+                    TrackField::Duration,
+                  },
                 .redundantFields = {TrackField::AlbumArtist},
               });
   }
@@ -183,17 +201,23 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Performers,
                 .groupBy = TrackGroupKey::Artist,
-                .sortBy = {{TrackSortField::Artist, true},
-                           {TrackSortField::Year, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Year,
-                                  TrackField::Album,
-                                  TrackField::DisplayTrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Duration},
+                .sortBy =
+                  {
+                    {TrackSortField::Artist, true},
+                    {TrackSortField::Year, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Year,
+                    TrackField::Album,
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Title,
+                    TrackField::Duration,
+                  },
                 .redundantFields = {TrackField::Artist},
               });
   }
@@ -204,19 +228,25 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Genres,
                 .groupBy = TrackGroupKey::Genre,
-                .sortBy = {{TrackSortField::Genre, true},
-                           {TrackSortField::AlbumArtist, true},
-                           {TrackSortField::Year, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::DisplayTrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Year,
-                                  TrackField::Duration},
+                .sortBy =
+                  {
+                    {TrackSortField::Genre, true},
+                    {TrackSortField::AlbumArtist, true},
+                    {TrackSortField::Year, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Title,
+                    TrackField::Year,
+                    TrackField::Duration,
+                  },
                 .redundantFields = {TrackField::Genre},
               });
   }
@@ -227,18 +257,24 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Years,
                 .groupBy = TrackGroupKey::Year,
-                .sortBy = {{TrackSortField::Year, true},
-                           {TrackSortField::AlbumArtist, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::DisplayTrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Genre,
-                                  TrackField::Duration},
+                .sortBy =
+                  {
+                    {TrackSortField::Year, true},
+                    {TrackSortField::AlbumArtist, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Title,
+                    TrackField::Genre,
+                    TrackField::Duration,
+                  },
                 .redundantFields = {TrackField::Year},
               });
   }
@@ -251,23 +287,29 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::ClassicalComposers,
                 .groupBy = TrackGroupKey::Composer,
-                .sortBy = {{TrackSortField::Composer, true},
-                           {TrackSortField::Work, true},
-                           {TrackSortField::RecordingYear, true},
-                           {TrackSortField::Year, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::Movement, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Work,
-                                  TrackField::Movement,
-                                  TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::Year,
-                                  TrackField::Duration,
-                                  TrackField::DisplayTrackNumber,
-                                  TrackField::RecordingDate},
+                .sortBy =
+                  {
+                    {TrackSortField::Composer, true},
+                    {TrackSortField::Work, true},
+                    {TrackSortField::RecordingYear, true},
+                    {TrackSortField::Year, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::Movement, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Work,
+                    TrackField::Movement,
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::Year,
+                    TrackField::Duration,
+                    TrackField::DisplayTrackNumber,
+                    TrackField::RecordingDate,
+                  },
                 .redundantFields = {TrackField::Composer},
               });
   }
@@ -278,25 +320,31 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::ClassicalConductors,
                 .groupBy = TrackGroupKey::Conductor,
-                .sortBy = {{TrackSortField::Conductor, true},
-                           {TrackSortField::Composer, true},
-                           {TrackSortField::Work, true},
-                           {TrackSortField::RecordingYear, true},
-                           {TrackSortField::Year, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::Movement, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Work,
-                                  TrackField::Movement,
-                                  TrackField::Composer,
-                                  TrackField::Conductor,
-                                  TrackField::Ensemble,
-                                  TrackField::Album,
-                                  TrackField::Year,
-                                  TrackField::Duration,
-                                  TrackField::RecordingDate},
+                .sortBy =
+                  {
+                    {TrackSortField::Conductor, true},
+                    {TrackSortField::Composer, true},
+                    {TrackSortField::Work, true},
+                    {TrackSortField::RecordingYear, true},
+                    {TrackSortField::Year, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::Movement, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Work,
+                    TrackField::Movement,
+                    TrackField::Composer,
+                    TrackField::Conductor,
+                    TrackField::Ensemble,
+                    TrackField::Album,
+                    TrackField::Year,
+                    TrackField::Duration,
+                    TrackField::RecordingDate,
+                  },
                 .redundantFields = {},
               });
   }
@@ -307,22 +355,28 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::ClassicalWorks,
                 .groupBy = TrackGroupKey::Work,
-                .sortBy = {{TrackSortField::Composer, true},
-                           {TrackSortField::Work, true},
-                           {TrackSortField::RecordingYear, true},
-                           {TrackSortField::Year, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::Movement, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::DisplayTrackNumber,
-                                  TrackField::Movement,
-                                  TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::Year,
-                                  TrackField::Duration,
-                                  TrackField::RecordingDate},
+                .sortBy =
+                  {
+                    {TrackSortField::Composer, true},
+                    {TrackSortField::Work, true},
+                    {TrackSortField::RecordingYear, true},
+                    {TrackSortField::Year, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::Movement, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::DisplayTrackNumber,
+                    TrackField::Movement,
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::Year,
+                    TrackField::Duration,
+                    TrackField::RecordingDate,
+                  },
                 .redundantFields = {TrackField::Composer, TrackField::Work},
               });
   }
@@ -335,20 +389,26 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Tagging,
                 .groupBy = TrackGroupKey::None,
-                .sortBy = {{TrackSortField::Artist, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::DiscNumber,
-                                  TrackField::TrackNumber,
-                                  TrackField::Title,
-                                  TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::Genre,
-                                  TrackField::Year,
-                                  TrackField::Duration,
-                                  TrackField::Tags},
+                .sortBy =
+                  {
+                    {TrackSortField::Artist, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::DiscNumber,
+                    TrackField::TrackNumber,
+                    TrackField::Title,
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::Genre,
+                    TrackField::Year,
+                    TrackField::Duration,
+                    TrackField::Tags,
+                  },
                 .redundantFields = {},
               });
   }
@@ -359,17 +419,23 @@ namespace ao::rt::test
               TrackPresentationSpec{
                 .presetId = BuiltinPreset::Technical,
                 .groupBy = TrackGroupKey::None,
-                .sortBy = {{TrackSortField::AlbumArtist, true},
-                           {TrackSortField::Album, true},
-                           {TrackSortField::DiscNumber, true},
-                           {TrackSortField::TrackNumber, true},
-                           {TrackSortField::Title, true}},
-                .visibleFields = {TrackField::Title,
-                                  TrackField::Artist,
-                                  TrackField::Album,
-                                  TrackField::TechnicalSummary,
-                                  TrackField::FileSize,
-                                  TrackField::FilePath},
+                .sortBy =
+                  {
+                    {TrackSortField::AlbumArtist, true},
+                    {TrackSortField::Album, true},
+                    {TrackSortField::DiscNumber, true},
+                    {TrackSortField::TrackNumber, true},
+                    {TrackSortField::Title, true},
+                  },
+                .visibleFields =
+                  {
+                    TrackField::Title,
+                    TrackField::Artist,
+                    TrackField::Album,
+                    TrackField::TechnicalSummary,
+                    TrackField::FileSize,
+                    TrackField::FilePath,
+                  },
                 .redundantFields = {},
               });
   }

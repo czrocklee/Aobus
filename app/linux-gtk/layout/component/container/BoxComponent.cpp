@@ -63,10 +63,17 @@ namespace ao::gtk::layout
   void registerBoxComponent(ComponentRegistry& registry)
   {
     registry.registerSharedComponent("box",
-                                     {.properties = {{.name = "homogeneous",
-                                                      .kind = PropertyKind::Bool,
-                                                      .label = "Homogeneous",
-                                                      .defaultValue = LayoutValue{false}}}},
+                                     {
+                                       .properties =
+                                         {
+                                           {
+                                             .name = "homogeneous",
+                                             .kind = PropertyKind::Bool,
+                                             .label = "Homogeneous",
+                                             .defaultValue = LayoutValue{false},
+                                           },
+                                         },
+                                     },
                                      createBox);
   }
 } // namespace ao::gtk::layout

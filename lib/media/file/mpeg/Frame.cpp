@@ -30,12 +30,14 @@ namespace ao::media::file::mpeg
     using SamplingRateChoices = std::array<std::uint32_t, 4>;
     using VersionSamplingRates = std::array<SamplingRateChoices, 4>;
 
-    constexpr VersionSamplingRates kVersionSamplingRateTable = {{
-      {kSamplingRate11025, kSamplingRate12000, kSamplingRate8000, 0},  // V2.5 (00)
-      {0, 0, 0, 0},                                                    // Reserved (01)
-      {kSamplingRate22050, kSamplingRate24000, kSamplingRate16000, 0}, // V2 (10)
-      {kSamplingRate44100, kSamplingRate48000, kSamplingRate32000, 0}  // V1 (11)
-    }};
+    constexpr VersionSamplingRates kVersionSamplingRateTable = {
+      {
+        {kSamplingRate11025, kSamplingRate12000, kSamplingRate8000, 0},  // V2.5 (00)
+        {0, 0, 0, 0},                                                    // Reserved (01)
+        {kSamplingRate22050, kSamplingRate24000, kSamplingRate16000, 0}, // V2 (10)
+        {kSamplingRate44100, kSamplingRate48000, kSamplingRate32000, 0}, // V1 (11)
+      },
+    };
 
     constexpr std::size_t kBitrateCount = 16;
     using BitrateChoices = std::array<std::uint16_t, kBitrateCount>;
@@ -51,12 +53,14 @@ namespace ao::media::file::mpeg
     using LayerBitrates = std::array<BitrateChoices, 4>;
     using VersionLayerBitrates = std::array<LayerBitrates, 4>;
 
-    constexpr VersionLayerBitrates kVersionLayerBitrateTable = {{
-      {kBitrateTableReserved, kBitrateTableV2L23, kBitrateTableV2L23, kBitrateTableV2L1},           // V2.5
-      {kBitrateTableReserved, kBitrateTableReserved, kBitrateTableReserved, kBitrateTableReserved}, // Reserved
-      {kBitrateTableReserved, kBitrateTableV2L23, kBitrateTableV2L23, kBitrateTableV2L1},           // V2
-      {kBitrateTableReserved, kBitrateTableV1L3, kBitrateTableV1L2, kBitrateTableV1L1}              // V1
-    }};
+    constexpr VersionLayerBitrates kVersionLayerBitrateTable = {
+      {
+        {kBitrateTableReserved, kBitrateTableV2L23, kBitrateTableV2L23, kBitrateTableV2L1},           // V2.5
+        {kBitrateTableReserved, kBitrateTableReserved, kBitrateTableReserved, kBitrateTableReserved}, // Reserved
+        {kBitrateTableReserved, kBitrateTableV2L23, kBitrateTableV2L23, kBitrateTableV2L1},           // V2
+        {kBitrateTableReserved, kBitrateTableV1L3, kBitrateTableV1L2, kBitrateTableV1L1},             // V1
+      },
+    };
 
     constexpr std::uint8_t kFrameSyncByte1 = 0xFF;
     constexpr std::uint8_t kFrameSyncByte2Mask = 0xE0;

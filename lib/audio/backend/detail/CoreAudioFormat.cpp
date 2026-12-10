@@ -63,15 +63,17 @@ namespace ao::audio::backend::detail
       return makeError(Error::Code::ValueTooLarge, "Core Audio PCM frame size is too large");
     }
 
-    return ::AudioStreamBasicDescription{.mSampleRate = static_cast<::Float64>(format.sampleRate),
-                                         .mFormatID = ::kAudioFormatLinearPCM,
-                                         .mFormatFlags = *flagsRes,
-                                         .mBytesPerPacket = static_cast<::UInt32>(frameByteCount),
-                                         .mFramesPerPacket = 1U,
-                                         .mBytesPerFrame = static_cast<::UInt32>(frameByteCount),
-                                         .mChannelsPerFrame = format.channels,
-                                         .mBitsPerChannel = encodingNominalBits(format.encoding),
-                                         .mReserved = 0U};
+    return ::AudioStreamBasicDescription{
+      .mSampleRate = static_cast<::Float64>(format.sampleRate),
+      .mFormatID = ::kAudioFormatLinearPCM,
+      .mFormatFlags = *flagsRes,
+      .mBytesPerPacket = static_cast<::UInt32>(frameByteCount),
+      .mFramesPerPacket = 1U,
+      .mBytesPerFrame = static_cast<::UInt32>(frameByteCount),
+      .mChannelsPerFrame = format.channels,
+      .mBitsPerChannel = encodingNominalBits(format.encoding),
+      .mReserved = 0U,
+    };
   }
 
   Result<SignalFormat> coreAudioSignalFormat(::AudioStreamBasicDescription const& format)
@@ -88,10 +90,12 @@ namespace ao::audio::backend::detail
       return makeError(Error::Code::FormatRejected, "Core Audio returned an invalid endpoint signal format");
     }
 
-    return SignalFormat{.sampleRate = static_cast<std::uint32_t>(format.mSampleRate),
-                        .channels = static_cast<std::uint8_t>(format.mChannelsPerFrame),
-                        .precisionBits = static_cast<std::uint8_t>(format.mBitsPerChannel),
-                        .sampleKind = floatingPoint ? SampleKind::FloatingPoint : SampleKind::Integer};
+    return SignalFormat{
+      .sampleRate = static_cast<std::uint32_t>(format.mSampleRate),
+      .channels = static_cast<std::uint8_t>(format.mChannelsPerFrame),
+      .precisionBits = static_cast<std::uint8_t>(format.mBitsPerChannel),
+      .sampleKind = floatingPoint ? SampleKind::FloatingPoint : SampleKind::Integer,
+    };
   }
 
   std::expected<PcmFormat, BackendOpenFailure> selectLosslessCoreAudioClientFormat(
@@ -103,7 +107,8 @@ namespace ao::audio::backend::detail
       return std::unexpected{BackendOpenFailure{
         .error =
           makeError(Error::Code::InvalidInput, "Core Audio format selection requires an attempt callback").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto const encodings = ::ao::audio::detail::losslessPcmEncodings(sourceFormat);
@@ -113,7 +118,8 @@ namespace ao::audio::backend::detail
       return std::unexpected{BackendOpenFailure{
         .error =
           makeError(Error::Code::FormatRejected, "No lossless Core Audio client PCM encoding is available").error(),
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     auto optLastRejection = std::optional<BackendOpenFailure>{};
@@ -148,7 +154,8 @@ namespace ao::audio::backend::detail
           .error =
             makeError(Error::Code::FormatRejected, "Core Audio applied a different client PCM mode than requested")
               .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       return candidate;

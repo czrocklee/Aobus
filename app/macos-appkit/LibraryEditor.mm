@@ -699,8 +699,10 @@ namespace
       textLabel(ao::appkit::catalogFormat(
                   _model->catalog(),
                   MessageId::TrackCreditKindSummary,
-                  {{"kind", row.kindLabel},
-                   {"summary", ao::uimodel::formatTrackCreditNameRole(_model->catalog(), row.name, row.role)}}),
+                  {
+                    {"kind", row.kindLabel},
+                    {"summary", ao::uimodel::formatTrackCreditNameRole(_model->catalog(), row.name, row.role)},
+                  }),
                 kBodySize);
     [_creditsSummary addArrangedSubview:label];
     [label.widthAnchor constraintEqualToAnchor:_creditsSummary.widthAnchor].active = YES;

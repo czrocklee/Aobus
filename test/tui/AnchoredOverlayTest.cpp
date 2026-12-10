@@ -255,10 +255,10 @@ namespace ao::tui::test
     for (std::int32_t const columns : {80, 140, 48})
     {
       button = kEmptyMouseBox;
-      auto backgroundPtr =
-        hbox({filler() | size(WIDTH, EQUAL, columns / 10),
-              style::titledPanel("", filler(), {.leftFooter = {.label = "List", .value = "Current", .box = &button}}) |
-                flex});
+      auto backgroundPtr = hbox({
+        filler() | size(WIDTH, EQUAL, columns / 10),
+        style::titledPanel("", filler(), {.leftFooter = {.label = "List", .value = "Current", .box = &button}}) | flex,
+      });
       auto popupPtr =
         followingAnchoredOverlay(text("Chooser") | size(WIDTH, EQUAL, 18) | size(HEIGHT, EQUAL, 4) | reflect(popupBox),
                                  button,

@@ -198,11 +198,13 @@ namespace ao::gtk::layout
                                        i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "track.tagEditor",
-       .displayName = "Tag Editor",
-       .category = ComponentCategory::Track,
-       .minChildren = 0,
-       .optMaxChildren = 0},
+      {
+        .id = "track.tagEditor",
+        .displayName = "Tag Editor",
+        .category = ComponentCategory::Track,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
       [&asyncRuntime, editing, &notifications, textOrderingPolicy, tagEditController, textCatalog](
         LayoutBuildContext const& ctx, LayoutNode const& node)
       {

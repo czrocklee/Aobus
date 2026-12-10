@@ -287,11 +287,13 @@ namespace ao::uimodel
 
       if (auto const label = trackCreditKindLabel(textCatalog, kind); section.mixed)
       {
-        rows.push_back({.kind = kind,
-                        .kindLabel = std::string{label},
-                        .name = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues)},
-                        .role = {},
-                        .mixed = true});
+        rows.push_back({
+          .kind = kind,
+          .kindLabel = std::string{label},
+          .name = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackMultipleValues)},
+          .role = {},
+          .mixed = true,
+        });
       }
       else if (section.optValue)
       {

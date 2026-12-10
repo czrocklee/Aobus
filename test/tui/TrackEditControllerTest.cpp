@@ -340,8 +340,10 @@ namespace ao::tui::test
     auto const refreshCount = fixture.refreshCount;
     auto const notificationCount = fixture.runtime.notifications().feed().entries.size();
 
-    for (auto const scope : {std::bitset<library::kCreditKindCount>{},
-                             uimodel::trackCreditScope(K::Conductor) | uimodel::trackCreditScope(K::Soloist)})
+    for (auto const scope : {
+           std::bitset<library::kCreditKindCount>{},
+           uimodel::trackCreditScope(K::Conductor) | uimodel::trackCreditScope(K::Soloist),
+         })
     {
       CHECK_FALSE(controller.tryOpenCredits({id}, scope));
       CHECK(controller.activeEditor() == nullptr);
@@ -396,9 +398,11 @@ namespace ao::tui::test
     auto const refreshCount = fixture.refreshCount;
     auto const notificationCount = fixture.runtime.notifications().feed().entries.size();
 
-    for (auto const scope : {uimodel::allTrackCreditKinds(),
-                             uimodel::trackCreditScope(K::Soloist),
-                             std::bitset<library::kCreditKindCount>{}})
+    for (auto const scope : {
+           uimodel::allTrackCreditKinds(),
+           uimodel::trackCreditScope(K::Soloist),
+           std::bitset<library::kCreditKindCount>{},
+         })
     {
       CHECK_FALSE(controller.tryOpenCredits({second}, scope));
       REQUIRE(controller.activeEditor() == editor);
@@ -469,11 +473,13 @@ namespace ao::tui::test
     auto fixture = EditFixture{};
     auto const first = fixture.addTrack({.title = "First", .uri = "first.flac"});
     auto const second = fixture.addTrack({.title = "Second", .uri = "second.flac"});
-    auto const scopes = std::array{uimodel::allTrackCreditKinds(),
-                                   uimodel::trackCreditScope(K::Conductor),
-                                   uimodel::trackCreditScope(K::Ensemble),
-                                   uimodel::trackCreditScope(K::Soloist),
-                                   uimodel::trackCreditScope(K::Performer)};
+    auto const scopes = std::array{
+      uimodel::allTrackCreditKinds(),
+      uimodel::trackCreditScope(K::Conductor),
+      uimodel::trackCreditScope(K::Ensemble),
+      uimodel::trackCreditScope(K::Soloist),
+      uimodel::trackCreditScope(K::Performer),
+    };
 
     for (auto const scope : scopes)
     {
@@ -654,10 +660,12 @@ namespace ao::tui::test
     auto controller = fixture.makeController();
     REQUIRE(controller.tryOpen({firstId, secondId}));
 
-    auto const replacements = std::array{std::pair{"Album", "Unified"},
-                                         std::pair{"Artist", "New artist"},
-                                         std::pair{"Year", "2025"},
-                                         std::pair{"Recording Date", "2025-02"}};
+    auto const replacements = std::array{
+      std::pair{"Album", "Unified"},
+      std::pair{"Artist", "New artist"},
+      std::pair{"Year", "2025"},
+      std::pair{"Recording Date", "2025-02"},
+    };
     auto const checkOriginals = [&]
     {
       auto const first = fixture.trackSpec(firstId);
@@ -1153,16 +1161,18 @@ namespace ao::tui::test
   {
     using library::CreditKind;
     auto fixture = EditFixture{};
-    auto const firstId =
-      fixture.addTrack({.title = "First",
-                        .album = "Old",
-                        .credits = {{"A", CreditKind::Conductor, "guest"}, {"X", CreditKind::Performer, "piano"}},
-                        .uri = "first.flac"});
-    auto const secondId =
-      fixture.addTrack({.title = "Second",
-                        .album = "Old",
-                        .credits = {{"A", CreditKind::Conductor, "guest"}, {"Y", CreditKind::Performer, "voice"}},
-                        .uri = "second.flac"});
+    auto const firstId = fixture.addTrack({
+      .title = "First",
+      .album = "Old",
+      .credits = {{"A", CreditKind::Conductor, "guest"}, {"X", CreditKind::Performer, "piano"}},
+      .uri = "first.flac",
+    });
+    auto const secondId = fixture.addTrack({
+      .title = "Second",
+      .album = "Old",
+      .credits = {{"A", CreditKind::Conductor, "guest"}, {"Y", CreditKind::Performer, "voice"}},
+      .uri = "second.flac",
+    });
     auto controller = fixture.makeController();
     REQUIRE(controller.tryOpen({firstId, secondId}));
     replaceField(controller, "Album", "New");

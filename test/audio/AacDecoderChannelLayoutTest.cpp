@@ -56,10 +56,12 @@ namespace ao::audio::test
     constexpr std::uint32_t kLayoutMediaStart = 1024;
     constexpr auto kLayoutPresentationDuration = std::chrono::milliseconds{256};
     constexpr std::uint32_t kMdatPayloadOffset = 8;
-    constexpr auto kAdaptedEncodings = std::to_array({SampleEncoding::Signed24PackedLe,
-                                                      SampleEncoding::Signed24In32Le,
-                                                      SampleEncoding::Signed32Le,
-                                                      SampleEncoding::Float32Le});
+    constexpr auto kAdaptedEncodings = std::to_array({
+      SampleEncoding::Signed24PackedLe,
+      SampleEncoding::Signed24In32Le,
+      SampleEncoding::Signed32Le,
+      SampleEncoding::Float32Le,
+    });
 
     constexpr auto kDrcFixture = std::string_view{"aac-seek/lc-drc.m4a"};
     constexpr std::uint32_t kDrcCodedPackets = 30;
@@ -88,8 +90,10 @@ namespace ao::audio::test
         .channels = 1,
         .speakerMask = 0x4,
         .origin = ChannelLayoutOrigin::Identified,
-        .goldenWindow = {6, 5, 4, 5, 5, 4, 5, 6, 5, 4, 4, 4, 4, 4,  3,  2,
-                         2, 3, 3, 2, 3, 4, 3, 2, 1, 0, 0, 1, 1, -2, -3, 0},
+        .goldenWindow =
+          {
+            6, 5, 4, 5, 5, 4, 5, 6, 5, 4, 4, 4, 4, 4, 3, 2, 2, 3, 3, 2, 3, 4, 3, 2, 1, 0, 0, 1, 1, -2, -3, 0,
+          },
         .goldenPacketNonzeroSamples = 990,
       },
       {
@@ -97,8 +101,11 @@ namespace ao::audio::test
         .channels = 2,
         .speakerMask = 0x3,
         .origin = ChannelLayoutOrigin::Identified,
-        .goldenWindow = {16, 386, 18, 371, 22, 356, 25, 342, 26, 325, 26, 309, 26, 290, 22, 269,
-                         20, 244, 23, 216, 25, 183, 24, 149, 25, 112, 29, 75,  28, 39,  26, 4},
+        .goldenWindow =
+          {
+            16, 386, 18, 371, 22, 356, 25, 342, 26, 325, 26, 309, 26, 290, 22, 269,
+            20, 244, 23, 216, 25, 183, 24, 149, 25, 112, 29, 75,  28, 39,  26, 4,
+          },
         .goldenPacketNonzeroSamples = 2046,
       },
       {
@@ -106,8 +113,11 @@ namespace ao::audio::test
         .channels = 3,
         .speakerMask = 0x7,
         .origin = ChannelLayoutOrigin::Identified,
-        .goldenWindow = {17, 146, -4, 18, 125, -3, 21, 107, -4, 24, 89, -5, 24, 73, -4, 24,
-                         58, -3,  25, 44, -2,  22, 30, 0,   20, 15, 0,  24, -1, 0,  26, -18},
+        .goldenWindow =
+          {
+            17, 146, -4, 18, 125, -3, 21, 107, -4, 24, 89, -5, 24, 73, -4, 24,
+            58, -3,  25, 44, -2,  22, 30, 0,   20, 15, 0,  24, -1, 0,  26, -18,
+          },
         .goldenPacketNonzeroSamples = 3039,
       },
       {
@@ -115,8 +125,11 @@ namespace ao::audio::test
         .channels = 3,
         .speakerMask = 0x103,
         .origin = ChannelLayoutOrigin::Identified,
-        .goldenWindow = {16,  386, -5, 18,  371, -5, 22,  356, -4, 25,  342, -4, 26,  325, -3, 26,
-                         309, -2,  26, 290, -2,  22, 269, 0,   20, 244, 1,   23, 216, 0,   25, 183},
+        .goldenWindow =
+          {
+            16,  386, -5, 18,  371, -5, 22,  356, -4, 25,  342, -4, 26,  325, -3, 26,
+            309, -2,  26, 290, -2,  22, 269, 0,   20, 244, 1,   23, 216, 0,   25, 183,
+          },
         .goldenPacketNonzeroSamples = 3012,
       },
       {
@@ -124,8 +137,11 @@ namespace ao::audio::test
         .channels = 4,
         .speakerMask = 0x33,
         .origin = ChannelLayoutOrigin::Identified,
-        .goldenWindow = {16, 386, 46, -85,  18, 371, 43, -101, 22, 356, 41, -115, 25, 342, 38, -129,
-                         26, 325, 37, -140, 26, 309, 38, -145, 26, 290, 40, -150, 22, 269, 43, -152},
+        .goldenWindow =
+          {
+            16, 386, 46, -85,  18, 371, 43, -101, 22, 356, 41, -115, 25, 342, 38, -129,
+            26, 325, 37, -140, 26, 309, 38, -145, 26, 290, 40, -150, 22, 269, 43, -152,
+          },
         .goldenPacketNonzeroSamples = 4091,
       },
       {
@@ -133,8 +149,11 @@ namespace ao::audio::test
         .channels = 6,
         .speakerMask = 0x3F,
         .origin = ChannelLayoutOrigin::Identified,
-        .goldenWindow = {17, 146, -4, 54, 33, 49, 18, 125, -3, 53, 28, 27, 21, 107, -4, 53,
-                         31, 7,   24, 89, -5, 52, 35, -19, 24, 73, -4, 51, 29, -44, 24, 58},
+        .goldenWindow =
+          {
+            17, 146, -4, 54, 33, 49, 18, 125, -3, 53, 28, 27, 21, 107, -4, 53,
+            31, 7,   24, 89, -5, 52, 35, -19, 24, 73, -4, 51, 29, -44, 24, 58,
+          },
         .goldenPacketNonzeroSamples = 6097,
       },
       {
@@ -142,8 +161,11 @@ namespace ao::audio::test
         .channels = 8,
         .speakerMask = 0x0,
         .origin = ChannelLayoutOrigin::Unknown,
-        .goldenWindow = {17, 146, -4, 54, 33, 49, 16, -13, 18, 125, -3, 53, 28, 27,  30, -47,
-                         21, 107, -4, 53, 31, 7,  43, -71, 24, 89,  -5, 52, 35, -19, 59, -96},
+        .goldenWindow =
+          {
+            17, 146, -4, 54, 33, 49, 16, -13, 18, 125, -3, 53, 28, 27,  30, -47,
+            21, 107, -4, 53, 31, 7,  43, -71, 24, 89,  -5, 52, 35, -19, 59, -96,
+          },
         .goldenPacketNonzeroSamples = 8143,
       },
       {
@@ -151,8 +173,11 @@ namespace ao::audio::test
         .channels = 8,
         .speakerMask = 0x0,
         .origin = ChannelLayoutOrigin::Unknown,
-        .goldenWindow = {17, 146, -4, 54, 33, 49, 16, -13, 18, 125, -3, 53, 28, 27,  30, -47,
-                         21, 107, -4, 53, 31, 7,  43, -71, 24, 89,  -5, 52, 35, -19, 59, -96},
+        .goldenWindow =
+          {
+            17, 146, -4, 54, 33, 49, 16, -13, 18, 125, -3, 53, 28, 27,  30, -47,
+            21, 107, -4, 53, 31, 7,  43, -71, 24, 89,  -5, 52, 35, -19, 59, -96,
+          },
         .goldenPacketNonzeroSamples = 8143,
       },
     });

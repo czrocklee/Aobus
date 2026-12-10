@@ -73,9 +73,11 @@ namespace ao::cli::test
     auto const status = run(args,
                             out,
                             err,
-                            CliRunOptions{.musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
-                                          .musicLibraryDurability = durability,
-                                          .optCacheDirectory = std::move(optCacheDirectory)});
+                            CliRunOptions{
+                              .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+                              .musicLibraryDurability = durability,
+                              .optCacheDirectory = std::move(optCacheDirectory),
+                            });
     return {.status = status, .out = out.str(), .err = err.str()};
   }
 

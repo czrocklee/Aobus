@@ -41,29 +41,37 @@ namespace ao::uimodel
     switch (field)
     {
       case rt::TrackField::Title:
-        return {.width = kWidthTitle,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightTitle,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthTitle,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightTitle,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::Artist:
-        return {.width = kWidthArtist,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightPrimaryText,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthArtist,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightPrimaryText,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::Album:
-        return {.width = kWidthAlbum,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightPrimaryText,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthAlbum,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightPrimaryText,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::AlbumArtist:
-        return {.width = kWidthAlbumArtist,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightAlbumArtist,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthAlbumArtist,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightAlbumArtist,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::Genre:
       case rt::TrackField::Composer:
       case rt::TrackField::Conductor:
@@ -71,23 +79,29 @@ namespace ao::uimodel
       case rt::TrackField::Work:
       case rt::TrackField::Movement:
       case rt::TrackField::Soloist:
-        return {.width = kWidthGenre,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightSecondaryText,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthGenre,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightSecondaryText,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::Tags:
-        return {.width = kWidthTags,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightTags,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthTags,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightTags,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::FilePath:
-        return {.width = kWidthPath,
-                .minimumWidth = kMinimumFlexibleWidth,
-                .weight = kWeightPrimaryText,
-                .sizing = Flexible,
-                .alignment = Start};
+        return {
+          .width = kWidthPath,
+          .minimumWidth = kMinimumFlexibleWidth,
+          .weight = kWeightPrimaryText,
+          .sizing = Flexible,
+          .alignment = Start,
+        };
       case rt::TrackField::Year: return {.width = kWidthYear, .alignment = End};
       case rt::TrackField::DiscNumber:
       case rt::TrackField::DiscTotal: return {.width = kWidthDisc, .alignment = End};

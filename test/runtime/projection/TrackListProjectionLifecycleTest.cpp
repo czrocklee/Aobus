@@ -116,7 +116,9 @@ namespace ao::rt::test
 
     auto presentation = TrackPresentationSpec{};
     presentation.sortBy = std::vector<TrackSortTerm>{
-      {.field = TrackSortField::Year, .ascending = false}, {.field = TrackSortField::Title, .ascending = true}};
+      {.field = TrackSortField::Year, .ascending = false},
+      {.field = TrackSortField::Title, .ascending = true},
+    };
 
     auto const direct =
       TrackListProjection{ViewId{1}, TrackSourceLease{env.filteredPtr}, env.libraryFixture.library(), presentation};

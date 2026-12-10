@@ -177,17 +177,19 @@ namespace ao::winui::layout
         : _workspace{workspace}
         , _gatePtr{ctx.gatePtr}
         , _reportStatus{std::move(reportStatus)}
-        , _viewModelPtr{std::make_unique<uimodel::TrackPresentationPickerViewModel>(
-            views,
-            workspace,
-            presentationCatalog,
-            listPresentations,
-            textCatalog,
-            [this](uimodel::TrackPresentationPickerState const& state)
-            {
-              _state = state;
-              refreshLabel();
-            })}
+        , _viewModelPtr{
+            std::make_unique<uimodel::TrackPresentationPickerViewModel>(
+              views,
+              workspace,
+              presentationCatalog,
+              listPresentations,
+              textCatalog,
+              [this](uimodel::TrackPresentationPickerState const& state)
+              {
+                _state = state;
+                refreshLabel();
+              }),
+          }
       {
         _button.HorizontalContentAlignment(compact ? HorizontalAlignment::Center : HorizontalAlignment::Left);
         _buttonClickRevoker = _button.Click(winrt::auto_revoke, {this, &PresentationButtonComponent::onClicked});

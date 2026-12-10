@@ -37,11 +37,14 @@ namespace ao::gtk::layout
 
   void registerSpacerComponent(ComponentRegistry& registry)
   {
-    registry.registerComponent({.id = "spacer",
-                                .displayName = "Spacer",
-                                .category = ComponentCategory::Container,
-                                .minChildren = 0,
-                                .optMaxChildren = 0},
-                               createSpacer);
+    registry.registerComponent(
+      {
+        .id = "spacer",
+        .displayName = "Spacer",
+        .category = ComponentCategory::Container,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
+      createSpacer);
   }
 } // namespace ao::gtk::layout

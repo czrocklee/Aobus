@@ -33,7 +33,11 @@ namespace ao::audio::backend::detail::test
     PcmFormat stereoFormat(std::uint32_t mask = 0x3)
     {
       return PcmFormat{
-        .sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed24In32Le, .speakerMask = mask};
+        .sampleRate = 48000,
+        .channels = 2,
+        .encoding = SampleEncoding::Signed24In32Le,
+        .speakerMask = mask,
+      };
     }
 
     AlsaChannelMapObservations currentMap(std::vector<unsigned int> positions)
@@ -45,10 +49,12 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaChannelMap - independent NULL query and current observations preserve compatible delivery")
   {
     auto const channels = GENERATE(std::uint8_t{4}, std::uint8_t{6});
-    auto const client = PcmFormat{.sampleRate = 48000,
-                                  .channels = channels,
-                                  .encoding = SampleEncoding::Signed24PackedLe,
-                                  .speakerMask = channels == 4 ? 0x33U : 0x3fU};
+    auto const client = PcmFormat{
+      .sampleRate = 48000,
+      .channels = channels,
+      .encoding = SampleEncoding::Signed24PackedLe,
+      .speakerMask = channels == 4 ? 0x33U : 0x3fU,
+    };
     auto observations = AlsaChannelMapObservations{.supportedMaps = {}, .optCurrentPositions = {}};
     auto expectedQuery = AlsaChannelMapObservations::Query::Unavailable;
     bool expectsCurrent = false;
@@ -62,7 +68,13 @@ namespace ao::audio::backend::detail::test
       observations.optCurrentPositions =
         channels == 4 ? std::vector<unsigned int>{SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_RL, SND_CHMAP_RR}
                       : std::vector<unsigned int>{
-                          SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_RL, SND_CHMAP_RR};
+                          SND_CHMAP_FL,
+                          SND_CHMAP_FR,
+                          SND_CHMAP_FC,
+                          SND_CHMAP_LFE,
+                          SND_CHMAP_RL,
+                          SND_CHMAP_RR,
+                        };
       expectsCurrent = true;
     }
 
@@ -79,7 +91,8 @@ namespace ao::audio::backend::detail::test
       observations.supportedMaps =
         channels == 4 ? std::vector<std::vector<unsigned int>>{{SND_CHMAP_FR, SND_CHMAP_FL, SND_CHMAP_RR, SND_CHMAP_RL}}
                       : std::vector<std::vector<unsigned int>>{
-                          {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_RL, SND_CHMAP_RR}};
+                          {SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_RL, SND_CHMAP_RR},
+                        };
       expectedQuery = AlsaChannelMapObservations::Query::ApplicableMap;
     }
 
@@ -309,9 +322,10 @@ namespace ao::audio::backend::detail::test
 
     SECTION("a failed observation keeps its own error and cause")
     {
-      auto const failure =
-        BackendOpenFailure{.error = makeError(Error::Code::IoError, "native observation stage: lost device").error(),
-                           .cause = BackendOpenFailure::Cause::OutputFailure};
+      auto const failure = BackendOpenFailure{
+        .error = makeError(Error::Code::IoError, "native observation stage: lost device").error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      };
 
       auto const mapRes = prepareAlsaChannelMap(client,
                                                 [&] -> std::expected<AlsaChannelMapObservations, BackendOpenFailure>
@@ -406,9 +420,11 @@ namespace ao::audio::backend::detail::test
 
   TEST_CASE("AlsaChannelMap - silent capabilities never replace actual current evidence")
   {
-    auto observations = AlsaChannelMapObservations{.query = AlsaChannelMapObservations::Query::ApplicableMap,
-                                                   .supportedMaps = {{SND_CHMAP_NA, SND_CHMAP_NA}},
-                                                   .optCurrentPositions = {}};
+    auto observations = AlsaChannelMapObservations{
+      .query = AlsaChannelMapObservations::Query::ApplicableMap,
+      .supportedMaps = {{SND_CHMAP_NA, SND_CHMAP_NA}},
+      .optCurrentPositions = {},
+    };
     bool expectedMapping = false;
     std::uint32_t expectedMask = 0;
 
@@ -687,7 +703,9 @@ namespace ao::audio::backend::detail::test
     SECTION("an opposite-phase duplicate driver role")
     {
       positions = {
-        SND_CHMAP_FL | SND_CHMAP_DRIVER_SPEC, SND_CHMAP_FL | SND_CHMAP_DRIVER_SPEC | SND_CHMAP_PHASE_INVERSE};
+        SND_CHMAP_FL | SND_CHMAP_DRIVER_SPEC,
+        SND_CHMAP_FL | SND_CHMAP_DRIVER_SPEC | SND_CHMAP_PHASE_INVERSE,
+      };
     }
 
     SECTION("an opposite-phase duplicate repeats the same standard role")
@@ -792,7 +810,9 @@ namespace ao::audio::backend::detail::test
     auto const cause =
       GENERATE(BackendOpenFailure::Cause::OutputFailure, BackendOpenFailure::Cause::TrackRouteIncompatible);
     auto const failure = BackendOpenFailure{
-      .error = makeError(Error::Code::IoError, "native observation stage: lost device").error(), .cause = cause};
+      .error = makeError(Error::Code::IoError, "native observation stage: lost device").error(),
+      .cause = cause,
+    };
     auto const mapRes = prepareAlsaChannelMap(stereoFormat(),
                                               [&] -> std::expected<AlsaChannelMapObservations, BackendOpenFailure>
                                               { return std::unexpected{failure}; });
@@ -852,29 +872,56 @@ namespace ao::audio::backend::detail::test
     // Two frames of independently labelled FL FR BL BR samples. The observed
     // native order is BL FL BR FR, a four-cycle, not a self-inverse swap.
     auto const fixtures = std::array{
-      SampleBytes{SampleEncoding::Signed16Le,
-                  {0x01, 0x80, 0x02, 0x7f, 0x03, 0x81, 0x04, 0x7e, 0x05, 0x82, 0x06, 0x7d, 0x07, 0x83, 0x08, 0x7c},
-                  {0x03, 0x81, 0x01, 0x80, 0x04, 0x7e, 0x02, 0x7f, 0x07, 0x83, 0x05, 0x82, 0x08, 0x7c, 0x06, 0x7d}},
-      SampleBytes{SampleEncoding::Signed24PackedLe,
-                  {1, 0x11, 0x80, 2, 0x22, 0x7f, 3, 0x33, 0x81, 4, 0x44, 0x7e,
-                   5, 0x55, 0x82, 6, 0x66, 0x7d, 7, 0x77, 0x83, 8, 0x88, 0x7c},
-                  {3, 0x33, 0x81, 1, 0x11, 0x80, 4, 0x44, 0x7e, 2, 0x22, 0x7f,
-                   7, 0x77, 0x83, 5, 0x55, 0x82, 8, 0x88, 0x7c, 6, 0x66, 0x7d}},
-      SampleBytes{SampleEncoding::Signed24In32Le,
-                  {1, 0x11, 0x80, 0xff, 2, 0x22, 0x7f, 0, 3, 0x33, 0x81, 0xff, 4, 0x44, 0x7e, 0,
-                   5, 0x55, 0x82, 0xff, 6, 0x66, 0x7d, 0, 7, 0x77, 0x83, 0xff, 8, 0x88, 0x7c, 0},
-                  {3, 0x33, 0x81, 0xff, 1, 0x11, 0x80, 0xff, 4, 0x44, 0x7e, 0, 2, 0x22, 0x7f, 0,
-                   7, 0x77, 0x83, 0xff, 5, 0x55, 0x82, 0xff, 8, 0x88, 0x7c, 0, 6, 0x66, 0x7d, 0}},
-      SampleBytes{SampleEncoding::Signed32Le,
-                  {1, 0x11, 0x21, 0x80, 2, 0x22, 0x32, 0x7f, 3, 0x33, 0x43, 0x81, 4, 0x44, 0x54, 0x7e,
-                   5, 0x55, 0x65, 0x82, 6, 0x66, 0x76, 0x7d, 7, 0x77, 0x87, 0x83, 8, 0x88, 0x98, 0x7c},
-                  {3, 0x33, 0x43, 0x81, 1, 0x11, 0x21, 0x80, 4, 0x44, 0x54, 0x7e, 2, 0x22, 0x32, 0x7f,
-                   7, 0x77, 0x87, 0x83, 5, 0x55, 0x65, 0x82, 8, 0x88, 0x98, 0x7c, 6, 0x66, 0x76, 0x7d}},
-      SampleBytes{SampleEncoding::Float32Le,
-                  {0, 0, 0x80, 0x3e, 0, 0, 0,    0xbf, 0, 0, 0x40, 0x3f, 0, 0, 0x80, 0xbf,
-                   0, 0, 0,    0x3e, 0, 0, 0x80, 0xbe, 0, 0, 0,    0x3f, 0, 0, 0x40, 0xbf},
-                  {0, 0, 0x40, 0x3f, 0, 0, 0x80, 0x3e, 0, 0, 0x80, 0xbf, 0, 0, 0,    0xbf,
-                   0, 0, 0,    0x3f, 0, 0, 0,    0x3e, 0, 0, 0x40, 0xbf, 0, 0, 0x80, 0xbe}}};
+      SampleBytes{
+        SampleEncoding::Signed16Le,
+        {0x01, 0x80, 0x02, 0x7f, 0x03, 0x81, 0x04, 0x7e, 0x05, 0x82, 0x06, 0x7d, 0x07, 0x83, 0x08, 0x7c},
+        {0x03, 0x81, 0x01, 0x80, 0x04, 0x7e, 0x02, 0x7f, 0x07, 0x83, 0x05, 0x82, 0x08, 0x7c, 0x06, 0x7d},
+      },
+      SampleBytes{
+        SampleEncoding::Signed24PackedLe,
+        {
+          1, 0x11, 0x80, 2, 0x22, 0x7f, 3, 0x33, 0x81, 4, 0x44, 0x7e,
+          5, 0x55, 0x82, 6, 0x66, 0x7d, 7, 0x77, 0x83, 8, 0x88, 0x7c,
+        },
+        {
+          3, 0x33, 0x81, 1, 0x11, 0x80, 4, 0x44, 0x7e, 2, 0x22, 0x7f,
+          7, 0x77, 0x83, 5, 0x55, 0x82, 8, 0x88, 0x7c, 6, 0x66, 0x7d,
+        },
+      },
+      SampleBytes{
+        SampleEncoding::Signed24In32Le,
+        {
+          1, 0x11, 0x80, 0xff, 2, 0x22, 0x7f, 0, 3, 0x33, 0x81, 0xff, 4, 0x44, 0x7e, 0,
+          5, 0x55, 0x82, 0xff, 6, 0x66, 0x7d, 0, 7, 0x77, 0x83, 0xff, 8, 0x88, 0x7c, 0,
+        },
+        {
+          3, 0x33, 0x81, 0xff, 1, 0x11, 0x80, 0xff, 4, 0x44, 0x7e, 0, 2, 0x22, 0x7f, 0,
+          7, 0x77, 0x83, 0xff, 5, 0x55, 0x82, 0xff, 8, 0x88, 0x7c, 0, 6, 0x66, 0x7d, 0,
+        },
+      },
+      SampleBytes{
+        SampleEncoding::Signed32Le,
+        {
+          1, 0x11, 0x21, 0x80, 2, 0x22, 0x32, 0x7f, 3, 0x33, 0x43, 0x81, 4, 0x44, 0x54, 0x7e,
+          5, 0x55, 0x65, 0x82, 6, 0x66, 0x76, 0x7d, 7, 0x77, 0x87, 0x83, 8, 0x88, 0x98, 0x7c,
+        },
+        {
+          3, 0x33, 0x43, 0x81, 1, 0x11, 0x21, 0x80, 4, 0x44, 0x54, 0x7e, 2, 0x22, 0x32, 0x7f,
+          7, 0x77, 0x87, 0x83, 5, 0x55, 0x65, 0x82, 8, 0x88, 0x98, 0x7c, 6, 0x66, 0x76, 0x7d,
+        },
+      },
+      SampleBytes{
+        SampleEncoding::Float32Le,
+        {
+          0, 0, 0x80, 0x3e, 0, 0, 0,    0xbf, 0, 0, 0x40, 0x3f, 0, 0, 0x80, 0xbf,
+          0, 0, 0,    0x3e, 0, 0, 0x80, 0xbe, 0, 0, 0,    0x3f, 0, 0, 0x40, 0xbf,
+        },
+        {
+          0, 0, 0x40, 0x3f, 0, 0, 0x80, 0x3e, 0, 0, 0x80, 0xbf, 0, 0, 0,    0xbf,
+          0, 0, 0,    0x3f, 0, 0, 0,    0x3e, 0, 0, 0x40, 0xbf, 0, 0, 0x80, 0xbe,
+        },
+      },
+    };
 
     for (auto const& fixture : fixtures)
     {

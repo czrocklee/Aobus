@@ -285,8 +285,10 @@ namespace
   {
   public:
     TempRoot()
-      : _path{std::filesystem::temp_directory_path() /
-              std::format("aobus-winui-credits-probe-{}", std::chrono::steady_clock::now().time_since_epoch().count())}
+      : _path{
+          std::filesystem::temp_directory_path() /
+            std::format("aobus-winui-credits-probe-{}", std::chrono::steady_clock::now().time_since_epoch().count()),
+        }
     {
       std::filesystem::create_directories(_path / "database");
     }
@@ -858,9 +860,11 @@ namespace
     void checkRowCommandNames(std::size_t const rowCount)
     {
       using ao::uimodel::TrackCreditRowAction;
-      auto const actions = std::array{std::pair{MessageId::TrackCreditMoveUp, TrackCreditRowAction::MoveUp},
-                                      std::pair{MessageId::TrackCreditMoveDown, TrackCreditRowAction::MoveDown},
-                                      std::pair{MessageId::TrackCreditDelete, TrackCreditRowAction::Delete}};
+      auto const actions = std::array{
+        std::pair{MessageId::TrackCreditMoveUp, TrackCreditRowAction::MoveUp},
+        std::pair{MessageId::TrackCreditMoveDown, TrackCreditRowAction::MoveDown},
+        std::pair{MessageId::TrackCreditDelete, TrackCreditRowAction::Delete},
+      };
 
       for (auto const& [id, action] : actions)
       {
@@ -1019,10 +1023,12 @@ namespace
 
     static std::vector<Credit> expectedCredits(std::string conductor, std::string soloist)
     {
-      return {{.name = std::move(conductor), .kind = CreditKind::Conductor, .role = "baton"},
-              {.name = std::move(soloist), .kind = CreditKind::Soloist, .role = "violin"},
-              {.name = "Accompanist", .kind = CreditKind::Performer, .role = "piano"},
-              {.name = "Accompanist", .kind = CreditKind::Performer, .role = "piano"}};
+      return {
+        {.name = std::move(conductor), .kind = CreditKind::Conductor, .role = "baton"},
+        {.name = std::move(soloist), .kind = CreditKind::Soloist, .role = "violin"},
+        {.name = "Accompanist", .kind = CreditKind::Performer, .role = "piano"},
+        {.name = "Accompanist", .kind = CreditKind::Performer, .role = "piano"},
+      };
     }
 
     void checkStored(std::string const& title, std::vector<Credit> const& credits, std::uint64_t revisionDelta)
@@ -1312,10 +1318,15 @@ namespace
       {
         return ao::rt::TrackChangeRecord{
           .trackId = id,
-          .fields = {{.field = "title",
-                      .oldValue = "",
-                      .newValue = "",
-                      .optReason = ao::rt::TrackFieldChangeReason::ExplicitClearRecorded}},
+          .fields =
+            {
+              {
+                .field = "title",
+                .oldValue = "",
+                .newValue = "",
+                .optReason = ao::rt::TrackFieldChangeReason::ExplicitClearRecorded,
+              },
+            },
         };
       };
       auto expected = expectRecorded ? std::vector{clearRecord(_outsideTrackId)}
@@ -1587,8 +1598,10 @@ namespace
         {
           auto sections = emptySections();
           sections[0].optValue = std::vector<Credit>{{.name = "Atlas", .kind = CreditKind::Conductor, .role = "baton"}};
-          sections[2].optValue = std::vector<Credit>{{.name = "Beta", .kind = CreditKind::Soloist, .role = "violin"},
-                                                     {.name = "Gamma", .kind = CreditKind::Soloist, .role = "cello"}};
+          sections[2].optValue = std::vector<Credit>{
+            {.name = "Beta", .kind = CreditKind::Soloist, .role = "violin"},
+            {.name = "Gamma", .kind = CreditKind::Soloist, .role = "cello"},
+          };
           show(sections, ao::uimodel::allTrackCreditKinds());
           _model.focusRow(2);
         });
@@ -1609,11 +1622,13 @@ namespace
         [this]
         {
           requireNativeRows(3);
-          check(
-            _model.entries() == std::vector<Credit>{{.name = "Beta", .kind = CreditKind::Soloist, .role = "violin"},
-                                                    {.name = "Gamma", .kind = CreditKind::Soloist, .role = "cello"},
-                                                    {.name = "Atlas", .kind = CreditKind::Soloist, .role = "baton"}},
-            "multirow reclassification retains values and appends to the destination segment");
+          check(_model.entries() ==
+                  std::vector<Credit>{
+                    {.name = "Beta", .kind = CreditKind::Soloist, .role = "violin"},
+                    {.name = "Gamma", .kind = CreditKind::Soloist, .role = "cello"},
+                    {.name = "Atlas", .kind = CreditKind::Soloist, .role = "baton"},
+                  },
+                "multirow reclassification retains values and appends to the destination segment");
           check(_model.focusedRow() == 2 && isFocusedWithin(inputs(MessageId::TrackCreditName)[2]),
                 "reclassification hydration keeps logical and native focus on the moved row");
           check(
@@ -3196,10 +3211,12 @@ namespace
       _steps.emplace_back(
         [this]
         {
-          check(
-            _model.entries() == std::vector<Credit>{{.name = "Anne", .kind = CreditKind::Soloist, .role = "piano"},
-                                                    {.name = "Anne", .kind = CreditKind::Soloist, .role = "violin"}},
-            "reorder preserves duplicate names and distinct roles");
+          check(_model.entries() ==
+                  std::vector<Credit>{
+                    {.name = "Anne", .kind = CreditKind::Soloist, .role = "piano"},
+                    {.name = "Anne", .kind = CreditKind::Soloist, .role = "violin"},
+                  },
+                "reorder preserves duplicate names and distinct roles");
           check(!button(MessageId::TrackCreditMoveUp, 0).IsEnabled(), "first entry cannot cross its kind boundary");
           checkRowCommandNames(2);
           check(automationName(button(MessageId::TrackCreditMoveUp, 1)) == L"Move credit 2 up" &&
@@ -3350,8 +3367,10 @@ namespace
         [this]
         {
           check(_model.entries() ==
-                  std::vector<Credit>{{.name = "Existing", .kind = CreditKind::Performer, .role = "piano"},
-                                      {.name = "Conductor", .kind = CreditKind::Performer, .role = "lead"}},
+                  std::vector<Credit>{
+                    {.name = "Existing", .kind = CreditKind::Performer, .role = "piano"},
+                    {.name = "Conductor", .kind = CreditKind::Performer, .role = "lead"},
+                  },
                 "native kind dropdown choice appends to destination and retains role");
           check(Media::VisualTreeHelper::GetOpenPopupsForXamlRoot(_scroll.XamlRoot()).Size() == 0,
                 "kind dropdown closes after its choice is applied");

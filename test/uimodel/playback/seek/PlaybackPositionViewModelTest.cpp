@@ -128,10 +128,12 @@ namespace ao::uimodel::test
       CHECK(log.last().immediateUpdate == false);
       CHECK(playbackTransport.state().elapsed == std::chrono::milliseconds{0});
 
-      viewModel.commitSliderUpdate({.action = SeekSliderAction::Commit,
-                                    .occurrenceId = occurrenceId,
-                                    .elapsed = std::chrono::milliseconds{500},
-                                    .endsPointerPreview = true});
+      viewModel.commitSliderUpdate({
+        .action = SeekSliderAction::Commit,
+        .occurrenceId = occurrenceId,
+        .elapsed = std::chrono::milliseconds{500},
+        .endsPointerPreview = true,
+      });
       fixture.executor.drain();
 
       CHECK(log.last().duration == expectedDuration);

@@ -88,10 +88,12 @@ namespace ao::winui::layout
     {
       auto button = makeNamed<Button>(name);
       button.MinWidth(kCompactButtonMinWidth);
-      button.Padding(Thickness{.Left = kCompactButtonHorizontalPadding,
-                               .Top = kCompactButtonVerticalPadding,
-                               .Right = kCompactButtonHorizontalPadding,
-                               .Bottom = kCompactButtonVerticalPadding});
+      button.Padding(Thickness{
+        .Left = kCompactButtonHorizontalPadding,
+        .Top = kCompactButtonVerticalPadding,
+        .Right = kCompactButtonHorizontalPadding,
+        .Bottom = kCompactButtonVerticalPadding,
+      });
       return button;
     }
 

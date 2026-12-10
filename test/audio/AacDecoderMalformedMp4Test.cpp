@@ -255,16 +255,20 @@ namespace ao::audio::test
   {
     // First raw access unit of stereo 48 kHz silence, encoded with FDK 2.0.3
     // (HE-AAC, VBR 1, implicit SBR). The LC core is at 24 kHz.
-    auto const silence = std::vector<std::uint8_t>{0x21, 0x11, 0x45, 0x00, 0x14, 0x50, 0x01, 0x46, 0xDD, 0xEA, 0x40,
-                                                   0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0xC0, 0x00, 0x60, 0x0E};
+    auto const silence = std::vector<std::uint8_t>{
+      0x21, 0x11, 0x45, 0x00, 0x14, 0x50, 0x01, 0x46, 0xDD, 0xEA, 0x40,
+      0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0xE0, 0xC0, 0x00, 0x60, 0x0E,
+    };
     auto packets = silence;
     packets.append_range(silence);
     packets.insert(packets.end(), silence.size(), 0xA5);
     packets.append_range(silence);
-    auto const data = makeSyntheticAacMp4({.asc = {0x13, 0x10},
-                                           .payload = std::move(packets),
-                                           .optSampleSize = static_cast<std::uint32_t>(silence.size()),
-                                           .sampleCount = 4});
+    auto const data = makeSyntheticAacMp4({
+      .asc = {0x13, 0x10},
+      .payload = std::move(packets),
+      .optSampleSize = static_cast<std::uint32_t>(silence.size()),
+      .sampleCount = 4,
+    });
     auto const temp = ao::test::TempFile{data, ".m4a"};
     auto decoderPtr = ao::test::requireValue(AacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
     REQUIRE(decoderPtr->streamInfo().sourceFormat.sampleRate == 48000);

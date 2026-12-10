@@ -48,12 +48,15 @@ namespace ao::rt::test
                                                      ViewId const sourceViewId)
   {
     return PlaybackTransport::PlaybackRequest{
-      .item = NowPlayingInfo{.trackId = trackId,
-                             .sourceViewId = sourceViewId,
-                             .coverArtId = coverArtId,
-                             .title = std::move(title),
-                             .artist = std::move(artist),
-                             .album = std::move(album)},
+      .item =
+        NowPlayingInfo{
+          .trackId = trackId,
+          .sourceViewId = sourceViewId,
+          .coverArtId = coverArtId,
+          .title = std::move(title),
+          .artist = std::move(artist),
+          .album = std::move(album),
+        },
       .input = audio::PlaybackInput{.filePath = std::string{filePath}, .duration = duration},
     };
   }
@@ -62,11 +65,13 @@ namespace ao::rt::test
   {
     auto status = audio::BackendProvider::Status{};
     status.descriptor.id = audio::BackendId{"mock_backend"};
-    status.devices.push_back(audio::Device{.id = audio::DeviceId{"mock_device"},
-                                           .displayName = "Mock Device",
-                                           .description = "A mock audio device",
-                                           .isDefault = true,
-                                           .backendId = audio::BackendId{"mock_backend"}});
+    status.devices.push_back(audio::Device{
+      .id = audio::DeviceId{"mock_device"},
+      .displayName = "Mock Device",
+      .description = "A mock audio device",
+      .isDefault = true,
+      .backendId = audio::BackendId{"mock_backend"},
+    });
     status.descriptor.supportedProfiles.push_back(
       audio::BackendProvider::ProfileDescriptor{.id = audio::ProfileId{audio::kProfileShared}});
     return status;

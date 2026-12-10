@@ -114,13 +114,17 @@ namespace ao::winui
       if (character >= 'A' && character <= 'Z')
       {
         return PunctuationKey{
-          .character = character, .virtualKey = kVirtualKeyA + static_cast<std::uint32_t>(character - 'A')};
+          .character = character,
+          .virtualKey = kVirtualKeyA + static_cast<std::uint32_t>(character - 'A'),
+        };
       }
 
       if (character >= '0' && character <= '9')
       {
         return PunctuationKey{
-          .character = character, .virtualKey = kVirtualKeyZero + static_cast<std::uint32_t>(character - '0')};
+          .character = character,
+          .virtualKey = kVirtualKeyZero + static_cast<std::uint32_t>(character - '0'),
+        };
       }
 
       // As above, the iterator type is a raw pointer only on libstdc++.
@@ -151,9 +155,11 @@ namespace ao::winui
       // A resolver that answers is authoritative, including when it answers
       // "this layout cannot reach that character". Falling back to the US table
       // there is how a shortcut ends up on the wrong physical key.
-      return optResolved ? std::optional{PunctuationKey{.character = character,
-                                                        .virtualKey = optResolved->virtualKey,
-                                                        .needsShift = optResolved->needsShift}}
+      return optResolved ? std::optional{PunctuationKey{
+                             .character = character,
+                             .virtualKey = optResolved->virtualKey,
+                             .needsShift = optResolved->needsShift,
+                           }}
                          : std::nullopt;
     }
 

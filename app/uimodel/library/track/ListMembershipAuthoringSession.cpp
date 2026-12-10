@@ -94,10 +94,12 @@ namespace ao::uimodel
 
           return requiredFormat(catalog,
                                 MessageId::ListMembershipRemovedWithPositions,
-                                {{"tag", tagExpression},
-                                 {"trackCount", changedTrackCount},
-                                 {"positionCount", forgottenPositionCount},
-                                 {"list", listName}});
+                                {
+                                  {"tag", tagExpression},
+                                  {"trackCount", changedTrackCount},
+                                  {"positionCount", forgottenPositionCount},
+                                  {"list", listName},
+                                });
         }
       }
 

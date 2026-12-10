@@ -31,20 +31,24 @@ namespace ao::audio::backend::detail
     {
       auto graph = flow::Graph{};
 
-      graph.nodes.push_back({.id = "wasapi-stream",
-                             .type = flow::NodeType::Stream,
-                             .name = "WASAPI Stream",
-                             .optFormat = state.optInputFormat,
-                             .objectPath = ""});
+      graph.nodes.push_back({
+        .id = "wasapi-stream",
+        .type = flow::NodeType::Stream,
+        .name = "WASAPI Stream",
+        .optFormat = state.optInputFormat,
+        .objectPath = "",
+      });
       graph.nodes.back().channelDelivery = state.channelDelivery;
       // The retained conversion describes client -> mix, not engine -> client.
       graph.nodes.back().channelDelivery.hasSharedConversion = false;
 
-      auto sink = flow::Node{.id = "wasapi-sink",
-                             .type = flow::NodeType::Sink,
-                             .name = state.routeAnchor,
-                             .optFormat = state.mixObservation.optFormat,
-                             .objectPath = state.routeAnchor};
+      auto sink = flow::Node{
+        .id = "wasapi-sink",
+        .type = flow::NodeType::Sink,
+        .name = state.routeAnchor,
+        .optFormat = state.mixObservation.optFormat,
+        .objectPath = state.routeAnchor,
+      };
 
       auto const mixChannels = state.mixObservation.channels;
       auto const mixMask = state.mixObservation.speakerMask;

@@ -399,14 +399,16 @@ namespace ao::gtk
                                                      Gtk::ScrolledWindow& scrolledWindow,
                                                      TrackSelectionController& selectionController,
                                                      Callbacks callbacks)
-    : _statePtr{std::make_shared<State>(asyncRuntime,
-                                        editing,
-                                        views,
-                                        viewId,
-                                        textCatalog,
-                                        scrolledWindow,
-                                        selectionController,
-                                        std::move(callbacks))}
+    : _statePtr{
+        std::make_shared<State>(asyncRuntime,
+                                editing,
+                                views,
+                                viewId,
+                                textCatalog,
+                                scrolledWindow,
+                                selectionController,
+                                std::move(callbacks)),
+      }
     , _columnPtr{makeColumn(_statePtr)}
   {
   }

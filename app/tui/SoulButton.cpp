@@ -150,9 +150,11 @@ namespace ao::tui
       constexpr std::uint8_t kContinuationMask = 0x3F;
       constexpr std::int32_t kContinuationBits = 6;
 
-      return std::string{static_cast<char>(kLeadByte),
-                         static_cast<char>(kSecondByteBase | (dots >> kContinuationBits)),
-                         static_cast<char>(kContinuationBase | (dots & kContinuationMask))};
+      return std::string{
+        static_cast<char>(kLeadByte),
+        static_cast<char>(kSecondByteBase | (dots >> kContinuationBits)),
+        static_cast<char>(kContinuationBase | (dots & kContinuationMask)),
+      };
     }
 
     void addSoulDot(SoulCanvas& canvas, SoulDot const dot, SoulDotSample const sample)

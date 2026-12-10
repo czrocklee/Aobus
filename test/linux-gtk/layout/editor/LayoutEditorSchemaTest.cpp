@@ -34,61 +34,64 @@ namespace ao::gtk::layout::editor::test
     auto const tempDir = ao::test::TempDir{};
     auto ownerPtr = ao::gtk::test::makeRuntime(tempDir);
     auto registry = ComponentRegistry{};
-    registerStandardComponents(
-      registry,
-      ownerPtr->runtime(),
-      uimodel::LibraryEditing{ownerPtr->libraryCommands()},
-      ShellLayoutCollaborators{.textCatalog = ao::test::englishMessageCatalog(),
-                               .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
+    registerStandardComponents(registry,
+                               ownerPtr->runtime(),
+                               uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                               ShellLayoutCollaborators{
+                                 .textCatalog = ao::test::englishMessageCatalog(),
+                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                               });
 
     auto const& schemas = registry.schema().components();
 
     SECTION("all 44 component types have schema entries")
     {
-      auto const expected = std::set<std::string>{"absoluteCanvas",
-                                                  "actionButton",
-                                                  "app.menuBar",
-                                                  "box",
-                                                  "centerBox",
-                                                  "collapsibleSplit",
-                                                  "label",
-                                                  "library.listTree",
-                                                  "library.openLibraryButton",
-                                                  "menuButton",
-                                                  "playback.audioPipelinePanel",
-                                                  "playback.currentArtistLabel",
-                                                  "playback.currentTitleLabel",
-                                                  "playback.image",
-                                                  "playback.outputDeviceSelector",
-                                                  "playback.qualityIndicator",
-                                                  "playback.seekSlider",
-                                                  "playback.soulButton",
-                                                  "playback.soulPlayPauseButton",
-                                                  "playback.timeLabel",
-                                                  "playback.transportButton",
-                                                  "playback.volumeControl",
-                                                  "responsiveClass",
-                                                  "scroll",
-                                                  "separator",
-                                                  "spacer",
-                                                  "split",
-                                                  "status.activity",
-                                                  "status.message",
-                                                  "status.nowPlaying",
-                                                  "status.playbackDetails",
-                                                  "status.selectionInfo",
-                                                  "status.trackCount",
-                                                  "tabs",
-                                                  "track.coverArt",
-                                                  "track.detailScope",
-                                                  "track.detailUndoBar",
-                                                  "track.fieldGrid",
-                                                  "track.presentationButton",
-                                                  "track.quickFilter",
-                                                  "track.selectionRegion",
-                                                  "track.table",
-                                                  "track.tagEditor",
-                                                  "workspace.withDetailPane"};
+      auto const expected = std::set<std::string>{
+        "absoluteCanvas",
+        "actionButton",
+        "app.menuBar",
+        "box",
+        "centerBox",
+        "collapsibleSplit",
+        "label",
+        "library.listTree",
+        "library.openLibraryButton",
+        "menuButton",
+        "playback.audioPipelinePanel",
+        "playback.currentArtistLabel",
+        "playback.currentTitleLabel",
+        "playback.image",
+        "playback.outputDeviceSelector",
+        "playback.qualityIndicator",
+        "playback.seekSlider",
+        "playback.soulButton",
+        "playback.soulPlayPauseButton",
+        "playback.timeLabel",
+        "playback.transportButton",
+        "playback.volumeControl",
+        "responsiveClass",
+        "scroll",
+        "separator",
+        "spacer",
+        "split",
+        "status.activity",
+        "status.message",
+        "status.nowPlaying",
+        "status.playbackDetails",
+        "status.selectionInfo",
+        "status.trackCount",
+        "tabs",
+        "track.coverArt",
+        "track.detailScope",
+        "track.detailUndoBar",
+        "track.fieldGrid",
+        "track.presentationButton",
+        "track.quickFilter",
+        "track.selectionRegion",
+        "track.table",
+        "track.tagEditor",
+        "workspace.withDetailPane",
+      };
       auto actual = std::set<std::string>{};
 
       for (auto const& schema : schemas)
@@ -133,17 +136,19 @@ namespace ao::gtk::layout::editor::test
 
     SECTION("container classification exactly matches the standard component inventory")
     {
-      auto const expectedContainers = std::set<std::string>{"absoluteCanvas",
-                                                            "box",
-                                                            "centerBox",
-                                                            "collapsibleSplit",
-                                                            "responsiveClass",
-                                                            "scroll",
-                                                            "split",
-                                                            "tabs",
-                                                            "track.detailScope",
-                                                            "track.selectionRegion",
-                                                            "workspace.withDetailPane"};
+      auto const expectedContainers = std::set<std::string>{
+        "absoluteCanvas",
+        "box",
+        "centerBox",
+        "collapsibleSplit",
+        "responsiveClass",
+        "scroll",
+        "split",
+        "tabs",
+        "track.detailScope",
+        "track.selectionRegion",
+        "workspace.withDetailPane",
+      };
 
       for (auto const& schema : schemas)
       {

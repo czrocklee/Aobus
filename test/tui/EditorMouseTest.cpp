@@ -27,10 +27,13 @@ namespace ao::tui::test
     {
       auto const optBox = findTextCells(screen, label);
       REQUIRE(optBox);
-      return ftxui::Event::Mouse(
-        "",
-        ftxui::Mouse{
-          .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min});
+      return ftxui::Event::Mouse("",
+                                 ftxui::Mouse{
+                                   .button = ftxui::Mouse::Left,
+                                   .motion = ftxui::Mouse::Pressed,
+                                   .x = optBox->x_min,
+                                   .y = optBox->y_min,
+                                 });
     }
   } // namespace
 
@@ -157,15 +160,20 @@ namespace ao::tui::test
 
   TEST_CASE("TrackPropertiesEditor - clicking an inline completion accepts that candidate")
   {
-    auto editor = makeEditor(
-      {{"Blue", ""}},
-      [](rt::TrackField, std::string_view text, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        return rt::CompletionResult{.replaceBegin = 0,
-                                    .replaceEnd = text.size(),
-                                    .items = {{.displayText = "First album", .insertText = "First album"},
-                                              {.displayText = "Second album", .insertText = "Second album"}}};
-      });
+    auto editor =
+      makeEditor({{"Blue", ""}},
+                 [](rt::TrackField, std::string_view text, std::size_t) -> std::optional<rt::CompletionResult>
+                 {
+                   return rt::CompletionResult{
+                     .replaceBegin = 0,
+                     .replaceEnd = text.size(),
+                     .items =
+                       {
+                         {.displayText = "First album", .insertText = "First album"},
+                         {.displayText = "Second album", .insertText = "Second album"},
+                       },
+                   };
+                 });
     focusRow(editor, "Album");
     typeText(editor, "a");
     auto const rendered = renderElement(editor.renderModal(48, 18), 48, 18);

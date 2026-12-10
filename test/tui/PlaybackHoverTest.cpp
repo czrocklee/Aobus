@@ -30,12 +30,14 @@ namespace ao::tui::test
     void paintPlayback(HitRegions& hit, rt::PlaybackTransportSnapshot const& state, std::int32_t const columns)
     {
       std::ignore = renderElement(playbackBar(ao::test::englishMessageCatalog(),
-                                              {.playbackState = &state,
-                                               .displayElapsed = state.elapsed,
-                                               .soulButtonBox = &hit.soulButtonBox,
-                                               .playbackModeBox = &hit.playbackModeBox,
-                                               .metadataHitRegions = &hit.playbackMetadata,
-                                               .terminalColumns = columns}),
+                                              {
+                                                .playbackState = &state,
+                                                .displayElapsed = state.elapsed,
+                                                .soulButtonBox = &hit.soulButtonBox,
+                                                .playbackModeBox = &hit.playbackModeBox,
+                                                .metadataHitRegions = &hit.playbackMetadata,
+                                                .terminalColumns = columns,
+                                              }),
                                   columns,
                                   1);
     }
@@ -81,10 +83,12 @@ namespace ao::tui::test
     paintPlayback(fixture.hitRegions, state, columns);
     auto const before = fixture.hitRegions.playbackModeBox;
     REQUIRE_FALSE(before.IsEmpty());
-    auto const mouse = ftxui::Mouse{.button = ftxui::Mouse::Left,
-                                    .motion = ftxui::Mouse::Moved,
-                                    .x = pointAtLeftEdge ? before.x_min : before.x_max,
-                                    .y = before.y_min};
+    auto const mouse = ftxui::Mouse{
+      .button = ftxui::Mouse::Left,
+      .motion = ftxui::Mouse::Moved,
+      .x = pointAtLeftEdge ? before.x_min : before.x_max,
+      .y = before.y_min,
+    };
     REQUIRE(events.tryHandleEvent(ftxui::Event::Mouse("", mouse)));
     REQUIRE(events.hoveredButton() == HoveredButton::PlaybackMode);
 
@@ -95,10 +99,12 @@ namespace ao::tui::test
     {
       return renderElement(
         statusBar(library.textCatalog(),
-                  {.terminalColumns = columns,
-                   .settingsButtonBox = &settingsBox,
-                   .hoveredPlaybackMode = events.hoveredButton() == HoveredButton::PlaybackMode ? &mode : nullptr,
-                   .actionHitRegions = &actions},
+                  {
+                    .terminalColumns = columns,
+                    .settingsButtonBox = &settingsBox,
+                    .hoveredPlaybackMode = events.hoveredButton() == HoveredButton::PlaybackMode ? &mode : nullptr,
+                    .actionHitRegions = &actions,
+                  },
                   defaultKeymapPlan()),
         columns,
         1);

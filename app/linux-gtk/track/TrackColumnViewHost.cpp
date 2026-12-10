@@ -32,7 +32,7 @@ namespace ao::gtk
     , _columnControllerPtr{std::make_unique<TrackColumnController>(*_columnViewPtr,
                                                                    columnLayouts,
                                                                    _textCatalog,
-                                                                   listId)}
+                                                                   listId),}
     , _selectionControllerPtr{std::make_unique<TrackSelectionController>(*_columnViewPtr, modelPtr, selectionModelPtr)}
   {
     connectSelectionSignals();

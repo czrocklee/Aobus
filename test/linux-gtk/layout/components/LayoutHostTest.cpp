@@ -98,11 +98,13 @@ namespace ao::gtk::layout::test
     auto stateStore = FakeLayoutComponentStateStore{};
     auto session = uimodel::LayoutSession{&stateStore};
     auto buildSnapshot = session.buildSnapshot(LayoutComponentStateDocument{.preset = "classic"}, false).value();
-    auto ctx = LayoutBuildContext{.registry = registry,
-                                  .actionRegistry = actionRegistry,
-                                  .parentWindow = window,
-                                  .session = session,
-                                  .buildSnapshot = std::move(buildSnapshot)};
+    auto ctx = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actionRegistry,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
 
     auto host = LayoutHost{};
     // LayoutHost does not own LayoutSession advancement. This lower-level
@@ -214,21 +216,24 @@ namespace ao::gtk::layout::test
       auto window2 = Gtk::Window{};
       auto const tempDir2 = ao::test::TempDir{};
       auto ownerPtr = makeRuntime(tempDir2);
-      registerStandardComponents(
-        registry2,
-        ownerPtr->runtime(),
-        uimodel::LibraryEditing{ownerPtr->libraryCommands()},
-        ShellLayoutCollaborators{.textCatalog = ao::test::englishMessageCatalog(),
-                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
+      registerStandardComponents(registry2,
+                                 ownerPtr->runtime(),
+                                 uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                                 ShellLayoutCollaborators{
+                                   .textCatalog = ao::test::englishMessageCatalog(),
+                                   .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                                 });
 
       auto const actionRegistry2 = ActionRegistry{registry2.schema()};
       auto session2 = uimodel::LayoutSession{};
       auto buildSnapshot2 = session2.buildSnapshot().value();
-      auto const ctx2 = LayoutBuildContext{.registry = registry2,
-                                           .actionRegistry = actionRegistry2,
-                                           .parentWindow = window2,
-                                           .session = session2,
-                                           .buildSnapshot = std::move(buildSnapshot2)};
+      auto const ctx2 = LayoutBuildContext{
+        .registry = registry2,
+        .actionRegistry = actionRegistry2,
+        .parentWindow = window2,
+        .session = session2,
+        .buildSnapshot = std::move(buildSnapshot2),
+      };
 
       auto doc = LayoutDocument{};
       doc.root.type = "status.message";
@@ -272,11 +277,13 @@ namespace ao::gtk::layout::test
     auto const install = [&](
                            ComponentRegistry const& registry, ActionRegistry const& actions, LayoutDocument const& doc)
     {
-      auto const ctx = LayoutBuildContext{.registry = registry,
-                                          .actionRegistry = actions,
-                                          .parentWindow = window,
-                                          .session = session,
-                                          .buildSnapshot = session.buildSnapshot().value()};
+      auto const ctx = LayoutBuildContext{
+        .registry = registry,
+        .actionRegistry = actions,
+        .parentWindow = window,
+        .session = session,
+        .buildSnapshot = session.buildSnapshot().value(),
+      };
       auto tree = ao::test::requireValue(host.prepare(ctx, preparedLayout(doc)));
       session.apply(doc, {}, tree.generation());
       host.commit(std::move(tree));
@@ -289,9 +296,11 @@ namespace ao::gtk::layout::test
     };
 
     auto doc = LayoutDocument{};
-    doc.root = LayoutNode{.type = "box",
-                          .children = {{.id = "probe-child", .type = "label"}},
-                          .optTooltip = BoxedLayoutNode{LayoutNode{.id = "probe-tooltip", .type = "label"}}};
+    doc.root = LayoutNode{
+      .type = "box",
+      .children = {{.id = "probe-child", .type = "label"}},
+      .optTooltip = BoxedLayoutNode{LayoutNode{.id = "probe-tooltip", .type = "label"}},
+    };
     install(registryA, actionsA, doc);
     checkProbe("probe-child", "A/Main");
     checkProbe("probe-tooltip", "A/Tooltip");
@@ -357,11 +366,13 @@ namespace ao::gtk::layout::test
     auto const actions = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = session.buildSnapshot().value();
-    auto context = LayoutBuildContext{.registry = registry,
-                                      .actionRegistry = actions,
-                                      .parentWindow = window,
-                                      .session = session,
-                                      .buildSnapshot = std::move(buildSnapshot)};
+    auto context = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actions,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
     auto host = LayoutHost{};
     auto prepare = [&](LayoutDocument const& document)
     {

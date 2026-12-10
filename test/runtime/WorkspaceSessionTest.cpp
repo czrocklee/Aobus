@@ -250,11 +250,13 @@ namespace ao::rt::test
     CHECK(secondState.filterExpression == "$title ~ \"Second\"");
     CHECK(secondState.presentation == secondPresentation);
     auto const launch = ao::test::requireValue(runtime.views().capturePlaybackLaunchSpec(restored.openViews[1]));
-    auto const expectedOrder = std::vector<TrackSortTerm>{{TrackSortField::DiscNumber, false},
-                                                          {TrackSortField::TrackNumber, false},
-                                                          {TrackSortField::AlbumArtist, true},
-                                                          {TrackSortField::Album, true},
-                                                          {TrackSortField::Title, true}};
+    auto const expectedOrder = std::vector<TrackSortTerm>{
+      {TrackSortField::DiscNumber, false},
+      {TrackSortField::TrackNumber, false},
+      {TrackSortField::AlbumArtist, true},
+      {TrackSortField::Album, true},
+      {TrackSortField::Title, true},
+    };
     CHECK(launch.order.sortBy == expectedOrder);
     CHECK(runtime.workspace().customPresets().empty());
 

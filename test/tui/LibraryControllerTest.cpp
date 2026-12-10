@@ -190,9 +190,11 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     auto const alpha = fixture.addTrack({.title = "Alpha", .artist = "Middle"});
-    auto const bravo = fixture.addTrack({.title = "Bravo",
-                                         .artist = "Middle",
-                                         .uri = audio::test::requireAudioFixture("vbr_no_seek_table.mp3").string()});
+    auto const bravo = fixture.addTrack({
+      .title = "Bravo",
+      .artist = "Middle",
+      .uri = audio::test::requireAudioFixture("vbr_no_seek_table.mp3").string(),
+    });
     auto const charlie = fixture.addTrack({.title = "Charlie", .artist = "Early"});
     fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, rt::BuiltinPreset::Songs);
     auto controller = fixture.makeController();
@@ -1108,24 +1110,30 @@ namespace ao::tui::test
   TEST_CASE("LibraryController - revealTrack selects a track after presentation reorder")
   {
     auto fixture = LibraryControllerFixture{};
-    auto const lastId = fixture.addTrack(library::test::TrackSpec{.title = "B One",
-                                                                  .artist = "Artist",
-                                                                  .album = "Album B",
-                                                                  .albumArtist = "Artist",
-                                                                  .uri = "b1.flac",
-                                                                  .year = 2021});
-    auto const targetId = fixture.addTrack(library::test::TrackSpec{.title = "A One",
-                                                                    .artist = "Artist",
-                                                                    .album = "Album A",
-                                                                    .albumArtist = "Artist",
-                                                                    .uri = "a1.flac",
-                                                                    .year = 2020});
-    auto const secondId = fixture.addTrack(library::test::TrackSpec{.title = "A Two",
-                                                                    .artist = "Artist",
-                                                                    .album = "Album A",
-                                                                    .albumArtist = "Artist",
-                                                                    .uri = "a2.flac",
-                                                                    .year = 2020});
+    auto const lastId = fixture.addTrack(library::test::TrackSpec{
+      .title = "B One",
+      .artist = "Artist",
+      .album = "Album B",
+      .albumArtist = "Artist",
+      .uri = "b1.flac",
+      .year = 2021,
+    });
+    auto const targetId = fixture.addTrack(library::test::TrackSpec{
+      .title = "A One",
+      .artist = "Artist",
+      .album = "Album A",
+      .albumArtist = "Artist",
+      .uri = "a1.flac",
+      .year = 2020,
+    });
+    auto const secondId = fixture.addTrack(library::test::TrackSpec{
+      .title = "A Two",
+      .artist = "Artist",
+      .album = "Album A",
+      .albumArtist = "Artist",
+      .uri = "a2.flac",
+      .year = 2020,
+    });
 
     auto controller = fixture.makeController();
     REQUIRE(controller.setPresentation(rt::BuiltinPreset::Albums) == "View: albums");
@@ -1240,9 +1248,19 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     auto const olderId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Older", .artist = "Same Artist", .album = "Z Album", .uri = "older.flac", .year = 2000});
+      .title = "Older",
+      .artist = "Same Artist",
+      .album = "Z Album",
+      .uri = "older.flac",
+      .year = 2000,
+    });
     fixture.addTrack(library::test::TrackSpec{
-      .title = "Newer", .artist = "Same Artist", .album = "A Album", .uri = "newer.flac", .year = 2025});
+      .title = "Newer",
+      .artist = "Same Artist",
+      .album = "A Album",
+      .uri = "newer.flac",
+      .year = 2025,
+    });
 
     auto controller = fixture.makeController();
     REQUIRE(controller.tracks().size() == 2);
@@ -1262,11 +1280,26 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     fixture.addTrack(library::test::TrackSpec{
-      .title = "A One", .artist = "Artist", .album = "Album A", .albumArtist = "Artist", .year = 2020});
+      .title = "A One",
+      .artist = "Artist",
+      .album = "Album A",
+      .albumArtist = "Artist",
+      .year = 2020,
+    });
     fixture.addTrack(library::test::TrackSpec{
-      .title = "A Two", .artist = "Artist", .album = "Album A", .albumArtist = "Artist", .year = 2020});
+      .title = "A Two",
+      .artist = "Artist",
+      .album = "Album A",
+      .albumArtist = "Artist",
+      .year = 2020,
+    });
     fixture.addTrack(library::test::TrackSpec{
-      .title = "B One", .artist = "Artist", .album = "Album B", .albumArtist = "Artist", .year = 2021});
+      .title = "B One",
+      .artist = "Artist",
+      .album = "Album B",
+      .albumArtist = "Artist",
+      .year = 2021,
+    });
 
     auto controller = fixture.makeController();
 
@@ -1568,11 +1601,26 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     auto const alphaId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Alpha", .artist = "Same Artist", .album = "Alpha Album", .uri = "alpha.flac", .year = 2000});
+      .title = "Alpha",
+      .artist = "Same Artist",
+      .album = "Alpha Album",
+      .uri = "alpha.flac",
+      .year = 2000,
+    });
     auto const bravoId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Bravo", .artist = "Same Artist", .album = "Bravo Album", .uri = "bravo.flac", .year = 2020});
+      .title = "Bravo",
+      .artist = "Same Artist",
+      .album = "Bravo Album",
+      .uri = "bravo.flac",
+      .year = 2020,
+    });
     auto const charlieId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Charlie", .artist = "Same Artist", .album = "Charlie Album", .uri = "charlie.flac", .year = 2010});
+      .title = "Charlie",
+      .artist = "Same Artist",
+      .album = "Charlie Album",
+      .uri = "charlie.flac",
+      .year = 2010,
+    });
     auto controller = fixture.makeController();
     REQUIRE(controller.tracks().size() == 3);
     REQUIRE(controller.tracks()[0].id == alphaId);
@@ -1601,11 +1649,26 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     auto const alphaId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Alpha", .artist = "Same Artist", .album = "Alpha Album", .uri = "alpha.flac", .year = 2000});
+      .title = "Alpha",
+      .artist = "Same Artist",
+      .album = "Alpha Album",
+      .uri = "alpha.flac",
+      .year = 2000,
+    });
     auto const bravoId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Bravo", .artist = "Same Artist", .album = "Bravo Album", .uri = "bravo.flac", .year = 2020});
+      .title = "Bravo",
+      .artist = "Same Artist",
+      .album = "Bravo Album",
+      .uri = "bravo.flac",
+      .year = 2020,
+    });
     auto const charlieId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Charlie", .artist = "Same Artist", .album = "Charlie Album", .uri = "charlie.flac", .year = 2010});
+      .title = "Charlie",
+      .artist = "Same Artist",
+      .album = "Charlie Album",
+      .uri = "charlie.flac",
+      .year = 2010,
+    });
     auto controller = fixture.makeController();
     REQUIRE(controller.tracks()[1].id == bravoId);
 
@@ -1629,11 +1692,26 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     auto const alphaId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Alpha", .artist = "Same Artist", .album = "Alpha Album", .uri = "alpha.flac", .year = 2000});
+      .title = "Alpha",
+      .artist = "Same Artist",
+      .album = "Alpha Album",
+      .uri = "alpha.flac",
+      .year = 2000,
+    });
     auto const bravoId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Bravo", .artist = "Same Artist", .album = "Bravo Album", .uri = "bravo.flac", .year = 2020});
+      .title = "Bravo",
+      .artist = "Same Artist",
+      .album = "Bravo Album",
+      .uri = "bravo.flac",
+      .year = 2020,
+    });
     auto const charlieId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Charlie", .artist = "Same Artist", .album = "Charlie Album", .uri = "charlie.flac", .year = 2010});
+      .title = "Charlie",
+      .artist = "Same Artist",
+      .album = "Charlie Album",
+      .uri = "charlie.flac",
+      .year = 2010,
+    });
 
     SECTION("a rejected filter leaves the running selection exactly as it was")
     {
@@ -1800,9 +1878,19 @@ namespace ao::tui::test
   {
     auto fixture = LibraryControllerFixture{};
     auto const olderId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Older", .artist = "Same Artist", .album = "Z Album", .uri = "older.flac", .year = 2000});
+      .title = "Older",
+      .artist = "Same Artist",
+      .album = "Z Album",
+      .uri = "older.flac",
+      .year = 2000,
+    });
     auto const newerId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Newer", .artist = "Same Artist", .album = "A Album", .uri = "newer.flac", .year = 2025});
+      .title = "Newer",
+      .artist = "Same Artist",
+      .album = "A Album",
+      .uri = "newer.flac",
+      .year = 2025,
+    });
     auto controller = fixture.makeController();
     REQUIRE(controller.tracks().size() == 2);
     REQUIRE(controller.tracks()[0].id == newerId);

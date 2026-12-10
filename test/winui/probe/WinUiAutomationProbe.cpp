@@ -153,9 +153,11 @@ namespace
 
   ao::audio::OutputDeviceSelection missingOutput()
   {
-    return {.backendId = ao::audio::kBackendWasapi,
-            .deviceId = ao::audio::DeviceId{"unavailable-probe-device"},
-            .profileId = ao::audio::kProfileShared};
+    return {
+      .backendId = ao::audio::kBackendWasapi,
+      .deviceId = ao::audio::DeviceId{"unavailable-probe-device"},
+      .profileId = ao::audio::kProfileShared,
+    };
   }
 
   constexpr auto kPrimaryOffset = std::chrono::milliseconds{250};
@@ -338,11 +340,13 @@ namespace
     if (peer.IsControlElement() && isNameRequired(role))
     {
       auto const name = peer.GetName();
-      result.controls.push_back({.role = role,
-                                 .id = winrt::to_string(id),
-                                 .name = winrt::to_string(name),
-                                 .scopes = scopes,
-                                 .offscreen = peer.IsOffscreen()});
+      result.controls.push_back({
+        .role = role,
+        .id = winrt::to_string(id),
+        .name = winrt::to_string(name),
+        .scopes = scopes,
+        .offscreen = peer.IsOffscreen(),
+      });
 
       if (!hasWords(name))
       {
@@ -1325,7 +1329,10 @@ namespace
       auto const& transport = _sessionPtr->runtime().playback().snapshot().transport;
       auto const device = ao::winui::test::silentAudioDevice();
       auto const discard = ao::audio::OutputDeviceSelection{
-        .backendId = device.backendId, .deviceId = device.id, .profileId = ao::audio::kProfileShared};
+        .backendId = device.backendId,
+        .deviceId = device.id,
+        .profileId = ao::audio::kProfileShared,
+      };
       return tryCheckPrimary(
         transport.ready && !transport.output.optPendingOutputSelection && transport.output.selectedDevice == discard,
         "refusing playback without the fixed, ready discard-only endpoint");
@@ -1918,7 +1925,10 @@ namespace
     {
       auto const silent = ao::winui::test::silentAudioDevice();
       auto const wanted = ao::audio::OutputDeviceSelection{
-        .backendId = silent.backendId, .deviceId = silent.id, .profileId = ao::audio::kProfileShared};
+        .backendId = silent.backendId,
+        .deviceId = silent.id,
+        .profileId = ao::audio::kProfileShared,
+      };
       auto const& output = _sessionPtr->runtime().playback().snapshot().transport.output;
       check(!output.optPendingOutputSelection && output.selectedDevice == wanted &&
               _sessionPtr->settings().preferredOutputSelection == wanted,
@@ -3220,10 +3230,12 @@ namespace
       std::filesystem::create_directories(path.parent_path());
       constexpr std::uint32_t kSampleRate = 8000;
       auto const samples = static_cast<std::size_t>(duration.count()) * kSampleRate;
-      auto const wav = ao::test::wav::makeWav({.channels = 1,
-                                               .sampleRate = kSampleRate,
-                                               .bitsPerSample = 16,
-                                               .audioData = std::vector<std::uint8_t>(2 * samples)});
+      auto const wav = ao::test::wav::makeWav({
+        .channels = 1,
+        .sampleRate = kSampleRate,
+        .bitsPerSample = 16,
+        .audioData = std::vector<std::uint8_t>(2 * samples),
+      });
       auto output = std::ofstream{};
       output.exceptions(std::ios::badbit | std::ios::failbit);
       output.open(path, std::ios::binary | std::ios::trunc);

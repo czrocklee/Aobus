@@ -73,11 +73,14 @@ namespace ao::rt::test
     auto const finalIds = std::to_array<TrackId>({TrackId{10}, TrackId{30}, TrackId{40}, TrackId{50}});
     source.replaceWithBatch(finalIds,
                             delta::RegularTrackEditScript{
-                              .edits = {delta::RemoveRange{.start = 1, .trackIds = {TrackId{20}}},
-                                        delta::InsertRange{
-                                          .start = 2,
-                                          .trackIds = {TrackId{40}, TrackId{50}},
-                                        }},
+                              .edits =
+                                {
+                                  delta::RemoveRange{.start = 1, .trackIds = {TrackId{20}}},
+                                  delta::InsertRange{
+                                    .start = 2,
+                                    .trackIds = {TrackId{40}, TrackId{50}},
+                                  },
+                                },
                             });
 
     REQUIRE(observedBatches.size() == 1);

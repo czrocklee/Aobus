@@ -66,12 +66,14 @@ namespace ao::cli::test
     auto result = fixture.run({"init"});
     REQUIRE(result.status == 0);
 
-    result = fixture.run({"track",
-                          "show",
-                          "--filter",
-                          "$title ~ \"Test\"",
-                          "--format",
-                          R"format($artist + " - " + $title + " (" + @codec + ")")format"});
+    result = fixture.run({
+      "track",
+      "show",
+      "--filter",
+      "$title ~ \"Test\"",
+      "--format",
+      R"format($artist + " - " + $title + " (" + @codec + ")")format",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(result.out == "Test Artist - Test Title (FLAC)\n");
@@ -491,33 +493,35 @@ namespace ao::cli::test
     auto const fixture = CliFixture{};
     auto const trackId = fixture.addTrack(library::test::makeEmptyTrackSpec("track.flac"));
 
-    auto result = fixture.run({"track",
-                               "update",
-                               std::to_string(trackId.raw()),
-                               "--album-artist",
-                               "Album Artist",
-                               "--genre",
-                               "Jazz",
-                               "--composer",
-                               "Composer",
-                               "--work",
-                               "Work",
-                               "--movement",
-                               "Finale",
-                               "--year",
-                               "1984",
-                               "--track-number",
-                               "7",
-                               "--track-total",
-                               "11",
-                               "--disc-number",
-                               "2",
-                               "--disc-total",
-                               "3",
-                               "--movement-number",
-                               "4",
-                               "--movement-total",
-                               "5"});
+    auto result = fixture.run({
+      "track",
+      "update",
+      std::to_string(trackId.raw()),
+      "--album-artist",
+      "Album Artist",
+      "--genre",
+      "Jazz",
+      "--composer",
+      "Composer",
+      "--work",
+      "Work",
+      "--movement",
+      "Finale",
+      "--year",
+      "1984",
+      "--track-number",
+      "7",
+      "--track-total",
+      "11",
+      "--disc-number",
+      "2",
+      "--disc-total",
+      "3",
+      "--movement-number",
+      "4",
+      "--movement-total",
+      "5",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
 
@@ -664,15 +668,17 @@ namespace ao::cli::test
       fixture.addTrack(library::test::TrackSpec{.title = "First", .uri = "first.flac", .tags = {"old"}});
     auto const secondId = fixture.addTrack(library::test::TrackSpec{.title = "Second", .uri = "second.flac"});
 
-    auto result = fixture.run({"track",
-                               "update",
-                               std::to_string(firstId.raw()),
-                               "--title",
-                               "Renamed",
-                               "--add-tag",
-                               "fav",
-                               "--remove-tag",
-                               "old"});
+    auto result = fixture.run({
+      "track",
+      "update",
+      std::to_string(firstId.raw()),
+      "--title",
+      "Renamed",
+      "--add-tag",
+      "fav",
+      "--remove-tag",
+      "old",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     CHECK(contains(result.out, "updated 1 of 1 matched track(s)"));
@@ -792,17 +798,19 @@ namespace ao::cli::test
     auto result = fixture.run({"track", "update", std::to_string(thirdId.raw()), "--genre", "Rock"});
     REQUIRE(result.status == 0);
 
-    result = fixture.run({"-O",
-                          "json",
-                          "track",
-                          "update",
-                          std::to_string(firstId.raw()),
-                          std::to_string(secondId.raw()),
-                          std::to_string(thirdId.raw()),
-                          "--genre",
-                          "Rock",
-                          "--add-tag",
-                          "fav"});
+    result = fixture.run({
+      "-O",
+      "json",
+      "track",
+      "update",
+      std::to_string(firstId.raw()),
+      std::to_string(secondId.raw()),
+      std::to_string(thirdId.raw()),
+      "--genre",
+      "Rock",
+      "--add-tag",
+      "fav",
+    });
     REQUIRE(result.status == 0);
     CHECK(result.err.empty());
     requireJsonLineParses(result.out);
@@ -913,16 +921,18 @@ namespace ao::cli::test
       filter = R"($title = "Missing")";
     }
 
-    checkDomainFailure(fixture.run({"track",
-                                    "update",
-                                    "--filter",
-                                    filter,
-                                    "--title",
-                                    "Renamed",
-                                    "--add-tag",
-                                    "Caf\u00e9",
-                                    "--remove-tag",
-                                    "Cafe\u0301"}),
+    checkDomainFailure(fixture.run({
+                         "track",
+                         "update",
+                         "--filter",
+                         filter,
+                         "--title",
+                         "Renamed",
+                         "--add-tag",
+                         "Caf\u00e9",
+                         "--remove-tag",
+                         "Cafe\u0301",
+                       }),
                        "A tag cannot be both added and removed");
 
     auto const result = fixture.run({"-O", "json", "track", "show", std::to_string(trackId.raw())});
@@ -938,7 +948,11 @@ namespace ao::cli::test
   {
     auto fixture = CliFixture{};
     auto const trackId = fixture.addTrack(library::test::TrackSpec{
-      .title = "Before", .uri = "track.flac", .tags = {"live"}, .customMetadata = {{"mood", "bright"}}});
+      .title = "Before",
+      .uri = "track.flac",
+      .tags = {"live"},
+      .customMetadata = {{"mood", "bright"}},
+    });
     auto const id = std::to_string(trackId.raw());
 
     auto const checkFilters = [&](auto... options)
@@ -1110,12 +1124,14 @@ namespace ao::cli::test
   {
     auto const fixture = CliFixture{};
     auto title = std::string{"Quote \"Title\"\nSecond Line"};
-    fixture.addTrack(library::test::TrackSpec{.title = title,
-                                              .artist = "Artist \\ Name",
-                                              .album = "Album",
-                                              .uri = "special.flac",
-                                              .tags = {"fav"},
-                                              .customMetadata = {{"mood", "bright\nsharp"}}});
+    fixture.addTrack(library::test::TrackSpec{
+      .title = title,
+      .artist = "Artist \\ Name",
+      .album = "Album",
+      .uri = "special.flac",
+      .tags = {"fav"},
+      .customMetadata = {{"mood", "bright\nsharp"}},
+    });
 
     auto result = fixture.run({"-O", "yaml", "track", "show"});
     REQUIRE(result.status == 0);

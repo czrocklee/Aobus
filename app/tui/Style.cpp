@@ -278,9 +278,11 @@ namespace ao::tui::style
     using namespace ftxui;
     auto linesPtr =
       options.separateBorders ? hbox({separatorCharacter("│"), separatorCharacter("│")}) : separatorCharacter("│");
-    auto dividerPtr = vbox({text(options.separateBorders ? "╮╭" : "┬"),
-                            std::move(linesPtr) | flex,
-                            text(options.separateBorders ? "╯╰" : "┴")});
+    auto dividerPtr = vbox({
+      text(options.separateBorders ? "╮╭" : "┬"),
+      std::move(linesPtr) | flex,
+      text(options.separateBorders ? "╯╰" : "┴"),
+    });
     dividerPtr = std::move(dividerPtr) | (hovered ? accent() : nothing);
 
     if (toggleBox != nullptr)
@@ -338,8 +340,10 @@ namespace ao::tui::style
 
   ftxui::Element scrollablePanelBody(ftxui::Element bodyPtr)
   {
-    return ftxui::hbox({ftxui::text(std::string(static_cast<std::size_t>(kPanelBodyPaddingColumns), ' ')),
-                        std::move(bodyPtr) | ftxui::xflex}) |
+    return ftxui::hbox({
+             ftxui::text(std::string(static_cast<std::size_t>(kPanelBodyPaddingColumns), ' ')),
+             std::move(bodyPtr) | ftxui::xflex,
+           }) |
            ftxui::flex;
   }
 

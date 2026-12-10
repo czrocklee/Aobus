@@ -39,7 +39,10 @@ namespace ao::desktop::test
       utility::ScopedRegistration{[completionEvent] { std::ignore = ::CloseHandle(completionEvent); }};
 
     auto attributes = SECURITY_ATTRIBUTES{
-      .nLength = sizeof(SECURITY_ATTRIBUTES), .lpSecurityDescriptor = nullptr, .bInheritHandle = TRUE};
+      .nLength = sizeof(SECURITY_ATTRIBUTES),
+      .lpSecurityDescriptor = nullptr,
+      .bInheritHandle = TRUE,
+    };
     HANDLE readHandle = nullptr;
     HANDLE writeHandle = nullptr;
     REQUIRE(::CreatePipe(&readHandle, &writeHandle, &attributes, 0) != FALSE);
@@ -53,13 +56,16 @@ namespace ao::desktop::test
 
     auto const launch = DetachedProcessLaunch{
       .executable = processProbePath(),
-      .arguments = {utility::pathToUtf8(outputPath),
-                    std::format("Local\\AobusDetachedProcessProbe-{}", ::GetCurrentProcessId()),
-                    std::to_string(reinterpret_cast<std::uintptr_t>(writeHandle)),
-                    "space value",
-                    "say \"hi\"",
-                    "C:\\Music Folder\\",
-                    "\xE6\xB5\xB7\xE5\xA4\x96"},
+      .arguments =
+        {
+          utility::pathToUtf8(outputPath),
+          std::format("Local\\AobusDetachedProcessProbe-{}", ::GetCurrentProcessId()),
+          std::to_string(reinterpret_cast<std::uintptr_t>(writeHandle)),
+          "space value",
+          "say \"hi\"",
+          "C:\\Music Folder\\",
+          "\xE6\xB5\xB7\xE5\xA4\x96",
+        },
     };
 
     REQUIRE(launchDetachedProcess(launch));

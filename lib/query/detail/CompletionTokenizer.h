@@ -31,7 +31,7 @@ namespace ao::query::detail
     UnitLiteral,
     Whitespace,
     Unknown,
-    PartialTail
+    PartialTail,
   };
 
   struct CompletionToken final

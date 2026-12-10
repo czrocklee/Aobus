@@ -22,13 +22,15 @@ namespace ao::uimodel
     constexpr auto kHeightRequestProp = std::string_view{"heightRequest"};
     constexpr auto kVisibleProp = std::string_view{"visible"};
 
-    constexpr auto kCommonLayoutProps = std::to_array<std::string_view>({kHorizontalExpandProp,
-                                                                         kVerticalExpandProp,
-                                                                         kHorizontalAlignProp,
-                                                                         kVerticalAlignProp,
-                                                                         kWidthRequestProp,
-                                                                         kHeightRequestProp,
-                                                                         kVisibleProp});
+    constexpr auto kCommonLayoutProps = std::to_array<std::string_view>({
+      kHorizontalExpandProp,
+      kVerticalExpandProp,
+      kHorizontalAlignProp,
+      kVerticalAlignProp,
+      kWidthRequestProp,
+      kHeightRequestProp,
+      kVisibleProp,
+    });
 
     std::optional<double> authoredSize(LayoutValueMap const& layout, std::string_view const name)
     {

@@ -64,7 +64,10 @@ namespace ao::uimodel::test
     auto const borrowed = OutputDeviceIntent{intent};
     auto const first = makeSelection();
     auto const second = audio::OutputDeviceSelection{
-      .backendId = audio::kBackendAlsa, .deviceId = audio::DeviceId{"headphones"}, .profileId = audio::kProfileShared};
+      .backendId = audio::kBackendAlsa,
+      .deviceId = audio::DeviceId{"headphones"},
+      .profileId = audio::kProfileShared,
+    };
 
     borrowed.record(first);
     CHECK(recorded == std::vector<audio::OutputDeviceSelection>{first});

@@ -12,6 +12,6 @@ namespace ao::library
   {
     Available = 0,
     Missing = 1,
-    Error = 2
+    Error = 2,
   };
 } // namespace ao::library

@@ -132,11 +132,13 @@ namespace ao::gtk::layout
                                                 i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "workspace.withDetailPane",
-       .displayName = "Workspace with Detail",
-       .category = ComponentCategory::Layout,
-       .minChildren = 0,
-       .optMaxChildren = 1},
+      {
+        .id = "workspace.withDetailPane",
+        .displayName = "Workspace with Detail",
+        .category = ComponentCategory::Layout,
+        .minChildren = 0,
+        .optMaxChildren = 1,
+      },
       [trackPageHost, textCatalog](LayoutBuildContext& ctx, LayoutNode const& node)
       { return std::make_unique<WorkspaceWithDetailPaneComponent>(trackPageHost, textCatalog, ctx, node); });
   }

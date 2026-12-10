@@ -104,7 +104,8 @@ namespace ao::rt::test
             REQUIRE(writer.update(id, *optBuilder));
             return Changed<bool>{
               .value = true,
-              .changeSet = reset ? LibraryChangeSet{.libraryReset = true} : LibraryChangeSet{.tracksMutated = {id}}};
+              .changeSet = reset ? LibraryChangeSet{.libraryReset = true} : LibraryChangeSet{.tracksMutated = {id}},
+            };
           });
       }
 
@@ -132,7 +133,8 @@ namespace ao::rt::test
                                     transport.asyncRuntime};
       PlaybackBootstrap bootstrap{transport.playbackTransport};
       PlaybackService playback{
-        bootstrap.createPlaybackService(transport.executor, succession, transport.libraryFixture.library(), changes)};
+        bootstrap.createPlaybackService(transport.executor, succession, transport.libraryFixture.library(), changes),
+      };
     };
   } // namespace
 

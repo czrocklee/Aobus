@@ -193,10 +193,12 @@ namespace ao::tui::test
     auto const mouse = [&](std::int32_t const x, std::int32_t const y, bool const pressed)
     {
       return events.tryHandleEvent(Event::Mouse("",
-                                                {.button = pressed ? Mouse::Left : Mouse::None,
-                                                 .motion = pressed ? Mouse::Pressed : Mouse::Moved,
-                                                 .x = x,
-                                                 .y = y}));
+                                                {
+                                                  .button = pressed ? Mouse::Left : Mouse::None,
+                                                  .motion = pressed ? Mouse::Pressed : Mouse::Moved,
+                                                  .x = x,
+                                                  .y = y,
+                                                }));
     };
 
     for (bool const detail : {false, true})
@@ -240,10 +242,12 @@ namespace ao::tui::test
     auto const mouse = [&](std::int32_t x, std::int32_t y, bool pressed)
     {
       return events.tryHandleEvent(Event::Mouse("",
-                                                {.button = pressed ? Mouse::Left : Mouse::None,
-                                                 .motion = pressed ? Mouse::Pressed : Mouse::Moved,
-                                                 .x = x,
-                                                 .y = y}));
+                                                {
+                                                  .button = pressed ? Mouse::Left : Mouse::None,
+                                                  .motion = pressed ? Mouse::Pressed : Mouse::Moved,
+                                                  .x = x,
+                                                  .y = y,
+                                                }));
     };
     REQUIRE(mouse(25, 2, false));
     CHECK(events.hoveredButton() == HoveredButton::NavigationToggle);

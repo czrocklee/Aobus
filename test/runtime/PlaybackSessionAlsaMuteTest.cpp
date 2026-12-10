@@ -73,12 +73,19 @@ namespace ao::rt::test
 
       Status status() const override
       {
-        return {.descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
-                .devices = {{.id = audio::DeviceId{"hw:test,0"},
-                             .displayName = "Test ALSA card",
-                             .description = "Injected mixer",
-                             .isDefault = true,
-                             .backendId = audio::kBackendAlsa}}};
+        return {
+          .descriptor = {.id = audio::kBackendAlsa, .supportedProfiles = {{.id = audio::kProfileExclusive}}},
+          .devices =
+            {
+              {
+                .id = audio::DeviceId{"hw:test,0"},
+                .displayName = "Test ALSA card",
+                .description = "Injected mixer",
+                .isDefault = true,
+                .backendId = audio::kBackendAlsa,
+              },
+            },
+        };
       }
 
       utility::ScopedRegistration subscribeGraph(std::string_view routeAnchor, OnGraphChangedCallback callback) override

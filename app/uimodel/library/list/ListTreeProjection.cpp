@@ -122,18 +122,23 @@ namespace ao::uimodel
 
     projection.rowsById.emplace(
       rt::kAllTracksListId,
-      ListTreeProjectionRow{.id = rt::kAllTracksListId,
-                            .parentId = kInvalidListId,
-                            .name = std::string{i18n::requiredText(textCatalog, i18n::MessageId::LibraryAllTracks)},
-                            .isSystem = true});
+      ListTreeProjectionRow{
+        .id = rt::kAllTracksListId,
+        .parentId = kInvalidListId,
+        .name = std::string{i18n::requiredText(textCatalog, i18n::MessageId::LibraryAllTracks)},
+        .isSystem = true,
+      });
     projection.rootIds.push_back(rt::kAllTracksListId);
 
     for (auto const& node : snapshot)
     {
-      projection.rowsById.emplace(
-        node.id,
-        ListTreeProjectionRow{
-          .id = node.id, .parentId = node.parentId, .name = node.name, .localExpression = node.expression});
+      projection.rowsById.emplace(node.id,
+                                  ListTreeProjectionRow{
+                                    .id = node.id,
+                                    .parentId = node.parentId,
+                                    .name = node.name,
+                                    .localExpression = node.expression,
+                                  });
     }
 
     for (auto const& [id, parentId] : effectiveParentIds(projection))

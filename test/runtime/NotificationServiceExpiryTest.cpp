@@ -25,7 +25,8 @@ namespace ao::rt::test
         : runtime{executor, 1, &sleeper}
         , service{runtime}
         , updateSub{
-            service.onFeedUpdated([this](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); })}
+            service.onFeedUpdated([this](NotificationFeedUpdate const& update) noexcept { updates.push_back(update); }),
+          }
       {
       }
 
@@ -220,10 +221,11 @@ namespace ao::rt::test
         if (update.mutationKind == NotificationFeedMutationKind::ReportUpdated && !replaced)
         {
           replaced = true;
-          fixture.service.createOrUpdate(
-            key,
-            NotificationRequest{
-              .message = "Latest", .lifetime = NotificationLifetime::transient(std::chrono::seconds{45})});
+          fixture.service.createOrUpdate(key,
+                                         NotificationRequest{
+                                           .message = "Latest",
+                                           .lifetime = NotificationLifetime::transient(std::chrono::seconds{45}),
+                                         });
         }
       });
     fixture.service.createOrUpdate(

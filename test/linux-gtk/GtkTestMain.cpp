@@ -129,9 +129,11 @@ namespace
     if (probe == "frame-warning-sized")
     {
       fields[0] = {"GLIB_DOMAIN", "GdkX", 3};
-      fields[1] = {"MESSAGE",
-                   "gdk_frame_timings_submitted() called on submitted frame.X",
-                   static_cast<::gssize>(std::string_view{kFrameSubmissionWarning}.size())};
+      fields[1] = {
+        "MESSAGE",
+        "gdk_frame_timings_submitted() called on submitted frame.X",
+        static_cast<::gssize>(std::string_view{kFrameSubmissionWarning}.size()),
+      };
     }
     else if (probe == "frame-warning-other-message")
     {

@@ -53,11 +53,13 @@ namespace ao::audio::test
 
     auto newBackendPtr = std::make_unique<FakeCapturingBackend>();
     auto const* const newBackend = newBackendPtr.get();
-    auto const newDevice = Device{.id = DeviceId{"new-device"},
-                                  .displayName = "New",
-                                  .description = "New",
-                                  .isDefault = false,
-                                  .backendId = kBackendNone};
+    auto const newDevice = Device{
+      .id = DeviceId{"new-device"},
+      .displayName = "New",
+      .description = "New",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     engine.setBackend(std::move(newBackendPtr), newDevice);
 
     auto const snap = engine.status();

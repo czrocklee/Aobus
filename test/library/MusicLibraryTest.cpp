@@ -78,7 +78,7 @@ namespace ao::library::test
     enum class RawKeyKind : std::uint8_t
     {
       Integer,
-      Byte
+      Byte,
     };
 
     void createLibraryMetadataHeader(std::filesystem::path const& path, std::uint32_t libraryVersion)
@@ -86,10 +86,12 @@ namespace ao::library::test
       auto env = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
       auto transaction = lmdb::test::beginWriteTransaction(env);
       auto const metadataDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "meta");
-      auto const header = MetadataHeader{.magic = kMetadataMagic,
-                                         .libraryVersion = libraryVersion,
-                                         .flags = 0,
-                                         .createdTime = std::chrono::sys_time{std::chrono::milliseconds{1}}};
+      auto const header = MetadataHeader{
+        .magic = kMetadataMagic,
+        .libraryVersion = libraryVersion,
+        .flags = 0,
+        .createdTime = std::chrono::sys_time{std::chrono::milliseconds{1}},
+      };
       REQUIRE(metadataDatabase.writer(transaction).create(kMetadataHeaderRecordId, utility::bytes::view(header)));
       REQUIRE(transaction.commit());
     }
@@ -386,9 +388,11 @@ namespace ao::library::test
     {
       return MusicLibrary::open(databasePath,
                                 databasePath,
-                                {.pinnedMapBytes = kTestMusicLibraryMapBytes,
-                                 .flushCommits = false,
-                                 .schemaPolicy = LibrarySchemaPolicy::RequireExisting});
+                                {
+                                  .pinnedMapBytes = kTestMusicLibraryMapBytes,
+                                  .flushCommits = false,
+                                  .schemaPolicy = LibrarySchemaPolicy::RequireExisting,
+                                });
     };
 
     REQUIRE(countCatalogEntries() == 0);

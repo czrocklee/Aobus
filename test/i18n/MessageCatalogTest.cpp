@@ -102,14 +102,16 @@ namespace ao::i18n::test
   TEST_CASE("MessageCatalog - output chooser messages resolve in every maintained locale")
   {
     auto const* const device = "USB DAC {01}";
-    auto const fixedMessages = std::array{MessageId::OutputDevicePendingSummary,
-                                          MessageId::OutputDevicePendingStatus,
-                                          MessageId::OutputDeviceInvalidPipeWireStatus,
-                                          MessageId::OutputDeviceInvalidAlsaStatus,
-                                          MessageId::OutputDeviceRoutingPolicyToggle,
-                                          MessageId::OutputDeviceRoutingPolicyFixed,
-                                          MessageId::OutputDeviceRoutingPolicyAllowed,
-                                          MessageId::OutputDeviceRerouteStatus};
+    auto const fixedMessages = std::array{
+      MessageId::OutputDevicePendingSummary,
+      MessageId::OutputDevicePendingStatus,
+      MessageId::OutputDeviceInvalidPipeWireStatus,
+      MessageId::OutputDeviceInvalidAlsaStatus,
+      MessageId::OutputDeviceRoutingPolicyToggle,
+      MessageId::OutputDeviceRoutingPolicyFixed,
+      MessageId::OutputDeviceRoutingPolicyAllowed,
+      MessageId::OutputDeviceRerouteStatus,
+    };
 
     for (auto const& locale : availableCatalogLocales())
     {
@@ -161,10 +163,12 @@ namespace ao::i18n::test
       std::string_view twoSeconds;
     };
 
-    for (auto const& forms : std::array{Forms{"en", "1 track", "2 tracks", "1 second", "2 seconds"},
-                                        Forms{"de", "1 Titel", "2 Titel", "1 Sekunde", "2 Sekunden"},
-                                        Forms{"es", "1 pista", "2 pistas", "1 segundo", "2 segundos"},
-                                        Forms{"fr", "1 morceau", "2 morceaux", "1 seconde", "2 secondes"}})
+    for (auto const& forms : std::array{
+           Forms{"en", "1 track", "2 tracks", "1 second", "2 seconds"},
+           Forms{"de", "1 Titel", "2 Titel", "1 Sekunde", "2 Sekunden"},
+           Forms{"es", "1 pista", "2 pistas", "1 segundo", "2 segundos"},
+           Forms{"fr", "1 morceau", "2 morceaux", "1 seconde", "2 secondes"},
+         })
     {
       INFO(forms.locale);
       auto catalogRes = MessageCatalog::create(forms.locale);

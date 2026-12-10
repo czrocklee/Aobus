@@ -927,11 +927,13 @@ namespace ao::library
     auto payload = std::vector<std::byte>(sizeof(TrackSegmentBlock));
     writePod(std::span<std::byte>{payload},
              0,
-             TrackSegmentBlock{.startFrameLo = static_cast<std::uint32_t>(segment.startFrame),
-                               .startFrameHi = static_cast<std::uint32_t>(segment.startFrame >> 32),
-                               .frameCountLo = static_cast<std::uint32_t>(segment.frameCount),
-                               .frameCountHi = static_cast<std::uint32_t>(segment.frameCount >> 32),
-                               .ordinal = segment.ordinal});
+             TrackSegmentBlock{
+               .startFrameLo = static_cast<std::uint32_t>(segment.startFrame),
+               .startFrameHi = static_cast<std::uint32_t>(segment.startFrame >> 32),
+               .frameCountLo = static_cast<std::uint32_t>(segment.frameCount),
+               .frameCountHi = static_cast<std::uint32_t>(segment.frameCount >> 32),
+               .ordinal = segment.ordinal,
+             });
     appendBlock(TrackColdBlockSlot::Segment, std::move(payload));
   }
 
@@ -1072,9 +1074,11 @@ namespace ao::library
     auto payload = std::vector<std::byte>(payloadSize, std::byte{0});
     writePod(std::span<std::byte>{payload},
              0,
-             CustomMetadataBlockHeader{.entryCount = static_cast<std::uint16_t>(entryCount),
-                                       .valueOffset = static_cast<std::uint16_t>(valueOffset),
-                                       .payloadLength = static_cast<std::uint16_t>(payloadSize)});
+             CustomMetadataBlockHeader{
+               .entryCount = static_cast<std::uint16_t>(entryCount),
+               .valueOffset = static_cast<std::uint16_t>(valueOffset),
+               .payloadLength = static_cast<std::uint16_t>(payloadSize),
+             });
 
     auto entryOffset = sizeof(CustomMetadataBlockHeader);
     auto valueWriteOffset = valueOffset;
@@ -1084,9 +1088,11 @@ namespace ao::library
       checkedUint16(valueWriteOffset, "Custom metadata entry value offset");
       writePod(std::span<std::byte>{payload},
                entryOffset,
-               CustomMetadataEntry{.keyId = dictionaryId,
-                                   .valueOffset = static_cast<std::uint16_t>(valueWriteOffset),
-                                   .valueLength = static_cast<std::uint16_t>(value.size())});
+               CustomMetadataEntry{
+                 .keyId = dictionaryId,
+                 .valueOffset = static_cast<std::uint16_t>(valueWriteOffset),
+                 .valueLength = static_cast<std::uint16_t>(value.size()),
+               });
       entryOffset += sizeof(CustomMetadataEntry);
 
       if (!value.empty())

@@ -43,11 +43,13 @@ namespace ao::uimodel
       {
         if (!item.errorMessage.empty())
         {
-          issues.push_back({.uri = item.uri,
-                            .message = item.errorMessage,
-                            .cueDiagnostic = item.cueDiagnostic,
-                            .detail = item.cueDetail,
-                            .isNotice = rt::isScanNotice(item)});
+          issues.push_back({
+            .uri = item.uri,
+            .message = item.errorMessage,
+            .cueDiagnostic = item.cueDiagnostic,
+            .detail = item.cueDetail,
+            .isNotice = rt::isScanNotice(item),
+          });
         }
       }
 

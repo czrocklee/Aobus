@@ -425,7 +425,9 @@ namespace ao::rt::test
         stagedTrackId = library::test::addTrackWithUniqueFixtureUri(
           env.libraryFixture.library(), write, library::test::TrackSpec{.title = "Rolled back commit"});
         return Changed<TrackId>{
-          .value = stagedTrackId, .changeSet = LibraryChangeSet{.tracksInserted = {stagedTrackId}}};
+          .value = stagedTrackId,
+          .changeSet = LibraryChangeSet{.tracksInserted = {stagedTrackId}},
+        };
       },
       library::WriteTransaction::Options{
         .optInjectedCommitFailure = Error{.code = Error::Code::IoError, .message = "injected runtime commit failure"},

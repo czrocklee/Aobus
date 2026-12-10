@@ -56,12 +56,13 @@ namespace ao::gtk::layout::editor::test
     auto const& textCatalog = ao::test::englishMessageCatalog();
 
     auto registry = ComponentRegistry{};
-    registerStandardComponents(
-      registry,
-      ownerPtr->runtime(),
-      uimodel::LibraryEditing{ownerPtr->libraryCommands()},
-      ShellLayoutCollaborators{
-        .textCatalog = textCatalog, .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
+    registerStandardComponents(registry,
+                               ownerPtr->runtime(),
+                               uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                               ShellLayoutCollaborators{
+                                 .textCatalog = textCatalog,
+                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                               });
     auto const actionRegistry = ActionRegistry{registry.schema()};
 
     auto window = Gtk::Window{};
@@ -274,12 +275,13 @@ namespace ao::gtk::layout::editor::test
     auto ownerPtr = ao::gtk::test::makeRuntime(tempDir);
     auto const& textCatalog = ao::test::englishMessageCatalog();
     auto registry = ComponentRegistry{};
-    registerStandardComponents(
-      registry,
-      ownerPtr->runtime(),
-      uimodel::LibraryEditing{ownerPtr->libraryCommands()},
-      ShellLayoutCollaborators{
-        .textCatalog = textCatalog, .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()});
+    registerStandardComponents(registry,
+                               ownerPtr->runtime(),
+                               uimodel::LibraryEditing{ownerPtr->libraryCommands()},
+                               ShellLayoutCollaborators{
+                                 .textCatalog = textCatalog,
+                                 .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                               });
     auto const actionRegistry = ActionRegistry{registry.schema()};
     auto window = Gtk::Window{};
     auto const doc = makeDefaultLayout();

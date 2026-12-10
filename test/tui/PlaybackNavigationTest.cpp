@@ -67,12 +67,14 @@ namespace ao::tui::test
                                            std::array<bool, 3> const& hovered = {})
     {
       return renderElement(playbackBar(ao::test::englishMessageCatalog(),
-                                       {.playbackState = &state,
-                                        .metadataHitRegions = &hit,
-                                        .titleHovered = hovered[0],
-                                        .artistHovered = hovered[1],
-                                        .albumHovered = hovered[2],
-                                        .terminalColumns = columns}),
+                                       {
+                                         .playbackState = &state,
+                                         .metadataHitRegions = &hit,
+                                         .titleHovered = hovered[0],
+                                         .artistHovered = hovered[1],
+                                         .albumHovered = hovered[2],
+                                         .terminalColumns = columns,
+                                       }),
                            columns,
                            1);
     }
@@ -259,10 +261,13 @@ namespace ao::tui::test
   TEST_CASE("PlaybackPanel - long artist and album values yield space to the track title")
   {
     auto const state = rt::PlaybackTransportSnapshot{
-      .nowPlaying = {.trackId = TrackId{42},
-                     .title = "A distinctive track title that should stay readable",
-                     .artist = std::string(200, 'A'),
-                     .album = std::string(200, 'B')},
+      .nowPlaying =
+        {
+          .trackId = TrackId{42},
+          .title = "A distinctive track title that should stay readable",
+          .artist = std::string(200, 'A'),
+          .album = std::string(200, 'B'),
+        },
     };
     auto hit = PlaybackMetadataHitRegions{};
     auto const rendered = renderPlaybackMetadata(state, hit, 180);
@@ -729,9 +734,11 @@ namespace ao::tui::test
       fixture.hitRegions.playbackMetadata.nowPlaying.artist = "Old artist";
     }
 
-    for (auto const& box : {fixture.hitRegions.playbackMetadata.title,
-                            fixture.hitRegions.playbackMetadata.artist,
-                            fixture.hitRegions.playbackMetadata.album})
+    for (auto const& box : {
+           fixture.hitRegions.playbackMetadata.title,
+           fixture.hitRegions.playbackMetadata.artist,
+           fixture.hitRegions.playbackMetadata.album,
+         })
     {
       REQUIRE_FALSE(box.IsEmpty());
       CHECK(events.tryHandleEvent(clickBox(box)));
@@ -768,9 +775,11 @@ namespace ao::tui::test
       consumesPointer = true;
     }
 
-    for (auto const& box : {fixture.hitRegions.playbackMetadata.title,
-                            fixture.hitRegions.playbackMetadata.artist,
-                            fixture.hitRegions.playbackMetadata.album})
+    for (auto const& box : {
+           fixture.hitRegions.playbackMetadata.title,
+           fixture.hitRegions.playbackMetadata.artist,
+           fixture.hitRegions.playbackMetadata.album,
+         })
     {
       REQUIRE_FALSE(box.IsEmpty());
       CHECK(events.tryHandleEvent(clickBox(box)) == consumesPointer);

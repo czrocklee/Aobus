@@ -13,9 +13,12 @@ namespace ao::rt::test
   TEST_CASE("TrackSourceDelta - a regular script uses sequential coordinates")
   {
     auto const message = TrackSourceDelta{delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 1, .trackIds = {TrackId{20}}},
-                delta::InsertRange{.start = 2, .trackIds = {TrackId{40}, TrackId{50}}},
-                delta::UpdateRange{.start = 3, .trackIds = {TrackId{50}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 1, .trackIds = {TrackId{20}}},
+          delta::InsertRange{.start = 2, .trackIds = {TrackId{40}, TrackId{50}}},
+          delta::UpdateRange{.start = 3, .trackIds = {TrackId{50}}},
+        },
     }};
 
     CHECK(isValidTrackSourceDelta(message, 3));
@@ -24,8 +27,11 @@ namespace ao::rt::test
   TEST_CASE("TrackSourceDelta - a later range is validated in the preceding delta coordinate space")
   {
     auto const message = TrackSourceDelta{delta::RegularTrackEditScript{
-      .edits = {delta::RemoveRange{.start = 1, .trackIds = {TrackId{20}, TrackId{30}}},
-                delta::UpdateRange{.start = 2, .trackIds = {TrackId{40}}}},
+      .edits =
+        {
+          delta::RemoveRange{.start = 1, .trackIds = {TrackId{20}, TrackId{30}}},
+          delta::UpdateRange{.start = 2, .trackIds = {TrackId{40}}},
+        },
     }};
 
     CHECK_FALSE(isValidTrackSourceDelta(message, 4));

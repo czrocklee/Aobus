@@ -58,13 +58,15 @@ namespace ao::tui::test
     // An empty kind after Performer keeps its digit but stays out of the legend.
     CHECK_FALSE(frame.contains("Lyricist [5]"));
 
-    for (auto const& event : {Event::CtrlK,
-                              Event::Character('1'),
-                              Event::Character('2'),
-                              Event::Character('3'),
-                              Event::Character('4'),
-                              Event::Character('5'),
-                              Event::Character('9')})
+    for (auto const& event : {
+           Event::CtrlK,
+           Event::Character('1'),
+           Event::Character('2'),
+           Event::Character('3'),
+           Event::Character('4'),
+           Event::Character('5'),
+           Event::Character('9'),
+         })
     {
       REQUIRE(events.tryHandleEvent(event));
       REQUIRE(fixture.trackEditPtr->isActive());
@@ -266,10 +268,12 @@ namespace ao::tui::test
     auto const render = [&]
     {
       return renderElement(statusBar(ao::test::englishMessageCatalog(),
-                                     {.activityStatus = &fixture.activityStatusViewModel.viewState(),
-                                      .terminalColumns = 80,
-                                      .shell = &fixture.shell,
-                                      .activityStatusBox = &fixture.hitRegions.activityStatusBox},
+                                     {
+                                       .activityStatus = &fixture.activityStatusViewModel.viewState(),
+                                       .terminalColumns = 80,
+                                       .shell = &fixture.shell,
+                                       .activityStatusBox = &fixture.hitRegions.activityStatusBox,
+                                     },
                                      defaultKeymapPlan()),
                            80,
                            1);
@@ -278,9 +282,11 @@ namespace ao::tui::test
     CHECK(shown.text.contains("Partial import"));
     CHECK(shown.text.contains("Esc tracks"));
     auto const french = renderElement(statusBar(ao::test::messageCatalog("fr-FR"),
-                                                {.activityStatus = &fixture.activityStatusViewModel.viewState(),
-                                                 .terminalColumns = 100,
-                                                 .shell = &fixture.shell},
+                                                {
+                                                  .activityStatus = &fixture.activityStatusViewModel.viewState(),
+                                                  .terminalColumns = 100,
+                                                  .shell = &fixture.shell,
+                                                },
                                                 defaultKeymapPlan()),
                                       100,
                                       1);
@@ -320,9 +326,11 @@ namespace ao::tui::test
       {
         auto const columns = cellWidth(full) + activityColumns;
         auto const rendered = renderElement(statusBar(catalog,
-                                                      {.activityStatus = &fixture.activityStatusViewModel.viewState(),
-                                                       .terminalColumns = columns,
-                                                       .shell = &fixture.shell},
+                                                      {
+                                                        .activityStatus = &fixture.activityStatusViewModel.viewState(),
+                                                        .terminalColumns = columns,
+                                                        .shell = &fixture.shell,
+                                                      },
                                                       defaultKeymapPlan()),
                                             columns,
                                             1);
@@ -377,14 +385,16 @@ namespace ao::tui::test
 
   TEST_CASE("DetailSections - selecting an offscreen header reveals it and folding preserves identity")
   {
-    auto const track = rt::TrackRow{.title = "Title",
-                                    .artist = "Artist",
-                                    .composer = std::string(400, 'x'),
-                                    .tags = {"favourite"},
-                                    .sampleRate = 44100,
-                                    .channels = 2,
-                                    .bitDepth = 16,
-                                    .codec = AudioCodec::Flac};
+    auto const track = rt::TrackRow{
+      .title = "Title",
+      .artist = "Artist",
+      .composer = std::string(400, 'x'),
+      .tags = {"favourite"},
+      .sampleRate = 44100,
+      .channels = 2,
+      .bitDepth = 16,
+      .codec = AudioCodec::Flac,
+    };
     auto regions = PanelMouseRegions{};
     auto headers = std::array<ftxui::Box, 2>{};
     auto options = DetailPaneOptions{.headerBoxes = &headers, .focused = true};

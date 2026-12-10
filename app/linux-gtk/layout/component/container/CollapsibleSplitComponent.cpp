@@ -170,7 +170,7 @@ namespace ao::gtk::layout
       enum class Side : std::uint8_t
       {
         Start,
-        End
+        End,
       };
 
       CollapsibleSplitComponent(i18n::MessageCatalog textCatalog, LayoutBuildContext& ctx, LayoutNode const& node)
@@ -707,35 +707,51 @@ namespace ao::gtk::layout
 
   void registerCollapsibleSplitComponent(ComponentRegistry& registry, i18n::MessageCatalog const& textCatalog)
   {
-    registry.registerComponent({.id = std::string{kCollapsibleSplitComponentType},
-                                .displayName = "Collapsible Split",
-                                .category = ComponentCategory::Container,
-                                .properties = {{.name = "orientation",
-                                                .kind = PropertyKind::Enum,
-                                                .label = "Orientation",
-                                                .defaultValue = LayoutValue{"vertical"},
-                                                .enumValues = {"vertical", "horizontal"}},
-                                               {.name = "position",
-                                                .kind = PropertyKind::Int,
-                                                .label = "Position",
-                                                .defaultValue = LayoutValue{static_cast<std::int64_t>(0)}},
-                                               {.name = "initialPositionPercent",
-                                                .kind = PropertyKind::Double,
-                                                .label = "Initial Position (%)",
-                                                .defaultValue = LayoutValue{0.0}},
-                                               {.name = "collapseSide",
-                                                .kind = PropertyKind::Enum,
-                                                .label = "Collapse Side",
-                                                .defaultValue = LayoutValue{"end"},
-                                                .enumValues = {"start", "end"}},
-                                               {.name = "revealed",
-                                                .kind = PropertyKind::Bool,
-                                                .label = "Initially Revealed",
-                                                .defaultValue = LayoutValue{true}}},
-                                .minChildren = 2,
-                                .optMaxChildren = 2,
-                                .persistentState = true},
-                               [textCatalog](LayoutBuildContext& ctx, LayoutNode const& node)
-                               { return std::make_unique<CollapsibleSplitComponent>(textCatalog, ctx, node); });
+    registry.registerComponent(
+      {
+        .id = std::string{kCollapsibleSplitComponentType},
+        .displayName = "Collapsible Split",
+        .category = ComponentCategory::Container,
+        .properties =
+          {
+            {
+              .name = "orientation",
+              .kind = PropertyKind::Enum,
+              .label = "Orientation",
+              .defaultValue = LayoutValue{"vertical"},
+              .enumValues = {"vertical", "horizontal"},
+            },
+            {
+              .name = "position",
+              .kind = PropertyKind::Int,
+              .label = "Position",
+              .defaultValue = LayoutValue{static_cast<std::int64_t>(0)},
+            },
+            {
+              .name = "initialPositionPercent",
+              .kind = PropertyKind::Double,
+              .label = "Initial Position (%)",
+              .defaultValue = LayoutValue{0.0},
+            },
+            {
+              .name = "collapseSide",
+              .kind = PropertyKind::Enum,
+              .label = "Collapse Side",
+              .defaultValue = LayoutValue{"end"},
+              .enumValues = {"start", "end"},
+            },
+            {
+              .name = "revealed",
+              .kind = PropertyKind::Bool,
+              .label = "Initially Revealed",
+              .defaultValue = LayoutValue{true},
+            },
+          },
+        .minChildren = 2,
+        .optMaxChildren = 2,
+        .persistentState = true,
+      },
+      [textCatalog](LayoutBuildContext& ctx, LayoutNode const& node)
+      { return std::make_unique<CollapsibleSplitComponent>(textCatalog, ctx, node); });
   }
 } // namespace ao::gtk::layout

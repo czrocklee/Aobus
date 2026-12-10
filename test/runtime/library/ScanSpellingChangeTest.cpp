@@ -311,8 +311,10 @@ namespace ao::rt::test
     auto plan = fixture.plan();
     REQUIRE(plan.size() == 2);
 
-    for (auto const& [uri, oldUri, id] : {std::tuple{"album/disc/one.flac", "Album/disc/one.flac", oneId},
-                                          std::tuple{"album/disc/two.flac", "Album/disc/two.flac", twoId}})
+    for (auto const& [uri, oldUri, id] : {
+           std::tuple{"album/disc/one.flac", "Album/disc/one.flac", oneId},
+           std::tuple{"album/disc/two.flac", "Album/disc/two.flac", twoId},
+         })
     {
       auto const& item = requireItem(plan, uri);
       CHECK(item.classification == ScanClassification::SpellingChanged);
@@ -881,10 +883,12 @@ namespace ao::rt::test
       auto const payload = ao::test::requireValue(file.audioPayload());
       auto const optIdentity = library::readAudioIdentity(payload.bytes);
       REQUIRE(optIdentity);
-      return AudioIdentityWriteCandidate{.uri = kOriginalUri,
-                                         .fileSize = std::filesystem::file_size(fixture.original),
-                                         .optMtime = kInitialMtime,
-                                         .identity = *optIdentity};
+      return AudioIdentityWriteCandidate{
+        .uri = kOriginalUri,
+        .fileSize = std::filesystem::file_size(fixture.original),
+        .optMtime = kInitialMtime,
+        .identity = *optIdentity,
+      };
     }();
     renameCase(fixture.original, fixture.renamed);
     auto plan = fixture.plan();

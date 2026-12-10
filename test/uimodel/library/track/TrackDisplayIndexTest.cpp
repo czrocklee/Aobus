@@ -80,7 +80,9 @@ namespace ao::uimodel::test
     fixture.setupFiltered({{first, second, last}});
     auto projection = fixture.createProjection(rt::ViewId{1});
     projection.setPresentation(rt::TrackPresentationSpec{
-      .groupBy = rt::TrackGroupKey::Artist, .sortBy = {{.field = rt::TrackSortField::Artist, .ascending = true}}});
+      .groupBy = rt::TrackGroupKey::Artist,
+      .sortBy = {{.field = rt::TrackSortField::Artist, .ascending = true}},
+    });
 
     auto index = TrackDisplayIndex{};
     REQUIRE(index.tryReset(projection));

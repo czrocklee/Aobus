@@ -20,7 +20,14 @@ namespace ao::gtk::test
   TEST_CASE("GtkStartupPlan - ordinary startup partitions Aobus options from GTK arguments")
   {
     auto const arguments = std::array<std::string_view, 7>{
-      "aobus-gtk", "--display=:7", "-vv", "--log-level", "debug", "music.aobus", "--name=Aobus"};
+      "aobus-gtk",
+      "--display=:7",
+      "-vv",
+      "--log-level",
+      "debug",
+      "music.aobus",
+      "--name=Aobus",
+    };
 
     auto res = planGtkStartup(arguments);
 
@@ -73,13 +80,15 @@ namespace ao::gtk::test
 
   TEST_CASE("GtkStartupPlan - valid successor owns its private arguments and preserves GTK argument order")
   {
-    auto const arguments = std::array<std::string_view, 7>{"aobus-gtk",
-                                                           "--display=:7",
-                                                           desktop::kLibrarySuccessorOption,
-                                                           "--library-root=/music/../library",
-                                                           desktop::kScanAfterOpenOption,
-                                                           "--gtk-debug=actions",
-                                                           "--name=Aobus"};
+    auto const arguments = std::array<std::string_view, 7>{
+      "aobus-gtk",
+      "--display=:7",
+      desktop::kLibrarySuccessorOption,
+      "--library-root=/music/../library",
+      desktop::kScanAfterOpenOption,
+      "--gtk-debug=actions",
+      "--name=Aobus",
+    };
 
     auto res = planGtkStartup(arguments);
 
@@ -118,11 +127,13 @@ namespace ao::gtk::test
 
     SECTION("duplicate replacement")
     {
-      auto const arguments = std::array<std::string_view, 5>{"aobus-gtk",
-                                                             desktop::kLibrarySuccessorOption,
-                                                             desktop::kLibrarySuccessorOption,
-                                                             desktop::kLibraryRootOption,
-                                                             "/music"};
+      auto const arguments = std::array<std::string_view, 5>{
+        "aobus-gtk",
+        desktop::kLibrarySuccessorOption,
+        desktop::kLibrarySuccessorOption,
+        desktop::kLibraryRootOption,
+        "/music",
+      };
 
       auto res = planGtkStartup(arguments);
 
@@ -133,12 +144,14 @@ namespace ao::gtk::test
 
     SECTION("duplicate library root")
     {
-      auto const arguments = std::array<std::string_view, 6>{"aobus-gtk",
-                                                             desktop::kLibrarySuccessorOption,
-                                                             desktop::kLibraryRootOption,
-                                                             "/music",
-                                                             "--library-root=/other",
-                                                             "--debug"};
+      auto const arguments = std::array<std::string_view, 6>{
+        "aobus-gtk",
+        desktop::kLibrarySuccessorOption,
+        desktop::kLibraryRootOption,
+        "/music",
+        "--library-root=/other",
+        "--debug",
+      };
 
       auto res = planGtkStartup(arguments);
 
@@ -162,7 +175,11 @@ namespace ao::gtk::test
     SECTION("relative library root")
     {
       auto const arguments = std::array<std::string_view, 4>{
-        "aobus-gtk", desktop::kLibrarySuccessorOption, desktop::kLibraryRootOption, "music"};
+        "aobus-gtk",
+        desktop::kLibrarySuccessorOption,
+        desktop::kLibraryRootOption,
+        "music",
+      };
 
       auto res = planGtkStartup(arguments);
 

@@ -131,18 +131,20 @@ namespace ao::gtk::layout
         child.set_parent(*this);
         auto const insertOrder =
           static_cast<std::int32_t>(std::min(_children.size(), static_cast<std::size_t>(kMaxCanvasCoordinate)));
-        _children.push_back({.id = id,
-                             .widget = &child,
-                             .x = xPosition,
-                             .y = yPosition,
-                             .reqWidth = width,
-                             .reqHeight = height,
-                             .zIndex = zIndex,
-                             .insertOrder = insertOrder,
-                             .startX = xPosition,
-                             .startY = yPosition,
-                             .startReqWidth = width,
-                             .startReqHeight = height});
+        _children.push_back({
+          .id = id,
+          .widget = &child,
+          .x = xPosition,
+          .y = yPosition,
+          .reqWidth = width,
+          .reqHeight = height,
+          .zIndex = zIndex,
+          .insertOrder = insertOrder,
+          .startX = xPosition,
+          .startY = yPosition,
+          .startReqWidth = width,
+          .startReqHeight = height,
+        });
       }
 
       void setSelectedChild(std::string const& id)
@@ -397,10 +399,12 @@ namespace ao::gtk::layout
             Gtk::Orientation::VERTICAL, width, minHeight, naturalHeight, minBaseline, naturalBaseline);
           int const height = child.reqHeight > 0 ? child.reqHeight : naturalHeight;
 
-          hitItems.push_back({.id = child.id,
-                              .rect = {.x = child.x, .y = child.y, .width = width, .height = height},
-                              .zIndex = child.zIndex,
-                              .insertOrder = child.insertOrder});
+          hitItems.push_back({
+            .id = child.id,
+            .rect = {.x = child.x, .y = child.y, .width = width, .height = height},
+            .zIndex = child.zIndex,
+            .insertOrder = child.insertOrder,
+          });
         }
 
         auto const optHit = uimodel::hitTestAbsoluteCanvas(hitItems, *optX, *optY);
@@ -463,10 +467,12 @@ namespace ao::gtk::layout
 
         if (_resizeCorner != uimodel::AbsoluteCanvasResizeCorner::None)
         {
-          auto const startRect = uimodel::AbsoluteCanvasRect{.x = _dragChild->startX,
-                                                             .y = _dragChild->startY,
-                                                             .width = _dragChild->startReqWidth,
-                                                             .height = _dragChild->startReqHeight};
+          auto const startRect = uimodel::AbsoluteCanvasRect{
+            .x = _dragChild->startX,
+            .y = _dragChild->startY,
+            .width = _dragChild->startReqWidth,
+            .height = _dragChild->startReqHeight,
+          };
           auto const provisional =
             uimodel::updateAbsoluteCanvasResizeDrag(startRect, _resizeCorner, offX, offY, 0, 0, _snapToGrid, _gridSize);
           auto const [minWidth, minHeight] = measureMinimumSize(*_dragChild, provisional.width);
@@ -479,12 +485,15 @@ namespace ao::gtk::layout
         }
         else
         {
-          auto const rect = uimodel::updateAbsoluteCanvasMoveDrag({.x = _dragChild->startX,
-                                                                   .y = _dragChild->startY,
-                                                                   .width = _dragChild->startReqWidth,
-                                                                   .height = _dragChild->startReqHeight},
-                                                                  offX,
-                                                                  offY);
+          auto const rect = uimodel::updateAbsoluteCanvasMoveDrag(
+            {
+              .x = _dragChild->startX,
+              .y = _dragChild->startY,
+              .width = _dragChild->startReqWidth,
+              .height = _dragChild->startReqHeight,
+            },
+            offX,
+            offY);
           _dragChild->x = rect.x;
           _dragChild->y = rect.y;
         }
@@ -506,7 +515,9 @@ namespace ao::gtk::layout
           auto const optOffset = canvasDragOffset(offsetX, offsetY);
           auto const [offX, offY] = optOffset.value_or(std::pair<std::int32_t, std::int32_t>{});
           auto const startRect = uimodel::AbsoluteCanvasRect{
-            .x = optOffset ? _dragChild->startX : _dragChild->x, .y = optOffset ? _dragChild->startY : _dragChild->y};
+            .x = optOffset ? _dragChild->startX : _dragChild->x,
+            .y = optOffset ? _dragChild->startY : _dragChild->y,
+          };
           auto const rect = uimodel::commitAbsoluteCanvasMoveDrag(startRect, offX, offY, _snapToGrid, _gridSize);
           _dragChild->x = rect.x;
           _dragChild->y = rect.y;
@@ -615,39 +626,61 @@ namespace ao::gtk::layout
   void registerAbsoluteCanvasComponent(ComponentRegistry& registry)
   {
     registry.registerComponent(
-      {.id = "absoluteCanvas",
-       .displayName = "Absolute Canvas",
-       .category = uimodel::ComponentCategory::Container,
-       .properties = {{.name = "snapToGrid",
-                       .kind = uimodel::PropertyKind::Bool,
-                       .label = "Snap To Grid",
-                       .defaultValue = uimodel::LayoutValue{true}},
-                      {.name = "gridSize",
-                       .kind = uimodel::PropertyKind::Int,
-                       .label = "Grid Size",
-                       .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(8)}}},
-       .layoutProperties = {{.name = "x",
-                             .kind = uimodel::PropertyKind::Int,
-                             .label = "X",
-                             .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(0)}},
-                            {.name = "y",
-                             .kind = uimodel::PropertyKind::Int,
-                             .label = "Y",
-                             .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(0)}},
-                            {.name = "width",
-                             .kind = uimodel::PropertyKind::Int,
-                             .label = "Width",
-                             .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(-1)}},
-                            {.name = "height",
-                             .kind = uimodel::PropertyKind::Int,
-                             .label = "Height",
-                             .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(-1)}},
-                            {.name = "zIndex",
-                             .kind = uimodel::PropertyKind::Int,
-                             .label = "Z-Index",
-                             .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(0)}}},
-       .minChildren = 0,
-       .optMaxChildren = std::nullopt},
+      {
+        .id = "absoluteCanvas",
+        .displayName = "Absolute Canvas",
+        .category = uimodel::ComponentCategory::Container,
+        .properties =
+          {
+            {
+              .name = "snapToGrid",
+              .kind = uimodel::PropertyKind::Bool,
+              .label = "Snap To Grid",
+              .defaultValue = uimodel::LayoutValue{true},
+            },
+            {
+              .name = "gridSize",
+              .kind = uimodel::PropertyKind::Int,
+              .label = "Grid Size",
+              .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(8)},
+            },
+          },
+        .layoutProperties =
+          {
+            {
+              .name = "x",
+              .kind = uimodel::PropertyKind::Int,
+              .label = "X",
+              .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(0)},
+            },
+            {
+              .name = "y",
+              .kind = uimodel::PropertyKind::Int,
+              .label = "Y",
+              .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(0)},
+            },
+            {
+              .name = "width",
+              .kind = uimodel::PropertyKind::Int,
+              .label = "Width",
+              .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(-1)},
+            },
+            {
+              .name = "height",
+              .kind = uimodel::PropertyKind::Int,
+              .label = "Height",
+              .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(-1)},
+            },
+            {
+              .name = "zIndex",
+              .kind = uimodel::PropertyKind::Int,
+              .label = "Z-Index",
+              .defaultValue = uimodel::LayoutValue{static_cast<std::int64_t>(0)},
+            },
+          },
+        .minChildren = 0,
+        .optMaxChildren = std::nullopt,
+      },
       createAbsoluteCanvas);
   }
 } // namespace ao::gtk::layout

@@ -1350,7 +1350,8 @@ namespace ao::rt
       auto resolution = SourceOrderResolution{
         .hasStructuralChanges = std::ranges::any_of(script.edits,
                                                     [](delta::RegularTrackEdit const& edit)
-                                                    { return !std::holds_alternative<delta::UpdateRange>(edit); })};
+                                                    { return !std::holds_alternative<delta::UpdateRange>(edit); }),
+      };
       auto finalSourceOrder = std::span<TrackId const>{sourceOrder};
 
       if (resolution.hasStructuralChanges)
@@ -1916,12 +1917,14 @@ namespace ao::rt
                                            TrackSourceLease sourceLease,
                                            library::MusicLibrary const& library,
                                            TextOrderingPolicy const* textOrderingPolicy)
-    : _implPtr{std::make_unique<Impl>(viewId,
-                                      std::move(sourceLease),
-                                      library,
-                                      TrackPresentationSpec{.sortBy = {}},
-                                      textOrderingPolicy,
-                                      async::ChunkRunner{})}
+    : _implPtr{
+        std::make_unique<Impl>(viewId,
+                               std::move(sourceLease),
+                               library,
+                               TrackPresentationSpec{.sortBy = {}},
+                               textOrderingPolicy,
+                               async::ChunkRunner{}),
+      }
   {
   }
 
@@ -1931,12 +1934,14 @@ namespace ao::rt
                                            TrackPresentationSpec const& presentation,
                                            TextOrderingPolicy const* textOrderingPolicy,
                                            async::ChunkRunner rebuildChunks)
-    : _implPtr{std::make_unique<Impl>(viewId,
-                                      std::move(sourceLease),
-                                      library,
-                                      normalizeTrackPresentationSpec(presentation),
-                                      textOrderingPolicy,
-                                      rebuildChunks)}
+    : _implPtr{
+        std::make_unique<Impl>(viewId,
+                               std::move(sourceLease),
+                               library,
+                               normalizeTrackPresentationSpec(presentation),
+                               textOrderingPolicy,
+                               rebuildChunks),
+      }
   {
   }
 
@@ -2109,10 +2114,12 @@ namespace ao::rt
 
     TrackListProjectionStorageSizes RuntimeOperationProbe::projectionStorageSizes() noexcept
     {
-      return {.sortKeys = sizeof(SortKeys),
-              .orderEntry = sizeof(OrderEntry),
-              .entryHeading = sizeof(EntryHeading),
-              .dictionaryCacheEntry = sizeof(DictionaryTextCache::value_type)};
+      return {
+        .sortKeys = sizeof(SortKeys),
+        .orderEntry = sizeof(OrderEntry),
+        .entryHeading = sizeof(EntryHeading),
+        .dictionaryCacheEntry = sizeof(DictionaryTextCache::value_type),
+      };
     }
   } // namespace detail
   void TrackListProjection::setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr)

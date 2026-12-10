@@ -101,7 +101,11 @@ namespace ao::audio::test
         status.routeState.sourceChannelLayout ==
         ChannelLayoutEvidence{.origin = mask == 0 ? ChannelLayoutOrigin::Unknown : ChannelLayoutOrigin::Identified});
       auto const expected = PcmFormat{
-        .sampleRate = 48000, .channels = channels, .encoding = SampleEncoding::Signed16Le, .speakerMask = mask};
+        .sampleRate = 48000,
+        .channels = channels,
+        .encoding = SampleEncoding::Signed16Le,
+        .speakerMask = mask,
+      };
       CHECK(status.routeState.decoderOutputFormat == expected);
       CHECK(status.routeState.engineOutputFormat == expected);
     }
@@ -227,13 +231,14 @@ namespace ao::audio::test
       {0x11, 0x12, 0x21, 0x22, 0x31, 0x32, 0x41, 0x42, 0x61, 0x62, 0x71, 0x72, 0x81, 0x82, 0x91, 0x92});
     auto const wavPcm =
       repeatFrame(std::span<std::uint8_t const>{kWavFrame}.first(static_cast<std::size_t>(row.channels) * 2U));
-    auto const wav =
-      ao::test::TempFile{ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                                 .channels = row.channels,
-                                                 .sampleRate = 48000,
-                                                 .channelMask = row.mask,
-                                                 .audioData = wavPcm}),
-                         ".wav"};
+    auto const wav = ao::test::TempFile{ao::test::wav::makeWav({
+                                          .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+                                          .channels = row.channels,
+                                          .sampleRate = 48000,
+                                          .channelMask = row.mask,
+                                          .audioData = wavPcm,
+                                        }),
+                                        ".wav"};
     auto const firstItem = makePlaybackItem(wavFirst ? wav.path : alac.path);
     auto const nextItem = makePlaybackItem(wavFirst ? alac.path : wav.path);
     checkGaplessTransition(firstItem,

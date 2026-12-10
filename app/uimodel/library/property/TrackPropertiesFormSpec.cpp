@@ -99,7 +99,8 @@ namespace ao::uimodel
     auto spec = TrackPropertiesFormSpec{
       .metadataRows = {},
       .propertyRows = {},
-      .creditsLabel = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)}};
+      .creditsLabel = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCreditsHeading)},
+    };
 
     for (auto const& def : rt::trackFieldDefinitions())
     {

@@ -128,11 +128,14 @@ namespace ao::rt::test
     CHECK(sheet.evidence.cueDiagnostic ==
           (isValid ? ScanCueDiagnostic::None : ScanCueDiagnostic::SheetUnreadableOrMalformed));
     auto const embeddedSheets = std::array{std::string_view{kSheet}};
-    auto const binding = bindCueSheet(
-      "disc.flac",
-      CueMediaFacts{
-        .codec = AudioCodec::Flac, .sampleRate = 44100, .optTotalFrames = 88200, .embeddedSheets = embeddedSheets},
-      *sheetsRes);
+    auto const binding = bindCueSheet("disc.flac",
+                                      CueMediaFacts{
+                                        .codec = AudioCodec::Flac,
+                                        .sampleRate = 44100,
+                                        .optTotalFrames = 88200,
+                                        .embeddedSheets = embeddedSheets,
+                                      },
+                                      *sheetsRes);
     CHECK(binding.state == (isValid ? CueBindingState::Bound : CueBindingState::Undetermined));
     CHECK(binding.layout.size() == (isValid ? 2 : 0));
     REQUIRE(binding.evidence.general.size() == 1);
@@ -175,11 +178,14 @@ namespace ao::rt::test
     CHECK(sheet.evidence.errorMessage.contains("not an accessible regular file"));
     // Dropping the candidate would expose the embedded sheet; it blocks it instead.
     auto const embeddedSheets = std::array{std::string_view{kSheet}};
-    auto const binding = bindCueSheet(
-      "disc.flac",
-      CueMediaFacts{
-        .codec = AudioCodec::Flac, .sampleRate = 44100, .optTotalFrames = 88200, .embeddedSheets = embeddedSheets},
-      *sheetsRes);
+    auto const binding = bindCueSheet("disc.flac",
+                                      CueMediaFacts{
+                                        .codec = AudioCodec::Flac,
+                                        .sampleRate = 44100,
+                                        .optTotalFrames = 88200,
+                                        .embeddedSheets = embeddedSheets,
+                                      },
+                                      *sheetsRes);
     CHECK(binding.state == CueBindingState::Undetermined);
     CHECK(binding.layout.empty());
   }

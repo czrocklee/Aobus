@@ -154,11 +154,13 @@ namespace ao::uimodel
                                    std::string description,
                                    std::string expression)
   {
-    return {.parentId = parentListId,
-            .listId = editListId,
-            .name = std::move(name),
-            .description = std::move(description),
-            .expression = std::move(expression)};
+    return {
+      .parentId = parentListId,
+      .listId = editListId,
+      .name = std::move(name),
+      .description = std::move(description),
+      .expression = std::move(expression),
+    };
   }
 
   std::size_t resolveSmartListTrackPresentationIndex(std::optional<rt::TrackPresetId> const& optPresentationId,

@@ -60,22 +60,30 @@ namespace ao::rt::test
     writeFactsSheet(root / "disc.cue");
     auto library = library::test::makeTestMusicLibrary(root, temp.path() / "db");
     auto const variants = std::array{
-      CodecHints{.first = "      codec: FLAC\n",
-                 .second = "      codec: FLAC\n",
-                 .firstCodec = AudioCodec::Flac,
-                 .secondCodec = AudioCodec::Flac},
-      CodecHints{.first = "      codec: FLAC\n",
-                 .second = "      codec: OPUS\n",
-                 .firstCodec = AudioCodec::Flac,
-                 .secondCodec = AudioCodec::Opus},
-      CodecHints{.first = "      codec: OPUS\n",
-                 .second = "      codec: FLAC\n",
-                 .firstCodec = AudioCodec::Opus,
-                 .secondCodec = AudioCodec::Flac},
-      CodecHints{.first = "      codec: OPUS\n",
-                 .second = "      codec: OPUS\n",
-                 .firstCodec = AudioCodec::Opus,
-                 .secondCodec = AudioCodec::Opus},
+      CodecHints{
+        .first = "      codec: FLAC\n",
+        .second = "      codec: FLAC\n",
+        .firstCodec = AudioCodec::Flac,
+        .secondCodec = AudioCodec::Flac,
+      },
+      CodecHints{
+        .first = "      codec: FLAC\n",
+        .second = "      codec: OPUS\n",
+        .firstCodec = AudioCodec::Flac,
+        .secondCodec = AudioCodec::Opus,
+      },
+      CodecHints{
+        .first = "      codec: OPUS\n",
+        .second = "      codec: FLAC\n",
+        .firstCodec = AudioCodec::Opus,
+        .secondCodec = AudioCodec::Flac,
+      },
+      CodecHints{
+        .first = "      codec: OPUS\n",
+        .second = "      codec: OPUS\n",
+        .firstCodec = AudioCodec::Opus,
+        .secondCodec = AudioCodec::Opus,
+      },
       CodecHints{.first = "      codec: UNKNOWN\n", .second = "      codec: UNKNOWN\n"},
       CodecHints{},
     };

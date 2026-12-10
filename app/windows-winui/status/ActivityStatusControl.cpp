@@ -153,7 +153,7 @@ namespace ao::winui
     , _detailFlyout{Flyout{}}
     , _detailRows{StackPanel{}}
     , _autoDismissTimer{config.autoDismissTimer ? std::move(config.autoDismissTimer)
-                                                : _root.DispatcherQueue().CreateTimer()}
+                                                : _root.DispatcherQueue().CreateTimer(),}
     , _textCatalog{std::move(config.textCatalog)}
     , _reserveIdle{config.reserveIdle}
   {

@@ -93,20 +93,31 @@ namespace ao::gtk::layout
   {
     registry.registerSharedComponent(
       "status.activity",
-      {.properties = {{.name = "variant",
-                       .kind = PropertyKind::Enum,
-                       .label = "Variant",
-                       .defaultValue = LayoutValue{"ambient"},
-                       .enumValues = {"ambient", "classicInline"}},
-                      {.name = "idleBehavior",
-                       .kind = PropertyKind::Enum,
-                       .label = "Idle Behavior",
-                       .defaultValue = LayoutValue{""},
-                       .enumValues = {"", "hidden", "reserve"}},
-                      {.name = "maxTextChars",
-                       .kind = PropertyKind::Int,
-                       .label = "Max Text Chars",
-                       .defaultValue = LayoutValue{kDefaultMaxTextChars}}}},
+      {
+        .properties =
+          {
+            {
+              .name = "variant",
+              .kind = PropertyKind::Enum,
+              .label = "Variant",
+              .defaultValue = LayoutValue{"ambient"},
+              .enumValues = {"ambient", "classicInline"},
+            },
+            {
+              .name = "idleBehavior",
+              .kind = PropertyKind::Enum,
+              .label = "Idle Behavior",
+              .defaultValue = LayoutValue{""},
+              .enumValues = {"", "hidden", "reserve"},
+            },
+            {
+              .name = "maxTextChars",
+              .kind = PropertyKind::Int,
+              .label = "Max Text Chars",
+              .defaultValue = LayoutValue{kDefaultMaxTextChars},
+            },
+          },
+      },
       [&notifications, &libraryJobs, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
       { return std::make_unique<ActivityStatusComponent>(notifications, libraryJobs, textCatalog, node); });
   }

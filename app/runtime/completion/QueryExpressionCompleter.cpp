@@ -49,9 +49,11 @@ namespace ao::rt
         items.push_back(CompletionItem{
           .displayText = text,
           .insertText = text,
-          .detail = {.kind = match.kind == query::QueryVariableCompletionMatchKind::ExactAlias
-                               ? CompletionDetailKind::Alias
-                               : CompletionDetailKind::Field},
+          .detail =
+            {
+              .kind = match.kind == query::QueryVariableCompletionMatchKind::ExactAlias ? CompletionDetailKind::Alias
+                                                                                        : CompletionDetailKind::Field,
+            },
           .rank = static_cast<std::uint32_t>(items.size()),
         });
       }

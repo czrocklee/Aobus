@@ -138,10 +138,12 @@ namespace ao::uimodel
                               ? audioBackendPresentation(_textCatalog, state.output.selectedDevice.backendId).iconKind
                               : AudioIconKind::OutputDevice;
 
-      view.audioPipeline = AudioPipelineViewState{.quality = state.quality,
-                                                  .deviceName = std::move(optDeviceName).value_or(std::string{}),
-                                                  .deviceIconKind = iconKind,
-                                                  .plainTextFallback = plainTextFallback};
+      view.audioPipeline = AudioPipelineViewState{
+        .quality = state.quality,
+        .deviceName = std::move(optDeviceName).value_or(std::string{}),
+        .deviceIconKind = iconKind,
+        .plainTextFallback = plainTextFallback,
+      };
 
       view.isActive = (state.quality.overall != audio::Quality::Unknown);
       view.qualityCategory = presentation.category;

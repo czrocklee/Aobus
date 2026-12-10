@@ -435,9 +435,11 @@ namespace ao::gtk::layout::test
   TEST_CASE("TrackCreditsEditor - Properties category and full editors stage attribute-preserving controls")
   {
     auto id = kInvalidTrackId;
-    auto const before = std::vector<Credit>{{"A", CreditKind::Conductor, "Lead"},
-                                            {"B", CreditKind::Conductor, "Guest"},
-                                            {"C", CreditKind::Performer, "Piano"}};
+    auto const before = std::vector<Credit>{
+      {"A", CreditKind::Conductor, "Lead"},
+      {"B", CreditKind::Conductor, "Guest"},
+      {"C", CreditKind::Performer, "Piano"},
+    };
     auto fixture =
       LayoutRuntimeFixture{"io.github.aobus.credits_properties_test",
                            [&](library::MusicLibrary& storage)
@@ -644,7 +646,13 @@ namespace ao::gtk::layout::test
       return labels;
     };
     auto const withCredits = std::vector<std::string>{
-      "Conductor: ", "Ensemble: ", "Soloist: ", "Performer: ", "Lyricist: Lee", "Remixer: Rex"};
+      "Conductor: ",
+      "Ensemble: ",
+      "Soloist: ",
+      "Performer: ",
+      "Lyricist: Lee",
+      "Remixer: Rex",
+    };
 
     editor.updateVisibility(true, false);
     drainGtkEvents();

@@ -59,21 +59,25 @@ namespace ao::query::test
       presentSpec.composer = "Composer";
       presentSpec.work = "Work";
       presentSpec.movement = "Movement";
-      presentSpec.credits = {{.name = "Conductor", .kind = CreditKind::Conductor},
-                             {.name = "Ensemble", .kind = CreditKind::Ensemble},
-                             {.name = "Soloist", .kind = CreditKind::Soloist}};
+      presentSpec.credits = {
+        {.name = "Conductor", .kind = CreditKind::Conductor},
+        {.name = "Ensemble", .kind = CreditKind::Ensemble},
+        {.name = "Soloist", .kind = CreditKind::Soloist},
+      };
       presentSpec.genre = "Genre";
       auto const present = TrackFixture{presentSpec};
 
-      for (auto const* field : {"$album?",
-                                "$albumArtist?",
-                                "$composer?",
-                                "$conductor?",
-                                "$ensemble?",
-                                "$work?",
-                                "$movement?",
-                                "$soloist?",
-                                "$genre?"})
+      for (auto const* field : {
+             "$album?",
+             "$albumArtist?",
+             "$composer?",
+             "$conductor?",
+             "$ensemble?",
+             "$work?",
+             "$movement?",
+             "$soloist?",
+             "$genre?",
+           })
       {
         auto const plan = compileOk(parseOk(field));
         CHECK_FALSE(evaluator.matchesFullPlan(plan, missing.view()));

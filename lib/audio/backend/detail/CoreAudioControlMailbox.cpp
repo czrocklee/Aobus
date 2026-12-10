@@ -61,6 +61,8 @@ namespace ao::audio::backend::detail
     }
 
     return CoreAudioControlFault{
-      .generation = encoded >> 8U, .kind = static_cast<CoreAudioFault>(encoded & kFaultKindMask)};
+      .generation = encoded >> 8U,
+      .kind = static_cast<CoreAudioFault>(encoded & kFaultKindMask),
+    };
   }
 } // namespace ao::audio::backend::detail

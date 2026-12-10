@@ -25,12 +25,14 @@ namespace ao::gtk::test
     auto const id = TrackId{1};
     auto const rowPtr = TrackRowObject::create(id, ao::test::englishMessageCatalog());
     REQUIRE(rowPtr);
-    rowPtr->populate(rt::TrackRow{.id = id,
-                                  .artist = "Original artist",
-                                  .album = "Original album",
-                                  .duration = std::chrono::minutes{3},
-                                  .year = 2021,
-                                  .recordingDate = {.year = 1955, .month = 6, .day = 7}});
+    rowPtr->populate(rt::TrackRow{
+      .id = id,
+      .artist = "Original artist",
+      .album = "Original album",
+      .duration = std::chrono::minutes{3},
+      .year = 2021,
+      .recordingDate = {.year = 1955, .month = 6, .day = 7},
+    });
 
     auto const* const artist = rowPtr->displayText(rt::TrackField::Artist);
     REQUIRE(artist != nullptr);
@@ -45,11 +47,13 @@ namespace ao::gtk::test
     auto const fieldsChangedConnection = sigc::scoped_connection{rowPtr->signalFieldsChanged().connect(
       [&rowPtr, &publishedDates]
       { publishedDates.push_back(rowPtr->fieldText(rt::TrackField::RecordingDate).raw()); })};
-    rowPtr->populate(rt::TrackRow{.id = id,
-                                  .artist = "Updated artist",
-                                  .duration = std::chrono::minutes{4},
-                                  .year = 2025,
-                                  .recordingDate = {.year = 1955, .month = 6}});
+    rowPtr->populate(rt::TrackRow{
+      .id = id,
+      .artist = "Updated artist",
+      .duration = std::chrono::minutes{4},
+      .year = 2025,
+      .recordingDate = {.year = 1955, .month = 6},
+    });
 
     CHECK(rowPtr->trackId() == id);
     CHECK(rowPtr->displayText(rt::TrackField::Artist) == artist);

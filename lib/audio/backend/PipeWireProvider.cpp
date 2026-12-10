@@ -105,7 +105,8 @@ namespace ao::audio::backend
 
     return {
       .descriptor = {.id = kBackendPipeWire, .supportedProfiles = {{.id = kProfileShared}, {.id = kProfileExclusive}}},
-      .devices = std::move(devices)};
+      .devices = std::move(devices),
+    };
   }
 
   utility::ScopedRegistration PipeWireProvider::subscribeGraph(std::string_view routeAnchor,

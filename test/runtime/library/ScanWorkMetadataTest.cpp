@@ -159,12 +159,14 @@ namespace ao::rt::test
 
     auto const scannedFile = musicRoot / "song.flac";
     writeScanFlacMetadataFixture(scannedFile,
-                                 {"TITLE=File Title",
-                                  "WORK=File Work",
-                                  "MOVEMENTNAME=File Movement",
-                                  "CONDUCTOR=File Conductor",
-                                  "ENSEMBLE=File Ensemble",
-                                  "SOLOIST=File Soloist"});
+                                 {
+                                   "TITLE=File Title",
+                                   "WORK=File Work",
+                                   "MOVEMENTNAME=File Movement",
+                                   "CONDUCTOR=File Conductor",
+                                   "ENSEMBLE=File Ensemble",
+                                   "SOLOIST=File Soloist",
+                                 });
 
     auto ml = library::test::makeTestMusicLibrary(musicRoot, std::filesystem::path{temp.path()} / "db");
     auto const trackId = importOne(ml);
@@ -189,13 +191,15 @@ namespace ao::rt::test
     // it in.
     auto const retaggedFile = std::filesystem::path{temp.path()} / "retagged.flac";
     writeScanFlacMetadataFixture(retaggedFile,
-                                 {"TITLE=Retagged Title",
-                                  "WORK=Retagged Work",
-                                  "MOVEMENTNAME=Retagged Movement",
-                                  "CONDUCTOR=Retagged Conductor",
-                                  "ENSEMBLE=Retagged Ensemble",
-                                  "SOLOIST=Retagged Soloist",
-                                  "PERFORMER=Retagged Performer"},
+                                 {
+                                   "TITLE=Retagged Title",
+                                   "WORK=Retagged Work",
+                                   "MOVEMENTNAME=Retagged Movement",
+                                   "CONDUCTOR=Retagged Conductor",
+                                   "ENSEMBLE=Retagged Ensemble",
+                                   "SOLOIST=Retagged Soloist",
+                                   "PERFORMER=Retagged Performer",
+                                 },
                                  88200);
     replaceFile(scannedFile, retaggedFile);
 

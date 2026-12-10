@@ -82,7 +82,9 @@ namespace ao::rt::test
       auto optManifest = ml.manifest().reader(transaction).get(uri);
       REQUIRE(optManifest);
       return ManifestIdentityState{
-        .audioPayloadLength = optManifest->audioPayloadLength(), .audioSignature = optManifest->audioSignature()};
+        .audioPayloadLength = optManifest->audioPayloadLength(),
+        .audioSignature = optManifest->audioSignature(),
+      };
     }
 
     bool hasManifestIdentity(library::MusicLibrary const& ml, std::string_view uri)
@@ -314,7 +316,8 @@ namespace ao::rt::test
       {
         fingerprintCount.fetch_add(1);
         return std::optional{fakeIdentity()};
-      }};
+      },
+    };
 
     auto res = runIndexPending(ml, std::move(options));
 
@@ -350,7 +353,8 @@ namespace ao::rt::test
         started.increment();
         release.wait();
         return std::optional{fakeIdentity()};
-      }};
+      },
+    };
 
     auto executor = InlineExecutor{};
     auto runtime = async::Runtime{executor, 4};
@@ -383,19 +387,20 @@ namespace ao::rt::test
     auto runtime = async::Runtime{executor, 1};
     auto indexer = AudioIdentityIndexer{runtime, ml};
     auto const cleanup = gsl_lite::finally([&releaseFirstFile] { releaseFirstFile.release(); });
-    auto options =
-      AudioIdentityIndexer::Options{.fingerprint = [&fingerprintsStarted, &releaseFirstFile](
-                                                     std::filesystem::path const&,
-                                                     library::AudioIdentityProgressCallback,
-                                                     std::stop_token) -> Result<std::optional<library::AudioIdentity>>
-                                    {
-                                      if (fingerprintsStarted.increment() == 1)
-                                      {
-                                        releaseFirstFile.wait();
-                                      }
+    auto options = AudioIdentityIndexer::Options{
+      .fingerprint = [&fingerprintsStarted, &releaseFirstFile](
+                       std::filesystem::path const&,
+                       library::AudioIdentityProgressCallback,
+                       std::stop_token) -> Result<std::optional<library::AudioIdentity>>
+      {
+        if (fingerprintsStarted.increment() == 1)
+        {
+          releaseFirstFile.wait();
+        }
 
-                                      return std::optional{fakeIdentity()};
-                                    }};
+        return std::optional{fakeIdentity()};
+      },
+    };
     auto indexed = runtime.spawn(
       indexer.indexPendingAsync(makeOfflineBatchCommit(ml), std::move(options), {}, {}, stopSource.get_token()));
     CHECK(fingerprintsStarted.tryWaitUntil(1));
@@ -463,22 +468,23 @@ namespace ao::rt::test
         co_return;
       }(blockerStarted, &releaseBlocker));
     REQUIRE(blockerStarted.tryWaitUntil(true));
-    auto options =
-      AudioIdentityIndexer::Options{.maxConcurrency = requestedConcurrency,
-                                    .fingerprint = [&fingerprintsStarted, &releaseFingerprints](
-                                                     std::filesystem::path const&,
-                                                     library::AudioIdentityProgressCallback,
-                                                     std::stop_token) -> Result<std::optional<library::AudioIdentity>>
-                                    {
-                                      // Unblock the test even if an excess fingerprint displaced the probe.
-                                      if (fingerprintsStarted.increment() == 2)
-                                      {
-                                        releaseFingerprints.release();
-                                      }
+    auto options = AudioIdentityIndexer::Options{
+      .maxConcurrency = requestedConcurrency,
+      .fingerprint = [&fingerprintsStarted, &releaseFingerprints](
+                       std::filesystem::path const&,
+                       library::AudioIdentityProgressCallback,
+                       std::stop_token) -> Result<std::optional<library::AudioIdentity>>
+      {
+        // Unblock the test even if an excess fingerprint displaced the probe.
+        if (fingerprintsStarted.increment() == 2)
+        {
+          releaseFingerprints.release();
+        }
 
-                                      releaseFingerprints.wait();
-                                      return std::optional{fakeIdentity()};
-                                    }};
+        releaseFingerprints.wait();
+        return std::optional{fakeIdentity()};
+      },
+    };
     auto indexed = runtime.spawn(indexer.indexPendingAsync(makeOfflineBatchCommit(ml), std::move(options)));
     CHECK(fingerprintsStarted.tryWaitUntil(1));
     auto probe = runtime.spawn(
@@ -509,18 +515,19 @@ namespace ao::rt::test
 
     auto mutationMutex = std::mutex{};
     auto lockWasFreeDuringFingerprint = std::atomic<bool>{false};
-    auto options =
-      AudioIdentityIndexer::Options{.fingerprint = [&mutationMutex, &lockWasFreeDuringFingerprint](
-                                                     std::filesystem::path const&,
-                                                     library::AudioIdentityProgressCallback,
-                                                     std::stop_token) -> Result<std::optional<library::AudioIdentity>>
-                                    {
-                                      // If the indexer held the mutation lock around fingerprinting, this
-                                      // try_lock from inside the fingerprint would fail.
-                                      auto const probeLock = std::unique_lock{mutationMutex, std::try_to_lock};
-                                      lockWasFreeDuringFingerprint.store(probeLock.owns_lock());
-                                      return std::optional{fakeIdentity()};
-                                    }};
+    auto options = AudioIdentityIndexer::Options{
+      .fingerprint = [&mutationMutex, &lockWasFreeDuringFingerprint](
+                       std::filesystem::path const&,
+                       library::AudioIdentityProgressCallback,
+                       std::stop_token) -> Result<std::optional<library::AudioIdentity>>
+      {
+        // If the indexer held the mutation lock around fingerprinting, this
+        // try_lock from inside the fingerprint would fail.
+        auto const probeLock = std::unique_lock{mutationMutex, std::try_to_lock};
+        lockWasFreeDuringFingerprint.store(probeLock.owns_lock());
+        return std::optional{fakeIdentity()};
+      },
+    };
 
     auto res = runIndexPending(ml, std::move(options), {}, {}, {}, &mutationMutex);
 
@@ -545,18 +552,19 @@ namespace ao::rt::test
 
     auto failureMutex = std::mutex{};
     auto failures = std::vector<AudioIdentityIndexFailure>{};
-    auto options =
-      AudioIdentityIndexer::Options{.fingerprint = [](std::filesystem::path const& path,
-                                                      library::AudioIdentityProgressCallback,
-                                                      std::stop_token) -> Result<std::optional<library::AudioIdentity>>
-                                    {
-                                      if (path.filename() == "bad.flac")
-                                      {
-                                        return makeError(Error::Code::IoError, "injected fingerprint failure");
-                                      }
+    auto options = AudioIdentityIndexer::Options{
+      .fingerprint = [](std::filesystem::path const& path,
+                        library::AudioIdentityProgressCallback,
+                        std::stop_token) -> Result<std::optional<library::AudioIdentity>>
+      {
+        if (path.filename() == "bad.flac")
+        {
+          return makeError(Error::Code::IoError, "injected fingerprint failure");
+        }
 
-                                      return std::optional{fakeIdentity()};
-                                    }};
+        return std::optional{fakeIdentity()};
+      },
+    };
 
     auto res = runIndexPending(ml,
                                std::move(options),

@@ -98,12 +98,17 @@ namespace ao::tui::test
   TEST_CASE("OutputDevicePanel - a waiting output has one advisory and only alternatives can be selected")
   {
     auto const view = uimodel::OutputDeviceViewState{
-      .rows = {{.kind = uimodel::OutputDeviceRow::Kind::Status, .title = "Requested output unavailable"},
-               {.kind = uimodel::OutputDeviceRow::Kind::DeviceProfile,
-                .backendId = audio::kBackendPipeWire,
-                .deviceId = audio::DeviceId{"speakers"},
-                .profileId = audio::kProfileShared,
-                .title = "Speakers"}},
+      .rows =
+        {
+          {.kind = uimodel::OutputDeviceRow::Kind::Status, .title = "Requested output unavailable"},
+          {
+            .kind = uimodel::OutputDeviceRow::Kind::DeviceProfile,
+            .backendId = audio::kBackendPipeWire,
+            .deviceId = audio::DeviceId{"speakers"},
+            .profileId = audio::kProfileShared,
+            .title = "Speakers",
+          },
+        },
       .outputBackendSummary = "Choose output",
       .outputDeviceStatus = "Requested output unavailable",
     };
@@ -131,20 +136,29 @@ namespace ao::tui::test
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const status =
       i18n::requiredFormat(catalog, MessageId::OutputDevicePendingNamedStatus, {{"device", "Travel DAC"}});
-    auto const expected = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                       .deviceId = audio::DeviceId{"node:missing"},
-                                                       .profileId = audio::kProfileExclusive};
+    auto const expected = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{"node:missing"},
+      .profileId = audio::kProfileExclusive,
+    };
     auto const view = uimodel::OutputDeviceViewState{
-      .rows = {{.kind = RowKind::Status, .title = status},
-               {.kind = RowKind::RoutingPolicy,
-                .title = "Let system use other outputs",
-                .description = i18n::requiredFormat(
-                  catalog, MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "fixed"}}),
-                .optRoutingPolicySelection = expected},
-               {.kind = RowKind::DeviceProfile,
-                .backendId = audio::kBackendPipeWire,
-                .profileId = audio::kProfileShared,
-                .title = "System Default"}},
+      .rows =
+        {
+          {.kind = RowKind::Status, .title = status},
+          {
+            .kind = RowKind::RoutingPolicy,
+            .title = "Let system use other outputs",
+            .description =
+              i18n::requiredFormat(catalog, MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "fixed"}}),
+            .optRoutingPolicySelection = expected,
+          },
+          {
+            .kind = RowKind::DeviceProfile,
+            .backendId = audio::kBackendPipeWire,
+            .profileId = audio::kProfileShared,
+            .title = "System Default",
+          },
+        },
       .outputBackendSummary = "Choose output",
       .outputDeviceStatus = status,
     };
@@ -177,16 +191,23 @@ namespace ao::tui::test
 
     auto const french = ao::test::messageCatalog("fr");
     auto view = uimodel::OutputDeviceViewState{
-      .rows = {{.kind = RowKind::RoutingPolicy,
-                .title = std::string{i18n::requiredText(french, MessageId::OutputDeviceRoutingPolicyToggle)},
-                .description = i18n::requiredFormat(
-                  french, MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "allowed"}}),
-                .isActive = true,
-                .optRoutingPolicySelection =
-                  audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                               .deviceId = audio::DeviceId{"node:missing"},
-                                               .profileId = audio::kProfileExclusive,
-                                               .routingPolicy = audio::OutputRoutingPolicy::AllowSystemReroute}}},
+      .rows =
+        {
+          {
+            .kind = RowKind::RoutingPolicy,
+            .title = std::string{i18n::requiredText(french, MessageId::OutputDeviceRoutingPolicyToggle)},
+            .description =
+              i18n::requiredFormat(french, MessageId::OutputDeviceRoutingPolicyExclusive, {{"rerouting", "allowed"}}),
+            .isActive = true,
+            .optRoutingPolicySelection =
+              audio::OutputDeviceSelection{
+                .backendId = audio::kBackendPipeWire,
+                .deviceId = audio::DeviceId{"node:missing"},
+                .profileId = audio::kProfileExclusive,
+                .routingPolicy = audio::OutputRoutingPolicy::AllowSystemReroute,
+              },
+          },
+        },
       .outputBackendSummary = std::string{i18n::requiredText(french, MessageId::OutputDevicePendingSummary)},
       .outputDeviceStatus = std::string{i18n::requiredText(french, MessageId::OutputDevicePendingStatus)},
     };
@@ -194,11 +215,13 @@ namespace ao::tui::test
     for (std::int32_t index = 0; index < 20; ++index)
     {
       auto const name = std::format("DAC {}", index);
-      view.rows.push_back({.kind = RowKind::DeviceProfile,
-                           .backendId = audio::kBackendPipeWire,
-                           .deviceId = audio::DeviceId{name},
-                           .profileId = audio::kProfileShared,
-                           .title = name});
+      view.rows.push_back({
+        .kind = RowKind::DeviceProfile,
+        .backendId = audio::kBackendPipeWire,
+        .deviceId = audio::DeviceId{name},
+        .profileId = audio::kProfileShared,
+        .title = name,
+      });
     }
 
     constexpr std::int32_t kTerminalColumns = 48;

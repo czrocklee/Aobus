@@ -320,8 +320,11 @@ namespace ao::rt::test
     // direction: the projection keeps its derived keys and only re-sorts rows.
     auto const updated = TrackPresentationSpec{
       .groupBy = TrackGroupKey::Album,
-      .sortBy = {TrackSortTerm{.field = TrackSortField::Duration, .ascending = false},
-                 TrackSortTerm{.field = TrackSortField::Title}},
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Duration, .ascending = false},
+          TrackSortTerm{.field = TrackSortField::Title},
+        },
     };
 
     // A serial projection built directly in the new order is the oracle.

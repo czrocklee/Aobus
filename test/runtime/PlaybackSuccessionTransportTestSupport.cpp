@@ -269,11 +269,14 @@ namespace ao::rt::test::playback_succession
           // 500 ms preroll using whole frames, even for 24/32-bit output. If that
           // policy grows past this block, the bounded activation gate fails setup.
           auto const firstBlockBytes = audio::bytesPerSecond(outputFormat);
-          decoderPtr->setReadScript(
-            {{.data = std::vector<std::byte>(firstBlockBytes, std::byte{0}), .endOfStream = false},
-             {.endOfStream = failureGate == nullptr,
+          decoderPtr->setReadScript({
+            {.data = std::vector<std::byte>(firstBlockBytes, std::byte{0}), .endOfStream = false},
+            {
+              .endOfStream = failureGate == nullptr,
               .res = failureGate != nullptr ? Result<>{makeError(Error::Code::IoError, "gated staged decode failure")}
-                                            : Result<>{}}});
+                                            : Result<>{},
+            },
+          });
         }
 
         if (blocks)

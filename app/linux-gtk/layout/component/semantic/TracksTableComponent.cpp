@@ -95,15 +95,24 @@ namespace ao::gtk::layout
   void registerTracksTableComponent(ComponentRegistry& registry, TrackPageHost* trackPageHost)
   {
     registry.registerSharedComponent("track.table",
-                                     {.properties = {{.name = "view",
-                                                      .kind = PropertyKind::String,
-                                                      .label = "View Source",
-                                                      .defaultValue = LayoutValue{"workspace.focused"}},
-                                                     {.name = "groupCoverPlaceholderStyle",
-                                                      .kind = PropertyKind::Enum,
-                                                      .label = "Group Cover Placeholder",
-                                                      .defaultValue = LayoutValue{"monogram"},
-                                                      .enumValues = coverArtPlaceholderStyleIds()}}},
+                                     {
+                                       .properties =
+                                         {
+                                           {
+                                             .name = "view",
+                                             .kind = PropertyKind::String,
+                                             .label = "View Source",
+                                             .defaultValue = LayoutValue{"workspace.focused"},
+                                           },
+                                           {
+                                             .name = "groupCoverPlaceholderStyle",
+                                             .kind = PropertyKind::Enum,
+                                             .label = "Group Cover Placeholder",
+                                             .defaultValue = LayoutValue{"monogram"},
+                                             .enumValues = coverArtPlaceholderStyleIds(),
+                                           },
+                                         },
+                                     },
                                      [trackPageHost](LayoutBuildContext& ctx, LayoutNode const& node)
                                      { return std::make_unique<TracksTableComponent>(trackPageHost, ctx, node); });
   }

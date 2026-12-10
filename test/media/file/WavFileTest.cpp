@@ -285,9 +285,14 @@ namespace ao::media::file::wav::test
 
     // The builder writes INFO before the extra chunks.
     auto const data = ao::test::wav::makeWav({
-      .infoFields = {{{.id = {'I', 'N', 'A', 'M'}, .value = "Info Title"},
-                      {.id = {'I', 'A', 'R', 'T'}, .value = "Info Artist"},
-                      {.id = {'I', 'G', 'N', 'R'}, .value = "Info Genre"}}},
+      .infoFields =
+        {
+          {
+            {.id = {'I', 'N', 'A', 'M'}, .value = "Info Title"},
+            {.id = {'I', 'A', 'R', 'T'}, .value = "Info Artist"},
+            {.id = {'I', 'G', 'N', 'R'}, .value = "Info Genre"},
+          },
+        },
       .extraChunks = {{{.id = {'i', 'd', '3', ' '}, .payload = id3}}},
     });
     auto const temp = ao::test::TempFile{data, ".wav"};
@@ -310,9 +315,11 @@ namespace ao::media::file::wav::test
     appendId3v23Header(id3, frames.size());
     id3.insert(id3.end(), frames.begin(), frames.end());
     // Blank Artist and Genre fields are absent, so they replace nothing.
-    auto const fields = std::vector<ao::test::wav::InfoField>{{.id = {'I', 'A', 'R', 'T'}, .value = "Info Artist"},
-                                                              {.id = {'I', 'A', 'R', 'T'}, .value = " "},
-                                                              {.id = {'I', 'G', 'N', 'R'}, .value = " \t"}};
+    auto const fields = std::vector<ao::test::wav::InfoField>{
+      {.id = {'I', 'A', 'R', 'T'}, .value = "Info Artist"},
+      {.id = {'I', 'A', 'R', 'T'}, .value = " "},
+      {.id = {'I', 'G', 'N', 'R'}, .value = " \t"},
+    };
     auto const info = ao::test::wav::makeInfoList(fields);
 
     auto const data = ao::test::wav::makeWav({
@@ -444,8 +451,11 @@ namespace ao::media::file::wav::test
       auto const data = ao::test::wav::makeWav({
         .audioData = {0x00, 0x00},
         .infoFields = {{{.id = {'I', 'N', 'A', 'M'}, .value = "Title"}}},
-        .extraChunks = {{.id = {'i', 'd', '3', ' '}, .payload = pictureTag},
-                        {.id = {'I', 'D', '3', ' '}, .payload = creditTag}},
+        .extraChunks =
+          {
+            {.id = {'i', 'd', '3', ' '}, .payload = pictureTag},
+            {.id = {'I', 'D', '3', ' '}, .payload = creditTag},
+          },
       });
       auto const temp = ao::test::TempFile{data, ".wav"};
       auto const file = File{temp.path};
@@ -529,9 +539,10 @@ namespace ao::media::file::wav::test
 
   TEST_CASE("WAV File - discards malformed optional ID3 metadata")
   {
-    auto const malformedId3 =
-      std::vector<std::uint8_t>{'I', 'D', '3', 3, 0, 0,   0,   0,   0,   22,  'T', 'I', 'T', '2', 0, 0,
-                                0,   2,   0,   0, 0, 'A', 'T', 'P', 'E', '1', 0,   0,   0,   100, 0, 0};
+    auto const malformedId3 = std::vector<std::uint8_t>{
+      'I', 'D', '3', 3, 0, 0,   0,   0,   0,   22,  'T', 'I', 'T', '2', 0, 0,
+      0,   2,   0,   0, 0, 'A', 'T', 'P', 'E', '1', 0,   0,   0,   100, 0, 0,
+    };
     auto data = ao::test::wav::makeWav({
       .extraChunks = {{{.id = {'i', 'd', '3', ' '}, .payload = malformedId3}}},
     });

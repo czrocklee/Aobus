@@ -134,11 +134,13 @@ namespace ao::rt
         return std::unexpected{timestampRes.error()};
       }
 
-      return PreparedTrackImport{.target = std::move(*targetRes),
-                                 .mediaTrack = std::move(*mediaTrackRes),
-                                 .binding = std::move(binding),
-                                 .fileSize = fileSize,
-                                 .mtime = *timestampRes};
+      return PreparedTrackImport{
+        .target = std::move(*targetRes),
+        .mediaTrack = std::move(*mediaTrackRes),
+        .binding = std::move(binding),
+        .fileSize = fileSize,
+        .mtime = *timestampRes,
+      };
     }
 
     Result<> revalidateTrackImport(library::MusicLibrary const& library,
@@ -305,9 +307,11 @@ namespace ao::rt
         return makeError(Error::Code::NotFound, std::format("track not found: {}", trackId));
       }
 
-      work.changeSet = LibraryChangeSet{.tracksDeleted = {trackId},
-                                        .listsUpserted = work.reply.removedFromListIds,
-                                        .listOrderChanges = std::move(changedLists.orderChanges)};
+      work.changeSet = LibraryChangeSet{
+        .tracksDeleted = {trackId},
+        .listsUpserted = work.reply.removedFromListIds,
+        .listOrderChanges = std::move(changedLists.orderChanges),
+      };
       return work;
     }
 
@@ -333,7 +337,10 @@ namespace ao::rt
     PreviewCreateTrackReply previewCreateTrackReply(CreateTrackFacts facts)
     {
       return PreviewCreateTrackReply{
-        .uri = std::move(facts.uri), .title = std::move(facts.title), .artist = std::move(facts.artist)};
+        .uri = std::move(facts.uri),
+        .title = std::move(facts.title),
+        .artist = std::move(facts.artist),
+      };
     }
 
     Result<CreateTrackFacts> applyCreateTrackInTransaction(library::LibraryWrite& transaction,

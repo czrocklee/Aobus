@@ -147,23 +147,26 @@ namespace ao::gtk::test
     entry.set_position(charCount("$al"));
 
     std::int32_t providerCalls = 0;
-    auto controller = EntryCompletionController{
-      entry,
-      ao::test::englishMessageCatalog(),
-      [&providerCalls](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        ++providerCalls;
+    auto controller =
+      EntryCompletionController{entry,
+                                ao::test::englishMessageCatalog(),
+                                [&providerCalls](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
+                                {
+                                  ++providerCalls;
 
-        auto items = std::vector<rt::CompletionItem>{};
-        items.push_back(rt::CompletionItem{
-          .displayText = "$album",
-          .insertText = "$album",
-          .detail = {},
-          .rank = 0,
-        });
-        return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$al"}.size(), .items = std::move(items)};
-      }};
+                                  auto items = std::vector<rt::CompletionItem>{};
+                                  items.push_back(rt::CompletionItem{
+                                    .displayText = "$album",
+                                    .insertText = "$album",
+                                    .detail = {},
+                                    .rank = 0,
+                                  });
+                                  return rt::CompletionResult{
+                                    .replaceBegin = 0,
+                                    .replaceEnd = std::string_view{"$al"}.size(),
+                                    .items = std::move(items),
+                                  };
+                                }};
 
     controller.update();
     REQUIRE(providerCalls == 1);
@@ -185,21 +188,23 @@ namespace ao::gtk::test
     entry.set_text("$al");
     entry.set_position(charCount("$al"));
 
-    auto controller = EntryCompletionController{
-      entry,
-      ao::test::englishMessageCatalog(),
-      [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        auto items = std::vector<rt::CompletionItem>{};
-        items.push_back(rt::CompletionItem{
-          .displayText = "$album",
-          .insertText = "$album",
-          .detail = {},
-          .rank = 0,
-        });
-        return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$al"}.size(), .items = std::move(items)};
-      }};
+    auto controller = EntryCompletionController{entry,
+                                                ao::test::englishMessageCatalog(),
+                                                [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
+                                                {
+                                                  auto items = std::vector<rt::CompletionItem>{};
+                                                  items.push_back(rt::CompletionItem{
+                                                    .displayText = "$album",
+                                                    .insertText = "$album",
+                                                    .detail = {},
+                                                    .rank = 0,
+                                                  });
+                                                  return rt::CompletionResult{
+                                                    .replaceBegin = 0,
+                                                    .replaceEnd = std::string_view{"$al"}.size(),
+                                                    .items = std::move(items),
+                                                  };
+                                                }};
 
     auto* const popover = findCompletionPopover(entry);
     REQUIRE(popover != nullptr);
@@ -229,21 +234,23 @@ namespace ao::gtk::test
     entry.set_text("$al");
     entry.set_position(charCount("$al"));
 
-    auto controller = EntryCompletionController{
-      entry,
-      ao::test::englishMessageCatalog(),
-      [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        auto items = std::vector<rt::CompletionItem>{};
-        items.push_back(rt::CompletionItem{
-          .displayText = "$album",
-          .insertText = "$album",
-          .detail = {.kind = rt::CompletionDetailKind::Field},
-          .rank = 0,
-        });
-        return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$al"}.size(), .items = std::move(items)};
-      }};
+    auto controller = EntryCompletionController{entry,
+                                                ao::test::englishMessageCatalog(),
+                                                [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
+                                                {
+                                                  auto items = std::vector<rt::CompletionItem>{};
+                                                  items.push_back(rt::CompletionItem{
+                                                    .displayText = "$album",
+                                                    .insertText = "$album",
+                                                    .detail = {.kind = rt::CompletionDetailKind::Field},
+                                                    .rank = 0,
+                                                  });
+                                                  return rt::CompletionResult{
+                                                    .replaceBegin = 0,
+                                                    .replaceEnd = std::string_view{"$al"}.size(),
+                                                    .items = std::move(items),
+                                                  };
+                                                }};
 
     auto* const popover = findCompletionPopover(entry);
     REQUIRE(popover != nullptr);
@@ -293,7 +300,10 @@ namespace ao::gtk::test
         }
 
         return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$"}.size(), .items = std::move(items)};
+          .replaceBegin = 0,
+          .replaceEnd = std::string_view{"$"}.size(),
+          .items = std::move(items),
+        };
       }};
 
     controller.update();
@@ -448,21 +458,23 @@ namespace ao::gtk::test
     entry.set_text("$al");
     entry.set_position(charCount("$al"));
 
-    auto controller = EntryCompletionController{
-      entry,
-      ao::test::englishMessageCatalog(),
-      [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        auto items = std::vector<rt::CompletionItem>{};
-        items.push_back(rt::CompletionItem{
-          .displayText = "$album",
-          .insertText = "$album",
-          .detail = {},
-          .rank = 0,
-        });
-        return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$al"}.size(), .items = std::move(items)};
-      }};
+    auto controller = EntryCompletionController{entry,
+                                                ao::test::englishMessageCatalog(),
+                                                [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
+                                                {
+                                                  auto items = std::vector<rt::CompletionItem>{};
+                                                  items.push_back(rt::CompletionItem{
+                                                    .displayText = "$album",
+                                                    .insertText = "$album",
+                                                    .detail = {},
+                                                    .rank = 0,
+                                                  });
+                                                  return rt::CompletionResult{
+                                                    .replaceBegin = 0,
+                                                    .replaceEnd = std::string_view{"$al"}.size(),
+                                                    .items = std::move(items),
+                                                  };
+                                                }};
 
     controller.update();
     REQUIRE(tryEmitFocusLeave(entry));
@@ -481,21 +493,23 @@ namespace ao::gtk::test
     entry.set_text("$al");
     entry.set_position(charCount("$al"));
 
-    auto controller = EntryCompletionController{
-      entry,
-      ao::test::englishMessageCatalog(),
-      [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        auto items = std::vector<rt::CompletionItem>{};
-        items.push_back(rt::CompletionItem{
-          .displayText = "$album",
-          .insertText = "$album",
-          .detail = {},
-          .rank = 0,
-        });
-        return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$al"}.size(), .items = std::move(items)};
-      }};
+    auto controller = EntryCompletionController{entry,
+                                                ao::test::englishMessageCatalog(),
+                                                [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
+                                                {
+                                                  auto items = std::vector<rt::CompletionItem>{};
+                                                  items.push_back(rt::CompletionItem{
+                                                    .displayText = "$album",
+                                                    .insertText = "$album",
+                                                    .detail = {},
+                                                    .rank = 0,
+                                                  });
+                                                  return rt::CompletionResult{
+                                                    .replaceBegin = 0,
+                                                    .replaceEnd = std::string_view{"$al"}.size(),
+                                                    .items = std::move(items),
+                                                  };
+                                                }};
 
     auto* const popover = findCompletionPopover(entry);
     REQUIRE(popover != nullptr);
@@ -521,21 +535,23 @@ namespace ao::gtk::test
     entry.set_text("$al");
     entry.set_position(charCount("$al"));
 
-    auto controller = EntryCompletionController{
-      entry,
-      ao::test::englishMessageCatalog(),
-      [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
-      {
-        auto items = std::vector<rt::CompletionItem>{};
-        items.push_back(rt::CompletionItem{
-          .displayText = "$album",
-          .insertText = "$album",
-          .detail = {},
-          .rank = 0,
-        });
-        return rt::CompletionResult{
-          .replaceBegin = 0, .replaceEnd = std::string_view{"$al"}.size(), .items = std::move(items)};
-      }};
+    auto controller = EntryCompletionController{entry,
+                                                ao::test::englishMessageCatalog(),
+                                                [](std::string_view, std::size_t) -> std::optional<rt::CompletionResult>
+                                                {
+                                                  auto items = std::vector<rt::CompletionItem>{};
+                                                  items.push_back(rt::CompletionItem{
+                                                    .displayText = "$album",
+                                                    .insertText = "$album",
+                                                    .detail = {},
+                                                    .rank = 0,
+                                                  });
+                                                  return rt::CompletionResult{
+                                                    .replaceBegin = 0,
+                                                    .replaceEnd = std::string_view{"$al"}.size(),
+                                                    .items = std::move(items),
+                                                  };
+                                                }};
 
     auto* const popover = findCompletionPopover(entry);
     REQUIRE(popover != nullptr);

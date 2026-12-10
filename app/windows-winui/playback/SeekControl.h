@@ -64,7 +64,7 @@ namespace ao::winui
     enum class PointerEnd : std::uint8_t
     {
       Finish,
-      Cancel
+      Cancel,
     };
 
     void resetPresentation();

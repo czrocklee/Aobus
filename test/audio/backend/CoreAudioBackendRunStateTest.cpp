@@ -87,64 +87,70 @@ namespace ao::audio::backend::test
 
     CoreAudioBackend::NativeOperations runStateOperations(NativeRunState& state)
     {
-      return {.run = {.start = [&state](::AudioUnit const unit) -> ::OSStatus
-                      {
-                        state.startCalls.fetch_add(1U);
-                        state.lastStartedUnit.store(unit);
+      return {
+        .run = {
+          .start = [&state](::AudioUnit const unit) -> ::OSStatus
+          {
+            state.startCalls.fetch_add(1U);
+            state.lastStartedUnit.store(unit);
 
-                        if (unit == nullptr)
-                        {
-                          state.badArguments.fetch_add(1U);
-                          return ::kAudioUnitErr_InvalidParameter;
-                        }
+            if (unit == nullptr)
+            {
+              state.badArguments.fetch_add(1U);
+              return ::kAudioUnitErr_InvalidParameter;
+            }
 
-                        if (auto const status = state.startStatus.load(); status != ::noErr)
-                        {
-                          return status;
-                        }
+            if (auto const status = state.startStatus.load(); status != ::noErr)
+            {
+              return status;
+            }
 
-                        state.sdkStartCalls.fetch_add(1U);
-                        auto const sdkStatus = ::AudioOutputUnitStart(unit);
-                        state.lastSdkStartStatus.store(sdkStatus);
-                        return sdkStatus;
-                      },
-                      .stop = [&state](::AudioUnit const unit) -> ::OSStatus
-                      {
-                        state.stopCalls.fetch_add(1U);
+            state.sdkStartCalls.fetch_add(1U);
+            auto const sdkStatus = ::AudioOutputUnitStart(unit);
+            state.lastSdkStartStatus.store(sdkStatus);
+            return sdkStatus;
+          },
+          .stop = [&state](::AudioUnit const unit) -> ::OSStatus
+          {
+            state.stopCalls.fetch_add(1U);
 
-                        if (unit == nullptr || unit != state.lastStartedUnit.load())
-                        {
-                          state.badArguments.fetch_add(1U);
-                          return ::kAudioUnitErr_InvalidParameter;
-                        }
+            if (unit == nullptr || unit != state.lastStartedUnit.load())
+            {
+              state.badArguments.fetch_add(1U);
+              return ::kAudioUnitErr_InvalidParameter;
+            }
 
-                        if (auto const status = state.stopStatus.load(); status != ::noErr)
-                        {
-                          return status;
-                        }
+            if (auto const status = state.stopStatus.load(); status != ::noErr)
+            {
+              return status;
+            }
 
-                        state.sdkStopCalls.fetch_add(1U);
-                        auto const sdkStatus = ::AudioOutputUnitStop(unit);
-                        state.lastSdkStopStatus.store(sdkStatus);
-                        return sdkStatus;
-                      }},
-              .unit = {.reset = [&state](::AudioUnit const unit,
-                                         ::AudioUnitScope const scope,
-                                         ::AudioUnitElement const element) -> ::OSStatus
-                       {
-                         state.resetCalls.fetch_add(1U);
+            state.sdkStopCalls.fetch_add(1U);
+            auto const sdkStatus = ::AudioOutputUnitStop(unit);
+            state.lastSdkStopStatus.store(sdkStatus);
+            return sdkStatus;
+          },
+        },
+        .unit =
+          {
+            .reset = [&state](::AudioUnit const unit, ::AudioUnitScope const scope, ::AudioUnitElement const element)
+              -> ::OSStatus
+            {
+              state.resetCalls.fetch_add(1U);
 
-                         if (unit == nullptr || unit != state.lastStartedUnit.load() ||
-                             scope != ::kAudioUnitScope_Global || element != 0U)
-                         {
-                           state.badArguments.fetch_add(1U);
-                           return ::kAudioUnitErr_InvalidParameter;
-                         }
+              if (unit == nullptr || unit != state.lastStartedUnit.load() || scope != ::kAudioUnitScope_Global ||
+                  element != 0U)
+              {
+                state.badArguments.fetch_add(1U);
+                return ::kAudioUnitErr_InvalidParameter;
+              }
 
-                         auto const status = ::AudioUnitReset(unit, scope, element);
-                         state.lastResetStatus.store(status);
-                         return status;
-                       }}};
+              auto const status = ::AudioUnitReset(unit, scope, element);
+              state.lastResetStatus.store(status);
+              return status;
+            },
+          },
+      };
     }
 
     class RunStateRenderTarget final : public RenderTarget

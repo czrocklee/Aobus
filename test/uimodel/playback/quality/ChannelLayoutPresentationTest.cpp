@@ -23,10 +23,12 @@ namespace ao::uimodel::test
   {
     auto const formatter = AudioQualityFormatter{ao::test::englishMessageCatalog()};
 
-    for (auto const confidence : {audio::ChannelConfidence::Unknown,
-                                  audio::ChannelConfidence::Unverified,
-                                  audio::ChannelConfidence::Inferred,
-                                  audio::ChannelConfidence::Verified})
+    for (auto const confidence : {
+           audio::ChannelConfidence::Unknown,
+           audio::ChannelConfidence::Unverified,
+           audio::ChannelConfidence::Inferred,
+           audio::ChannelConfidence::Verified,
+         })
     {
       CAPTURE(confidence);
       auto const state = audio::QualityResult{.channelConfidence = confidence};
@@ -45,14 +47,18 @@ namespace ao::uimodel::test
     auto const graph = audio::flow::Graph{
       .nodes =
         {
-          {.id = "ao-source",
-           .type = audio::flow::NodeType::Source,
-           .optFormat = format,
-           .sourceChannelLayout = {.origin = audio::ChannelLayoutOrigin::Identified}},
-          {.id = "stream",
-           .type = audio::flow::NodeType::Stream,
-           .optFormat = format,
-           .channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x3}},
+          {
+            .id = "ao-source",
+            .type = audio::flow::NodeType::Source,
+            .optFormat = format,
+            .sourceChannelLayout = {.origin = audio::ChannelLayoutOrigin::Identified},
+          },
+          {
+            .id = "stream",
+            .type = audio::flow::NodeType::Stream,
+            .optFormat = format,
+            .channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x3},
+          },
         },
       .connections = {{.sourceId = "ao-source", .destinationId = "stream"}},
     };
@@ -80,10 +86,12 @@ namespace ao::uimodel::test
       CAPTURE(mask);
       auto const format =
         audio::SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = mask};
-      auto const finding = audio::QualityFinding{.kind = audio::QualityFindingKind::ChannelMapping,
-                                                 .quality = audio::Quality::LinearIntervention,
-                                                 .optFromFormat = format,
-                                                 .optToFormat = format};
+      auto const finding = audio::QualityFinding{
+        .kind = audio::QualityFindingKind::ChannelMapping,
+        .quality = audio::Quality::LinearIntervention,
+        .optFromFormat = format,
+        .optToFormat = format,
+      };
       CHECK(formatter.findingLabel(finding) == "Channel mapping");
     }
   }
@@ -95,14 +103,18 @@ namespace ao::uimodel::test
     auto const graph = audio::flow::Graph{
       .nodes =
         {
-          {.id = "ao-source",
-           .type = audio::flow::NodeType::Source,
-           .optFormat = format,
-           .sourceChannelLayout = {.origin = audio::ChannelLayoutOrigin::Identified}},
-          {.id = "sink",
-           .type = audio::flow::NodeType::Sink,
-           .optFormat = format,
-           .channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x3, .hasSharedConversion = true}},
+          {
+            .id = "ao-source",
+            .type = audio::flow::NodeType::Source,
+            .optFormat = format,
+            .sourceChannelLayout = {.origin = audio::ChannelLayoutOrigin::Identified},
+          },
+          {
+            .id = "sink",
+            .type = audio::flow::NodeType::Sink,
+            .optFormat = format,
+            .channelDelivery = {.isMapped = true, .nativeSpeakerMask = 0x3, .hasSharedConversion = true},
+          },
         },
       .connections = {{.sourceId = "ao-source", .destinationId = "sink"}},
     };

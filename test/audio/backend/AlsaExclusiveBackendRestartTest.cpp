@@ -299,7 +299,7 @@ namespace ao::audio::backend::test
     {
       None,
       Availability,
-      Start
+      Start,
     };
 
     struct PauseHandshake final
@@ -1172,10 +1172,12 @@ namespace ao::audio::backend::test
     auto pcmProbe = PcmProbe{};
     auto const guard = observePcm(pcmProbe);
     auto target = RecordingRenderTarget{};
-    auto const device = Device{.id = DeviceId{"hw:2,0"},
-                               .displayName = "Legacy ALSA endpoint",
-                               .description = "not-a-pcm-address",
-                               .backendId = kBackendAlsa};
+    auto const device = Device{
+      .id = DeviceId{"hw:2,0"},
+      .displayName = "Legacy ALSA endpoint",
+      .description = "not-a-pcm-address",
+      .backendId = kBackendAlsa,
+    };
     auto backend = AlsaExclusiveBackend{device, kProfileExclusive};
 
     auto const openedRes = backend.open(kPlaybackFormat, target);

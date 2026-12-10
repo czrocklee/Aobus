@@ -179,13 +179,15 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - invalid UTF-8 requests an explicit UTF-8 save")
   {
-    for (auto const invalid : {cueLiteral("\xFF"),
-                               cueLiteral("\xC0\xAF"),
-                               cueLiteral("\xED\xA0\x80"),
-                               cueLiteral("\xF4\x90\x80\x80"),
-                               cueLiteral("\xE3\x81"),
-                               cueLiteral("\xFF\xFE"),
-                               cueLiteral("\0")})
+    for (auto const invalid : {
+           cueLiteral("\xFF"),
+           cueLiteral("\xC0\xAF"),
+           cueLiteral("\xED\xA0\x80"),
+           cueLiteral("\xF4\x90\x80\x80"),
+           cueLiteral("\xE3\x81"),
+           cueLiteral("\xFF\xFE"),
+           cueLiteral("\0"),
+         })
     {
       INFO("invalid byte count: " << invalid.size());
       auto const parsedRes =
@@ -199,12 +201,14 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - exactly one FILE must precede every TRACK")
   {
-    for (auto const text : {cueLiteral(""),
-                            cueLiteral("TITLE Album\n"),
-                            cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00"),
-                            cueLiteral("FILE a.wav WAVE\nFILE b.wav WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00"),
-                            cueLiteral("FILE a.wav WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE b.wav WAVE\n"
-                                       "TRACK 02 AUDIO\nINDEX 01 00:01:00")})
+    for (auto const text : {
+           cueLiteral(""),
+           cueLiteral("TITLE Album\n"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("FILE a.wav WAVE\nFILE b.wav WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("FILE a.wav WAVE\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nFILE b.wav WAVE\n"
+                      "TRACK 02 AUDIO\nINDEX 01 00:01:00"),
+         })
     {
       INFO(text);
       auto const parsedRes = parseSheet(text);
@@ -230,14 +234,16 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - TRACK ordinals strictly increase within 1 to 99")
   {
-    for (auto const tracks : {cueLiteral("TRACK 00 AUDIO\nINDEX 01 00:00:00"),
-                              cueLiteral("TRACK 100 AUDIO\nINDEX 01 00:00:00"),
-                              cueLiteral("TRACK -1 AUDIO\nINDEX 01 00:00:00"),
-                              cueLiteral("TRACK +1 AUDIO\nINDEX 01 00:00:00"),
-                              cueLiteral("TRACK 01x AUDIO\nINDEX 01 00:00:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 01 AUDIO\nINDEX 01 00:01:00"),
-                              cueLiteral("TRACK 03 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:01:00"),
-                              cueLiteral("TRACK 18446744073709551616 AUDIO\nINDEX 01 00:00:00")})
+    for (auto const tracks : {
+           cueLiteral("TRACK 00 AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("TRACK 100 AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("TRACK -1 AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("TRACK +1 AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("TRACK 01x AUDIO\nINDEX 01 00:00:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 01 AUDIO\nINDEX 01 00:01:00"),
+           cueLiteral("TRACK 03 AUDIO\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nINDEX 01 00:01:00"),
+           cueLiteral("TRACK 18446744073709551616 AUDIO\nINDEX 01 00:00:00"),
+         })
     {
       INFO(tracks);
       auto const parsedRes = parseSheet(std::string{kFile} + std::string{tracks});
@@ -248,16 +254,18 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - indexes require a track and ordered numbers and positions")
   {
-    for (auto const tracks : {cueLiteral("INDEX 01 00:00:00"),
-                              cueLiteral("TRACK 01 AUDIO"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 00 00:00:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nINDEX 01 00:01:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nINDEX 00 00:01:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 00 00:01:00\nINDEX 01 00:00:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:01:00\nINDEX 02 00:00:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nINDEX 100 00:01:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:01:00\nTRACK 02 AUDIO\nINDEX 01 00:01:00"),
-                              cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:02:00\nTRACK 02 MODE1/2352\nINDEX 01 00:01:00")})
+    for (auto const tracks : {
+           cueLiteral("INDEX 01 00:00:00"),
+           cueLiteral("TRACK 01 AUDIO"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 00 00:00:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nINDEX 01 00:01:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nINDEX 00 00:01:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 00 00:01:00\nINDEX 01 00:00:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:01:00\nINDEX 02 00:00:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:00:00\nINDEX 100 00:01:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:01:00\nTRACK 02 AUDIO\nINDEX 01 00:01:00"),
+           cueLiteral("TRACK 01 AUDIO\nINDEX 01 00:02:00\nTRACK 02 MODE1/2352\nINDEX 01 00:01:00"),
+         })
     {
       INFO(tracks);
       auto const parsedRes = parseSheet(std::string{kFile} + std::string{tracks});
@@ -268,15 +276,17 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - standard data track and FILE types remain valid syntax")
   {
-    for (auto const type : {cueLiteral("CDG"),
-                            cueLiteral("MODE1/2048"),
-                            cueLiteral("MODE1/2352"),
-                            cueLiteral("MODE2/2048"),
-                            cueLiteral("MODE2/2324"),
-                            cueLiteral("MODE2/2336"),
-                            cueLiteral("MODE2/2352"),
-                            cueLiteral("CDI/2336"),
-                            cueLiteral("CDI/2352")})
+    for (auto const type : {
+           cueLiteral("CDG"),
+           cueLiteral("MODE1/2048"),
+           cueLiteral("MODE1/2352"),
+           cueLiteral("MODE2/2048"),
+           cueLiteral("MODE2/2324"),
+           cueLiteral("MODE2/2336"),
+           cueLiteral("MODE2/2352"),
+           cueLiteral("CDI/2336"),
+           cueLiteral("CDI/2352"),
+         })
     {
       INFO(type);
       auto const parsedRes = parseSheet(std::string{kFile} + "TRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 99 " +
@@ -287,12 +297,14 @@ FILE "C:\old rip\disc.wav" WAVE
       CHECK(parsedRes->tracks[1].type == TrackType::Data);
     }
 
-    for (auto const type : {cueLiteral("WAVE"),
-                            cueLiteral("BINARY"),
-                            cueLiteral("MOTOROLA"),
-                            cueLiteral("AIFF"),
-                            cueLiteral("MP3"),
-                            cueLiteral("FLAC")})
+    for (auto const type : {
+           cueLiteral("WAVE"),
+           cueLiteral("BINARY"),
+           cueLiteral("MOTOROLA"),
+           cueLiteral("AIFF"),
+           cueLiteral("MP3"),
+           cueLiteral("FLAC"),
+         })
     {
       INFO(type);
       auto const parsedRes =
@@ -315,22 +327,24 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - malformed directives and tokens fail with line context")
   {
-    for (auto const line : {cueLiteral("FILE \"unterminated WAVE"),
-                            cueLiteral("FILE \"a.wav\"WAVE"),
-                            cueLiteral("FILE a.wav UNKNOWN"),
-                            cueLiteral("FILE a.wav WAVE extra"),
-                            cueLiteral("FILE \"\" WAVE"),
-                            cueLiteral("TITLE \"quoted\" extra"),
-                            cueLiteral("TITLE bad\"quote"),
-                            cueLiteral("TITLE"),
-                            cueLiteral("REM DATE"),
-                            cueLiteral("UNKNOWN ignored"),
-                            cueLiteral("TRACK 01 UNKNOWN"),
-                            cueLiteral("TRACK 01 AUDIO extra"),
-                            cueLiteral("PREGAP 00:00:00"),
-                            cueLiteral("POSTGAP 00:00:00"),
-                            cueLiteral("ISRC abc"),
-                            cueLiteral("FLAGS DCP")})
+    for (auto const line : {
+           cueLiteral("FILE \"unterminated WAVE"),
+           cueLiteral("FILE \"a.wav\"WAVE"),
+           cueLiteral("FILE a.wav UNKNOWN"),
+           cueLiteral("FILE a.wav WAVE extra"),
+           cueLiteral("FILE \"\" WAVE"),
+           cueLiteral("TITLE \"quoted\" extra"),
+           cueLiteral("TITLE bad\"quote"),
+           cueLiteral("TITLE"),
+           cueLiteral("REM DATE"),
+           cueLiteral("UNKNOWN ignored"),
+           cueLiteral("TRACK 01 UNKNOWN"),
+           cueLiteral("TRACK 01 AUDIO extra"),
+           cueLiteral("PREGAP 00:00:00"),
+           cueLiteral("POSTGAP 00:00:00"),
+           cueLiteral("ISRC abc"),
+           cueLiteral("FLAGS DCP"),
+         })
     {
       INFO(line);
       auto const parsedRes =
@@ -435,10 +449,14 @@ FILE "C:\old rip\disc.wav" WAVE
       {std::string{kFile} + "TRACK 01 AUDIO\nFLAGS " + token, "CUE line 3: Unknown CUE flag"},
       {std::string{kFile} + "FLAGS " + token, "CUE line 2: FLAGS requires a TRACK and at least one flag"},
       {"FILE name " + token, "CUE line 1: Expected FILE filename followed by a supported CUE file type"},
-      {std::string{kFile} + "TRACK " + token + " AUDIO",
-       "CUE line 2: TRACK numbers must strictly increase from 1 to 99"},
-      {std::string{kFile} + "TRACK 01 AUDIO\nINDEX 01 " + token,
-       "CUE line 3: Expected CUE time mm:ss:ff with ss < 60 and ff < 75"},
+      {
+        std::string{kFile} + "TRACK " + token + " AUDIO",
+        "CUE line 2: TRACK numbers must strictly increase from 1 to 99",
+      },
+      {
+        std::string{kFile} + "TRACK 01 AUDIO\nINDEX 01 " + token,
+        "CUE line 3: Expected CUE time mm:ss:ff with ss < 60 and ff < 75",
+      },
       {"\"" + token, "CUE line 1: Unterminated or incorrectly delimited quoted CUE token"},
       {"ISRC " + token, "CUE line 1: CUE directive appears at the wrong sheet or TRACK scope"},
     });
@@ -456,20 +474,22 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - malformed track directives reject rather than being silently ignored")
   {
-    for (auto const directive : {cueLiteral("INDEX 01"),
-                                 cueLiteral("INDEX 01 00:00:00 extra"),
-                                 cueLiteral("INDEX -1 00:00:00"),
-                                 cueLiteral("PREGAP 00:60:00"),
-                                 cueLiteral("PREGAP 00:00:00\nPREGAP 00:00:01"),
-                                 cueLiteral("POSTGAP 00:00:75"),
-                                 cueLiteral("POSTGAP 00:00:00\nPOSTGAP 00:00:01"),
-                                 cueLiteral("FLAGS"),
-                                 cueLiteral("FLAGS UNKNOWN"),
-                                 cueLiteral("ISRC value extra"),
-                                 cueLiteral("CATALOG 0123456789012"),
-                                 cueLiteral("CDTEXTFILE text.bin"),
-                                 cueLiteral("TRACK 02 UNKNOWN"),
-                                 cueLiteral("TRACK 02 AUDIO extra")})
+    for (auto const directive : {
+           cueLiteral("INDEX 01"),
+           cueLiteral("INDEX 01 00:00:00 extra"),
+           cueLiteral("INDEX -1 00:00:00"),
+           cueLiteral("PREGAP 00:60:00"),
+           cueLiteral("PREGAP 00:00:00\nPREGAP 00:00:01"),
+           cueLiteral("POSTGAP 00:00:75"),
+           cueLiteral("POSTGAP 00:00:00\nPOSTGAP 00:00:01"),
+           cueLiteral("FLAGS"),
+           cueLiteral("FLAGS UNKNOWN"),
+           cueLiteral("ISRC value extra"),
+           cueLiteral("CATALOG 0123456789012"),
+           cueLiteral("CDTEXTFILE text.bin"),
+           cueLiteral("TRACK 02 UNKNOWN"),
+           cueLiteral("TRACK 02 AUDIO extra"),
+         })
     {
       INFO(directive);
       auto const parsedRes =
@@ -482,17 +502,19 @@ FILE "C:\old rip\disc.wav" WAVE
 
   TEST_CASE("CUE sheet - timestamp arithmetic rejects invalid fields and overflow")
   {
-    for (auto const time : {cueLiteral("00:60:00"),
-                            cueLiteral("00:00:75"),
-                            cueLiteral("-1:00:00"),
-                            cueLiteral("00:0:00"),
-                            cueLiteral("00:00:0"),
-                            cueLiteral("00:00:00:00"),
-                            cueLiteral("00:aa:00"),
-                            cueLiteral("01x:00:00"),
-                            cueLiteral("18446744073709551616:00:00"),
-                            cueLiteral("4099276460824344:48:16"),
-                            cueLiteral("4099276460824345:00:00")})
+    for (auto const time : {
+           cueLiteral("00:60:00"),
+           cueLiteral("00:00:75"),
+           cueLiteral("-1:00:00"),
+           cueLiteral("00:0:00"),
+           cueLiteral("00:00:0"),
+           cueLiteral("00:00:00:00"),
+           cueLiteral("00:aa:00"),
+           cueLiteral("01x:00:00"),
+           cueLiteral("18446744073709551616:00:00"),
+           cueLiteral("4099276460824344:48:16"),
+           cueLiteral("4099276460824345:00:00"),
+         })
     {
       INFO(time);
       auto const parsedRes = parseSheet(std::string{kFile} + "TRACK 01 AUDIO\nINDEX 01 " + std::string{time});
@@ -533,9 +555,11 @@ POSTGAP 00:04:00
 
   TEST_CASE("CUE segments - data tracks end audio at INDEX 00 else INDEX 01")
   {
-    for (auto const dataIndex : {cueLiteral("INDEX 00 00:03:00\nINDEX 01 00:04:00"),
-                                 cueLiteral("INDEX 01 00:03:00"),
-                                 cueLiteral("INDEX 00 00:03:00")})
+    for (auto const dataIndex : {
+           cueLiteral("INDEX 00 00:03:00\nINDEX 01 00:04:00"),
+           cueLiteral("INDEX 01 00:03:00"),
+           cueLiteral("INDEX 00 00:03:00"),
+         })
     {
       INFO(dataIndex);
       auto const parsedRes = parseSheet(std::string{kFile} +
@@ -733,7 +757,15 @@ POSTGAP 00:04:00
   TEST_CASE("CUE binding - candidate sets preserve competing case spellings at both precedences")
   {
     auto const names = std::vector<std::string>{
-      "X.flac.cue", "Y.cue", "X.CUE", "X.FLAC.cue", "X.cue", "X.flac.cue", "X.wav.cue", "x.FLAC.cue"};
+      "X.flac.cue",
+      "Y.cue",
+      "X.CUE",
+      "X.FLAC.cue",
+      "X.cue",
+      "X.flac.cue",
+      "X.wav.cue",
+      "x.FLAC.cue",
+    };
     auto const candidates = collectSheetCandidates("X.flac", names);
     REQUIRE(candidates.general.size() == 2);
     CHECK(candidates.general[0] == "X.CUE");

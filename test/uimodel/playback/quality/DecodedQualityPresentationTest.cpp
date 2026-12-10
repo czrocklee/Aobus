@@ -32,11 +32,13 @@ namespace ao::uimodel::test
       return {
         .nodes =
           {
-            {.id = "ao-source",
-             .type = audio::flow::NodeType::Source,
-             .optFormat = info.sourceFormat,
-             .isLossySource = info.isLossy,
-             .sourceChannelLayout = info.sourceChannelLayout},
+            {
+              .id = "ao-source",
+              .type = audio::flow::NodeType::Source,
+              .optFormat = info.sourceFormat,
+              .isLossySource = info.isLossy,
+              .sourceChannelLayout = info.sourceChannelLayout,
+            },
             {.id = "ao-decoder", .type = audio::flow::NodeType::Decoder, .optFormat = info.outputFormat},
             {.id = "ao-engine", .type = audio::flow::NodeType::Engine, .optFormat = info.outputFormat},
             {.id = "stream", .type = audio::flow::NodeType::Stream, .optFormat = info.outputFormat},
@@ -66,36 +68,46 @@ namespace ao::uimodel::test
     };
 
     constexpr auto kCases = std::array{
-      Case{"basic_metadata.flac",
-           audio::SampleEncoding::Signed16Le,
-           audio::Quality::BitwisePerfect,
-           "Bit-perfect PCM (observed software path)",
-           AudioQualityCategory::Medal,
-           SoulAura::Radiant},
-      Case{"alac16.m4a",
-           audio::SampleEncoding::Signed16Le,
-           audio::Quality::BitwisePerfect,
-           "Bit-perfect PCM (observed software path)",
-           AudioQualityCategory::Medal,
-           SoulAura::Radiant},
-      Case{"basic_metadata.flac",
-           audio::SampleEncoding::Signed24PackedLe,
-           audio::Quality::LosslessPadded,
-           "Signal preserved",
-           AudioQualityCategory::Positive,
-           SoulAura::Flowing},
-      Case{"basic_metadata.flac",
-           audio::SampleEncoding::Float32Le,
-           audio::Quality::LosslessFloat,
-           "Signal preserved",
-           AudioQualityCategory::Positive,
-           SoulAura::Flowing},
-      Case{"basic_metadata.mp3",
-           audio::SampleEncoding::Signed16Le,
-           audio::Quality::BitwisePerfect,
-           "Clean lossy delivery",
-           AudioQualityCategory::Informational,
-           SoulAura::Veiled},
+      Case{
+        "basic_metadata.flac",
+        audio::SampleEncoding::Signed16Le,
+        audio::Quality::BitwisePerfect,
+        "Bit-perfect PCM (observed software path)",
+        AudioQualityCategory::Medal,
+        SoulAura::Radiant,
+      },
+      Case{
+        "alac16.m4a",
+        audio::SampleEncoding::Signed16Le,
+        audio::Quality::BitwisePerfect,
+        "Bit-perfect PCM (observed software path)",
+        AudioQualityCategory::Medal,
+        SoulAura::Radiant,
+      },
+      Case{
+        "basic_metadata.flac",
+        audio::SampleEncoding::Signed24PackedLe,
+        audio::Quality::LosslessPadded,
+        "Signal preserved",
+        AudioQualityCategory::Positive,
+        SoulAura::Flowing,
+      },
+      Case{
+        "basic_metadata.flac",
+        audio::SampleEncoding::Float32Le,
+        audio::Quality::LosslessFloat,
+        "Signal preserved",
+        AudioQualityCategory::Positive,
+        SoulAura::Flowing,
+      },
+      Case{
+        "basic_metadata.mp3",
+        audio::SampleEncoding::Signed16Le,
+        audio::Quality::BitwisePerfect,
+        "Clean lossy delivery",
+        AudioQualityCategory::Informational,
+        SoulAura::Veiled,
+      },
     };
     auto const formatter = AudioQualityFormatter{ao::test::englishMessageCatalog()};
 
@@ -129,10 +141,13 @@ namespace ao::uimodel::test
     // independently gain channel identification without changing these rules.
     auto const info = audio::DecodedStreamInfo{
       .sourceFormat = {.sampleRate = 44100, .channels = 2, .precisionBits = 16, .speakerMask = 0},
-      .outputFormat = {.sampleRate = 44100,
-                       .channels = 2,
-                       .encoding = audio::SampleEncoding::Signed16Le,
-                       .speakerMask = 0},
+      .outputFormat =
+        {
+          .sampleRate = 44100,
+          .channels = 2,
+          .encoding = audio::SampleEncoding::Signed16Le,
+          .speakerMask = 0,
+        },
       .sourceChannelLayout = {.origin = audio::ChannelLayoutOrigin::Unknown},
     };
     auto const result = audio::analyzeAudioQuality(decodedGraph(info));

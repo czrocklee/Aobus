@@ -239,10 +239,12 @@ namespace ao::uimodel
       case rt::NotificationReportTemplate::PlaybackStoppedForTrack:
         return requiredFormat(catalog,
                               MessageId::NotificationStoppedForTrack,
-                              {{"hasSubject", report->subject.empty() ? "no" : "yes"},
-                               {"hasDetail", report->detail.empty() ? "no" : "yes"},
-                               {"subject", report->subject},
-                               {"detail", report->detail}});
+                              {
+                                {"hasSubject", report->subject.empty() ? "no" : "yes"},
+                                {"hasDetail", report->detail.empty() ? "no" : "yes"},
+                                {"subject", report->subject},
+                                {"detail", report->detail},
+                              });
     }
 
     return std::string{requiredText(catalog, MessageId::NotificationFallback)};

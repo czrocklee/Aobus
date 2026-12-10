@@ -34,7 +34,8 @@ namespace ao::audio::backend::test
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed32Le, .speakerMask = 0x30},
       PcmFormat{.sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Float32Le, .speakerMask = 5},
       PcmFormat{.sampleRate = 48000, .channels = 1, .encoding = SampleEncoding::Signed16Le, .speakerMask = 4},
-      PcmFormat{.sampleRate = 48000, .channels = 4, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x33}};
+      PcmFormat{.sampleRate = 48000, .channels = 4, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x33},
+    };
 
     for (auto const& mode : modes)
     {
@@ -49,11 +50,13 @@ namespace ao::audio::backend::test
     // This immutable transport policy needs no installed native client; the synthetic endpoint is never opened.
     auto const backend = WasapiSharedBackend{testDevice(), kProfileShared};
     Backend const& polymorphicBackend = backend;
-    auto const encodings = std::array{SampleEncoding::Signed16Le,
-                                      SampleEncoding::Signed24PackedLe,
-                                      SampleEncoding::Signed24In32Le,
-                                      SampleEncoding::Signed32Le,
-                                      SampleEncoding::Float32Le};
+    auto const encodings = std::array{
+      SampleEncoding::Signed16Le,
+      SampleEncoding::Signed24PackedLe,
+      SampleEncoding::Signed24In32Le,
+      SampleEncoding::Signed32Le,
+      SampleEncoding::Float32Le,
+    };
 
     for (auto const encoding : encodings)
     {

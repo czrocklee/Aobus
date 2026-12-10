@@ -60,16 +60,20 @@ namespace ao::audio::backend::detail
 
     std::unexpected<BackendOpenFailure> malformedMap(char const* context)
     {
-      return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::InitFailed, context).error(),
-                                                .cause = BackendOpenFailure::Cause::OutputFailure}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::InitFailed, context).error(),
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     std::unexpected<BackendOpenFailure> incompatibleMap(char const* const message =
                                                           "ALSA current channel positions conflict with the source; "
                                                           "no lossless slot mapping is available")
     {
-      return std::unexpected{BackendOpenFailure{.error = makeError(Error::Code::FormatRejected, message).error(),
-                                                .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+      return std::unexpected{BackendOpenFailure{
+        .error = makeError(Error::Code::FormatRejected, message).error(),
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     std::uint32_t speakerBit(std::uint32_t position) noexcept
@@ -176,18 +180,20 @@ namespace ao::audio::backend::detail
       constexpr std::size_t kLegacyChannelCapacity = 15;
       constexpr std::size_t kAmbiguousLeftIndex = 4;
       constexpr std::size_t kAmbiguousRightIndex = 5;
-      constexpr auto kLegacyPositions = std::to_array<std::uint32_t>({SND_CHMAP_FL,
-                                                                      SND_CHMAP_FR,
-                                                                      SND_CHMAP_FC,
-                                                                      SND_CHMAP_LFE,
-                                                                      SND_CHMAP_SL,
-                                                                      SND_CHMAP_SR,
-                                                                      SND_CHMAP_FLC,
-                                                                      SND_CHMAP_FRC,
-                                                                      SND_CHMAP_RC,
-                                                                      SND_CHMAP_SL,
-                                                                      SND_CHMAP_SR,
-                                                                      SND_CHMAP_TC});
+      constexpr auto kLegacyPositions = std::to_array<std::uint32_t>({
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_LFE,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_FLC,
+        SND_CHMAP_FRC,
+        SND_CHMAP_RC,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_TC,
+      });
 
       if (positions.size() > kLegacyChannelCapacity)
       {
@@ -355,9 +361,11 @@ namespace ao::audio::backend::detail
       return std::unexpected{observationsRes.error()};
     }
 
-    auto map = AlsaChannelMap{.observations = std::move(*observationsRes),
-                              .channels = clientFormat.channels,
-                              .sampleBytes = static_cast<std::uint8_t>(bytesPerSample(clientFormat.encoding))};
+    auto map = AlsaChannelMap{
+      .observations = std::move(*observationsRes),
+      .channels = clientFormat.channels,
+      .sampleBytes = static_cast<std::uint8_t>(bytesPerSample(clientFormat.encoding)),
+    };
 
     if (map.channels == 0U || map.sampleBytes == 0U)
     {

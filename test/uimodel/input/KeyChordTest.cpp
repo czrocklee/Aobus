@@ -114,7 +114,9 @@ namespace ao::uimodel::test
       CHECK(chord.toString() == "Ctrl+Shift+Super+Right");
 
       auto const allModifiers = KeyChord{
-        .modifiers = KeyModifier::Super | KeyModifier::Ctrl | KeyModifier::Shift | KeyModifier::Alt, .key = "Right"};
+        .modifiers = KeyModifier::Super | KeyModifier::Ctrl | KeyModifier::Shift | KeyModifier::Alt,
+        .key = "Right",
+      };
       CHECK(allModifiers.toString() == "Ctrl+Shift+Alt+Super+Right");
     }
 

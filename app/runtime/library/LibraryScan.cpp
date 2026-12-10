@@ -101,12 +101,14 @@ namespace ao::rt
       for (auto const& [uri, view] : manifestReader)
       {
         async::throwIfStopRequested(stopToken);
-        auto evidence = ScanManifestEvidence{.fileSize = view.fileSize(),
-                                             .optMtime = view.mtime(),
-                                             .audioPayloadLength = view.audioPayloadLength(),
-                                             .audioSignature = view.audioSignature(),
-                                             .status = view.status(),
-                                             .totalFrames = view.totalFrames()};
+        auto evidence = ScanManifestEvidence{
+          .fileSize = view.fileSize(),
+          .optMtime = view.mtime(),
+          .audioPayloadLength = view.audioPayloadLength(),
+          .audioSignature = view.audioSignature(),
+          .status = view.status(),
+          .totalFrames = view.totalFrames(),
+        };
 
         for (auto const id : view.segmentTrackIds())
         {
@@ -167,10 +169,12 @@ namespace ao::rt
       if (entryEc)
       {
         seenUris.insert(uri);
-        auto item = ScanItem{.uri = uri,
-                             .fullPath = utility::ordinaryFilePath(path),
-                             .classification = ScanClassification::Error,
-                             .errorMessage = entryEc.message()};
+        auto item = ScanItem{
+          .uri = uri,
+          .fullPath = utility::ordinaryFilePath(path),
+          .classification = ScanClassification::Error,
+          .errorMessage = entryEc.message(),
+        };
         items.push_back(std::move(item));
         return;
       }
@@ -277,7 +281,8 @@ namespace ao::rt
           .fullPath = entryPath,
           .classification = ScanClassification::Error,
           .errorMessage = skipsSubtree ? std::format("{}; its contents were not scanned", uriRes.error().message)
-                                       : uriRes.error().message};
+                                       : uriRes.error().message,
+        };
         items.push_back(std::move(item));
         return false;
       }
@@ -287,10 +292,12 @@ namespace ao::rt
       if (!resolvedPathRes)
       {
         blockedUriPrefixes.insert(std::string{uriRes->value()});
-        auto item = ScanItem{.uri = std::string{uriRes->value()},
-                             .fullPath = entryPath,
-                             .classification = ScanClassification::Error,
-                             .errorMessage = resolvedPathRes.error().message};
+        auto item = ScanItem{
+          .uri = std::string{uriRes->value()},
+          .fullPath = entryPath,
+          .classification = ScanClassification::Error,
+          .errorMessage = resolvedPathRes.error().message,
+        };
         items.push_back(std::move(item));
         return false;
       }
@@ -302,10 +309,12 @@ namespace ao::rt
       if (!canonicalUriRes)
       {
         blockedUriPrefixes.insert(std::string{uriRes->value()});
-        auto item = ScanItem{.uri = std::string{uriRes->value()},
-                             .fullPath = resolvedPath,
-                             .classification = ScanClassification::Error,
-                             .errorMessage = canonicalUriRes.error().message};
+        auto item = ScanItem{
+          .uri = std::string{uriRes->value()},
+          .fullPath = resolvedPath,
+          .classification = ScanClassification::Error,
+          .errorMessage = canonicalUriRes.error().message,
+        };
         items.push_back(std::move(item));
         return false;
       }
@@ -320,10 +329,12 @@ namespace ao::rt
         if (testEc)
         {
           blockedUriPrefixes.insert(std::string{canonicalUriRes->value()});
-          auto item = ScanItem{.uri = std::string{canonicalUriRes->value()},
-                               .fullPath = resolvedPath,
-                               .classification = ScanClassification::Error,
-                               .errorMessage = testEc.message()};
+          auto item = ScanItem{
+            .uri = std::string{canonicalUriRes->value()},
+            .fullPath = resolvedPath,
+            .classification = ScanClassification::Error,
+            .errorMessage = testEc.message(),
+          };
           items.push_back(std::move(item));
           return false;
         }
@@ -399,14 +410,16 @@ namespace ao::rt
         if (!hasBlockedUriPrefix(entry.uri, blockedUriPrefixes) && !seenUris.contains(entry.uri))
         {
           auto const& evidence = entry.evidence;
-          auto item = ScanItem{.uri = entry.uri,
-                               .classification = ScanClassification::Missing,
-                               .fileSize = evidence.fileSize,
-                               .optMtime = evidence.optMtime,
-                               .audioPayloadLength = evidence.audioPayloadLength,
-                               .audioSignature = evidence.audioSignature,
-                               .trackId = entry.trackId,
-                               .optManifestEvidence = evidence};
+          auto item = ScanItem{
+            .uri = entry.uri,
+            .classification = ScanClassification::Missing,
+            .fileSize = evidence.fileSize,
+            .optMtime = evidence.optMtime,
+            .audioPayloadLength = evidence.audioPayloadLength,
+            .audioSignature = evidence.audioSignature,
+            .trackId = entry.trackId,
+            .optManifestEvidence = evidence,
+          };
           items.push_back(std::move(item));
         }
       }
@@ -1217,11 +1230,13 @@ namespace ao::rt
           if (!hasMatch && isImageSheet(sheet))
           {
             auto const path = directory / utility::pathFromUtf8(sheet.evidence.name);
-            reports.push_back(ScanItem{.uri = utility::pathToGenericUtf8(path.lexically_relative(resolvedRoot)),
-                                       .fullPath = path,
-                                       .classification = ScanClassification::Notice,
-                                       .errorMessage = "No supported audio file has this CUE sheet's name",
-                                       .cueDiagnostic = ScanCueDiagnostic::NoMatchingAudio});
+            reports.push_back(ScanItem{
+              .uri = utility::pathToGenericUtf8(path.lexically_relative(resolvedRoot)),
+              .fullPath = path,
+              .classification = ScanClassification::Notice,
+              .errorMessage = "No supported audio file has this CUE sheet's name",
+              .cueDiagnostic = ScanCueDiagnostic::NoMatchingAudio,
+            });
           }
         }
       }

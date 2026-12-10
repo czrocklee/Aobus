@@ -201,7 +201,9 @@ namespace
                                           auto binaryPtr = std::make_unique<BinaryExpression>();
                                           binaryPtr->operand = std::move(item);
                                           binaryPtr->optOperation = BinaryExpression::Operation{
-                                            .op = Operator::Add, .operand = std::move(result)};
+                                            .op = Operator::Add,
+                                            .operand = std::move(result),
+                                          };
                                           result = Expression{std::move(binaryPtr)};
                                         }
 
@@ -277,7 +279,9 @@ namespace
                                                                auto binaryPtr = std::make_unique<BinaryExpression>();
                                                                binaryPtr->operand = std::move(lhs);
                                                                binaryPtr->optOperation = BinaryExpression::Operation{
-                                                                 .op = op, .operand = std::move(rhs)};
+                                                                 .op = op,
+                                                                 .operand = std::move(rhs),
+                                                               };
                                                                return Expression{std::move(binaryPtr)};
                                                              });
   };

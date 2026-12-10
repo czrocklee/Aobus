@@ -52,7 +52,11 @@ namespace ao::tui::test
       hits.navigationPinBox = {.x_min = left, .x_max = left, .y_min = 15, .y_max = 15};
       hits.detailDividerBox = {.x_min = right, .x_max = right + (separate ? 1 : 0), .y_min = 1, .y_max = 30};
       hits.detailToggleBox = {
-        .x_min = right + (separate ? 1 : 0), .x_max = right + (separate ? 1 : 0), .y_min = 15, .y_max = 15};
+        .x_min = right + (separate ? 1 : 0),
+        .x_max = right + (separate ? 1 : 0),
+        .y_min = 15,
+        .y_max = 15,
+      };
       hits.trackTableBox = {.x_min = left + 2, .x_max = right - 2, .y_min = 2, .y_max = 29};
     }
 
@@ -524,14 +528,17 @@ namespace ao::tui::test
       {
         for (auto const columns : {80, 140})
         {
-          auto const rendered = renderElement(statusBar(ao::test::messageCatalog(locale),
-                                                        {.activityStatus = &fixture.activityStatusViewModel.viewState(),
-                                                         .terminalColumns = columns,
-                                                         .optResizingDivider = divider,
-                                                         .shell = &fixture.shell},
-                                                        KeymapPlan{fixture.settingsKeymap}),
-                                              columns,
-                                              1);
+          auto const rendered =
+            renderElement(statusBar(ao::test::messageCatalog(locale),
+                                    {
+                                      .activityStatus = &fixture.activityStatusViewModel.viewState(),
+                                      .terminalColumns = columns,
+                                      .optResizingDivider = divider,
+                                      .shell = &fixture.shell,
+                                    },
+                                    KeymapPlan{fixture.settingsKeymap}),
+                          columns,
+                          1);
           CAPTURE(locale, columns, rendered.text);
           CHECK(rendered.text.contains("Tab"));
           CHECK(rendered.text.contains("Enter"));

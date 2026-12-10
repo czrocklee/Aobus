@@ -122,21 +122,26 @@ namespace ao::rt::test
 
   audio::BackendProvider::Status makeReadyAudioStatus()
   {
-    return {.descriptor =
-              {
-                .id = audio::BackendId{"test_backend"},
-                .supportedProfiles =
-                  {
-                    {.id = audio::kProfileShared},
-                  },
-              },
-            .devices = {
-              audio::Device{.id = audio::DeviceId{"test_device"},
-                            .displayName = "Test Device",
-                            .description = "Ready test output",
-                            .isDefault = true,
-                            .backendId = audio::BackendId{"test_backend"}},
-            }};
+    return {
+      .descriptor =
+        {
+          .id = audio::BackendId{"test_backend"},
+          .supportedProfiles =
+            {
+              {.id = audio::kProfileShared},
+            },
+        },
+      .devices =
+        {
+          audio::Device{
+            .id = audio::DeviceId{"test_device"},
+            .displayName = "Test Device",
+            .description = "Ready test output",
+            .isDefault = true,
+            .backendId = audio::BackendId{"test_backend"},
+          },
+        },
+    };
   }
 
   audio::BackendProvider::Status makePipeWireOutputStatus()

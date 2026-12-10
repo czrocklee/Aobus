@@ -122,8 +122,10 @@ namespace ao::rt::test
       auto const equivalentPatch = MetadataPatch{
         .optTitle = "Unseen re\u0301sume\u0301 title",
         .optCredits =
-          CreditReplacement{.kinds = std::bitset<library::kCreditKindCount>{0b1000},
-                            .entries = {{.name = " \tUnseen Rene\u0301 \r\n", .role = " \tUnseen Flu\u0302te \v\f"}}},
+          CreditReplacement{
+            .kinds = std::bitset<library::kCreditKindCount>{0b1000},
+            .entries = {{.name = " \tUnseen Rene\u0301 \r\n", .role = " \tUnseen Flu\u0302te \v\f"}},
+          },
         .customUpdates = {{"Unseen cle\u0301", "Unseen cafe\u0301"}},
       };
       auto const noOpRes = runPatch(*res->optNextTargets, equivalentPatch);
@@ -367,7 +369,8 @@ namespace ao::rt::test
     auto const replacement = std::vector<library::Credit>{
       {.name = "New credit", .kind = library::CreditKind::Conductor, .role = "New instrument"},
       {.name = "New credit", .kind = library::CreditKind::Soloist},
-      {.name = "Another new credit"}};
+      {.name = "Another new credit"},
+    };
     REQUIRE_FALSE(storage.library().dictionary().findId("New credit"));
     REQUIRE_FALSE(storage.library().dictionary().findId("New instrument"));
     REQUIRE_FALSE(storage.library().dictionary().findId("Another new credit"));
@@ -375,10 +378,15 @@ namespace ao::rt::test
     [[maybe_unused]] auto const subscription =
       changes.onChanged([&publicationCount](LibraryChangeSet const&) noexcept { ++publicationCount; });
 
-    auto const res = fixture.runTask(fixture.commands().updateMetadataAsync(
-      *targetsRes,
-      MetadataPatch{.optCredits = CreditReplacement{
-                      .kinds = std::bitset<library::kCreditKindCount>{0b1111}, .entries = replacement}}));
+    auto const res = fixture.runTask(
+      fixture.commands().updateMetadataAsync(*targetsRes,
+                                             MetadataPatch{
+                                               .optCredits =
+                                                 CreditReplacement{
+                                                   .kinds = std::bitset<library::kCreditKindCount>{0b1111},
+                                                   .entries = replacement,
+                                                 },
+                                             }));
     REQUIRE(res);
     CHECK(res->status == AuthoringStatus::Applied);
     REQUIRE(res->reply.changes.size() == 2);

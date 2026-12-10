@@ -285,11 +285,12 @@ namespace ao::gtk::layout
       {
         auto const text = uimodel::formatTrackFieldDisplayText(
           _textCatalog, row.field, snap, gtkText(_textCatalog, MessageId::TrackMultipleValues), true);
-        auto const show = shouldShowTrackFieldGridMetadataFieldRow(
-          TrackFieldGridMetadataFieldVisibility{.metadataExpanded = _metadataExpanded,
-                                                .showEmptyMetadata = _showEmptyMetadata,
-                                                .editorEditing = row.valueEditor.isEditing(),
-                                                .hasDisplayText = !text.empty()});
+        auto const show = shouldShowTrackFieldGridMetadataFieldRow(TrackFieldGridMetadataFieldVisibility{
+          .metadataExpanded = _metadataExpanded,
+          .showEmptyMetadata = _showEmptyMetadata,
+          .editorEditing = row.valueEditor.isEditing(),
+          .hasDisplayText = !text.empty(),
+        });
         row.labelSlot.set_visible(show);
         row.valueSlot.set_visible(show);
       }
@@ -897,11 +898,12 @@ namespace ao::gtk::layout
       {
         auto const displayText = validUtf8Text(
           uimodel::formatTrackCustomMetadataDisplayText(item, gtkText(_textCatalog, MessageId::TrackMultipleValues)));
-        auto const show = shouldShowTrackFieldGridMetadataFieldRow(
-          TrackFieldGridMetadataFieldVisibility{.metadataExpanded = _metadataExpanded,
-                                                .showEmptyMetadata = _showEmptyMetadata,
-                                                .editorEditing = row.editor.isEditing(),
-                                                .hasDisplayText = !displayText.empty()});
+        auto const show = shouldShowTrackFieldGridMetadataFieldRow(TrackFieldGridMetadataFieldVisibility{
+          .metadataExpanded = _metadataExpanded,
+          .showEmptyMetadata = _showEmptyMetadata,
+          .editorEditing = row.editor.isEditing(),
+          .hasDisplayText = !displayText.empty(),
+        });
         row.labelSlot.set_visible(show);
         row.valueSlot.set_visible(show);
 
@@ -1483,12 +1485,14 @@ namespace ao::gtk::layout
                                        i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "track.fieldGrid",
-       .displayName = "Field Grid",
-       .category = ComponentCategory::Track,
-       .properties = {{.name = "categories", .kind = PropertyKind::StringList, .label = "Categories"}},
-       .minChildren = 0,
-       .optMaxChildren = 0},
+      {
+        .id = "track.fieldGrid",
+        .displayName = "Field Grid",
+        .category = ComponentCategory::Track,
+        .properties = {{.name = "categories", .kind = PropertyKind::StringList, .label = "Categories"}},
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
       [&asyncRuntime, editing, &completion, &notifications, textCatalog](
         LayoutBuildContext& ctx, LayoutNode const& node)
       {

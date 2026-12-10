@@ -40,7 +40,7 @@ namespace ao::gtk::layout::track_field_grid
   enum class FixedHeightMinimum : std::uint8_t
   {
     Fixed,
-    Zero
+    Zero,
   };
 
   class ConstrainedGridBox final : public Gtk::Widget

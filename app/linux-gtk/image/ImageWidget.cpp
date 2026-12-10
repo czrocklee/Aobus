@@ -94,8 +94,10 @@ namespace ao::gtk
     double const scale = std::min(static_cast<double>(target.width) / static_cast<double>(source.width),
                                   static_cast<double>(target.height) / static_cast<double>(source.height));
 
-    return {.width = std::max(1, static_cast<std::int32_t>(std::round(static_cast<double>(source.width) * scale))),
-            .height = std::max(1, static_cast<std::int32_t>(std::round(static_cast<double>(source.height) * scale)))};
+    return {
+      .width = std::max(1, static_cast<std::int32_t>(std::round(static_cast<double>(source.width) * scale))),
+      .height = std::max(1, static_cast<std::int32_t>(std::round(static_cast<double>(source.height) * scale))),
+    };
   }
 
   bool shouldRefresh(RenderTarget const current, RenderTarget const next)
@@ -487,10 +489,12 @@ namespace ao::gtk
     }
 
     // Ensure we are rounding UP to the nearest physical pixel to maintain sharpness.
-    return {.width = std::max(static_cast<std::int32_t>(1),
-                              static_cast<std::int32_t>(std::ceil(static_cast<double>(logicalWidth) * scale))),
-            .height = std::max(static_cast<std::int32_t>(1),
-                               static_cast<std::int32_t>(std::ceil(static_cast<double>(logicalHeight) * scale)))};
+    return {
+      .width = std::max(
+        static_cast<std::int32_t>(1), static_cast<std::int32_t>(std::ceil(static_cast<double>(logicalWidth) * scale))),
+      .height = std::max(
+        static_cast<std::int32_t>(1), static_cast<std::int32_t>(std::ceil(static_cast<double>(logicalHeight) * scale))),
+    };
   }
 
   double ImageWidget::displayScale() const

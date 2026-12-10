@@ -128,12 +128,13 @@ namespace ao::rt::test
       std::future<Result<T>> job{};
       std::stop_source stop{};
 
-      utility::ScopedRegistration settleOnUnwind{[this]
-                                                 {
-                                                   std::ignore = stop.request_stop();
-                                                   AO_INVARIANT(tryDrain(),
-                                                                "Queued library jobs must settle before test teardown");
-                                                 }};
+      utility::ScopedRegistration settleOnUnwind{
+        [this]
+        {
+          std::ignore = stop.request_stop();
+          AO_INVARIANT(tryDrain(), "Queued library jobs must settle before test teardown");
+        },
+      };
 
       void start(async::Task<Result<T>> task)
       {

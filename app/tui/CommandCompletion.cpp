@@ -53,12 +53,15 @@ namespace ao::tui
         return false;
       }
 
-      items.push_back(CommandCompletionItem{.completion = {
-                                              .displayText = std::move(displayText),
-                                              .insertText = std::move(insertText),
-                                              .detail = rt::CompletionDetail::makeResolvedText(std::move(detail)),
-                                              .rank = static_cast<std::uint32_t>(items.size()),
-                                            }});
+      items.push_back(CommandCompletionItem{
+        .completion =
+          {
+            .displayText = std::move(displayText),
+            .insertText = std::move(insertText),
+            .detail = rt::CompletionDetail::makeResolvedText(std::move(detail)),
+            .rank = static_cast<std::uint32_t>(items.size()),
+          },
+      });
       return true;
     }
 
@@ -149,13 +152,20 @@ namespace ao::tui
           return;
         }
 
-        candidates.push_back(Candidate{.action = spec.action,
-                                       .item = {.completion = {.displayText = name,
-                                                               .insertText = std::string{spelling},
-                                                               .detail = rt::CompletionDetail::makeResolvedText(
-                                                                 ":" + std::string{commandDisplayText(spelling)})},
-                                                .command = std::cref(spec)},
-                                       .rank = rank});
+        candidates.push_back(Candidate{
+          .action = spec.action,
+          .item =
+            {
+              .completion =
+                {
+                  .displayText = name,
+                  .insertText = std::string{spelling},
+                  .detail = rt::CompletionDetail::makeResolvedText(":" + std::string{commandDisplayText(spelling)}),
+                },
+              .command = std::cref(spec),
+            },
+          .rank = rank,
+        });
       };
 
       for (auto const& spec : commandPrefixSpecs())

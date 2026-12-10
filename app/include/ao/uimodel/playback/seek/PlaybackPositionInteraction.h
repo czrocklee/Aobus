@@ -34,7 +34,7 @@ namespace ao::uimodel
   {
     Combined,
     Elapsed,
-    Duration
+    Duration,
   };
 
   std::string describeTimeTemplate(PlaybackTimeMode mode);

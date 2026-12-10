@@ -40,9 +40,11 @@ namespace ao::audio::test
     DecodedStreamInfo prerollStreamInfo()
     {
       auto const format = SignalFormat{.sampleRate = 192000, .channels = 8, .precisionBits = 32};
-      return DecodedStreamInfo{.sourceFormat = format,
-                               .outputFormat = pcmFormat(format, SampleEncoding::Signed32Le),
-                               .duration = std::chrono::seconds{1}};
+      return DecodedStreamInfo{
+        .sourceFormat = format,
+        .outputFormat = pcmFormat(format, SampleEncoding::Signed32Le),
+        .duration = std::chrono::seconds{1},
+      };
     }
 
     // Reusing one allocation makes the next read invalidate the previous PCM
@@ -81,9 +83,11 @@ namespace ao::audio::test
 
         auto const value = static_cast<std::byte>((0x10U * (1U + _seekCount)) + index);
         std::ranges::fill(_bytes, value);
-        return PcmBlock{.bytes = std::span<std::byte const>{_bytes}.first(byteCount),
-                        .frames = static_cast<std::uint32_t>(byteCount / 32),
-                        .endOfStream = index >= (_growingBlockEndsStream ? 1U : 2U)};
+        return PcmBlock{
+          .bytes = std::span<std::byte const>{_bytes}.first(byteCount),
+          .frames = static_cast<std::uint32_t>(byteCount / 32),
+          .endOfStream = index >= (_growingBlockEndsStream ? 1U : 2U),
+        };
       }
 
       DecodedStreamInfo streamInfo() const noexcept override { return prerollStreamInfo(); }
@@ -212,8 +216,10 @@ namespace ao::audio::test
     auto errors = std::atomic<int>{0};
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(prerollStreamInfo());
     decoderPtr->setDestroyCounter(destroyedPtr);
-    decoderPtr->setReadScript({{std::vector(kFirstBlockByteCount, std::byte{0x10}), false},
-                               {std::vector(kGrowingBlockByteCount, std::byte{0x11}), true}});
+    decoderPtr->setReadScript({
+      {std::vector(kFirstBlockByteCount, std::byte{0x10}), false},
+      {std::vector(kGrowingBlockByteCount, std::byte{0x11}), true},
+    });
     auto sourcePtr = std::make_unique<StreamingSource>(
       std::move(decoderPtr), prerollStreamInfo(), std::chrono::milliseconds{500}, std::chrono::milliseconds{500});
     REQUIRE(sourcePtr->prepare());
@@ -235,8 +241,10 @@ namespace ao::audio::test
     auto errors = std::atomic<int>{0};
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(prerollStreamInfo());
     decoderPtr->setDestroyCounter(destroyedPtr);
-    decoderPtr->setReadScript({{std::vector(kFirstBlockByteCount, std::byte{0x10}), false},
-                               {std::vector(kGrowingBlockByteCount, std::byte{0x11}), true}});
+    decoderPtr->setReadScript({
+      {std::vector(kFirstBlockByteCount, std::byte{0x10}), false},
+      {std::vector(kGrowingBlockByteCount, std::byte{0x11}), true},
+    });
     auto sourcePtr = std::make_unique<StreamingSource>(
       std::move(decoderPtr), prerollStreamInfo(), std::chrono::milliseconds{1}, std::chrono::milliseconds{500});
     REQUIRE(sourcePtr->prepare());

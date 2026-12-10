@@ -159,11 +159,13 @@ namespace ao::gtk::layout
                                            i18n::MessageCatalog const& textCatalog)
   {
     registry.registerComponent(
-      {.id = "track.detailUndoBar",
-       .displayName = "Detail Undo Bar",
-       .category = ComponentCategory::Track,
-       .minChildren = 0,
-       .optMaxChildren = 0},
+      {
+        .id = "track.detailUndoBar",
+        .displayName = "Detail Undo Bar",
+        .category = ComponentCategory::Track,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
       [&asyncRuntime, &notifications, textCatalog](LayoutBuildContext const& ctx, LayoutNode const& node)
       { return std::make_unique<TrackDetailUndoBarComponent>(asyncRuntime, notifications, textCatalog, ctx, node); });
   }

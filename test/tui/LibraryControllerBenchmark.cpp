@@ -69,11 +69,13 @@ namespace ao::tui::bench
   {
     void populateLibrary(ao::test::TempDir const& tempDir, std::size_t const trackCount)
     {
-      auto storage = ao::test::requireValue(
-        library::MusicLibrary::open(tempDir.path(),
-                                    rt::LibraryPaths{tempDir.path()}.databasePath(),
-                                    library::MusicLibrary::Options{
-                                      .pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024, .flushCommits = false}));
+      auto storage =
+        ao::test::requireValue(library::MusicLibrary::open(tempDir.path(),
+                                                           rt::LibraryPaths{tempDir.path()}.databasePath(),
+                                                           library::MusicLibrary::Options{
+                                                             .pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024,
+                                                             .flushCommits = false,
+                                                           }));
       auto transaction = library::test::writeTransaction(storage);
       auto const populateRes = transaction.apply(
         [&](library::LibraryWrite& write) -> Result<>
@@ -246,16 +248,18 @@ namespace ao::tui::bench
     {
       controller.moveTrackSelection(kViewportRows);
       auto const start = std::chrono::steady_clock::now();
-      auto const elementPtr = trackTableView(ao::test::englishMessageCatalog(),
-                                             controller.tracks(),
-                                             controller.sections(),
-                                             controller.selectedTrack(),
-                                             kInvalidTrackId,
-                                             controller.activePresentation(),
-                                             TrackTableViewOptions{.availableColumns = kColumns - 2,
-                                                                   .viewportRows = kViewportRows,
-                                                                   .optRowTextCache = TrackTableRowCacheBinding{
-                                                                     rowTextCache, controller.trackRowsRevision()}});
+      auto const elementPtr =
+        trackTableView(ao::test::englishMessageCatalog(),
+                       controller.tracks(),
+                       controller.sections(),
+                       controller.selectedTrack(),
+                       kInvalidTrackId,
+                       controller.activePresentation(),
+                       TrackTableViewOptions{
+                         .availableColumns = kColumns - 2,
+                         .viewportRows = kViewportRows,
+                         .optRowTextCache = TrackTableRowCacheBinding{rowTextCache, controller.trackRowsRevision()},
+                       });
       ftxui::Render(screen, elementPtr);
       frameMicros.push_back(
         std::chrono::duration<double, std::micro>{std::chrono::steady_clock::now() - start}.count());

@@ -54,7 +54,9 @@ namespace ao::rt::test
     secondPresentation.optColumnSort = TrackColumnSort{.column = TrackField::Title, .ascending = true};
     secondPresentation.groupBy = TrackGroupKey::Artist;
     secondPresentation.sortBy = {
-      {.field = TrackSortField::Artist, .ascending = true}, {.field = TrackSortField::Title, .ascending = false}};
+      {.field = TrackSortField::Artist, .ascending = true},
+      {.field = TrackSortField::Title, .ascending = false},
+    };
     secondPresentation.visibleFields = {TrackField::Artist, TrackField::Title};
     secondPresentation.redundantFields = {TrackField::AlbumArtist};
     auto const state = WorkspaceSessionState{
@@ -160,8 +162,10 @@ namespace ao::rt::test
           TrackListViewConfig{
             .listId = ListId{10},
             .optPresentation =
-              TrackPresentationSpec{.presetId = BuiltinPreset::ListOrder,
-                                    .optColumnSort = TrackColumnSort{.column = TrackField::Title, .ascending = false}},
+              TrackPresentationSpec{
+                .presetId = BuiltinPreset::ListOrder,
+                .optColumnSort = TrackColumnSort{.column = TrackField::Title, .ascending = false},
+              },
           },
           TrackListViewConfig{.listId = ListId{11}, .optPresentation = duplicateFields},
         },
@@ -338,7 +342,9 @@ namespace ao::rt::test
             .optPresentation = presentation,
           },
           TrackListViewConfig{
-            .listId = ListId{11}, .optPresentation = builtinTrackPresentationPreset(BuiltinPreset::Artists).spec},
+            .listId = ListId{11},
+            .optPresentation = builtinTrackPresentationPreset(BuiltinPreset::Artists).spec,
+          },
         },
       .activeViewIndex = 0,
       .customPresets =

@@ -148,7 +148,7 @@ namespace ao::lmdb
     enum class NamedOpen : std::uint8_t
     {
       Existing,
-      Create
+      Create,
     };
 
     Result<DbiHandle> openTypedDatabase(WriteTransaction& transaction,

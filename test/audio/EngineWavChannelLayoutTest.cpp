@@ -81,10 +81,12 @@ namespace ao::audio::test
       nextMask = 0x107;
     }
 
-    auto const secondBytes = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                                     .channels = 4,
-                                                     .channelMask = nextMask,
-                                                     .audioData = secondPcm});
+    auto const secondBytes = ao::test::wav::makeWav({
+      .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+      .channels = 4,
+      .channelMask = nextMask,
+      .audioData = secondPcm,
+    });
     auto const secondFile = ao::test::TempFile{secondBytes, ".wav"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backend = backendPtr.get();
@@ -215,15 +217,19 @@ namespace ao::audio::test
     auto const currentPcm = std::vector<std::uint8_t>{0x11, 0x12, 0x21, 0x22, 0x31, 0x32, 0x41, 0x42};
     auto const currentBytes = ao::test::wav::makeWav({.channels = 2, .audioData = currentPcm});
     auto const currentFile = ao::test::TempFile{currentBytes, ".wav"};
-    auto const successorBytes = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                                        .channels = 2,
-                                                        .channelMask = 0x3,
-                                                        .audioData = {0x51, 0x52, 0x61, 0x62, 0x71, 0x72, 0x81, 0x82}});
+    auto const successorBytes = ao::test::wav::makeWav({
+      .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+      .channels = 2,
+      .channelMask = 0x3,
+      .audioData = {0x51, 0x52, 0x61, 0x62, 0x71, 0x72, 0x81, 0x82},
+    });
     auto const successorFile = ao::test::TempFile{successorBytes, ".wav"};
-    auto const refusedBytes = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                                      .channels = 2,
-                                                      .channelMask = 0x1,
-                                                      .audioData = {0x91, 0x92, 0xA1, 0xA2}});
+    auto const refusedBytes = ao::test::wav::makeWav({
+      .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+      .channels = 2,
+      .channelMask = 0x1,
+      .audioData = {0x91, 0x92, 0xA1, 0xA2},
+    });
     auto const refusedFile = ao::test::TempFile{refusedBytes, ".wav"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto* const backend = backendPtr.get();
@@ -313,10 +319,12 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - real partial WAV declaration is a recoverable source refusal before backend open")
   {
-    auto const bytes = ao::test::wav::makeWav({.sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
-                                               .channels = 2,
-                                               .channelMask = 0x1,
-                                               .audioData = {0x11, 0x12, 0x21, 0x22}});
+    auto const bytes = ao::test::wav::makeWav({
+      .sampleFormat = ao::test::wav::SampleFormat::ExtensiblePcm,
+      .channels = 2,
+      .channelMask = 0x1,
+      .audioData = {0x11, 0x12, 0x21, 0x22},
+    });
     auto const file = ao::test::TempFile{bytes, ".wav"};
     auto backendPtr = std::make_unique<FakeCapturingBackend>();
     auto const* const backend = backendPtr.get();

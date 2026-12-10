@@ -145,6 +145,7 @@ namespace ao::tui
     return {
       .elementPtr = style::popupPanel(title, vbox(std::move(rows)), style::PanelOptions{.rightTitle = deviceName}) |
                     size(WIDTH, EQUAL, columns),
-      .columns = columns};
+      .columns = columns,
+    };
   }
 } // namespace ao::tui

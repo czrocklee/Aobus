@@ -284,9 +284,11 @@ namespace ao::gtk::test
 
   TEST_CASE("ActivityStatusWidget - classic inline reserves idle space")
   {
-    auto const options = ActivityStatusWidgetOptions{.variant = ActivityStatusWidgetVariant::ClassicInline,
-                                                     .idleBehavior = ActivityStatusWidgetIdleBehavior::Reserve,
-                                                     .maxTextChars = 42};
+    auto const options = ActivityStatusWidgetOptions{
+      .variant = ActivityStatusWidgetVariant::ClassicInline,
+      .idleBehavior = ActivityStatusWidgetIdleBehavior::Reserve,
+      .maxTextChars = 42,
+    };
     auto mounted = MountedActivityStatus{options};
     auto& status = mounted.status;
 

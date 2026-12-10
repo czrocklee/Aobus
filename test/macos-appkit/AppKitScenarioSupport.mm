@@ -642,7 +642,10 @@ namespace ao::appkit::test
     if (optOutput)
     {
       auto const selection = audio::OutputDeviceSelection{
-        .backendId = optOutput->backendId, .deviceId = optOutput->id, .profileId = audio::kProfileShared};
+        .backendId = optOutput->backendId,
+        .deviceId = optOutput->id,
+        .profileId = audio::kProfileShared,
+      };
       _sessionPtr->selectOutput(selection);
       requireWaitUntil(
         [&]

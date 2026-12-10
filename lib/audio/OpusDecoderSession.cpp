@@ -65,14 +65,16 @@ namespace ao::audio
     // Effective WAVE speaker mask per channel count for the mapping families
     // RFC 7845 section 5.1.1 assigns roles to: family 0 is mono or stereo and
     // family 1 covers the Vorbis orders for one through eight channels.
-    constexpr auto kFamilySpeakerMasks = std::to_array<std::uint32_t>({0x4,     // mono FC
-                                                                       0x3,     // stereo FL FR
-                                                                       0x7,     // FL FR FC
-                                                                       0x33,    // FL FR BL BR
-                                                                       0x37,    // FL FR FC BL BR
-                                                                       0x3F,    // FL FR FC LFE BL BR
-                                                                       0x70F,   // FL FR FC LFE BC SL SR
-                                                                       0x63F}); // FL FR FC LFE BL BR SL SR
+    constexpr auto kFamilySpeakerMasks = std::to_array<std::uint32_t>({
+      0x4,   // mono FC
+      0x3,   // stereo FL FR
+      0x7,   // FL FR FC
+      0x33,  // FL FR BL BR
+      0x37,  // FL FR FC BL BR
+      0x3F,  // FL FR FC LFE BL BR
+      0x70F, // FL FR FC LFE BC SL SR
+      0x63F,
+    }); // FL FR FC LFE BL BR SL SR
 
     static_assert(kFamilySpeakerMasks.size() == media::opus::kMaxSurroundChannels);
     static_assert(kSurroundToWavOrder.size() == media::opus::kMaxSurroundChannels);
@@ -186,11 +188,13 @@ namespace ao::audio
     void configureStreamInfo()
     {
       auto const speakerMask = sourceSpeakerMask(head);
-      info.sourceFormat = SignalFormat{.sampleRate = media::opus::kDecodedSampleRate,
-                                       .channels = head.channels,
-                                       .precisionBits = kOpusPcmBitDepth,
-                                       .sampleKind = SampleKind::Integer,
-                                       .speakerMask = speakerMask};
+      info.sourceFormat = SignalFormat{
+        .sampleRate = media::opus::kDecodedSampleRate,
+        .channels = head.channels,
+        .precisionBits = kOpusPcmBitDepth,
+        .sampleKind = SampleKind::Integer,
+        .speakerMask = speakerMask,
+      };
       // Families 0 and 1 identify their output slots, while family 255 assigns
       // no speaker positions and keeps its zero mask unknown.
       info.sourceChannelLayout.origin =

@@ -1233,11 +1233,13 @@ namespace ao::rt
       }
 
       auto const& engine = playerPtr->status().engine;
-      return OutputChangeCursor{.itemId = itemId,
-                                .generation = playerPtr->audioPlaybackGeneration(),
-                                .elapsed = engine.elapsed,
-                                .duration = engine.duration,
-                                .wasPaused = engine.transport == audio::Transport::Paused};
+      return OutputChangeCursor{
+        .itemId = itemId,
+        .generation = playerPtr->audioPlaybackGeneration(),
+        .elapsed = engine.elapsed,
+        .duration = engine.duration,
+        .wasPaused = engine.transport == audio::Transport::Paused,
+      };
     }
 
     void settleOutputChange(OutputChangeCursor const& cursor)
@@ -1267,7 +1269,10 @@ namespace ao::rt
       {
         // The engine is idle. Only an explicit Resume may reopen this track.
         optDeferredResume = DeferredResumeRequest{
-          .request = currentRequest, .sourceListId = currentRequest.item.sourceListId, .elapsed = cursor.elapsed};
+          .request = currentRequest,
+          .sourceListId = currentRequest.item.sourceListId,
+          .elapsed = cursor.elapsed,
+        };
         optDeferredResume->request.input.duration = cursor.duration;
         currentPlaybackItemId = {};
         currentPlaybackGeneration = 0;
@@ -1466,7 +1471,10 @@ namespace ao::rt
       clearPreparedRequestsCoveredBy({.generation = generation});
       refreshState(status);
       enqueueOutbound(RetiredTerminalEvent{
-        .occurrenceId = currentOccurrenceId, .optWinningToken = optWinningToken, .terminal = std::move(*optTerminal)});
+        .occurrenceId = currentOccurrenceId,
+        .optWinningToken = optWinningToken,
+        .terminal = std::move(*optTerminal),
+      });
       return true;
     }
 
@@ -1481,10 +1489,11 @@ namespace ao::rt
 
       if (event.optWinningToken)
       {
-        nowPlayingChangedSignal.emit(
-          PlaybackTransport::NowPlayingChanged{.trackId = currentRequest.item.trackId,
-                                               .sourceListId = currentRequest.item.sourceListId,
-                                               .optPreparedNextToken = event.optWinningToken});
+        nowPlayingChangedSignal.emit(PlaybackTransport::NowPlayingChanged{
+          .trackId = currentRequest.item.trackId,
+          .sourceListId = currentRequest.item.sourceListId,
+          .optPreparedNextToken = event.optWinningToken,
+        });
       }
 
       if (isClosing() || currentOccurrenceId != event.occurrenceId || state.transport != audio::Transport::Idle ||
@@ -2406,14 +2415,20 @@ namespace ao::rt
     auto* const impl = checkedImpl();
     auto const& subject = impl->state.nowPlaying;
     impl->enqueueOutbound(RevealTrackRequested{
-      .trackId = subject.trackId, .preferredListId = subject.sourceListId, .fromPlaybackSource = true});
+      .trackId = subject.trackId,
+      .preferredListId = subject.sourceListId,
+      .fromPlaybackSource = true,
+    });
   }
 
   void PlaybackTransport::revealTrack(TrackId const trackId, ViewId const preferredViewId, ListId const preferredListId)
   {
     auto* const impl = checkedImpl();
     impl->enqueueOutbound(PlaybackTransport::RevealTrackRequested{
-      .trackId = trackId, .preferredViewId = preferredViewId, .preferredListId = preferredListId});
+      .trackId = trackId,
+      .preferredViewId = preferredViewId,
+      .preferredListId = preferredListId,
+    });
   }
 
   PlaybackTransportSessionState PlaybackTransport::playbackTransportSessionState()

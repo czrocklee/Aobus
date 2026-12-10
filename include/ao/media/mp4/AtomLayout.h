@@ -36,7 +36,7 @@ namespace ao::media::mp4
     enum class Type : std::uint8_t
     {
       Text = 1,
-      Binary = 0
+      Binary = 0,
     };
 
     AtomLayout common;

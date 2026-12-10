@@ -64,21 +64,23 @@ namespace ao::gtk::layout::test
   TEST_CASE("LayoutComponents - standard layout registry creates status and semantic components")
   {
     auto fixture = LayoutRuntimeFixture{};
-    auto const types = std::to_array<std::string_view>({"status.message",
-                                                        "library.listTree",
-                                                        "track.table",
-                                                        "library.openLibraryButton",
-                                                        "app.menuBar",
-                                                        "status.playbackDetails",
-                                                        "status.nowPlaying",
-                                                        "status.trackCount",
-                                                        "track.detailScope",
-                                                        "track.selectionRegion",
-                                                        "track.coverArt",
-                                                        "track.fieldGrid",
-                                                        "track.detailUndoBar",
-                                                        "track.tagEditor",
-                                                        "track.quickFilter"});
+    auto const types = std::to_array<std::string_view>({
+      "status.message",
+      "library.listTree",
+      "track.table",
+      "library.openLibraryButton",
+      "app.menuBar",
+      "status.playbackDetails",
+      "status.nowPlaying",
+      "status.trackCount",
+      "track.detailScope",
+      "track.selectionRegion",
+      "track.coverArt",
+      "track.fieldGrid",
+      "track.detailUndoBar",
+      "track.tagEditor",
+      "track.quickFilter",
+    });
 
     for (auto const type : types)
     {

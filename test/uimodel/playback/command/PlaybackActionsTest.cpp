@@ -399,9 +399,11 @@ namespace ao::uimodel::test
     auto const fallbackStarts = fallbackCountsPtr->starts.load();
     REQUIRE(fallbackStarts > 0);
 
-    auto const dac = audio::OutputDeviceSelection{.backendId = audio::BackendId{"usb"},
-                                                  .deviceId = audio::DeviceId{"studio-dac"},
-                                                  .profileId = audio::kProfileShared};
+    auto const dac = audio::OutputDeviceSelection{
+      .backendId = audio::BackendId{"usb"},
+      .deviceId = audio::DeviceId{"studio-dac"},
+      .profileId = audio::kProfileShared,
+    };
     commands.setOutputDevice(dac);
     fixture.executor().drain();
 
@@ -427,8 +429,10 @@ namespace ao::uimodel::test
     REQUIRE(runtime.views().setSelection(fixture.viewId(), {selectedTrackId}));
     auto const dacCountsPtr = std::make_shared<SilentRouteCounts>();
     runtime.addAudioProvider(makeReadyAudioProvider(
-      {.descriptor = {.id = dac.backendId, .supportedProfiles = {{.id = dac.profileId}}},
-       .devices = {{.id = dac.deviceId, .displayName = "Studio DAC", .backendId = dac.backendId}}},
+      {
+        .descriptor = {.id = dac.backendId, .supportedProfiles = {{.id = dac.profileId}}},
+        .devices = {{.id = dac.deviceId, .displayName = "Studio DAC", .backendId = dac.backendId}},
+      },
       dacCountsPtr));
     fixture.executor().drain();
 
@@ -599,13 +603,15 @@ namespace ao::uimodel::test
     CHECK(actions.isEnabled(PlaybackCommand::Play));
     CHECK(actions.isEnabled(PlaybackCommand::PlayPause));
     checkAffected(availability,
-                  {PlaybackCommand::Play,
-                   PlaybackCommand::Pause,
-                   PlaybackCommand::PlayPause,
-                   PlaybackCommand::Next,
-                   PlaybackCommand::Previous,
-                   PlaybackCommand::ToggleShuffle,
-                   PlaybackCommand::CycleRepeat});
+                  {
+                    PlaybackCommand::Play,
+                    PlaybackCommand::Pause,
+                    PlaybackCommand::PlayPause,
+                    PlaybackCommand::Next,
+                    PlaybackCommand::Previous,
+                    PlaybackCommand::ToggleShuffle,
+                    PlaybackCommand::CycleRepeat,
+                  });
     CHECK(availability.aggregateCount > 0);
   }
 
@@ -650,12 +656,14 @@ namespace ao::uimodel::test
 
     REQUIRE(fixture.playFromView(firstTrack));
     checkAffected(availability,
-                  {PlaybackCommand::Play,
-                   PlaybackCommand::Pause,
-                   PlaybackCommand::PlayPause,
-                   PlaybackCommand::Stop,
-                   PlaybackCommand::Next,
-                   PlaybackCommand::Previous});
+                  {
+                    PlaybackCommand::Play,
+                    PlaybackCommand::Pause,
+                    PlaybackCommand::PlayPause,
+                    PlaybackCommand::Stop,
+                    PlaybackCommand::Next,
+                    PlaybackCommand::Previous,
+                  });
     CHECK(availability.aggregateCount > 0);
 
     availability.clear();
@@ -687,12 +695,14 @@ namespace ao::uimodel::test
     REQUIRE(fixture.playFromView(secondTrack));
     REQUIRE(playback.snapshot().transport.transport == audio::Transport::Playing);
     checkAffected(availability,
-                  {PlaybackCommand::Play,
-                   PlaybackCommand::Pause,
-                   PlaybackCommand::PlayPause,
-                   PlaybackCommand::Stop,
-                   PlaybackCommand::Next,
-                   PlaybackCommand::Previous});
+                  {
+                    PlaybackCommand::Play,
+                    PlaybackCommand::Pause,
+                    PlaybackCommand::PlayPause,
+                    PlaybackCommand::Stop,
+                    PlaybackCommand::Next,
+                    PlaybackCommand::Previous,
+                  });
     CHECK(availability.aggregateCount > 0);
 
     availability.clear();

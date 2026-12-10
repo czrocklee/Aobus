@@ -19,24 +19,30 @@ namespace ao::audio::backend::detail
       return {};
     }
 
-    auto stream = flow::Node{.id = state.routeAnchor + ":client",
-                             .type = flow::NodeType::Stream,
-                             .name = "Aobus Core Audio stream",
-                             .optFormat = *state.optClientFormat,
-                             .channelDelivery = state.channelDelivery};
+    auto stream = flow::Node{
+      .id = state.routeAnchor + ":client",
+      .type = flow::NodeType::Stream,
+      .name = "Aobus Core Audio stream",
+      .optFormat = *state.optClientFormat,
+      .channelDelivery = state.channelDelivery,
+    };
     // Attribute the client-to-output conversion only to its receiving sink.
     stream.channelDelivery.hasSharedConversion = false;
-    auto sink = flow::Node{.id = state.routeAnchor,
-                           .type = flow::NodeType::Sink,
-                           .name = state.deviceName,
-                           .optFormat = state.optDeviceFormat,
-                           .softwareVolumeNotUnity = std::abs(state.volume - 1.0F) >= kVolumeEpsilon,
-                           .maxSoftwareGain = state.volume,
-                           .minSoftwareGain = state.volume,
-                           .isMuted = state.muted,
-                           .objectPath = state.routeAnchor,
-                           .channelDelivery = state.outputChannelDelivery};
-    return {.nodes = {std::move(stream), std::move(sink)},
-            .connections = {{.sourceId = state.routeAnchor + ":client", .destinationId = state.routeAnchor}}};
+    auto sink = flow::Node{
+      .id = state.routeAnchor,
+      .type = flow::NodeType::Sink,
+      .name = state.deviceName,
+      .optFormat = state.optDeviceFormat,
+      .softwareVolumeNotUnity = std::abs(state.volume - 1.0F) >= kVolumeEpsilon,
+      .maxSoftwareGain = state.volume,
+      .minSoftwareGain = state.volume,
+      .isMuted = state.muted,
+      .objectPath = state.routeAnchor,
+      .channelDelivery = state.outputChannelDelivery,
+    };
+    return {
+      .nodes = {std::move(stream), std::move(sink)},
+      .connections = {{.sourceId = state.routeAnchor + ":client", .destinationId = state.routeAnchor}},
+    };
   }
 } // namespace ao::audio::backend::detail

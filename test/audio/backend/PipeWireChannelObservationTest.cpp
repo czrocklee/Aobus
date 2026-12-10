@@ -31,9 +31,11 @@ namespace ao::audio::backend::test
       SKIP("Select an existing PipeWire sink with AOBUS_TEST_PIPEWIRE_DEVICE_ID=node:<node.name>");
     }
 
-    auto const device = Device{.id = DeviceId{std::string{deviceId}},
-                               .displayName = "Selected native PipeWire observation endpoint",
-                               .backendId = kBackendPipeWire};
+    auto const device = Device{
+      .id = DeviceId{std::string{deviceId}},
+      .displayName = "Selected native PipeWire observation endpoint",
+      .backendId = kBackendPipeWire,
+    };
     auto target = audio::test::NoopRenderTarget{};
     auto backend = PipeWireBackend{device, kProfileShared};
 

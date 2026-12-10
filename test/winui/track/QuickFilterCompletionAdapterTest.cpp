@@ -49,13 +49,19 @@ namespace ao::winui::test
 
   TEST_CASE("quickFilterSuggestionRows preserves semantic item identity and localized detail")
   {
-    auto const result =
-      rt::CompletionResult{.replaceBegin = 0,
-                           .replaceEnd = 5,
-                           .items = {{.displayText = "\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89",
-                                      .insertText = "\"\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89\"",
-                                      .detail = rt::CompletionDetail::makeUsageFrequency(42),
-                                      .rank = 7}}};
+    auto const result = rt::CompletionResult{
+      .replaceBegin = 0,
+      .replaceEnd = 5,
+      .items =
+        {
+          {
+            .displayText = "\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89",
+            .insertText = "\"\xE5\xAE\x87\xE5\xA4\x9A\xE7\x94\xB0\xE5\x85\x89\"",
+            .detail = rt::CompletionDetail::makeUsageFrequency(42),
+            .rank = 7,
+          },
+        },
+    };
 
     auto const rows = quickFilterSuggestionRows(result, ao::test::englishMessageCatalog());
 

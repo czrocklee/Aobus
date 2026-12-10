@@ -198,9 +198,14 @@ namespace
 
     Status status() const override
     {
-      return {.descriptor = {.id = ao::audio::BackendId{"winui-quality-probe"},
-                             .supportedProfiles = {{.id = ao::audio::ProfileId{ao::audio::kProfileShared}}}},
-              .devices = _closed ? std::vector<ao::audio::Device>{} : std::vector{device()}};
+      return {
+        .descriptor =
+          {
+            .id = ao::audio::BackendId{"winui-quality-probe"},
+            .supportedProfiles = {{.id = ao::audio::ProfileId{ao::audio::kProfileShared}}},
+          },
+        .devices = _closed ? std::vector<ao::audio::Device>{} : std::vector{device()},
+      };
     }
 
     ao::utility::ScopedRegistration subscribeDevices(OnDevicesChangedCallback callback) override
@@ -230,10 +235,12 @@ namespace
 
     static ao::audio::Device device()
     {
-      return {.id = ao::audio::DeviceId{"discard"},
-              .displayName = "Quality probe discard sink",
-              .isDefault = true,
-              .backendId = ao::audio::BackendId{"winui-quality-probe"}};
+      return {
+        .id = ao::audio::DeviceId{"discard"},
+        .displayName = "Quality probe discard sink",
+        .isDefault = true,
+        .backendId = ao::audio::BackendId{"winui-quality-probe"},
+      };
     }
 
   private:

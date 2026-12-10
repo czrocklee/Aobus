@@ -17,9 +17,11 @@ namespace ao::uimodel::test
 {
   TEST_CASE("ActivityStatusFeedProjection - compact groups choose the highest severity")
   {
-    auto const currentFeed = feed({entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Warn A"),
-                                   entry(rt::NotificationId{3}, rt::NotificationSeverity::Error, "Error A"),
-                                   entry(rt::NotificationId{4}, rt::NotificationSeverity::Error, "Error B")});
+    auto const currentFeed = feed({
+      entry(rt::NotificationId{2}, rt::NotificationSeverity::Warning, "Warn A"),
+      entry(rt::NotificationId{3}, rt::NotificationSeverity::Error, "Error A"),
+      entry(rt::NotificationId{4}, rt::NotificationSeverity::Error, "Error B"),
+    });
     auto const severityProjection = ActivityStatusFeedProjection{ao::test::englishMessageCatalog(), currentFeed};
 
     auto const& compact = severityProjection.viewState().compact;
@@ -30,8 +32,10 @@ namespace ao::uimodel::test
 
   TEST_CASE("ActivityStatusFeedProjection - compact groups use the selected locale")
   {
-    auto const currentFeed = feed({entry(rt::NotificationId{30}, rt::NotificationSeverity::Warning, "Warn A"),
-                                   entry(rt::NotificationId{31}, rt::NotificationSeverity::Warning, "Warn B")});
+    auto const currentFeed = feed({
+      entry(rt::NotificationId{30}, rt::NotificationSeverity::Warning, "Warn A"),
+      entry(rt::NotificationId{31}, rt::NotificationSeverity::Warning, "Warn B"),
+    });
     auto const germanProjection = ActivityStatusFeedProjection{ao::test::messageCatalog("de-DE"), currentFeed};
     CHECK(germanProjection.viewState().compact.text == "2 Warnungen");
 
@@ -45,10 +49,12 @@ namespace ao::uimodel::test
 
     SECTION("runtime-transient notification does not create a presentation-local timeout")
     {
-      auto const currentFeed = feed({entry(rt::NotificationId{5},
-                                           rt::NotificationSeverity::Info,
-                                           "Saved playlist",
-                                           rt::NotificationLifetime::transient(std::chrono::milliseconds{1500}))});
+      auto const currentFeed = feed({
+        entry(rt::NotificationId{5},
+              rt::NotificationSeverity::Info,
+              "Saved playlist",
+              rt::NotificationLifetime::transient(std::chrono::milliseconds{1500})),
+      });
 
       feedProjection.handleFeedUpdated(postedUpdate(currentFeed, rt::NotificationId{5}));
 
@@ -108,8 +114,10 @@ namespace ao::uimodel::test
 
     SECTION("compact dismiss does not remove detail feed")
     {
-      auto const currentFeed = feed({entry(
-        rt::NotificationId{6}, rt::NotificationSeverity::Error, "Scan failed", rt::NotificationLifetime::pinned())});
+      auto const currentFeed = feed({
+        entry(
+          rt::NotificationId{6}, rt::NotificationSeverity::Error, "Scan failed", rt::NotificationLifetime::pinned()),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(currentFeed, rt::NotificationId{6}));
       REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Error);
       CHECK(feedProjection.viewState().compact.text == "Scan failed");
@@ -124,19 +132,22 @@ namespace ao::uimodel::test
 
     SECTION("new persistent notification reappears after previous compact dismiss")
     {
-      auto const firstFeed = feed({entry(
-        rt::NotificationId{7}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned())});
+      auto const firstFeed = feed({
+        entry(
+          rt::NotificationId{7}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned()),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(firstFeed, rt::NotificationId{7}));
       REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Error);
       CHECK(feedProjection.viewState().compact.text == "Old failure");
       feedProjection.dismissCompact(firstFeed);
       REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Idle);
 
-      auto const nextFeed = feed(
-        {entry(
-           rt::NotificationId{7}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned()),
-         entry(
-           rt::NotificationId{8}, rt::NotificationSeverity::Error, "New failure", rt::NotificationLifetime::pinned())});
+      auto const nextFeed = feed({
+        entry(
+          rt::NotificationId{7}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned()),
+        entry(
+          rt::NotificationId{8}, rt::NotificationSeverity::Error, "New failure", rt::NotificationLifetime::pinned()),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(nextFeed, rt::NotificationId{8}));
 
       CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Error);
@@ -151,20 +162,21 @@ namespace ao::uimodel::test
 
     SECTION("dismissed higher severity does not suppress new lower severity persistent notification")
     {
-      auto const errorFeed = feed({entry(
-        rt::NotificationId{16}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned())});
+      auto const errorFeed = feed({
+        entry(
+          rt::NotificationId{16}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned()),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(errorFeed, rt::NotificationId{16}));
       REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Error);
       feedProjection.dismissCompact(errorFeed);
       REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Idle);
 
-      auto const warningFeed = feed(
-        {entry(
-           rt::NotificationId{16}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned()),
-         entry(rt::NotificationId{17},
-               rt::NotificationSeverity::Warning,
-               "New warning",
-               rt::NotificationLifetime::pinned())});
+      auto const warningFeed = feed({
+        entry(
+          rt::NotificationId{16}, rt::NotificationSeverity::Error, "Old failure", rt::NotificationLifetime::pinned()),
+        entry(
+          rt::NotificationId{17}, rt::NotificationSeverity::Warning, "New warning", rt::NotificationLifetime::pinned()),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(warningFeed, rt::NotificationId{17}));
 
       CHECK(feedProjection.viewState().compact.kind == ActivityStatusKind::Warning);
@@ -185,9 +197,10 @@ namespace ao::uimodel::test
       feedProjection.dismissCompact(currentFeed);
       REQUIRE(feedProjection.viewState().compact.kind == ActivityStatusKind::Idle);
 
-      auto const temporaryFeed =
-        feed({entry(rt::NotificationId{9}, rt::NotificationSeverity::Warning, "Partial import"),
-              entry(rt::NotificationId{11}, rt::NotificationSeverity::Info, "Import saved")});
+      auto const temporaryFeed = feed({
+        entry(rt::NotificationId{9}, rt::NotificationSeverity::Warning, "Partial import"),
+        entry(rt::NotificationId{11}, rt::NotificationSeverity::Info, "Import saved"),
+      });
       feedProjection.handleFeedUpdated(postedUpdate(temporaryFeed, rt::NotificationId{11}));
       auto const& temporary = feedProjection.viewState().compact;
       REQUIRE(temporary.kind == ActivityStatusKind::Info);
@@ -206,8 +219,10 @@ namespace ao::uimodel::test
 
   TEST_CASE("ActivityStatusFeedProjection - detail hiding updates the local compact projection")
   {
-    auto const currentFeed = feed({entry(rt::NotificationId{23}, rt::NotificationSeverity::Warning, "Older warning"),
-                                   entry(rt::NotificationId{24}, rt::NotificationSeverity::Warning, "Latest warning")});
+    auto const currentFeed = feed({
+      entry(rt::NotificationId{23}, rt::NotificationSeverity::Warning, "Older warning"),
+      entry(rt::NotificationId{24}, rt::NotificationSeverity::Warning, "Latest warning"),
+    });
     auto dismissProjection = ActivityStatusFeedProjection{ao::test::englishMessageCatalog(), currentFeed};
     REQUIRE(dismissProjection.viewState().detail.items.size() == 2);
 

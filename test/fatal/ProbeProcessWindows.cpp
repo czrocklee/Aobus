@@ -212,7 +212,10 @@ namespace ao::test
     }
 
     auto securityAttributes = SECURITY_ATTRIBUTES{
-      .nLength = sizeof(SECURITY_ATTRIBUTES), .lpSecurityDescriptor = nullptr, .bInheritHandle = TRUE};
+      .nLength = sizeof(SECURITY_ATTRIBUTES),
+      .lpSecurityDescriptor = nullptr,
+      .bInheritHandle = TRUE,
+    };
     auto standardOutputReadHandle = UniqueHandle{};
     auto standardOutputWriteHandle = UniqueHandle{};
     auto standardErrorReadHandle = UniqueHandle{};

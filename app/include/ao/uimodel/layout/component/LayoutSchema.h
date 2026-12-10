@@ -27,7 +27,7 @@ namespace ao::uimodel
     String,
     Enum,
     StringList,
-    Size
+    Size,
   };
 
   enum class ComponentCategory : std::uint8_t
@@ -66,7 +66,7 @@ namespace ao::uimodel
     PrimaryClick,
     PrimaryLongPress,
     SecondaryClick,
-    SecondaryLongPress
+    SecondaryLongPress,
   };
 
   using ActionSlotMask = std::uint32_t;
@@ -94,7 +94,7 @@ namespace ao::uimodel
   enum class ActionCapability : std::uint8_t
   {
     RequiresAnchor = 1U << 0U,
-    PresentsMenu = 1U << 1U
+    PresentsMenu = 1U << 1U,
   };
 
   using ActionCapabilityMask = std::uint8_t;

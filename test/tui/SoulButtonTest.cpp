@@ -48,11 +48,13 @@ namespace ao::tui::test
     // arc geometry under test.
     uimodel::AobusSoulVisualFrame radiantVisualAt(double const rotationDegrees, double const breath)
     {
-      auto const motion = uimodel::AobusSoulMotionFrame{.breath = breath,
-                                                        .rotationRadians = rotationDegrees * std::numbers::pi / 180.0,
-                                                        .rotationDegrees = rotationDegrees,
-                                                        .luminance = 1.0,
-                                                        .hueShiftDegrees = 0.0};
+      auto const motion = uimodel::AobusSoulMotionFrame{
+        .breath = breath,
+        .rotationRadians = rotationDegrees * std::numbers::pi / 180.0,
+        .rotationDegrees = rotationDegrees,
+        .luminance = 1.0,
+        .hueShiftDegrees = 0.0,
+      };
       return uimodel::aobusSoulVisualFrame(uimodel::kAobusSoulRadiant, motion);
     }
 
@@ -89,11 +91,14 @@ namespace ao::tui::test
       return rt::PlaybackTransportSnapshot{
         .transport = transport,
         .ready = true,
-        .quality = audio::QualityResult{.sourceQuality = audio::Quality::BitwisePerfect,
-                                        .pipelineQuality = pipeline,
-                                        .overall = pipeline,
-                                        .fullyVerified = true,
-                                        .channelConfidence = audio::ChannelConfidence::Verified},
+        .quality =
+          audio::QualityResult{
+            .sourceQuality = audio::Quality::BitwisePerfect,
+            .pipelineQuality = pipeline,
+            .overall = pipeline,
+            .fullyVerified = true,
+            .channelConfidence = audio::ChannelConfidence::Verified,
+          },
       };
     }
 

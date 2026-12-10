@@ -61,9 +61,11 @@ namespace ao::gtk
 
     auto actionName = actionPtr->get_name();
     auto activationConnection = sigc::scoped_connection{actionPtr->signal_activate().connect(activate)};
-    _entries.push_back(Entry{.actionName = std::move(actionName),
-                             .actionPtr = actionPtr,
-                             .activationConnection = std::move(activationConnection)});
+    _entries.push_back(Entry{
+      .actionName = std::move(actionName),
+      .actionPtr = actionPtr,
+      .activationConnection = std::move(activationConnection),
+    });
     _actionMap->add_action(actionPtr);
   }
 

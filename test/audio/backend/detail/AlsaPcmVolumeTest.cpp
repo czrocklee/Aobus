@@ -95,7 +95,7 @@ TEST_CASE("AlsaPcmVolume - packed S24 half gain scales sign-extended samples")
     0x7F, // 8388607
     0x00,
     0x00,
-    0x80 // -8388608
+    0x80, // -8388608
   };
   auto const pcm = std::span{reinterpret_cast<std::byte*>(samples.data()), samples.size()};
 

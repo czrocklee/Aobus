@@ -74,25 +74,38 @@ namespace ao::audio::backend
   namespace
   {
     constexpr ::UInt32 kMinimumMaximumFramesPerSlice = 4096U;
-    constexpr auto kGlobalMain = ::AudioObjectPropertyAddress{.mSelector = 0U,
-                                                              .mScope = ::kAudioObjectPropertyScopeGlobal,
-                                                              .mElement = ::kAudioObjectPropertyElementMain};
-    constexpr auto kOutputMain = ::AudioObjectPropertyAddress{.mSelector = 0U,
-                                                              .mScope = ::kAudioObjectPropertyScopeOutput,
-                                                              .mElement = ::kAudioObjectPropertyElementMain};
-    constexpr auto kDevicePropertyAddresses =
-      std::array{::AudioObjectPropertyAddress{.mSelector = ::kAudioDevicePropertyDeviceIsAlive,
-                                              .mScope = ::kAudioObjectPropertyScopeGlobal,
-                                              .mElement = ::kAudioObjectPropertyElementMain},
-                 ::AudioObjectPropertyAddress{.mSelector = ::kAudioDevicePropertyNominalSampleRate,
-                                              .mScope = ::kAudioObjectPropertyScopeGlobal,
-                                              .mElement = ::kAudioObjectPropertyElementMain},
-                 ::AudioObjectPropertyAddress{.mSelector = ::kAudioDevicePropertyStreamConfiguration,
-                                              .mScope = ::kAudioObjectPropertyScopeOutput,
-                                              .mElement = ::kAudioObjectPropertyElementMain},
-                 ::AudioObjectPropertyAddress{.mSelector = ::kAudioDevicePropertyPreferredChannelLayout,
-                                              .mScope = ::kAudioObjectPropertyScopeOutput,
-                                              .mElement = ::kAudioObjectPropertyElementMain}};
+    constexpr auto kGlobalMain = ::AudioObjectPropertyAddress{
+      .mSelector = 0U,
+      .mScope = ::kAudioObjectPropertyScopeGlobal,
+      .mElement = ::kAudioObjectPropertyElementMain,
+    };
+    constexpr auto kOutputMain = ::AudioObjectPropertyAddress{
+      .mSelector = 0U,
+      .mScope = ::kAudioObjectPropertyScopeOutput,
+      .mElement = ::kAudioObjectPropertyElementMain,
+    };
+    constexpr auto kDevicePropertyAddresses = std::array{
+      ::AudioObjectPropertyAddress{
+        .mSelector = ::kAudioDevicePropertyDeviceIsAlive,
+        .mScope = ::kAudioObjectPropertyScopeGlobal,
+        .mElement = ::kAudioObjectPropertyElementMain,
+      },
+      ::AudioObjectPropertyAddress{
+        .mSelector = ::kAudioDevicePropertyNominalSampleRate,
+        .mScope = ::kAudioObjectPropertyScopeGlobal,
+        .mElement = ::kAudioObjectPropertyElementMain,
+      },
+      ::AudioObjectPropertyAddress{
+        .mSelector = ::kAudioDevicePropertyStreamConfiguration,
+        .mScope = ::kAudioObjectPropertyScopeOutput,
+        .mElement = ::kAudioObjectPropertyElementMain,
+      },
+      ::AudioObjectPropertyAddress{
+        .mSelector = ::kAudioDevicePropertyPreferredChannelLayout,
+        .mScope = ::kAudioObjectPropertyScopeOutput,
+        .mElement = ::kAudioObjectPropertyElementMain,
+      },
+    };
     constexpr auto kUnitChannelProperties = std::to_array<::AudioUnitPropertyID>(
       {::kAudioUnitProperty_AudioChannelLayout, ::kAudioOutputUnitProperty_ChannelMap});
 
@@ -200,7 +213,8 @@ namespace ao::audio::backend
       {
         return std::unexpected{BackendOpenFailure{
           .error = detail::makeCoreAudioError(status, "enable Core Audio output", Error::Code::InitFailed).error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       ::UInt32 disabled = 0U;
@@ -211,7 +225,8 @@ namespace ao::audio::backend
       {
         return std::unexpected{BackendOpenFailure{
           .error = detail::makeCoreAudioError(status, "disable Core Audio input", Error::Code::InitFailed).error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       if (auto const status = ::AudioUnitSetProperty(
@@ -221,7 +236,8 @@ namespace ao::audio::backend
         return std::unexpected{BackendOpenFailure{
           .error =
             detail::makeCoreAudioError(status, "select Core Audio output device", Error::Code::DeviceNotFound).error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       auto bufferFramesAddress = kGlobalMain;
@@ -247,7 +263,8 @@ namespace ao::audio::backend
           .error =
             detail::makeCoreAudioError(status, "set Core Audio maximum frames per slice", Error::Code::InitFailed)
               .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       ::UInt32 maximumFrames = 0U;
@@ -266,7 +283,8 @@ namespace ao::audio::backend
                                               "read Core Audio maximum frames per slice",
                                               Error::Code::InitFailed)
                      .error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       return maximumFrames;
@@ -286,7 +304,8 @@ namespace ao::audio::backend
         return std::unexpected{BackendOpenFailure{
           .error =
             detail::makeCoreAudioError(status, "configure Core Audio client format", Error::Code::InitFailed).error(),
-          .cause = detail::coreAudioClientFormatSetFailureCause(status)}};
+          .cause = detail::coreAudioClientFormatSetFailureCause(status),
+        }};
       }
 
       auto readBack = ::AudioStreamBasicDescription{};
@@ -297,7 +316,8 @@ namespace ao::audio::backend
       {
         return std::unexpected{BackendOpenFailure{
           .error = detail::makeCoreAudioError(status, "read Core Audio client format", Error::Code::InitFailed).error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       return readBack;
@@ -332,7 +352,10 @@ namespace ao::audio::backend
                                ::AudioObjectPropertyScope const scope) noexcept
     {
       auto const address = ::AudioObjectPropertyAddress{
-        .mSelector = selector, .mScope = scope, .mElement = ::kAudioObjectPropertyElementMain};
+        .mSelector = selector,
+        .mScope = scope,
+        .mElement = ::kAudioObjectPropertyElementMain,
+      };
       ::UInt32 frames = 0U;
       return readAudioObjectValue(object, address, frames) == ::noErr ? frames : 0U;
     }
@@ -358,16 +381,17 @@ namespace ao::audio::backend
       ::Float64 audioUnitLatency = 0.0;
       readAudioUnitProperty(unit, ::kAudioUnitProperty_Latency, ::kAudioUnitScope_Global, 0U, audioUnitLatency);
 
-      return detail::coreAudioPresentationTailFrames(
-        {.ioBufferFrames =
-           scalarFrames(device, ::kAudioDevicePropertyBufferFrameSize, ::kAudioObjectPropertyScopeGlobal),
-         .safetyOffsetFrames =
-           scalarFrames(device, ::kAudioDevicePropertySafetyOffset, ::kAudioObjectPropertyScopeOutput),
-         .deviceLatencyFrames = scalarFrames(device, ::kAudioDevicePropertyLatency, ::kAudioObjectPropertyScopeOutput),
-         .streamLatencyFrames = streamLatency,
-         .audioUnitLatencySeconds = audioUnitLatency,
-         .deviceSampleRate = deviceSampleRate,
-         .clientSampleRate = clientSampleRate});
+      return detail::coreAudioPresentationTailFrames({
+        .ioBufferFrames =
+          scalarFrames(device, ::kAudioDevicePropertyBufferFrameSize, ::kAudioObjectPropertyScopeGlobal),
+        .safetyOffsetFrames =
+          scalarFrames(device, ::kAudioDevicePropertySafetyOffset, ::kAudioObjectPropertyScopeOutput),
+        .deviceLatencyFrames = scalarFrames(device, ::kAudioDevicePropertyLatency, ::kAudioObjectPropertyScopeOutput),
+        .streamLatencyFrames = streamLatency,
+        .audioUnitLatencySeconds = audioUnitLatency,
+        .deviceSampleRate = deviceSampleRate,
+        .clientSampleRate = clientSampleRate,
+      });
     }
 
     void silence(::AudioBufferList const* const buffers) noexcept
@@ -1177,13 +1201,15 @@ namespace ao::audio::backend
         return std::unexpected{BackendOpenFailure{
           .error =
             makeError(Error::Code::InvalidInput, "Core Audio PCM formats require a sample rate and channels").error(),
-          .cause = BackendOpenFailure::Cause::OutputFailure}};
+          .cause = BackendOpenFailure::Cause::OutputFailure,
+        }};
       }
 
       return std::unexpected{BackendOpenFailure{
         .error =
           makeError(Error::Code::FormatRejected, "No lossless Core Audio client PCM encoding is available").error(),
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     // Precision refusal above precedes layout refusal, including composite input.
@@ -1191,7 +1217,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::FormatRejected, "Core Audio cannot identify the source channel set").error(),
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     close();
@@ -1203,19 +1230,21 @@ namespace ao::audio::backend
         BackendOpenFailure{.error = deviceRes.error(), .cause = BackendOpenFailure::Cause::OutputFailure}};
     }
 
-    auto const componentDescription =
-      ::AudioComponentDescription{.componentType = ::kAudioUnitType_Output,
-                                  .componentSubType = ::kAudioUnitSubType_HALOutput,
-                                  .componentManufacturer = ::kAudioUnitManufacturer_Apple,
-                                  .componentFlags = 0U,
-                                  .componentFlagsMask = 0U};
+    auto const componentDescription = ::AudioComponentDescription{
+      .componentType = ::kAudioUnitType_Output,
+      .componentSubType = ::kAudioUnitSubType_HALOutput,
+      .componentManufacturer = ::kAudioUnitManufacturer_Apple,
+      .componentFlags = 0U,
+      .componentFlagsMask = 0U,
+    };
     auto* const component = ::AudioComponentFindNext(nullptr, &componentDescription);
 
     if (component == nullptr)
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InitFailed, "Core Audio HAL output component is unavailable").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     ::AudioUnit rawUnit = nullptr;
@@ -1225,7 +1254,8 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error =
           detail::makeCoreAudioError(status, "create Core Audio HAL output unit", Error::Code::InitFailed).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto unitOwner = AudioUnitOwner{rawUnit};
@@ -1260,7 +1290,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::ValueTooLarge, "Core Audio render staging buffer is too large").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto stagingBuffer = std::vector<std::byte>(static_cast<std::size_t>(maximumFrames) * bytesPerFrame);
@@ -1275,7 +1306,8 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error =
           detail::makeCoreAudioError(status, "install Core Audio render callback", Error::Code::InitFailed).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     if (auto const status = ::AudioUnitInitialize(rawUnit); status != ::noErr)
@@ -1283,7 +1315,8 @@ namespace ao::audio::backend
       return std::unexpected{BackendOpenFailure{
         .error =
           detail::makeCoreAudioError(status, "initialize Core Audio HAL output unit", Error::Code::InitFailed).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     unitOwner.markInitialized();
@@ -1296,7 +1329,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = detail::makeCoreAudioError(status, "read Core Audio device format", Error::Code::InitFailed).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto initializedClient = ::AudioStreamBasicDescription{};
@@ -1310,14 +1344,16 @@ namespace ao::audio::backend
         .error =
           detail::makeCoreAudioError(clientStatus, "read Core Audio initialized client format", Error::Code::InitFailed)
             .error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     if (!requestedClientRes || !detail::isSameCoreAudioPcmFormat(*requestedClientRes, initializedClient))
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InitFailed, "Core Audio initialized a different client PCM mode").error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     auto channelPlanRes = detail::configureCoreAudioChannels(
@@ -1354,7 +1390,8 @@ namespace ao::audio::backend
     {
       return std::unexpected{BackendOpenFailure{
         .error = detail::makeCoreAudioError(status, "restore Core Audio output volume", Error::Code::IoError).error(),
-        .cause = BackendOpenFailure::Cause::OutputFailure}};
+        .cause = BackendOpenFailure::Cause::OutputFailure,
+      }};
     }
 
     {
@@ -1907,11 +1944,13 @@ namespace ao::audio::backend
 
     auto const statePtr = _implPtr->statePtr;
     auto const lock = std::scoped_lock{statePtr->nativeMutex};
-    return {.canRead = true,
-            .canWrite = true,
-            .isAvailable = statePtr->unit != nullptr,
-            .emitsChangeNotifications = false,
-            .isHardwareAssisted = false};
+    return {
+      .canRead = true,
+      .canWrite = true,
+      .isAvailable = statePtr->unit != nullptr,
+      .emitsChangeNotifications = false,
+      .isHardwareAssisted = false,
+    };
   }
 
   BackendId CoreAudioBackend::backendId() const

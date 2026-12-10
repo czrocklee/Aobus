@@ -50,18 +50,24 @@ namespace ao::rt::test
     auto fixture = MusicLibraryFixture{};
     std::ignore = fixture.addTrack(library::test::TrackSpec{
       .title = "First",
-      .credits = {{.name = " Ada ", .kind = Kind::Conductor, .role = " Piano "},
-                  {.name = "Ada", .kind = Kind::Conductor, .role = "Piano"},
-                  {.name = "Bob", .kind = Kind::Conductor, .role = "Violin"},
-                  {.name = "Ada", .kind = Kind::Ensemble},
-                  {.name = "Featured", .kind = Kind::Soloist},
-                  {.name = "Bob", .kind = Kind::Performer, .role = "Violin"}},
+      .credits =
+        {
+          {.name = " Ada ", .kind = Kind::Conductor, .role = " Piano "},
+          {.name = "Ada", .kind = Kind::Conductor, .role = "Piano"},
+          {.name = "Bob", .kind = Kind::Conductor, .role = "Violin"},
+          {.name = "Ada", .kind = Kind::Ensemble},
+          {.name = "Featured", .kind = Kind::Soloist},
+          {.name = "Bob", .kind = Kind::Performer, .role = "Violin"},
+        },
     });
     std::ignore = fixture.addTrack(library::test::TrackSpec{
       .title = "Second",
-      .credits = {{.name = "Bob", .kind = Kind::Ensemble, .role = "Violin"},
-                  {.name = "Cara", .role = " \t "},
-                  {.name = "Rex", .kind = Kind::Remixer}},
+      .credits =
+        {
+          {.name = "Bob", .kind = Kind::Ensemble, .role = "Violin"},
+          {.name = "Cara", .role = " \t "},
+          {.name = "Rex", .kind = Kind::Remixer},
+        },
     });
     auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};
@@ -106,9 +112,14 @@ namespace ao::rt::test
     REQUIRE(creditVocabulary(service.creditRoles()) ==
             std::vector<std::pair<std::string, std::uint32_t>>{{"Piano", 1}});
     REQUIRE(service.creditNames(Kind::Conductor).size() == 2);
-    auto replacement = CreditReplacement{.kinds = 1,
-                                         .entries = {{.name = "Ada", .kind = Kind::Conductor},
-                                                     {.name = "Cara", .kind = Kind::Conductor, .role = "Piano"}}};
+    auto replacement = CreditReplacement{
+      .kinds = 1,
+      .entries =
+        {
+          {.name = "Ada", .kind = Kind::Conductor},
+          {.name = "Cara", .kind = Kind::Conductor, .role = "Piano"},
+        },
+    };
 
     REQUIRE(commands.updateMetadata(std::array{trackId}, MetadataPatch{.optCredits = replacement}));
     CHECK(creditVocabulary(service.creditNames()) ==
@@ -131,11 +142,14 @@ namespace ao::rt::test
     auto fixture = MusicLibraryFixture{};
     std::ignore = fixture.addTrack(library::test::TrackSpec{
       .title = "First",
-      .credits = {{.name = "Ada", .kind = Kind::Conductor},
-                  {.name = "Bob", .kind = Kind::Conductor},
-                  {.name = "Band", .kind = Kind::Ensemble},
-                  {.name = "Featured", .kind = Kind::Soloist},
-                  {.name = "Player", .role = "Violin"}},
+      .credits =
+        {
+          {.name = "Ada", .kind = Kind::Conductor},
+          {.name = "Bob", .kind = Kind::Conductor},
+          {.name = "Band", .kind = Kind::Ensemble},
+          {.name = "Featured", .kind = Kind::Soloist},
+          {.name = "Player", .role = "Violin"},
+        },
     });
     auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};
@@ -160,12 +174,13 @@ namespace ao::rt::test
     CHECK_FALSE(performerProvider("bo", 2));
     auto queryCompleter = QueryExpressionCompleter{service};
 
-    for (auto const& [expression, expected] :
-         std::array{std::pair{std::string{"$credit in [bo"}, std::string{R"("Bob")"}},
-                    std::pair{std::string{"$conductor = bo"}, std::string{R"("Bob")"}},
-                    std::pair{std::string{"$ensemble = ba"}, std::string{R"("Band")"}},
-                    std::pair{std::string{"$soloist = fe"}, std::string{R"("Featured")"}},
-                    std::pair{std::string{"$performer = pl"}, std::string{R"("Player")"}}})
+    for (auto const& [expression, expected] : std::array{
+           std::pair{std::string{"$credit in [bo"}, std::string{R"("Bob")"}},
+           std::pair{std::string{"$conductor = bo"}, std::string{R"("Bob")"}},
+           std::pair{std::string{"$ensemble = ba"}, std::string{R"("Band")"}},
+           std::pair{std::string{"$soloist = fe"}, std::string{R"("Featured")"}},
+           std::pair{std::string{"$performer = pl"}, std::string{R"("Player")"}},
+         })
     {
       auto const optQuery = queryCompleter.complete(expression, expression.size());
       REQUIRE(optQuery);
@@ -174,10 +189,12 @@ namespace ao::rt::test
       CHECK(insertTexts(optQuery->items) == std::vector<std::string>{expected});
     }
 
-    for (auto const& expression : {std::string{"$credit in [vio"},
-                                   std::string{"$performer = bo"},
-                                   std::string{"$conductor = pl"},
-                                   std::string{"$musician = bo"}})
+    for (auto const& expression : {
+           std::string{"$credit in [vio"},
+           std::string{"$performer = bo"},
+           std::string{"$conductor = pl"},
+           std::string{"$musician = bo"},
+         })
     {
       CHECK_FALSE(queryCompleter.complete(expression, expression.size()));
     }
@@ -188,8 +205,11 @@ namespace ao::rt::test
     auto fixture = MusicLibraryFixture{};
     std::ignore = fixture.addTrack(library::test::TrackSpec{
       .title = "First",
-      .credits = {{.name = "Ann", .kind = Kind::Soloist, .role = "Viola"},
-                  {.name = "Anne", .kind = Kind::Soloist, .role = "Violin"}},
+      .credits =
+        {
+          {.name = "Ann", .kind = Kind::Soloist, .role = "Viola"},
+          {.name = "Anne", .kind = Kind::Soloist, .role = "Violin"},
+        },
     });
     auto const changes = makeStateOnlyLibraryChanges(fixture.library());
     auto service = CompletionService{fixture.library(), changes};

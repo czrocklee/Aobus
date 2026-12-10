@@ -110,18 +110,20 @@ namespace
   auto const core = visual.gradientColors.core;
   auto const body = visual.gradientColors.body;
   auto const alpha = visual.motion.luminance;
-  auto const components = std::array<CGFloat, 12>{static_cast<CGFloat>(core.red / kChannelMaximum),
-                                                  static_cast<CGFloat>(core.green / kChannelMaximum),
-                                                  static_cast<CGFloat>(core.blue / kChannelMaximum),
-                                                  static_cast<CGFloat>(alpha),
-                                                  static_cast<CGFloat>(body.red / kChannelMaximum),
-                                                  static_cast<CGFloat>(body.green / kChannelMaximum),
-                                                  static_cast<CGFloat>(body.blue / kChannelMaximum),
-                                                  static_cast<CGFloat>(alpha),
-                                                  static_cast<CGFloat>(body.red / kChannelMaximum),
-                                                  static_cast<CGFloat>(body.green / kChannelMaximum),
-                                                  static_cast<CGFloat>(body.blue / kChannelMaximum),
-                                                  static_cast<CGFloat>(alpha)};
+  auto const components = std::array<CGFloat, 12>{
+    static_cast<CGFloat>(core.red / kChannelMaximum),
+    static_cast<CGFloat>(core.green / kChannelMaximum),
+    static_cast<CGFloat>(core.blue / kChannelMaximum),
+    static_cast<CGFloat>(alpha),
+    static_cast<CGFloat>(body.red / kChannelMaximum),
+    static_cast<CGFloat>(body.green / kChannelMaximum),
+    static_cast<CGFloat>(body.blue / kChannelMaximum),
+    static_cast<CGFloat>(alpha),
+    static_cast<CGFloat>(body.red / kChannelMaximum),
+    static_cast<CGFloat>(body.green / kChannelMaximum),
+    static_cast<CGFloat>(body.blue / kChannelMaximum),
+    static_cast<CGFloat>(alpha),
+  };
   auto const locations = std::array<CGFloat, 3>{0, static_cast<CGFloat>(ao::uimodel::kAobusSoulCoreGradientStop), 1};
   auto* const context = NSGraphicsContext.currentContext.CGContext;
   AO_INVARIANT(context != nullptr, "Soul drawing requires a graphics context");

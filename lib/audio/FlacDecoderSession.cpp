@@ -938,7 +938,10 @@ namespace ao::audio
                                             ::FLAC__stream_decoder_get_decode_position(decoder, &endByteOffset) != 0)
       {
         impl->optStreamInfoMetadata = FlacStreamInfoMetadata{
-          .endByteOffset = endByteOffset, .payloadBytes = metadata->length, .isLastBlock = metadata->is_last != 0};
+          .endByteOffset = endByteOffset,
+          .payloadBytes = metadata->length,
+          .isLastBlock = metadata->is_last != 0,
+        };
       }
 
       impl->info.sourceFormat.channels = static_cast<std::uint8_t>(streamInfo.channels);

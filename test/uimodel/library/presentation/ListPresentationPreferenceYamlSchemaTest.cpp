@@ -117,7 +117,9 @@ namespace ao::uimodel::test
     "ListPresentationPreferenceYamlSchema - a document saved for another library keeps only virtual-list preferences")
   {
     auto const state = ListPresentations::Snapshot{
-      {ListId{10}, rt::BuiltinPreset::Albums}, {rt::kAllTracksListId, rt::BuiltinPreset::Songs}};
+      {ListId{10}, rt::BuiltinPreset::Albums},
+      {rt::kAllTracksListId, rt::BuiltinPreset::Songs},
+    };
     auto const otherLibraryId = utility::parseUuid("00000000-0000-4000-8000-000000000001").value();
     auto tree = ryml::Tree{yaml::callbacks()};
     REQUIRE(ListPresentationPreferenceYamlSchema{otherLibraryId}.serialize(tree.rootref(), state));

@@ -184,7 +184,8 @@ namespace ao::rt
                                                    LiveElapsedReader liveElapsedReader,
                                                    AvailabilityChangedHandler availabilityChangedHandler)
     : _statePtr{
-        std::make_unique<State>(asyncRuntime, std::move(liveElapsedReader), std::move(availabilityChangedHandler))}
+        std::make_unique<State>(asyncRuntime, std::move(liveElapsedReader), std::move(availabilityChangedHandler)),
+      }
   {
   }
 

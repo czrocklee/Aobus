@@ -31,9 +31,13 @@ namespace ao::audio
   {
     if (sourceFormat.sampleRate == 0U || sourceFormat.channels == 0U)
     {
-      return std::unexpected{
-        BackendOpenFailure{.error = Error{.code = Error::Code::InvalidInput,
-                                          .message = "PCM formats require a sample rate and channels"}}};
+      return std::unexpected{BackendOpenFailure{
+        .error =
+          Error{
+            .code = Error::Code::InvalidInput,
+            .message = "PCM formats require a sample rate and channels",
+          },
+      }};
     }
 
     auto const optEncoding = detail::preferredLosslessPcmEncoding(sourceFormat);
@@ -42,7 +46,8 @@ namespace ao::audio
     {
       return std::unexpected{BackendOpenFailure{
         .error = Error{.code = Error::Code::NotSupported, .message = "No lossless PCM encoding is available"},
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     // A sink that discards frames has no endpoint to confirm, so it stays on

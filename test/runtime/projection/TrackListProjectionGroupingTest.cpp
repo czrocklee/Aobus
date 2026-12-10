@@ -49,12 +49,15 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
+        },
+    });
 
     REQUIRE(proj.size() == 5);
 
@@ -108,11 +111,13 @@ namespace ao::rt::test
     auto const add =
       [&](std::string title, std::string artist, std::string album, std::uint16_t disc, std::uint16_t track) -> TrackId
     {
-      auto const id = env.libraryFixture.addTrack(library::test::TrackSpec{.title = std::move(title),
-                                                                           .artist = std::move(artist),
-                                                                           .album = std::move(album),
-                                                                           .discNumber = disc,
-                                                                           .trackNumber = track});
+      auto const id = env.libraryFixture.addTrack(library::test::TrackSpec{
+        .title = std::move(title),
+        .artist = std::move(artist),
+        .album = std::move(album),
+        .discNumber = disc,
+        .trackNumber = track,
+      });
       ids.push_back(id);
       return id;
     };
@@ -146,14 +151,17 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::DiscNumber, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::DiscNumber, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::TrackNumber, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
+        },
+    });
 
     auto const expectedOrder = std::vector{
       abbaGoldTrack1,
@@ -333,11 +341,14 @@ namespace ao::rt::test
     env.setupFiltered({{theDoorsDelta, doorsCharlie, theDoorsBravo, doorsAlpha}});
 
     auto proj = env.createProjection(ViewId{1});
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
+        },
+    });
 
     CHECK(proj.trackIdAt(0) == doorsAlpha);
     CHECK(proj.trackIdAt(1) == doorsCharlie);
@@ -392,12 +403,15 @@ namespace ao::rt::test
     env.setupFiltered({{theWallD, wallC, theWallB, wallA}});
 
     auto proj = env.createProjection(ViewId{1});
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Album,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::AlbumArtist},
-                                                 TrackSortTerm{.field = TrackSortField::Album},
-                                                 TrackSortTerm{.field = TrackSortField::Title},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Album,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::AlbumArtist},
+          TrackSortTerm{.field = TrackSortField::Album},
+          TrackSortTerm{.field = TrackSortField::Title},
+        },
+    });
 
     REQUIRE(proj.groupCount() == 2);
     CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "The Wall");
@@ -405,12 +419,15 @@ namespace ao::rt::test
     CHECK(trackGroupHeadingText(proj.groupAt(1).heading.primary) == "Wall");
     CHECK(proj.groupAt(1).rows.count == 2);
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Album,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::AlbumArtist},
-                                                 TrackSortTerm{.field = TrackSortField::Album, .ascending = false},
-                                                 TrackSortTerm{.field = TrackSortField::Title},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Album,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::AlbumArtist},
+          TrackSortTerm{.field = TrackSortField::Album, .ascending = false},
+          TrackSortTerm{.field = TrackSortField::Title},
+        },
+    });
 
     REQUIRE(proj.groupCount() == 2);
     CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "Wall");
@@ -431,12 +448,15 @@ namespace ao::rt::test
     env.setupFiltered({{thePlanetsD, planetsC, thePlanetsB, planetsA}});
 
     auto proj = env.createProjection(ViewId{1});
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Work,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Composer},
-                                                 TrackSortTerm{.field = TrackSortField::Work},
-                                                 TrackSortTerm{.field = TrackSortField::Title},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Work,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Composer},
+          TrackSortTerm{.field = TrackSortField::Work},
+          TrackSortTerm{.field = TrackSortField::Title},
+        },
+    });
 
     REQUIRE(proj.groupCount() == 2);
     CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "Planets");
@@ -453,10 +473,13 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::None,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::None,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
+        },
+    });
 
     CHECK(proj.groupCount() == 0);
     auto const s = proj.groupAt(0);
@@ -473,10 +496,13 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
+        },
+    });
 
     CHECK(proj.size() == 0);
     CHECK(proj.groupCount() == 0);
@@ -492,10 +518,13 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Artist,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
+        },
+    });
 
     REQUIRE(proj.size() == 1);
     REQUIRE(proj.groupCount() == 1);
@@ -511,10 +540,13 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Year,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Year, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Year,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Year, .ascending = true},
+        },
+    });
 
     REQUIRE(proj.size() == 1);
     REQUIRE(proj.groupCount() == 1);
@@ -551,11 +583,14 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Album,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Album,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
+        },
+    });
 
     REQUIRE(proj.size() == 2);
     REQUIRE(proj.groupCount() == 2);
@@ -596,11 +631,14 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Genre,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::Genre, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Genre,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::Genre, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
+        },
+    });
 
     auto snap = proj.presentation();
     CHECK(snap.groupBy == TrackGroupKey::Genre);
@@ -617,10 +655,12 @@ namespace ao::rt::test
     auto env = TrackListProjectionFixture{};
     auto const addTrack = [&env](std::string title, std::string album, std::string artist, std::string albumArtist = {})
     {
-      return env.libraryFixture.addTrack(library::test::TrackSpec{.title = std::move(title),
-                                                                  .artist = std::move(artist),
-                                                                  .album = std::move(album),
-                                                                  .albumArtist = std::move(albumArtist)});
+      return env.libraryFixture.addTrack(library::test::TrackSpec{
+        .title = std::move(title),
+        .artist = std::move(artist),
+        .album = std::move(album),
+        .albumArtist = std::move(albumArtist),
+      });
     };
     auto const ids = std::vector{
       addTrack("A1", "Solo Album", ""),
@@ -649,13 +689,15 @@ namespace ao::rt::test
     auto proj = env.createProjection(ViewId{1});
     auto const presentAlbumsByTitle = [&proj](bool const ascending)
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Album,
-                              .sortBy = {
-                                TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
-                                TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
-                                TrackSortTerm{.field = TrackSortField::Title, .ascending = ascending},
-                              }});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Album,
+        .sortBy =
+          {
+            TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
+            TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
+            TrackSortTerm{.field = TrackSortField::Title, .ascending = ascending},
+          },
+      });
     };
     presentAlbumsByTitle(true);
 
@@ -712,12 +754,15 @@ namespace ao::rt::test
     env.setupFiltered({{first, second}});
 
     auto proj = env.createProjection(ViewId{1});
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Album,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Album,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
+        },
+    });
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto const sub =
       proj.subscribe([&batches](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
@@ -832,11 +877,14 @@ namespace ao::rt::test
 
     auto proj = env.createProjection(ViewId{1});
 
-    proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Album,
-                                               .sortBy = {
-                                                 TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
-                                                 TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
-                                               }});
+    proj.setPresentation(TrackPresentationSpec{
+      .groupBy = TrackGroupKey::Album,
+      .sortBy =
+        {
+          TrackSortTerm{.field = TrackSortField::AlbumArtist, .ascending = true},
+          TrackSortTerm{.field = TrackSortField::Album, .ascending = true},
+        },
+    });
 
     REQUIRE(proj.size() == 1);
     REQUIRE(proj.groupCount() == 1);
@@ -848,20 +896,28 @@ namespace ao::rt::test
   {
     auto env = TrackListProjectionFixture{};
 
-    auto const id1 = env.libraryFixture.addTrack(
-      library::test::TrackSpec{.title = "A",
-                               .genre = "Pop",
-                               .composer = "Mozart",
-                               .work = "Opus 1",
-                               .credits = {{.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
-                                           {.name = "Vienna Philharmonic", .kind = library::CreditKind::Ensemble}}});
-    auto const id2 = env.libraryFixture.addTrack(
-      library::test::TrackSpec{.title = "B",
-                               .genre = "Rock",
-                               .composer = "Bach",
-                               .work = "Opus 2",
-                               .credits = {{.name = "Leonard Bernstein", .kind = library::CreditKind::Conductor},
-                                           {.name = "New York Philharmonic", .kind = library::CreditKind::Ensemble}}});
+    auto const id1 = env.libraryFixture.addTrack(library::test::TrackSpec{
+      .title = "A",
+      .genre = "Pop",
+      .composer = "Mozart",
+      .work = "Opus 1",
+      .credits =
+        {
+          {.name = "Carlos Kleiber", .kind = library::CreditKind::Conductor},
+          {.name = "Vienna Philharmonic", .kind = library::CreditKind::Ensemble},
+        },
+    });
+    auto const id2 = env.libraryFixture.addTrack(library::test::TrackSpec{
+      .title = "B",
+      .genre = "Rock",
+      .composer = "Bach",
+      .work = "Opus 2",
+      .credits =
+        {
+          {.name = "Leonard Bernstein", .kind = library::CreditKind::Conductor},
+          {.name = "New York Philharmonic", .kind = library::CreditKind::Ensemble},
+        },
+    });
     env.setupFiltered({{id1, id2}});
 
     auto proj = env.createProjection(ViewId{1});
@@ -869,7 +925,9 @@ namespace ao::rt::test
     SECTION("Group by Genre")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
       REQUIRE(proj.size() == 2);
       REQUIRE(proj.groupCount() == 2);
       CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "Pop");
@@ -878,9 +936,10 @@ namespace ao::rt::test
 
     SECTION("Group by Composer")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Composer,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Composer, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Composer,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Composer, .ascending = true}},
+      });
       REQUIRE(proj.size() == 2);
       REQUIRE(proj.groupCount() == 2);
       CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "Bach");
@@ -890,7 +949,9 @@ namespace ao::rt::test
     SECTION("Group by Work")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Work, .sortBy = {TrackSortTerm{.field = TrackSortField::Work, .ascending = true}}});
+        .groupBy = TrackGroupKey::Work,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Work, .ascending = true}},
+      });
       REQUIRE(proj.size() == 2);
       REQUIRE(proj.groupCount() == 2);
       CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "Opus 1");
@@ -901,9 +962,10 @@ namespace ao::rt::test
 
     SECTION("Group by Conductor")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Conductor,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Conductor, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Conductor,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Conductor, .ascending = true}},
+      });
       REQUIRE(proj.size() == 2);
       REQUIRE(proj.groupCount() == 2);
       CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "Carlos Kleiber");
@@ -912,9 +974,10 @@ namespace ao::rt::test
 
     SECTION("Group by Ensemble")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Ensemble,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Ensemble, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Ensemble,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Ensemble, .ascending = true}},
+      });
       REQUIRE(proj.size() == 2);
       REQUIRE(proj.groupCount() == 2);
       CHECK(trackGroupHeadingText(proj.groupAt(0).heading.primary) == "New York Philharmonic");
@@ -950,14 +1013,18 @@ namespace ao::rt::test
     auto env = TrackListProjectionFixture{};
     auto const single = env.libraryFixture.addTrack(
       library::test::TrackSpec{.title = "Single", .credits = {{.name = "Zulu", .kind = kind}}});
-    auto const multiple = env.libraryFixture.addTrack(
-      library::test::TrackSpec{.title = "Multiple",
-                               .credits = {{.name = "Zulu", .kind = kind},
-                                           {.name = "Aaron", .kind = kind, .role = "Guest"},
-                                           {.name = "Aaron", .kind = kind, .role = "Guest"},
-                                           {.name = "Solo", .kind = library::CreditKind::Soloist},
-                                           {.name = "Solo", .kind = library::CreditKind::Soloist},
-                                           {.name = "Other", .kind = library::CreditKind::Soloist}}});
+    auto const multiple = env.libraryFixture.addTrack(library::test::TrackSpec{
+      .title = "Multiple",
+      .credits =
+        {
+          {.name = "Zulu", .kind = kind},
+          {.name = "Aaron", .kind = kind, .role = "Guest"},
+          {.name = "Aaron", .kind = kind, .role = "Guest"},
+          {.name = "Solo", .kind = library::CreditKind::Soloist},
+          {.name = "Solo", .kind = library::CreditKind::Soloist},
+          {.name = "Other", .kind = library::CreditKind::Soloist},
+        },
+    });
     auto const missing = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "Missing"});
     env.setupFiltered({{single, multiple, missing}});
     auto changes = makeStateOnlyLibraryChanges(env.libraryFixture.library());
@@ -966,10 +1033,12 @@ namespace ao::rt::test
     auto batches = std::vector<TrackListProjectionDeltaBatch>{};
     auto const subscription =
       projection.subscribe([&](TrackListProjectionDeltaBatch const& batch) noexcept { batches.push_back(batch); });
-    projection.setPresentation(TrackPresentationSpec{.groupBy = groupKey,
-                                                     .sortBy = {{sortField, true}},
-                                                     .visibleFields = {TrackField::Title, field},
-                                                     .redundantFields = {field}});
+    projection.setPresentation(TrackPresentationSpec{
+      .groupBy = groupKey,
+      .sortBy = {{sortField, true}},
+      .visibleFields = {TrackField::Title, field},
+      .redundantFields = {field},
+    });
     CHECK(projection.presentation().redundantFields.empty());
     REQUIRE(projection.groupCount() == 2);
     CHECK(trackGroupHeadingMissingKind(projection.groupAt(0).heading.primary) == missingKind);
@@ -1034,14 +1103,20 @@ namespace ao::rt::test
     };
 
     // Role-only, nonfirst-name, then duplicate-count changes leave the heading intact.
-    replace({{.name = "Zulu", .kind = kind},
-             {.name = "Aaron", .kind = kind, .role = "Host"},
-             {.name = "Aaron", .kind = kind, .role = "Guest"}},
-            3);
-    replace({{.name = "Zulu", .kind = kind},
-             {.name = "Beta", .kind = kind, .role = "Host"},
-             {.name = "Aaron", .kind = kind, .role = "Guest"}},
-            3);
+    replace(
+      {
+        {.name = "Zulu", .kind = kind},
+        {.name = "Aaron", .kind = kind, .role = "Host"},
+        {.name = "Aaron", .kind = kind, .role = "Guest"},
+      },
+      3);
+    replace(
+      {
+        {.name = "Zulu", .kind = kind},
+        {.name = "Beta", .kind = kind, .role = "Host"},
+        {.name = "Aaron", .kind = kind, .role = "Guest"},
+      },
+      3);
     replace({{.name = "Zulu", .kind = kind}, {.name = "Zulu", .kind = kind}}, 2);
   }
 

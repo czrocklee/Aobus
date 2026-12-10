@@ -42,14 +42,17 @@ namespace ao::query::test
 
   TEST_CASE("CreditPredicate - category selectors search every name without crossing kinds")
   {
-    auto fixture = TrackFixture{TrackSpec{.credits = {
-                                            {.name = "First", .kind = CreditKind::Conductor, .role = "Piano"},
-                                            {.name = "Second", .kind = CreditKind::Conductor},
-                                            {.name = "Second", .kind = CreditKind::Conductor},
-                                            {.name = "Orchestra", .kind = CreditKind::Ensemble},
-                                            {.name = "Featured", .kind = CreditKind::Soloist},
-                                            {.name = "Player", .kind = CreditKind::Performer, .role = "Violin"},
-                                          }}};
+    auto fixture = TrackFixture{TrackSpec{
+      .credits =
+        {
+          {.name = "First", .kind = CreditKind::Conductor, .role = "Piano"},
+          {.name = "Second", .kind = CreditKind::Conductor},
+          {.name = "Second", .kind = CreditKind::Conductor},
+          {.name = "Orchestra", .kind = CreditKind::Ensemble},
+          {.name = "Featured", .kind = CreditKind::Soloist},
+          {.name = "Player", .kind = CreditKind::Performer, .role = "Violin"},
+        },
+    }};
 
     for (auto const name : kMemberNames)
     {
@@ -80,10 +83,13 @@ namespace ao::query::test
 
   TEST_CASE("CreditPredicate - credit selects kinds that have no selector of their own")
   {
-    auto fixture = TrackFixture{TrackSpec{.credits = {
-                                            {.name = "Lee", .kind = CreditKind::Lyricist},
-                                            {.name = "Rex", .kind = CreditKind::Remixer, .role = "Club mix"},
-                                          }}};
+    auto fixture = TrackFixture{TrackSpec{
+      .credits =
+        {
+          {.name = "Lee", .kind = CreditKind::Lyricist},
+          {.name = "Rex", .kind = CreditKind::Remixer, .role = "Club mix"},
+        },
+    }};
 
     CHECK(matchesCredit("$credit = 'Lee'", fixture));
     CHECK(matchesCredit("$credit ~ 'rex'", fixture));
@@ -117,12 +123,15 @@ namespace ao::query::test
 
   TEST_CASE("CreditPredicate - equality admits NFC but preserves case and literal whitespace")
   {
-    auto fixture = TrackFixture{TrackSpec{.credits = {
-                                            {.name = "Caf\u00e9", .kind = CreditKind::Conductor},
-                                            {.name = "Caf\u00e9", .kind = CreditKind::Ensemble},
-                                            {.name = "Caf\u00e9", .kind = CreditKind::Soloist},
-                                            {.name = "Caf\u00e9", .kind = CreditKind::Performer},
-                                          }}};
+    auto fixture = TrackFixture{TrackSpec{
+      .credits =
+        {
+          {.name = "Caf\u00e9", .kind = CreditKind::Conductor},
+          {.name = "Caf\u00e9", .kind = CreditKind::Ensemble},
+          {.name = "Caf\u00e9", .kind = CreditKind::Soloist},
+          {.name = "Caf\u00e9", .kind = CreditKind::Performer},
+        },
+    }};
 
     for (auto const name : kMemberNames)
     {
@@ -139,10 +148,13 @@ namespace ao::query::test
 
   TEST_CASE("CreditPredicate - substring searches individual names with Unicode caseless matching")
   {
-    auto fixture = TrackFixture{TrackSpec{.credits = {
-                                            {.name = "Other", .kind = CreditKind::Performer, .role = "Piano"},
-                                            {.name = "Stra\u00dfe", .kind = CreditKind::Performer, .role = "Violin"},
-                                          }}};
+    auto fixture = TrackFixture{TrackSpec{
+      .credits =
+        {
+          {.name = "Other", .kind = CreditKind::Performer, .role = "Piano"},
+          {.name = "Stra\u00dfe", .kind = CreditKind::Performer, .role = "Violin"},
+        },
+    }};
     auto const plan = compileOk(parseOk("$performer ~ 'STRASSE'"));
     CHECK(plan.requiresDictionary);
     CHECK(plan.dictionarySymbols.empty());
@@ -190,22 +202,24 @@ namespace ao::query::test
   {
     for (auto const name : kMemberNames)
     {
-      for (auto const* suffix : {" < 'Gould'",
-                                 " <= 'Gould'",
-                                 " > 'Gould'",
-                                 " >= 'Gould'",
-                                 " in 'A'..'Z'",
-                                 " = 1",
-                                 " = false",
-                                 " = 1ms",
-                                 " ~ 1",
-                                 " in ['Gould', 1]",
-                                 " in [1]",
-                                 " = $title",
-                                 " = $soloist",
-                                 " = $credit",
-                                 " = ('Gould' = 'Gould')",
-                                 ""})
+      for (auto const* suffix : {
+             " < 'Gould'",
+             " <= 'Gould'",
+             " > 'Gould'",
+             " >= 'Gould'",
+             " in 'A'..'Z'",
+             " = 1",
+             " = false",
+             " = 1ms",
+             " ~ 1",
+             " in ['Gould', 1]",
+             " in [1]",
+             " = $title",
+             " = $soloist",
+             " = $credit",
+             " = ('Gould' = 'Gould')",
+             "",
+           })
       {
         auto const expression = std::format("${}{}", name, suffix);
         INFO(expression);

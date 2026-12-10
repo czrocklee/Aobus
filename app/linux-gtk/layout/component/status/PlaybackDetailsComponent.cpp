@@ -38,12 +38,15 @@ namespace ao::gtk::layout
                                         rt::PlaybackService& playback,
                                         i18n::MessageCatalog const& textCatalog)
   {
-    registry.registerComponent({.id = "status.playbackDetails",
-                                .displayName = "Playback Details",
-                                .category = ComponentCategory::Status,
-                                .minChildren = 0,
-                                .optMaxChildren = 0},
-                               [&playback, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& /*node*/)
-                               { return std::make_unique<PlaybackDetailsComponent>(playback, textCatalog); });
+    registry.registerComponent(
+      {
+        .id = "status.playbackDetails",
+        .displayName = "Playback Details",
+        .category = ComponentCategory::Status,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
+      [&playback, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& /*node*/)
+      { return std::make_unique<PlaybackDetailsComponent>(playback, textCatalog); });
   }
 } // namespace ao::gtk::layout

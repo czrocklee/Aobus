@@ -846,9 +846,11 @@ namespace ao::rt
   {
     SmartListEvaluatorOperationCounts RuntimeOperationProbe::counts(SmartListEvaluator const& evaluator) noexcept
     {
-      return {.upstreamIndexRebuilds = evaluator._upstreamIndexRebuildCount,
-              .membershipIndexRebuilds = evaluator._membershipIndexRebuildCount,
-              .partitionedMembershipScans = evaluator._partitionedMembershipScanCount};
+      return {
+        .upstreamIndexRebuilds = evaluator._upstreamIndexRebuildCount,
+        .membershipIndexRebuilds = evaluator._membershipIndexRebuildCount,
+        .partitionedMembershipScans = evaluator._partitionedMembershipScanCount,
+      };
     }
   } // namespace detail
 } // namespace ao::rt

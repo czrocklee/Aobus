@@ -205,14 +205,16 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects text and numeric comparisons without coercion")
   {
-    for (auto const* expression : {"$year = '2020'",
-                                   "'2020' <= $year",
-                                   "$title = 2020",
-                                   "$year = $title",
-                                   "$title < $year",
-                                   "$artist = 1",
-                                   "1 != $artist",
-                                   "%label != 1"})
+    for (auto const* expression : {
+           "$year = '2020'",
+           "'2020' <= $year",
+           "$title = 2020",
+           "$year = $title",
+           "$title < $year",
+           "$artist = 1",
+           "1 != $artist",
+           "%label != 1",
+         })
     {
       CAPTURE(expression);
       std::ignore = compileError(parseOk(expression));
@@ -221,12 +223,14 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects comparisons that mix booleans with text or integers")
   {
-    for (auto const* expression : {"$album = ($artist = 'Bach')",
-                                   "($artist = 'Bach') = $album",
-                                   "$year = true",
-                                   "#rock = 1",
-                                   "0 < #rock",
-                                   "true = 1"})
+    for (auto const* expression : {
+           "$album = ($artist = 'Bach')",
+           "($artist = 'Bach') = $album",
+           "$year = true",
+           "#rock = 1",
+           "0 < #rock",
+           "true = 1",
+         })
     {
       CAPTURE(expression);
       std::ignore = compileError(parseOk(expression));

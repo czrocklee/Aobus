@@ -15,14 +15,16 @@ namespace ao::uimodel
 {
   namespace
   {
-    constexpr auto kCommands = std::to_array({PlaybackCommand::Play,
-                                              PlaybackCommand::Pause,
-                                              PlaybackCommand::PlayPause,
-                                              PlaybackCommand::Stop,
-                                              PlaybackCommand::Next,
-                                              PlaybackCommand::Previous,
-                                              PlaybackCommand::ToggleShuffle,
-                                              PlaybackCommand::CycleRepeat});
+    constexpr auto kCommands = std::to_array({
+      PlaybackCommand::Play,
+      PlaybackCommand::Pause,
+      PlaybackCommand::PlayPause,
+      PlaybackCommand::Stop,
+      PlaybackCommand::Next,
+      PlaybackCommand::Previous,
+      PlaybackCommand::ToggleShuffle,
+      PlaybackCommand::CycleRepeat,
+    });
 
     constexpr auto kPlaybackActionCategoryId = std::string_view{"playback"};
   } // namespace

@@ -66,10 +66,12 @@ namespace ao::library::test
       auto const& header = reader.header();
       auto result = std::vector<TrackColdBlockSlot>{};
 
-      for (auto const slot : {TrackColdBlockSlot::CoverArt,
-                              TrackColdBlockSlot::Work,
-                              TrackColdBlockSlot::CustomMetadata,
-                              TrackColdBlockSlot::Performance})
+      for (auto const slot : {
+             TrackColdBlockSlot::CoverArt,
+             TrackColdBlockSlot::Work,
+             TrackColdBlockSlot::CustomMetadata,
+             TrackColdBlockSlot::Performance,
+           })
       {
         if (coldBlockOffset(header, slot) != 0)
         {
@@ -357,10 +359,11 @@ namespace ao::library::test
   {
     auto context = TrackSerializationFixture{};
     auto builder = TrackBuilder::makeEmpty();
-    builder.metadata().trackNumber(5).trackTotal(10).discNumber(1).discTotal(2).credits(
-      std::array{CreditView{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
-                 CreditView{.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
-                 CreditView{.name = "Yo-Yo Ma", .kind = CreditKind::Soloist}});
+    builder.metadata().trackNumber(5).trackTotal(10).discNumber(1).discTotal(2).credits(std::array{
+      CreditView{.name = "Carlos Kleiber", .kind = CreditKind::Conductor},
+      CreditView{.name = "Vienna Philharmonic", .kind = CreditKind::Ensemble},
+      CreditView{.name = "Yo-Yo Ma", .kind = CreditKind::Soloist},
+    });
     builder.property().uri("path/to/file.flac").duration(std::chrono::minutes{3});
 
     auto const [hotData, coldData] = context.serialize(builder);
@@ -518,9 +521,11 @@ namespace ao::library::test
       .title("Title")
       .albumArtist("Test Album Artist")
       .composer("Test Composer")
-      .credits(std::array{CreditView{.name = "Test Conductor", .kind = CreditKind::Conductor},
-                          CreditView{.name = "Test Ensemble", .kind = CreditKind::Ensemble},
-                          CreditView{.name = "Test Soloist", .kind = CreditKind::Soloist}});
+      .credits(std::array{
+        CreditView{.name = "Test Conductor", .kind = CreditKind::Conductor},
+        CreditView{.name = "Test Ensemble", .kind = CreditKind::Ensemble},
+        CreditView{.name = "Test Soloist", .kind = CreditKind::Soloist},
+      });
     original.property().uri("path.flac");
 
     auto const [hotData, coldData] = context.serialize(original);
@@ -557,9 +562,11 @@ namespace ao::library::test
       .album("Album")
       .genre("Genre")
       .albumArtist("Album Artist")
-      .credits(std::array{CreditView{.name = "Conductor", .kind = CreditKind::Conductor},
-                          CreditView{.name = "Ensemble", .kind = CreditKind::Ensemble},
-                          CreditView{.name = "Soloist", .kind = CreditKind::Soloist}});
+      .credits(std::array{
+        CreditView{.name = "Conductor", .kind = CreditKind::Conductor},
+        CreditView{.name = "Ensemble", .kind = CreditKind::Ensemble},
+        CreditView{.name = "Soloist", .kind = CreditKind::Soloist},
+      });
     builder.coverArt().add(PictureType::FrontCover, ResourceId{42});
     builder.tags().add("tag1").add("tag2");
     builder.property().uri("track.flac");

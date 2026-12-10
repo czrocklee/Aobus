@@ -159,7 +159,10 @@ namespace ao::uimodel
     }
 
     return TrackPresentationSelection{
-      .targetViewId = activeViewId, .targetListId = foundStateRes->listId, .spec = std::move(*optSpec)};
+      .targetViewId = activeViewId,
+      .targetListId = foundStateRes->listId,
+      .spec = std::move(*optSpec),
+    };
   }
 
   void TrackPresentationPickerViewModel::completeSelection(TrackPresentationSelection const& selection)

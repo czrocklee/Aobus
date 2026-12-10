@@ -70,7 +70,9 @@ namespace ao::rt::test
     auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = playback_succession::PlaybackSuccessionTransportFixture{
       playback_succession::PlaybackSuccessionTransportFixtureConfig{
-        .blockingGatePtr = gatePtr, .blockedFileName = "transport-playable-1.flac"}};
+        .blockingGatePtr = gatePtr,
+        .blockedFileName = "transport-playable-1.flac",
+      }};
     auto release = playback_succession::PreparationReleaseGuard{gatePtr};
     fixture.buildThreeTrackManualView();
     auto& succession = *fixture.successionPtr;
@@ -161,8 +163,12 @@ namespace ao::rt::test
       fixture.commands().createListAsync(ListDraft{.name = "Recent", .expression = "$year >= 2000"})));
     fixture.viewId = ao::test::requireValue(fixture.workspace.navigate(navigationRequest(TrackListViewConfig{
       .listId = fixture.listId,
-      .optPresentation = TrackPresentationSpec{
-        .presetId = CustomPresetId{1}, .sortBy = {{.field = TrackSortField::Year, .ascending = true}}}})));
+      .optPresentation =
+        TrackPresentationSpec{
+          .presetId = CustomPresetId{1},
+          .sortBy = {{.field = TrackSortField::Year, .ascending = true}},
+        },
+    })));
     fixture.successionPtr = std::make_unique<PlaybackSuccession>(fixture.executor,
                                                                  fixture.views,
                                                                  fixture.sources,

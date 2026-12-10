@@ -63,7 +63,8 @@ namespace ao::tui::test
       std::unique_ptr<rt::test::ControlledSleeper> sleeperPtr = std::make_unique<rt::test::ControlledSleeper>();
       rt::test::QueuedExecutor* executor = nullptr;
       std::unique_ptr<rt::AppRuntimeOwner> runtimeOwnerPtr{
-        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor), nullptr, sleeperPtr.get())};
+        rt::test::makeRuntime(tempDir, makeQueuedExecutor(executor), nullptr, sleeperPtr.get()),
+      };
       rt::AppRuntime& runtime = runtimeOwnerPtr->runtime();
 
       LibraryScanController makeController(LibraryScanController::ScanTask scan) const

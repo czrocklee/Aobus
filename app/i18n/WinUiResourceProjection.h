@@ -69,8 +69,10 @@ namespace ao::i18n::detail
     {.resourceId = "ColumnHidden", .text = "The requested Windows track column is hidden"},
     {.resourceId = "NoMovableColumn", .text = "No movable Windows track column is active"},
     {.resourceId = "NoConfigurableColumn", .text = "No configurable Windows track column is active"},
-    {.resourceId = "ColumnOutsidePresentation",
-     .text = "The requested Windows track column is not part of this presentation"},
+    {
+      .resourceId = "ColumnOutsidePresentation",
+      .text = "The requested Windows track column is not part of this presentation",
+    },
     {.resourceId = "OneVisibleColumnRequired", .text = "A track presentation must keep at least one visible column"},
     {.resourceId = "NoPlayableTrackRow", .text = "No playable Windows track row is active"},
     {.resourceId = "NoTrackViewActive", .text = "No Windows track view is active"},

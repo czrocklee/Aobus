@@ -1534,10 +1534,12 @@ namespace ao::rt
   {
     if (_progressCallback)
     {
-      _progressCallback(ScanApplyProgress{.path = item.fullPath,
-                                          .itemIndex = static_cast<std::int32_t>(itemIndex),
-                                          .stage = stage,
-                                          .itemFraction = itemFraction});
+      _progressCallback(ScanApplyProgress{
+        .path = item.fullPath,
+        .itemIndex = static_cast<std::int32_t>(itemIndex),
+        .stage = stage,
+        .itemFraction = itemFraction,
+      });
     }
   }
 

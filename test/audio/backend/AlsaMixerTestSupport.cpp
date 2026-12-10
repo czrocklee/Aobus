@@ -136,12 +136,14 @@ namespace ao::audio::backend::detail::test
           decibelLevels.clear();
         }
 
-        return AlsaMixerElementSnapshot{.id = element->id,
-                                        .rawRange = element->rawRange,
-                                        .rawLevels = element->rawLevels,
-                                        .optDecibelRange = optDecibelRange,
-                                        .decibelLevels = std::move(decibelLevels),
-                                        .optHardwareMuted = _statePtr->optCachedHardwareMuted};
+        return AlsaMixerElementSnapshot{
+          .id = element->id,
+          .rawRange = element->rawRange,
+          .rawLevels = element->rawLevels,
+          .optDecibelRange = optDecibelRange,
+          .decibelLevels = std::move(decibelLevels),
+          .optHardwareMuted = _statePtr->optCachedHardwareMuted,
+        };
       }
 
       bool trySetRawVolume(AlsaMixerElementId const& id, long level) override { return tryWrite(id, level, false); }

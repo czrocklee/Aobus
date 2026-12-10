@@ -96,22 +96,40 @@ namespace ao::uimodel
       {
         case 0:
           return AobusSoulRgb{
-            .red = toChannel(maxValue), .green = toChannel(ascendingValue), .blue = toChannel(lowerValue)};
+            .red = toChannel(maxValue),
+            .green = toChannel(ascendingValue),
+            .blue = toChannel(lowerValue),
+          };
         case 1:
           return AobusSoulRgb{
-            .red = toChannel(descendingValue), .green = toChannel(maxValue), .blue = toChannel(lowerValue)};
+            .red = toChannel(descendingValue),
+            .green = toChannel(maxValue),
+            .blue = toChannel(lowerValue),
+          };
         case 2:
           return AobusSoulRgb{
-            .red = toChannel(lowerValue), .green = toChannel(maxValue), .blue = toChannel(ascendingValue)};
+            .red = toChannel(lowerValue),
+            .green = toChannel(maxValue),
+            .blue = toChannel(ascendingValue),
+          };
         case 3:
           return AobusSoulRgb{
-            .red = toChannel(lowerValue), .green = toChannel(descendingValue), .blue = toChannel(maxValue)};
+            .red = toChannel(lowerValue),
+            .green = toChannel(descendingValue),
+            .blue = toChannel(maxValue),
+          };
         case 4:
           return AobusSoulRgb{
-            .red = toChannel(ascendingValue), .green = toChannel(lowerValue), .blue = toChannel(maxValue)};
+            .red = toChannel(ascendingValue),
+            .green = toChannel(lowerValue),
+            .blue = toChannel(maxValue),
+          };
         default:
           return AobusSoulRgb{
-            .red = toChannel(maxValue), .green = toChannel(lowerValue), .blue = toChannel(descendingValue)};
+            .red = toChannel(maxValue),
+            .green = toChannel(lowerValue),
+            .blue = toChannel(descendingValue),
+          };
       }
     }
 
@@ -127,17 +145,30 @@ namespace ao::uimodel
     using ColorMatrix = std::array<ColorVector, 3>;
 
     // Ottosson's OKLab transform from linear sRGB, and its inverse.
-    constexpr auto kLinearRgbToLms = ColorMatrix{{{0.4122214708, 0.5363325363, 0.0514459929},
-                                                  {0.2119034982, 0.6806995451, 0.1073969566},
-                                                  {0.0883024619, 0.2817188376, 0.6299787005}}};
-    constexpr auto kLmsToOklab = ColorMatrix{{{0.2104542553, 0.7936177850, -0.0040720468},
-                                              {1.9779984951, -2.4285922050, 0.4505937099},
-                                              {0.0259040371, 0.7827717662, -0.8086757660}}};
+    constexpr auto kLinearRgbToLms = ColorMatrix{
+      {
+        {0.4122214708, 0.5363325363, 0.0514459929},
+        {0.2119034982, 0.6806995451, 0.1073969566},
+        {0.0883024619, 0.2817188376, 0.6299787005},
+      },
+    };
+    constexpr auto kLmsToOklab = ColorMatrix{
+      {
+        {0.2104542553, 0.7936177850, -0.0040720468},
+        {1.9779984951, -2.4285922050, 0.4505937099},
+        {0.0259040371, 0.7827717662, -0.8086757660},
+      },
+    };
     constexpr auto kOklabToLms = ColorMatrix{
-      {{1.0, 0.3963377774, 0.2158037573}, {1.0, -0.1055613458, -0.0638541728}, {1.0, -0.0894841775, -1.2914855480}}};
-    constexpr auto kLmsToLinearRgb = ColorMatrix{{{4.0767416621, -3.3077115913, 0.2309699292},
-                                                  {-1.2684380046, 2.6097574011, -0.3413193965},
-                                                  {-0.0041960863, -0.7034186147, 1.7076147010}}};
+      {{1.0, 0.3963377774, 0.2158037573}, {1.0, -0.1055613458, -0.0638541728}, {1.0, -0.0894841775, -1.2914855480}},
+    };
+    constexpr auto kLmsToLinearRgb = ColorMatrix{
+      {
+        {4.0767416621, -3.3077115913, 0.2309699292},
+        {-1.2684380046, 2.6097574011, -0.3413193965},
+        {-0.0041960863, -0.7034186147, 1.7076147010},
+      },
+    };
 
     constexpr double kSrgbLinearThreshold = 0.04045;
     constexpr double kLinearSrgbThreshold = 0.0031308;
@@ -197,7 +228,10 @@ namespace ao::uimodel
       };
 
       return AobusSoulRgb{
-        .red = toChannel(linearRgb[0]), .green = toChannel(linearRgb[1]), .blue = toChannel(linearRgb[2])};
+        .red = toChannel(linearRgb[0]),
+        .green = toChannel(linearRgb[1]),
+        .blue = toChannel(linearRgb[2]),
+      };
     }
 
     // Perceptual interpolation keeps a cross-fade from dipping through a muddy
@@ -285,9 +319,11 @@ namespace ao::uimodel
     auto const mixChannel = [clamped](std::uint8_t const fromChannel, std::uint8_t const toChannel)
     { return static_cast<std::uint8_t>(std::lround(fromChannel + ((toChannel - fromChannel) * clamped))); };
 
-    return AobusSoulRgb{.red = mixChannel(from.red, to.red),
-                        .green = mixChannel(from.green, to.green),
-                        .blue = mixChannel(from.blue, to.blue)};
+    return AobusSoulRgb{
+      .red = mixChannel(from.red, to.red),
+      .green = mixChannel(from.green, to.green),
+      .blue = mixChannel(from.blue, to.blue),
+    };
   }
 
   AobusSoulRgb aobusSoulScaleRgb(AobusSoulRgb const color, double const factor) noexcept
@@ -296,7 +332,10 @@ namespace ao::uimodel
     { return static_cast<std::uint8_t>(std::clamp(std::lround(value * factor), 0L, kMaxChannelLong)); };
 
     return AobusSoulRgb{
-      .red = scaleChannel(color.red), .green = scaleChannel(color.green), .blue = scaleChannel(color.blue)};
+      .red = scaleChannel(color.red),
+      .green = scaleChannel(color.green),
+      .blue = scaleChannel(color.blue),
+    };
   }
 
   AobusSoulMotionFrame aobusSoulMotionAt(std::chrono::duration<double> const elapsed) noexcept
@@ -311,7 +350,8 @@ namespace ao::uimodel
       .rotationRadians = rotationRadians,
       .rotationDegrees = rotationRadians * kFullCircleDegrees / (kHalfScale * std::numbers::pi),
       .luminance = kAobusSoulOpacityBase + (kAobusSoulOpacityVariance * std::sin(opacityPhase)),
-      .hueShiftDegrees = kAobusSoulMaxHueShiftDegrees * std::sin(huePhase)};
+      .hueShiftDegrees = kAobusSoulMaxHueShiftDegrees * std::sin(huePhase),
+    };
   }
 
   AobusSoulVisualFrame aobusSoulVisualFrame(AobusSoulRgb const aura, AobusSoulMotionFrame const& motion) noexcept

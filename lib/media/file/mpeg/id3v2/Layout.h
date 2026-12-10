@@ -50,7 +50,7 @@ namespace ao::media::file::mpeg::id3v2
     Ucs2 = 1U,
     // ID3v2.4 adds UTF-16BE (without BOM) and UTF-8 text encodings.
     Utf16Be = 2U,
-    Utf8 = 3U
+    Utf8 = 3U,
   };
 
   struct V23CommonFrameLayout

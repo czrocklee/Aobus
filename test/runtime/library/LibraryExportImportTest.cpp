@@ -141,24 +141,25 @@ namespace ao::rt::test
       auto const resId = *resIdRes;
       unusedResourceId = ao::test::requireValue(resWriter.create(lmdb::test::createTestData(64)));
       REQUIRE(transaction.commit());
-      auto const trackId =
-        library::test::addTrackWithUniqueFixtureUri(ml1,
-                                                    library::test::TrackSpec{.title = "Test Title",
-                                                                             .artist = "Test Artist",
-                                                                             .album = "",
-                                                                             .uri = "song.flac",
-                                                                             .tags = {"rock", "favorite"},
-                                                                             .customMetadata = {{"mood", "happy"}},
-                                                                             .coverArtId = resId,
-                                                                             .year = 0,
-                                                                             .discNumber = 0,
-                                                                             .trackNumber = 0,
-                                                                             .duration = std::chrono::minutes{3},
-                                                                             .bitrate = Bitrate{},
-                                                                             .sampleRate = SampleRate{96000},
-                                                                             .channels = Channels{},
-                                                                             .bitDepth = BitDepth{24},
-                                                                             .codec = AudioCodec::Flac});
+      auto const trackId = library::test::addTrackWithUniqueFixtureUri(ml1,
+                                                                       library::test::TrackSpec{
+                                                                         .title = "Test Title",
+                                                                         .artist = "Test Artist",
+                                                                         .album = "",
+                                                                         .uri = "song.flac",
+                                                                         .tags = {"rock", "favorite"},
+                                                                         .customMetadata = {{"mood", "happy"}},
+                                                                         .coverArtId = resId,
+                                                                         .year = 0,
+                                                                         .discNumber = 0,
+                                                                         .trackNumber = 0,
+                                                                         .duration = std::chrono::minutes{3},
+                                                                         .bitrate = Bitrate{},
+                                                                         .sampleRate = SampleRate{96000},
+                                                                         .channels = Channels{},
+                                                                         .bitDepth = BitDepth{24},
+                                                                         .codec = AudioCodec::Flac,
+                                                                       });
       auto listTransaction = library::test::writeTransaction(ml1);
 
       auto const filteredListBuilder = ListBuilder::makeEmpty().name(filteredListName).filter(filteredListExpression);
@@ -340,28 +341,33 @@ namespace ao::rt::test
     auto ml1 = library::test::makeTestMusicLibrary(temp1.path(), temp1.path());
 
     {
-      auto const trackId = library::test::addTrackWithUniqueFixtureUri(
-        ml1,
-        library::test::TrackSpec{.title = "Test Title",
-                                 .artist = "Test Artist",
-                                 .album = "",
-                                 .composer = "Test Composer",
-                                 .work = "Test Work",
-                                 .movement = "Test Movement",
-                                 .credits = {{.name = "Test Conductor", .kind = CreditKind::Conductor},
-                                             {.name = "Test Ensemble", .kind = CreditKind::Ensemble},
-                                             {.name = "Test Soloist", .kind = CreditKind::Soloist}},
-                                 .uri = "full-fields.flac",
-                                 .year = 0,
-                                 .discNumber = 0,
-                                 .trackNumber = 0,
-                                 .movementNumber = 2,
-                                 .movementTotal = 4,
-                                 .duration = std::chrono::minutes{4},
-                                 .bitrate = Bitrate{},
-                                 .sampleRate = SampleRate{},
-                                 .channels = Channels{},
-                                 .bitDepth = BitDepth{}});
+      auto const trackId =
+        library::test::addTrackWithUniqueFixtureUri(ml1,
+                                                    library::test::TrackSpec{
+                                                      .title = "Test Title",
+                                                      .artist = "Test Artist",
+                                                      .album = "",
+                                                      .composer = "Test Composer",
+                                                      .work = "Test Work",
+                                                      .movement = "Test Movement",
+                                                      .credits =
+                                                        {
+                                                          {.name = "Test Conductor", .kind = CreditKind::Conductor},
+                                                          {.name = "Test Ensemble", .kind = CreditKind::Ensemble},
+                                                          {.name = "Test Soloist", .kind = CreditKind::Soloist},
+                                                        },
+                                                      .uri = "full-fields.flac",
+                                                      .year = 0,
+                                                      .discNumber = 0,
+                                                      .trackNumber = 0,
+                                                      .movementNumber = 2,
+                                                      .movementTotal = 4,
+                                                      .duration = std::chrono::minutes{4},
+                                                      .bitrate = Bitrate{},
+                                                      .sampleRate = SampleRate{},
+                                                      .channels = Channels{},
+                                                      .bitDepth = BitDepth{},
+                                                    });
       auto transaction = library::test::writeTransaction(ml1);
       auto builder = FileManifestBuilder::makeEmpty();
       // A real instant before the Unix epoch, fraction included, so the full
@@ -434,20 +440,21 @@ namespace ao::rt::test
     auto const* const uri2 = "track2.flac";
 
     {
-      std::ignore =
-        library::test::addTrackWithUniqueFixtureUri(ml,
-                                                    library::test::TrackSpec{.title = "Original Title",
-                                                                             .artist = "",
-                                                                             .album = "",
-                                                                             .uri = uri1,
-                                                                             .year = 0,
-                                                                             .discNumber = 0,
-                                                                             .trackNumber = 0,
-                                                                             .duration = std::chrono::milliseconds{0},
-                                                                             .bitrate = Bitrate{},
-                                                                             .sampleRate = SampleRate{},
-                                                                             .channels = Channels{},
-                                                                             .bitDepth = BitDepth{}});
+      std::ignore = library::test::addTrackWithUniqueFixtureUri(ml,
+                                                                library::test::TrackSpec{
+                                                                  .title = "Original Title",
+                                                                  .artist = "",
+                                                                  .album = "",
+                                                                  .uri = uri1,
+                                                                  .year = 0,
+                                                                  .discNumber = 0,
+                                                                  .trackNumber = 0,
+                                                                  .duration = std::chrono::milliseconds{0},
+                                                                  .bitrate = Bitrate{},
+                                                                  .sampleRate = SampleRate{},
+                                                                  .channels = Channels{},
+                                                                  .bitDepth = BitDepth{},
+                                                                });
     }
 
     auto const yamlPath = std::filesystem::path{temp.path()} / "merge.yaml";
@@ -494,10 +501,13 @@ library:
     auto const temp = ao::test::TempDir{};
     auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path());
     auto const uri = std::string{"track.flac"};
-    auto const trackId = library::test::addTrackWithUniqueFixtureUri(
-      ml,
-      library::test::TrackSpec{
-        .title = "Original", .uri = uri, .tags = {"favorite"}, .customMetadata = {{"mood", "focused"}}});
+    auto const trackId = library::test::addTrackWithUniqueFixtureUri(ml,
+                                                                     library::test::TrackSpec{
+                                                                       .title = "Original",
+                                                                       .uri = uri,
+                                                                       .tags = {"favorite"},
+                                                                       .customMetadata = {{"mood", "focused"}},
+                                                                     });
     auto const yamlPath = std::filesystem::path{temp.path()} / "overlay.yaml";
     auto importer = LibraryYamlImporter{ml};
 

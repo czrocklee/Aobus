@@ -505,7 +505,10 @@ namespace ao::audio
           // The admitted media range fits within sampleCount() LC access units.
           auto const first = optEdit->firstFrame + snapshot.outputDelay;
           optPresentation = AacPresentation{
-            .firstFrame = first, .endFrame = first + optEdit->frameCount, .outputDelay = snapshot.outputDelay};
+            .firstFrame = first,
+            .endFrame = first + optEdit->frameCount,
+            .outputDelay = snapshot.outputDelay,
+          };
           info.duration = detail::convertToDuration(optEdit->frameCount, snapshot.sampleRate);
           discardBeforeFrame = first;
         }
@@ -1037,7 +1040,8 @@ namespace ao::audio
           _implPtr->checkpoint = {
             .decoderPtr = std::move(_implPtr->decoderPtr),
             .position = {.packetIndex = source.sampleIndex(), .frameIndex = _implPtr->nextFrameIndex},
-            .recent = std::move(_implPtr->recent)};
+            .recent = std::move(_implPtr->recent),
+          };
         }
 
         _implPtr->decoderPtr = std::move(candidate.decoderPtr);

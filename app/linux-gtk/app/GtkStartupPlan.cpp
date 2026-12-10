@@ -70,13 +70,15 @@ namespace ao::gtk
     auto cliApp = CLI::App{"Aobus Music Library"};
     cliApp.allow_extras();
 
-    auto const logMapping = std::map<std::string, rt::LogLevel>{{"trace", rt::LogLevel::Trace},
-                                                                {"debug", rt::LogLevel::Debug},
-                                                                {"info", rt::LogLevel::Info},
-                                                                {"warn", rt::LogLevel::Warn},
-                                                                {"error", rt::LogLevel::Error},
-                                                                {"critical", rt::LogLevel::Critical},
-                                                                {"off", rt::LogLevel::Off}};
+    auto const logMapping = std::map<std::string, rt::LogLevel>{
+      {"trace", rt::LogLevel::Trace},
+      {"debug", rt::LogLevel::Debug},
+      {"info", rt::LogLevel::Info},
+      {"warn", rt::LogLevel::Warn},
+      {"error", rt::LogLevel::Error},
+      {"critical", rt::LogLevel::Critical},
+      {"off", rt::LogLevel::Off},
+    };
     std::int32_t verbosity = 0;
     auto frontendArguments = std::vector{std::string{arguments.front()}};
     frontendArguments.append_range(protocolRes->remainingArguments);

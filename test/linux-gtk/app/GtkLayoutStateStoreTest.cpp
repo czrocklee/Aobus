@@ -32,11 +32,17 @@ namespace ao::gtk::test
     auto const libraryPath = std::filesystem::path{tempDir.path()};
 
     auto const seededLayouts = uimodel::TrackColumnLayouts::Snapshot{
-      {ListId{7},
-       {uimodel::TrackColumnState{.field = rt::TrackField::Artist,
-                                  .width = 123,
-                                  .weight = 2.25,
-                                  .visibility = uimodel::TrackColumnVisibility::Hide}}},
+      {
+        ListId{7},
+        {
+          uimodel::TrackColumnState{
+            .field = rt::TrackField::Artist,
+            .width = 123,
+            .weight = 2.25,
+            .visibility = uimodel::TrackColumnVisibility::Hide,
+          },
+        },
+      },
     };
     auto const seededPreferences = uimodel::ListPresentations::Snapshot{{ListId{7}, rt::BuiltinPreset::Artists}};
 
@@ -96,9 +102,16 @@ namespace ao::gtk::test
     auto const libraryPath = std::filesystem::path{tempDir.path()};
     auto const expectedState = uimodel::TrackColumnLayouts::Snapshot{
       {ListId{10}, {uimodel::TrackColumnState{.field = rt::TrackField::Artist, .width = -1, .weight = 1.75}}},
-      {ListId{20},
-       {uimodel::TrackColumnState{
-         .field = rt::TrackField::Duration, .width = 200, .visibility = uimodel::TrackColumnVisibility::Hide}}},
+      {
+        ListId{20},
+        {
+          uimodel::TrackColumnState{
+            .field = rt::TrackField::Duration,
+            .width = 200,
+            .visibility = uimodel::TrackColumnVisibility::Hide,
+          },
+        },
+      },
     };
     auto const expectedPrefState = uimodel::ListPresentations::Snapshot{
       {ListId{10}, rt::BuiltinPreset::Albums},
@@ -195,7 +208,9 @@ namespace ao::gtk::test
           {rt::kAllTracksListId, allTracksColumns},
         },
         uimodel::ListPresentations::Snapshot{
-          {ListId{10}, rt::BuiltinPreset::Albums}, {rt::kAllTracksListId, rt::BuiltinPreset::Songs}});
+          {ListId{10}, rt::BuiltinPreset::Albums},
+          {rt::kAllTracksListId, rt::BuiltinPreset::Songs},
+        });
     }
 
     auto const store = GtkLayoutStateStore{libraryPath, kLibraryId};

@@ -204,11 +204,13 @@ namespace ao::appkit::test
                     {.command = MediaRemoteCommand::ChangePosition, .optPositionSeconds = 1.0},
                     MediaRemoteCommandStatus::NoActionableNowPlayingItem);
 
-      for (auto position : {std::numeric_limits<double>::quiet_NaN(),
-                            std::numeric_limits<double>::infinity(),
-                            std::numeric_limits<double>::max(),
-                            kCastLimitSeconds,
-                            -1.0})
+      for (auto position : {
+             std::numeric_limits<double>::quiet_NaN(),
+             std::numeric_limits<double>::infinity(),
+             std::numeric_limits<double>::max(),
+             kCastLimitSeconds,
+             -1.0,
+           })
       {
         requireStatus(handler,
                       {.command = MediaRemoteCommand::ChangePosition, .optPositionSeconds = position},

@@ -307,11 +307,13 @@ namespace ao::rt::test
             return {};
           }
 
-          return {.canRead = true,
-                  .canWrite = true,
-                  .isAvailable = true,
-                  .emitsChangeNotifications = false,
-                  .isHardwareAssisted = hardwareAssisted};
+          return {
+            .canRead = true,
+            .canWrite = true,
+            .isAvailable = true,
+            .emitsChangeNotifications = false,
+            .isHardwareAssisted = hardwareAssisted,
+          };
         });
     fakeit::When(Method(backendMock, setProperty))
       .AlwaysDo(
@@ -359,12 +361,13 @@ namespace ao::rt::test
       muted = true;
     }
 
-    for (auto const& [backendLevel, expectedLevel] :
-         std::array{std::pair<float, float>{0.42F, 0.42F},
-                    std::pair<float, float>{-0.5F, 0.0F},
-                    std::pair<float, float>{1.5F, 1.0F},
-                    std::pair<float, float>{std::numeric_limits<float>::quiet_NaN(), 1.0F},
-                    std::pair<float, float>{std::numeric_limits<float>::infinity(), 1.0F}})
+    for (auto const& [backendLevel, expectedLevel] : std::array{
+           std::pair<float, float>{0.42F, 0.42F},
+           std::pair<float, float>{-0.5F, 0.0F},
+           std::pair<float, float>{1.5F, 1.0F},
+           std::pair<float, float>{std::numeric_limits<float>::quiet_NaN(), 1.0F},
+           std::pair<float, float>{std::numeric_limits<float>::infinity(), 1.0F},
+         })
     {
       CAPTURE(backendLevel, muted);
       auto const fixture = PlaybackTransportFixture<InlineExecutor>{};

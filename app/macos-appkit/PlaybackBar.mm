@@ -699,11 +699,12 @@ namespace
   auto const duration = state.position.duration;
   _duration.stringValue = nativeText(playbackBarTime(ao::uimodel::PlaybackTimeMode::Duration, state.position, {}));
   _seek.enabled = static_cast<BOOL>(state.position.seekable);
-  [_seek presentSeekTarget:state.position.seekable
-                             ? std::optional{ao::appkit::PlaybackSeekTarget{.occurrenceId = state.position.occurrenceId,
-                                                                            .revision = state.positionRevision,
-                                                                            .duration = duration}}
-                             : std::nullopt];
+  [_seek presentSeekTarget:state.position.seekable ? std::optional{ao::appkit::PlaybackSeekTarget{
+                                                       .occurrenceId = state.position.occurrenceId,
+                                                       .revision = state.positionRevision,
+                                                       .duration = duration,
+                                                     }}
+                                                   : std::nullopt];
   _volume.enabled = static_cast<BOOL>(state.volume.visible);
   _volumeButton.enabled = _volume.enabled;
   _volumeButton.image =
@@ -760,8 +761,10 @@ namespace
     _seek.accessibilityValueDescription = ao::appkit::catalogFormat(
       *_optCatalog,
       MessageId::AppKitPlaybackPositionValue,
-      {{"elapsed", elapsedText},
-       {"duration", playbackBarTime(ao::uimodel::PlaybackTimeMode::Duration, state.position, elapsed)}});
+      {
+        {"elapsed", elapsedText},
+        {"duration", playbackBarTime(ao::uimodel::PlaybackTimeMode::Duration, state.position, elapsed)},
+      });
   }
 
   [_seek presentPlaybackFraction:duration.count() > 0
@@ -837,18 +840,20 @@ namespace
   [_seek presentSeekTarget:std::nullopt];
   [self closePopover];
 
-  for (auto const& control : std::array<NSControl*, 12>{_soul,
-                                                        _play,
-                                                        _stop,
-                                                        _previous,
-                                                        _next,
-                                                        _shuffle,
-                                                        _repeat,
-                                                        _output,
-                                                        _volumeButton,
-                                                        _playbackOptions,
-                                                        _seek,
-                                                        _volume})
+  for (auto const& control : std::array<NSControl*, 12>{
+         _soul,
+         _play,
+         _stop,
+         _previous,
+         _next,
+         _shuffle,
+         _repeat,
+         _output,
+         _volumeButton,
+         _playbackOptions,
+         _seek,
+         _volume,
+       })
   {
     control.target = nil;
     control.action = nullptr;

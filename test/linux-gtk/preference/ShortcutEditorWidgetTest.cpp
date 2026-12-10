@@ -51,10 +51,12 @@ namespace ao::gtk::test
         {.id = "playback.playPause", .label = "Play/Pause", .category = "Playback", .capabilities = 0});
       schema.tryAddAction({.id = "playback.next", .label = "Next", .category = "Playback", .capabilities = 0});
       // Requires a widget anchor and presents a menu: not drivable by a global accelerator.
-      schema.tryAddAction({.id = "track.editTags",
-                           .label = "Edit Tags",
-                           .category = "Tracks",
-                           .capabilities = ActionCapability::RequiresAnchor | ActionCapability::PresentsMenu});
+      schema.tryAddAction({
+        .id = "track.editTags",
+        .label = "Edit Tags",
+        .category = "Tracks",
+        .capabilities = ActionCapability::RequiresAnchor | ActionCapability::PresentsMenu,
+      });
       return schema;
     }
 

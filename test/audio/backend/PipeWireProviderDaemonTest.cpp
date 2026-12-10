@@ -306,9 +306,11 @@ namespace ao::audio::backend::test
         auto& self = *static_cast<NullAudioSinkGuard*>(data);
         auto const* name = props != nullptr ? ::spa_dict_lookup(props, PW_KEY_NODE_NAME) : nullptr;
         auto const* serial = props != nullptr ? ::spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL) : nullptr;
-        self._optIdentity = NativeSinkIdentity{.globalId = globalId,
-                                               .nodeName = name != nullptr ? name : "",
-                                               .objectSerial = serial != nullptr ? serial : ""};
+        self._optIdentity = NativeSinkIdentity{
+          .globalId = globalId,
+          .nodeName = name != nullptr ? name : "",
+          .objectSerial = serial != nullptr ? serial : "",
+        };
         ::pw_thread_loop_signal(self._threadLoopPtr.get(), false);
       };
       return events;

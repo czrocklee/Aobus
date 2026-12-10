@@ -1003,8 +1003,9 @@ namespace ao::gtk::test
     auto target = Gtk::Window{};
     auto window =
       PreferencesWindow{ao::test::englishMessageCatalog(),
-                        PreferencesWindow::Callbacks{.onCommitShortcuts = [&commit](uimodel::KeymapModel const& keymap)
-                                                     { return commit(keymap); }}};
+                        PreferencesWindow::Callbacks{
+                          .onCommitShortcuts = [&commit](uimodel::KeymapModel const& keymap) { return commit(keymap); },
+                        }};
     auto const prefs = rt::AppPrefsState{};
     window.refreshPreferences(prefs, &fixture.runtime().playback(), &target);
     window.refreshKeyboardPage(makeSchema(), uimodel::KeymapModel{uimodel::defaultKeymap()});

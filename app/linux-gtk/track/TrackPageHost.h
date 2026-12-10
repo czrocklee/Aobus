@@ -143,7 +143,8 @@ namespace ao::gtk
     std::map<rt::ViewId, TrackPageEntry> _trackPages;
     TrackId _playingTrackId{kInvalidTrackId};
     uimodel::CoverArtPlaceholderStyle _groupCoverPlaceholderStyle{
-      uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::GroupHeading)};
+      uimodel::defaultCoverArtPlaceholderStyle(uimodel::CoverArtPlaceholderSlot::GroupHeading),
+    };
     TrackRowCache* _activeDataProvider = nullptr;
   };
 } // namespace ao::gtk

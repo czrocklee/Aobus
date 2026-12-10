@@ -349,7 +349,7 @@ namespace ao::rt
     }
 
     return optUntried ? PlaybackCursor::CommandResolution{.action = PlaybackCursor::CommandAction::StartTrack,
-                                                          .trackId = *optUntried}
+                                                          .trackId = *optUntried,}
                       : PlaybackCursor::CommandResolution{.action = PlaybackCursor::CommandAction::Stop};
   }
 

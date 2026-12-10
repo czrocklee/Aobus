@@ -93,7 +93,7 @@ namespace ao::gtk::layout
     {
       None,
       Draft,
-      EntryPoint
+      EntryPoint,
     };
     void initialize();
     uimodel::TrackCreditsEditorModel& draft();

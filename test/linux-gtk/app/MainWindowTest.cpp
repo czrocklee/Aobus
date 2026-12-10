@@ -262,18 +262,20 @@ namespace ao::gtk::test
       REQUIRE(Gtk::Window::list_toplevels().size() == existingWindows.size());
     }
 
-    for (auto const* const expectedId : {"open-library",
-                                         "scan-library",
-                                         "import-library",
-                                         "export-library",
-                                         "edit-layout",
-                                         "reset-runtime-layout-state",
-                                         "save-panel-sizes-as-layout-defaults",
-                                         "list-new-smart-list",
-                                         "list-new-playlist",
-                                         "list-edit",
-                                         "list-delete",
-                                         "list-delete-subtree"})
+    for (auto const* const expectedId : {
+           "open-library",
+           "scan-library",
+           "import-library",
+           "export-library",
+           "edit-layout",
+           "reset-runtime-layout-state",
+           "save-panel-sizes-as-layout-defaults",
+           "list-new-smart-list",
+           "list-new-playlist",
+           "list-edit",
+           "list-delete",
+           "list-delete-subtree",
+         })
     {
       CHECK(std::ranges::contains(removedActionIds, expectedId));
     }
@@ -957,8 +959,10 @@ namespace ao::gtk::test
       messages.push_back(std::get<std::string>(entry.message));
     }
 
-    auto expected = std::vector{std::string{i18n::requiredText(catalog, i18n::MessageId::ConfigNewerShortcuts)},
-                                std::string{i18n::requiredText(catalog, i18n::MessageId::GtkConfigNewerPreferences)}};
+    auto expected = std::vector{
+      std::string{i18n::requiredText(catalog, i18n::MessageId::ConfigNewerShortcuts)},
+      std::string{i18n::requiredText(catalog, i18n::MessageId::GtkConfigNewerPreferences)},
+    };
     std::ranges::sort(messages);
     std::ranges::sort(expected);
     CHECK(messages == expected);
@@ -1030,10 +1034,15 @@ namespace ao::gtk::test
     auto tempDir = ao::test::TempDir{};
     auto const configPath = tempDir.path() / "app.yaml";
     auto const legacy = audio::OutputDeviceSelection{
-      .backendId = audio::kBackendAlsa, .deviceId = audio::DeviceId{"hw:2,0"}, .profileId = audio::kProfileExclusive};
-    auto const replacement = audio::OutputDeviceSelection{.backendId = audio::BackendId{"test_backend"},
-                                                          .deviceId = audio::DeviceId{"test_device"},
-                                                          .profileId = audio::kProfileShared};
+      .backendId = audio::kBackendAlsa,
+      .deviceId = audio::DeviceId{"hw:2,0"},
+      .profileId = audio::kProfileExclusive,
+    };
+    auto const replacement = audio::OutputDeviceSelection{
+      .backendId = audio::BackendId{"test_backend"},
+      .deviceId = audio::DeviceId{"test_device"},
+      .profileId = audio::kProfileShared,
+    };
     auto session = rt::AppSessionState{};
     session.lastOutputSelection = legacy;
     REQUIRE(AppConfigStore{configPath}.saveAppSession(session));
@@ -1100,21 +1109,33 @@ namespace ao::gtk::test
     auto const tempDir = ao::test::TempDir{};
     auto const configPath = tempDir.path() / "app.yaml";
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const dac = audio::OutputDeviceSelection{.backendId = audio::BackendId{"usb"},
-                                                  .deviceId = audio::DeviceId{"studio-dac"},
-                                                  .profileId = audio::kProfileShared};
+    auto const dac = audio::OutputDeviceSelection{
+      .backendId = audio::BackendId{"usb"},
+      .deviceId = audio::DeviceId{"studio-dac"},
+      .profileId = audio::kProfileShared,
+    };
     auto const fallback = audio::OutputDeviceSelection{
-      .backendId = audio::BackendId{"speakers"}, .deviceId = {}, .profileId = audio::kProfileShared};
+      .backendId = audio::BackendId{"speakers"},
+      .deviceId = {},
+      .profileId = audio::kProfileShared,
+    };
     auto const provider = [](audio::OutputDeviceSelection const& selection,
                              std::string name,
                              std::shared_ptr<rt::test::SilentRouteCounts> countsPtr)
     {
       return rt::test::makeReadyAudioProvider(
-        {.descriptor = {.id = selection.backendId, .supportedProfiles = {{.id = selection.profileId}}},
-         .devices = {{.id = selection.deviceId,
-                      .displayName = std::move(name),
-                      .isDefault = selection.deviceId.empty(),
-                      .backendId = selection.backendId}}},
+        {
+          .descriptor = {.id = selection.backendId, .supportedProfiles = {{.id = selection.profileId}}},
+          .devices =
+            {
+              {
+                .id = selection.deviceId,
+                .displayName = std::move(name),
+                .isDefault = selection.deviceId.empty(),
+                .backendId = selection.backendId,
+              },
+            },
+        },
         std::move(countsPtr));
     };
     // Activate a row in the window's real layout picker; do not write the preference as test setup.
@@ -1232,9 +1253,11 @@ namespace ao::gtk::test
                                  "  lastOutputBackendId: pipewire\n"
                                  "  lastOutputDeviceId: node:studio-dac\n"
                                  "  lastOutputProfileId: shared\n";
-    auto const fixed = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                    .deviceId = audio::DeviceId{"node:studio-dac"},
-                                                    .profileId = audio::kProfileShared};
+    auto const fixed = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{"node:studio-dac"},
+      .profileId = audio::kProfileShared,
+    };
     auto allowed = fixed;
     allowed.routingPolicy = audio::OutputRoutingPolicy::AllowSystemReroute;
     auto track = kInvalidTrackId;
@@ -1451,10 +1474,12 @@ namespace ao::gtk::test
       auto const library = runtime.library().snapshot();
       auto const optUri = library.trackUri(removedTrack);
       REQUIRE(optUri);
-      auto const session = rt::PlaybackSessionState{.libraryId = library.libraryId(),
-                                                    .sourceListId = rt::kAllTracksListId,
-                                                    .currentTrackId = removedTrack,
-                                                    .currentTrackUri = *optUri};
+      auto const session = rt::PlaybackSessionState{
+        .libraryId = library.libraryId(),
+        .sourceListId = rt::kAllTracksListId,
+        .currentTrackId = removedTrack,
+        .currentTrackUri = *optUri,
+      };
       REQUIRE(
         runtime.workspaceConfigStore().save(rt::kPlaybackSessionConfigGroup, session, rt::PlaybackSessionYamlSchema{}));
     }

@@ -116,8 +116,11 @@ namespace ao::rt::test
     libraryFixture.updateTrack(third, [](library::test::TrackSpec& spec) { spec.title = "Updated Third"; });
     sourcePtr->replaceWithBatch(std::array{third, fourth, second},
                                 delta::RegularTrackEditScript{
-                                  .edits = {delta::RemoveRange{.start = 1, .trackIds = {first}},
-                                            delta::UpdateRange{.start = 0, .trackIds = {third}}},
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 1, .trackIds = {first}},
+                                      delta::UpdateRange{.start = 0, .trackIds = {third}},
+                                    },
                                 });
 
     REQUIRE(batches.size() == 1);
@@ -293,8 +296,11 @@ namespace ao::rt::test
 
     sourcePtr->replaceWithBatch(std::vector{second, third, first, fourth},
                                 delta::RegularTrackEditScript{
-                                  .edits = {delta::RemoveRange{.start = 0, .trackIds = {first}},
-                                            delta::InsertRange{.start = 2, .trackIds = {first}}},
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 0, .trackIds = {first}},
+                                      delta::InsertRange{.start = 2, .trackIds = {first}},
+                                    },
                                 });
 
     auto const expected = std::vector{second, third, first, fourth};
@@ -329,8 +335,11 @@ namespace ao::rt::test
 
     sourcePtr->replaceWithBatch(std::vector{first, second, third},
                                 delta::RegularTrackEditScript{
-                                  .edits = {delta::RemoveRange{.start = 0, .trackIds = {third}},
-                                            delta::InsertRange{.start = 2, .trackIds = {third}}},
+                                  .edits =
+                                    {
+                                      delta::RemoveRange{.start = 0, .trackIds = {third}},
+                                      delta::InsertRange{.start = 2, .trackIds = {third}},
+                                    },
                                 });
 
     auto const expected = std::vector{first, second, third};

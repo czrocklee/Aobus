@@ -45,29 +45,33 @@ namespace ao::audio::test
     auto const sourceFormat =
       PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
     auto const hintEncoding = SampleEncoding::Signed24PackedLe;
-    auto const markerData = std::vector{std::byte{0x51},
-                                        std::byte{0x52},
-                                        std::byte{0x53},
-                                        std::byte{0x54},
-                                        std::byte{0x55},
-                                        std::byte{0x56},
-                                        std::byte{0x57},
-                                        std::byte{0x58}};
+    auto const markerData = std::vector{
+      std::byte{0x51},
+      std::byte{0x52},
+      std::byte{0x53},
+      std::byte{0x54},
+      std::byte{0x55},
+      std::byte{0x56},
+      std::byte{0x57},
+      std::byte{0x58},
+    };
 
     // The same two stereo frames widened to packed24, authored independently:
     // 0x5251/0x5453 and 0x5655/0x5857 become left-aligned 24-bit samples.
-    auto const hintedMarkerData = std::vector{std::byte{0x00},
-                                              std::byte{0x51},
-                                              std::byte{0x52},
-                                              std::byte{0x00},
-                                              std::byte{0x53},
-                                              std::byte{0x54},
-                                              std::byte{0x00},
-                                              std::byte{0x55},
-                                              std::byte{0x56},
-                                              std::byte{0x00},
-                                              std::byte{0x57},
-                                              std::byte{0x58}};
+    auto const hintedMarkerData = std::vector{
+      std::byte{0x00},
+      std::byte{0x51},
+      std::byte{0x52},
+      std::byte{0x00},
+      std::byte{0x53},
+      std::byte{0x54},
+      std::byte{0x00},
+      std::byte{0x55},
+      std::byte{0x56},
+      std::byte{0x00},
+      std::byte{0x57},
+      std::byte{0x58},
+    };
 
     // The staged explicit-start path is synchronous on the calling thread, so a
     // plain request log is safe; no decoder is opened from an Engine callback.
@@ -85,10 +89,13 @@ namespace ao::audio::test
         .isLossy = false,
         .codec = AudioCodec::Flac,
       });
-      decoderPtr->setReadScript(
-        {{.data = optOutputEncoding == SampleEncoding::Signed24PackedLe ? hintedMarkerData : markerData,
-          .endOfStream = false},
-         {.endOfStream = true}});
+      decoderPtr->setReadScript({
+        {
+          .data = optOutputEncoding == SampleEncoding::Signed24PackedLe ? hintedMarkerData : markerData,
+          .endOfStream = false,
+        },
+        {.endOfStream = true},
+      });
       return decoderPtr;
     };
 
@@ -188,38 +195,42 @@ namespace ao::audio::test
       PcmFormat{.sampleRate = 1000, .channels = 4, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x107};
     CHECK(frameBytes(firstFormat) == 8);
     CHECK(frameBytes(secondFormat) == 8);
-    auto const firstData = std::vector{std::byte{0x21},
-                                       std::byte{0x22},
-                                       std::byte{0x23},
-                                       std::byte{0x24},
-                                       std::byte{0x25},
-                                       std::byte{0x26},
-                                       std::byte{0x27},
-                                       std::byte{0x28},
-                                       std::byte{0x29},
-                                       std::byte{0x2A},
-                                       std::byte{0x2B},
-                                       std::byte{0x2C},
-                                       std::byte{0x2D},
-                                       std::byte{0x2E},
-                                       std::byte{0x2F},
-                                       std::byte{0x30}};
-    auto const secondData = std::vector{std::byte{0x41},
-                                        std::byte{0x42},
-                                        std::byte{0x43},
-                                        std::byte{0x44},
-                                        std::byte{0x45},
-                                        std::byte{0x46},
-                                        std::byte{0x47},
-                                        std::byte{0x48},
-                                        std::byte{0x49},
-                                        std::byte{0x4A},
-                                        std::byte{0x4B},
-                                        std::byte{0x4C},
-                                        std::byte{0x4D},
-                                        std::byte{0x4E},
-                                        std::byte{0x4F},
-                                        std::byte{0x50}};
+    auto const firstData = std::vector{
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x23},
+      std::byte{0x24},
+      std::byte{0x25},
+      std::byte{0x26},
+      std::byte{0x27},
+      std::byte{0x28},
+      std::byte{0x29},
+      std::byte{0x2A},
+      std::byte{0x2B},
+      std::byte{0x2C},
+      std::byte{0x2D},
+      std::byte{0x2E},
+      std::byte{0x2F},
+      std::byte{0x30},
+    };
+    auto const secondData = std::vector{
+      std::byte{0x41},
+      std::byte{0x42},
+      std::byte{0x43},
+      std::byte{0x44},
+      std::byte{0x45},
+      std::byte{0x46},
+      std::byte{0x47},
+      std::byte{0x48},
+      std::byte{0x49},
+      std::byte{0x4A},
+      std::byte{0x4B},
+      std::byte{0x4C},
+      std::byte{0x4D},
+      std::byte{0x4E},
+      std::byte{0x4F},
+      std::byte{0x50},
+    };
 
     auto advancedLatch = CallbackLatch{};
     auto endedLatch = CallbackLatch{};
@@ -300,22 +311,26 @@ namespace ao::audio::test
       PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x0};
     CHECK(frameBytes(knownStereoFormat) == 4);
     CHECK(frameBytes(zeroMaskFormat) == 4);
-    auto const knownStereoData = std::vector{std::byte{0x61},
-                                             std::byte{0x62},
-                                             std::byte{0x63},
-                                             std::byte{0x64},
-                                             std::byte{0x65},
-                                             std::byte{0x66},
-                                             std::byte{0x67},
-                                             std::byte{0x68}};
-    auto const zeroMaskData = std::vector{std::byte{0x81},
-                                          std::byte{0x82},
-                                          std::byte{0x83},
-                                          std::byte{0x84},
-                                          std::byte{0x85},
-                                          std::byte{0x86},
-                                          std::byte{0x87},
-                                          std::byte{0x88}};
+    auto const knownStereoData = std::vector{
+      std::byte{0x61},
+      std::byte{0x62},
+      std::byte{0x63},
+      std::byte{0x64},
+      std::byte{0x65},
+      std::byte{0x66},
+      std::byte{0x67},
+      std::byte{0x68},
+    };
+    auto const zeroMaskData = std::vector{
+      std::byte{0x81},
+      std::byte{0x82},
+      std::byte{0x83},
+      std::byte{0x84},
+      std::byte{0x85},
+      std::byte{0x86},
+      std::byte{0x87},
+      std::byte{0x88},
+    };
 
     struct DirectionTrack final
     {
@@ -439,22 +454,26 @@ namespace ao::audio::test
       PcmFormat{.sampleRate = 1000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = 0x3};
     auto const firstEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Identified};
     auto const secondEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Inferred};
-    auto const firstData = std::vector{std::byte{0x11},
-                                       std::byte{0x12},
-                                       std::byte{0x13},
-                                       std::byte{0x14},
-                                       std::byte{0x15},
-                                       std::byte{0x16},
-                                       std::byte{0x17},
-                                       std::byte{0x18}};
-    auto const secondData = std::vector{std::byte{0x21},
-                                        std::byte{0x22},
-                                        std::byte{0x23},
-                                        std::byte{0x24},
-                                        std::byte{0x25},
-                                        std::byte{0x26},
-                                        std::byte{0x27},
-                                        std::byte{0x28}};
+    auto const firstData = std::vector{
+      std::byte{0x11},
+      std::byte{0x12},
+      std::byte{0x13},
+      std::byte{0x14},
+      std::byte{0x15},
+      std::byte{0x16},
+      std::byte{0x17},
+      std::byte{0x18},
+    };
+    auto const secondData = std::vector{
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x23},
+      std::byte{0x24},
+      std::byte{0x25},
+      std::byte{0x26},
+      std::byte{0x27},
+      std::byte{0x28},
+    };
 
     auto advancedLatch = CallbackLatch{};
     auto endedLatch = CallbackLatch{};

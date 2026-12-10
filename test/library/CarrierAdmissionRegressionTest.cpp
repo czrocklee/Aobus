@@ -173,8 +173,10 @@ namespace ao::library::test
       CHECK(library.dictionary().size() == 0);
     }
 
-    auto const rejected = std::array{carrierMember("Must not be interned", "./disc.flac", 2, 588, 588),
-                                     carrierMember("Must not be interned", "./disc.flac", 1, 0, 588)};
+    auto const rejected = std::array{
+      carrierMember("Must not be interned", "./disc.flac", 2, 588, 588),
+      carrierMember("Must not be interned", "./disc.flac", 1, 0, 588),
+    };
 
     {
       auto transaction = writeTransaction(library);
@@ -205,8 +207,10 @@ namespace ao::library::test
       CHECK_FALSE(library.dictionary().findId("Must not be interned"));
     }
 
-    auto const accepted = std::array{carrierMember("Admitted artist", "disc.flac", 2, 588, 588),
-                                     carrierMember("Admitted artist", "disc.flac", 1, 0, 588)};
+    auto const accepted = std::array{
+      carrierMember("Admitted artist", "disc.flac", 2, 588, 588),
+      carrierMember("Admitted artist", "disc.flac", 1, 0, 588),
+    };
     auto transaction = writeTransaction(library);
     auto const idsRes =
       transaction.apply([&accepted](LibraryWrite& write)

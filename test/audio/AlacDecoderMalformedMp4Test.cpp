@@ -243,10 +243,12 @@ namespace ao::audio::test
       payload.insert(payload.end(), fixture.firstPacket.begin(), fixture.firstPacket.end());
       auto const frameLength = readBigEndian32(fixture.cookie, kAlacCookieFrameLengthOffset);
       auto const mp4Data = makeSyntheticAlacMp4(fixture.cookie,
-                                                {.payload = std::move(payload),
-                                                 .sampleSize = static_cast<std::uint32_t>(fixture.firstPacket.size()),
-                                                 .sampleCount = 2,
-                                                 .includeTiming = false});
+                                                {
+                                                  .payload = std::move(payload),
+                                                  .sampleSize = static_cast<std::uint32_t>(fixture.firstPacket.size()),
+                                                  .sampleCount = 2,
+                                                  .includeTiming = false,
+                                                });
       auto const temp = ao::test::TempFile{mp4Data, ".m4a"};
       auto decoderPtr = ao::test::requireValue(AlacDecoderSession::open(temp.path, SampleEncoding::Signed16Le));
       auto& decoder = *decoderPtr;

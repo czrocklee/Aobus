@@ -97,10 +97,12 @@ namespace ao::media::file::test
       }
 
       bytes.insert(bytes.end(),
-                   {0x84,
-                    static_cast<std::uint8_t>(comments.size() >> 16U),
-                    static_cast<std::uint8_t>(comments.size() >> 8U),
-                    static_cast<std::uint8_t>(comments.size())});
+                   {
+                     0x84,
+                     static_cast<std::uint8_t>(comments.size() >> 16U),
+                     static_cast<std::uint8_t>(comments.size() >> 8U),
+                     static_cast<std::uint8_t>(comments.size()),
+                   });
       bytes.insert(bytes.end(), comments.begin(), comments.end());
       bytes.push_back(0xA0); // Nonempty audio payload; no decoder is needed for metadata extraction.
       return bytes;

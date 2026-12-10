@@ -28,7 +28,11 @@ namespace ao::audio::backend::test
     mixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {80L}});
     auto registry = detail::AlsaGraphRegistry{};
     auto const firstDevice = Device{
-      .id = DeviceId{"hw:test,0"}, .displayName = "Test card", .description = "hw:test,0", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:test,0"},
+      .displayName = "Test card",
+      .description = "hw:test,0",
+      .backendId = kBackendAlsa,
+    };
     auto backendPtr =
       std::make_unique<detail::test::AlsaControlBackend>(firstDevice, registry.publisher(), mixerStatePtr);
     REQUIRE(backendPtr->isMixerInitialized());
@@ -126,7 +130,11 @@ namespace ao::audio::backend::test
     nextMixerStatePtr->hardwareElements.push_back({.id = {.name = "PCM", .index = 0U}, .rawLevels = {60L}});
     auto nextRegistry = detail::AlsaGraphRegistry{};
     auto const nextDevice = Device{
-      .id = DeviceId{"hw:test,1"}, .displayName = "Next card", .description = "hw:test,1", .backendId = kBackendAlsa};
+      .id = DeviceId{"hw:test,1"},
+      .displayName = "Next card",
+      .description = "hw:test,1",
+      .backendId = kBackendAlsa,
+    };
     auto nextBackendPtr =
       std::make_unique<detail::test::AlsaControlBackend>(nextDevice, nextRegistry.publisher(), nextMixerStatePtr);
     REQUIRE(nextBackendPtr->isMixerInitialized());

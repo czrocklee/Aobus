@@ -241,20 +241,31 @@ namespace ao::audio::test
     native.speakerMask = 0;
     auto const delivery = ChannelDeliveryEvidence{.isMapped = true, .nativeSpeakerMask = 0x3};
     auto const systemGraph = flow::Graph{
-      .nodes = {flow::Node{.id = "native-stream",
-                           .type = flow::NodeType::Stream,
-                           .optFormat = native,
-                           .channelDelivery = delivery},
-                flow::Node{
-                  .id = "native-sink", .type = flow::NodeType::Sink, .optFormat = native, .channelDelivery = delivery}},
+      .nodes =
+        {
+          flow::Node{
+            .id = "native-stream",
+            .type = flow::NodeType::Stream,
+            .optFormat = native,
+            .channelDelivery = delivery,
+          },
+          flow::Node{
+            .id = "native-sink",
+            .type = flow::NodeType::Sink,
+            .optFormat = native,
+            .channelDelivery = delivery,
+          },
+        },
       .connections = {{.sourceId = "native-stream", .destinationId = "native-sink"}},
     };
     auto const routeWith = [&](ChannelLayoutEvidence evidence)
     {
-      return AudioRouteFormatState{.sourceFormat = signalFormat(canonical),
-                                   .decoderOutputFormat = canonical,
-                                   .engineOutputFormat = canonical,
-                                   .sourceChannelLayout = evidence};
+      return AudioRouteFormatState{
+        .sourceFormat = signalFormat(canonical),
+        .decoderOutputFormat = canonical,
+        .engineOutputFormat = canonical,
+        .sourceChannelLayout = evidence,
+      };
     };
     auto const identifiedEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Identified};
     auto const inferredEvidence = ChannelLayoutEvidence{.origin = ChannelLayoutOrigin::Inferred};
@@ -302,11 +313,13 @@ namespace ao::audio::test
       return flow::Graph{
         .nodes =
           {
-            flow::Node{.id = "ao-source",
-                       .type = flow::NodeType::Source,
-                       .name = "FLAC",
-                       .optFormat = sourceFormat,
-                       .sourceChannelLayout = evidence},
+            flow::Node{
+              .id = "ao-source",
+              .type = flow::NodeType::Source,
+              .name = "FLAC",
+              .optFormat = sourceFormat,
+              .sourceChannelLayout = evidence,
+            },
             flow::Node{.id = "ao-decoder", .type = flow::NodeType::Decoder, .optFormat = concreteFormat},
             flow::Node{.id = "ao-engine", .type = flow::NodeType::Engine, .optFormat = concreteFormat},
             flow::Node{.id = "native-sink", .type = flow::NodeType::Sink, .optFormat = nativeSinkFormat},

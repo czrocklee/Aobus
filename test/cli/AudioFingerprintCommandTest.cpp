@@ -50,11 +50,13 @@ namespace ao::cli::test
       auto const read = musicLibrary.readTransaction();
       auto const optRow = musicLibrary.manifest().reader(read).get(uri);
       REQUIRE(optRow);
-      return {.libraryId = musicLibrary.metadataHeader(read).libraryId,
-              .trackId = optRow->trackId(),
-              .revision = musicLibrary.libraryRevision(read),
-              .payloadLength = optRow->audioPayloadLength(),
-              .signature = optRow->audioSignature()};
+      return {
+        .libraryId = musicLibrary.metadataHeader(read).libraryId,
+        .trackId = optRow->trackId(),
+        .revision = musicLibrary.libraryRevision(read),
+        .payloadLength = optRow->audioPayloadLength(),
+        .signature = optRow->audioSignature(),
+      };
     }
 
     void writeWav(fs::path const& path, std::uint8_t sampleByte)

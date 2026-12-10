@@ -98,7 +98,9 @@ namespace ao::rt::test
       library::ResourceDescriptor descriptor() const
       {
         return library::ResourceDescriptor{
-          .digest = digest, .byteLength = static_cast<std::uint32_t>(pictureBytes.size())};
+          .digest = digest,
+          .byteLength = static_cast<std::uint32_t>(pictureBytes.size()),
+        };
       }
 
       ResourceCarrierIndex buildIndex() const

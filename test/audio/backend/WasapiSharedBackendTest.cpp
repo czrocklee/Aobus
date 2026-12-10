@@ -148,11 +148,13 @@ namespace ao::audio::backend::test
 
     SECTION("a 33-bit integer signal has no lossless encoding at all")
     {
-      auto const sourceFormat = SignalFormat{.sampleRate = 48000,
-                                             .channels = 2,
-                                             .precisionBits = 33,
-                                             .sampleKind = SampleKind::Integer,
-                                             .speakerMask = 0x30};
+      auto const sourceFormat = SignalFormat{
+        .sampleRate = 48000,
+        .channels = 2,
+        .precisionBits = 33,
+        .sampleKind = SampleKind::Integer,
+        .speakerMask = 0x30,
+      };
       auto const openedRes = backend.open(sourceFormat, target);
 
       REQUIRE_FALSE(openedRes);
@@ -180,7 +182,12 @@ namespace ao::audio::backend::test
       // encoding refusal owns the diagnostic, so the layout refusal cannot
       // take over for a caller invalid in both dimensions.
       auto const sourceFormat = SignalFormat{
-        .sampleRate = 48000, .channels = 2, .precisionBits = 33, .sampleKind = SampleKind::Integer, .speakerMask = 0x1};
+        .sampleRate = 48000,
+        .channels = 2,
+        .precisionBits = 33,
+        .sampleKind = SampleKind::Integer,
+        .speakerMask = 0x1,
+      };
       auto const openedRes = backend.open(sourceFormat, target);
 
       REQUIRE_FALSE(openedRes);
@@ -260,10 +267,12 @@ namespace ao::audio::backend::test
     auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
     auto target = ::ao::audio::test::NoopRenderTarget{};
-    auto sourceFormat = SignalFormat{.sampleRate = std::numeric_limits<std::uint32_t>::max(),
-                                     .channels = 2,
-                                     .precisionBits = 16,
-                                     .sampleKind = SampleKind::Integer};
+    auto sourceFormat = SignalFormat{
+      .sampleRate = std::numeric_limits<std::uint32_t>::max(),
+      .channels = 2,
+      .precisionBits = 16,
+      .sampleKind = SampleKind::Integer,
+    };
 
     SECTION("an unknown source speaker set cannot hide descriptor overflow")
     {
@@ -294,14 +303,15 @@ namespace ao::audio::backend::test
     auto const registryPtr = std::make_shared<detail::WasapiGraphRegistry>();
     auto const backend = WasapiSharedBackend{testDevice(), kProfileShared, registryPtr};
 
-    for (auto const source :
-         {SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
-          SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
-          SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x30},
-          SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x5},
-          SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x1},
-          SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x4},
-          SignalFormat{.sampleRate = 48000, .channels = 4, .precisionBits = 16, .speakerMask = 0x33}})
+    for (auto const source : {
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x30},
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x5},
+           SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x1},
+           SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x4},
+           SignalFormat{.sampleRate = 48000, .channels = 4, .precisionBits = 16, .speakerMask = 0x33},
+         })
     {
       auto const optHint = backend.prewarmFormatHint(source);
       REQUIRE(optHint);
@@ -376,8 +386,10 @@ namespace ao::audio::backend::test
       DWORD byteRate;
       SampleEncoding encoding;
     };
-    auto const cases = std::array{PlainWaveCase{WAVE_FORMAT_PCM, 16, 4, 192000, SampleEncoding::Signed16Le},
-                                  PlainWaveCase{WAVE_FORMAT_IEEE_FLOAT, 32, 8, 384000, SampleEncoding::Float32Le}};
+    auto const cases = std::array{
+      PlainWaveCase{WAVE_FORMAT_PCM, 16, 4, 192000, SampleEncoding::Signed16Le},
+      PlainWaveCase{WAVE_FORMAT_IEEE_FLOAT, 32, 8, 384000, SampleEncoding::Float32Le},
+    };
 
     for (auto const& fixture : cases)
     {
@@ -454,27 +466,31 @@ namespace ao::audio::backend::test
     // descriptor: quad 0x33, 5.1 back 0x3F, 5.1 side 0x60F and 7.1 0x63F.
     // Only a zero-mask source keeps the legacy defaults: FC/FL-FR fill for
     // one or two channels, and direct-out (mask zero) above two.
-    auto const cases = std::array{DescriptorCase{1, 0x1, 0x1, true},
-                                  DescriptorCase{1, 0x4, 0x4, true},
-                                  DescriptorCase{2, 0x3, 0x3, true},
-                                  DescriptorCase{2, 0x30, 0x30, true},
-                                  DescriptorCase{2, 0x5, 0x5, true},
-                                  DescriptorCase{1, 0, 0x4, false},
-                                  DescriptorCase{2, 0, 0x3, false},
-                                  DescriptorCase{4, 0x33, 0x33, true},
-                                  DescriptorCase{6, 0x3f, 0x3f, true},
-                                  DescriptorCase{6, 0x60f, 0x60f, true},
-                                  DescriptorCase{8, 0x63f, 0x63f, true},
-                                  DescriptorCase{4, 0, 0, false},
-                                  DescriptorCase{6, 0, 0, false}};
+    auto const cases = std::array{
+      DescriptorCase{1, 0x1, 0x1, true},
+      DescriptorCase{1, 0x4, 0x4, true},
+      DescriptorCase{2, 0x3, 0x3, true},
+      DescriptorCase{2, 0x30, 0x30, true},
+      DescriptorCase{2, 0x5, 0x5, true},
+      DescriptorCase{1, 0, 0x4, false},
+      DescriptorCase{2, 0, 0x3, false},
+      DescriptorCase{4, 0x33, 0x33, true},
+      DescriptorCase{6, 0x3f, 0x3f, true},
+      DescriptorCase{6, 0x60f, 0x60f, true},
+      DescriptorCase{8, 0x63f, 0x63f, true},
+      DescriptorCase{4, 0, 0, false},
+      DescriptorCase{6, 0, 0, false},
+    };
 
     for (auto const& fixture : cases)
     {
       CAPTURE(fixture.sourceMask, fixture.channels);
-      auto const application = PcmFormat{.sampleRate = 48000,
-                                         .channels = fixture.channels,
-                                         .encoding = SampleEncoding::Signed16Le,
-                                         .speakerMask = fixture.sourceMask};
+      auto const application = PcmFormat{
+        .sampleRate = 48000,
+        .channels = fixture.channels,
+        .encoding = SampleEncoding::Signed16Le,
+        .speakerMask = fixture.sourceMask,
+      };
       auto const optWave = detail::waveFormatFromPcmFormat(application);
       REQUIRE(optWave);
       CHECK(optWave->dwChannelMask == fixture.nativeMask);
@@ -509,12 +525,13 @@ namespace ao::audio::backend::test
     };
     // Literal 48000 Hz stereo geometry, independent of the encoding helpers
     // used to construct the descriptor. Every supported representation is here.
-    auto const cases =
-      std::array{EncodingCase{SampleEncoding::Signed16Le, 16, 16, 4, 192000, KSDATAFORMAT_SUBTYPE_PCM},
-                 EncodingCase{SampleEncoding::Signed24PackedLe, 24, 24, 6, 288000, KSDATAFORMAT_SUBTYPE_PCM},
-                 EncodingCase{SampleEncoding::Signed24In32Le, 32, 24, 8, 384000, KSDATAFORMAT_SUBTYPE_PCM},
-                 EncodingCase{SampleEncoding::Signed32Le, 32, 32, 8, 384000, KSDATAFORMAT_SUBTYPE_PCM},
-                 EncodingCase{SampleEncoding::Float32Le, 32, 32, 8, 384000, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT}};
+    auto const cases = std::array{
+      EncodingCase{SampleEncoding::Signed16Le, 16, 16, 4, 192000, KSDATAFORMAT_SUBTYPE_PCM},
+      EncodingCase{SampleEncoding::Signed24PackedLe, 24, 24, 6, 288000, KSDATAFORMAT_SUBTYPE_PCM},
+      EncodingCase{SampleEncoding::Signed24In32Le, 32, 24, 8, 384000, KSDATAFORMAT_SUBTYPE_PCM},
+      EncodingCase{SampleEncoding::Signed32Le, 32, 32, 8, 384000, KSDATAFORMAT_SUBTYPE_PCM},
+      EncodingCase{SampleEncoding::Float32Le, 32, 32, 8, 384000, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT},
+    };
     auto const mix = extensibleFloatStereoWave();
     auto const mixRes = detail::observeWaveFormat(mix.Format);
     REQUIRE(mixRes);
@@ -652,7 +669,11 @@ namespace ao::audio::backend::test
       {
         CAPTURE(sourceMask);
         auto const application = PcmFormat{
-          .sampleRate = 48000, .channels = 2, .encoding = SampleEncoding::Signed16Le, .speakerMask = sourceMask};
+          .sampleRate = 48000,
+          .channels = 2,
+          .encoding = SampleEncoding::Signed16Le,
+          .speakerMask = sourceMask,
+        };
         auto const optWave = detail::waveFormatFromPcmFormat(application);
         REQUIRE(optWave);
         CHECK(optWave->dwChannelMask == 3U);
@@ -944,18 +965,19 @@ namespace ao::audio::backend::test
       BackendOpenFailure::Cause cause = BackendOpenFailure::Cause::OutputFailure;
     };
 
-    auto const causeCases =
-      std::array{CauseCase{AUDCLNT_E_UNSUPPORTED_FORMAT, BackendOpenFailure::Cause::TrackRouteIncompatible},
-                 CauseCase{E_INVALIDARG, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{E_OUTOFMEMORY, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{E_FAIL, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{AUDCLNT_E_DEVICE_INVALIDATED, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{AUDCLNT_E_ENDPOINT_CREATE_FAILED, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{AUDCLNT_E_DEVICE_IN_USE, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{AUDCLNT_E_SERVICE_NOT_RUNNING, BackendOpenFailure::Cause::OutputFailure},
-                 CauseCase{AUDCLNT_E_RESOURCES_INVALIDATED, BackendOpenFailure::Cause::OutputFailure},
-                 // A failing status unknown to the Initialize policy stays terminal.
-                 CauseCase{E_NOTIMPL, BackendOpenFailure::Cause::OutputFailure}};
+    auto const causeCases = std::array{
+      CauseCase{AUDCLNT_E_UNSUPPORTED_FORMAT, BackendOpenFailure::Cause::TrackRouteIncompatible},
+      CauseCase{E_INVALIDARG, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{E_OUTOFMEMORY, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{E_FAIL, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{AUDCLNT_E_DEVICE_INVALIDATED, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{AUDCLNT_E_ENDPOINT_CREATE_FAILED, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{AUDCLNT_E_DEVICE_IN_USE, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{AUDCLNT_E_SERVICE_NOT_RUNNING, BackendOpenFailure::Cause::OutputFailure},
+      CauseCase{AUDCLNT_E_RESOURCES_INVALIDATED, BackendOpenFailure::Cause::OutputFailure},
+      // A failing status unknown to the Initialize policy stays terminal.
+      CauseCase{E_NOTIMPL, BackendOpenFailure::Cause::OutputFailure},
+    };
 
     for (auto const& causeCase : causeCases)
     {

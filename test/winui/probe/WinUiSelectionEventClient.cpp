@@ -103,7 +103,10 @@ namespace ao::winui::test
     }
 
     auto inheritable = SECURITY_ATTRIBUTES{
-      .nLength = sizeof(SECURITY_ATTRIBUTES), .lpSecurityDescriptor = nullptr, .bInheritHandle = TRUE};
+      .nLength = sizeof(SECURITY_ATTRIBUTES),
+      .lpSecurityDescriptor = nullptr,
+      .bInheritHandle = TRUE,
+    };
     auto const output = openFile(_log, GENERIC_WRITE, CREATE_NEW, inheritable);
     auto const input = openFile(L"NUL", GENERIC_READ, OPEN_EXISTING, inheritable);
     auto startup = STARTUPINFOW{};

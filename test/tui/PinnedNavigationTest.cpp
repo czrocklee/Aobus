@@ -378,10 +378,12 @@ namespace ao::tui::test
     auto const renderStatus = [&]
     {
       return renderElement(statusBar(ao::test::englishMessageCatalog(),
-                                     {.terminalColumns = 140,
-                                      .navigationSearching = library.navigation().search().isActive(),
-                                      .shell = &fixture.shell,
-                                      .navigationSearchBox = &fixture.hitRegions.navigationSearchBox},
+                                     {
+                                       .terminalColumns = 140,
+                                       .navigationSearching = library.navigation().search().isActive(),
+                                       .shell = &fixture.shell,
+                                       .navigationSearchBox = &fixture.hitRegions.navigationSearchBox,
+                                     },
                                      plan),
                            140,
                            1);

@@ -32,9 +32,11 @@ namespace ao::audio::test
     DecodedStreamInfo testStreamInfo()
     {
       auto const sourceFormat = SignalFormat{.sampleRate = 1000, .channels = 1, .precisionBits = 16};
-      return DecodedStreamInfo{.sourceFormat = sourceFormat,
-                               .outputFormat = pcmFormat(sourceFormat, SampleEncoding::Signed16Le),
-                               .duration = std::chrono::seconds{1}};
+      return DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, SampleEncoding::Signed16Le),
+        .duration = std::chrono::seconds{1},
+      };
     }
 
     std::vector<std::byte> silenceBlock(std::size_t byteCount)
@@ -370,8 +372,8 @@ namespace ao::audio::test
     auto decoderPtr = std::make_unique<ScriptedDecoderSession>(info);
     auto block = silenceBlock(200); // 100ms
     decoderPtr->setReadScript({
-      {block, false},                                              // first block for preroll
-      {{}, false, std::unexpected(Error{.message = "async fail"})} // second block fails
+      {block, false},                                               // first block for preroll
+      {{}, false, std::unexpected(Error{.message = "async fail"})}, // second block fails
     });
 
     auto sourcePtr = std::make_unique<StreamingSource>(

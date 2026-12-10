@@ -33,10 +33,12 @@ namespace ao::uimodel
     using NodeIdSet =
       boost::unordered_flat_set<std::string, utility::TransparentStringHash, utility::TransparentStringEqual>;
 
-    constexpr auto kAllSlots = std::to_array({ActionSlot::PrimaryClick,
-                                              ActionSlot::PrimaryLongPress,
-                                              ActionSlot::SecondaryClick,
-                                              ActionSlot::SecondaryLongPress});
+    constexpr auto kAllSlots = std::to_array({
+      ActionSlot::PrimaryClick,
+      ActionSlot::PrimaryLongPress,
+      ActionSlot::SecondaryClick,
+      ActionSlot::SecondaryLongPress,
+    });
 
     std::string nodeLabel(LayoutNode const& node)
     {

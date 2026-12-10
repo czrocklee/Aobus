@@ -37,6 +37,7 @@ namespace ao::audio::backend::detail
       .framesProvided = requestedFrames,
       .positionFrames = committedPositionFrames(renderedFrames, result.positionFrameOffset, result.positionFrames),
       .underrun = renderedFrames < requestedFrames && !result.drained,
-      .drained = result.drained};
+      .drained = result.drained,
+    };
   }
 } // namespace ao::audio::backend::detail

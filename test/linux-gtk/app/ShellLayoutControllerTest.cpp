@@ -278,10 +278,11 @@ namespace ao::gtk::test
     using Position = std::pair<std::int64_t, std::int64_t>;
     auto layout = LayoutDocument{};
     layout.root.type = "absoluteCanvas";
-    layout.root.children.push_back(
-      LayoutNode{.id = std::string{kChildId},
-                 .type = "spacer",
-                 .layout = {{"x", LayoutValue{std::int64_t{12}}}, {"y", LayoutValue{std::int64_t{20}}}}});
+    layout.root.children.push_back(LayoutNode{
+      .id = std::string{kChildId},
+      .type = "spacer",
+      .layout = {{"x", LayoutValue{std::int64_t{12}}}, {"y", LayoutValue{std::int64_t{20}}}},
+    });
     REQUIRE(fixture.storePtr->save(layout, "classic"));
     layout.root.children.front().layout["x"] = LayoutValue{std::int64_t{30}};
     REQUIRE(fixture.storePtr->save(layout, "modern"));
@@ -986,8 +987,11 @@ namespace ao::gtk::test
       .type = "collapsibleSplit",
       .stateVersion = uimodel::kStateEntryVersion,
       .baselineHash = uimodel::componentBaselineHash(*collapsible),
-      .state = {{"size", uimodel::LayoutValue{static_cast<std::int64_t>(320)}},
-                {"revealed", uimodel::LayoutValue{false}}},
+      .state =
+        {
+          {"size", uimodel::LayoutValue{static_cast<std::int64_t>(320)}},
+          {"revealed", uimodel::LayoutValue{false}},
+        },
     };
     componentStateStorePtr->save("classic", stateDoc);
 
@@ -1047,10 +1051,12 @@ namespace ao::gtk::test
                               std::make_shared<AppConfigStore>(tempDir / "config.yaml"),
                               std::make_shared<ShellLayoutStore>(tempDir / "layouts"),
                               std::make_shared<ShellLayoutComponentStateStore>(tempDir / "layout-state"),
-                              ShellLayoutCollaborators{.textCatalog = ao::test::englishMessageCatalog(),
-                                                       .playbackActions = &playbackActions,
-                                                       .themeCoordinator = &themeCoordinator,
-                                                       .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()}};
+                              ShellLayoutCollaborators{
+                                .textCatalog = ao::test::englishMessageCatalog(),
+                                .playbackActions = &playbackActions,
+                                .themeCoordinator = &themeCoordinator,
+                                .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                              }};
       controller.attachToWindow();
       retainedShellActionPtr = std::dynamic_pointer_cast<Gio::SimpleAction>(window.lookup_action("shell.showSoul"));
       REQUIRE(retainedShellActionPtr);
@@ -1091,17 +1097,18 @@ namespace ao::gtk::test
     auto const weakComponentStateStorePtr = std::weak_ptr{componentStateStorePtr};
 
     {
-      auto controller =
-        ShellLayoutController{runtime,
-                              fixture.editing(),
-                              window,
-                              std::move(configStorePtr),
-                              std::move(layoutStorePtr),
-                              std::move(componentStateStorePtr),
-                              ShellLayoutCollaborators{.textCatalog = ao::test::englishMessageCatalog(),
-                                                       .playbackActions = &playbackActions,
-                                                       .themeCoordinator = &themeCoordinator,
-                                                       .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()}};
+      auto controller = ShellLayoutController{runtime,
+                                              fixture.editing(),
+                                              window,
+                                              std::move(configStorePtr),
+                                              std::move(layoutStorePtr),
+                                              std::move(componentStateStorePtr),
+                                              ShellLayoutCollaborators{
+                                                .textCatalog = ao::test::englishMessageCatalog(),
+                                                .playbackActions = &playbackActions,
+                                                .themeCoordinator = &themeCoordinator,
+                                                .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                                              }};
       controller.loadLayout();
     }
 
@@ -1133,10 +1140,12 @@ namespace ao::gtk::test
                               std::make_shared<AppConfigStore>(tempDir / "config.yaml"),
                               std::make_shared<ShellLayoutStore>(tempDir / "layouts"),
                               std::make_shared<ShellLayoutComponentStateStore>(tempDir / "layout-state"),
-                              ShellLayoutCollaborators{.textCatalog = ao::test::englishMessageCatalog(),
-                                                       .playbackActions = &playbackActions,
-                                                       .themeCoordinator = &themeCoordinator,
-                                                       .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()}};
+                              ShellLayoutCollaborators{
+                                .textCatalog = ao::test::englishMessageCatalog(),
+                                .playbackActions = &playbackActions,
+                                .themeCoordinator = &themeCoordinator,
+                                .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                              }};
 
       controller.activateAction("shell.showSoul");
       REQUIRE(controller.soulWindow() != nullptr);
@@ -1171,17 +1180,18 @@ namespace ao::gtk::test
     auto componentStateStorePtr = std::make_shared<ShellLayoutComponentStateStore>(componentStateDir);
 
     {
-      auto controller =
-        ShellLayoutController{runtime,
-                              fixture.editing(),
-                              window,
-                              std::move(configStorePtr),
-                              std::move(layoutStorePtr),
-                              std::move(componentStateStorePtr),
-                              ShellLayoutCollaborators{.textCatalog = ao::test::englishMessageCatalog(),
-                                                       .playbackActions = &playbackActions,
-                                                       .themeCoordinator = &themeCoordinator,
-                                                       .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded()}};
+      auto controller = ShellLayoutController{runtime,
+                                              fixture.editing(),
+                                              window,
+                                              std::move(configStorePtr),
+                                              std::move(layoutStorePtr),
+                                              std::move(componentStateStorePtr),
+                                              ShellLayoutCollaborators{
+                                                .textCatalog = ao::test::englishMessageCatalog(),
+                                                .playbackActions = &playbackActions,
+                                                .themeCoordinator = &themeCoordinator,
+                                                .outputDeviceIntent = uimodel::OutputDeviceIntent::discarded(),
+                                              }};
       controller.loadLayout();
       REQUIRE(tryPumpGtkEventsUntil([&controller]
                                     { return findNodeById(controller.activeLayout().root, "main-paned") != nullptr; }));

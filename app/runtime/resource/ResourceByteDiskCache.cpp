@@ -105,7 +105,10 @@ namespace ao::rt
       }
 
       return CachedEntry{
-        .path = entry.path(), .byteLength = static_cast<std::size_t>(byteLength), .writeTime = writeTime};
+        .path = entry.path(),
+        .byteLength = static_cast<std::size_t>(byteLength),
+        .writeTime = writeTime,
+      };
     }
   } // namespace
 

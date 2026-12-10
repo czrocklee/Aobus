@@ -26,7 +26,7 @@ namespace clang::tidy::modernize
     {
       None,
       FindIf,
-      FindIfNot
+      FindIfNot,
     };
 
     AlgoKind getAlgoKind(CXXOperatorCallExpr const* algoCall)

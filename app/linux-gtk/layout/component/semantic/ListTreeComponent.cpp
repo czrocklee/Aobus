@@ -74,12 +74,15 @@ namespace ao::gtk::layout
 
   void registerListTreeComponent(ComponentRegistry& registry, ListNavigationController* listNavigationController)
   {
-    registry.registerComponent({.id = "library.listTree",
-                                .displayName = "Library Tree",
-                                .category = ComponentCategory::Library,
-                                .minChildren = 0,
-                                .optMaxChildren = 0},
-                               [listNavigationController](LayoutBuildContext& ctx, LayoutNode const& /*node*/)
-                               { return std::make_unique<ListTreeComponent>(ctx, listNavigationController); });
+    registry.registerComponent(
+      {
+        .id = "library.listTree",
+        .displayName = "Library Tree",
+        .category = ComponentCategory::Library,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+      },
+      [listNavigationController](LayoutBuildContext& ctx, LayoutNode const& /*node*/)
+      { return std::make_unique<ListTreeComponent>(ctx, listNavigationController); });
   }
 } // namespace ao::gtk::layout

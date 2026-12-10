@@ -77,83 +77,111 @@ namespace ao::rt
     };
 
     constexpr auto kMetadataDispatch = std::to_array<MetadataDispatch>({
-      {.field = TrackField::Artist,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.metadata().artistId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.artist(); }},
-      {.field = TrackField::Album,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.metadata().albumId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.album(); }},
-      {.field = TrackField::AlbumArtist,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.metadata().albumArtistId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.albumArtist(); }},
-      {.field = TrackField::Composer,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.metadata().composerId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.composer(); }},
-      {.field = TrackField::Genre,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.metadata().genreId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.genre(); }},
-      {.field = TrackField::Work,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.work().workId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.work(); }},
-      {.field = TrackField::Movement,
-       .stringGetter =
-         [](auto const& view, auto& dictionary)
-       {
-         auto const id = view.work().movementId();
-         return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
-       },
-       .baseStringGetter = [](auto const& base) { return base.movement(); }},
-      {.field = TrackField::Year,
-       .numberGetter = [](auto const& view) { return view.metadata().year(); },
-       .baseNumberGetter = [](auto const& base) { return base.year(); }},
-      {.field = TrackField::TrackNumber,
-       .numberGetter = [](auto const& view) { return view.metadata().trackNumber(); },
-       .baseNumberGetter = [](auto const& base) { return base.trackNumber(); }},
-      {.field = TrackField::TrackTotal,
-       .numberGetter = [](auto const& view) { return view.metadata().trackTotal(); },
-       .baseNumberGetter = [](auto const& base) { return base.trackTotal(); }},
-      {.field = TrackField::DiscNumber,
-       .numberGetter = [](auto const& view) { return view.metadata().discNumber(); },
-       .baseNumberGetter = [](auto const& base) { return base.discNumber(); }},
-      {.field = TrackField::DiscTotal,
-       .numberGetter = [](auto const& view) { return view.metadata().discTotal(); },
-       .baseNumberGetter = [](auto const& base) { return base.discTotal(); }},
-      {.field = TrackField::MovementNumber,
-       .numberGetter = [](auto const& view) { return view.work().movementNumber(); },
-       .baseNumberGetter = [](auto const& base) { return base.movementNumber(); }},
-      {.field = TrackField::MovementTotal,
-       .numberGetter = [](auto const& view) { return view.work().movementTotal(); },
-       .baseNumberGetter = [](auto const& base) { return base.movementTotal(); }},
+      {
+        .field = TrackField::Artist,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.metadata().artistId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.artist(); },
+      },
+      {
+        .field = TrackField::Album,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.metadata().albumId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.album(); },
+      },
+      {
+        .field = TrackField::AlbumArtist,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.metadata().albumArtistId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.albumArtist(); },
+      },
+      {
+        .field = TrackField::Composer,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.metadata().composerId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.composer(); },
+      },
+      {
+        .field = TrackField::Genre,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.metadata().genreId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.genre(); },
+      },
+      {
+        .field = TrackField::Work,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.work().workId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.work(); },
+      },
+      {
+        .field = TrackField::Movement,
+        .stringGetter =
+          [](auto const& view, auto& dictionary)
+        {
+          auto const id = view.work().movementId();
+          return id != kInvalidDictionaryId ? dictionary.get(id) : std::string_view{};
+        },
+        .baseStringGetter = [](auto const& base) { return base.movement(); },
+      },
+      {
+        .field = TrackField::Year,
+        .numberGetter = [](auto const& view) { return view.metadata().year(); },
+        .baseNumberGetter = [](auto const& base) { return base.year(); },
+      },
+      {
+        .field = TrackField::TrackNumber,
+        .numberGetter = [](auto const& view) { return view.metadata().trackNumber(); },
+        .baseNumberGetter = [](auto const& base) { return base.trackNumber(); },
+      },
+      {
+        .field = TrackField::TrackTotal,
+        .numberGetter = [](auto const& view) { return view.metadata().trackTotal(); },
+        .baseNumberGetter = [](auto const& base) { return base.trackTotal(); },
+      },
+      {
+        .field = TrackField::DiscNumber,
+        .numberGetter = [](auto const& view) { return view.metadata().discNumber(); },
+        .baseNumberGetter = [](auto const& base) { return base.discNumber(); },
+      },
+      {
+        .field = TrackField::DiscTotal,
+        .numberGetter = [](auto const& view) { return view.metadata().discTotal(); },
+        .baseNumberGetter = [](auto const& base) { return base.discTotal(); },
+      },
+      {
+        .field = TrackField::MovementNumber,
+        .numberGetter = [](auto const& view) { return view.work().movementNumber(); },
+        .baseNumberGetter = [](auto const& base) { return base.movementNumber(); },
+      },
+      {
+        .field = TrackField::MovementTotal,
+        .numberGetter = [](auto const& view) { return view.work().movementTotal(); },
+        .baseNumberGetter = [](auto const& base) { return base.movementTotal(); },
+      },
     });
 
     void appendString(ryml::NodeRef& node, std::string_view key, std::string_view value)
@@ -345,13 +373,17 @@ namespace ao::rt
     };
 
     constexpr auto kPropertyDispatch = std::to_array<PropertyDispatch>({
-      {.field = TrackField::Duration,
-       .u32Get = [](auto const& prop) { return static_cast<std::uint32_t>(prop.duration().count()); }},
+      {
+        .field = TrackField::Duration,
+        .u32Get = [](auto const& prop) { return static_cast<std::uint32_t>(prop.duration().count()); },
+      },
       {.field = TrackField::Bitrate, .u32Get = [](auto const& prop) { return prop.bitrate().raw(); }},
       {.field = TrackField::SampleRate, .u32Get = [](auto const& prop) { return prop.sampleRate().raw(); }},
-      {.field = TrackField::Codec,
-       .stringGet = [](auto const& prop)
-       { return prop.codec() == AudioCodec::Unknown ? std::string_view{"UNKNOWN"} : audioCodecName(prop.codec()); }},
+      {
+        .field = TrackField::Codec,
+        .stringGet = [](auto const& prop)
+        { return prop.codec() == AudioCodec::Unknown ? std::string_view{"UNKNOWN"} : audioCodecName(prop.codec()); },
+      },
       {.field = TrackField::Channels, .u8Get = [](auto const& prop) { return prop.channels().raw(); }},
       {.field = TrackField::BitDepth, .u8Get = [](auto const& prop) { return prop.bitDepth().raw(); }},
     });

@@ -156,10 +156,12 @@ namespace ao::winui::layout
         _showEmptyButton.HorizontalAlignment(HorizontalAlignment::Left);
         _showEmptyButton.Background(SolidColorBrush{winrt::Windows::UI::Colors::Transparent()});
         _showEmptyButton.BorderThickness(Thickness{});
-        _showEmptyButton.Padding(Thickness{.Left = kShowEmptyButtonHorizontalPadding,
-                                           .Top = kShowEmptyButtonVerticalPadding,
-                                           .Right = kShowEmptyButtonHorizontalPadding,
-                                           .Bottom = kShowEmptyButtonVerticalPadding});
+        _showEmptyButton.Padding(Thickness{
+          .Left = kShowEmptyButtonHorizontalPadding,
+          .Top = kShowEmptyButtonVerticalPadding,
+          .Right = kShowEmptyButtonHorizontalPadding,
+          .Bottom = kShowEmptyButtonVerticalPadding,
+        });
 
         if (auto const brush = lookupResource(ctx.resources, kAccentTextBrushKey).try_as<Brush>(); brush)
         {

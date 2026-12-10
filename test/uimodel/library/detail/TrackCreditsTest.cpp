@@ -95,18 +95,20 @@ namespace ao::uimodel::test
   {
     using K = library::CreditKind;
     auto const& catalog = ao::test::englishMessageCatalog();
-    auto const labels = std::to_array<std::string_view>({"Conductor",
-                                                         "Ensemble",
-                                                         "Soloist",
-                                                         "Performer",
-                                                         "Lyricist",
-                                                         "Arranger",
-                                                         "Writer",
-                                                         "Producer",
-                                                         "Engineer",
-                                                         "Mixer",
-                                                         "DJ-mixer",
-                                                         "Remixer"});
+    auto const labels = std::to_array<std::string_view>({
+      "Conductor",
+      "Ensemble",
+      "Soloist",
+      "Performer",
+      "Lyricist",
+      "Arranger",
+      "Writer",
+      "Producer",
+      "Engineer",
+      "Mixer",
+      "DJ-mixer",
+      "Remixer",
+    });
     static_assert(labels.size() == library::kCreditKindCount);
     auto sections = commonCredits({{"Lee", K::Lyricist, ""}});
     sections[static_cast<std::size_t>(K::Remixer)] = {.mixed = true};
@@ -133,46 +135,76 @@ namespace ao::uimodel::test
     };
 
     auto const cases = std::to_array<LocaleCase>({
-      {"en",
-       {"Row 2: enter a name.",
-        "Row 3: the name contains invalid text.",
-        "Row 4: the role or instrument contains invalid text.",
-        "Row 5: choose a valid credit kind for this scope."}},
-      {"de",
-       {"Zeile 2: Geben Sie einen Namen ein.",
-        "Zeile 3: Der Name enthält ungültigen Text.",
-        "Zeile 4: Die Rolle oder das Instrument enthält ungültigen Text.",
-        "Zeile 5: Wählen Sie eine gültige Mitwirkungskategorie für diesen Bereich."}},
-      {"es",
-       {"Fila 2: introduce un nombre.",
-        "Fila 3: el nombre contiene texto no válido.",
-        "Fila 4: la función o el instrumento contiene texto no válido.",
-        "Fila 5: elige una categoría de crédito válida para este ámbito."}},
-      {"fr",
-       {"Ligne 2 : saisissez un nom.",
-        "Ligne 3 : le nom contient du texte non valide.",
-        "Ligne 4 : le rôle ou l’instrument contient du texte non valide.",
-        "Ligne 5 : choisissez une catégorie de crédit valide pour ce périmètre."}},
-      {"ja",
-       {"2 行目: 名前を入力してください。",
-        "3 行目: 名前に無効なテキストが含まれています。",
-        "4 行目: 役割または楽器に無効なテキストが含まれています。",
-        "5 行目: この範囲で有効なクレジット分類を選択してください。"}},
-      {"zh-Hans",
-       {"第 2 行：请输入名称。",
-        "第 3 行：名称包含无效文本。",
-        "第 4 行：角色或乐器包含无效文本。",
-        "第 5 行：请选择此范围内的有效类别。"}},
-      {"zh-Hant",
-       {"第 2 行：請輸入名稱。",
-        "第 3 行：名稱包含無效文字。",
-        "第 4 行：角色或樂器包含無效文字。",
-        "第 5 行：請選擇此範圍內的有效類別。"}},
+      {
+        "en",
+        {
+          "Row 2: enter a name.",
+          "Row 3: the name contains invalid text.",
+          "Row 4: the role or instrument contains invalid text.",
+          "Row 5: choose a valid credit kind for this scope.",
+        },
+      },
+      {
+        "de",
+        {
+          "Zeile 2: Geben Sie einen Namen ein.",
+          "Zeile 3: Der Name enthält ungültigen Text.",
+          "Zeile 4: Die Rolle oder das Instrument enthält ungültigen Text.",
+          "Zeile 5: Wählen Sie eine gültige Mitwirkungskategorie für diesen Bereich.",
+        },
+      },
+      {
+        "es",
+        {
+          "Fila 2: introduce un nombre.",
+          "Fila 3: el nombre contiene texto no válido.",
+          "Fila 4: la función o el instrumento contiene texto no válido.",
+          "Fila 5: elige una categoría de crédito válida para este ámbito.",
+        },
+      },
+      {
+        "fr",
+        {
+          "Ligne 2 : saisissez un nom.",
+          "Ligne 3 : le nom contient du texte non valide.",
+          "Ligne 4 : le rôle ou l’instrument contient du texte non valide.",
+          "Ligne 5 : choisissez une catégorie de crédit valide pour ce périmètre.",
+        },
+      },
+      {
+        "ja",
+        {
+          "2 行目: 名前を入力してください。",
+          "3 行目: 名前に無効なテキストが含まれています。",
+          "4 行目: 役割または楽器に無効なテキストが含まれています。",
+          "5 行目: この範囲で有効なクレジット分類を選択してください。",
+        },
+      },
+      {
+        "zh-Hans",
+        {
+          "第 2 行：请输入名称。",
+          "第 3 行：名称包含无效文本。",
+          "第 4 行：角色或乐器包含无效文本。",
+          "第 5 行：请选择此范围内的有效类别。",
+        },
+      },
+      {
+        "zh-Hant",
+        {
+          "第 2 行：請輸入名稱。",
+          "第 3 行：名稱包含無效文字。",
+          "第 4 行：角色或樂器包含無效文字。",
+          "第 5 行：請選擇此範圍內的有效類別。",
+        },
+      },
     });
-    auto const reasons = std::to_array<TrackCreditValidationReason>({TrackCreditValidationReason::BlankName,
-                                                                     TrackCreditValidationReason::InvalidNameText,
-                                                                     TrackCreditValidationReason::InvalidRoleText,
-                                                                     TrackCreditValidationReason::InvalidKind});
+    auto const reasons = std::to_array<TrackCreditValidationReason>({
+      TrackCreditValidationReason::BlankName,
+      TrackCreditValidationReason::InvalidNameText,
+      TrackCreditValidationReason::InvalidRoleText,
+      TrackCreditValidationReason::InvalidKind,
+    });
 
     for (auto const& localeCase : cases)
     {
@@ -405,12 +437,16 @@ namespace ao::uimodel::test
     auto storage = rt::test::MusicLibraryFixture{};
     auto changes = rt::test::makeStateOnlyLibraryChanges(storage.library());
     auto commands = rt::test::LibraryCommandsFixture{storage.library(), changes};
-    auto const first = commands.addTrack({.title = "Before",
-                                          .credits = {{"A", K::Conductor, "Guest"}, {"P1", K::Performer, "Piano"}},
-                                          .uri = "first.flac"});
-    auto const second = commands.addTrack({.title = "Before",
-                                           .credits = {{"A", K::Conductor, "Guest"}, {"P2", K::Performer, "Voice"}},
-                                           .uri = "second.flac"});
+    auto const first = commands.addTrack({
+      .title = "Before",
+      .credits = {{"A", K::Conductor, "Guest"}, {"P1", K::Performer, "Piano"}},
+      .uri = "first.flac",
+    });
+    auto const second = commands.addTrack({
+      .title = "Before",
+      .credits = {{"A", K::Conductor, "Guest"}, {"P2", K::Performer, "Voice"}},
+      .uri = "second.flac",
+    });
     auto form = TrackPropertiesFormModel{ao::test::englishMessageCatalog()};
     auto const spec = buildTrackPropertiesFormSpec(ao::test::englishMessageCatalog());
     REQUIRE(loadTrackPropertiesFormBaseline(commands.library().snapshot(), std::array{first, second}, spec, form));

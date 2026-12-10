@@ -49,15 +49,16 @@ namespace ao::gtk
       APP_LOG_WARN("Aobus caches no cover art this session: {}", cacheDirRes.error().message);
     }
 
-    auto runtimeRes = rt::AppRuntimeOwner::open(
-      rt::AppRuntimeDependencies{.executorPtr = std::move(executorPtr),
-                                 .musicRoot = std::move(paths.musicRoot),
-                                 .databasePath = std::move(paths.databasePath),
-                                 .cacheDirectory = cacheDirRes ? *cacheDirRes : std::filesystem::path{},
-                                 .workspaceConfigStorePtr = std::move(workspaceConfigStorePtr),
-                                 .playbackSessionConfigStore = &appConfigStorePtr->playbackSessionStore(),
-                                 .textOrderingPolicy = textOrderingPolicy,
-                                 .completionAliasPolicy = completionAliasPolicy});
+    auto runtimeRes = rt::AppRuntimeOwner::open(rt::AppRuntimeDependencies{
+      .executorPtr = std::move(executorPtr),
+      .musicRoot = std::move(paths.musicRoot),
+      .databasePath = std::move(paths.databasePath),
+      .cacheDirectory = cacheDirRes ? *cacheDirRes : std::filesystem::path{},
+      .workspaceConfigStorePtr = std::move(workspaceConfigStorePtr),
+      .playbackSessionConfigStore = &appConfigStorePtr->playbackSessionStore(),
+      .textOrderingPolicy = textOrderingPolicy,
+      .completionAliasPolicy = completionAliasPolicy,
+    });
 
     if (!runtimeRes)
     {

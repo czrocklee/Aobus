@@ -77,7 +77,10 @@ namespace ao::media::file::mpeg
       }
 
       return LeadingTagView{
-        .header = header, .body = bytes.subspan(id3v2::HeaderLayout::kSize, *optBodySize), .endOffset = totalSize};
+        .header = header,
+        .body = bytes.subspan(id3v2::HeaderLayout::kSize, *optBodySize),
+        .endOffset = totalSize,
+      };
     }
 
     bool hasId3v1Tag(std::span<std::byte const> bytes, std::size_t endOffset) noexcept
@@ -279,7 +282,10 @@ namespace ao::media::file::mpeg
       auto const frameOffset =
         static_cast<std::size_t>(static_cast<std::byte const*>(optFrame->data()) - fileBytes.data());
       return Index{
-        .payload = payloadRange(frameOffset, payloadEnd - frameOffset), .firstFrame = *optFrame, .optTag = optTag};
+        .payload = payloadRange(frameOffset, payloadEnd - frameOffset),
+        .firstFrame = *optFrame,
+        .optTag = optTag,
+      };
     };
 
     _cachedIndexPtr->optResult.emplace(parse());

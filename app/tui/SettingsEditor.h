@@ -36,7 +36,7 @@ namespace ao::tui
     General,
     Appearance,
     Interaction,
-    Keyboard
+    Keyboard,
   };
 
   /// Concrete modal Settings surface. App owns persistence and live publication.

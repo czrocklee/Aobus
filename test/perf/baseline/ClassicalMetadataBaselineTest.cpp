@@ -59,7 +59,8 @@ namespace ao::rt::test
       library::MusicLibrary library{
         ao::test::requireValue(library::MusicLibrary::open(tempDir.path(),
                                                            tempDir.path(),
-                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024}))};
+                                                           {.pinnedMapBytes = std::uint64_t{2} * 1024 * 1024 * 1024})),
+      };
       std::vector<TrackId> ids;
     };
 
@@ -274,10 +275,12 @@ namespace ao::rt::test
 
         measure(
           measurements,
-          {.capability = "classical-query",
-           .scenario = std::string{workload.scenario},
-           .dataset = datasetLabel(fixture, candidates.size()),
-           .inputCount = candidates.size()},
+          {
+            .capability = "classical-query",
+            .scenario = std::string{workload.scenario},
+            .dataset = datasetLabel(fixture, candidates.size()),
+            .inputCount = candidates.size(),
+          },
           warmups,
           samples,
           [&]
@@ -345,10 +348,12 @@ namespace ao::rt::test
         auto projectionPtr = std::unique_ptr<TrackListProjection>{};
         measure(
           measurements,
-          {.capability = "classical-projection",
-           .scenario = std::string{scenario},
-           .dataset = datasetLabel(fixture, candidates.size()),
-           .inputCount = candidates.size()},
+          {
+            .capability = "classical-projection",
+            .scenario = std::string{scenario},
+            .dataset = datasetLabel(fixture, candidates.size()),
+            .inputCount = candidates.size(),
+          },
           warmups,
           samples,
           [&]
@@ -378,10 +383,12 @@ namespace ao::rt::test
       auto const beforeCounts = detail::RuntimeOperationProbe::counts(projection);
       measure(
         measurements,
-        {.capability = "classical-projection",
-         .scenario = "work-group-classical-sort-reset",
-         .dataset = datasetLabel(fixture, candidates.size()),
-         .inputCount = candidates.size()},
+        {
+          .capability = "classical-projection",
+          .scenario = "work-group-classical-sort-reset",
+          .dataset = datasetLabel(fixture, candidates.size()),
+          .inputCount = candidates.size(),
+        },
         warmups,
         samples,
         [&] { sourcePtr->emitReset(); },
@@ -532,8 +539,11 @@ namespace ao::rt::test
         .scenario = "seeded-library-high-water",
         .dataset = datasetLabel(fixture, count),
         .inputCount = count,
-        .optByteMetric = Measurement::ByteMetric{.kind = "database-high-water",
-                                                 .count = static_cast<std::size_t>(capacity.highWaterBytes)},
+        .optByteMetric =
+          Measurement::ByteMetric{
+            .kind = "database-high-water",
+            .count = static_cast<std::size_t>(capacity.highWaterBytes),
+          },
       });
 
       for (auto const candidateCount : {count, count / 10})

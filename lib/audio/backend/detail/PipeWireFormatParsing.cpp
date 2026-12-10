@@ -44,24 +44,26 @@ namespace ao::audio::backend::detail
   namespace
   {
     // WAVE assigned-bit order, not SPA enum order.
-    constexpr auto kWavePositions = std::to_array<std::uint32_t>({SPA_AUDIO_CHANNEL_FL,
-                                                                  SPA_AUDIO_CHANNEL_FR,
-                                                                  SPA_AUDIO_CHANNEL_FC,
-                                                                  SPA_AUDIO_CHANNEL_LFE,
-                                                                  SPA_AUDIO_CHANNEL_RL,
-                                                                  SPA_AUDIO_CHANNEL_RR,
-                                                                  SPA_AUDIO_CHANNEL_FLC,
-                                                                  SPA_AUDIO_CHANNEL_FRC,
-                                                                  SPA_AUDIO_CHANNEL_RC,
-                                                                  SPA_AUDIO_CHANNEL_SL,
-                                                                  SPA_AUDIO_CHANNEL_SR,
-                                                                  SPA_AUDIO_CHANNEL_TC,
-                                                                  SPA_AUDIO_CHANNEL_TFL,
-                                                                  SPA_AUDIO_CHANNEL_TFC,
-                                                                  SPA_AUDIO_CHANNEL_TFR,
-                                                                  SPA_AUDIO_CHANNEL_TRL,
-                                                                  SPA_AUDIO_CHANNEL_TRC,
-                                                                  SPA_AUDIO_CHANNEL_TRR});
+    constexpr auto kWavePositions = std::to_array<std::uint32_t>({
+      SPA_AUDIO_CHANNEL_FL,
+      SPA_AUDIO_CHANNEL_FR,
+      SPA_AUDIO_CHANNEL_FC,
+      SPA_AUDIO_CHANNEL_LFE,
+      SPA_AUDIO_CHANNEL_RL,
+      SPA_AUDIO_CHANNEL_RR,
+      SPA_AUDIO_CHANNEL_FLC,
+      SPA_AUDIO_CHANNEL_FRC,
+      SPA_AUDIO_CHANNEL_RC,
+      SPA_AUDIO_CHANNEL_SL,
+      SPA_AUDIO_CHANNEL_SR,
+      SPA_AUDIO_CHANNEL_TC,
+      SPA_AUDIO_CHANNEL_TFL,
+      SPA_AUDIO_CHANNEL_TFC,
+      SPA_AUDIO_CHANNEL_TFR,
+      SPA_AUDIO_CHANNEL_TRL,
+      SPA_AUDIO_CHANNEL_TRC,
+      SPA_AUDIO_CHANNEL_TRR,
+    });
 
     struct PositionSet final
     {
@@ -623,8 +625,10 @@ namespace ao::audio::backend::detail
 
   ChannelDeliveryEvidence RawStreamFormat::channelDelivery() const noexcept
   {
-    return {.isMapped = !hasUnsupportedPositions && isCompleteWaveSpeakerMask(nativeSpeakerMask, format.channels),
-            .nativeSpeakerMask = nativeSpeakerMask};
+    return {
+      .isMapped = !hasUnsupportedPositions && isCompleteWaveSpeakerMask(nativeSpeakerMask, format.channels),
+      .nativeSpeakerMask = nativeSpeakerMask,
+    };
   }
 
   std::expected<RawStreamDelivery, BackendOpenFailure> rawStreamDelivery(
@@ -643,7 +647,8 @@ namespace ao::audio::backend::detail
          optPrevious->format.encoding != native.format.encoding))
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "PipeWire changed PCM mode after stream activation").error()}};
+        .error = makeError(Error::Code::FormatRejected, "PipeWire changed PCM mode after stream activation").error(),
+      }};
     }
 
     if (sourceFormat.sampleRate != native.format.sampleRate || sourceFormat.channels != native.format.channels ||
@@ -651,7 +656,8 @@ namespace ao::audio::backend::detail
         native.format.encoding == SampleEncoding::Unknown)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated invalid PCM geometry").error()}};
+        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated invalid PCM geometry").error(),
+      }};
     }
 
     auto const optPositions = positionSet(native);
@@ -659,7 +665,8 @@ namespace ao::audio::backend::detail
     if (!optPositions)
     {
       return std::unexpected{BackendOpenFailure{
-        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated malformed channel positions").error()}};
+        .error = makeError(Error::Code::FormatRejected, "PipeWire negotiated malformed channel positions").error(),
+      }};
     }
 
     bool const exactOffer = sourceFormat.channels == 2U;
@@ -676,7 +683,8 @@ namespace ao::audio::backend::detail
         .error =
           makeError(Error::Code::FormatRejected, "PipeWire client channel positions conflict with the source").error(),
         .cause =
-          exactOffer ? BackendOpenFailure::Cause::OutputFailure : BackendOpenFailure::Cause::TrackRouteIncompatible}};
+          exactOffer ? BackendOpenFailure::Cause::OutputFailure : BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     auto delivery = RawStreamDelivery{.clientFormat = pcmFormat(sourceFormat, native.format.encoding)};

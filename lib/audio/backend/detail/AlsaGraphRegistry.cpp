@@ -61,21 +61,23 @@ namespace ao::audio::backend::detail
         }
       }
 
-      graph.nodes.push_back(
-        {.id = "alsa-stream",
-         .type = flow::NodeType::Stream,
-         .name = "ALSA Stream",
-         .optFormat = optStreamFormat,
-         .objectPath = "",
-         .channelDelivery = state.optMode ? state.optMode->channelDelivery : ChannelDeliveryEvidence{}});
+      graph.nodes.push_back({
+        .id = "alsa-stream",
+        .type = flow::NodeType::Stream,
+        .name = "ALSA Stream",
+        .optFormat = optStreamFormat,
+        .objectPath = "",
+        .channelDelivery = state.optMode ? state.optMode->channelDelivery : ChannelDeliveryEvidence{},
+      });
 
-      auto sink =
-        flow::Node{.id = "alsa-sink",
-                   .type = flow::NodeType::Sink,
-                   .name = state.displayName.empty() ? "ALSA" : state.displayName,
-                   .optFormat = optSinkFormat,
-                   .objectPath = state.routeAnchor,
-                   .channelDelivery = state.optMode ? state.optMode->channelDelivery : ChannelDeliveryEvidence{}};
+      auto sink = flow::Node{
+        .id = "alsa-sink",
+        .type = flow::NodeType::Sink,
+        .name = state.displayName.empty() ? "ALSA" : state.displayName,
+        .optFormat = optSinkFormat,
+        .objectPath = state.routeAnchor,
+        .channelDelivery = state.optMode ? state.optMode->channelDelivery : ChannelDeliveryEvidence{},
+      };
 
       sink.isMuted = state.muted;
 

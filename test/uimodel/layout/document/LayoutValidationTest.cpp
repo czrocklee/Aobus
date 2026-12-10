@@ -39,8 +39,15 @@ namespace ao::uimodel::test
         .id = "frame",
         .displayName = "Frame",
         .category = ComponentCategory::Container,
-        .properties = {PropertySchema{
-          .name = "mode", .kind = PropertyKind::Enum, .label = "Mode", .enumValues = {"row", "leaf"}}},
+        .properties =
+          {
+            PropertySchema{
+              .name = "mode",
+              .kind = PropertyKind::Enum,
+              .label = "Mode",
+              .enumValues = {"row", "leaf"},
+            },
+          },
         .layoutProperties = {PropertySchema{.name = "weight", .kind = PropertyKind::Double, .label = "Weight"}},
         .minChildren = 1,
         .optMaxChildren = 2,
@@ -166,7 +173,10 @@ namespace ao::uimodel::test
   {
     auto const invalid = rejectionOf(
       LayoutNode{
-        .type = "frame", .props = {{"mode", LayoutValue{std::string{"super-large"}}}}, .children = {readout("a")}},
+        .type = "frame",
+        .props = {{"mode", LayoutValue{std::string{"super-large"}}}},
+        .children = {readout("a")},
+      },
       LayoutDialect{.name = "Bare"});
 
     CHECK(invalid.reason == LayoutRejectionReason::InvalidPropertyValue);
@@ -228,10 +238,13 @@ namespace ao::uimodel::test
 
   TEST_CASE("validateLayout - a dialect rules on a layout field before the schema entry does")
   {
-    auto const optClaimed = validate(LayoutNode{.type = "frame",
-                                                .layout = {{std::string{kPaintProp}, LayoutValue{std::string{"teal"}}}},
-                                                .children = {readout("a")}},
-                                     fakeDialect());
+    auto const optClaimed = validate(
+      LayoutNode{
+        .type = "frame",
+        .layout = {{std::string{kPaintProp}, LayoutValue{std::string{"teal"}}}},
+        .children = {readout("a")},
+      },
+      fakeDialect());
     CHECK_FALSE(optClaimed);
 
     auto const malformed = rejectionOf(
@@ -241,10 +254,13 @@ namespace ao::uimodel::test
 
     // A field the schema entry never declares is rejected as the dialect's defect,
     // not as an unsupported field, which is what running first buys.
-    auto const rival = rejectionOf(LayoutNode{.type = "frame",
-                                              .layout = {{std::string{kRivalProp}, LayoutValue{std::string{"x"}}}},
-                                              .children = {readout("a")}},
-                                   fakeDialect());
+    auto const rival = rejectionOf(
+      LayoutNode{
+        .type = "frame",
+        .layout = {{std::string{kRivalProp}, LayoutValue{std::string{"x"}}}},
+        .children = {readout("a")},
+      },
+      fakeDialect());
     CHECK(rival.reason == LayoutRejectionReason::UnsupportedLayoutField);
     CHECK(rival.message.contains("its own vocabulary"));
   }
@@ -253,13 +269,19 @@ namespace ao::uimodel::test
   {
     auto const bare = LayoutDialect{.name = "Bare"};
 
-    auto const optAccepted = validate(LayoutNode{.type = "frame",
-                                                 .layout = {{"hexpand", LayoutValue{true}},
-                                                            {"halign", LayoutValue{std::string{"center"}}},
-                                                            {"widthRequest", LayoutValue{std::int64_t{80}}},
-                                                            {"visible", LayoutValue{false}}},
-                                                 .children = {readout("a")}},
-                                      bare);
+    auto const optAccepted = validate(
+      LayoutNode{
+        .type = "frame",
+        .layout =
+          {
+            {"hexpand", LayoutValue{true}},
+            {"halign", LayoutValue{std::string{"center"}}},
+            {"widthRequest", LayoutValue{std::int64_t{80}}},
+            {"visible", LayoutValue{false}},
+          },
+        .children = {readout("a")},
+      },
+      bare);
     CHECK_FALSE(optAccepted);
 
     for (auto const* const name : {"hexpand", "vexpand", "visible"})
@@ -271,11 +293,13 @@ namespace ao::uimodel::test
         CHECK_FALSE(optBoolean);
       }
 
-      for (auto const& malformed : std::vector{LayoutValue{std::string{"true"}},
-                                               LayoutValue{std::int64_t{1}},
-                                               LayoutValue{1.0},
-                                               LayoutValue{},
-                                               LayoutValue{std::vector<std::string>{"true"}}})
+      for (auto const& malformed : std::vector{
+             LayoutValue{std::string{"true"}},
+             LayoutValue{std::int64_t{1}},
+             LayoutValue{1.0},
+             LayoutValue{},
+             LayoutValue{std::vector<std::string>{"true"}},
+           })
       {
         auto const rejection =
           rejectionOf(LayoutNode{.type = "frame", .layout = {{name, malformed}}, .children = {readout("a")}}, bare);
@@ -286,28 +310,37 @@ namespace ao::uimodel::test
 
     auto const badAlign = rejectionOf(
       LayoutNode{
-        .type = "frame", .layout = {{"halign", LayoutValue{std::string{"stretch"}}}}, .children = {readout("a")}},
+        .type = "frame",
+        .layout = {{"halign", LayoutValue{std::string{"stretch"}}}},
+        .children = {readout("a")},
+      },
       bare);
     CHECK(badAlign.reason == LayoutRejectionReason::InvalidLayoutFieldValue);
 
     auto const badSize = rejectionOf(
       LayoutNode{
-        .type = "frame", .layout = {{"widthRequest", LayoutValue{std::string{"wide"}}}}, .children = {readout("a")}},
+        .type = "frame",
+        .layout = {{"widthRequest", LayoutValue{std::string{"wide"}}}},
+        .children = {readout("a")},
+      },
       bare);
     CHECK(badSize.reason == LayoutRejectionReason::InvalidLayoutFieldValue);
 
-    auto const nonFiniteSize =
-      rejectionOf(LayoutNode{.type = "frame",
-                             .layout = {{"widthRequest", LayoutValue{std::numeric_limits<double>::infinity()}}},
-                             .children = {readout("a")}},
-                  bare);
+    auto const nonFiniteSize = rejectionOf(
+      LayoutNode{
+        .type = "frame",
+        .layout = {{"widthRequest", LayoutValue{std::numeric_limits<double>::infinity()}}},
+        .children = {readout("a")},
+      },
+      bare);
     CHECK(nonFiniteSize.reason == LayoutRejectionReason::InvalidLayoutFieldValue);
 
     auto const oversized = rejectionOf(
       LayoutNode{
         .type = "frame",
         .layout = {{"heightRequest", LayoutValue{static_cast<double>(std::numeric_limits<std::int32_t>::max()) + 1.0}}},
-        .children = {readout("a")}},
+        .children = {readout("a")},
+      },
       bare);
     CHECK(oversized.reason == LayoutRejectionReason::InvalidLayoutFieldValue);
   }

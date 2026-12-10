@@ -26,7 +26,7 @@ namespace ao::gtk
     : _widget{widget}
     , _loader{loader}
     , _placeholderPresentation{uimodel::makeCoverArtPlaceholderPresentation(uimodel::CoverArtPlaceholderStyle::Note,
-                                                                            {})}
+                                                                            {}),}
     , _imageAvailabilityChanged{std::move(imageAvailabilityChanged)}
   {
     _widget.setHighQualityRenderer(

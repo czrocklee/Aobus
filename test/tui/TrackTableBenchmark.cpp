@@ -63,12 +63,14 @@ namespace ao::tui::bench
 
       for (std::size_t index = 0; index < count; ++index)
       {
-        tracks.push_back(rt::TrackRow{.id = TrackId{static_cast<std::uint32_t>(index + 1)},
-                                      .title = std::format("Track {:05}", index),
-                                      .artist = "Artist",
-                                      .album = "Album",
-                                      .duration = std::chrono::seconds{60},
-                                      .trackNumber = static_cast<std::uint16_t>((index % 99) + 1)});
+        tracks.push_back(rt::TrackRow{
+          .id = TrackId{static_cast<std::uint32_t>(index + 1)},
+          .title = std::format("Track {:05}", index),
+          .artist = "Artist",
+          .album = "Album",
+          .duration = std::chrono::seconds{60},
+          .trackNumber = static_cast<std::uint16_t>((index % 99) + 1),
+        });
       }
 
       return tracks;
@@ -81,9 +83,11 @@ namespace ao::tui::bench
 
       for (std::size_t begin = 0; begin < trackCount; begin += perSection)
       {
-        sections.push_back(TrackSection{.rowBegin = begin,
-                                        .rowCount = std::min(perSection, trackCount - begin),
-                                        .primaryText = std::format("Album {:04}", begin / perSection)});
+        sections.push_back(TrackSection{
+          .rowBegin = begin,
+          .rowCount = std::min(perSection, trackCount - begin),
+          .primaryText = std::format("Album {:04}", begin / perSection),
+        });
       }
 
       return sections;

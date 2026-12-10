@@ -87,16 +87,24 @@ namespace ao::uimodel
       {.label = MessageId::TrackPresentationSongs, .description = MessageId::TrackPresentationSongsDescription},
       {.label = MessageId::TrackPresentationAlbums, .description = MessageId::TrackPresentationAlbumsDescription},
       {.label = MessageId::TrackPresentationArtists, .description = MessageId::TrackPresentationArtistsDescription},
-      {.label = MessageId::TrackPresentationPerformers,
-       .description = MessageId::TrackPresentationPerformersDescription},
+      {
+        .label = MessageId::TrackPresentationPerformers,
+        .description = MessageId::TrackPresentationPerformersDescription,
+      },
       {.label = MessageId::TrackPresentationGenres, .description = MessageId::TrackPresentationGenresDescription},
       {.label = MessageId::TrackPresentationYears, .description = MessageId::TrackPresentationYearsDescription},
-      {.label = MessageId::TrackPresentationClassicalComposers,
-       .description = MessageId::TrackPresentationClassicalComposersDescription},
-      {.label = MessageId::TrackPresentationClassicalConductors,
-       .description = MessageId::TrackPresentationClassicalConductorsDescription},
-      {.label = MessageId::TrackPresentationClassicalWorks,
-       .description = MessageId::TrackPresentationClassicalWorksDescription},
+      {
+        .label = MessageId::TrackPresentationClassicalComposers,
+        .description = MessageId::TrackPresentationClassicalComposersDescription,
+      },
+      {
+        .label = MessageId::TrackPresentationClassicalConductors,
+        .description = MessageId::TrackPresentationClassicalConductorsDescription,
+      },
+      {
+        .label = MessageId::TrackPresentationClassicalWorks,
+        .description = MessageId::TrackPresentationClassicalWorksDescription,
+      },
       {.label = MessageId::TrackPresentationTagging, .description = MessageId::TrackPresentationTaggingDescription},
       {.label = MessageId::TrackPresentationTechnical, .description = MessageId::TrackPresentationTechnicalDescription},
     });

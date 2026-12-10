@@ -278,10 +278,14 @@ namespace ao::uimodel::test
     auto const decodedRes = TrackColumnLayoutYamlSchema{kLibraryId}.deserialize(tree.rootref(), {});
 
     auto const expected = TrackColumnLayouts::Snapshot{
-      {ListId{10},
-       {TrackColumnState{.field = rt::TrackField::Album, .weight = 1.75},
-        TrackColumnState{.field = rt::TrackField::Duration, .width = 200, .visibility = TrackColumnVisibility::Hide},
-        TrackColumnState{.field = rt::TrackField::Artist, .weight = 2, .visibility = TrackColumnVisibility::Show}}},
+      {
+        ListId{10},
+        {
+          TrackColumnState{.field = rt::TrackField::Album, .weight = 1.75},
+          TrackColumnState{.field = rt::TrackField::Duration, .width = 200, .visibility = TrackColumnVisibility::Hide},
+          TrackColumnState{.field = rt::TrackField::Artist, .weight = 2, .visibility = TrackColumnVisibility::Show},
+        },
+      },
     };
     REQUIRE(decodedRes);
     CHECK(*decodedRes == expected);
@@ -510,12 +514,14 @@ namespace ao::uimodel::test
             - {{field: duration, {}}}
     )";
 
-    for (auto const* members : {"width: 200, visibility: hide",
-                                "weight: -1, visibility: show",
-                                "width: -1, weight: -1, visibility: show",
-                                "width: null, weight: -1, visibility: hide",
-                                "visibility: default",
-                                "visible: false"})
+    for (auto const* members : {
+           "width: 200, visibility: hide",
+           "weight: -1, visibility: show",
+           "width: -1, weight: -1, visibility: show",
+           "width: null, weight: -1, visibility: hide",
+           "visibility: default",
+           "visible: false",
+         })
     {
       CAPTURE(members);
       auto const source = std::format(kSourceFormat, members);
@@ -541,14 +547,16 @@ namespace ao::uimodel::test
             - {{field: duration, width: 200, weight: -1, {}}}
     )";
 
-    for (auto const* visibility : {"visibility: true",
-                                   "visibility: [show]",
-                                   "visible: show",
-                                   "visible: [true]",
-                                   "visible: true, visibility: show",
-                                   "visibility: hide, visible: true",
-                                   "visibility: show, visibility: hide",
-                                   "visible: true, visible: false"})
+    for (auto const* visibility : {
+           "visibility: true",
+           "visibility: [show]",
+           "visible: show",
+           "visible: [true]",
+           "visible: true, visibility: show",
+           "visibility: hide, visible: true",
+           "visibility: show, visibility: hide",
+           "visible: true, visible: false",
+         })
     {
       CAPTURE(visibility);
       auto const source = std::format(kSourceFormat, visibility);

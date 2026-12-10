@@ -44,7 +44,12 @@ namespace ao::uimodel::test
   {
     auto const& catalog = ao::test::englishMessageCatalog();
     auto input = SmartListPreviewState{
-      .name = "Jazz", .localExpression = "#jazz", .hasPreviewSource = true, .matchCount = 7, .optSampleCount = 3};
+      .name = "Jazz",
+      .localExpression = "#jazz",
+      .hasPreviewSource = true,
+      .matchCount = 7,
+      .optSampleCount = 3,
+    };
     auto const partial = makeSmartListEditorViewState(catalog, input);
     CHECK(partial.matchCount == 7);
     CHECK(partial.previewStatusText == "Preview: 3 of 7 matches");
@@ -172,10 +177,13 @@ namespace ao::uimodel::test
 
   TEST_CASE("SmartListEditorModel - a lost source is not an invalid local filter or an empty result")
   {
-    auto const state = makeSmartListEditorViewState(
-      ao::test::englishMessageCatalog(),
-      SmartListPreviewState{
-        .name = "Live", .localExpression = "#live", .hasPreviewSource = false, .errorMessage = "parent removed"});
+    auto const state = makeSmartListEditorViewState(ao::test::englishMessageCatalog(),
+                                                    SmartListPreviewState{
+                                                      .name = "Live",
+                                                      .localExpression = "#live",
+                                                      .hasPreviewSource = false,
+                                                      .errorMessage = "parent removed",
+                                                    });
     CHECK(state.localExpression == "#live");
     CHECK(state.hasDirectMembershipEditing);
     CHECK_FALSE(state.canSubmit);

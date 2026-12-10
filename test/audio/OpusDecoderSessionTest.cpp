@@ -62,7 +62,9 @@ namespace ao::audio::test
         // the packet's start offset is also the page group carrying its granule.
         auto const firstAudioPacketIndex = std::max(group.firstPacketIndex, media::opus::kFirstAudioPacketIndex);
         pages.push_back(PageGranule{
-          .pageOffset = demuxer.packetPageOffset(firstAudioPacketIndex), .granulePosition = group.granulePosition});
+          .pageOffset = demuxer.packetPageOffset(firstAudioPacketIndex),
+          .granulePosition = group.granulePosition,
+        });
       }
 
       REQUIRE_FALSE(pages.empty());
@@ -90,20 +92,26 @@ namespace ao::audio::test
       auto const audioPacket =
         ao::test::ogg::toUnsignedBytes(demuxerRes->packet(media::opus::kFirstAudioPacketIndex).bytes);
       auto const pages = std::array{
-        ao::test::ogg::Page{.headerType = media::ogg::kBeginOfStreamFlag,
-                            .granulePosition = 0,
-                            .pageSequence = 0,
-                            .lacingValues = ao::test::ogg::lacingFor({headPacket.size()}),
-                            .payload = headPacket},
-        ao::test::ogg::Page{.granulePosition = 0,
-                            .pageSequence = 1,
-                            .lacingValues = ao::test::ogg::lacingFor({tagsPacket.size()}),
-                            .payload = tagsPacket},
-        ao::test::ogg::Page{.headerType = media::ogg::kEndOfStreamFlag,
-                            .granulePosition = headRes->preSkip,
-                            .pageSequence = 2,
-                            .lacingValues = ao::test::ogg::lacingFor({audioPacket.size()}),
-                            .payload = audioPacket},
+        ao::test::ogg::Page{
+          .headerType = media::ogg::kBeginOfStreamFlag,
+          .granulePosition = 0,
+          .pageSequence = 0,
+          .lacingValues = ao::test::ogg::lacingFor({headPacket.size()}),
+          .payload = headPacket,
+        },
+        ao::test::ogg::Page{
+          .granulePosition = 0,
+          .pageSequence = 1,
+          .lacingValues = ao::test::ogg::lacingFor({tagsPacket.size()}),
+          .payload = tagsPacket,
+        },
+        ao::test::ogg::Page{
+          .headerType = media::ogg::kEndOfStreamFlag,
+          .granulePosition = headRes->preSkip,
+          .pageSequence = 2,
+          .lacingValues = ao::test::ogg::lacingFor({audioPacket.size()}),
+          .payload = audioPacket,
+        },
       };
       return ao::test::ogg::toUnsignedBytes(ao::test::ogg::makeStream(pages));
     }

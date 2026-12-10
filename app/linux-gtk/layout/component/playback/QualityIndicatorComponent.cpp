@@ -46,13 +46,15 @@ namespace ao::gtk::layout
   void registerQualityIndicatorComponent(ComponentRegistry& registry, rt::PlaybackService& playback)
   {
     registry.registerComponent(
-      {.id = "playback.qualityIndicator",
-       .displayName = "Quality Indicator",
-       .category = ComponentCategory::Playback,
-       .minChildren = 0,
-       .optMaxChildren = 0,
-       .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress),
-       .defaultActions = {{.slot = ActionSlot::SecondaryLongPress, .actionId = "shell.showSoul"}}},
+      {
+        .id = "playback.qualityIndicator",
+        .displayName = "Quality Indicator",
+        .category = ComponentCategory::Playback,
+        .minChildren = 0,
+        .optMaxChildren = 0,
+        .actionSlots = actionSlotBit(ActionSlot::SecondaryClick) | actionSlotBit(ActionSlot::SecondaryLongPress),
+        .defaultActions = {{.slot = ActionSlot::SecondaryLongPress, .actionId = "shell.showSoul"}},
+      },
       [&playback](LayoutBuildContext const& /*ctx*/, LayoutNode const& /*node*/)
       { return std::make_unique<QualityIndicatorComponent>(playback); });
   }

@@ -76,11 +76,13 @@ namespace ao::tui
 
     auto const divider =
       hasDetail && (_shell.isDetailFocused() || !geometry.docked) ? PanelDivider::Detail : PanelDivider::Navigation;
-    _workspaceGesture = PanelResizeInteraction{.resize = PanelResize{_shell.panelWidths(), geometry, divider},
-                                               .terminalColumns = geometry.terminalColumns,
-                                               .navigationPinned = _shell.isNavigationPinned(),
-                                               .detailVisible = _shell.isDetailVisible(),
-                                               .preview = _shell.panelWidths()};
+    _workspaceGesture = PanelResizeInteraction{
+      .resize = PanelResize{_shell.panelWidths(), geometry, divider},
+      .terminalColumns = geometry.terminalColumns,
+      .navigationPinned = _shell.isNavigationPinned(),
+      .detailVisible = _shell.isDetailVisible(),
+      .preview = _shell.panelWidths(),
+    };
   }
 
   void EventController::finishPanelResize(bool const apply)
@@ -221,7 +223,8 @@ namespace ao::tui
       .terminalColumns = geometry.terminalColumns,
       .navigationPinned = _shell.isNavigationPinned(),
       .detailVisible = _shell.isDetailVisible(),
-      .preview = _shell.panelWidths()};
+      .preview = _shell.panelWidths(),
+    };
     _hoveredButton = detail ? HoveredButton::DetailToggle : HoveredButton::NavigationToggle;
     _qualityHoverVisible = false;
     return true;

@@ -35,7 +35,7 @@ namespace ao::gtk::layout::test
     enum class TrackFieldGridSection : std::uint8_t
     {
       Metadata,
-      Technical
+      Technical,
     };
 
     struct TrackFieldGridRowSlots final
@@ -84,14 +84,18 @@ namespace ao::gtk::layout::test
 
       TrackFieldGridRowSlots fieldRow(rt::TrackField const field) const
       {
-        return {.label = findWidgetByClass<Gtk::Widget>(fieldSlotClass(field, "label")),
-                .value = findWidgetByClass<Gtk::Widget>(fieldSlotClass(field, "value"))};
+        return {
+          .label = findWidgetByClass<Gtk::Widget>(fieldSlotClass(field, "label")),
+          .value = findWidgetByClass<Gtk::Widget>(fieldSlotClass(field, "value")),
+        };
       }
 
       TrackFieldGridRowSlots customRow() const
       {
-        return {.label = findWidgetByClass<Gtk::Widget>("ao-track-field-grid-custom-label-slot"),
-                .value = findWidgetByClass<Gtk::Widget>("ao-track-field-grid-custom-value-slot")};
+        return {
+          .label = findWidgetByClass<Gtk::Widget>("ao-track-field-grid-custom-label-slot"),
+          .value = findWidgetByClass<Gtk::Widget>("ao-track-field-grid-custom-value-slot"),
+        };
       }
 
       std::int32_t topRowOf(Gtk::Widget& child) const
@@ -276,10 +280,12 @@ namespace ao::gtk::layout::test
     {
       auto customSnap = rt::TrackDetailSnapshot{};
       customSnap.trackIds = {TrackId{1}};
-      customSnap.customMetadata.push_back(rt::CustomMetadataItem{.key = "A Much Longer Custom Metadata Key",
-                                                                 .value = {.optValue = std::string{"Bright"}},
-                                                                 .presentOnAll = true,
-                                                                 .presentOnAny = true});
+      customSnap.customMetadata.push_back(rt::CustomMetadataItem{
+        .key = "A Much Longer Custom Metadata Key",
+        .value = {.optValue = std::string{"Bright"}},
+        .presentOnAll = true,
+        .presentOnAny = true,
+      });
       scope.setSnapshot(customSnap);
 
       auto* const wrapper = grid->get_parent();
@@ -337,7 +343,11 @@ namespace ao::gtk::layout::test
       auto customSnap = rt::TrackDetailSnapshot{};
       customSnap.trackIds = {TrackId{1}};
       customSnap.customMetadata.push_back(rt::CustomMetadataItem{
-        .key = "Mood", .value = {.optValue = std::string{}}, .presentOnAll = true, .presentOnAny = true});
+        .key = "Mood",
+        .value = {.optValue = std::string{}},
+        .presentOnAll = true,
+        .presentOnAny = true,
+      });
       scope.setSnapshot(std::move(customSnap));
 
       auto const customRow = probe.customRow();
@@ -358,7 +368,11 @@ namespace ao::gtk::layout::test
       auto customSnap = rt::TrackDetailSnapshot{};
       customSnap.trackIds = {TrackId{1}};
       customSnap.customMetadata.push_back(rt::CustomMetadataItem{
-        .key = "Mood", .value = {.optValue = std::string{"Bright"}}, .presentOnAll = true, .presentOnAny = true});
+        .key = "Mood",
+        .value = {.optValue = std::string{"Bright"}},
+        .presentOnAll = true,
+        .presentOnAny = true,
+      });
       scope.setSnapshot(std::move(customSnap));
 
       auto const customRow = probe.customRow();
@@ -442,7 +456,11 @@ namespace ao::gtk::layout::test
     auto customSnap = rt::TrackDetailSnapshot{};
     customSnap.trackIds = {TrackId{1}};
     customSnap.customMetadata.push_back(rt::CustomMetadataItem{
-      .key = "Mood", .value = {.optValue = std::string{"Bright"}}, .presentOnAll = true, .presentOnAny = true});
+      .key = "Mood",
+      .value = {.optValue = std::string{"Bright"}},
+      .presentOnAll = true,
+      .presentOnAny = true,
+    });
     scope.setSnapshot(std::move(customSnap));
     ao::gtk::test::drainGtkEvents();
 
@@ -459,7 +477,11 @@ namespace ao::gtk::layout::test
     snap.trackIds = {TrackId{1}};
     rt::trackFieldArrayAt(snap.fields, rt::TrackField::SampleRate).optValue = std::uint32_t{44100};
     snap.customMetadata.push_back(rt::CustomMetadataItem{
-      .key = "Mood", .value = {.optValue = std::string{"Bright"}}, .presentOnAll = true, .presentOnAny = true});
+      .key = "Mood",
+      .value = {.optValue = std::string{"Bright"}},
+      .presentOnAll = true,
+      .presentOnAny = true,
+    });
     scope.setSnapshot(std::move(snap));
 
     auto node = LayoutNode{.type = "track.fieldGrid"};

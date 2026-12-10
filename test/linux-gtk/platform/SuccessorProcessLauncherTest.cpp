@@ -280,11 +280,14 @@ namespace ao::gtk::test
 
       auto const plan = SuccessorLaunchPlan{
         .executable = "/bin/sh",
-        .arguments = {"-c",
-                      R"(dd if="$1" of=/dev/null bs=1 count=1 2>/dev/null && printf x > "$2")",
-                      "aobus-successor-probe",
-                      gatePath.string(),
-                      completionPath.string()},
+        .arguments =
+          {
+            "-c",
+            R"(dd if="$1" of=/dev/null bs=1 count=1 2>/dev/null && printf x > "$2")",
+            "aobus-successor-probe",
+            gatePath.string(),
+            completionPath.string(),
+          },
         .optActivationToken = std::nullopt,
       };
 

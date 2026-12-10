@@ -347,8 +347,10 @@ namespace ao::gtk::test
                                        {
                                          trackIds[position] =
                                            library::test::addTrack(storage,
-                                                                   {.title = std::format("Track {:02}", position + 1),
-                                                                    .uri = std::format("track-{}.flac", position + 1)});
+                                                                   {
+                                                                     .title = std::format("Track {:02}", position + 1),
+                                                                     .uri = std::format("track-{}.flac", position + 1),
+                                                                   });
                                        }
                                      }};
     auto& runtime = fixture.runtime();

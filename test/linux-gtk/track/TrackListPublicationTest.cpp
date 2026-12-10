@@ -144,13 +144,19 @@ namespace ao::gtk::test
       fixture.owner(), library::test::TrackSpec{.title = "Delta", .artist = "AIMER", .album = "Mixtape"});
 
     auto const rowCache = TrackRowCache{runtime.library(), ao::test::englishMessageCatalog()};
-    auto const modelPtr =
-      openTrackList(runtime,
-                    rowCache,
-                    {.target = rt::GlobalViewKind::AllTracks,
-                     .optPresentation = rt::NavigationPresentation{
-                       .spec = rt::TrackPresentationSpec{
-                         .groupBy = rt::TrackGroupKey::Album, .sortBy = {{.field = rt::TrackSortField::Title}}}}});
+    auto const modelPtr = openTrackList(runtime,
+                                        rowCache,
+                                        {
+                                          .target = rt::GlobalViewKind::AllTracks,
+                                          .optPresentation =
+                                            rt::NavigationPresentation{
+                                              .spec =
+                                                rt::TrackPresentationSpec{
+                                                  .groupBy = rt::TrackGroupKey::Album,
+                                                  .sortBy = {{.field = rt::TrackSortField::Title}},
+                                                },
+                                            },
+                                        });
     auto const& projection = *modelPtr->projection();
     REQUIRE(modelPtr->get_n_items() == 3);
     REQUIRE(projection.groupCount() == 1);
@@ -237,9 +243,13 @@ namespace ao::gtk::test
     auto const filteredModelPtr = openTrackList(
       runtime,
       rowCache,
-      {.target = rt::FilteredListTarget{.listId = rt::kAllTracksListId, .filterExpression = "$title ~ \"Match\""},
-       .optPresentation = rt::NavigationPresentation{
-         .spec = rt::TrackPresentationSpec{.sortBy = {{.field = rt::TrackSortField::Artist}}}}});
+      {
+        .target = rt::FilteredListTarget{.listId = rt::kAllTracksListId, .filterExpression = "$title ~ \"Match\""},
+        .optPresentation =
+          rt::NavigationPresentation{
+            .spec = rt::TrackPresentationSpec{.sortBy = {{.field = rt::TrackSortField::Artist}}},
+          },
+      });
     auto const& projection = *filteredModelPtr->projection();
     REQUIRE(projection.size() == 1);
     REQUIRE(projection.trackIdAt(0) == anchorId);

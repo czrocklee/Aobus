@@ -83,9 +83,11 @@ namespace ao::rt::test
     LibraryStamp libraryStamp(MusicLibrary const& ml)
     {
       auto const transaction = ml.readTransaction();
-      return LibraryStamp{.revision = ml.libraryRevision(transaction),
-                          .dictionaryGeneration = ml.dictionary().generation(),
-                          .dictionarySize = ml.dictionary().size()};
+      return LibraryStamp{
+        .revision = ml.libraryRevision(transaction),
+        .dictionaryGeneration = ml.dictionary().generation(),
+        .dictionarySize = ml.dictionary().size(),
+      };
     }
   } // namespace
 
@@ -108,34 +110,38 @@ namespace ao::rt::test
       date = RecordingDate{.year = 1981};
     }
 
-    auto const input = std::vector<Credit>{{.name = " Keith ", .role = " Guitar "},
-                                           {.name = "Anne", .kind = CreditKind::Soloist},
-                                           {.name = " Keith ", .role = " Guitar "},
-                                           {.name = "Boulez", .kind = CreditKind::Conductor},
-                                           {.name = "Orchestra", .kind = CreditKind::Ensemble},
-                                           {.name = "Jose\xcc\x81", .kind = CreditKind::Soloist, .role = " \t "},
-                                           {.name = "Rex", .kind = CreditKind::Remixer},
-                                           {.name = "Lee", .kind = CreditKind::Lyricist},
-                                           {.name = "Ann", .kind = CreditKind::Arranger, .role = "strings"},
-                                           {.name = "Wes", .kind = CreditKind::Writer},
-                                           {.name = "Pat", .kind = CreditKind::Producer},
-                                           {.name = "Eve", .kind = CreditKind::Engineer},
-                                           {.name = "Max", .kind = CreditKind::Mixer},
-                                           {.name = "Dee", .kind = CreditKind::DjMixer}};
-    auto const expected = std::vector<Credit>{{.name = "Boulez", .kind = CreditKind::Conductor},
-                                              {.name = "Orchestra", .kind = CreditKind::Ensemble},
-                                              {.name = "Anne", .kind = CreditKind::Soloist},
-                                              {.name = "Jos\xc3\xa9", .kind = CreditKind::Soloist},
-                                              {.name = "Keith", .role = "Guitar"},
-                                              {.name = "Keith", .role = "Guitar"},
-                                              {.name = "Lee", .kind = CreditKind::Lyricist},
-                                              {.name = "Ann", .kind = CreditKind::Arranger, .role = "strings"},
-                                              {.name = "Wes", .kind = CreditKind::Writer},
-                                              {.name = "Pat", .kind = CreditKind::Producer},
-                                              {.name = "Eve", .kind = CreditKind::Engineer},
-                                              {.name = "Max", .kind = CreditKind::Mixer},
-                                              {.name = "Dee", .kind = CreditKind::DjMixer},
-                                              {.name = "Rex", .kind = CreditKind::Remixer}};
+    auto const input = std::vector<Credit>{
+      {.name = " Keith ", .role = " Guitar "},
+      {.name = "Anne", .kind = CreditKind::Soloist},
+      {.name = " Keith ", .role = " Guitar "},
+      {.name = "Boulez", .kind = CreditKind::Conductor},
+      {.name = "Orchestra", .kind = CreditKind::Ensemble},
+      {.name = "Jose\xcc\x81", .kind = CreditKind::Soloist, .role = " \t "},
+      {.name = "Rex", .kind = CreditKind::Remixer},
+      {.name = "Lee", .kind = CreditKind::Lyricist},
+      {.name = "Ann", .kind = CreditKind::Arranger, .role = "strings"},
+      {.name = "Wes", .kind = CreditKind::Writer},
+      {.name = "Pat", .kind = CreditKind::Producer},
+      {.name = "Eve", .kind = CreditKind::Engineer},
+      {.name = "Max", .kind = CreditKind::Mixer},
+      {.name = "Dee", .kind = CreditKind::DjMixer},
+    };
+    auto const expected = std::vector<Credit>{
+      {.name = "Boulez", .kind = CreditKind::Conductor},
+      {.name = "Orchestra", .kind = CreditKind::Ensemble},
+      {.name = "Anne", .kind = CreditKind::Soloist},
+      {.name = "Jos\xc3\xa9", .kind = CreditKind::Soloist},
+      {.name = "Keith", .role = "Guitar"},
+      {.name = "Keith", .role = "Guitar"},
+      {.name = "Lee", .kind = CreditKind::Lyricist},
+      {.name = "Ann", .kind = CreditKind::Arranger, .role = "strings"},
+      {.name = "Wes", .kind = CreditKind::Writer},
+      {.name = "Pat", .kind = CreditKind::Producer},
+      {.name = "Eve", .kind = CreditKind::Engineer},
+      {.name = "Max", .kind = CreditKind::Mixer},
+      {.name = "Dee", .kind = CreditKind::DjMixer},
+      {.name = "Rex", .kind = CreditKind::Remixer},
+    };
 
     for (auto const mode : {ExportMode::Full, ExportMode::Metadata, ExportMode::Delta})
     {
@@ -175,13 +181,15 @@ namespace ao::rt::test
                                 "        - {name: Tilde, kind: performer, role: ~}\n"
                                 "        - {name: NBSP, kind: performer, role: '\xc2\xa0'}\n"));
     REQUIRE(LibraryYamlImporter{destination}.importFromYamlOffline(yamlPath, ImportMode::Restore));
-    auto const expected = std::vector<Credit>{{.name = "Omitted", .kind = CreditKind::Conductor},
-                                              {.name = "Empty", .kind = CreditKind::Ensemble},
-                                              {.name = "Quoted", .kind = CreditKind::Soloist},
-                                              {.name = "Blank"},
-                                              {.name = "Null", .role = "null"},
-                                              {.name = "Tilde", .role = "~"},
-                                              {.name = "NBSP", .role = "\xc2\xa0"}};
+    auto const expected = std::vector<Credit>{
+      {.name = "Omitted", .kind = CreditKind::Conductor},
+      {.name = "Empty", .kind = CreditKind::Ensemble},
+      {.name = "Quoted", .kind = CreditKind::Soloist},
+      {.name = "Blank"},
+      {.name = "Null", .role = "null"},
+      {.name = "Tilde", .role = "~"},
+      {.name = "NBSP", .role = "\xc2\xa0"},
+    };
     withTrack(destination,
               "song.flac",
               [&](TrackView const& view)
@@ -198,7 +206,9 @@ namespace ao::rt::test
   TEST_CASE("LibraryYaml - every metadata mode preserves omitted merge credits and replaces present credits")
   {
     auto const original = std::vector<Credit>{
-      {.name = "Curated", .kind = CreditKind::Soloist, .role = "Piano"}, {.name = "Other", .role = "Guitar"}};
+      {.name = "Curated", .kind = CreditKind::Soloist, .role = "Piano"},
+      {.name = "Other", .role = "Guitar"},
+    };
 
     for (auto const mode : {ExportMode::Full, ExportMode::Metadata, ExportMode::Delta})
     {
@@ -209,13 +219,15 @@ namespace ao::rt::test
         writeScanFlacMetadataFixture(temp.path() / "song.flac", {"CONDUCTOR=File", "PERFORMER=File performer"});
         auto ml = library::test::makeTestMusicLibrary(temp.path(), temp.path() / "db");
         library::test::addTrack(ml,
-                                library::test::TrackSpec{.work = "Work",
-                                                         .movement = "Movement",
-                                                         .recordingDate = {.year = 1955},
-                                                         .credits = original,
-                                                         .uri = "song.flac",
-                                                         .movementNumber = 2,
-                                                         .movementTotal = 4});
+                                library::test::TrackSpec{
+                                  .work = "Work",
+                                  .movement = "Movement",
+                                  .recordingDate = {.year = 1955},
+                                  .credits = original,
+                                  .uri = "song.flac",
+                                  .movementNumber = 2,
+                                  .movementTotal = 4,
+                                });
         auto const yamlPath = temp.path() / "merge.yaml";
         writeDocument(yamlPath, trackDocument(std::string{"      title: Retitled\n"} + overlay, mode));
         REQUIRE(LibraryYamlImporter{ml}.importFromYamlOffline(yamlPath, ImportMode::Merge));
@@ -403,14 +415,15 @@ namespace ao::rt::test
 
     SECTION("literal null tilde quoted whitespace and noncanonical precision change nothing")
     {
-      for (auto const [fields, token] : std::to_array<std::pair<std::string_view, std::string_view>>(
-             {{"      recording-date: null\n", "null"},
-              {"      recording-date: ~\n", "~"},
-              {"      recording-date: ' '\n", " "},
-              {"      recording-date: \"      \"\n", "      "},
-              {"      recording-date: \"\\t\"\n", "\t"},
-              {"      recording-date: '1981-5'\n", "1981-5"},
-              {"      recording-date: ' 1981'\n", " 1981"}}))
+      for (auto const [fields, token] : std::to_array<std::pair<std::string_view, std::string_view>>({
+             {"      recording-date: null\n", "null"},
+             {"      recording-date: ~\n", "~"},
+             {"      recording-date: ' '\n", " "},
+             {"      recording-date: \"      \"\n", "      "},
+             {"      recording-date: \"\\t\"\n", "\t"},
+             {"      recording-date: '1981-5'\n", "1981-5"},
+             {"      recording-date: ' 1981'\n", " 1981"},
+           }))
       {
         CAPTURE(fields);
         writeDocument(yamlPath, trackDocument(fields));

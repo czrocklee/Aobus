@@ -25,7 +25,11 @@ namespace ao::audio::test
     PcmFormat identifiedPcm(std::uint8_t channels, std::uint32_t speakerMask)
     {
       return {
-        .sampleRate = 48000, .channels = channels, .encoding = SampleEncoding::Signed16Le, .speakerMask = speakerMask};
+        .sampleRate = 48000,
+        .channels = channels,
+        .encoding = SampleEncoding::Signed16Le,
+        .speakerMask = speakerMask,
+      };
     }
 
     flow::Graph mappedChannelGraph(std::uint8_t channels = 2, std::uint32_t speakerMask = 0x3)
@@ -35,28 +39,39 @@ namespace ao::audio::test
       return {
         .nodes =
           {
-            {.id = "ao-source",
-             .type = flow::NodeType::Source,
-             .optFormat = SignalFormat{.sampleRate = 48000,
-                                       .channels = channels,
-                                       .precisionBits = 16,
-                                       .sampleKind = SampleKind::Integer,
-                                       .speakerMask = speakerMask},
-             .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified}},
+            {
+              .id = "ao-source",
+              .type = flow::NodeType::Source,
+              .optFormat =
+                SignalFormat{
+                  .sampleRate = 48000,
+                  .channels = channels,
+                  .precisionBits = 16,
+                  .sampleKind = SampleKind::Integer,
+                  .speakerMask = speakerMask,
+                },
+              .sourceChannelLayout = {.origin = ChannelLayoutOrigin::Identified},
+            },
             {.id = "decoder", .type = flow::NodeType::Decoder, .optFormat = identifiedPcm(channels, speakerMask)},
             {.id = "engine", .type = flow::NodeType::Engine, .optFormat = identifiedPcm(channels, speakerMask)},
-            {.id = "stream",
-             .type = flow::NodeType::Stream,
-             .optFormat = identifiedPcm(channels, speakerMask),
-             .channelDelivery = {.isMapped = true}},
-            {.id = "mixer",
-             .type = flow::NodeType::Intermediary,
-             .optFormat = identifiedPcm(channels, speakerMask),
-             .channelDelivery = {.isMapped = true}},
-            {.id = "sink",
-             .type = flow::NodeType::Sink,
-             .optFormat = identifiedPcm(channels, speakerMask),
-             .channelDelivery = {.isMapped = true}},
+            {
+              .id = "stream",
+              .type = flow::NodeType::Stream,
+              .optFormat = identifiedPcm(channels, speakerMask),
+              .channelDelivery = {.isMapped = true},
+            },
+            {
+              .id = "mixer",
+              .type = flow::NodeType::Intermediary,
+              .optFormat = identifiedPcm(channels, speakerMask),
+              .channelDelivery = {.isMapped = true},
+            },
+            {
+              .id = "sink",
+              .type = flow::NodeType::Sink,
+              .optFormat = identifiedPcm(channels, speakerMask),
+              .channelDelivery = {.isMapped = true},
+            },
           },
         .connections =
           {
@@ -1120,22 +1135,28 @@ namespace ao::audio::test
   TEST_CASE("QualityAnalyzer - confidence follows only the selected active sink-reaching path")
   {
     auto graph = mappedChannelGraph();
-    graph.nodes.push_back({.id = "cycle-a",
-                           .type = flow::NodeType::Intermediary,
-                           .optFormat = identifiedPcm(1, 0x1),
-                           .channelDelivery = {.hasSharedConversion = true}});
+    graph.nodes.push_back({
+      .id = "cycle-a",
+      .type = flow::NodeType::Intermediary,
+      .optFormat = identifiedPcm(1, 0x1),
+      .channelDelivery = {.hasSharedConversion = true},
+    });
     graph.nodes.push_back({.id = "cycle-b", .type = flow::NodeType::Intermediary});
-    graph.nodes.push_back({.id = "disabled-sink",
-                           .type = flow::NodeType::Sink,
-                           .optFormat = identifiedPcm(4, 0x107),
-                           .channelDelivery = {.hasSharedConversion = true}});
+    graph.nodes.push_back({
+      .id = "disabled-sink",
+      .type = flow::NodeType::Sink,
+      .optFormat = identifiedPcm(4, 0x107),
+      .channelDelivery = {.hasSharedConversion = true},
+    });
     graph.nodes.push_back(
       {.id = "unrelated", .type = flow::NodeType::Source, .channelDelivery = {.hasSharedConversion = true}});
     graph.connections.insert(graph.connections.begin(),
-                             {{.sourceId = "engine", .destinationId = "cycle-a"},
-                              {.sourceId = "cycle-a", .destinationId = "cycle-b"},
-                              {.sourceId = "cycle-b", .destinationId = "cycle-a"},
-                              {.sourceId = "engine", .destinationId = "disabled-sink", .isActive = false}});
+                             {
+                               {.sourceId = "engine", .destinationId = "cycle-a"},
+                               {.sourceId = "cycle-a", .destinationId = "cycle-b"},
+                               {.sourceId = "cycle-b", .destinationId = "cycle-a"},
+                               {.sourceId = "engine", .destinationId = "disabled-sink", .isActive = false},
+                             });
 
     auto const result = analyzeAudioQuality(graph);
 
@@ -1149,10 +1170,12 @@ namespace ao::audio::test
   TEST_CASE("QualityAnalyzer - channel confidence uses the first active sink-reaching branch")
   {
     auto graph = mappedChannelGraph();
-    graph.nodes.push_back({.id = "alternate",
-                           .type = flow::NodeType::Sink,
-                           .optFormat = identifiedPcm(2, 0x30),
-                           .channelDelivery = {.isMapped = true}});
+    graph.nodes.push_back({
+      .id = "alternate",
+      .type = flow::NodeType::Sink,
+      .optFormat = identifiedPcm(2, 0x30),
+      .channelDelivery = {.isMapped = true},
+    });
     auto expectedConfidence = ChannelConfidence::Verified;
     auto expectedQuality = Quality::BitwisePerfect;
     auto const* expectedSink = "sink";

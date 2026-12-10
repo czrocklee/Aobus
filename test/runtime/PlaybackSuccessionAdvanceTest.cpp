@@ -526,7 +526,9 @@ namespace ao::rt::test
   {
     auto const gatePtr = std::make_shared<audio::test::BlockingPreparationGate>();
     auto fixture = PlaybackSuccessionTransportFixture{PlaybackSuccessionTransportFixtureConfig{
-      .blockingGatePtr = gatePtr, .blockedFileName = "transport-playable-1.flac"}};
+      .blockingGatePtr = gatePtr,
+      .blockedFileName = "transport-playable-1.flac",
+    }};
     auto releaseGuard = PreparationReleaseGuard{gatePtr};
     fixture.buildTwoTrackManualView();
     auto& transport = fixture.transport;

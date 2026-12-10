@@ -97,11 +97,13 @@ namespace ao::appkit::test
     public:
       EditorFixture(std::filesystem::path const& musicRoot, std::filesystem::path const& stateRoot)
         : _sessionFixture{musicRoot, stateRoot}
-        , _window{[[NSWindow alloc]
-            initWithContentRect:NSMakeRect(0, 0, kWindowWidth, kWindowHeight)
-                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
-                        backing:NSBackingStoreBuffered
-                          defer:NO]}
+        , _window{
+            [[NSWindow alloc]
+              initWithContentRect:NSMakeRect(0, 0, kWindowWidth, kWindowHeight)
+                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
+                          backing:NSBackingStoreBuffered
+                            defer:NO],
+          }
       {
         _window.title = @"Aobus authoring scenario";
         _window.releasedWhenClosed = NO;
@@ -1037,7 +1039,8 @@ namespace ao::appkit::test
       auto const replacements = std::array<library::Credit, 3>{
         library::Credit{.name = "Preview conductor", .kind = library::CreditKind::Conductor, .role = "direction"},
         library::Credit{.name = "Preview ensemble", .kind = library::CreditKind::Ensemble, .role = "strings"},
-        library::Credit{.name = "Preview soloist", .kind = library::CreditKind::Soloist, .role = "violin"}};
+        library::Credit{.name = "Preview soloist", .kind = library::CreditKind::Soloist, .role = "violin"},
+      };
 
       requireAdmission(model.beginProperties(std::array{trackId}), "Category previews must begin Properties");
       fixture.present();
@@ -1312,9 +1315,13 @@ namespace ao::appkit::test
       editText(fixture.editor().window, @"credit-role-0", @"pano");
       auto* const typingRole = requireTextField(fixture, @"credit-role-0");
       auto const typedEntries = std::array<library::Credit, 2>{
-        library::Credit{.name = "Ada", .role = "pano"}, library::Credit{.name = "Ada", .role = "piano"}};
+        library::Credit{.name = "Ada", .role = "pano"},
+        library::Credit{.name = "Ada", .role = "piano"},
+      };
       auto const interruptedEntries = std::array<library::Credit, 2>{
-        library::Credit{.name = "Ad!a", .role = "pano"}, library::Credit{.name = "Ada", .role = "pi!ano"}};
+        library::Credit{.name = "Ad!a", .role = "pano"},
+        library::Credit{.name = "Ada", .role = "pi!ano"},
+      };
 
       // Programmatic native text insertion, not physical keyboard or accessibility evidence.
       // Select each field once; consecutive interior edits must not replace it or move the caret.
@@ -1409,10 +1416,11 @@ namespace ao::appkit::test
       editText(fixture.editor().window, @"genre", @"Credits composed save");
       click(@"save");
       requireWaitUntil([&] { return model.state().completed; }, "Composed native Credits Save must complete");
-      auto const expected =
-        std::vector<library::Credit>{{.name = "Leader", .kind = library::CreditKind::Conductor, .role = "director"},
-                                     {.name = "Ada", .role = "piano"},
-                                     {.name = "Ada", .role = "piano"}};
+      auto const expected = std::vector<library::Credit>{
+        {.name = "Leader", .kind = library::CreditKind::Conductor, .role = "director"},
+        {.name = "Ada", .role = "piano"},
+        {.name = "Ada", .role = "piano"},
+      };
       AO_INVARIANT(
         storedCredits(trackId) == expected && revision() == before + 1 &&
           library.snapshot().trackRow(trackId)->genre == "Credits composed save" &&
@@ -2150,16 +2158,18 @@ namespace ao::appkit::test
     void verifyCompletionSourceChanges(EditorFixture& fixture, NSTextField* field, NSTextView* editor)
     {
       auto optQueriedText = std::optional<std::string>{};
-      auto completion = EntryCompletionAdapter{
-        field,
-        fixture.session().catalog(),
-        [&](std::string_view text, std::size_t cursor) -> std::optional<rt::CompletionResult>
-        {
-          optQueriedText = text;
-          return rt::CompletionResult{.replaceBegin = cursor,
-                                      .replaceEnd = text.size(),
-                                      .items = {{.displayText = "Title", .insertText = "$title"}}};
-        }};
+      auto completion =
+        EntryCompletionAdapter{field,
+                               fixture.session().catalog(),
+                               [&](std::string_view text, std::size_t cursor) -> std::optional<rt::CompletionResult>
+                               {
+                                 optQueriedText = text;
+                                 return rt::CompletionResult{
+                                   .replaceBegin = cursor,
+                                   .replaceEnd = text.size(),
+                                   .items = {{.displayText = "Title", .insertText = "$title"}},
+                                 };
+                               }};
       auto const offer = [&](NSString* source, NSUInteger caret)
       {
         editor.string = source;
@@ -2830,10 +2840,15 @@ namespace ao::appkit::test
       {
         return rt::TrackChangeRecord{
           .trackId = trackId,
-          .fields = {{.field = "title",
-                      .oldValue = "",
-                      .newValue = "",
-                      .optReason = rt::TrackFieldChangeReason::ExplicitClearRecorded}},
+          .fields =
+            {
+              {
+                .field = "title",
+                .oldValue = "",
+                .newValue = "",
+                .optReason = rt::TrackFieldChangeReason::ExplicitClearRecorded,
+              },
+            },
         };
       };
       // Only an ordinary blank still needs an authored clear; displayed text alone cannot tell them apart.

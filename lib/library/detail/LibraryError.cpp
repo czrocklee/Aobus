@@ -16,9 +16,11 @@ namespace ao::library::detail
 {
   Error oversizedResourceError(std::size_t const byteLength, std::source_location const loc)
   {
-    return {.code = Error::Code::ValueTooLarge,
-            .message = std::format("Resource content of {} bytes exceeds the stored length field", byteLength),
-            .location = loc};
+    return {
+      .code = Error::Code::ValueTooLarge,
+      .message = std::format("Resource content of {} bytes exceeds the stored length field", byteLength),
+      .location = loc,
+    };
   }
 
   [[noreturn]] void throwLibraryError(Error error)

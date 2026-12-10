@@ -398,13 +398,16 @@ namespace ao::tui
           { return childId != current.id && childId != kInvalidListId && _tree.rowsById.contains(childId); });
 
         _projection.push_back(ProjectedNavigationRow{
-          .row = ListNavigationRow{.id = current.id,
-                                   .parentId = source.parentId,
-                                   .name = source.name,
-                                   .detail = source.localExpression,
-                                   .path = path,
-                                   .depth = current.depth,
-                                   .hasChildren = hasChildren},
+          .row =
+            ListNavigationRow{
+              .id = current.id,
+              .parentId = source.parentId,
+              .name = source.name,
+              .detail = source.localExpression,
+              .path = path,
+              .depth = current.depth,
+              .hasChildren = hasChildren,
+            },
           .traversalParentId = current.parentId,
           .nameKey = std::move(nameKey),
           .pathKey = std::move(pathKey),

@@ -70,8 +70,13 @@ namespace ao::library::detail
     auto const extent = Extent{bytes.data(), bytes.size()};
     auto const observe = [bytes]
     {
-      return ObservedResourceDescriptor{.descriptor = {.digest = utility::computeSha256(bytes),
-                                                       .byteLength = static_cast<std::uint32_t>(bytes.size())}};
+      return ObservedResourceDescriptor{
+        .descriptor =
+          {
+            .digest = utility::computeSha256(bytes),
+            .byteLength = static_cast<std::uint32_t>(bytes.size()),
+          },
+      };
     };
 
     if (!_optFirstCover)
@@ -271,18 +276,22 @@ namespace ao::library::detail
   {
     try
     {
-      auto const work = TrackWorkBlock{.workId = terms.resolve(_work),
-                                       .movementId = terms.resolve(_movement),
-                                       .movementNumber = _movementNumber,
-                                       .movementTotal = _movementTotal};
+      auto const work = TrackWorkBlock{
+        .workId = terms.resolve(_work),
+        .movementId = terms.resolve(_movement),
+        .movementNumber = _movementNumber,
+        .movementTotal = _movementTotal,
+      };
       auto credits = std::vector<TrackCreditEntry>{};
       credits.reserve(_credits.size());
 
       for (auto const& credit : _credits)
       {
-        credits.push_back({.nameId = terms.resolve(credit.name),
-                           .roleId = terms.resolve(credit.role),
-                           .kind = static_cast<std::uint8_t>(credit.kind)});
+        credits.push_back({
+          .nameId = terms.resolve(credit.name),
+          .roleId = terms.resolve(credit.role),
+          .kind = static_cast<std::uint8_t>(credit.kind),
+        });
       }
 
       auto pairs = std::vector<std::pair<DictionaryId, std::string>>{};

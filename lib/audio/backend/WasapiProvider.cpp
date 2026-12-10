@@ -197,10 +197,12 @@ namespace ao::audio::backend
         auto utf8Id = detail::wideToUtf8(wideId);
         auto name = friendlyName(device.Get(), utf8Id);
 
-        devices.push_back({.id = DeviceId{std::move(utf8Id)},
-                           .displayName = std::move(name),
-                           .isDefault = (wideId == defaultId),
-                           .backendId = kBackendWasapi});
+        devices.push_back({
+          .id = DeviceId{std::move(utf8Id)},
+          .displayName = std::move(name),
+          .isDefault = (wideId == defaultId),
+          .backendId = kBackendWasapi,
+        });
       }
 
       // PlaybackService auto-selects the first device of the first backend, so
@@ -814,8 +816,10 @@ namespace ao::audio::backend
   BackendProvider::Status WasapiProvider::status() const
   {
     auto const controlPtr = _implPtr->controlPtr;
-    return {.descriptor = {.id = kBackendWasapi, .supportedProfiles = {{.id = kProfileShared}}},
-            .devices = controlPtr->devices()};
+    return {
+      .descriptor = {.id = kBackendWasapi, .supportedProfiles = {{.id = kProfileShared}}},
+      .devices = controlPtr->devices(),
+    };
   }
 
   std::unique_ptr<Backend> WasapiProvider::createBackend(Device const& device, ProfileId const& /*profile*/)

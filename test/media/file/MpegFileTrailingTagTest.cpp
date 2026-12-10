@@ -437,26 +437,32 @@ namespace ao::media::file::mpeg::test
       // The 393-byte fragment leaves the declared frame 24 tag bytes short;
       // the fake MPEG2 Layer III header (32 kbit/s, 22050 Hz) then spans
       // 576/8 * 32000 / 22050 = 104 bytes to exactly EOF.
-      {.name = "version",
-       .fragmentBytes = 393,
-       .fakeOffsetInTag = 24,
-       .fakeHeader = {0xFF, 0xF3, 0x40, 0x00},
-       .expectedPayloadBytes = 2478},
+      {
+        .name = "version",
+        .fragmentBytes = 393,
+        .fakeOffsetInTag = 24,
+        .fakeHeader = {0xFF, 0xF3, 0x40, 0x00},
+        .expectedPayloadBytes = 2478,
+      },
       // The fake MPEG1 Layer II header (32 kbit/s, 44100 Hz) spans
       // 1152/8 * 32000 / 44100 = 104 bytes to exactly EOF.
-      {.name = "layer",
-       .fragmentBytes = 393,
-       .fakeOffsetInTag = 24,
-       .fakeHeader = {0xFF, 0xFD, 0x10, 0x00},
-       .expectedPayloadBytes = 2478},
+      {
+        .name = "layer",
+        .fragmentBytes = 393,
+        .fakeOffsetInTag = 24,
+        .fakeHeader = {0xFF, 0xFD, 0x10, 0x00},
+        .expectedPayloadBytes = 2478,
+      },
       // The 385-byte fragment leaves the declared frame 32 tag bytes short;
       // the fake MPEG1 Layer III header (32 kbit/s, 48000 Hz) then spans
       // 144 * 32000 / 48000 = 96 bytes to exactly EOF.
-      {.name = "sampling rate",
-       .fragmentBytes = 385,
-       .fakeOffsetInTag = 32,
-       .fakeHeader = {0xFF, 0xFB, 0x14, 0x00},
-       .expectedPayloadBytes = 2470},
+      {
+        .name = "sampling rate",
+        .fragmentBytes = 385,
+        .fakeOffsetInTag = 32,
+        .fakeHeader = {0xFF, 0xFB, 0x14, 0x00},
+        .expectedPayloadBytes = 2470,
+      },
     });
 
     for (auto const& incompatibleCase : cases)

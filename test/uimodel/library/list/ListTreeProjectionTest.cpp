@@ -63,8 +63,10 @@ namespace ao::uimodel::test
     auto const childId = ListId{3};
     auto const projection = buildListTreeProjection(
       ao::test::englishMessageCatalog(),
-      std::vector{rt::ListNode{.id = childId, .parentId = parentId, .name = "Smart Child", .expression = "genre:rock"},
-                  rt::ListNode{.id = parentId, .parentId = kInvalidListId, .name = "Parent"}});
+      std::vector{
+        rt::ListNode{.id = childId, .parentId = parentId, .name = "Smart Child", .expression = "genre:rock"},
+        rt::ListNode{.id = parentId, .parentId = kInvalidListId, .name = "Parent"},
+      });
 
     CHECK(projection.rootIds == std::vector{rt::kAllTracksListId, parentId});
 
@@ -107,10 +109,12 @@ namespace ao::uimodel::test
   {
     auto const orphanId = ListId{4};
     auto const selfParentId = ListId{5};
-    auto const projection = buildListTreeProjection(
-      ao::test::englishMessageCatalog(),
-      std::vector{rt::ListNode{.id = orphanId, .parentId = ListId{999}, .name = "Orphan"},
-                  rt::ListNode{.id = selfParentId, .parentId = selfParentId, .name = "Self Parent"}});
+    auto const projection =
+      buildListTreeProjection(ao::test::englishMessageCatalog(),
+                              std::vector{
+                                rt::ListNode{.id = orphanId, .parentId = ListId{999}, .name = "Orphan"},
+                                rt::ListNode{.id = selfParentId, .parentId = selfParentId, .name = "Self Parent"},
+                              });
 
     auto const& allTracks = projection.rowsById.at(rt::kAllTracksListId);
     CHECK(allTracks.childIds.empty());

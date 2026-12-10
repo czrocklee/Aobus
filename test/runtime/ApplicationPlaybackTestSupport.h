@@ -77,7 +77,8 @@ namespace ao::rt::test
     // The storage box is a test-only destruction seam: production composition
     // stores the nonmovable service directly in its final owner.
     std::unique_ptr<PlaybackStorage> playbackStoragePtr{
-      std::make_unique<PlaybackStorage>(playbackBootstrap, executor, succession, libraryFixture.library(), changes)};
+      std::make_unique<PlaybackStorage>(playbackBootstrap, executor, succession, libraryFixture.library(), changes),
+    };
     PlaybackService& playback{playbackStoragePtr->playback};
   };
 

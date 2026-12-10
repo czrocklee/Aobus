@@ -85,9 +85,13 @@ namespace ao::library::test
       RoundtripManifest{.uri = "epoch-zero.flac", .optMtime = FileTimestamp{.seconds = 0, .nanoseconds = 0}},
       RoundtripManifest{.uri = "absent.flac"},
       RoundtripManifest{
-        .uri = "negative.flac", .optMtime = FileTimestamp{.seconds = -11644473600, .nanoseconds = 123456789}},
+        .uri = "negative.flac",
+        .optMtime = FileTimestamp{.seconds = -11644473600, .nanoseconds = 123456789},
+      },
       RoundtripManifest{
-        .uri = "wide.flac", .optMtime = FileTimestamp{.seconds = 987654321098765, .nanoseconds = 999999999}},
+        .uri = "wide.flac",
+        .optMtime = FileTimestamp{.seconds = 987654321098765, .nanoseconds = 999999999},
+      },
     };
 
     auto fixture = LibraryStoreFixture{};

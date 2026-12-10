@@ -28,8 +28,10 @@ namespace ao::uimodel::test
     auto store = TrackColumnLayouts{changes};
     auto events = std::vector<ListId>{};
     auto const sub = store.signalChanged().connect([&events](ListId listId) noexcept { events.push_back(listId); });
-    auto const layout = std::vector{TrackColumnState{.field = rt::TrackField::Album, .width = 230, .weight = -1.0},
-                                    TrackColumnState{.field = rt::TrackField::Title, .width = -1, .weight = 1.25}};
+    auto const layout = std::vector{
+      TrackColumnState{.field = rt::TrackField::Album, .width = 230, .weight = -1.0},
+      TrackColumnState{.field = rt::TrackField::Title, .width = -1, .weight = 1.25},
+    };
 
     store.updateLayout(kInvalidListId, layout);
     CHECK(store.layoutForList(kInvalidListId).empty());

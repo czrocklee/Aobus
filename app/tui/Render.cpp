@@ -124,9 +124,11 @@ namespace ao::tui
     };
 
     constexpr auto kHelpPaneRowSpecs = std::to_array<HelpPaneRowSpec>({
-      {.groupId = i18n::MessageId::TuiKeyGroupNavigation,
-       .descriptionId = i18n::MessageId::TuiGoToTitle,
-       .command = ":goto"},
+      {
+        .groupId = i18n::MessageId::TuiKeyGroupNavigation,
+        .descriptionId = i18n::MessageId::TuiGoToTitle,
+        .command = ":goto",
+      },
       {.descriptionId = i18n::MessageId::TuiShellHelpCurrentTrack, .command = ":current"},
       {.descriptionId = i18n::MessageId::TuiGoToArtist, .command = ":artist"},
       {.descriptionId = i18n::MessageId::TuiGoToAlbum, .command = ":album"},
@@ -141,16 +143,20 @@ namespace ao::tui
       {.descriptionId = i18n::MessageId::TuiShellDetailSortColumn, .command = ":sort <column-id>"},
       {.descriptionId = i18n::MessageId::TuiShellHelpReloadList, .command = ":reload"},
       {.descriptionId = i18n::MessageId::TuiShellHelpScan, .command = ":scan / :scan cancel"},
-      {.groupId = i18n::MessageId::TrackPresentationListOrder,
-       .descriptionId = i18n::MessageId::ListMoveUp,
-       .command = ":order up"},
+      {
+        .groupId = i18n::MessageId::TrackPresentationListOrder,
+        .descriptionId = i18n::MessageId::ListMoveUp,
+        .command = ":order up",
+      },
       {.descriptionId = i18n::MessageId::ListMoveDown, .command = ":order down"},
       {.descriptionId = i18n::MessageId::ListMoveToTop, .command = ":order top"},
       {.descriptionId = i18n::MessageId::ListMoveToBottom, .command = ":order bottom"},
       {.descriptionId = i18n::MessageId::ListResetOrder, .command = ":order reset"},
-      {.groupId = i18n::MessageId::TuiKeyGroupPlayback,
-       .descriptionId = i18n::MessageId::TuiShellHelpPlayback,
-       .command = ":play :pause :stop"},
+      {
+        .groupId = i18n::MessageId::TuiKeyGroupPlayback,
+        .descriptionId = i18n::MessageId::TuiShellHelpPlayback,
+        .command = ":play :pause :stop",
+      },
       {.descriptionId = i18n::MessageId::PlaybackControlPreviousTrack, .command = ":previous"},
       {.descriptionId = i18n::MessageId::PlaybackControlNextTrack, .command = ":next"},
       {.descriptionId = i18n::MessageId::PlaybackActionToggleShuffle, .command = ":shuffle"},
@@ -159,14 +165,18 @@ namespace ao::tui
       {.descriptionId = i18n::MessageId::TuiSettingsSeekForward},
       {.descriptionId = i18n::MessageId::TuiSettingsVolumeDown},
       {.descriptionId = i18n::MessageId::TuiSettingsVolumeUp},
-      {.groupId = i18n::MessageId::TuiKeyGroupSelection,
-       .descriptionId = i18n::MessageId::TuiShellHelpSelect,
-       .command = ":select toggle / :select visual / :select all / :select clear"},
+      {
+        .groupId = i18n::MessageId::TuiKeyGroupSelection,
+        .descriptionId = i18n::MessageId::TuiShellHelpSelect,
+        .command = ":select toggle / :select visual / :select all / :select clear",
+      },
       {.descriptionId = i18n::MessageId::TuiShellDetailEditProperties, .command = ":edit"},
       {.descriptionId = i18n::MessageId::TuiShellDetailEditTags, .command = ":tags"},
-      {.groupId = i18n::MessageId::TuiKeyGroupPanels,
-       .descriptionId = i18n::MessageId::TuiShellHelpChooseList,
-       .command = ":lists"},
+      {
+        .groupId = i18n::MessageId::TuiKeyGroupPanels,
+        .descriptionId = i18n::MessageId::TuiShellHelpChooseList,
+        .command = ":lists",
+      },
       {.descriptionId = i18n::MessageId::ListNew, .command = ":list new"},
       {.descriptionId = i18n::MessageId::ListEdit, .command = ":list edit"},
       {.descriptionId = i18n::MessageId::ListDelete, .command = ":list delete"},
@@ -180,9 +190,11 @@ namespace ao::tui
       {.descriptionId = i18n::MessageId::TuiShellHelpChooseView, .command = ":views"},
       {.descriptionId = i18n::MessageId::TuiShellHelpNotifications, .command = ":notifications"},
       {.descriptionId = i18n::MessageId::TuiShellHelpSwitchPresentation, .command = ":view <id>"},
-      {.groupId = i18n::MessageId::TuiKeyGroupApplication,
-       .descriptionId = i18n::MessageId::SettingsTitle,
-       .command = ":settings"},
+      {
+        .groupId = i18n::MessageId::TuiKeyGroupApplication,
+        .descriptionId = i18n::MessageId::SettingsTitle,
+        .command = ":settings",
+      },
       {.descriptionId = i18n::MessageId::TuiShellHelpQuit, .command = ":quit"},
     });
     constexpr std::int32_t kHelpPaneColumnGap = 2;
@@ -330,7 +342,10 @@ namespace ao::tui
       auto const availableColumns = bodyColumns - gap;
       auto const shortcutColumns = std::min(help.shortcutColumns, availableColumns / 2);
       return HelpPaneColumnWidths{
-        .shortcut = shortcutColumns, .description = availableColumns - shortcutColumns, .gap = gap};
+        .shortcut = shortcutColumns,
+        .description = availableColumns - shortcutColumns,
+        .gap = gap,
+      };
     }
 
     ftxui::Element fixedHelpText(std::string_view const value, std::int32_t const columns)
@@ -447,8 +462,10 @@ namespace ao::tui
         valuePtr = std::move(valuePtr) | bold | style::accent();
       }
 
-      return hbox({text(fitCellText(detailLabelText(line.label, split.labelColumns), split.labelColumns)) | dim,
-                   std::move(valuePtr) | xflex});
+      return hbox({
+        text(fitCellText(detailLabelText(line.label, split.labelColumns), split.labelColumns)) | dim,
+        std::move(valuePtr) | xflex,
+      });
     }
 
     // Names each shown kind that has a digit; later kinds are reached through Ctrl-K.
@@ -729,10 +746,11 @@ namespace ao::tui
     auto const workspaceOffset = std::max(0, columns - (options.separateBorders ? 0 : 1));
     auto const offset = [](std::int32_t width) { return filler() | size(WIDTH, EQUAL, width); };
 
-    return dbox(
-      {hbox({std::move(workspacePtr) | flex, offset(workspaceOffset)}),
-       hbox({filler(), std::move(detailPtr)}),
-       hbox({filler(), style::panelDivider("›", toggleBox, hovered, options), offset(std::max(0, columns - 1))})});
+    return dbox({
+      hbox({std::move(workspacePtr) | flex, offset(workspaceOffset)}),
+      hbox({filler(), std::move(detailPtr)}),
+      hbox({filler(), style::panelDivider("›", toggleBox, hovered, options), offset(std::max(0, columns - 1))}),
+    });
   }
 
   ftxui::Element collapsedDetailPane(ftxui::Element workspacePtr,
@@ -851,10 +869,11 @@ namespace ao::tui
     auto panelPtr =
       style::titledPanel(
         title,
-        vbox(
-          {(mouseRegions != nullptr ? style::scrollablePanelBody : style::panelBody)(std::move(bodyPtr)),
-           style::panelBody(separator()),
-           style::panelBody(text(ellipsizeToCellWidth(help.footer, style::popupPanelBodyColumns(columns))) | dim)})) |
+        vbox({
+          (mouseRegions != nullptr ? style::scrollablePanelBody : style::panelBody)(std::move(bodyPtr)),
+          style::panelBody(separator()),
+          style::panelBody(text(ellipsizeToCellWidth(help.footer, style::popupPanelBodyColumns(columns))) | dim),
+        })) |
       size(WIDTH, EQUAL, columns);
     return mouseRegions != nullptr ? mousePanel(std::move(panelPtr), *mouseRegions) : std::move(panelPtr);
   }

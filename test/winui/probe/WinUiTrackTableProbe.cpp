@@ -1167,10 +1167,12 @@ namespace
         TrackColumnState{.field = TrackField::Composer, .weight = 4.0, .visibility = TrackColumnVisibility::Show};
       auto const numberFieldId = ao::rt::trackFieldId(TrackField::DisplayTrackNumber);
       _columnLayoutsPtr->updateLayout(listId,
-                                      {TrackColumnState{.field = TrackField::Title, .weight = 3.0},
-                                       hiddenDuration,
-                                       unavailableComposer,
-                                       TrackColumnState{.field = TrackField::DisplayTrackNumber, .width = 91}});
+                                      {
+                                        TrackColumnState{.field = TrackField::Title, .weight = 3.0},
+                                        hiddenDuration,
+                                        unavailableComposer,
+                                        TrackColumnState{.field = TrackField::DisplayTrackNumber, .width = 91},
+                                      });
       _trackListPtr->setViewportWidth(800.0, 0.0);
 
       auto const composerRes = _trackListPtr->setColumnVisible("composer", false);
@@ -2364,9 +2366,11 @@ namespace
       _revealTrackId = _seededTrackIds[30];
       clearSelectionPublications();
 
-      auto const revealRes = _trackListPtr->revealTrack({.trackId = _revealTrackId,
-                                                         .preferredViewId = _trackListPtr->viewId(),
-                                                         .preferredListId = _trackListPtr->activeListId()});
+      auto const revealRes = _trackListPtr->revealTrack({
+        .trackId = _revealTrackId,
+        .preferredViewId = _trackListPtr->viewId(),
+        .preferredListId = _trackListPtr->activeListId(),
+      });
 
       if (!revealRes)
       {
@@ -2516,7 +2520,10 @@ namespace
 
       clearSelectionPublications();
       auto const revealRes = _trackListPtr->revealTrack(ao::rt::PlaybackRevealTrackRequest{
-        .trackId = _revealTrackId, .preferredListId = _membershipListId, .fromPlaybackSource = true});
+        .trackId = _revealTrackId,
+        .preferredListId = _membershipListId,
+        .fromPlaybackSource = true,
+      });
 
       if (!revealRes)
       {
@@ -3437,13 +3444,13 @@ namespace
             .type = "box",
             .props = {{"orientation", ao::uimodel::LayoutValue{std::string{"horizontal"}}}},
             .layout = {{"heightRequest", ao::uimodel::LayoutValue{56.0}},
-                       {"styleKey", ao::uimodel::LayoutValue{std::string{"ProbeNavigationToolbarStyle"}}}},
+                       {"styleKey", ao::uimodel::LayoutValue{std::string{"ProbeNavigationToolbarStyle"}}},},
             .children = {{.id = "probe-navigation-presentation",
                           .type = "track.presentationButton",
                           .layout = {{"widthRequest", ao::uimodel::LayoutValue{112.0}},
-                                     {"valign", ao::uimodel::LayoutValue{std::string{"center"}}}}}},
-          }},
-        }},
+                                     {"valign", ao::uimodel::LayoutValue{std::string{"center"}}},},},},
+          },},
+        },},
       };
       auto builtRes = _registryPtr->build(context, node);
 
@@ -4065,9 +4072,11 @@ namespace
       auto spec = ao::rt::builtinTrackPresentationPreset(BuiltinPreset::Albums).spec;
       spec.presetId = kTrackNumberAliasesPresetId;
       spec.visibleFields = {TrackField::DisplayTrackNumber, TrackField::TrackNumber, TrackField::Title};
-      _presentationCatalogPtr->addCustomPresentation({.label = "Track number aliases",
-                                                      .optBasePresetId = ao::rt::TrackPresetId{BuiltinPreset::Albums},
-                                                      .spec = spec});
+      _presentationCatalogPtr->addCustomPresentation({
+        .label = "Track number aliases",
+        .optBasePresetId = ao::rt::TrackPresetId{BuiltinPreset::Albums},
+        .spec = spec,
+      });
       auto const appliedRes =
         _runtime->workspace().setActivePresentation(kTrackNumberAliasesPresetId, {.recordHistory = false});
 

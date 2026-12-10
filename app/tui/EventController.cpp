@@ -219,9 +219,11 @@ namespace ao::tui
 
   GoToMenuState EventController::goToMenuState() const
   {
-    return {.nowPlaying = _playback.snapshot().transport.nowPlaying,
-            .canGoBack = _library.canNavigateBack(),
-            .canGoForward = _library.canNavigateForward()};
+    return {
+      .nowPlaying = _playback.snapshot().transport.nowPlaying,
+      .canGoBack = _library.canNavigateBack(),
+      .canGoForward = _library.canNavigateForward(),
+    };
   }
 
   bool EventController::tryHandleEvent(ftxui::Event const& event)
@@ -363,9 +365,11 @@ namespace ao::tui
     auto const hit = _hitRegions.hitTestButton(
       _optLastMouse->x,
       _optLastMouse->y,
-      {.isTextInputActive = _shell.isInputActive() || _settings.isActive() || _trackEdit.isActive() ||
-                            _listAuthoring.isActive() || !_preferences.mouseEnabled || isExitWaiting(),
-       .isOverlayActive = isOverlayActive(_shell.overlay())});
+      {
+        .isTextInputActive = _shell.isInputActive() || _settings.isActive() || _trackEdit.isActive() ||
+                             _listAuthoring.isActive() || !_preferences.mouseEnabled || isExitWaiting(),
+        .isOverlayActive = isOverlayActive(_shell.overlay()),
+      });
 
     if (hit.hoveredButton != _hoveredButton || hit.isQualityHoverVisible != _qualityHoverVisible)
     {
@@ -1402,11 +1406,12 @@ namespace ao::tui
 
   bool EventController::tryHandleMouseMove(ftxui::Mouse const& mouse)
   {
-    auto const buttonHit =
-      _hitRegions.hitTestButton(mouse.x,
-                                mouse.y,
-                                HitTestContext{.isTextInputActive = _shell.isInputActive(),
-                                               .isOverlayActive = isOverlayActive(_shell.overlay())});
+    auto const buttonHit = _hitRegions.hitTestButton(mouse.x,
+                                                     mouse.y,
+                                                     HitTestContext{
+                                                       .isTextInputActive = _shell.isInputActive(),
+                                                       .isOverlayActive = isOverlayActive(_shell.overlay()),
+                                                     });
     bool handled = false;
 
     if (_hoveredButton != buttonHit.hoveredButton)

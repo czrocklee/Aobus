@@ -424,9 +424,11 @@ namespace ao::rt
         }
       }
 
-      return SegmentFacts{.segment = {.startFrame = *startRes, .frameCount = *countRes, .ordinal = *ordinalRes},
-                          .totalFrames = *totalRes,
-                          .sampleRate = SampleRate{*rateRes}};
+      return SegmentFacts{
+        .segment = {.startFrame = *startRes, .frameCount = *countRes, .ordinal = *ordinalRes},
+        .totalFrames = *totalRes,
+        .sampleRate = SampleRate{*rateRes},
+      };
     }
 
     Result<> validateCarrierRanges(std::vector<library::TrackSegment> segments, std::uint64_t totalFrames)
@@ -2520,13 +2522,15 @@ namespace ao::rt
       return std::unexpected{snapshotRes.error()};
     }
 
-    return PreparedTrack{.yamlId = validatedTrack.yamlId,
-                         .uri = validatedTrack.uri,
-                         .optExistingTrackId = optExistingTrackId,
-                         .optSegment = validatedTrack.optSegment,
-                         .builder = std::move(*snapshotRes),
-                         .manifest = std::move(manifestBuilder),
-                         .fileFactsChanged = *fileFactsRes};
+    return PreparedTrack{
+      .yamlId = validatedTrack.yamlId,
+      .uri = validatedTrack.uri,
+      .optExistingTrackId = optExistingTrackId,
+      .optSegment = validatedTrack.optSegment,
+      .builder = std::move(*snapshotRes),
+      .manifest = std::move(manifestBuilder),
+      .fileFactsChanged = *fileFactsRes,
+    };
   }
 
   Result<> LibraryYamlImporter::Impl::importTracks(std::vector<PreparedTrack> const& tracks,
@@ -2882,25 +2886,39 @@ namespace ao::rt
     constexpr auto kMetadataDispatch = std::to_array<Dispatch>({
       {.field = rt::TrackField::Artist, .stringSetter = [](auto& metadata, auto value) { metadata.artist(value); }},
       {.field = rt::TrackField::Album, .stringSetter = [](auto& metadata, auto value) { metadata.album(value); }},
-      {.field = rt::TrackField::AlbumArtist,
-       .stringSetter = [](auto& metadata, auto value) { metadata.albumArtist(value); }},
+      {
+        .field = rt::TrackField::AlbumArtist,
+        .stringSetter = [](auto& metadata, auto value) { metadata.albumArtist(value); },
+      },
       {.field = rt::TrackField::Composer, .stringSetter = [](auto& metadata, auto value) { metadata.composer(value); }},
       {.field = rt::TrackField::Genre, .stringSetter = [](auto& metadata, auto value) { metadata.genre(value); }},
       {.field = rt::TrackField::Work, .stringSetter = [](auto& metadata, auto value) { metadata.work(value); }},
       {.field = rt::TrackField::Movement, .stringSetter = [](auto& metadata, auto value) { metadata.movement(value); }},
       {.field = rt::TrackField::Year, .numberSetter = [](auto& metadata, auto value) { metadata.year(value); }},
-      {.field = rt::TrackField::TrackNumber,
-       .numberSetter = [](auto& metadata, auto value) { metadata.trackNumber(value); }},
-      {.field = rt::TrackField::TrackTotal,
-       .numberSetter = [](auto& metadata, auto value) { metadata.trackTotal(value); }},
-      {.field = rt::TrackField::DiscNumber,
-       .numberSetter = [](auto& metadata, auto value) { metadata.discNumber(value); }},
-      {.field = rt::TrackField::DiscTotal,
-       .numberSetter = [](auto& metadata, auto value) { metadata.discTotal(value); }},
-      {.field = rt::TrackField::MovementNumber,
-       .numberSetter = [](auto& metadata, auto value) { metadata.movementNumber(value); }},
-      {.field = rt::TrackField::MovementTotal,
-       .numberSetter = [](auto& metadata, auto value) { metadata.movementTotal(value); }},
+      {
+        .field = rt::TrackField::TrackNumber,
+        .numberSetter = [](auto& metadata, auto value) { metadata.trackNumber(value); },
+      },
+      {
+        .field = rt::TrackField::TrackTotal,
+        .numberSetter = [](auto& metadata, auto value) { metadata.trackTotal(value); },
+      },
+      {
+        .field = rt::TrackField::DiscNumber,
+        .numberSetter = [](auto& metadata, auto value) { metadata.discNumber(value); },
+      },
+      {
+        .field = rt::TrackField::DiscTotal,
+        .numberSetter = [](auto& metadata, auto value) { metadata.discTotal(value); },
+      },
+      {
+        .field = rt::TrackField::MovementNumber,
+        .numberSetter = [](auto& metadata, auto value) { metadata.movementNumber(value); },
+      },
+      {
+        .field = rt::TrackField::MovementTotal,
+        .numberSetter = [](auto& metadata, auto value) { metadata.movementTotal(value); },
+      },
     });
 
     for (auto const& map : kMetadataDispatch)
@@ -3050,11 +3068,15 @@ namespace ao::rt
     };
 
     constexpr auto kPropertyDispatch = std::to_array<Dispatch>({
-      {.field = rt::TrackField::Duration,
-       .u32Setter = [](auto& prop, auto value) { prop.duration(std::chrono::milliseconds{value}); }},
+      {
+        .field = rt::TrackField::Duration,
+        .u32Setter = [](auto& prop, auto value) { prop.duration(std::chrono::milliseconds{value}); },
+      },
       {.field = rt::TrackField::Bitrate, .u32Setter = [](auto& prop, auto value) { prop.bitrate(Bitrate{value}); }},
-      {.field = rt::TrackField::SampleRate,
-       .u32Setter = [](auto& prop, auto value) { prop.sampleRate(SampleRate{value}); }},
+      {
+        .field = rt::TrackField::SampleRate,
+        .u32Setter = [](auto& prop, auto value) { prop.sampleRate(SampleRate{value}); },
+      },
       {.field = rt::TrackField::Channels, .u8Setter = [](auto& prop, auto value) { prop.channels(Channels{value}); }},
       {.field = rt::TrackField::BitDepth, .u8Setter = [](auto& prop, auto value) { prop.bitDepth(BitDepth{value}); }},
     });

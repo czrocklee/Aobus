@@ -20,7 +20,8 @@ namespace ao::audio::backend::detail::test
     auto devices = std::vector<Device>{
       {.id = DeviceId{"uid-z"}, .displayName = "Zeta", .isDefault = true, .backendId = kBackendCoreAudio},
       {.id = DeviceId{"uid-b"}, .displayName = "Beta", .backendId = kBackendCoreAudio},
-      {.id = DeviceId{"uid-a"}, .displayName = "Alpha", .backendId = kBackendCoreAudio}};
+      {.id = DeviceId{"uid-a"}, .displayName = "Alpha", .backendId = kBackendCoreAudio},
+    };
 
     auto ordered = orderCoreAudioDevices(std::move(devices), "uid-b");
 

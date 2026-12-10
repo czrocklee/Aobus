@@ -69,32 +69,36 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UCS-2 BE to UTF-8")
     {
-      auto input = std::vector{std::byte{0xFE},
-                               std::byte{0xFF},
-                               std::byte{0x00},
-                               std::byte{'T'},
-                               std::byte{0x00},
-                               std::byte{'e'},
-                               std::byte{0x00},
-                               std::byte{'s'},
-                               std::byte{0x00},
-                               std::byte{'t'}};
+      auto input = std::vector{
+        std::byte{0xFE},
+        std::byte{0xFF},
+        std::byte{0x00},
+        std::byte{'T'},
+        std::byte{0x00},
+        std::byte{'e'},
+        std::byte{0x00},
+        std::byte{'s'},
+        std::byte{0x00},
+        std::byte{'t'},
+      };
       auto output = convertToUtf8(input, Encoding::Ucs2);
       CHECK(output == "Test");
     }
 
     SECTION("UCS-2 LE to UTF-8")
     {
-      auto input = std::vector{std::byte{0xFF},
-                               std::byte{0xFE},
-                               std::byte{'T'},
-                               std::byte{0x00},
-                               std::byte{'e'},
-                               std::byte{0x00},
-                               std::byte{'s'},
-                               std::byte{0x00},
-                               std::byte{'t'},
-                               std::byte{0x00}};
+      auto input = std::vector{
+        std::byte{0xFF},
+        std::byte{0xFE},
+        std::byte{'T'},
+        std::byte{0x00},
+        std::byte{'e'},
+        std::byte{0x00},
+        std::byte{'s'},
+        std::byte{0x00},
+        std::byte{'t'},
+        std::byte{0x00},
+      };
       auto output = convertToUtf8(input, Encoding::Ucs2);
       CHECK(output == "Test");
     }
@@ -122,14 +126,16 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UTF-16BE without BOM (ID3v2.4)")
     {
-      auto input = std::vector{std::byte{0x00},
-                               std::byte{'T'},
-                               std::byte{0x00},
-                               std::byte{'e'},
-                               std::byte{0x00},
-                               std::byte{'s'},
-                               std::byte{0x00},
-                               std::byte{'t'}};
+      auto input = std::vector{
+        std::byte{0x00},
+        std::byte{'T'},
+        std::byte{0x00},
+        std::byte{'e'},
+        std::byte{0x00},
+        std::byte{'s'},
+        std::byte{0x00},
+        std::byte{'t'},
+      };
       auto output = convertToUtf8(input, Encoding::Utf16Be);
       CHECK(output == "Test");
     }
@@ -151,7 +157,13 @@ namespace ao::media::file::mpeg::id3v2::test
     SECTION("UTF-16BE replaces malformed surrogates")
     {
       auto input = std::vector{
-        std::byte{0xD8}, std::byte{0x3D}, std::byte{0x00}, std::byte{'A'}, std::byte{0xDC}, std::byte{0x00}};
+        std::byte{0xD8},
+        std::byte{0x3D},
+        std::byte{0x00},
+        std::byte{'A'},
+        std::byte{0xDC},
+        std::byte{0x00},
+      };
       auto output = convertToUtf8(input, Encoding::Utf16Be);
       CHECK(output == std::string{"\xEF\xBF\xBD"
                                   "A"
@@ -190,16 +202,18 @@ namespace ao::media::file::mpeg::id3v2::test
     auto body = Bytes{};
 
     // UTF-16LE "A\u00FFB": the LE code unit FF 00 for U+00FF is stored as FF 00 00.
-    auto const storedTitle = Bytes{std::byte{0x01},
-                                   std::byte{0xFF},
-                                   std::byte{0xFE},
-                                   std::byte{0x41},
-                                   std::byte{0x00},
-                                   std::byte{0xFF},
-                                   std::byte{0x00},
-                                   std::byte{0x00},
-                                   std::byte{0x42},
-                                   std::byte{0x00}};
+    auto const storedTitle = Bytes{
+      std::byte{0x01},
+      std::byte{0xFF},
+      std::byte{0xFE},
+      std::byte{0x41},
+      std::byte{0x00},
+      std::byte{0xFF},
+      std::byte{0x00},
+      std::byte{0x00},
+      std::byte{0x42},
+      std::byte{0x00},
+    };
     appendFrame(body, "TIT2", true, 0x02, storedTitle);
 
     // Frame sizes count stored bytes, so the next frame must still be reached.
@@ -286,15 +300,17 @@ namespace ao::media::file::mpeg::id3v2::test
     {
       // Stored: DLI(5) + UTF-8 encoding + "A" FF 00 "B"; after deunsynchronising
       // and skipping the indicator the data is 03 'A' FF 'B'.
-      auto const content = Bytes{std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0x05},
-                                 std::byte{0x03},
-                                 std::byte{'A'},
-                                 std::byte{0xFF},
-                                 std::byte{0x00},
-                                 std::byte{'B'}};
+      auto const content = Bytes{
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0x05},
+        std::byte{0x03},
+        std::byte{'A'},
+        std::byte{0xFF},
+        std::byte{0x00},
+        std::byte{'B'},
+      };
       auto body = Bytes{};
       appendFrame(body, "TPE2", true, 0x03, content);
 
@@ -675,17 +691,19 @@ namespace ao::media::file::mpeg::id3v2::test
 
     SECTION("UTF-16 with BOM")
     {
-      auto const content = Bytes{std::byte{0x01},
-                                 std::byte{0xFE},
-                                 std::byte{0xFF},
-                                 std::byte{0x00},
-                                 std::byte{0x41},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0x42},
-                                 std::byte{0x00},
-                                 std::byte{0x00}};
+      auto const content = Bytes{
+        std::byte{0x01},
+        std::byte{0xFE},
+        std::byte{0xFF},
+        std::byte{0x00},
+        std::byte{0x41},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0x42},
+        std::byte{0x00},
+        std::byte{0x00},
+      };
       auto body = Bytes{};
       appendFrame(body, "TPE1", true, 0x00, content);
 
@@ -701,19 +719,21 @@ namespace ao::media::file::mpeg::id3v2::test
       // during conversion, but the interior BOM survives the NUL split as a
       // UTF-8-encoded U+FEFF (EF BB BF) unless forEachTextValue strips it.
       // encoding | BOM 'A' | NUL sep | BOM 'B' | NUL term
-      auto const content = Bytes{std::byte{0x01},
-                                 std::byte{0xFF},
-                                 std::byte{0xFE},
-                                 std::byte{0x41},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0xFF},
-                                 std::byte{0xFE},
-                                 std::byte{0x42},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0x00}};
+      auto const content = Bytes{
+        std::byte{0x01},
+        std::byte{0xFF},
+        std::byte{0xFE},
+        std::byte{0x41},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0xFF},
+        std::byte{0xFE},
+        std::byte{0x42},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0x00},
+      };
       auto body = Bytes{};
       appendFrame(body, "TPE1", true, 0x00, content);
 
@@ -727,19 +747,21 @@ namespace ao::media::file::mpeg::id3v2::test
     {
       // Same shape with BE BOMs (FE FF); the second value's interior BOM is
       // also stripped.
-      auto const content = Bytes{std::byte{0x01},
-                                 std::byte{0xFE},
-                                 std::byte{0xFF},
-                                 std::byte{0x00},
-                                 std::byte{0x41},
-                                 std::byte{0x00},
-                                 std::byte{0x00},
-                                 std::byte{0xFE},
-                                 std::byte{0xFF},
-                                 std::byte{0x00},
-                                 std::byte{0x42},
-                                 std::byte{0x00},
-                                 std::byte{0x00}};
+      auto const content = Bytes{
+        std::byte{0x01},
+        std::byte{0xFE},
+        std::byte{0xFF},
+        std::byte{0x00},
+        std::byte{0x41},
+        std::byte{0x00},
+        std::byte{0x00},
+        std::byte{0xFE},
+        std::byte{0xFF},
+        std::byte{0x00},
+        std::byte{0x42},
+        std::byte{0x00},
+        std::byte{0x00},
+      };
       auto body = Bytes{};
       appendFrame(body, "TPE1", true, 0x00, content);
 

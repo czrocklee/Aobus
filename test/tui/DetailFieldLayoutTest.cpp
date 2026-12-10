@@ -28,17 +28,19 @@ namespace ao::tui::test
 {
   TEST_CASE("DetailFieldLayout - metadata audio and tags share a value column across locales")
   {
-    auto const row = rt::TrackRow{.title = "Alpha\nOmega",
-                                  .artist = "Bach",
-                                  .album = "Goldberg",
-                                  .tags = {"fav"},
-                                  .duration = std::chrono::seconds{299},
-                                  .year = 2019,
-                                  .trackNumber = 7,
-                                  .trackTotal = 12,
-                                  .sampleRate = 48000,
-                                  .bitDepth = 24,
-                                  .codec = AudioCodec::Flac};
+    auto const row = rt::TrackRow{
+      .title = "Alpha\nOmega",
+      .artist = "Bach",
+      .album = "Goldberg",
+      .tags = {"fav"},
+      .duration = std::chrono::seconds{299},
+      .year = 2019,
+      .trackNumber = 7,
+      .trackTotal = 12,
+      .sampleRate = 48000,
+      .bitDepth = 24,
+      .codec = AudioCodec::Flac,
+    };
 
     for (std::string_view const locale : {"en-US", "de-DE", "zh-Hans", "zh-Hant", "ja-JP"})
     {
@@ -139,13 +141,15 @@ namespace ao::tui::test
 
   TEST_CASE("DetailFieldLayout - filename fallback fits localized narrow panes without replacing metadata")
   {
-    constexpr auto kLabels = std::array{std::pair{"en-US", "File Name"},
-                                        std::pair{"de-DE", "Dateiname"},
-                                        std::pair{"es-ES", "Nombre de archivo"},
-                                        std::pair{"fr-FR", "Nom du fichier"},
-                                        std::pair{"ja-JP", "ファイル名"},
-                                        std::pair{"zh-Hans", "文件名"},
-                                        std::pair{"zh-Hant", "檔案名稱"}};
+    constexpr auto kLabels = std::array{
+      std::pair{"en-US", "File Name"},
+      std::pair{"de-DE", "Dateiname"},
+      std::pair{"es-ES", "Nombre de archivo"},
+      std::pair{"fr-FR", "Nom du fichier"},
+      std::pair{"ja-JP", "ファイル名"},
+      std::pair{"zh-Hans", "文件名"},
+      std::pair{"zh-Hant", "檔案名稱"},
+    };
 
     for (auto const& [locale, expectedLabel] : kLabels)
     {

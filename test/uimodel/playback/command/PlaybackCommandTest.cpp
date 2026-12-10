@@ -58,7 +58,15 @@ namespace ao::uimodel::test
       PlaybackCommand::CycleRepeat,
     };
     constexpr auto kExpectedIds = std::array<std::string_view, 8>{
-      "play", "pause", "playPause", "stop", "next", "previous", "toggleShuffle", "cycleRepeat"};
+      "play",
+      "pause",
+      "playPause",
+      "stop",
+      "next",
+      "previous",
+      "toggleShuffle",
+      "cycleRepeat",
+    };
     auto const commands = playbackCommands();
     auto const ids = playbackCommandIds();
     auto const uniqueIds = std::set<std::string>{ids.begin(), ids.end()};

@@ -106,9 +106,11 @@ namespace ao::gtk::test
                           oversizedDimensionResourceId = writeRawResource(musicLibrary, oversizedDimensionBytes);
                         }};
 
-    for (auto const& bytes : {std::span<std::byte const>{validBytes},
-                              std::span<std::byte const>{kBadBytes},
-                              std::span<std::byte const>{oversizedDimensionBytes}})
+    for (auto const& bytes : {
+           std::span<std::byte const>{validBytes},
+           std::span<std::byte const>{kBadBytes},
+           std::span<std::byte const>{oversizedDimensionBytes},
+         })
     {
       installCoverCacheEntry(fixture.cacheDirectory(), bytes);
     }

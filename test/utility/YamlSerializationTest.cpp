@@ -588,18 +588,20 @@ namespace ao::test
                      float,
                      double)
   {
-    auto const values = std::array{TestType{0},
-                                   -TestType{0},
-                                   TestType{1},
-                                   std::nextafter(TestType{1}, TestType{0}),
-                                   std::nextafter(TestType{1}, TestType{2}),
-                                   std::nextafter(-TestType{1}, TestType{0}),
-                                   static_cast<TestType>(0.999),
-                                   std::numeric_limits<TestType>::epsilon(),
-                                   std::numeric_limits<TestType>::denorm_min(),
-                                   std::numeric_limits<TestType>::min(),
-                                   std::numeric_limits<TestType>::max(),
-                                   std::numeric_limits<TestType>::lowest()};
+    auto const values = std::array{
+      TestType{0},
+      -TestType{0},
+      TestType{1},
+      std::nextafter(TestType{1}, TestType{0}),
+      std::nextafter(TestType{1}, TestType{2}),
+      std::nextafter(-TestType{1}, TestType{0}),
+      static_cast<TestType>(0.999),
+      std::numeric_limits<TestType>::epsilon(),
+      std::numeric_limits<TestType>::denorm_min(),
+      std::numeric_limits<TestType>::min(),
+      std::numeric_limits<TestType>::max(),
+      std::numeric_limits<TestType>::lowest(),
+    };
 
     for (auto const value : values)
     {
@@ -623,9 +625,11 @@ namespace ao::test
                      float,
                      double)
   {
-    auto const cases = std::array{std::pair{std::numeric_limits<TestType>::infinity(), std::string_view{".inf"}},
-                                  std::pair{-std::numeric_limits<TestType>::infinity(), std::string_view{"-.inf"}},
-                                  std::pair{std::numeric_limits<TestType>::quiet_NaN(), std::string_view{".nan"}}};
+    auto const cases = std::array{
+      std::pair{std::numeric_limits<TestType>::infinity(), std::string_view{".inf"}},
+      std::pair{-std::numeric_limits<TestType>::infinity(), std::string_view{"-.inf"}},
+      std::pair{std::numeric_limits<TestType>::quiet_NaN(), std::string_view{".nan"}},
+    };
 
     for (auto const& [value, expected] : cases)
     {

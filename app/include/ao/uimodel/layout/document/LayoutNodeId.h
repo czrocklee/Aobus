@@ -18,7 +18,7 @@ namespace ao::uimodel
   enum class LayoutNodeIdDiagnosticSeverity : std::uint8_t
   {
     Warning,
-    Error
+    Error,
   };
 
   struct LayoutNodeIdDiagnostic final

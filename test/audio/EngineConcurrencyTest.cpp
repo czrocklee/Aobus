@@ -218,11 +218,13 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - concurrent control commands are serialized", "[concurrency]")
   {
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     auto backendPtr = std::make_unique<FakeBlockingPropertyBackend>();
     auto* const backendRaw = backendPtr.get();
     auto engine = Engine{std::move(backendPtr), device};
@@ -275,26 +277,31 @@ namespace ao::audio::test
   // closes its own render admission and drains both data- and main-loop work.
   TEST_CASE("Engine - concurrent source swap is race-free", "[concurrency]")
   {
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
 
     auto const fmt = PcmFormat{.sampleRate = 44100, .channels = 2, .encoding = SampleEncoding::Signed16Le};
     auto const factory = [fmt](auto const&, std::optional<SampleEncoding> optOutputEncoding)
     {
       auto const sourceFormat = signalFormat(fmt);
-      auto decPtr = std::make_unique<ScriptedDecoderSession>(
-        DecodedStreamInfo{.sourceFormat = sourceFormat,
-                          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
-                          .duration = std::chrono::milliseconds{0},
-                          .isLossy = false});
+      auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
+        .duration = std::chrono::milliseconds{0},
+        .isLossy = false,
+      });
       auto const data = std::vector(4096, std::byte{0});
-      decPtr->setReadScript({{.data = data, .endOfStream = false},
-                             {.data = data, .endOfStream = false},
-                             {.data = data, .endOfStream = false},
-                             {.endOfStream = true}});
+      decPtr->setReadScript({
+        {.data = data, .endOfStream = false},
+        {.data = data, .endOfStream = false},
+        {.data = data, .endOfStream = false},
+        {.endOfStream = true},
+      });
       return decPtr;
     };
 

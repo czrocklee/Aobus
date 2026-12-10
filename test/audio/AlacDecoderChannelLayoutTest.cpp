@@ -192,29 +192,56 @@ namespace ao::audio::test
       {1, 0x00640001, {0x4, {FrontCenter}, {0x52, 0x51}}},
       {2, 0x00650002, {0x3, {FrontLeft, FrontRight}, {0x52, 0x51, 0x64, 0x63}}},
       {3, 0x00720003, {0x7, {FrontLeft, FrontRight, FrontCenter}, {0x64, 0x63, 0x76, 0x75, 0x52, 0x51}}},
-      {4,
-       0x00740004,
-       {0x107, {FrontLeft, FrontRight, FrontCenter, BackCenter}, {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0xE8, 0xE8}}},
-      {5,
-       0x00780005,
-       {0x37,
-        {FrontLeft, FrontRight, FrontCenter, BackLeft, BackRight},
-        {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0xE8, 0xE8, 0x2A, 0x29}}},
-      {6,
-       0x007C0006,
-       {0x3F,
-        {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight},
-        {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0xC4, 0xC4, 0xE8, 0xE8, 0x2A, 0x29}}},
-      {7,
-       0x008E0007,
-       {0x13F,
-        {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, BackCenter},
-        {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0x4E, 0x4D, 0xE8, 0xE8, 0x2A, 0x29, 0xC4, 0xC4}}},
-      {8,
-       0x007F0008,
-       {0xFF,
-        {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, FrontLeftOfCenter, FrontRightOfCenter},
-        {0xE8, 0xE8, 0x2A, 0x29, 0x52, 0x51, 0xA0, 0xA0, 0xC4, 0xC4, 0x4E, 0x4D, 0x64, 0x63, 0x76, 0x75}}},
+      {
+        4,
+        0x00740004,
+        {0x107, {FrontLeft, FrontRight, FrontCenter, BackCenter}, {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0xE8, 0xE8}},
+      },
+      {
+        5,
+        0x00780005,
+        {
+          0x37,
+          {FrontLeft, FrontRight, FrontCenter, BackLeft, BackRight},
+          {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0xE8, 0xE8, 0x2A, 0x29},
+        },
+      },
+      {
+        6,
+        0x007C0006,
+        {
+          0x3F,
+          {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight},
+          {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0xC4, 0xC4, 0xE8, 0xE8, 0x2A, 0x29},
+        },
+      },
+      {
+        7,
+        0x008E0007,
+        {
+          0x13F,
+          {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, BackCenter},
+          {0x64, 0x63, 0x76, 0x75, 0x52, 0x51, 0x4E, 0x4D, 0xE8, 0xE8, 0x2A, 0x29, 0xC4, 0xC4},
+        },
+      },
+      {
+        8,
+        0x007F0008,
+        {
+          0xFF,
+          {
+            FrontLeft,
+            FrontRight,
+            FrontCenter,
+            LowFrequency,
+            BackLeft,
+            BackRight,
+            FrontLeftOfCenter,
+            FrontRightOfCenter,
+          },
+          {0xE8, 0xE8, 0x2A, 0x29, 0x52, 0x51, 0xA0, 0xA0, 0xC4, 0xC4, 0x4E, 0x4D, 0x64, 0x63, 0x76, 0x75},
+        },
+      },
     };
 
     for (auto const& testCase : cases)
@@ -231,32 +258,45 @@ namespace ao::audio::test
     using enum Speaker;
     // Apple CoreAudioBaseTypes.h raw orders: MPEG 5.0 B is L R Ls Rs C;
     // MPEG 5.0 A is L R C Ls Rs. Each source slot keeps its literal S16 marker.
-    auto const expectedB = LayoutExpectation{0x37,
-                                             {FrontLeft, FrontRight, FrontCenter, BackLeft, BackRight},
-                                             {0x52, 0x51, 0x64, 0x63, 0x2A, 0x29, 0x76, 0x75, 0xE8, 0xE8}};
-    auto const expectedA = LayoutExpectation{0x37,
-                                             {FrontLeft, FrontRight, FrontCenter, BackLeft, BackRight},
-                                             {0x52, 0x51, 0x64, 0x63, 0x76, 0x75, 0xE8, 0xE8, 0x2A, 0x29}};
+    auto const expectedB = LayoutExpectation{
+      0x37,
+      {FrontLeft, FrontRight, FrontCenter, BackLeft, BackRight},
+      {0x52, 0x51, 0x64, 0x63, 0x2A, 0x29, 0x76, 0x75, 0xE8, 0xE8},
+    };
+    auto const expectedA = LayoutExpectation{
+      0x37,
+      {FrontLeft, FrontRight, FrontCenter, BackLeft, BackRight},
+      {0x52, 0x51, 0x64, 0x63, 0x76, 0x75, 0xE8, 0xE8, 0x2A, 0x29},
+    };
 
     // Each helper call destroys its sessions before the next distinct open;
     // this exercises per-open decisions, not an unsupported reopen-in-place API.
-    checkAlacOpenPaths({.channels = 5,
-                        .precisionBits = 16,
-                        .packetCount = 2,
-                        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00760005)},
-                       expectedB);
-    checkAlacOpenPaths({.channels = 5,
-                        .precisionBits = 16,
-                        .packetCount = 2,
-                        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00750005)},
-                       expectedA);
+    checkAlacOpenPaths(
+      {
+        .channels = 5,
+        .precisionBits = 16,
+        .packetCount = 2,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00760005),
+      },
+      expectedB);
+    checkAlacOpenPaths(
+      {
+        .channels = 5,
+        .precisionBits = 16,
+        .packetCount = 2,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00750005),
+      },
+      expectedA);
     checkAlacOpenPaths({.channels = 5, .precisionBits = 16, .packetCount = 2},
                        {0, {}, {0x52, 0x51, 0x64, 0x63, 0x76, 0x75, 0xE8, 0xE8, 0x2A, 0x29}});
-    checkAlacOpenPaths({.channels = 5,
-                        .precisionBits = 16,
-                        .packetCount = 2,
-                        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00760005)},
-                       expectedB);
+    checkAlacOpenPaths(
+      {
+        .channels = 5,
+        .precisionBits = 16,
+        .packetCount = 2,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00760005),
+      },
+      expectedB);
   }
 
   TEST_CASE("AlacDecoderSession - generic bitmap and ordered descriptions preserve their declared three-slot roles")
@@ -286,9 +326,11 @@ namespace ao::audio::test
     using enum Speaker;
     checkAlacOpenPaths(
       {.channels = 4, .packetCount = 4, .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004)},
-      {0x107,
-       {FrontLeft, FrontRight, FrontCenter, BackCenter},
-       {0x00, 0x00, 0x64, 0x63, 0x00, 0x00, 0x76, 0x75, 0x00, 0x00, 0x52, 0x51, 0x00, 0x00, 0xE8, 0xE8}},
+      {
+        0x107,
+        {FrontLeft, FrontRight, FrontCenter, BackCenter},
+        {0x00, 0x00, 0x64, 0x63, 0x00, 0x00, 0x76, 0x75, 0x00, 0x00, 0x52, 0x51, 0x00, 0x00, 0xE8, 0xE8},
+      },
       SampleEncoding::Signed32Le,
       SampleEncoding::Signed32Le);
   }
@@ -296,28 +338,39 @@ namespace ao::audio::test
   TEST_CASE("AlacDecoderSession - packed twenty-four-bit normalization copies complete native samples")
   {
     using enum Speaker;
-    checkAlacOpenPaths({.channels = 4,
-                        .precisionBits = 24,
-                        .packetCount = 4,
-                        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004)},
-                       {0x107,
-                        {FrontLeft, FrontRight, FrontCenter, BackCenter},
-                        {0x02, 0x64, 0x63, 0x03, 0x76, 0x75, 0x01, 0x52, 0x51, 0xFC, 0xE7, 0xE8}},
-                       SampleEncoding::Signed24PackedLe);
+    checkAlacOpenPaths(
+      {
+        .channels = 4,
+        .precisionBits = 24,
+        .packetCount = 4,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00740004),
+      },
+      {
+        0x107,
+        {FrontLeft, FrontRight, FrontCenter, BackCenter},
+        {0x02, 0x64, 0x63, 0x03, 0x76, 0x75, 0x01, 0x52, 0x51, 0xFC, 0xE7, 0xE8},
+      },
+      SampleEncoding::Signed24PackedLe);
   }
 
   TEST_CASE("AlacDecoderSession - thirty-two-bit normalization retains low bits and negative slot markers")
   {
     using enum Speaker;
     checkAlacOpenPaths(
-      {.channels = 8,
-       .precisionBits = 32,
-       .packetCount = 4,
-       .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x007F0008)},
-      {0xFF,
-       {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, FrontLeftOfCenter, FrontRightOfCenter},
-       {0xFC, 0xFF, 0xE7, 0xE8, 0x05, 0x00, 0x2A, 0x29, 0x01, 0x00, 0x52, 0x51, 0xF8, 0xFF, 0x9F, 0xA0,
-        0xFA, 0xFF, 0xC3, 0xC4, 0x07, 0x00, 0x4E, 0x4D, 0x02, 0x00, 0x64, 0x63, 0x03, 0x00, 0x76, 0x75}},
+      {
+        .channels = 8,
+        .precisionBits = 32,
+        .packetCount = 4,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x007F0008),
+      },
+      {
+        0xFF,
+        {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight, FrontLeftOfCenter, FrontRightOfCenter},
+        {
+          0xFC, 0xFF, 0xE7, 0xE8, 0x05, 0x00, 0x2A, 0x29, 0x01, 0x00, 0x52, 0x51, 0xF8, 0xFF, 0x9F, 0xA0,
+          0xFA, 0xFF, 0xC3, 0xC4, 0x07, 0x00, 0x4E, 0x4D, 0x02, 0x00, 0x64, 0x63, 0x03, 0x00, 0x76, 0x75,
+        },
+      },
       SampleEncoding::Signed32Le);
   }
 
@@ -325,13 +378,17 @@ namespace ao::audio::test
   {
     using enum Speaker;
     checkAlacOpenPaths(
-      {.channels = 6,
-       .precisionBits = 20,
-       .packetCount = 4,
-       .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x007C0006)},
-      {0x3F,
-       {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight},
-       {0x20, 0x64, 0x63, 0x30, 0x76, 0x75, 0x10, 0x52, 0x51, 0xA0, 0xC3, 0xC4, 0xC0, 0xE7, 0xE8, 0x50, 0x2A, 0x29}},
+      {
+        .channels = 6,
+        .precisionBits = 20,
+        .packetCount = 4,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x007C0006),
+      },
+      {
+        0x3F,
+        {FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight},
+        {0x20, 0x64, 0x63, 0x30, 0x76, 0x75, 0x10, 0x52, 0x51, 0xA0, 0xC3, 0xC4, 0xC0, 0xE7, 0xE8, 0x50, 0x2A, 0x29},
+      },
       SampleEncoding::Signed24PackedLe);
   }
 
@@ -339,10 +396,12 @@ namespace ao::audio::test
   {
     using enum Speaker;
     checkAlacOpenPaths(
-      {.channels = 3,
-       .precisionBits = 20,
-       .packetCount = 4,
-       .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00720003)},
+      {
+        .channels = 3,
+        .precisionBits = 20,
+        .packetCount = 4,
+        .sampleEntrySuffix = makeAlacChannelLayoutAtom(0x00720003),
+      },
       {0x7, {FrontLeft, FrontRight, FrontCenter}, {0x20, 0x64, 0x63, 0x30, 0x76, 0x75, 0x10, 0x52, 0x51}},
       SampleEncoding::Signed24PackedLe);
   }

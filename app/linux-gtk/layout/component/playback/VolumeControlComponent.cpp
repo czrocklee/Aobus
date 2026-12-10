@@ -51,11 +51,18 @@ namespace ao::gtk::layout
     // Keep the GTK orientation extension admissible in documents. The modern
     // control preserves its vertical popover scale for either authored value.
     registry.registerSharedComponent("playback.volumeControl",
-                                     {.properties = {{.name = std::string{kOrientationProp},
-                                                      .kind = PropertyKind::Enum,
-                                                      .label = "Orientation",
-                                                      .defaultValue = LayoutValue{"horizontal"},
-                                                      .enumValues = {"horizontal", "vertical"}}}},
+                                     {
+                                       .properties =
+                                         {
+                                           {
+                                             .name = std::string{kOrientationProp},
+                                             .kind = PropertyKind::Enum,
+                                             .label = "Orientation",
+                                             .defaultValue = LayoutValue{"horizontal"},
+                                             .enumValues = {"horizontal", "vertical"},
+                                           },
+                                         },
+                                     },
                                      [&playback, textCatalog](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
                                      { return std::make_unique<VolumeControlComponent>(playback, textCatalog, node); });
   }

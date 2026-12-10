@@ -23,7 +23,7 @@ namespace ao::media::flac
     VorbisComment = 4,
     CueSheet = 5,
     Picture = 6,
-    Invalid = 127
+    Invalid = 127,
   };
 
   struct MetadataBlockLayout

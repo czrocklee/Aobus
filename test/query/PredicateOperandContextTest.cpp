@@ -159,12 +159,15 @@ namespace ao::query::test
 
   TEST_CASE("PredicateOperandContext - every member selector confines nested and sibling field context")
   {
-    auto present = TrackFixture{TrackSpec{.credits = {
-                                            {.name = "Name", .kind = CreditKind::Conductor},
-                                            {.name = "Name", .kind = CreditKind::Ensemble},
-                                            {.name = "Name", .kind = CreditKind::Soloist},
-                                            {.name = "Name", .kind = CreditKind::Performer},
-                                          }}};
+    auto present = TrackFixture{TrackSpec{
+      .credits =
+        {
+          {.name = "Name", .kind = CreditKind::Conductor},
+          {.name = "Name", .kind = CreditKind::Ensemble},
+          {.name = "Name", .kind = CreditKind::Soloist},
+          {.name = "Name", .kind = CreditKind::Performer},
+        },
+    }};
     auto absent = TrackFixture{};
 
     for (auto const* field : {"conductor", "ensemble", "soloist", "performer", "credit"})

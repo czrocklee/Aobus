@@ -75,7 +75,9 @@ namespace ao::rt::test
     auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{
-      .groupBy = TrackGroupKey::None, .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}}});
+      .groupBy = TrackGroupKey::None,
+      .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}},
+    });
 
     REQUIRE(proj.size() == 2);
     CHECK(proj.trackIdAt(0) == id1);
@@ -115,7 +117,9 @@ namespace ao::rt::test
     auto const sub = proj.subscribe([](TrackListProjectionDeltaBatch const&) noexcept {});
 
     proj.setPresentation(TrackPresentationSpec{
-      .groupBy = TrackGroupKey::None, .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}}});
+      .groupBy = TrackGroupKey::None,
+      .sortBy = {TrackSortTerm{.field = TrackSortField::Title, .ascending = true}},
+    });
 
     REQUIRE(proj.size() == 4);
 
@@ -376,7 +380,9 @@ namespace ao::rt::test
     SECTION("batch insertion with grouping")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
       CHECK_FALSE(requireSingleReset().optAffectedTrackIds);
       batches.clear();
 
@@ -396,9 +402,10 @@ namespace ao::rt::test
 
     SECTION("batch removal with grouping")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Composer,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Composer, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Composer,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Composer, .ascending = true}},
+      });
       batches.clear();
 
       auto arr = std::array{id1, id2};
@@ -410,9 +417,10 @@ namespace ao::rt::test
 
     SECTION("batch update with grouping")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Artist, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Artist,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Artist, .ascending = true}},
+      });
       batches.clear();
 
       env.libraryFixture.updateTrack(id1, [](library::test::TrackSpec& s) { s.artist = "Zulu"; });
@@ -442,8 +450,11 @@ namespace ao::rt::test
       env.libraryFixture.updateTrack(id1, [](library::test::TrackSpec& s) { s.title = "Z"; });
       env.source.replaceWithBatch(std::array{id1, id2, id3},
                                   delta::RegularTrackEditScript{
-                                    .edits = {delta::InsertRange{.start = 2, .trackIds = {id3}},
-                                              delta::UpdateRange{.start = 0, .trackIds = {id1}}},
+                                    .edits =
+                                      {
+                                        delta::InsertRange{.start = 2, .trackIds = {id3}},
+                                        delta::UpdateRange{.start = 0, .trackIds = {id1}},
+                                      },
                                   });
 
       REQUIRE(proj.size() == 3);
@@ -457,9 +468,10 @@ namespace ao::rt::test
 
     SECTION("single update with grouping")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Artist, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Artist,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Artist, .ascending = true}},
+      });
       batches.clear();
 
       env.libraryFixture.updateTrack(id1, [](library::test::TrackSpec& s) { s.artist = "Zulu"; });
@@ -476,7 +488,9 @@ namespace ao::rt::test
     SECTION("single insertion with grouping")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
       batches.clear();
 
       auto const id3 =
@@ -492,7 +506,9 @@ namespace ao::rt::test
     SECTION("single removal with grouping")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
 
       auto const id3 =
         env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .genre = "Pop", .year = 2020});
@@ -522,7 +538,9 @@ namespace ao::rt::test
     SECTION("batch insertion into existing group coalesces insert range")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
       batches.clear();
 
       auto const id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
@@ -544,7 +562,9 @@ namespace ao::rt::test
     SECTION("batch removal from existing group coalesces remove range")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
 
       auto const id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
       auto const id4 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "D", .year = 2020});
@@ -572,7 +592,9 @@ namespace ao::rt::test
     SECTION("single insertion into existing group publishes insert range")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
       batches.clear();
 
       auto const id3 = env.libraryFixture.addTrack(library::test::TrackSpec{.title = "B", .year = 2020});
@@ -592,7 +614,9 @@ namespace ao::rt::test
     SECTION("single removal from existing group publishes remove range")
     {
       proj.setPresentation(TrackPresentationSpec{
-        .groupBy = TrackGroupKey::Genre, .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}}});
+        .groupBy = TrackGroupKey::Genre,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Genre, .ascending = true}},
+      });
       batches.clear();
 
       env.source.singleRemove(id1);
@@ -611,9 +635,10 @@ namespace ao::rt::test
 
     SECTION("batch update inside existing group coalesces update range")
     {
-      proj.setPresentation(
-        TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                              .sortBy = {TrackSortTerm{.field = TrackSortField::Artist, .ascending = true}}});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Artist,
+        .sortBy = {TrackSortTerm{.field = TrackSortField::Artist, .ascending = true}},
+      });
       batches.clear();
 
       env.libraryFixture.updateTrack(id1, [](library::test::TrackSpec& s) { s.title = "AA"; });
@@ -633,11 +658,14 @@ namespace ao::rt::test
 
     SECTION("batch update moving rows inside existing group avoids reset")
     {
-      proj.setPresentation(TrackPresentationSpec{.groupBy = TrackGroupKey::Artist,
-                                                 .sortBy = {
-                                                   TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
-                                                   TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
-                                                 }});
+      proj.setPresentation(TrackPresentationSpec{
+        .groupBy = TrackGroupKey::Artist,
+        .sortBy =
+          {
+            TrackSortTerm{.field = TrackSortField::Artist, .ascending = true},
+            TrackSortTerm{.field = TrackSortField::Title, .ascending = true},
+          },
+      });
       batches.clear();
 
       env.libraryFixture.updateTrack(id1, [](library::test::TrackSpec& s) { s.title = "Z"; });

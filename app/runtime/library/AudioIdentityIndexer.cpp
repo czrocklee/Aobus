@@ -207,7 +207,7 @@ namespace ao::rt
       NotProcessed,
       Hashed,
       Failed,
-      Skipped
+      Skipped,
     };
 
     struct RowSlot final
@@ -242,10 +242,12 @@ namespace ao::rt
       }
 
       auto const lock = std::scoped_lock{batch.callbackMutex};
-      batch.progressCallback(AudioIdentityIndexProgress{.path = utility::ordinaryFilePath(path),
-                                                        .processedCount = batch.processedCount.load(),
-                                                        .totalCount = batch.totalCount,
-                                                        .itemFraction = itemFraction});
+      batch.progressCallback(AudioIdentityIndexProgress{
+        .path = utility::ordinaryFilePath(path),
+        .processedCount = batch.processedCount.load(),
+        .totalCount = batch.totalCount,
+        .itemFraction = itemFraction,
+      });
     }
 
     void reportFailure(FingerprintBatch& batch, std::string uri, std::string stage, std::string message)
@@ -440,7 +442,11 @@ namespace ao::rt
         }
 
         candidates.push_back(AudioIdentityWriteCandidate{
-          .uri = row.uri, .fileSize = row.fileSize, .optMtime = row.optMtime, .identity = slot.identity});
+          .uri = row.uri,
+          .fileSize = row.fileSize,
+          .optMtime = row.optMtime,
+          .identity = slot.identity,
+        });
       }
 
       return candidates;
@@ -495,16 +501,18 @@ namespace ao::rt
       // so it holds no worker-pool thread.
       auto slots = std::vector<RowSlot>(rows.size());
       auto cursor = std::atomic<std::size_t>{0};
-      auto batch = FingerprintBatch{.rows = rows,
-                                    .slots = slots,
-                                    .fingerprint = fingerprint,
-                                    .progressCallback = progressCallback,
-                                    .failureCallback = failureCallback,
-                                    .stopToken = stopToken,
-                                    .totalCount = totalCount,
-                                    .cursor = cursor,
-                                    .processedCount = processedCount,
-                                    .callbackMutex = callbackMutex};
+      auto batch = FingerprintBatch{
+        .rows = rows,
+        .slots = slots,
+        .fingerprint = fingerprint,
+        .progressCallback = progressCallback,
+        .failureCallback = failureCallback,
+        .stopToken = stopToken,
+        .totalCount = totalCount,
+        .cursor = cursor,
+        .processedCount = processedCount,
+        .callbackMutex = callbackMutex,
+      };
 
       auto const workerCount = std::min(concurrency, rows.size());
       auto workers = std::vector<async::Task<>>{};

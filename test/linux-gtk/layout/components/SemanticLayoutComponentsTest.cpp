@@ -319,9 +319,11 @@ namespace ao::gtk::layout::test
     {
       auto& scope = fixture.attachTrackDetailScope();
 
-      auto const node = LayoutNode{.type = "track.selectionRegion",
-                                   .props = {{"showPlaceholder", LayoutValue{true}}},
-                                   .children = {LayoutNode{.type = "spacer"}}};
+      auto const node = LayoutNode{
+        .type = "track.selectionRegion",
+        .props = {{"showPlaceholder", LayoutValue{true}}},
+        .children = {LayoutNode{.type = "spacer"}},
+      };
       auto const compPtr = fixture.create(node);
       REQUIRE(compPtr != nullptr);
 
@@ -1255,7 +1257,11 @@ namespace ao::gtk::layout::test
     auto snap = rt::TrackDetailSnapshot{};
     snap.trackIds = {trackId};
     snap.customMetadata.push_back(rt::CustomMetadataItem{
-      .key = "Mood", .value = {.optValue = std::string{"Old"}}, .presentOnAll = true, .presentOnAny = true});
+      .key = "Mood",
+      .value = {.optValue = std::string{"Old"}},
+      .presentOnAll = true,
+      .presentOnAny = true,
+    });
     scope.setSnapshot(snap);
 
     auto undoController = TrackDetailUndoController{};
@@ -1375,7 +1381,11 @@ namespace ao::gtk::layout::test
       auto snap = rt::TrackDetailSnapshot{};
       snap.trackIds = {first, second};
       snap.customMetadata.push_back(rt::CustomMetadataItem{
-        .key = "Mood", .value = {.optValue = std::string{""}}, .presentOnAll = true, .presentOnAny = true});
+        .key = "Mood",
+        .value = {.optValue = std::string{""}},
+        .presentOnAll = true,
+        .presentOnAny = true,
+      });
       auto const componentPtr = deleteThroughGrid(fixture, scope, snap);
 
       REQUIRE(tryPumpGtkEventsUntil(
@@ -1411,7 +1421,11 @@ namespace ao::gtk::layout::test
       auto snap = rt::TrackDetailSnapshot{};
       snap.trackIds = {first, second};
       snap.customMetadata.push_back(rt::CustomMetadataItem{
-        .key = "Mood", .value = {.optValue = std::string{"Bright"}}, .presentOnAll = false, .presentOnAny = true});
+        .key = "Mood",
+        .value = {.optValue = std::string{"Bright"}},
+        .presentOnAll = false,
+        .presentOnAny = true,
+      });
       auto const componentPtr = deleteThroughGrid(fixture, scope, snap);
 
       REQUIRE(tryPumpGtkEventsUntil(
@@ -1477,9 +1491,12 @@ namespace ao::gtk::layout::test
       REQUIRE(undoController.pendingCustomMetadataUndo());
       CHECK(undoController.pendingCustomMetadataUndo()->value == "Newer");
 
-      undoController.presentCreditsClearedUndo({.kinds = std::bitset<library::kCreditKindCount>{}.set(),
-                                                .entries = {{"Restored", library::CreditKind::Performer, "Piano"}}},
-                                               std::move(staleCreditSession));
+      undoController.presentCreditsClearedUndo(
+        {
+          .kinds = std::bitset<library::kCreditKindCount>{}.set(),
+          .entries = {{"Restored", library::CreditKind::Performer, "Piano"}},
+        },
+        std::move(staleCreditSession));
       REQUIRE(undoController.pendingCustomMetadataUndo());
       CHECK(undoController.pendingCustomMetadataUndo()->value == "Newer");
       CHECK_FALSE(undoController.pendingCreditsUndo());
@@ -1493,9 +1510,12 @@ namespace ao::gtk::layout::test
       CHECK_FALSE(undoController.pendingCustomMetadataUndo());
 
       auto staleCreditSession = makeStaleSession();
-      undoController.presentCreditsClearedUndo({.kinds = std::bitset<library::kCreditKindCount>{}.set(),
-                                                .entries = {{"Restored", library::CreditKind::Performer, "Piano"}}},
-                                               std::move(staleCreditSession));
+      undoController.presentCreditsClearedUndo(
+        {
+          .kinds = std::bitset<library::kCreditKindCount>{}.set(),
+          .entries = {{"Restored", library::CreditKind::Performer, "Piano"}},
+        },
+        std::move(staleCreditSession));
       CHECK_FALSE(undoController.pendingCreditsUndo());
     }
   }
@@ -1582,9 +1602,10 @@ namespace ao::gtk::layout::test
     REQUIRE(runtime.views().setSelection(viewId, {firstTrackId}));
     drainGtkEvents();
 
-    auto const node =
-      LayoutNode{.type = "track.detailScope",
-                 .children = {LayoutNode{.type = "track.fieldGrid"}, LayoutNode{.type = "track.detailUndoBar"}}};
+    auto const node = LayoutNode{
+      .type = "track.detailScope",
+      .children = {LayoutNode{.type = "track.fieldGrid"}, LayoutNode{.type = "track.detailUndoBar"}},
+    };
     auto const compPtr = fixture.create(node);
     REQUIRE(compPtr != nullptr);
 
@@ -1622,9 +1643,10 @@ namespace ao::gtk::layout::test
     REQUIRE(runtime.views().setSelection(viewId, {trackId}));
     drainGtkEvents();
 
-    auto const node =
-      LayoutNode{.type = "track.detailScope",
-                 .children = {LayoutNode{.type = "track.fieldGrid"}, LayoutNode{.type = "track.detailUndoBar"}}};
+    auto const node = LayoutNode{
+      .type = "track.detailScope",
+      .children = {LayoutNode{.type = "track.fieldGrid"}, LayoutNode{.type = "track.detailUndoBar"}},
+    };
     auto const compPtr = fixture.create(node);
     REQUIRE(compPtr != nullptr);
 
@@ -1678,9 +1700,10 @@ namespace ao::gtk::layout::test
     REQUIRE(runtime.views().setSelection(viewId, {trackId}));
     drainGtkEvents();
 
-    auto const node =
-      LayoutNode{.type = "track.detailScope",
-                 .children = {LayoutNode{.type = "track.fieldGrid"}, LayoutNode{.type = "track.detailUndoBar"}}};
+    auto const node = LayoutNode{
+      .type = "track.detailScope",
+      .children = {LayoutNode{.type = "track.fieldGrid"}, LayoutNode{.type = "track.detailUndoBar"}},
+    };
     auto const compPtr = fixture.create(node);
     REQUIRE(compPtr != nullptr);
 
@@ -1848,11 +1871,13 @@ namespace ao::gtk::layout::test
     auto const actionRegistry = ActionRegistry{registry.schema()};
     auto session = uimodel::LayoutSession{};
     auto buildSnapshot = activateBuildSnapshot(session);
-    auto ctx = LayoutBuildContext{.registry = registry,
-                                  .actionRegistry = actionRegistry,
-                                  .parentWindow = window,
-                                  .session = session,
-                                  .buildSnapshot = std::move(buildSnapshot)};
+    auto ctx = LayoutBuildContext{
+      .registry = registry,
+      .actionRegistry = actionRegistry,
+      .parentWindow = window,
+      .session = session,
+      .buildSnapshot = std::move(buildSnapshot),
+    };
     auto pendingDebounce = sigc::slot<bool()>{};
     ctx.timeoutScheduler = [&](std::chrono::milliseconds interval, sigc::slot<bool()> callback)
     {

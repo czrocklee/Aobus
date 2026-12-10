@@ -39,10 +39,12 @@ namespace ao::audio::backend::detail::test
 
     PcmFormat signed16(std::size_t channels, std::uint32_t mask)
     {
-      return PcmFormat{.sampleRate = 48000,
-                       .channels = static_cast<std::uint8_t>(channels),
-                       .encoding = SampleEncoding::Signed16Le,
-                       .speakerMask = mask};
+      return PcmFormat{
+        .sampleRate = 48000,
+        .channels = static_cast<std::uint8_t>(channels),
+        .encoding = SampleEncoding::Signed16Le,
+        .speakerMask = mask,
+      };
     }
 
     std::expected<AlsaChannelMap, BackendOpenFailure> readPrepared(PcmFormat const& format,
@@ -109,31 +111,35 @@ namespace ao::audio::backend::detail::test
 
     std::vector<unsigned int> legacyEight()
     {
-      return {SND_CHMAP_FL,
-              SND_CHMAP_FR,
-              SND_CHMAP_FC,
-              SND_CHMAP_LFE,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR};
+      return {
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_LFE,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+      };
     }
 
     std::vector<unsigned int> oldTablePrefix(std::size_t count)
     {
       // Pinned old UAC1 table, used only to build fixture positions.
-      auto const table = std::to_array<unsigned int>({SND_CHMAP_FL,
-                                                      SND_CHMAP_FR,
-                                                      SND_CHMAP_FC,
-                                                      SND_CHMAP_LFE,
-                                                      SND_CHMAP_SL,
-                                                      SND_CHMAP_SR,
-                                                      SND_CHMAP_FLC,
-                                                      SND_CHMAP_FRC,
-                                                      SND_CHMAP_RC,
-                                                      SND_CHMAP_SL,
-                                                      SND_CHMAP_SR,
-                                                      SND_CHMAP_TC});
+      auto const table = std::to_array<unsigned int>({
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_LFE,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_FLC,
+        SND_CHMAP_FRC,
+        SND_CHMAP_RC,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_TC,
+      });
       return {table.begin(), table.begin() + static_cast<std::ptrdiff_t>(count)};
     }
 
@@ -145,22 +151,24 @@ namespace ao::audio::backend::detail::test
 
     std::vector<unsigned int> ordinarySixteen()
     {
-      return {SND_CHMAP_FL,
-              SND_CHMAP_FR,
-              SND_CHMAP_FC,
-              SND_CHMAP_LFE,
-              SND_CHMAP_RL,
-              SND_CHMAP_RR,
-              SND_CHMAP_FLC,
-              SND_CHMAP_FRC,
-              SND_CHMAP_RC,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR,
-              SND_CHMAP_TC,
-              SND_CHMAP_TFL,
-              SND_CHMAP_TFC,
-              SND_CHMAP_TFR,
-              SND_CHMAP_TRL};
+      return {
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_LFE,
+        SND_CHMAP_RL,
+        SND_CHMAP_RR,
+        SND_CHMAP_FLC,
+        SND_CHMAP_FRC,
+        SND_CHMAP_RC,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_TC,
+        SND_CHMAP_TFL,
+        SND_CHMAP_TFC,
+        SND_CHMAP_TFR,
+        SND_CHMAP_TRL,
+      };
     }
   } // namespace
 
@@ -204,16 +212,19 @@ namespace ao::audio::backend::detail::test
 
     SECTION("nine-channel config 0x73f")
     {
-      accept({SND_CHMAP_FL,
-              SND_CHMAP_FR,
-              SND_CHMAP_FC,
-              SND_CHMAP_LFE,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR,
-              SND_CHMAP_RC,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR},
-             {0U, 0x73FU});
+      accept(
+        {
+          SND_CHMAP_FL,
+          SND_CHMAP_FR,
+          SND_CHMAP_FC,
+          SND_CHMAP_LFE,
+          SND_CHMAP_SL,
+          SND_CHMAP_SR,
+          SND_CHMAP_RC,
+          SND_CHMAP_SL,
+          SND_CHMAP_SR,
+        },
+        {0U, 0x73FU});
     }
 
     SECTION("absent-config prefixes of ten through twelve")
@@ -311,16 +322,19 @@ namespace ao::audio::backend::detail::test
 
     SECTION("nonpadded nine conflicts with 0xe3f at stable back-center")
     {
-      refuse({SND_CHMAP_FL,
-              SND_CHMAP_FR,
-              SND_CHMAP_FC,
-              SND_CHMAP_LFE,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR,
-              SND_CHMAP_RC,
-              SND_CHMAP_SL,
-              SND_CHMAP_SR},
-             0xE3FU);
+      refuse(
+        {
+          SND_CHMAP_FL,
+          SND_CHMAP_FR,
+          SND_CHMAP_FC,
+          SND_CHMAP_LFE,
+          SND_CHMAP_SL,
+          SND_CHMAP_SR,
+          SND_CHMAP_RC,
+          SND_CHMAP_SL,
+          SND_CHMAP_SR,
+        },
+        0xE3FU);
     }
 
     SECTION("padded nine conflicts with 0x73f at stable side-left")
@@ -377,14 +391,16 @@ namespace ao::audio::backend::detail::test
 
     SECTION("interior UNKNOWN is not trailing padding")
     {
-      expectCurrentMalformed({SND_CHMAP_FL,
-                              SND_CHMAP_FR,
-                              SND_CHMAP_FC,
-                              SND_CHMAP_UNKNOWN,
-                              SND_CHMAP_SL,
-                              SND_CHMAP_SR,
-                              SND_CHMAP_SL,
-                              SND_CHMAP_SR});
+      expectCurrentMalformed({
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_UNKNOWN,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+        SND_CHMAP_SL,
+        SND_CHMAP_SR,
+      });
     }
 
     SECTION("silent slots are not UNKNOWN padding")
@@ -471,7 +487,9 @@ namespace ao::audio::backend::detail::test
       CAPTURE(mask, offer.size());
       std::size_t calls = 0;
       auto const observations = AlsaChannelMapObservations{
-        .query = AlsaChannelMapObservations::Query::NoApplicableMap, .supportedMaps = {offer}};
+        .query = AlsaChannelMapObservations::Query::NoApplicableMap,
+        .supportedMaps = {offer},
+      };
       auto const mapRes = readPrepared(signed16(offer.size(), mask), observations, calls);
 
       REQUIRE(mapRes);
@@ -500,16 +518,23 @@ namespace ao::audio::backend::detail::test
     SECTION("a modern offer cannot replace ambiguous current positions")
     {
       std::size_t calls = 0;
-      auto const observations = AlsaChannelMapObservations{.query = AlsaChannelMapObservations::Query::NoApplicableMap,
-                                                           .supportedMaps = {{SND_CHMAP_FL,
-                                                                              SND_CHMAP_FR,
-                                                                              SND_CHMAP_FC,
-                                                                              SND_CHMAP_LFE,
-                                                                              SND_CHMAP_RL,
-                                                                              SND_CHMAP_RR,
-                                                                              SND_CHMAP_SL,
-                                                                              SND_CHMAP_SR}},
-                                                           .optCurrentPositions = legacyEight()};
+      auto const observations = AlsaChannelMapObservations{
+        .query = AlsaChannelMapObservations::Query::NoApplicableMap,
+        .supportedMaps =
+          {
+            {
+              SND_CHMAP_FL,
+              SND_CHMAP_FR,
+              SND_CHMAP_FC,
+              SND_CHMAP_LFE,
+              SND_CHMAP_RL,
+              SND_CHMAP_RR,
+              SND_CHMAP_SL,
+              SND_CHMAP_SR,
+            },
+          },
+        .optCurrentPositions = legacyEight(),
+      };
       auto const mapRes = readPrepared(signed16(8, 0x63FU), observations, calls);
 
       REQUIRE(mapRes);
@@ -526,7 +551,15 @@ namespace ao::audio::backend::detail::test
   {
     bool const permuted = GENERATE(false, true);
     auto positions = std::vector<unsigned int>{
-      SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_RL, SND_CHMAP_RR, SND_CHMAP_SL, SND_CHMAP_SR};
+      SND_CHMAP_FL,
+      SND_CHMAP_FR,
+      SND_CHMAP_FC,
+      SND_CHMAP_LFE,
+      SND_CHMAP_RL,
+      SND_CHMAP_RR,
+      SND_CHMAP_SL,
+      SND_CHMAP_SR,
+    };
 
     if (permuted)
     {
@@ -536,9 +569,11 @@ namespace ao::audio::backend::detail::test
     }
 
     std::size_t calls = 0;
-    auto const observations = AlsaChannelMapObservations{.query = AlsaChannelMapObservations::Query::NoApplicableMap,
-                                                         .supportedMaps = {legacyEight()},
-                                                         .optCurrentPositions = positions};
+    auto const observations = AlsaChannelMapObservations{
+      .query = AlsaChannelMapObservations::Query::NoApplicableMap,
+      .supportedMaps = {legacyEight()},
+      .optCurrentPositions = positions,
+    };
     auto const mapRes = readPrepared(signed16(8, 0x63FU), observations, calls);
 
     REQUIRE(mapRes);
@@ -635,7 +670,9 @@ namespace ao::audio::backend::detail::test
     {
       expectOutputFailure(signed16(16, 0U),
                           AlsaChannelMapObservations{
-                            .supportedMaps = {padded(oldTablePrefix(12), 4)}, .optCurrentPositions = ordinarySixteen()},
+                            .supportedMaps = {padded(oldTablePrefix(12), 4)},
+                            .optCurrentPositions = ordinarySixteen(),
+                          },
                           kMalformedOffer);
     }
   }
@@ -643,9 +680,10 @@ namespace ao::audio::backend::detail::test
   TEST_CASE("AlsaChannelMap - an independent reader error is not replaced by legacy admission")
   {
     auto const mask = GENERATE(0U, 0x63FU, 0x80000001U);
-    auto const failure =
-      BackendOpenFailure{.error = makeError(Error::Code::IoError, "independent channel-map reader fault").error(),
-                         .cause = BackendOpenFailure::Cause::OutputFailure};
+    auto const failure = BackendOpenFailure{
+      .error = makeError(Error::Code::IoError, "independent channel-map reader fault").error(),
+      .cause = BackendOpenFailure::Cause::OutputFailure,
+    };
     std::size_t calls = 0;
     auto const mapRes = prepareAlsaChannelMap(signed16(8, mask),
                                               [&] -> std::expected<AlsaChannelMapObservations, BackendOpenFailure>

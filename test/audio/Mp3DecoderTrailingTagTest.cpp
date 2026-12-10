@@ -265,8 +265,10 @@ namespace ao::audio::test
 
     std::vector<TailTestApeItem> tailTestDefaultApeItems()
     {
-      return {{.key = "Artist", .value = tailTestAsciiBytes("Trailing Tag Artist")},
-              {.key = "Cover", .value = std::vector<std::uint8_t>(96, 0xB7U), .flags = 2U}};
+      return {
+        {.key = "Artist", .value = tailTestAsciiBytes("Trailing Tag Artist")},
+        {.key = "Cover", .value = std::vector<std::uint8_t>(96, 0xB7U), .flags = 2U},
+      };
     }
 
     void appendTailTestApeTagPart(std::vector<std::uint8_t>& data,
@@ -359,8 +361,10 @@ namespace ao::audio::test
     TailTestSessions openTailTestSessions(std::filesystem::path const& path,
                                           std::optional<SampleEncoding> const optEncoding)
     {
-      return TailTestSessions{.concretePtr = ao::test::requireValue(Mp3DecoderSession::open(path, optEncoding)),
-                              .factoryPtr = ao::test::requireValue(openDecoderSession(path, optEncoding))};
+      return TailTestSessions{
+        .concretePtr = ao::test::requireValue(Mp3DecoderSession::open(path, optEncoding)),
+        .factoryPtr = ao::test::requireValue(openDecoderSession(path, optEncoding)),
+      };
     }
 
     void checkTailTestIdentified(DecodedStreamInfo const& info,
@@ -602,41 +606,53 @@ namespace ao::audio::test
     auto const chains = std::vector<std::pair<char const*, ChainAppender>>{
       {"id3v1", [](std::vector<std::uint8_t>& data) { appendTailTestId3v1Tag(data); }},
       {"ape-footer", [](std::vector<std::uint8_t>& data) { appendTailTestApeTag(data, tailTestDefaultApeItems()); }},
-      {"ape-header-footer",
-       [](std::vector<std::uint8_t>& data)
-       { appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter); }},
-      {"ape-footer-id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         appendTailTestId3v1Tag(data);
-       }},
-      {"ape-header-footer-id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         appendTailTestId3v1Tag(data);
-       }},
-      {"lyrics3-id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestId3v1Tag(data);
-       }},
-      {"lyrics3-ape-footer-id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         appendTailTestId3v1Tag(data);
-       }},
-      {"lyrics3-ape-header-footer-id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         appendTailTestId3v1Tag(data);
-       }},
+      {
+        "ape-header-footer",
+        [](std::vector<std::uint8_t>& data)
+        { appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter); },
+      },
+      {
+        "ape-footer-id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "ape-header-footer-id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "lyrics3-id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "lyrics3-ape-footer-id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "lyrics3-ape-header-footer-id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          appendTailTestId3v1Tag(data);
+        },
+      },
     };
 
     for (auto const& [chainName, appendChain] : chains)
@@ -811,9 +827,10 @@ namespace ao::audio::test
   {
     // The APEv2 read-only bit is valid on footer flags alongside the
     // header-present bit, and items may be read-only themselves.
-    auto const readOnlyItems =
-      std::vector<TailTestApeItem>{{.key = "Artist", .value = tailTestAsciiBytes("Read-Only Artist"), .flags = 1U},
-                                   {.key = "Cover", .value = std::vector<std::uint8_t>(96, 0xB7U), .flags = 3U}};
+    auto const readOnlyItems = std::vector<TailTestApeItem>{
+      {.key = "Artist", .value = tailTestAsciiBytes("Read-Only Artist"), .flags = 1U},
+      {.key = "Cover", .value = std::vector<std::uint8_t>(96, 0xB7U), .flags = 3U},
+    };
 
     for (auto const layout :
          std::to_array<TailTestApeLayout>({TailTestApeLayout::FooterOnly, TailTestApeLayout::HeaderAndFooter}))
@@ -872,100 +889,126 @@ namespace ao::audio::test
   {
     using TailAppender = void (*)(std::vector<std::uint8_t>&);
     auto const cases = std::vector<std::pair<char const*, TailAppender>>{
-      {"footer version is not 2000",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         overwriteTailTestU32Le(
-           data, tailTestApeFooterOffset(data) + kTailTestApeVersionOffset, kTailTestApeVersion2000 - 1U);
-       }},
-      {"footer flags use an unsupported bit",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeFlagsOffset, 0x40000000U);
-       }},
-      {"footer reserved bytes are nonzero",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         data[tailTestApeFooterOffset(data) + kTailTestApeReservedOffset] = 1U;
-       }},
-      {"tag size disagrees with the items plus footer",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         auto const footOffset = tailTestApeFooterOffset(data);
-         overwriteTailTestU32Le(data,
-                                footOffset + kTailTestApeSizeOffset,
-                                readTailTestU32Le(data, footOffset + kTailTestApeSizeOffset) +
-                                  static_cast<std::uint32_t>(kTailTestApeTagPartBytes));
-       }},
-      {"tag size exceeds the file and the recognized tail cap",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         // 33 MiB: beyond the 32 MiB recognized-tail cap and far beyond the file.
-         overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeSizeOffset, 0x02100000U);
-       }},
-      {"item count disagrees with the present items",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeCountOffset, 3U);
-       }},
-      {"item flags use the reserved value type",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         overwriteTailTestU32Le(data, tailTestApeItemsOffset(data) + 4U, 6U);
-       }},
-      {"item flags use a bit beyond the type and read-only bits",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         overwriteTailTestU32Le(data, tailTestApeItemsOffset(data) + 4U, 0x00000008U);
-       }},
-      {"item key is never NUL terminated",
-       [](std::vector<std::uint8_t>& data)
-       {
-         auto const unterminatedKeyItem =
-           TailTestApeItem{.key = "Title", .value = std::vector<std::uint8_t>(300, 0xAAU)};
-         appendTailTestApeTag(data, {unterminatedKeyItem});
-         auto const keyStart = tailTestApeItemsOffset(data) + 8U;
-         auto const terminator = std::find(data.begin() + static_cast<std::ptrdiff_t>(keyStart), data.end(), 0U);
-         REQUIRE(terminator != data.end());
-         *terminator = static_cast<std::uint8_t>('K');
-       }},
-      {"item value length overruns the tag",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         auto const itemsOffset = tailTestApeItemsOffset(data);
-         overwriteTailTestU32Le(data, itemsOffset, readTailTestU32Le(data, itemsOffset) + 64U);
-       }},
-      {"footer announces a header without the magic",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         data[tailTestApeHeaderOffset(data) + 7U] = static_cast<std::uint8_t>('Y');
-       }},
-      {"header size disagrees with the footer",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         auto const headerOffset = tailTestApeHeaderOffset(data);
-         overwriteTailTestU32Le(data,
-                                headerOffset + kTailTestApeSizeOffset,
-                                readTailTestU32Le(data, headerOffset + kTailTestApeSizeOffset) + 1U);
-       }},
-      {"header flags are not the header flags",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         overwriteTailTestU32Le(
-           data, tailTestApeHeaderOffset(data) + kTailTestApeFlagsOffset, kTailTestApeFooterHasHeaderFlag);
-       }},
+      {
+        "footer version is not 2000",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          overwriteTailTestU32Le(
+            data, tailTestApeFooterOffset(data) + kTailTestApeVersionOffset, kTailTestApeVersion2000 - 1U);
+        },
+      },
+      {
+        "footer flags use an unsupported bit",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeFlagsOffset, 0x40000000U);
+        },
+      },
+      {
+        "footer reserved bytes are nonzero",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          data[tailTestApeFooterOffset(data) + kTailTestApeReservedOffset] = 1U;
+        },
+      },
+      {
+        "tag size disagrees with the items plus footer",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          auto const footOffset = tailTestApeFooterOffset(data);
+          overwriteTailTestU32Le(data,
+                                 footOffset + kTailTestApeSizeOffset,
+                                 readTailTestU32Le(data, footOffset + kTailTestApeSizeOffset) +
+                                   static_cast<std::uint32_t>(kTailTestApeTagPartBytes));
+        },
+      },
+      {
+        "tag size exceeds the file and the recognized tail cap",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          // 33 MiB: beyond the 32 MiB recognized-tail cap and far beyond the file.
+          overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeSizeOffset, 0x02100000U);
+        },
+      },
+      {
+        "item count disagrees with the present items",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          overwriteTailTestU32Le(data, tailTestApeFooterOffset(data) + kTailTestApeCountOffset, 3U);
+        },
+      },
+      {
+        "item flags use the reserved value type",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          overwriteTailTestU32Le(data, tailTestApeItemsOffset(data) + 4U, 6U);
+        },
+      },
+      {
+        "item flags use a bit beyond the type and read-only bits",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          overwriteTailTestU32Le(data, tailTestApeItemsOffset(data) + 4U, 0x00000008U);
+        },
+      },
+      {
+        "item key is never NUL terminated",
+        [](std::vector<std::uint8_t>& data)
+        {
+          auto const unterminatedKeyItem =
+            TailTestApeItem{.key = "Title", .value = std::vector<std::uint8_t>(300, 0xAAU)};
+          appendTailTestApeTag(data, {unterminatedKeyItem});
+          auto const keyStart = tailTestApeItemsOffset(data) + 8U;
+          auto const terminator = std::find(data.begin() + static_cast<std::ptrdiff_t>(keyStart), data.end(), 0U);
+          REQUIRE(terminator != data.end());
+          *terminator = static_cast<std::uint8_t>('K');
+        },
+      },
+      {
+        "item value length overruns the tag",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          auto const itemsOffset = tailTestApeItemsOffset(data);
+          overwriteTailTestU32Le(data, itemsOffset, readTailTestU32Le(data, itemsOffset) + 64U);
+        },
+      },
+      {
+        "footer announces a header without the magic",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          data[tailTestApeHeaderOffset(data) + 7U] = static_cast<std::uint8_t>('Y');
+        },
+      },
+      {
+        "header size disagrees with the footer",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          auto const headerOffset = tailTestApeHeaderOffset(data);
+          overwriteTailTestU32Le(data,
+                                 headerOffset + kTailTestApeSizeOffset,
+                                 readTailTestU32Le(data, headerOffset + kTailTestApeSizeOffset) + 1U);
+        },
+      },
+      {
+        "header flags are not the header flags",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          overwriteTailTestU32Le(
+            data, tailTestApeHeaderOffset(data) + kTailTestApeFlagsOffset, kTailTestApeFooterHasHeaderFlag);
+        },
+      },
     };
 
     for (auto const& [caseName, appendMalformedTail] : cases)
@@ -989,23 +1032,27 @@ namespace ao::audio::test
   {
     using TailAppender = void (*)(std::vector<std::uint8_t>&);
     auto const cases = std::vector<std::pair<char const*, TailAppender>>{
-      {"footer is read-only but the header is not",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(
-           data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter, kTailTestApeReadOnlyFlag);
-         overwriteTailTestU32Le(data,
-                                tailTestApeHeaderOffset(data) + kTailTestApeFlagsOffset,
-                                kTailTestApeFooterHasHeaderFlag | kTailTestApeIsHeaderFlag);
-       }},
-      {"header is read-only but the footer is not",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         overwriteTailTestU32Le(data,
-                                tailTestApeHeaderOffset(data) + kTailTestApeFlagsOffset,
-                                kTailTestApeFooterHasHeaderFlag | kTailTestApeIsHeaderFlag | kTailTestApeReadOnlyFlag);
-       }},
+      {
+        "footer is read-only but the header is not",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(
+            data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter, kTailTestApeReadOnlyFlag);
+          overwriteTailTestU32Le(data,
+                                 tailTestApeHeaderOffset(data) + kTailTestApeFlagsOffset,
+                                 kTailTestApeFooterHasHeaderFlag | kTailTestApeIsHeaderFlag);
+        },
+      },
+      {
+        "header is read-only but the footer is not",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          overwriteTailTestU32Le(data,
+                                 tailTestApeHeaderOffset(data) + kTailTestApeFlagsOffset,
+                                 kTailTestApeFooterHasHeaderFlag | kTailTestApeIsHeaderFlag | kTailTestApeReadOnlyFlag);
+        },
+      },
     };
 
     for (auto const& [caseName, appendDisagreeingTail] : cases)
@@ -1059,63 +1106,79 @@ namespace ao::audio::test
   {
     using TailAppender = void (*)(std::vector<std::uint8_t>&);
     auto const cases = std::vector<std::pair<char const*, TailAppender>>{
-      {"field size digits are not decimal",
-       [](std::vector<std::uint8_t>& data)
-       {
-         auto const tagOffset = data.size();
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestId3v1Tag(data);
-         data[tagOffset + kTailTestLyricsBeginBytes + 3U] = static_cast<std::uint8_t>('x');
-       }},
-      {"field size overruns the declared fields",
-       [](std::vector<std::uint8_t>& data)
-       {
-         auto const tagOffset = data.size();
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestId3v1Tag(data);
-         overwriteTailTestDecimalDigits(
-           data, tagOffset + kTailTestLyricsBeginBytes + 3U, 99, kTailTestLyricsSizeDigits);
-       }},
-      {"total length does not match the tag",
-       [](std::vector<std::uint8_t>& data)
-       {
-         auto const tagOffset = data.size();
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestId3v1Tag(data);
-         auto const lengthOffset =
-           data.size() - kTailTestId3v1Bytes - kTailTestLyricsEndBytes - kTailTestLyricsLengthDigits;
-         overwriteTailTestDecimalDigits(
-           data, lengthOffset, data.size() - kTailTestId3v1Bytes - tagOffset + 1U, kTailTestLyricsLengthDigits);
-       }},
-      {"total length contains a non-digit",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestId3v1Tag(data);
-         auto const lengthOffset =
-           data.size() - kTailTestId3v1Bytes - kTailTestLyricsEndBytes - kTailTestLyricsLengthDigits;
-         data[lengthOffset + 2U] = static_cast<std::uint8_t>(' ');
-       }},
-      {"field id is not three uppercase characters",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, {{.id = "lyr", .value = "lowercase field id"}});
-         appendTailTestId3v1Tag(data);
-       }},
-      {"tail without a trailing id3v1",
-       [](std::vector<std::uint8_t>& data) { appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields()); }},
-      {"tail without any field",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, {});
-         appendTailTestId3v1Tag(data);
-       }},
-      {"tail before an ape tag without id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-       }},
+      {
+        "field size digits are not decimal",
+        [](std::vector<std::uint8_t>& data)
+        {
+          auto const tagOffset = data.size();
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestId3v1Tag(data);
+          data[tagOffset + kTailTestLyricsBeginBytes + 3U] = static_cast<std::uint8_t>('x');
+        },
+      },
+      {
+        "field size overruns the declared fields",
+        [](std::vector<std::uint8_t>& data)
+        {
+          auto const tagOffset = data.size();
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestId3v1Tag(data);
+          overwriteTailTestDecimalDigits(
+            data, tagOffset + kTailTestLyricsBeginBytes + 3U, 99, kTailTestLyricsSizeDigits);
+        },
+      },
+      {
+        "total length does not match the tag",
+        [](std::vector<std::uint8_t>& data)
+        {
+          auto const tagOffset = data.size();
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestId3v1Tag(data);
+          auto const lengthOffset =
+            data.size() - kTailTestId3v1Bytes - kTailTestLyricsEndBytes - kTailTestLyricsLengthDigits;
+          overwriteTailTestDecimalDigits(
+            data, lengthOffset, data.size() - kTailTestId3v1Bytes - tagOffset + 1U, kTailTestLyricsLengthDigits);
+        },
+      },
+      {
+        "total length contains a non-digit",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestId3v1Tag(data);
+          auto const lengthOffset =
+            data.size() - kTailTestId3v1Bytes - kTailTestLyricsEndBytes - kTailTestLyricsLengthDigits;
+          data[lengthOffset + 2U] = static_cast<std::uint8_t>(' ');
+        },
+      },
+      {
+        "field id is not three uppercase characters",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, {{.id = "lyr", .value = "lowercase field id"}});
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "tail without a trailing id3v1",
+        [](std::vector<std::uint8_t>& data) { appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields()); },
+      },
+      {
+        "tail without any field",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, {});
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "tail before an ape tag without id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+        },
+      },
     };
 
     for (auto const& [caseName, appendMalformedTail] : cases)
@@ -1138,33 +1201,39 @@ namespace ao::audio::test
   {
     using TailAppender = void (*)(std::vector<std::uint8_t>&);
     auto const cases = std::vector<std::pair<char const*, TailAppender>>{
-      {"ape tag size mismatch",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         auto const footOffset = tailTestApeFooterOffset(data);
-         overwriteTailTestU32Le(data,
-                                footOffset + kTailTestApeSizeOffset,
-                                readTailTestU32Le(data, footOffset + kTailTestApeSizeOffset) +
-                                  static_cast<std::uint32_t>(kTailTestApeTagPartBytes));
-         appendTailTestId3v1Tag(data);
-       }},
-      {"ape header mismatch",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
-         data[tailTestApeHeaderOffset(data) + 7U] = static_cast<std::uint8_t>('Y');
-         appendTailTestId3v1Tag(data);
-       }},
-      {"lyrics total length mismatch",
-       [](std::vector<std::uint8_t>& data)
-       {
-         auto const tagOffset = data.size();
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         auto const lengthOffset = data.size() - kTailTestLyricsEndBytes - kTailTestLyricsLengthDigits;
-         overwriteTailTestDecimalDigits(data, lengthOffset, data.size() - tagOffset + 1U, kTailTestLyricsLengthDigits);
-         appendTailTestId3v1Tag(data);
-       }},
+      {
+        "ape tag size mismatch",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          auto const footOffset = tailTestApeFooterOffset(data);
+          overwriteTailTestU32Le(data,
+                                 footOffset + kTailTestApeSizeOffset,
+                                 readTailTestU32Le(data, footOffset + kTailTestApeSizeOffset) +
+                                   static_cast<std::uint32_t>(kTailTestApeTagPartBytes));
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "ape header mismatch",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems(), TailTestApeLayout::HeaderAndFooter);
+          data[tailTestApeHeaderOffset(data) + 7U] = static_cast<std::uint8_t>('Y');
+          appendTailTestId3v1Tag(data);
+        },
+      },
+      {
+        "lyrics total length mismatch",
+        [](std::vector<std::uint8_t>& data)
+        {
+          auto const tagOffset = data.size();
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          auto const lengthOffset = data.size() - kTailTestLyricsEndBytes - kTailTestLyricsLengthDigits;
+          overwriteTailTestDecimalDigits(data, lengthOffset, data.size() - tagOffset + 1U, kTailTestLyricsLengthDigits);
+          appendTailTestId3v1Tag(data);
+        },
+      },
     };
 
     for (auto const& [caseName, appendMalformedTail] : cases)
@@ -1187,25 +1256,31 @@ namespace ao::audio::test
   {
     using TailAppender = void (*)(std::vector<std::uint8_t>&);
     auto const cases = std::vector<std::pair<char const*, TailAppender>>{
-      {"two ape footers",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-       }},
-      {"id3v1 before an ape footer",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestId3v1Tag(data);
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-       }},
-      {"ape footer before lyrics3 before id3v1",
-       [](std::vector<std::uint8_t>& data)
-       {
-         appendTailTestApeTag(data, tailTestDefaultApeItems());
-         appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
-         appendTailTestId3v1Tag(data);
-       }},
+      {
+        "two ape footers",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+        },
+      },
+      {
+        "id3v1 before an ape footer",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestId3v1Tag(data);
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+        },
+      },
+      {
+        "ape footer before lyrics3 before id3v1",
+        [](std::vector<std::uint8_t>& data)
+        {
+          appendTailTestApeTag(data, tailTestDefaultApeItems());
+          appendTailTestLyrics3Tag(data, tailTestDefaultLyricsFields());
+          appendTailTestId3v1Tag(data);
+        },
+      },
     };
 
     for (auto const& [caseName, appendUnsupportedTail] : cases)
@@ -1398,7 +1473,10 @@ namespace ao::audio::test
     "Mp3DecoderSession - ID3v1-tagged encoded fixtures decode byte-identical PCM and an equivalent seek history")
   {
     auto const fixtures = std::vector<std::pair<std::string_view, std::uint64_t>>{
-      {"basic_metadata.mp3", 4410}, {"hires.mp3", 4800}, {"vbr_no_seek_table.mp3", 4410}};
+      {"basic_metadata.mp3", 4410},
+      {"hires.mp3", 4800},
+      {"vbr_no_seek_table.mp3", 4410},
+    };
 
     for (auto const& [fixtureName, firstFrameIndex] : fixtures)
     {

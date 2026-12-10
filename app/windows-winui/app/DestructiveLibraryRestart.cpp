@@ -18,8 +18,10 @@ namespace ao::winui
   {
     Error missingOperation(std::string_view const name)
     {
-      return Error{.code = Error::Code::InvalidState,
-                   .message = std::format("Destructive restart operation '{}' is missing", name)};
+      return Error{
+        .code = Error::Code::InvalidState,
+        .message = std::format("Destructive restart operation '{}' is missing", name),
+      };
     }
 
     std::string_view missingOperationName(DestructiveLibraryRestartOperations const& operations)

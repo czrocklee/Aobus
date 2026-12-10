@@ -115,14 +115,16 @@ namespace ao::winui
 
     Result<SharedThemeTokens> readShared(ryml::ConstNodeRef node, std::string_view context)
     {
-      constexpr auto kKeys = std::to_array<std::string_view>({"fontFamily",
-                                                              "accent",
-                                                              "windowBackground",
-                                                              "surface",
-                                                              "textPrimary",
-                                                              "textSecondary",
-                                                              "divider",
-                                                              "selection"});
+      constexpr auto kKeys = std::to_array<std::string_view>({
+        "fontFamily",
+        "accent",
+        "windowBackground",
+        "surface",
+        "textPrimary",
+        "textSecondary",
+        "divider",
+        "selection",
+      });
       auto value = SharedThemeTokens{};
       auto reader = yaml::MapReader{node, kKeys, context};
       reader.requiredScalar("fontFamily", value.fontFamily)

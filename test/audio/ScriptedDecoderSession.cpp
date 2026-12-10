@@ -141,10 +141,12 @@ namespace ao::audio::test
       return makeError(Error::Code::InvalidState, "Scripted decoder output format has no complete frame");
     }
 
-    return PcmBlock{.bytes = entry.data,
-                    .frames = static_cast<std::uint32_t>(entry.data.size() / outputFrameBytes),
-                    .firstFrameIndex = 0,
-                    .endOfStream = entry.endOfStream};
+    return PcmBlock{
+      .bytes = entry.data,
+      .frames = static_cast<std::uint32_t>(entry.data.size() / outputFrameBytes),
+      .firstFrameIndex = 0,
+      .endOfStream = entry.endOfStream,
+    };
   }
 
   DecodedStreamInfo ScriptedDecoderSession::streamInfo() const noexcept

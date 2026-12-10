@@ -368,7 +368,10 @@ namespace ao::rt::test
     {
       preset.spec.presetId = CustomPresetId{1};
       preset.spec.sortBy = {
-        {TrackSortField::Title, true}, {TrackSortField::Artist, true}, {TrackSortField::Title, false}};
+        {TrackSortField::Title, true},
+        {TrackSortField::Artist, true},
+        {TrackSortField::Title, false},
+      };
     }
 
     auto const res = workspace.addCustomPreset(preset);

@@ -62,7 +62,10 @@ namespace ao::rt::test
     {
       std::filesystem::copy_file(sourcePath, fixture.libraryFixture.root() / "disc.wav");
       auto tracks = std::array{
-        library::TrackBuilder::makeEmpty(), library::TrackBuilder::makeEmpty(), library::TrackBuilder::makeEmpty()};
+        library::TrackBuilder::makeEmpty(),
+        library::TrackBuilder::makeEmpty(),
+        library::TrackBuilder::makeEmpty(),
+      };
       tracks[0].metadata().title("First segment");
       tracks[1].metadata().title("Second segment");
       tracks[2].metadata().title("Third segment");

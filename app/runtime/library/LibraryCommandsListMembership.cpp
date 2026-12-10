@@ -129,7 +129,10 @@ namespace ao::rt
           }
 
           plans.push_back(ParentFilterPlan{
-            .listId = parentId, .profile = query::accessProfile(*planRes), .plan = std::move(*planRes)});
+            .listId = parentId,
+            .profile = query::accessProfile(*planRes),
+            .plan = std::move(*planRes),
+          });
         }
 
         parentId = optParent->parentId();

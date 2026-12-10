@@ -106,18 +106,20 @@ namespace ao::audio::test
 
   TEST_CASE("convertPcmEncoding - S24 to S32 scales to the full 32-bit range")
   {
-    auto const source = std::to_array<std::byte>({std::byte{0x56},
-                                                  std::byte{0x34},
-                                                  std::byte{0x12},
-                                                  std::byte{0x00},
-                                                  std::byte{0x00},
-                                                  std::byte{0x80},
-                                                  std::byte{0xFF},
-                                                  std::byte{0xFF},
-                                                  std::byte{0x7F},
-                                                  std::byte{0xFF},
-                                                  std::byte{0xFF},
-                                                  std::byte{0xFF}});
+    auto const source = std::to_array<std::byte>({
+      std::byte{0x56},
+      std::byte{0x34},
+      std::byte{0x12},
+      std::byte{0x00},
+      std::byte{0x00},
+      std::byte{0x80},
+      std::byte{0xFF},
+      std::byte{0xFF},
+      std::byte{0x7F},
+      std::byte{0xFF},
+      std::byte{0xFF},
+      std::byte{0xFF},
+    });
     auto destination = std::vector<std::byte>{};
     auto const sourceFormat =
       PcmFormat{.sampleRate = 48000, .channels = 1, .encoding = SampleEncoding::Signed24PackedLe};

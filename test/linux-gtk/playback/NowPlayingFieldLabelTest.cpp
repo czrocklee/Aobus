@@ -47,11 +47,13 @@ namespace ao::gtk::test
     {
       constexpr std::uint32_t kSampleRate = 48000;
       constexpr std::uint16_t kChannels = 2;
-      auto const media = ao::test::TempFile{
-        ao::test::wav::makeWav({.channels = kChannels,
-                                .sampleRate = kSampleRate,
-                                .audioData = std::vector<std::uint8_t>(std::size_t{kSampleRate} * kChannels * 2U, 0)}),
-        ".wav"};
+      auto const media =
+        ao::test::TempFile{ao::test::wav::makeWav({
+                             .channels = kChannels,
+                             .sampleRate = kSampleRate,
+                             .audioData = std::vector<std::uint8_t>(std::size_t{kSampleRate} * kChannels * 2U, 0),
+                           }),
+                           ".wav"};
       return addRuntimeTrack(
         owner,
         library::test::TrackSpec{.title = std::move(title), .artist = std::move(artist), .uri = media.path.string()});
@@ -201,7 +203,9 @@ namespace ao::gtk::test
     auto const viewId = ao::test::requireValue(runtime.workspace().navigate({.target = rt::kAllTracksListId}));
     REQUIRE(runtime.views().setSelection(viewId, {selectedId}));
     auto const componentPtr = fixture.create(uimodel::LayoutNode{
-      .type = "playback.currentTitleLabel", .props = {{"action", uimodel::LayoutValue{"playPause"}}}});
+      .type = "playback.currentTitleLabel",
+      .props = {{"action", uimodel::LayoutValue{"playPause"}}},
+    });
     REQUIRE(componentPtr);
     auto* const label = dynamic_cast<Gtk::Label*>(&componentPtr->widget());
     REQUIRE(label);

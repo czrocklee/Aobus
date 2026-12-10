@@ -81,7 +81,8 @@ namespace ao::audio::test
       recordEvent("open-failed", {});
       return std::unexpected{BackendOpenFailure{
         .error = Error{.code = Error::Code::FormatRejected, .message = "No test PCM encoding available"},
-        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible}};
+        .cause = BackendOpenFailure::Cause::TrackRouteIncompatible,
+      }};
     }
 
     auto const encoding = optSelected.value_or(encodings.empty() ? SampleEncoding::Unknown : encodings.front());
@@ -93,12 +94,15 @@ namespace ao::audio::test
 
     if (_optEndpointPrecisionBits)
     {
-      optEndpoint =
-        ConfirmedEndpoint{.signalFormat = SignalFormat{
-                            .sampleRate = _format.sampleRate,
-                            .channels = _format.channels,
-                            .precisionBits = *_optEndpointPrecisionBits,
-                            .sampleKind = isFloatEncoding(encoding) ? SampleKind::FloatingPoint : SampleKind::Integer}};
+      optEndpoint = ConfirmedEndpoint{
+        .signalFormat =
+          SignalFormat{
+            .sampleRate = _format.sampleRate,
+            .channels = _format.channels,
+            .precisionBits = *_optEndpointPrecisionBits,
+            .sampleKind = isFloatEncoding(encoding) ? SampleKind::FloatingPoint : SampleKind::Integer,
+          },
+      };
     }
 
     return OpenedPcmMode{.clientFormat = _format, .optEndpoint = optEndpoint};

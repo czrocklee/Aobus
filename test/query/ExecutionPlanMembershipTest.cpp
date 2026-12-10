@@ -117,13 +117,15 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects list members incompatible with the left operand")
   {
-    for (auto const* expression : {"$year in [2020, '2021']",
-                                   "$title in ['2020', 2021]",
-                                   "$artist in ['Bach', 1]",
-                                   "'2020' in [2020]",
-                                   "2020 in ['2020']",
-                                   "$year in [2020, true]",
-                                   "#rock in [true, 1]"})
+    for (auto const* expression : {
+           "$year in [2020, '2021']",
+           "$title in ['2020', 2021]",
+           "$artist in ['Bach', 1]",
+           "'2020' in [2020]",
+           "2020 in ['2020']",
+           "$year in [2020, true]",
+           "#rock in [true, 1]",
+         })
     {
       CAPTURE(expression);
       std::ignore = compileError(parseOk(expression));
@@ -180,11 +182,13 @@ namespace ao::query::test
 
   TEST_CASE("ExecutionPlan - rejects either range bound when its type is incompatible")
   {
-    for (auto const* expression : {"$year in '1990'..2000",
-                                   "$year in 1990..'2000'",
-                                   "$title in 1990..'2000'",
-                                   "$title in '1990'..2000",
-                                   "#rock in false..1"})
+    for (auto const* expression : {
+           "$year in '1990'..2000",
+           "$year in 1990..'2000'",
+           "$title in 1990..'2000'",
+           "$title in '1990'..2000",
+           "#rock in false..1",
+         })
     {
       CAPTURE(expression);
       std::ignore = compileError(parseOk(expression));

@@ -102,9 +102,12 @@ namespace ao::rt::test
       .work = "Goldberg Variations, BWV 988",
       .movement = "Variation 1",
       .recordingDate = {1955, 6, 0},
-      .credits = {{.name = "Conductor", .kind = library::CreditKind::Conductor},
-                  {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
-                  {.name = "Glenn Gould", .kind = library::CreditKind::Soloist}},
+      .credits =
+        {
+          {.name = "Conductor", .kind = library::CreditKind::Conductor},
+          {.name = "Ensemble", .kind = library::CreditKind::Ensemble},
+          {.name = "Glenn Gould", .kind = library::CreditKind::Soloist},
+        },
       .movementNumber = 1,
       .movementTotal = 30,
     });

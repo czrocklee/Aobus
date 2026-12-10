@@ -50,10 +50,12 @@ namespace ao::tui::test
                      fixture.notificationService,
                      fixture.asyncRuntime}
         , playbackBootstrap{fixture.playbackTransport}
-        , playback{playbackBootstrap.createPlaybackService(fixture.executor,
-                                                           succession,
-                                                           fixture.libraryFixture.library(),
-                                                           changes)}
+        , playback{
+            playbackBootstrap.createPlaybackService(fixture.executor,
+                                                    succession,
+                                                    fixture.libraryFixture.library(),
+                                                    changes),
+          }
       {
       }
 
@@ -192,9 +194,11 @@ namespace ao::tui::test
     auto fixture = rt::test::PlaybackTransportFixture<rt::test::InlineExecutor>{};
     rt::test::addReadyAudioProvider(fixture.playbackTransport, rt::test::makePipeWireOutputStatus());
     auto controllerPlayback = ControllerPlayback{fixture};
-    auto const named = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                    .deviceId = audio::DeviceId{"node:device1"},
-                                                    .profileId = audio::kProfileExclusive};
+    auto const named = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{"node:device1"},
+      .profileId = audio::kProfileExclusive,
+    };
     controllerPlayback.playback.commands().setOutputDevice(named);
     auto optRecorded = std::optional<audio::OutputDeviceSelection>{};
     auto controller = OutputDeviceController{
@@ -247,9 +251,11 @@ namespace ao::tui::test
     auto fixture = rt::test::PlaybackTransportFixture<rt::test::InlineExecutor>{};
     fixture.onDevicesChangedCb({});
     auto controllerPlayback = ControllerPlayback{fixture};
-    auto const missing = audio::OutputDeviceSelection{.backendId = audio::kBackendPipeWire,
-                                                      .deviceId = audio::DeviceId{"node:device1"},
-                                                      .profileId = audio::kProfileShared};
+    auto const missing = audio::OutputDeviceSelection{
+      .backendId = audio::kBackendPipeWire,
+      .deviceId = audio::DeviceId{"node:device1"},
+      .profileId = audio::kProfileShared,
+    };
     controllerPlayback.playback.commands().setOutputDevice(missing);
     auto optRecorded = std::optional<audio::OutputDeviceSelection>{};
     auto controller = OutputDeviceController{
@@ -374,11 +380,13 @@ namespace ao::tui::test
     auto fixture = rt::test::PlaybackTransportFixture<rt::test::InlineExecutor>{};
     fixture.status.descriptor.id = audio::kBackendCoreAudio;
     fixture.status.devices = {
-      audio::Device{.id = audio::DeviceId{"coreaudio-device"},
-                    .displayName = "Built-in Output",
-                    .description = "Apple Inc.",
-                    .isDefault = true,
-                    .backendId = audio::kBackendCoreAudio},
+      audio::Device{
+        .id = audio::DeviceId{"coreaudio-device"},
+        .displayName = "Built-in Output",
+        .description = "Apple Inc.",
+        .isDefault = true,
+        .backendId = audio::kBackendCoreAudio,
+      },
     };
     fakeit::When(Method(fixture.mockProvider, status)).AlwaysReturn(fixture.status);
     fixture.onDevicesChangedCb(fixture.status.devices);

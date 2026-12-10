@@ -130,7 +130,13 @@ namespace ao::audio::backend::test
     SECTION("Compatible partial positions do not require a complete observation")
     {
       auto const positions = std::vector<unsigned int>{
-        SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_UNKNOWN, SND_CHMAP_UNKNOWN};
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_LFE,
+        SND_CHMAP_UNKNOWN,
+        SND_CHMAP_UNKNOWN,
+      };
       auto const mapRes = prepareMap(positions, info.outputFormat);
       REQUIRE(mapRes);
       CHECK_FALSE(mapRes->needsPermutation);
@@ -141,7 +147,13 @@ namespace ao::audio::backend::test
     SECTION("A known partial contradiction remains a track-route refusal")
     {
       auto const positions = std::vector<unsigned int>{
-        SND_CHMAP_FL, SND_CHMAP_FR, SND_CHMAP_FC, SND_CHMAP_LFE, SND_CHMAP_SL, SND_CHMAP_UNKNOWN};
+        SND_CHMAP_FL,
+        SND_CHMAP_FR,
+        SND_CHMAP_FC,
+        SND_CHMAP_LFE,
+        SND_CHMAP_SL,
+        SND_CHMAP_UNKNOWN,
+      };
       auto const mapRes = prepareMap(positions, info.outputFormat);
       REQUIRE_FALSE(mapRes);
       CHECK(mapRes.error().cause == BackendOpenFailure::Cause::TrackRouteIncompatible);
@@ -179,11 +191,12 @@ namespace ao::audio::backend::test
         std::optional<std::vector<unsigned int>> optPositions;
         bool isMapped = false;
       };
-      auto const observations =
-        std::array{Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_FC}, .isMapped = true},
-                   Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_MONO}, .isMapped = false},
-                   Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_UNKNOWN}, .isMapped = false},
-                   Observation{.optPositions = std::nullopt, .isMapped = false}};
+      auto const observations = std::array{
+        Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_FC}, .isMapped = true},
+        Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_MONO}, .isMapped = false},
+        Observation{.optPositions = std::vector<unsigned int>{SND_CHMAP_UNKNOWN}, .isMapped = false},
+        Observation{.optPositions = std::nullopt, .isMapped = false},
+      };
 
       for (auto const& observation : observations)
       {

@@ -92,8 +92,9 @@ namespace ao::library::test
       auto library = makeTestMusicLibrary(temp.path(), databasePath);
       auto write = writeTransaction(
         library,
-        WriteTransaction::Options{.optInjectedCommitFailure =
-                                    Error{.code = Error::Code::IoError, .message = "injected commit failure"}});
+        WriteTransaction::Options{
+          .optInjectedCommitFailure = Error{.code = Error::Code::IoError, .message = "injected commit failure"},
+        });
 
       CHECK(library.libraryRevision(write) == 1);
       auto commitRes = write.commit();

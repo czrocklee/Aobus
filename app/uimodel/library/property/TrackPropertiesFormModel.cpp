@@ -164,12 +164,18 @@ namespace ao::uimodel
     }
 
     return {
-      {.label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCueNumber)},
-       .text = std::to_string(ordinal)},
-      {.label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackSegmentStart)},
-       .text = segmentPosition(startFrame, sampleRate)},
-      {.label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackSegmentEnd)},
-       .text = segmentPosition(startFrame + frameCount, sampleRate)},
+      {
+        .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackCueNumber)},
+        .text = std::to_string(ordinal),
+      },
+      {
+        .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackSegmentStart)},
+        .text = segmentPosition(startFrame, sampleRate),
+      },
+      {
+        .label = std::string{i18n::requiredText(textCatalog, i18n::MessageId::TrackSegmentEnd)},
+        .text = segmentPosition(startFrame + frameCount, sampleRate),
+      },
     };
   }
 

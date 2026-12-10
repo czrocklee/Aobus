@@ -1165,18 +1165,19 @@ namespace ao::rt::test
     REQUIRE((input == "kana" || input == "han"));
     auto const text = input == "kana" ? std::string_view{"宇多田ヒカル"} : std::string_view{"周杰倫"};
     auto const* const dataset = input == "kana" ? "kana-single" : "han-single";
-    auto const measurements = std::vector{measureCompletionAlias("icu-transliteration",
-                                                                 std::format("process-cold-{}-use", input),
-                                                                 dataset,
-                                                                 1,
-                                                                 warmups,
-                                                                 samples,
-                                                                 [text]
-                                                                 {
-                                                                   auto const policyPtr =
-                                                                     i18n::createIcuCompletionAliasPolicy();
-                                                                   return deriveCompletionAliases(*policyPtr, text);
-                                                                 })};
+    auto const measurements = std::vector{
+      measureCompletionAlias("icu-transliteration",
+                             std::format("process-cold-{}-use", input),
+                             dataset,
+                             1,
+                             warmups,
+                             samples,
+                             [text]
+                             {
+                               auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+                               return deriveCompletionAliases(*policyPtr, text);
+                             }),
+    };
     writeReport(measurements, warmups, samples);
   }
 
@@ -1351,7 +1352,10 @@ namespace ao::rt::test
       Edit{.scenario = "standalone-tag", .text = "#jazz "},
       Edit{.scenario = "compound-logical-prefix", .text = R"($artist = "Miles" and ($year >= 1959 or #jazz) o)"},
       Edit{
-        .scenario = "compound-mid-input-cursor", .text = kMidExpression, .optCursor = kMidExpression.find("   ") + 1},
+        .scenario = "compound-mid-input-cursor",
+        .text = kMidExpression,
+        .optCursor = kMidExpression.find("   ") + 1,
+      },
     };
     auto const samples = configuredCount("AOBUS_PERF_SAMPLES", kDefaultSamples, 1);
     auto const warmups = configuredCount("AOBUS_PERF_WARMUPS", kDefaultWarmups, 0);
@@ -1386,10 +1390,12 @@ namespace ao::rt::test
         }
       }
 
-      auto measurement = Measurement{.capability = "query-completion-analysis",
-                                     .scenario = std::string{edit.scenario},
-                                     .dataset = "fixed-editor-input",
-                                     .inputCount = edit.text.size()};
+      auto measurement = Measurement{
+        .capability = "query-completion-analysis",
+        .scenario = std::string{edit.scenario},
+        .dataset = "fixed-editor-input",
+        .inputCount = edit.text.size(),
+      };
       setPercentiles(measurement, elapsed);
       measurements.push_back(std::move(measurement));
     }
@@ -1404,10 +1410,13 @@ namespace ao::rt::test
     auto const warmups = configuredCount("AOBUS_PERF_WARMUPS", kDefaultWarmups, 0);
     auto executor = QueuedExecutor{};
     auto player = audio::Player{executor,
-                                audio::test::makePathScriptedDecoderFactory(
-                                  {{.path = "audit.flac",
+                                audio::test::makePathScriptedDecoderFactory({
+                                  {
+                                    .path = "audit.flac",
                                     .info = audio::test::makeScriptedStreamInfo(audio::test::makeEngineTestFormat()),
-                                    .data = std::vector(400, std::byte{0})}})};
+                                    .data = std::vector(400, std::byte{0}),
+                                  },
+                                })};
     auto providerPtr = std::make_unique<ObservationProvider>();
     auto* source = providerPtr.get();
     player.addProvider(std::move(providerPtr));

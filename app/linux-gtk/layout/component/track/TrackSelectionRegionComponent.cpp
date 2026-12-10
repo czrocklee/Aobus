@@ -75,16 +75,27 @@ namespace ao::gtk::layout
   void registerTrackSelectionRegionComponent(ComponentRegistry& registry)
   {
     registry.registerComponent(
-      {.id = "track.selectionRegion",
-       .displayName = "Selection Region",
-       .category = ComponentCategory::Track,
-       .properties =
-         {{.name = "showWhen", .kind = PropertyKind::String, .label = "Show When", .defaultValue = LayoutValue{"any"}},
-          {.name = "showPlaceholder",
-           .kind = PropertyKind::Bool,
-           .label = "Show Placeholder",
-           .defaultValue = LayoutValue{false}}},
-       .minChildren = 1},
+      {
+        .id = "track.selectionRegion",
+        .displayName = "Selection Region",
+        .category = ComponentCategory::Track,
+        .properties =
+          {
+            {
+              .name = "showWhen",
+              .kind = PropertyKind::String,
+              .label = "Show When",
+              .defaultValue = LayoutValue{"any"},
+            },
+            {
+              .name = "showPlaceholder",
+              .kind = PropertyKind::Bool,
+              .label = "Show Placeholder",
+              .defaultValue = LayoutValue{false},
+            },
+          },
+        .minChildren = 1,
+      },
       createTrackSelectionRegion);
   }
 } // namespace ao::gtk::layout

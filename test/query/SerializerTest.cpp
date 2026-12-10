@@ -196,24 +196,28 @@ namespace ao::query::test
       Operator op;
       std::string expected;
     };
-    auto const cases = {Case{.op = Operator::And, .expected = "$a and $b"},
-                        Case{.op = Operator::Or, .expected = "$a or $b"},
-                        Case{.op = Operator::Less, .expected = "$a < $b"},
-                        Case{.op = Operator::LessEqual, .expected = "$a <= $b"},
-                        Case{.op = Operator::Greater, .expected = "$a > $b"},
-                        Case{.op = Operator::GreaterEqual, .expected = "$a >= $b"},
-                        Case{.op = Operator::Equal, .expected = "$a = $b"},
-                        Case{.op = Operator::NotEqual, .expected = "$a != $b"},
-                        Case{.op = Operator::Like, .expected = "$a ~ $b"},
-                        Case{.op = Operator::In, .expected = "$a in $b"},
-                        Case{.op = Operator::Add, .expected = "$a + $b"}};
+    auto const cases = {
+      Case{.op = Operator::And, .expected = "$a and $b"},
+      Case{.op = Operator::Or, .expected = "$a or $b"},
+      Case{.op = Operator::Less, .expected = "$a < $b"},
+      Case{.op = Operator::LessEqual, .expected = "$a <= $b"},
+      Case{.op = Operator::Greater, .expected = "$a > $b"},
+      Case{.op = Operator::GreaterEqual, .expected = "$a >= $b"},
+      Case{.op = Operator::Equal, .expected = "$a = $b"},
+      Case{.op = Operator::NotEqual, .expected = "$a != $b"},
+      Case{.op = Operator::Like, .expected = "$a ~ $b"},
+      Case{.op = Operator::In, .expected = "$a in $b"},
+      Case{.op = Operator::Add, .expected = "$a + $b"},
+    };
 
     for (auto const& c : cases)
     {
       auto binaryPtr = std::make_unique<BinaryExpression>();
       binaryPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "a"};
       binaryPtr->optOperation = BinaryExpression::Operation{
-        .op = c.op, .operand = VariableExpression{.type = VariableType::Metadata, .name = "b"}};
+        .op = c.op,
+        .operand = VariableExpression{.type = VariableType::Metadata, .name = "b"},
+      };
 
       CAPTURE(c.expected);
       CHECK(serialize(Expression{std::move(binaryPtr)}) == c.expected);
@@ -251,7 +255,9 @@ namespace ao::query::test
     auto binaryPtr = std::make_unique<BinaryExpression>();
     binaryPtr->operand = VariableExpression{.type = VariableType::Metadata, .name = "artist"};
     binaryPtr->optOperation = BinaryExpression::Operation{
-      .op = Operator::In, .operand = ListExpression{.values = {std::string{"Bach"}, std::string{"Mozart"}}}};
+      .op = Operator::In,
+      .operand = ListExpression{.values = {std::string{"Bach"}, std::string{"Mozart"}}},
+    };
 
     CHECK(serialize(Expression{std::move(binaryPtr)}) == R"($artist in ["Bach", "Mozart"])");
   }
@@ -262,7 +268,8 @@ namespace ao::query::test
     binaryPtr->operand = VariableExpression{.type = VariableType::Property, .name = "duration"};
     binaryPtr->optOperation = BinaryExpression::Operation{
       .op = Operator::In,
-      .operand = RangeExpression{.lower = UnitConstantExpression{"2m30s"}, .upper = UnitConstantExpression{"5m"}}};
+      .operand = RangeExpression{.lower = UnitConstantExpression{"2m30s"}, .upper = UnitConstantExpression{"5m"}},
+    };
 
     CHECK(serialize(Expression{std::move(binaryPtr)}) == "@duration in 2m30s..5m");
   }

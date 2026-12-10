@@ -42,10 +42,12 @@ namespace ao::audio::backend::test
   {
     Device syntheticDevice()
     {
-      return {.id = DeviceId{"hw:127,0"},
-              .displayName = "Synthetic ALSA Output",
-              .description = "hw:127,0",
-              .backendId = kBackendAlsa};
+      return {
+        .id = DeviceId{"hw:127,0"},
+        .displayName = "Synthetic ALSA Output",
+        .description = "hw:127,0",
+        .backendId = kBackendAlsa,
+      };
     }
 
     std::shared_ptr<detail::AlsaProviderMonitorHooks> makeMonitorHooks()
@@ -115,10 +117,13 @@ namespace ao::audio::backend::test
     }
 
     auto const initial = std::vector{
-      Device{.id = DeviceId{"alsa:port:v1:6f9794c141f49f0663c3c8e24f8b279bbd726a1a34015bf8f1f14a523d0d5031"},
-             .displayName = "ALSA playback endpoint",
-             .description = "hw:127,0",
-             .backendId = kBackendAlsa}};
+      Device{
+        .id = DeviceId{"alsa:port:v1:6f9794c141f49f0663c3c8e24f8b279bbd726a1a34015bf8f1f14a523d0d5031"},
+        .displayName = "ALSA playback endpoint",
+        .description = "hw:127,0",
+        .backendId = kBackendAlsa,
+      },
+    };
     auto afterEnable = initial;
     afterEnable.front().description = "hw:128,0";
     auto afterEvent = initial;
@@ -166,40 +171,44 @@ namespace ao::audio::backend::test
 
       if (failureMode == FailureMode::ReceiveOverrun)
       {
-        return NativeSource{.fd = pipeFds[1],
-                            .receiveDevice = [&] -> boost::system::error_code
-                            {
-                              if (catalog.load() == Catalog::AfterEnable)
-                              {
-                                catalog.store(Catalog::AfterEvent);
-                                return boost::asio::error::no_buffer_space;
-                              }
+        return NativeSource{
+          .fd = pipeFds[1],
+          .receiveDevice = [&] -> boost::system::error_code
+          {
+            if (catalog.load() == Catalog::AfterEnable)
+            {
+              catalog.store(Catalog::AfterEvent);
+              return boost::asio::error::no_buffer_space;
+            }
 
-                              catalog.store(Catalog::Removed);
-                              return boost::system::errc::make_error_code(boost::system::errc::io_error);
-                            }};
+            catalog.store(Catalog::Removed);
+            return boost::system::errc::make_error_code(boost::system::errc::io_error);
+          },
+        };
       }
 
-      return NativeSource{.fd = pipeFds[0],
-                          .receiveDevice = [fd = pipeFds[0], &catalog] -> boost::system::error_code
-                          {
-                            char byte = '\0';
-                            auto const count = ::read(fd, &byte, sizeof(byte));
+      return NativeSource{
+        .fd = pipeFds[0],
+        .receiveDevice = [fd = pipeFds[0], &catalog] -> boost::system::error_code
+        {
+          char byte = '\0';
+          auto const count = ::read(fd, &byte, sizeof(byte));
 
-                            if (count < 0)
-                            {
-                              return {errno, boost::system::system_category()};
-                            }
+          if (count < 0)
+          {
+            return {errno, boost::system::system_category()};
+          }
 
-                            if (count == 0 || byte != kEventByte)
-                            {
-                              catalog.store(Catalog::Removed);
-                              return boost::system::errc::make_error_code(boost::system::errc::io_error);
-                            }
+          if (count == 0 || byte != kEventByte)
+          {
+            catalog.store(Catalog::Removed);
+            return boost::system::errc::make_error_code(boost::system::errc::io_error);
+          }
 
-                            catalog.store(Catalog::AfterEvent);
-                            return boost::system::error_code{};
-                          }};
+          catalog.store(Catalog::AfterEvent);
+          return boost::system::error_code{};
+        },
+      };
     };
     hooksPtr->recoveryWaitDeadline = [&]
     {

@@ -29,10 +29,12 @@ namespace ao::library::test
     REQUIRE(uriRes);
     CHECK(uriRes->value() == "albums/song.flac");
 
-    for (auto const alias : {std::string_view{"albums"},
-                             std::string_view{"albums/"},
-                             std::string_view{"albums/."},
-                             std::string_view{"albums/live/.."}})
+    for (auto const alias : {
+           std::string_view{"albums"},
+           std::string_view{"albums/"},
+           std::string_view{"albums/."},
+           std::string_view{"albums/live/.."},
+         })
     {
       CAPTURE(alias);
       auto const normalizedRes = LibraryUri::parse(alias);
@@ -49,10 +51,12 @@ namespace ao::library::test
   {
     STATIC_REQUIRE(noexcept(detail::isCanonicalLibraryUri(std::string_view{})));
 
-    for (auto const text : {std::string_view{"song.flac"},
-                            std::string_view{"artist/album/song.flac"},
-                            std::string_view{"literal/%2e%2e/song.flac"},
-                            std::string_view{"Dvo\xC5\x99\xC3\xA1k/song.flac"}})
+    for (auto const text : {
+           std::string_view{"song.flac"},
+           std::string_view{"artist/album/song.flac"},
+           std::string_view{"literal/%2e%2e/song.flac"},
+           std::string_view{"Dvo\xC5\x99\xC3\xA1k/song.flac"},
+         })
     {
       CAPTURE(text);
       auto const parsedRes = LibraryUri::parse(text);
@@ -65,18 +69,20 @@ namespace ao::library::test
     REQUIRE(LibraryUri::parse(maximum));
     CHECK(detail::isCanonicalLibraryUri(maximum));
 
-    auto nonCanonical = std::vector<std::string>{"",
-                                                 ".",
-                                                 "album/",
-                                                 "./song.flac",
-                                                 "album//song.flac",
-                                                 "album/./song.flac",
-                                                 "album/live/../song.flac",
-                                                 R"(album\song.flac)",
-                                                 "/song.flac",
-                                                 "C:music/song.flac",
-                                                 "line\nbreak.flac",
-                                                 std::string(LibraryUri::kMaxLength + 1U, 'a')};
+    auto nonCanonical = std::vector<std::string>{
+      "",
+      ".",
+      "album/",
+      "./song.flac",
+      "album//song.flac",
+      "album/./song.flac",
+      "album/live/../song.flac",
+      R"(album\song.flac)",
+      "/song.flac",
+      "C:music/song.flac",
+      "line\nbreak.flac",
+      std::string(LibraryUri::kMaxLength + 1U, 'a'),
+    };
     nonCanonical.emplace_back("nul\0byte.flac", 13U);
 
     for (auto const& text : nonCanonical)
@@ -164,15 +170,17 @@ namespace ao::library::test
 
   TEST_CASE("LibraryUri - parsing rejects paths outside the library namespace")
   {
-    for (auto const input : {std::string_view{},
-                             std::string_view{"."},
-                             std::string_view{"/song.flac"},
-                             std::string_view{"../song.flac"},
-                             std::string_view{"folder/../../song.flac"},
-                             std::string_view{"C:/music/song.flac"},
-                             std::string_view{"C:music/song.flac"},
-                             std::string_view{"album/../C:music/song.flac"},
-                             std::string_view{"//server/share/song.flac"}})
+    for (auto const input : {
+           std::string_view{},
+           std::string_view{"."},
+           std::string_view{"/song.flac"},
+           std::string_view{"../song.flac"},
+           std::string_view{"folder/../../song.flac"},
+           std::string_view{"C:/music/song.flac"},
+           std::string_view{"C:music/song.flac"},
+           std::string_view{"album/../C:music/song.flac"},
+           std::string_view{"//server/share/song.flac"},
+         })
     {
       CAPTURE(input);
       auto const res = LibraryUri::parse(input);
@@ -183,9 +191,11 @@ namespace ao::library::test
 
   TEST_CASE("LibraryUri - parsing rejects control characters")
   {
-    for (auto const input : {std::string_view{"line\nbreak.flac"},
-                             std::string_view{"tab\tname.flac"},
-                             std::string_view{"delete\x7f.flac"}})
+    for (auto const input : {
+           std::string_view{"line\nbreak.flac"},
+           std::string_view{"tab\tname.flac"},
+           std::string_view{"delete\x7f.flac"},
+         })
     {
       CAPTURE(input);
       auto const res = LibraryUri::parse(input);
@@ -318,10 +328,12 @@ namespace ao::library::test
     auto const temp = ao::test::TempDir{};
 
     // Only resolve the spelling. No native file with any of these names is created or opened.
-    for (auto const text : {std::string_view{"album/part:edition/song.flac"},
-                            std::string_view{"CON/part:edition/song.flac"},
-                            std::string_view{"album/song:edition.flac"},
-                            std::string_view{"CON/song:edition.flac"}})
+    for (auto const text : {
+           std::string_view{"album/part:edition/song.flac"},
+           std::string_view{"CON/part:edition/song.flac"},
+           std::string_view{"album/song:edition.flac"},
+           std::string_view{"CON/song:edition.flac"},
+         })
     {
       CAPTURE(text);
       auto const uriRes = LibraryUri::parse(text);

@@ -203,7 +203,9 @@ namespace ao::gtk::layout::test
       ao::test::requireValue(uimodel::TrackAuthoringSession::begin(fixture.editing(), std::array{id}));
     auto patch = rt::MetadataPatch{};
     patch.optCredits = rt::CreditReplacement{
-      .kinds = uimodel::allTrackCreditKinds(), .entries = {{"External", CreditKind::Performer, "Violin"}}};
+      .kinds = uimodel::allTrackCreditKinds(),
+      .entries = {{"External", CreditKind::Performer, "Violin"}},
+    };
     patch.customUpdates.emplace("Mood", "Bright");
     auto replyRes = runGtkTask(runtime, externalSession.submitMetadataAsync(std::move(patch)));
     REQUIRE(replyRes);

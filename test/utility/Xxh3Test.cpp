@@ -91,14 +91,16 @@ namespace ao::utility::test
     auto const all = std::span<std::byte const>{bytes};
     auto const expected = xxh3Hash128(all);
 
-    for (std::size_t const split : {std::size_t{0},
-                                    std::size_t{1},
-                                    std::size_t{63},
-                                    std::size_t{256},
-                                    std::size_t{257},
-                                    std::size_t{1024},
-                                    std::size_t{4098},
-                                    bytes.size()})
+    for (std::size_t const split : {
+           std::size_t{0},
+           std::size_t{1},
+           std::size_t{63},
+           std::size_t{256},
+           std::size_t{257},
+           std::size_t{1024},
+           std::size_t{4098},
+           bytes.size(),
+         })
     {
       auto accumulator = Xxh3Accumulator128{};
       accumulator.mix(all.first(split));

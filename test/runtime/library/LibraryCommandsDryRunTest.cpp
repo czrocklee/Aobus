@@ -41,12 +41,12 @@ namespace ao::rt::test
     {
       explicit ChangeRecorder(LibraryChanges& changes)
         : tracksSub{changes.onChanged([this](LibraryChangeSet const& event) noexcept
-                                      { tracksMutated += !event.tracksMutated.empty(); })}
+                                      { tracksMutated += !event.tracksMutated.empty(); }),}
         , collectionSub{changes.onChanged(
             [this](LibraryChangeSet const& event) noexcept
-            { collectionChanged += !event.tracksInserted.empty() || !event.tracksDeleted.empty(); })}
+            { collectionChanged += !event.tracksInserted.empty() || !event.tracksDeleted.empty(); }),}
         , listsSub{changes.onChanged([this](LibraryChangeSet const& event) noexcept
-                                     { listsMutated += !event.listsUpserted.empty() || !event.listsDeleted.empty(); })}
+                                     { listsMutated += !event.listsUpserted.empty() || !event.listsDeleted.empty(); }),}
       {
       }
 
@@ -216,11 +216,18 @@ namespace ao::rt::test
     auto const revisionBefore = targets.revision();
     auto const expected = std::vector<TrackChangeRecord>{
       {.trackId = titled, .fields = {{.field = "title", .oldValue = "Before", .newValue = ""}}},
-      {.trackId = blank,
-       .fields = {{.field = "title",
-                   .oldValue = "",
-                   .newValue = "",
-                   .optReason = TrackFieldChangeReason::ExplicitClearRecorded}}},
+      {
+        .trackId = blank,
+        .fields =
+          {
+            {
+              .field = "title",
+              .oldValue = "",
+              .newValue = "",
+              .optReason = TrackFieldChangeReason::ExplicitClearRecorded,
+            },
+          },
+      },
     };
 
     auto const previewRes = commandsFixture.runTask(
@@ -279,7 +286,12 @@ namespace ao::rt::test
     auto const second = fixture.addTrack(
       library::test::TrackSpec{.title = "Second", .year = 2024, .discNumber = 2, .discTotal = 3, .trackNumber = 3});
     auto const unchanged = fixture.addTrack(library::test::TrackSpec{
-      .title = "Unchanged", .year = 2024, .discNumber = 2, .trackNumber = 3, .trackTotal = 12});
+      .title = "Unchanged",
+      .year = 2024,
+      .discNumber = 2,
+      .trackNumber = 3,
+      .trackTotal = 12,
+    });
     auto changes = makeStateOnlyLibraryChanges(storage);
     auto commandsFixture = LibraryCommandsFixture{storage, changes};
     auto& commands = commandsFixture.commands();
@@ -292,13 +304,23 @@ namespace ao::rt::test
     auto const patch =
       MetadataPatch{.optYear = 2024, .optTrackNumber = 3, .optTrackTotal = 12, .optDiscNumber = 2, .optDiscTotal = 0};
     auto const expected = std::vector<TrackChangeRecord>{
-      {.trackId = second,
-       .fields = {{.field = "trackTotal", .oldValue = "0", .newValue = "12"},
-                  {.field = "discTotal", .oldValue = "3", .newValue = "0"}}},
-      {.trackId = first,
-       .fields = {{.field = "year", .oldValue = "2020", .newValue = "2024"},
-                  {.field = "trackNumber", .oldValue = "1", .newValue = "3"},
-                  {.field = "discNumber", .oldValue = "1", .newValue = "2"}}},
+      {
+        .trackId = second,
+        .fields =
+          {
+            {.field = "trackTotal", .oldValue = "0", .newValue = "12"},
+            {.field = "discTotal", .oldValue = "3", .newValue = "0"},
+          },
+      },
+      {
+        .trackId = first,
+        .fields =
+          {
+            {.field = "year", .oldValue = "2020", .newValue = "2024"},
+            {.field = "trackNumber", .oldValue = "1", .newValue = "3"},
+            {.field = "discNumber", .oldValue = "1", .newValue = "2"},
+          },
+      },
     };
     auto const readNumbers = [&storage](TrackId id)
     {

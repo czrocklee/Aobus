@@ -206,7 +206,7 @@ namespace ao::rt
   enum class AudioIdentityPolicy : std::uint8_t
   {
     Eager,
-    DeferNew
+    DeferNew,
   };
 
   struct ScanApplyOptions final

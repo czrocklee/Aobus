@@ -75,28 +75,34 @@ namespace ao::media::opus::test
       auto pages = std::vector<Page>{};
       std::uint32_t sequence = 0;
 
-      pages.push_back(Page{.headerType = ogg::kBeginOfStreamFlag,
-                           .granulePosition = 0,
-                           .pageSequence = sequence++,
-                           .lacingValues = ao::test::ogg::lacingFor({makeHeadPacket().size()}),
-                           .payload = makeHeadPacket()});
+      pages.push_back(Page{
+        .headerType = ogg::kBeginOfStreamFlag,
+        .granulePosition = 0,
+        .pageSequence = sequence++,
+        .lacingValues = ao::test::ogg::lacingFor({makeHeadPacket().size()}),
+        .payload = makeHeadPacket(),
+      });
 
       auto const tags = std::vector<std::uint8_t>{'O', 'p', 'u', 's', 'T', 'a', 'g', 's', 0, 0, 0, 0, 0, 0, 0, 0};
-      pages.push_back(Page{.granulePosition = 0,
-                           .pageSequence = sequence++,
-                           .lacingValues = ao::test::ogg::lacingFor({tags.size()}),
-                           .payload = tags});
+      pages.push_back(Page{
+        .granulePosition = 0,
+        .pageSequence = sequence++,
+        .lacingValues = ao::test::ogg::lacingFor({tags.size()}),
+        .payload = tags,
+      });
 
       auto const audio = makeAudioPacket(toc);
 
       for (std::size_t index = 0; index < audioGranules.size(); ++index)
       {
         auto const isLast = index + 1 == audioGranules.size();
-        pages.push_back(Page{.headerType = isLast && closeStream ? ogg::kEndOfStreamFlag : std::uint8_t{0},
-                             .granulePosition = audioGranules[index],
-                             .pageSequence = sequence++,
-                             .lacingValues = ao::test::ogg::lacingFor({audio.size()}),
-                             .payload = audio});
+        pages.push_back(Page{
+          .headerType = isLast && closeStream ? ogg::kEndOfStreamFlag : std::uint8_t{0},
+          .granulePosition = audioGranules[index],
+          .pageSequence = sequence++,
+          .lacingValues = ao::test::ogg::lacingFor({audio.size()}),
+          .payload = audio,
+        });
       }
 
       return makeStream(pages);
@@ -252,23 +258,29 @@ namespace ao::media::opus::test
     {
       auto pages = std::vector<Page>{};
       auto const head = makeHeadPacket();
-      pages.push_back(Page{.headerType = ogg::kBeginOfStreamFlag,
-                           .granulePosition = 0,
-                           .lacingValues = ao::test::ogg::lacingFor({head.size()}),
-                           .payload = head});
+      pages.push_back(Page{
+        .headerType = ogg::kBeginOfStreamFlag,
+        .granulePosition = 0,
+        .lacingValues = ao::test::ogg::lacingFor({head.size()}),
+        .payload = head,
+      });
       auto const tags = std::vector<std::uint8_t>{'O', 'p', 'u', 's', 'T', 'a', 'g', 's', 0, 0, 0, 0, 0, 0, 0, 0};
-      pages.push_back(Page{.granulePosition = 0,
-                           .pageSequence = 1,
-                           .lacingValues = ao::test::ogg::lacingFor({tags.size()}),
-                           .payload = tags});
+      pages.push_back(Page{
+        .granulePosition = 0,
+        .pageSequence = 1,
+        .lacingValues = ao::test::ogg::lacingFor({tags.size()}),
+        .payload = tags,
+      });
 
       // Code 3 with no second byte cannot state how many frames it holds.
       auto const stunted = std::vector<std::uint8_t>{0x1B};
-      pages.push_back(Page{.headerType = ogg::kEndOfStreamFlag,
-                           .granulePosition = 4800,
-                           .pageSequence = 2,
-                           .lacingValues = ao::test::ogg::lacingFor({stunted.size()}),
-                           .payload = stunted});
+      pages.push_back(Page{
+        .headerType = ogg::kEndOfStreamFlag,
+        .granulePosition = 4800,
+        .pageSequence = 2,
+        .lacingValues = ao::test::ogg::lacingFor({stunted.size()}),
+        .payload = stunted,
+      });
 
       CHECK(timelineError(makeStream(pages)) == Error::Code::CorruptData);
     }

@@ -42,11 +42,12 @@ namespace ao::audio::test
       return [fmt](auto const&, std::optional<SampleEncoding> optOutputEncoding)
       {
         auto const sourceFormat = signalFormat(fmt);
-        auto decPtr = std::make_unique<ScriptedDecoderSession>(
-          DecodedStreamInfo{.sourceFormat = sourceFormat,
-                            .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
-                            .duration = std::chrono::seconds{1},
-                            .isLossy = false});
+        auto decPtr = std::make_unique<ScriptedDecoderSession>(DecodedStreamInfo{
+          .sourceFormat = sourceFormat,
+          .outputFormat = pcmFormat(sourceFormat, optOutputEncoding.value_or(fmt.encoding)),
+          .duration = std::chrono::seconds{1},
+          .isLossy = false,
+        });
         decPtr->setReadScript({{.data = std::vector<std::byte>(88200, std::byte{0}), .endOfStream = false}});
         return decPtr;
       };
@@ -57,11 +58,13 @@ namespace ao::audio::test
   {
     auto spy = SpyBackend<>{};
     auto& mockBackend = spy.mock();
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
 
     auto engine = Engine{spy.makeProxy(), device};
     auto lastSetPropertyId = PropertyId{};
@@ -94,10 +97,12 @@ namespace ao::audio::test
 
   TEST_CASE("Engine - controls refresh volume capability while preserving valid intent")
   {
-    for (auto const& [propertyId, controlFails] : std::array{std::pair<PropertyId, bool>{PropertyId::Volume, false},
-                                                             std::pair<PropertyId, bool>{PropertyId::Volume, true},
-                                                             std::pair<PropertyId, bool>{PropertyId::Muted, false},
-                                                             std::pair<PropertyId, bool>{PropertyId::Muted, true}})
+    for (auto const& [propertyId, controlFails] : std::array{
+           std::pair<PropertyId, bool>{PropertyId::Volume, false},
+           std::pair<PropertyId, bool>{PropertyId::Volume, true},
+           std::pair<PropertyId, bool>{PropertyId::Muted, false},
+           std::pair<PropertyId, bool>{PropertyId::Muted, true},
+         })
     {
       CAPTURE(propertyId, controlFails);
       auto spy = SpyBackend<>{};
@@ -131,11 +136,13 @@ namespace ao::audio::test
             }
 
             ++volumeMetadataQueryCount;
-            return {.canRead = true,
-                    .canWrite = true,
-                    .isAvailable = true,
-                    .emitsChangeNotifications = false,
-                    .isHardwareAssisted = hardwareAssisted};
+            return {
+              .canRead = true,
+              .canWrite = true,
+              .isAvailable = true,
+              .emitsChangeNotifications = false,
+              .isHardwareAssisted = hardwareAssisted,
+            };
           });
       When(Method(mockBackend, setProperty))
         .AlwaysDo(
@@ -151,11 +158,13 @@ namespace ao::audio::test
             return {};
           });
 
-      auto const device = Device{.id = DeviceId{"test-device"},
-                                 .displayName = "Test",
-                                 .description = "Test",
-                                 .isDefault = false,
-                                 .backendId = kBackendNone};
+      auto const device = Device{
+        .id = DeviceId{"test-device"},
+        .displayName = "Test",
+        .description = "Test",
+        .isDefault = false,
+        .backendId = kBackendNone,
+      };
       auto engine = Engine{spy.makeProxy(), device};
       REQUIRE(engine.status().volumeIsHardwareAssisted);
 
@@ -209,18 +218,22 @@ namespace ao::audio::test
           }
 
           ++volumeMetadataQueryCount;
-          return {.canRead = true,
-                  .canWrite = true,
-                  .isAvailable = true,
-                  .emitsChangeNotifications = false,
-                  .isHardwareAssisted = true};
+          return {
+            .canRead = true,
+            .canWrite = true,
+            .isAvailable = true,
+            .emitsChangeNotifications = false,
+            .isHardwareAssisted = true,
+          };
         });
 
-    auto const device = Device{.id = DeviceId{"test-device"},
-                               .displayName = "Test",
-                               .description = "Test",
-                               .isDefault = false,
-                               .backendId = kBackendNone};
+    auto const device = Device{
+      .id = DeviceId{"test-device"},
+      .displayName = "Test",
+      .description = "Test",
+      .isDefault = false,
+      .backendId = kBackendNone,
+    };
     auto engine = Engine{spy.makeProxy(), device};
     REQUIRE(engine.setVolume(0.42F));
     auto const statusBeforeNaN = engine.status();

@@ -615,14 +615,17 @@ namespace ao::gtk
   void ListNavigationController::showDeleteError(ListId const listId, std::string_view const message)
   {
     APP_LOG_ERROR("Failed to delete list {}: {}", listId, message);
-    auto* const dialog =
-      AppDialog::presentMessage(_parent,
-                                gtkText(_textCatalog, i18n::MessageId::GtkListUnableToDeleteTitle),
-                                std::string{message},
-                                {AppDialogAction{.label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
-                                                 .responseId = Gtk::ResponseType::CLOSE,
-                                                 .role = AppDialogActionRole::Cancel}},
-                                Gtk::ResponseType::CLOSE);
+    auto* const dialog = AppDialog::presentMessage(_parent,
+                                                   gtkText(_textCatalog, i18n::MessageId::GtkListUnableToDeleteTitle),
+                                                   std::string{message},
+                                                   {
+                                                     AppDialogAction{
+                                                       .label = gtkText(_textCatalog, i18n::MessageId::CommonClose),
+                                                       .responseId = Gtk::ResponseType::CLOSE,
+                                                       .role = AppDialogActionRole::Cancel,
+                                                     },
+                                                   },
+                                                   Gtk::ResponseType::CLOSE);
     auto const tokenPtr = std::make_shared<ThemeRegistrationToken>(_themeCoordinator.registerToplevel(*dialog));
     dialog->signal_hide().connect([tokenPtr] { (*tokenPtr).reset(); });
   }

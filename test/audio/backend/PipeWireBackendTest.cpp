@@ -29,10 +29,12 @@ namespace ao::audio::backend::test
     // guard before native stream work.
     Device syntheticSink()
     {
-      return {.id = DeviceId{"synthetic-sink"},
-              .displayName = "Synthetic PipeWire Sink",
-              .description = "Guard-only sink",
-              .backendId = kBackendPipeWire};
+      return {
+        .id = DeviceId{"synthetic-sink"},
+        .displayName = "Synthetic PipeWire Sink",
+        .description = "Guard-only sink",
+        .backendId = kBackendPipeWire,
+      };
     }
   } // namespace
 
@@ -50,79 +52,118 @@ namespace ao::audio::backend::test
       [](std::uint32_t sampleRate, std::uint8_t channels, SampleEncoding encoding, std::uint32_t speakerMask)
     {
       return PcmFormat{
-        .sampleRate = sampleRate, .channels = channels, .encoding = encoding, .speakerMask = speakerMask};
+        .sampleRate = sampleRate,
+        .channels = channels,
+        .encoding = encoding,
+        .speakerMask = speakerMask,
+      };
     };
     auto const cases = std::array{
-      ReuseCase{.name = "exact valid identified S16 stereo",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x3),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x3),
-                .expected = true},
+      ReuseCase{
+        .name = "exact valid identified S16 stereo",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x3),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x3),
+        .expected = true,
+      },
       // Exact equality is not a global format-validation gate.
       ReuseCase{.name = "exact empty default", .first = PcmFormat{}, .second = PcmFormat{}, .expected = true},
-      ReuseCase{.name = "S16 stereo identity alias",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x3),
-                .expected = true},
-      ReuseCase{.name = "packed S24 stereo identity alias",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed24PackedLe, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed24PackedLe, 0x3),
-                .expected = true},
-      ReuseCase{.name = "S24 in S32 stereo identity alias",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed24In32Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed24In32Le, 0x3),
-                .expected = true},
-      ReuseCase{.name = "S32 stereo identity alias",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed32Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed32Le, 0x3),
-                .expected = true},
-      ReuseCase{.name = "float32 stereo identity alias",
-                .first = makeFormat(48000, 2, SampleEncoding::Float32Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Float32Le, 0x3),
-                .expected = true},
-      ReuseCase{.name = "different rate",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(96000, 2, SampleEncoding::Signed16Le, 0x3),
-                .expected = false},
-      ReuseCase{.name = "different channel count",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 1, SampleEncoding::Signed16Le, 0x3),
-                .expected = false},
-      ReuseCase{.name = "different encoding",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed24PackedLe, 0x3),
-                .expected = false},
-      ReuseCase{.name = "back stereo roles are not a wildcard match",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x30),
-                .expected = false},
-      ReuseCase{.name = "front-left and front-center roles are not a wildcard match",
-                .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x5),
-                .expected = false},
-      ReuseCase{.name = "front-center mono is not a stereo alias",
-                .first = makeFormat(48000, 1, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 1, SampleEncoding::Signed16Le, 0x4),
-                .expected = false},
-      ReuseCase{.name = "four-channel speaker set is not a stereo alias",
-                .first = makeFormat(48000, 4, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 4, SampleEncoding::Signed16Le, 0x33),
-                .expected = false},
-      ReuseCase{.name = "zero channels cannot form a stereo alias",
-                .first = makeFormat(48000, 0, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(48000, 0, SampleEncoding::Signed16Le, 0x3),
-                .expected = false},
-      ReuseCase{.name = "zero rate cannot form a stereo alias",
-                .first = makeFormat(0, 2, SampleEncoding::Signed16Le, 0),
-                .second = makeFormat(0, 2, SampleEncoding::Signed16Le, 0x3),
-                .expected = false},
-      ReuseCase{.name = "unknown encoding cannot form a stereo alias",
-                .first = makeFormat(48000, 2, SampleEncoding::Unknown, 0),
-                .second = makeFormat(48000, 2, SampleEncoding::Unknown, 0x3),
-                .expected = false},
-      ReuseCase{.name = "unassigned encoding cannot form a stereo alias",
-                .first = makeFormat(48000, 2, static_cast<SampleEncoding>(0xff), 0),
-                .second = makeFormat(48000, 2, static_cast<SampleEncoding>(0xff), 0x3),
-                .expected = false}};
+      ReuseCase{
+        .name = "S16 stereo identity alias",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x3),
+        .expected = true,
+      },
+      ReuseCase{
+        .name = "packed S24 stereo identity alias",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed24PackedLe, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed24PackedLe, 0x3),
+        .expected = true,
+      },
+      ReuseCase{
+        .name = "S24 in S32 stereo identity alias",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed24In32Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed24In32Le, 0x3),
+        .expected = true,
+      },
+      ReuseCase{
+        .name = "S32 stereo identity alias",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed32Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed32Le, 0x3),
+        .expected = true,
+      },
+      ReuseCase{
+        .name = "float32 stereo identity alias",
+        .first = makeFormat(48000, 2, SampleEncoding::Float32Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Float32Le, 0x3),
+        .expected = true,
+      },
+      ReuseCase{
+        .name = "different rate",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(96000, 2, SampleEncoding::Signed16Le, 0x3),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "different channel count",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 1, SampleEncoding::Signed16Le, 0x3),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "different encoding",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed24PackedLe, 0x3),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "back stereo roles are not a wildcard match",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x30),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "front-left and front-center roles are not a wildcard match",
+        .first = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Signed16Le, 0x5),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "front-center mono is not a stereo alias",
+        .first = makeFormat(48000, 1, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 1, SampleEncoding::Signed16Le, 0x4),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "four-channel speaker set is not a stereo alias",
+        .first = makeFormat(48000, 4, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 4, SampleEncoding::Signed16Le, 0x33),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "zero channels cannot form a stereo alias",
+        .first = makeFormat(48000, 0, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(48000, 0, SampleEncoding::Signed16Le, 0x3),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "zero rate cannot form a stereo alias",
+        .first = makeFormat(0, 2, SampleEncoding::Signed16Le, 0),
+        .second = makeFormat(0, 2, SampleEncoding::Signed16Le, 0x3),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "unknown encoding cannot form a stereo alias",
+        .first = makeFormat(48000, 2, SampleEncoding::Unknown, 0),
+        .second = makeFormat(48000, 2, SampleEncoding::Unknown, 0x3),
+        .expected = false,
+      },
+      ReuseCase{
+        .name = "unassigned encoding cannot form a stereo alias",
+        .first = makeFormat(48000, 2, static_cast<SampleEncoding>(0xff), 0),
+        .second = makeFormat(48000, 2, static_cast<SampleEncoding>(0xff), 0x3),
+        .expected = false,
+      },
+    };
     auto const backend = PipeWireBackend{syntheticSink(), kProfileShared};
     Backend const& dispatch = backend;
 
@@ -248,14 +289,15 @@ namespace ao::audio::backend::test
     // negotiation, so a synthetic device observes only local admission policy.
     auto const backend = PipeWireBackend{syntheticSink(), kProfileShared};
 
-    for (auto const source :
-         {SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
-          SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
-          SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x30},
-          SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x5},
-          SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x1},
-          SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x4},
-          SignalFormat{.sampleRate = 48000, .channels = 4, .precisionBits = 16, .speakerMask = 0x33}})
+    for (auto const source : {
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16},
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x3},
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x30},
+           SignalFormat{.sampleRate = 48000, .channels = 2, .precisionBits = 16, .speakerMask = 0x5},
+           SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x1},
+           SignalFormat{.sampleRate = 48000, .channels = 1, .precisionBits = 16, .speakerMask = 0x4},
+           SignalFormat{.sampleRate = 48000, .channels = 4, .precisionBits = 16, .speakerMask = 0x33},
+         })
     {
       auto const optHint = backend.prewarmFormatHint(source);
       REQUIRE(optHint);

@@ -48,9 +48,11 @@ namespace ao::audio::test
     DecodedStreamInfo alignedStreamInfo()
     {
       auto const sourceFormat = SignalFormat{.sampleRate = kSampleRate, .channels = 2, .precisionBits = 24};
-      return DecodedStreamInfo{.sourceFormat = sourceFormat,
-                               .outputFormat = pcmFormat(sourceFormat, SampleEncoding::Signed24PackedLe),
-                               .duration = std::chrono::seconds{1}};
+      return DecodedStreamInfo{
+        .sourceFormat = sourceFormat,
+        .outputFormat = pcmFormat(sourceFormat, SampleEncoding::Signed24PackedLe),
+        .duration = std::chrono::seconds{1},
+      };
     }
 
     std::vector<std::byte> markerBlock(std::size_t byteCount, std::byte marker)
@@ -73,7 +75,8 @@ namespace ao::audio::test
       auto decoderPtr = std::make_unique<ScriptedDecoderSession>(alignedStreamInfo());
       auto script = std::vector<ScriptedDecoderSession::ReadScriptEntry>{
         {markerBlock(kFirstBlockBytes, std::byte{0x10}), false},
-        {markerBlock(kGrowingBlockBytes, std::byte{0x20}), finalBlock.empty()}};
+        {markerBlock(kGrowingBlockBytes, std::byte{0x20}), finalBlock.empty()},
+      };
 
       if (!finalBlock.empty())
       {

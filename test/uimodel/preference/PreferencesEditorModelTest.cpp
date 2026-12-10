@@ -47,9 +47,11 @@ namespace ao::uimodel::test
     SECTION("unrelated populated preferences remain unchanged")
     {
       initial.lastLayoutPreset = "classic";
-      initial.preferredOutputSelection = {.backendId = audio::BackendId{"existing-backend"},
-                                          .deviceId = audio::DeviceId{"existing-device"},
-                                          .profileId = audio::kProfileExclusive};
+      initial.preferredOutputSelection = {
+        .backendId = audio::BackendId{"existing-backend"},
+        .deviceId = audio::DeviceId{"existing-device"},
+        .profileId = audio::kProfileExclusive,
+      };
     }
 
     auto model = PreferencesEditorModel{initial,
@@ -87,9 +89,11 @@ namespace ao::uimodel::test
     SECTION("replacement preserves unrelated populated preferences")
     {
       initial.lastLayoutPreset = "classic";
-      initial.preferredOutputSelection = {.backendId = audio::BackendId{"existing-backend"},
-                                          .deviceId = audio::DeviceId{"existing-device"},
-                                          .profileId = audio::kProfileExclusive};
+      initial.preferredOutputSelection = {
+        .backendId = audio::BackendId{"existing-backend"},
+        .deviceId = audio::DeviceId{"existing-device"},
+        .profileId = audio::kProfileExclusive,
+      };
     }
 
     auto model = PreferencesEditorModel{initial,
@@ -133,9 +137,11 @@ namespace ao::uimodel::test
     SECTION("classic theme and populated output remain unchanged")
     {
       initial.lastThemePreset = "classic";
-      initial.preferredOutputSelection = {.backendId = audio::BackendId{"existing-backend"},
-                                          .deviceId = audio::DeviceId{"existing-device"},
-                                          .profileId = audio::kProfileExclusive};
+      initial.preferredOutputSelection = {
+        .backendId = audio::BackendId{"existing-backend"},
+        .deviceId = audio::DeviceId{"existing-device"},
+        .profileId = audio::kProfileExclusive,
+      };
     }
 
     auto model = PreferencesEditorModel{initial,

@@ -45,7 +45,9 @@ namespace ao::library::test
       auto const uriOffset = sizeof(TrackColdHeader) + sizeof(prefix) + entries.size_bytes();
       auto bytes = std::vector<std::byte>(alignToWord(uriOffset + kUri.size()), std::byte{0});
       auto header = TrackColdHeader{
-        .uriOffset = static_cast<std::uint16_t>(uriOffset), .uriLength = static_cast<std::uint16_t>(kUri.size())};
+        .uriOffset = static_cast<std::uint16_t>(uriOffset),
+        .uriLength = static_cast<std::uint16_t>(kUri.size()),
+      };
       header.blockOffsets[3] = sizeof(TrackColdHeader);
       std::memcpy(bytes.data(), &header, sizeof(header));
       std::memcpy(bytes.data() + sizeof(header), &prefix, sizeof(prefix));
@@ -80,13 +82,15 @@ namespace ao::library::test
   {
     // Date formatting and comparison require a valid date, so the constant-time
     // read gate owns date validity rather than leaving it to deep validation.
-    for (auto const date : std::array{RecordingDate{.month = 1},
-                                      RecordingDate{.day = 1},
-                                      RecordingDate{.year = 10000},
-                                      RecordingDate{.year = 1981, .month = 13},
-                                      RecordingDate{.year = 1981, .day = 1},
-                                      RecordingDate{.year = 1900, .month = 2, .day = 29},
-                                      RecordingDate{.year = 2000, .month = 4, .day = 31}})
+    for (auto const date : std::array{
+           RecordingDate{.month = 1},
+           RecordingDate{.day = 1},
+           RecordingDate{.year = 10000},
+           RecordingDate{.year = 1981, .month = 13},
+           RecordingDate{.year = 1981, .day = 1},
+           RecordingDate{.year = 1900, .month = 2, .day = 29},
+           RecordingDate{.year = 2000, .month = 4, .day = 31},
+         })
     {
       CAPTURE(date.year, date.month, date.day);
       checkPerformanceGateRejects(performanceRecord(TrackPerformanceBlock{.recordingDate = date}));
@@ -114,9 +118,11 @@ namespace ao::library::test
 
   TEST_CASE("TrackView - performance gate borrows complete ordered credit tails")
   {
-    auto const entries = std::array{TrackCreditEntry{.nameId = DictionaryId{7}, .roleId = DictionaryId{3}},
-                                    TrackCreditEntry{.nameId = DictionaryId{9}},
-                                    TrackCreditEntry{.nameId = DictionaryId{7}, .roleId = DictionaryId{3}}};
+    auto const entries = std::array{
+      TrackCreditEntry{.nameId = DictionaryId{7}, .roleId = DictionaryId{3}},
+      TrackCreditEntry{.nameId = DictionaryId{9}},
+      TrackCreditEntry{.nameId = DictionaryId{7}, .roleId = DictionaryId{3}},
+    };
 
     for (auto const entryCount : std::to_array<std::size_t>({0, 1, 3}))
     {
@@ -266,7 +272,9 @@ namespace ao::library::test
     constexpr auto kUriOffset = sizeof(TrackColdHeader) + kWorkBytes;
     auto bytes = std::vector<std::byte>(alignToWord(kUriOffset + kUri.size()), std::byte{0});
     auto header = TrackColdHeader{
-      .uriOffset = static_cast<std::uint16_t>(kUriOffset), .uriLength = static_cast<std::uint16_t>(kUri.size())};
+      .uriOffset = static_cast<std::uint16_t>(kUriOffset),
+      .uriLength = static_cast<std::uint16_t>(kUri.size()),
+    };
     header.blockOffsets[trackColdBlockSlotIndex(TrackColdBlockSlot::Work)] = sizeof(TrackColdHeader);
     std::memcpy(bytes.data(), &header, sizeof(header));
     std::memcpy(bytes.data() + kUriOffset, kUri.data(), kUri.size());

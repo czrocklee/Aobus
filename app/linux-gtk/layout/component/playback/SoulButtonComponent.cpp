@@ -93,20 +93,28 @@ namespace ao::gtk::layout
     registry.registerSharedComponent("playback.soulButton",
                                      // GDK tells a secondary hold apart from a primary one, which Windows
                                      // cannot, so the slot is this shell's own extension rather than shared.
-                                     {.properties =
-                                        {// Which of two static ornaments the soul wears. The
-                                         // Windows soul draws the live transport icon instead,
-                                         // so this names a concept only this shell has.
-                                         {.name = std::string{kSoulGlyphProp},
-                                          .kind = PropertyKind::Enum,
-                                          .label = "Glyph",
-                                          .defaultValue = LayoutValue{"none"},
-                                          .enumValues = {"none", "sigil", "seal"}},
-                                         {.name = "showFullLogo",
-                                          .kind = PropertyKind::Bool,
-                                          .label = "Show Full Logo",
-                                          .defaultValue = LayoutValue{false}}},
-                                      .actionSlots = actionSlotBit(ActionSlot::SecondaryLongPress)},
+                                     {
+                                       .properties =
+                                         {
+                                           // Which of two static ornaments the soul wears. The
+                                           // Windows soul draws the live transport icon instead,
+                                           // so this names a concept only this shell has.
+                                           {
+                                             .name = std::string{kSoulGlyphProp},
+                                             .kind = PropertyKind::Enum,
+                                             .label = "Glyph",
+                                             .defaultValue = LayoutValue{"none"},
+                                             .enumValues = {"none", "sigil", "seal"},
+                                           },
+                                           {
+                                             .name = "showFullLogo",
+                                             .kind = PropertyKind::Bool,
+                                             .label = "Show Full Logo",
+                                             .defaultValue = LayoutValue{false},
+                                           },
+                                         },
+                                       .actionSlots = actionSlotBit(ActionSlot::SecondaryLongPress),
+                                     },
                                      [&playback](LayoutBuildContext const& /*ctx*/, LayoutNode const& node)
                                      { return std::make_unique<SoulButtonComponent>(playback, node); });
   }

@@ -110,13 +110,15 @@ namespace ao::library::test
   {
     auto context = TrackSerializationFixture{};
     auto builder = TrackBuilder::makeEmpty();
-    auto const entries = std::array{CreditView{.name = " \tCafe\u0301\r\n", .role = "\vpiano\f "},
-                                    CreditView{.name = " Curated soloist ", .kind = CreditKind::Soloist},
-                                    CreditView{.name = "Café", .role = " \t\r\n\f\v"},
-                                    CreditView{.name = "  Conductor  ", .kind = CreditKind::Conductor},
-                                    CreditView{.name = "Café", .role = "piano"},
-                                    CreditView{.name = " Ensemble ", .kind = CreditKind::Ensemble},
-                                    CreditView{.name = "Other", .role = "piano"}};
+    auto const entries = std::array{
+      CreditView{.name = " \tCafe\u0301\r\n", .role = "\vpiano\f "},
+      CreditView{.name = " Curated soloist ", .kind = CreditKind::Soloist},
+      CreditView{.name = "Café", .role = " \t\r\n\f\v"},
+      CreditView{.name = "  Conductor  ", .kind = CreditKind::Conductor},
+      CreditView{.name = "Café", .role = "piano"},
+      CreditView{.name = " Ensemble ", .kind = CreditKind::Ensemble},
+      CreditView{.name = "Other", .role = "piano"},
+    };
     builder.metadata().credits(entries);
     builder.property().uri("track.flac");
     auto const [hot, cold] = context.serialize(builder);
@@ -150,10 +152,12 @@ namespace ao::library::test
   {
     auto context = TrackSerializationFixture{};
 
-    for (auto const date : std::array{RecordingDate{},
-                                      RecordingDate{.year = 1981},
-                                      RecordingDate{.year = 1981, .month = 5},
-                                      RecordingDate{.year = 2000, .month = 2, .day = 29}})
+    for (auto const date : std::array{
+           RecordingDate{},
+           RecordingDate{.year = 1981},
+           RecordingDate{.year = 1981, .month = 5},
+           RecordingDate{.year = 2000, .month = 2, .day = 29},
+         })
     {
       CAPTURE(date.year, date.month, date.day);
       auto builder = TrackBuilder::makeEmpty();
@@ -172,21 +176,23 @@ namespace ao::library::test
   {
     auto context = TrackSerializationFixture{};
     auto original = TrackBuilder::makeEmpty();
-    auto const entries = std::array{CreditView{.name = "Conductor", .kind = CreditKind::Conductor},
-                                    CreditView{.name = "Ensemble", .kind = CreditKind::Ensemble},
-                                    CreditView{.name = "Soloist", .kind = CreditKind::Soloist},
-                                    CreditView{.name = "A", .role = "piano"},
-                                    CreditView{.name = "B"},
-                                    CreditView{.name = "A", .role = "piano"},
-                                    CreditView{.name = "Lyricist", .kind = CreditKind::Lyricist},
-                                    CreditView{.name = "Arranger", .kind = CreditKind::Arranger, .role = "strings"},
-                                    CreditView{.name = "Writer", .kind = CreditKind::Writer},
-                                    CreditView{.name = "Producer", .kind = CreditKind::Producer},
-                                    CreditView{.name = "Engineer", .kind = CreditKind::Engineer, .role = "recording"},
-                                    CreditView{.name = "Mixer", .kind = CreditKind::Mixer},
-                                    CreditView{.name = "DJ", .kind = CreditKind::DjMixer},
-                                    CreditView{.name = "Remixer", .kind = CreditKind::Remixer},
-                                    CreditView{.name = "Remixer", .kind = CreditKind::Remixer}};
+    auto const entries = std::array{
+      CreditView{.name = "Conductor", .kind = CreditKind::Conductor},
+      CreditView{.name = "Ensemble", .kind = CreditKind::Ensemble},
+      CreditView{.name = "Soloist", .kind = CreditKind::Soloist},
+      CreditView{.name = "A", .role = "piano"},
+      CreditView{.name = "B"},
+      CreditView{.name = "A", .role = "piano"},
+      CreditView{.name = "Lyricist", .kind = CreditKind::Lyricist},
+      CreditView{.name = "Arranger", .kind = CreditKind::Arranger, .role = "strings"},
+      CreditView{.name = "Writer", .kind = CreditKind::Writer},
+      CreditView{.name = "Producer", .kind = CreditKind::Producer},
+      CreditView{.name = "Engineer", .kind = CreditKind::Engineer, .role = "recording"},
+      CreditView{.name = "Mixer", .kind = CreditKind::Mixer},
+      CreditView{.name = "DJ", .kind = CreditKind::DjMixer},
+      CreditView{.name = "Remixer", .kind = CreditKind::Remixer},
+      CreditView{.name = "Remixer", .kind = CreditKind::Remixer},
+    };
     auto const date = RecordingDate{.year = 1981, .month = 5};
     original.metadata()
       .title("Title")
@@ -367,9 +373,11 @@ namespace ao::library::test
 
     auto preparedRes = [&] -> Result<TrackBuilder::PreparedCold>
     {
-      auto const entries = std::vector<Credit>{{.name = " \tCafe\u0301\r\n", .role = " Pianoforte\u0301 "},
-                                               {.name = "Other", .role = " \t\r\n\f\v"},
-                                               {.name = " \tCafe\u0301\r\n", .role = " Pianoforte\u0301 "}};
+      auto const entries = std::vector<Credit>{
+        {.name = " \tCafe\u0301\r\n", .role = " Pianoforte\u0301 "},
+        {.name = "Other", .role = " \t\r\n\f\v"},
+        {.name = " \tCafe\u0301\r\n", .role = " Pianoforte\u0301 "},
+      };
       builder.metadata().recordingDate(date).credits(entries);
       builder.property().uri("snapshot.flac");
 
@@ -451,10 +459,11 @@ namespace ao::library::test
   TEST_CASE("TrackWriter - rejected performance updates remain write-neutral when committed")
   {
     auto fixture = TrackStoreFixture{};
-    auto const spec =
-      TrackSpec{.title = "Before",
-                .recordingDate = RecordingDate{.year = 1981},
-                .credits = {{.name = "Soloist", .kind = CreditKind::Soloist}, {.name = "Original", .role = "piano"}}};
+    auto const spec = TrackSpec{
+      .title = "Before",
+      .recordingDate = RecordingDate{.year = 1981},
+      .credits = {{.name = "Soloist", .kind = CreditKind::Soloist}, {.name = "Original", .role = "piano"}},
+    };
     auto const id = addTrack(fixture.library, spec);
     auto const dictionarySize = fixture.library.dictionary().size();
     bool coldOnly = false;
@@ -508,12 +517,17 @@ namespace ao::library::test
   TEST_CASE("TrackWriter - hot updates preserve owning fixture credits and complete updates clear them")
   {
     auto fixture = TrackStoreFixture{};
-    auto const spec = TrackSpec{.title = "Before",
-                                .recordingDate = RecordingDate{.year = 1981},
-                                .credits = {{.name = "Soloist", .kind = CreditKind::Soloist},
-                                            {.name = "A", .role = "piano"},
-                                            {.name = "B"},
-                                            {.name = "A", .role = "piano"}}};
+    auto const spec = TrackSpec{
+      .title = "Before",
+      .recordingDate = RecordingDate{.year = 1981},
+      .credits =
+        {
+          {.name = "Soloist", .kind = CreditKind::Soloist},
+          {.name = "A", .role = "piano"},
+          {.name = "B"},
+          {.name = "A", .role = "piano"},
+        },
+    };
     auto const id = addTrack(fixture.library, spec);
     auto transaction = writeTransaction(fixture.library);
     REQUIRE(transaction.apply(

@@ -191,30 +191,32 @@ namespace ao::gtk::test
         runtimeFixture.runtime(),
         runtimeFixture.editing(),
         ao::test::englishMessageCatalog(),
-        {.onListSelected =
-           [this](ListId id)
-         {
-           ++selectionAttemptCount;
+        {
+          .onListSelected =
+            [this](ListId id)
+          {
+            ++selectionAttemptCount;
 
-           if (rejectSelection)
-           {
-             return false;
-           }
+            if (rejectSelection)
+            {
+              return false;
+            }
 
-           selectedId = id;
-           return true;
-         },
-         .onListPresentationSaved =
-           [this](ListId id, std::optional<rt::TrackPresetId> optPresentationId)
-         {
-           savedPresentationListId = id;
-           optSavedPresentationId = optPresentationId;
-         },
-         .listPresentationCallback = [this](ListId id) -> std::optional<rt::TrackPresetId>
-         {
-           auto const it = presentationPreferences.find(id);
-           return it != presentationPreferences.end() ? std::optional{it->second} : std::nullopt;
-         }},
+            selectedId = id;
+            return true;
+          },
+          .onListPresentationSaved =
+            [this](ListId id, std::optional<rt::TrackPresetId> optPresentationId)
+          {
+            savedPresentationListId = id;
+            optSavedPresentationId = optPresentationId;
+          },
+          .listPresentationCallback = [this](ListId id) -> std::optional<rt::TrackPresetId>
+          {
+            auto const it = presentationPreferences.find(id);
+            return it != presentationPreferences.end() ? std::optional{it->second} : std::nullopt;
+          },
+        },
         themeCoordinator};
       utility::ScopedRegistration widgetRetirement = retireNavigationWidgets(window);
     };

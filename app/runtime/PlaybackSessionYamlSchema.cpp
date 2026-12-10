@@ -165,20 +165,22 @@ namespace ao::rt
         Error::Code::NotSupported, std::format("Unsupported playback session schema version {}", *schemaVersionRes));
     }
 
-    constexpr auto kKeys = std::to_array<std::string_view>({"schemaVersion",
-                                                            "libraryId",
-                                                            "sourceListId",
-                                                            "quickFilterExpression",
-                                                            "sortBy",
-                                                            "currentTrackId",
-                                                            "currentTrackUri",
-                                                            "currentTrackOrdinal",
-                                                            "anchorIndex",
-                                                            "positionMs",
-                                                            "shuffleMode",
-                                                            "repeatMode",
-                                                            "volume",
-                                                            "muted"});
+    constexpr auto kKeys = std::to_array<std::string_view>({
+      "schemaVersion",
+      "libraryId",
+      "sourceListId",
+      "quickFilterExpression",
+      "sortBy",
+      "currentTrackId",
+      "currentTrackUri",
+      "currentTrackOrdinal",
+      "anchorIndex",
+      "positionMs",
+      "shuffleMode",
+      "repeatMode",
+      "volume",
+      "muted",
+    });
 
     std::int32_t shuffleMode = 0;
     std::int32_t repeatMode = 0;

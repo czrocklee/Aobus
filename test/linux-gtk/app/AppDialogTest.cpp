@@ -172,8 +172,10 @@ namespace ao::gtk::test
       parent,
       "Confirm Change",
       "This action updates the saved layout.",
-      {AppDialogAction{.label = "No", .responseId = -9, .role = AppDialogActionRole::Cancel},
-       AppDialogAction{.label = "Yes", .responseId = -8, .role = AppDialogActionRole::Primary}},
+      {
+        AppDialogAction{.label = "No", .responseId = -9, .role = AppDialogActionRole::Cancel},
+        AppDialogAction{.label = "Yes", .responseId = -8, .role = AppDialogActionRole::Primary},
+      },
       -9);
 
     REQUIRE(dialogPtr != nullptr);

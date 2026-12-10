@@ -205,9 +205,11 @@ namespace ao::audio::test
     auto const commentSets = std::vector<std::vector<std::string>>{
       {},
       {"TITLE=No channel declaration", "ARTIST=Fixture"},
-      {"WAVEFORMATEXTENSIBLE_CHANNEL_MASK_EXTRA=bad",
-       "XWAVEFORMATEXTENSIBLE_CHANNEL_MASK=bad",
-       "WAVEFORMATEXTENSIBLE_CHANNEL_MAS=bad"},
+      {
+        "WAVEFORMATEXTENSIBLE_CHANNEL_MASK_EXTRA=bad",
+        "XWAVEFORMATEXTENSIBLE_CHANNEL_MASK=bad",
+        "WAVEFORMATEXTENSIBLE_CHANNEL_MAS=bad",
+      },
     };
 
     for (auto const& comments : commentSets)
@@ -596,20 +598,28 @@ namespace ao::audio::test
 
     auto const cases = std::array{
       Case{std::nullopt, SampleEncoding::Signed24PackedLe, {0x01, 0x00, 0x40, 0xFF, 0xFF, 0xDF, 0x02, 0x00, 0x10}},
-      Case{SampleEncoding::Signed24PackedLe,
-           SampleEncoding::Signed24PackedLe,
-           {0x01, 0x00, 0x40, 0xFF, 0xFF, 0xDF, 0x02, 0x00, 0x10}},
-      Case{SampleEncoding::Signed24In32Le,
-           SampleEncoding::Signed24In32Le,
-           {0x01, 0x00, 0x40, 0x00, 0xFF, 0xFF, 0xDF, 0xFF, 0x02, 0x00, 0x10, 0x00}},
-      Case{SampleEncoding::Signed32Le,
-           SampleEncoding::Signed32Le,
-           {0x00, 0x01, 0x00, 0x40, 0x00, 0xFF, 0xFF, 0xDF, 0x00, 0x02, 0x00, 0x10}},
+      Case{
+        SampleEncoding::Signed24PackedLe,
+        SampleEncoding::Signed24PackedLe,
+        {0x01, 0x00, 0x40, 0xFF, 0xFF, 0xDF, 0x02, 0x00, 0x10},
+      },
+      Case{
+        SampleEncoding::Signed24In32Le,
+        SampleEncoding::Signed24In32Le,
+        {0x01, 0x00, 0x40, 0x00, 0xFF, 0xFF, 0xDF, 0xFF, 0x02, 0x00, 0x10, 0x00},
+      },
+      Case{
+        SampleEncoding::Signed32Le,
+        SampleEncoding::Signed32Le,
+        {0x00, 0x01, 0x00, 0x40, 0x00, 0xFF, 0xFF, 0xDF, 0x00, 0x02, 0x00, 0x10},
+      },
       // Exact binary32 encodings of 4194305/8388608, -2097153/8388608,
       // and 1048578/8388608, including the source's low significant bits.
-      Case{SampleEncoding::Float32Le,
-           SampleEncoding::Float32Le,
-           {0x02, 0x00, 0x00, 0x3F, 0x04, 0x00, 0x80, 0xBE, 0x10, 0x00, 0x00, 0x3E}},
+      Case{
+        SampleEncoding::Float32Le,
+        SampleEncoding::Float32Le,
+        {0x02, 0x00, 0x00, 0x3F, 0x04, 0x00, 0x80, 0xBE, 0x10, 0x00, 0x00, 0x3E},
+      },
     };
     auto const comments = std::to_array<std::string>({"WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x12004"});
     auto const temp = ao::test::TempFile{buildLayoutStream(3, comments, true, 24), ".flac"};

@@ -24,12 +24,22 @@ namespace ao::tui::test
         .replaceEnd = 7,
         .items =
           {
-            {.completion = {.displayText = "songs",
-                            .insertText = "songs",
-                            .detail = rt::CompletionDetail::makeResolvedText("view")}},
-            {.completion = {.displayText = "albums",
-                            .insertText = "albums",
-                            .detail = rt::CompletionDetail::makeResolvedText("view")}},
+            {
+              .completion =
+                {
+                  .displayText = "songs",
+                  .insertText = "songs",
+                  .detail = rt::CompletionDetail::makeResolvedText("view"),
+                },
+            },
+            {
+              .completion =
+                {
+                  .displayText = "albums",
+                  .insertText = "albums",
+                  .detail = rt::CompletionDetail::makeResolvedText("view"),
+                },
+            },
           },
       };
     }

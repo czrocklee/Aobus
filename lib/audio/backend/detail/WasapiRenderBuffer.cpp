@@ -21,10 +21,12 @@ namespace ao::audio::backend::detail
     }
 
     auto const prepared = prepareAudioBackendRenderBuffer(buffer, bytesPerFrame, result);
-    return {.renderedFrames = prepared.renderedFrames,
-            .framesToRelease = prepared.framesProvided,
-            .positionFrames = prepared.positionFrames,
-            .underrun = prepared.underrun,
-            .drained = prepared.drained};
+    return {
+      .renderedFrames = prepared.renderedFrames,
+      .framesToRelease = prepared.framesProvided,
+      .positionFrames = prepared.positionFrames,
+      .underrun = prepared.underrun,
+      .drained = prepared.drained,
+    };
   }
 } // namespace ao::audio::backend::detail

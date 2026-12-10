@@ -200,14 +200,16 @@ namespace ao::audio::test
     auto const* const backendRaw = backendPtr.get();
     auto const format = PcmFormat{.sampleRate = 1000, .channels = 1, .encoding = SampleEncoding::Signed16Le};
     auto const firstData = std::vector{std::byte{0x11}, std::byte{0x12}, std::byte{0x13}, std::byte{0x14}};
-    auto const secondData = std::vector{std::byte{0x21},
-                                        std::byte{0x22},
-                                        std::byte{0x23},
-                                        std::byte{0x24},
-                                        std::byte{0x25},
-                                        std::byte{0x26},
-                                        std::byte{0x27},
-                                        std::byte{0x28}};
+    auto const secondData = std::vector{
+      std::byte{0x21},
+      std::byte{0x22},
+      std::byte{0x23},
+      std::byte{0x24},
+      std::byte{0x25},
+      std::byte{0x26},
+      std::byte{0x27},
+      std::byte{0x28},
+    };
     auto engine = Engine{std::move(backendPtr),
                          device,
                          makePathScriptedDecoderFactory({
@@ -357,10 +359,14 @@ namespace ao::audio::test
              device,
              makeRegisteringDecoderFactory(
                {
-                 {.track = {.path = "first.flac", .info = makeScriptedStreamInfo(format), .data = firstData},
-                  .optSeekScript = std::nullopt},
-                 {.track = {.path = "second.flac", .info = makeScriptedStreamInfo(format), .data = secondData},
-                  .optSeekScript = std::nullopt},
+                 {
+                   .track = {.path = "first.flac", .info = makeScriptedStreamInfo(format), .data = firstData},
+                   .optSeekScript = std::nullopt,
+                 },
+                 {
+                   .track = {.path = "second.flac", .info = makeScriptedStreamInfo(format), .data = secondData},
+                   .optSeekScript = std::nullopt,
+                 },
                },
                registryPtr)};
 
@@ -1134,10 +1140,13 @@ namespace ao::audio::test
 
       if (path == "prepared-failure.flac")
       {
-        decoderPtr->setReadScript(
-          {{.data = std::vector<std::byte>(100000), .endOfStream = false},
-           {.endOfStream = false,
-            .res = std::unexpected{Error{.code = Error::Code::IoError, .message = "prepared decode failed"}}}});
+        decoderPtr->setReadScript({
+          {.data = std::vector<std::byte>(100000), .endOfStream = false},
+          {
+            .endOfStream = false,
+            .res = std::unexpected{Error{.code = Error::Code::IoError, .message = "prepared decode failed"}},
+          },
+        });
       }
       else
       {
@@ -1227,8 +1236,10 @@ namespace ao::audio::test
 
                if (path == "successor.flac")
                {
-                 decoderPtr->setReadScript({{.data = std::vector<std::byte>(100000)},
-                                            {.res = makeError(Error::Code::IoError, "successor decode failed")}});
+                 decoderPtr->setReadScript({
+                   {.data = std::vector<std::byte>(100000)},
+                   {.res = makeError(Error::Code::IoError, "successor decode failed")},
+                 });
                  decoderPtr->setSeekReadScript({{.data = std::vector<std::byte>(4)}, {.endOfStream = true}});
                  decoderPtr->setReadObserver(
                    [&](std::size_t count)

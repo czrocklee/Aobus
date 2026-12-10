@@ -98,7 +98,10 @@ namespace ao::systemmedia::test
 
         auto* const body = ::g_dbus_message_get_body(message);
         auto event = WireEvent{
-          .reply = reply, .seeked = seeked, .bodyPtr = takeVariant(body != nullptr ? ::g_variant_ref(body) : nullptr)};
+          .reply = reply,
+          .seeked = seeked,
+          .bodyPtr = takeVariant(body != nullptr ? ::g_variant_ref(body) : nullptr),
+        };
         auto const publicationLock = std::scoped_lock{wirePublicationMutex()};
         auto const& logPtr = *static_cast<std::shared_ptr<WireLog>*>(data);
         auto const lock = std::scoped_lock{logPtr->mutex};
@@ -310,9 +313,11 @@ namespace ao::systemmedia::test
 
       SECTION("Losing output removes CanPlay even with the selection")
       {
-        playback.commands().setOutputDevice(audio::OutputDeviceSelection{.backendId = audio::BackendId{"usb"},
-                                                                         .deviceId = audio::DeviceId{"missing"},
-                                                                         .profileId = audio::kProfileShared});
+        playback.commands().setOutputDevice(audio::OutputDeviceSelection{
+          .backendId = audio::BackendId{"usb"},
+          .deviceId = audio::DeviceId{"missing"},
+          .profileId = audio::kProfileShared,
+        });
         REQUIRE(executor.tryDrainUntil([&playback] { return !playback.snapshot().transport.ready; }));
       }
 

@@ -179,10 +179,12 @@ namespace
     requireProbe(connectionName != nullptr, "registered GApplication connection has no unique name");
 
     auto const isRemote = ::g_application_get_is_remote(appPtr.get()) != FALSE;
-    auto observation = RegistrationObservation{.state = isRemote ? "remote" : "primary",
-                                               .ownerBefore = std::move(ownerBefore),
-                                               .ownerAfter = queryNameOwner(connection, applicationId),
-                                               .connectionName = connectionName};
+    auto observation = RegistrationObservation{
+      .state = isRemote ? "remote" : "primary",
+      .ownerBefore = std::move(ownerBefore),
+      .ownerAfter = queryNameOwner(connection, applicationId),
+      .connectionName = connectionName,
+    };
     return {.appPtr = std::move(appPtr), .observation = std::move(observation)};
   }
 
@@ -266,11 +268,13 @@ namespace
       auto const flags = static_cast<::GSubprocessFlags>(
         G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
       auto const launcherPtr = GObjectPtr<::GSubprocessLauncher>{::g_subprocess_launcher_new(flags)};
-      auto const arguments = std::vector{executablePath.string(),
-                                         std::string{kInstanceOption},
-                                         applicationId,
-                                         std::string{role},
-                                         std::string{expectedOwner}};
+      auto const arguments = std::vector{
+        executablePath.string(),
+        std::string{kInstanceOption},
+        applicationId,
+        std::string{role},
+        std::string{expectedOwner},
+      };
       auto argumentPointers = std::vector<char const*>{};
       argumentPointers.reserve(arguments.size() + 1);
 
@@ -418,10 +422,12 @@ namespace
       start = separator + 1;
     }
 
-    return {.state = std::move(fields[0]),
-            .ownerBefore = std::move(fields[1]),
-            .ownerAfter = std::move(fields[2]),
-            .connectionName = std::move(fields[3])};
+    return {
+      .state = std::move(fields[0]),
+      .ownerBefore = std::move(fields[1]),
+      .ownerAfter = std::move(fields[2]),
+      .connectionName = std::move(fields[3]),
+    };
   }
 
   std::filesystem::path currentExecutablePath()
@@ -504,9 +510,10 @@ namespace
     requireProbe(queryNameOwner(connectionPtr.get(), applicationId) == ownerObservation.connectionName,
                  "the previous invocation's owner disappeared before the isolation check");
 
-    constexpr auto kScenarios =
-      std::array{std::pair{"ordinary-remote"sv, "ordinary-remote: remote=yes owner-unchanged=yes\n"sv},
-                 std::pair{"replacement"sv, "replacement: primary=yes owner-changed=yes\n"sv}};
+    constexpr auto kScenarios = std::array{
+      std::pair{"ordinary-remote"sv, "ordinary-remote: remote=yes owner-unchanged=yes\n"sv},
+      std::pair{"replacement"sv, "replacement: primary=yes owner-changed=yes\n"sv},
+    };
     constexpr auto kTimeout = std::chrono::seconds{5};
 
     // Keep the previous name owned while real outer probes choose their own IDs.

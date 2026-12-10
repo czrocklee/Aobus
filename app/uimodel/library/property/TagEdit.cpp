@@ -60,11 +60,13 @@ namespace ao::uimodel
             .notificationText = i18n::requiredFormat(
               textCatalog,
               i18n::MessageId::TrackTagsChanged,
-              {{"hasAdded", addedCount == 0 ? std::string_view{"no"} : std::string_view{"yes"}},
-               {"hasRemoved", removedCount == 0 ? std::string_view{"no"} : std::string_view{"yes"}},
-               {"addedCount", addedCount},
-               {"removedCount", removedCount},
-               {"trackCount", replyRes->reply.changes.size()}}),
+              {
+                {"hasAdded", addedCount == 0 ? std::string_view{"no"} : std::string_view{"yes"}},
+                {"hasRemoved", removedCount == 0 ? std::string_view{"no"} : std::string_view{"yes"}},
+                {"addedCount", addedCount},
+                {"removedCount", removedCount},
+                {"trackCount", replyRes->reply.changes.size()},
+              }),
           };
         case rt::AuthoringStatus::NoOp: co_return TagEditResult{.status = replyRes->status, .notificationText = {}};
         case rt::AuthoringStatus::Busy:
