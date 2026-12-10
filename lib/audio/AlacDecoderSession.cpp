@@ -3,10 +3,12 @@
 
 #include "AlacDecoderSession.h"
 
+#include "detail/AlacPacketDecoder.h"
 #include "detail/DecoderError.h"
 #include "detail/DecoderOutputAdapter.h"
 #include "detail/Mp4PacketSource.h"
 #include <ao/AudioCodec.h>
+#include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/ChannelLayoutEvidence.h>
 #include <ao/audio/DecodedStreamInfo.h>
@@ -15,10 +17,6 @@
 #include <ao/audio/SignalFormat.h>
 #include <ao/media/mp4/Atom.h>
 #include <ao/utility/ByteView.h>
-
-#include <alac/ALACAudioTypes.h>
-#include <alac/ALACBitUtilities.h>
-#include <alac/ALACDecoder.h>
 
 #include <array>
 #include <chrono>
@@ -41,13 +39,7 @@ namespace ao::audio
   namespace
   {
     constexpr std::size_t kAlacConfigOffset = 12;
-    constexpr std::size_t kAlacConfigSize = 24;
-    constexpr std::size_t kAlacCompatibleVersionOffset = kAlacConfigOffset + 4;
-    constexpr std::size_t kAlacBitDepthOffset = kAlacConfigOffset + 5;
-    constexpr std::size_t kAlacChannelCountOffset = kAlacConfigOffset + 9;
-    constexpr std::size_t kAlacSampleRateOffset = kAlacConfigOffset + 20;
-    constexpr std::uint32_t kMaxAlacFrameLength = 16384;
-    constexpr std::uint32_t kMaxAlacSampleRate = 384000;
+    constexpr std::size_t kAlacConfigSize = detail::kAlacSpecificConfigBytes;
     constexpr std::uint8_t kMaxAlacChannels = 8;
     constexpr std::uint8_t kLastWaveChannelLabel = 18;
     constexpr std::uint32_t kAmbiguousThreeChannelTag = 0x00710003;
@@ -68,7 +60,8 @@ namespace ao::audio
              static_cast<std::uint32_t>(bytes[offset + kBigEndian32Byte3Offset]);
     }
 
-    void validateAlacCookie(std::span<std::byte const> cookie)
+    // Checks the cookie syntax only; AlacPacketDecoder validates the fields.
+    std::span<std::byte const, kAlacConfigSize> alacSpecificConfig(std::span<std::byte const> cookie)
     {
       if (cookie.size() < kAlacConfigOffset + kAlacConfigSize ||
           utility::bytes::stringView(cookie.subspan(4, 4)) != "alac")
@@ -76,18 +69,7 @@ namespace ao::audio
         detail::throwDecoderError(Error::Code::InitFailed, "Malformed ALAC configuration");
       }
 
-      auto const frameLength = readBigEndian32(cookie, kAlacConfigOffset);
-      auto const compatibleVersion = static_cast<std::uint8_t>(cookie[kAlacCompatibleVersionOffset]);
-      auto const bitDepth = static_cast<std::uint8_t>(cookie[kAlacBitDepthOffset]);
-      auto const channels = static_cast<std::uint8_t>(cookie[kAlacChannelCountOffset]);
-      auto const sampleRate = readBigEndian32(cookie, kAlacSampleRateOffset);
-      auto const supportedBitDepth = bitDepth == 16 || bitDepth == 20 || bitDepth == 24 || bitDepth == 32;
-
-      if (frameLength == 0 || frameLength > kMaxAlacFrameLength || compatibleVersion != 0 || !supportedBitDepth ||
-          channels == 0 || channels > kMaxAlacChannels || sampleRate == 0 || sampleRate > kMaxAlacSampleRate)
-      {
-        detail::throwDecoderError(Error::Code::InitFailed, "Invalid ALAC stream configuration");
-      }
+      return cookie.subspan<kAlacConfigOffset, kAlacConfigSize>();
     }
 
     struct AlacChannelLayout final
@@ -431,14 +413,14 @@ namespace ao::audio
       }
     }
 
-    SampleEncoding nativeAlacEncoding(std::uint8_t const precisionBits) noexcept
+    SampleEncoding nativeAlacEncoding(std::size_t const sampleBytes) noexcept
     {
-      if (precisionBits <= 16U)
+      if (sampleBytes == 2U)
       {
         return SampleEncoding::Signed16Le;
       }
 
-      if (precisionBits <= 24U)
+      if (sampleBytes == 3U)
       {
         return SampleEncoding::Signed24PackedLe;
       }
@@ -454,7 +436,7 @@ namespace ao::audio
     AlacChannelLayout channelLayout;
     bool requiresSlotNormalization = false;
 
-    std::unique_ptr<ALACDecoder> decoderPtr;
+    std::optional<detail::AlacPacketDecoder> optDecoder;
 
     detail::Mp4PacketSource packetSource;
 
@@ -463,13 +445,6 @@ namespace ao::audio
     explicit Impl(std::optional<SampleEncoding> optOutputEncoding)
       : outputAdapter{optOutputEncoding}
     {
-      decoderPtr = std::make_unique<ALACDecoder>();
-    }
-
-    std::uint32_t fallbackFrameLength() const noexcept
-    {
-      return decoderPtr->mConfig.frameLength > 0 ? decoderPtr->mConfig.frameLength
-                                                 : static_cast<std::uint32_t>(kALACDefaultFramesPerPacket);
     }
   };
 
@@ -496,33 +471,24 @@ namespace ao::audio
         detail::throwDecoderError(std::move(error));
       }
 
-      auto const cookie = _implPtr->packetSource.magicCookie();
+      auto decoderRes = detail::AlacPacketDecoder::create(alacSpecificConfig(_implPtr->packetSource.magicCookie()));
 
-      validateAlacCookie(cookie);
-
-      auto const initStatus =
-        _implPtr->decoderPtr->Init(layout::asLegacyPtr<std::uint8_t>(cookie), layout::size32(cookie));
-
-      if (initStatus != ALAC_noErr)
-      {
-        detail::throwDecoderError(Error::Code::InitFailed, "Failed to initialize ALAC decoder");
-      }
-
-      auto const& config = _implPtr->decoderPtr->mConfig;
-
-      if (config.sampleRate == 0 || config.numChannels == 0 || config.bitDepth == 0)
+      if (!decoderRes)
       {
         detail::throwDecoderError(Error::Code::InitFailed, "Invalid ALAC stream configuration");
       }
 
+      auto const& decoder = _implPtr->optDecoder.emplace(std::move(*decoderRes));
+      auto const& config = decoder.config();
+
       _implPtr->info.duration = _implPtr->packetSource.duration(config.sampleRate);
       _implPtr->info.codec = AudioCodec::Alac;
 
-      _implPtr->info.sourceFormat.channels = config.numChannels;
+      _implPtr->info.sourceFormat.channels = config.channelCount;
       _implPtr->info.sourceFormat.sampleRate = config.sampleRate;
       _implPtr->info.sourceFormat.precisionBits = config.bitDepth;
       _implPtr->info.sourceFormat.sampleKind = SampleKind::Integer;
-      _implPtr->channelLayout = channelLayoutForEntry(_implPtr->packetSource.alacSampleEntry(), config.numChannels);
+      _implPtr->channelLayout = channelLayoutForEntry(_implPtr->packetSource.alacSampleEntry(), config.channelCount);
       _implPtr->info.sourceFormat.speakerMask = _implPtr->channelLayout.speakerMask;
       _implPtr->info.sourceChannelLayout.origin =
         _implPtr->channelLayout.speakerMask != 0 ? ChannelLayoutOrigin::Identified : ChannelLayoutOrigin::Unknown;
@@ -530,15 +496,15 @@ namespace ao::audio
 
       if (_implPtr->channelLayout.speakerMask != 0)
       {
-        for (std::uint8_t index = 0; index < config.numChannels; ++index)
+        for (std::uint8_t index = 0; index < config.channelCount; ++index)
         {
           _implPtr->requiresSlotNormalization =
             _implPtr->requiresSlotNormalization || _implPtr->channelLayout.sourceSlots[index] != index;
         }
       }
 
-      auto const configuredRes = _implPtr->outputAdapter.configure(
-        _implPtr->info.sourceFormat, nativeAlacEncoding(_implPtr->info.sourceFormat.precisionBits));
+      auto const configuredRes =
+        _implPtr->outputAdapter.configure(_implPtr->info.sourceFormat, nativeAlacEncoding(decoder.sampleBytes()));
 
       if (!configuredRes)
       {
@@ -546,6 +512,7 @@ namespace ao::audio
       }
 
       _implPtr->info.outputFormat = *configuredRes;
+      _implPtr->targetPcm.resize(decoder.maxPacketPcmBytes());
 
       return {};
     }
@@ -573,9 +540,11 @@ namespace ao::audio
       return PcmBlock{.endOfStream = true};
     }
 
-    auto const maxFrames = _implPtr->fallbackFrameLength();
+    AO_INVARIANT(_implPtr->optDecoder, "ALAC session reads only after initialization");
+    auto& decoder = *_implPtr->optDecoder;
+    auto const& config = decoder.config();
     auto const firstFrameIndex =
-      _implPtr->packetSource.firstFrameIndex(_implPtr->info.sourceFormat.sampleRate, maxFrames);
+      _implPtr->packetSource.firstFrameIndex(_implPtr->info.sourceFormat.sampleRate, config.frameLength);
     auto const packet = _implPtr->packetSource.packet();
 
     if (packet.empty())
@@ -583,45 +552,24 @@ namespace ao::audio
       return makeError(Error::Code::DecodeFailed, "Failed to read ALAC sample payload");
     }
 
-    auto const sourceBps = _implPtr->info.sourceFormat.precisionBits;
-    auto const channels = _implPtr->info.outputFormat.channels;
+    auto const framesRes = decoder.decode(packet, _implPtr->targetPcm);
 
-    auto const nativeSampleBytes = static_cast<std::uint32_t>((sourceBps + 7U) / 8U);
-    auto const nativeBytesPerFrame = channels * nativeSampleBytes;
-
-    if (nativeBytesPerFrame == 0)
-    {
-      return makeError(Error::Code::DecodeFailed, "Invalid ALAC format calculation");
-    }
-
-    std::uint32_t frameCount = 0;
-
-    _implPtr->targetPcm.resize(static_cast<std::size_t>(maxFrames) * nativeBytesPerFrame);
-
-    auto bitBuffer = BitBuffer{};
-    ::BitBufferInit(&bitBuffer, layout::asLegacyPtr<std::uint8_t>(packet), layout::size32(packet));
-
-    auto const status = _implPtr->decoderPtr->Decode(
-      &bitBuffer, layout::viewMutable<uint8_t>(std::span{_implPtr->targetPcm}), maxFrames, channels, &frameCount);
-
-    if (status != 0)
+    if (!framesRes)
     {
       return makeError(Error::Code::DecodeFailed, "ALAC decode failed");
     }
 
-    if (frameCount == 0 || frameCount > maxFrames)
-    {
-      return makeError(Error::Code::DecodeFailed, "Invalid ALAC decoded frame count");
-    }
-
-    _implPtr->targetPcm.resize(static_cast<std::size_t>(frameCount) * nativeBytesPerFrame);
+    auto const frameCount = *framesRes;
+    auto const nativePcm = std::span{_implPtr->targetPcm}.first(static_cast<std::size_t>(frameCount) *
+                                                                config.channelCount * decoder.sampleBytes());
 
     if (_implPtr->requiresSlotNormalization)
     {
-      normalizeAlacSlots(_implPtr->targetPcm, channels, nativeSampleBytes, _implPtr->channelLayout);
+      normalizeAlacSlots(
+        nativePcm, config.channelCount, static_cast<std::uint32_t>(decoder.sampleBytes()), _implPtr->channelLayout);
     }
 
-    auto convertedRes = _implPtr->outputAdapter.convert(_implPtr->targetPcm);
+    auto convertedRes = _implPtr->outputAdapter.convert(nativePcm);
 
     if (!convertedRes)
     {

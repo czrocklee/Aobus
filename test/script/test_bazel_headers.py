@@ -46,13 +46,13 @@ class BazelHeaderInventoryTest(unittest.TestCase):
 
     def test_exact_upstream_filenames_support_hyphenated_ports_versions_and_triplets(self):
         self.triplet("x64-aobus-osx")
-        header = self.source("include/alac/ALACDecoder.h")
-        manifest = self.inventory("alac", "2017-11-03-c38887c5", ["include/alac/ALACDecoder.h"])
+        header = self.source("include/stb_image.h")
+        manifest = self.inventory("stb", "2024-07-29+resize2-2c980bb", ["include/stb_image.h"])
         boost = self.source("include/boost/algorithm.hpp")
         boost_manifest = self.inventory("boost-algorithm", "1.91.0", ["include/boost/algorithm.hpp"])
         self.assertEqual(
-            self.collect({"boost-algorithm": "1.91.0", "alac": "2017-11-03-c38887c5"}),
-            HeaderInventory((header, boost), (manifest, boost_manifest), (self.info,)),
+            self.collect({"boost-algorithm": "1.91.0", "stb": "2024-07-29+resize2-2c980bb"}),
+            HeaderInventory((boost, header), (boost_manifest, manifest), (self.info,)),
         )
 
     def test_port_revision_is_not_part_of_the_inventory_filename(self):

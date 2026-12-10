@@ -54,7 +54,7 @@ def _patch(
 
 def _windows_static_packages(policy: dict[str, Any]) -> set[str]:
     # Pinned producer exceptions, not permission for an absent shared SDK to fall back.
-    expected = {"cli11", "ftxui", "alac", "rapidyaml", "catch2"}
+    expected = {"cli11", "ftxui", "rapidyaml", "catch2"}
     reviewed = policy.get("windows_static_only")
     if (
         not isinstance(reviewed, dict)
@@ -291,9 +291,6 @@ def _metadata_versions(name: str, version: str, modules: list[str], host: str) -
     if name == "mimalloc":
         match = re.fullmatch(r"(\d+\.\d+)\.\d+", version)
         module = "mimalloc"
-    elif host == "linux" and name == "alac":
-        match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:-unstable-\d{4}-\d{2}-\d{2})?", version)
-        module = "alac"
     elif host == "linux" and name == "udev":
         match = re.fullmatch(r"(\d+)(?:\.\d+)*", version)
         module = "libudev"
@@ -320,7 +317,6 @@ def _library_interface(
         "lmdb": "lmdb.h",
         "xxhash": "xxhash.h",
         "rapidyaml": "ryml.hpp",
-        "alac": "alac/ALACDecoder.h",
         "ftxui": "ftxui/component/component.hpp",
         "spdlog": "spdlog/spdlog.h",
         "mimalloc": "mimalloc.h",
@@ -1601,10 +1597,6 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
                         )
                     )
             elif host != "linux" or name == "rapidyaml":
-                if name == "alac" and not metadata and _has_metadata(spec, ["libalac"]):
-                    raise native.BazelWorkspaceError(
-                        "unreviewed ALAC metadata alias; complete fallback requires absence"
-                    )
                 # Linkage is reviewed policy; artifacts and runtimes must all exist.
                 interface = _library_interface(
                     package,

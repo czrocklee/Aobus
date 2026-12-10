@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace ao::audio
 {
@@ -26,6 +27,9 @@ namespace ao::audio::test
   std::int16_t readSigned16LePcmSample(std::span<std::byte const> bytes, std::size_t index);
   std::int32_t readSigned24PackedLePcmSample(std::span<std::byte const> bytes, std::size_t index);
   std::int32_t readSigned32LePcmSample(std::span<std::byte const> bytes, std::size_t index);
+
+  // Concatenates every block through end of stream; a failed read fails the test.
+  std::vector<std::byte> readAllPcm(DecoderSession& decoder);
 
   // Verify the next two reads from an already-ended session return empty EOF blocks.
   void checkStableEof(DecoderSession& decoder);

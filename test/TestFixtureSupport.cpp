@@ -15,12 +15,14 @@
 #include <iterator>
 #include <memory>
 #include <random>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace ao::test
 {
@@ -134,17 +136,26 @@ namespace ao::test
     return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
   }
 
+  namespace
+  {
+    std::unique_ptr<rules_cc::cc::runfiles::Runfiles> createTestRunfiles()
+    {
+      using rules_cc::cc::runfiles::Runfiles;
+      auto error = std::string{};
+      auto runfilesPtr = std::unique_ptr<Runfiles>{Runfiles::CreateForTest(BAZEL_CURRENT_REPOSITORY, &error)};
+
+      if (!runfilesPtr)
+      {
+        throw std::runtime_error{"Cannot initialize Bazel test runfiles: " + error};
+      }
+
+      return runfilesPtr;
+    }
+  } // namespace
+
   std::string resolveBazelTestRunfile(std::string_view relativePath)
   {
-    using rules_cc::cc::runfiles::Runfiles;
-    auto error = std::string{};
-    auto runfilesPtr = std::unique_ptr<Runfiles>{Runfiles::CreateForTest(BAZEL_CURRENT_REPOSITORY, &error)};
-
-    if (!runfilesPtr)
-    {
-      throw std::runtime_error{"Cannot initialize Bazel test runfiles: " + error};
-    }
-
+    auto const runfilesPtr = createTestRunfiles();
     auto const* const workspace = std::getenv("TEST_WORKSPACE");
 
     if (workspace == nullptr || *workspace == '\0')
@@ -153,6 +164,22 @@ namespace ao::test
     }
 
     return runfilesPtr->Rlocation(std::string{workspace} + "/" + std::string{relativePath});
+  }
+
+  std::vector<std::filesystem::path> resolveBazelRlocationPaths(std::string_view rlocationPaths)
+  {
+    auto const runfilesPtr = createTestRunfiles();
+    auto paths = std::vector<std::filesystem::path>{};
+
+    for (auto const word : std::views::split(rlocationPaths, ' '))
+    {
+      if (!word.empty())
+      {
+        paths.emplace_back(runfilesPtr->Rlocation(std::string{std::string_view{word}}));
+      }
+    }
+
+    return paths;
   }
 
   std::filesystem::path testInputPath(std::string_view const workspaceRelativePath)

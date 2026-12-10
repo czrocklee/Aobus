@@ -80,6 +80,11 @@ namespace ao::test
   // initialization fails or TEST_WORKSPACE is empty.
   std::string resolveBazelTestRunfile(std::string_view relativePath);
 
+  // Resolves the space-separated output of $(rlocationpaths ...), which needs
+  // no directory listing and so works with manifest-only runfiles. Throws
+  // std::runtime_error if runfiles initialization fails.
+  std::vector<std::filesystem::path> resolveBazelRlocationPaths(std::string_view rlocationPaths);
+
   std::filesystem::path testInputPath(std::string_view workspaceRelativePath);
 
   template<typename TState>

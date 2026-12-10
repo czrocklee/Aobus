@@ -166,9 +166,11 @@ processing:
 ### ALAC
 
 Validated compact `alac` cookie configuration owns rate, channels, and precision
-(`InitFailed` on bad cookie/config or provider init failure). Optional layout inspection
-reads a borrowed version-0 sample entry's `chan` atom only when the MP4 demuxer proves that
-entry owns the selected cookie:
+(`InitFailed` on a bad cookie or configuration). Aobus decodes packets itself; the
+[ALAC bitstream](../../reference/media/alac-bitstream.md) page defines the accepted
+configuration and packet rules, and a malformed packet fails the read with `DecodeFailed`.
+Optional layout inspection reads a borrowed version-0 sample entry's `chan` atom only when
+the MP4 demuxer proves that entry owns the selected cookie:
 
 - Proven `chan` absence publishes `Identified` `0x4` (mono) or `0x3` (stereo) and `0`/
   `Unknown` above two channels.
