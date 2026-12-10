@@ -339,9 +339,9 @@ namespace ao::rt
         {
           auto const key = dictionary.get(dictionaryId);
 
-          // Core storage admits any custom key, but a field id or the credits
-          // key is reserved at the document boundary. Refuse the export rather
-          // than write a document the importer must reject.
+          // Core storage admits any custom key, but the document boundary
+          // reserves some. Refuse the export rather than write a document the
+          // importer must reject.
           if (isReservedCustomMetadataKey(key))
           {
             return makeError(Error::Code::InvalidState,

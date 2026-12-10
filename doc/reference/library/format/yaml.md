@@ -101,7 +101,7 @@ credits:
 
 Leading and trailing ASCII whitespace (` `, `\t`, `\r`, `\n`, `\f`, `\v`, excluding U+00A0 NBSP) is trimmed on `name` and `role` before UTF-8 validation and NFC normalization. Blank names reject the document; omitted or ASCII-blank `role` means absent role (while literal `null` and `~` are preserved as role text). `credits: []` clears all credits, whereas omitting `credits` preserves the mode baseline.
 
-Exact case-sensitive NFC matches to `credits` or any [runtime TrackField ID](../model/track-field.md) (such as `sample-rate` or `album-artist`, but not `Credits` or `albumArtist`) are reserved and forbidden inside `custom`: import rejects them with `FormatRejected`, and export fails with `InvalidState` rather than emitting an unimportable document if core storage contains one.
+Exact case-sensitive NFC matches to `credits`, `play-count`, `last-played`, or any [runtime TrackField ID](../model/track-field.md) (such as `sample-rate` or `album-artist`, but not `Credits` or `albumArtist`) are reserved and forbidden inside `custom`: import rejects them with `FormatRejected`, and export fails with `InvalidState` rather than emitting an unimportable document if core storage contains one.
 
 ### Technical properties
 
