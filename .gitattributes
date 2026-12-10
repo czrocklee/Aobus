@@ -12,3 +12,7 @@
 *.jpeg binary
 *.gif binary
 *.mdb binary
+*.s16le binary
+*.s24le binary
+*.s32le binary
+*.bin binary

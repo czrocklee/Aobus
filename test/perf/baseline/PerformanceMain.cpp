@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "PerformanceAllocation.h"
+#include "PerformanceInputs.h"
 #include "test/perf/report/PerformanceReport.h"
 #include <ao/Error.h>
 
@@ -276,6 +277,7 @@ namespace ao::rt::test
 
 int main(int argc, char* argv[])
 {
+  ao::rt::test::setProgramPath(argc > 0 ? argv[0] : nullptr);
   auto session = Catch::Session{};
   auto const status = session.run(argc, argv);
   // Informational commands have no workload to publish. Failed workloads may
