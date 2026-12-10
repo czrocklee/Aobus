@@ -33,13 +33,13 @@ def _write_archive(cache: Path, abi: str, payload: bytes = b"zip") -> Path:
     return path
 
 
-STATUS = f"""Package: alac
-Version: 2017-11-03-c38887c5
+STATUS = f"""Package: stb
+Version: 2024-07-29+resize2-2c980bb
 Port-Version: 4
 Architecture: arm64-aobus-osx
 Multi-Arch: same
 Abi: {ABI_A}
-Description: The Apple Lossless Audio Codec
+Description: Public-domain header-only libraries
   continued description line
 Type: Port
 Status: install ok installed

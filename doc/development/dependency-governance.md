@@ -42,8 +42,8 @@ build tree and query the owning resolver (`shell.nix`, the tree's
 ### Linux (`shell.nix`)
 
 `shell.nix` fetches the exact `config/nixpkgs.json` tarball hash, overrides
-source-hashed packages (`lmdb`, `fast-float`, `lexy`, `fakeit`, `alac`, `stb`,
-`spdlog`, `rapidyaml`), and asserts exact version parity with
+source-hashed packages (`lmdb`, `fast-float`, `lexy`, `fakeit`, `stb`, `spdlog`,
+`rapidyaml`), and asserts exact version parity with
 `script/ao/{toolchain,bazel-toolchain,buildifier,prettier}.json`. Moving
 `config/nixpkgs.json` across a tool version change requires updating the
 corresponding tool contract and cross-platform locks in the same change. Linux

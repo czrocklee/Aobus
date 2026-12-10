@@ -3,7 +3,6 @@
   "version-string": "0.1.0",
   "default-features": ["tests", "frontends"],
   "dependencies": [
-    "alac",
     "boost-algorithm",
     "boost-asio",
     "boost-container",

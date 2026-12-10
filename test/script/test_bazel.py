@@ -691,6 +691,39 @@ class BazelWorkspaceTests(unittest.TestCase):
                 ],
             )
 
+    def test_rapidyaml_static_archive_fallback_is_configuration_and_shape_guarded(self):
+        root = self.root / "triplet"
+        (root / "include").mkdir(parents=True)
+        (root / "include/ryml.hpp").touch()
+        # Read the reviewed fallback from the shipped policy: the fixture archive
+        # spellings witness the real JSON instead of mirroring it here.
+        policy = {"library_fallbacks": native.read_json(providers.POLICY)["library_fallbacks"]}
+        names = ("ryml", "c4core")
+        for config in ("debug", "release"):
+            selected = root / ("debug" if config == "debug" else "")
+            (selected / "lib").mkdir(parents=True, exist_ok=True)
+            for host, spelling in (("windows", "{}.lib"), ("macos", "lib{}.a")):
+                files = [selected / "lib" / spelling.format(name) for name in names]
+                for file in files:
+                    file.write_bytes(b"fixture static archive")
+                with self.subTest(host=host, config=config):
+                    interface = dependencies._library_interface({"name": "rapidyaml"}, [root], config, host, policy)
+                    self.assertEqual(interface["header_dirs"], [str(root / "include")])
+                    self.assertEqual(
+                        interface["libraries"],
+                        [
+                            {"name": name, "kind": "static", "file": str(selected / "lib" / spelling.format(name))}
+                            for name in names
+                        ],
+                    )
+                    files[0].unlink()
+                    with self.assertRaisesRegex(native.BazelWorkspaceError, "missing/ambiguous"):
+                        dependencies._library_interface({"name": "rapidyaml"}, [root], config, host, policy)
+                    files[0].write_bytes(b"fixture static archive")
+        (root / "debug/lib/rymld.lib").touch()
+        with self.assertRaisesRegex(native.BazelWorkspaceError, "unsupported static provider shape"):
+            dependencies._library_interface({"name": "rapidyaml"}, [root], "debug", "windows", policy)
+
     def gperf_report(self):
         root = self.root / "nix-gperf"
         executable = root / "bin/gperf"

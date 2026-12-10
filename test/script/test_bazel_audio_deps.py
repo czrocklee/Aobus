@@ -39,19 +39,6 @@ class BazelAudioPolicyTest(unittest.TestCase):
                 )
 
     def test_metadata_version_translations_follow_closed_producer_formats(self):
-        # ALAC: a full three-part release, with the producer's optional unstable date suffix.
-        for version, release in (
-            ("0.0.7-unstable-2026-04-10", "0.0.7"),
-            ("0.0.7", "0.0.7"),
-            ("1.2.3-unstable-2027-01-05", "1.2.3"),
-        ):
-            with self.subTest(version=version):
-                self.assertEqual(dependencies._metadata_versions("alac", version, ["alac"], "linux"), {"alac": release})
-        # Non-Linux ALAC observations keep their own provider's identity spelling.
-        self.assertEqual(
-            dependencies._metadata_versions("alac", "2017-11-03-c38887c5", ["alac"], "windows"),
-            {"alac": "2017-11-03-c38887c5"},
-        )
         # udev: any dotted numeric release maps to its major component.
         for version, major in (("261.3", "261"), ("262.0", "262"), ("261.3.1", "261"), ("261", "261")):
             with self.subTest(version=version):
@@ -61,11 +48,6 @@ class BazelAudioPolicyTest(unittest.TestCase):
         # Identity packages keep the provider's spelling for any future release.
         self.assertEqual(dependencies._metadata_versions("opus", "1.7.0", ["opus"], "linux"), {"opus": "1.7.0"})
         for name, version, modules in (
-            ("alac", "0.0.7-unstable-new", ["alac"]),
-            ("alac", "0.0.7-unstable-2026-4-10", ["alac"]),
-            ("alac", "0.0", ["alac"]),
-            ("alac", "0.0.7.1", ["alac"]),
-            ("alac", "0.0.7", ["other"]),
             ("udev", "261.x", ["libudev"]),
             ("udev", "261.3", ["other"]),
         ):
@@ -274,14 +256,14 @@ class BazelNativeAudioInterfaceTest(unittest.TestCase):
             status = root / "vcpkg/status"
             status.parent.mkdir(exist_ok=True)
             status.write_text(
-                "Package: alac\nVersion: 2017-11-03-c38887c5\nPort-Version: 4\n"
+                "Package: opus\nVersion: 1.5.2\nPort-Version: 4\n"
                 "Architecture: x64-windows\nStatus: install ok installed\n\n"
                 "Package: pkgconf\nVersion: 3.0.3\nArchitecture: x64-windows\nStatus: install ok installed\n",
                 encoding="utf-8",
             )
             policy = {
                 "packages": {
-                    "native": [{"name": "alac", "modules": ["alac"], "nix": "alac", "vcpkg": ["alac"]}],
+                    "native": [{"name": "opus", "modules": ["opus"], "nix": "opus", "vcpkg": ["opus"]}],
                     "test": [],
                 }
             }
@@ -289,40 +271,11 @@ class BazelNativeAudioInterfaceTest(unittest.TestCase):
             _, versions = providers.native_provider(
                 prefix, "debug", "windows", identity_path=identity_path, policy=policy
             )
-            self.assertEqual(versions, {"alac": "2017-11-03-c38887c5"})
-            self.assertEqual(native.read_json(identity_path)["packages"]["alac"]["version"], "2017-11-03-c38887c5#4")
+            self.assertEqual(versions, {"opus": "1.5.2"})
+            self.assertEqual(native.read_json(identity_path)["packages"]["opus"]["version"], "1.5.2#4")
             status.write_text(status.read_text().replace("Port-Version: 4", "Port-Version: invalid"), encoding="utf-8")
             with self.assertRaisesRegex(dependency_policy.DependencyPolicyError, "port revision"):
                 providers.native_provider(prefix, "debug", "windows", identity_path=identity_path, policy=policy)
-
-    def test_alac_complete_archive_interface_is_configuration_and_shape_guarded(self):
-        with tempfile.TemporaryDirectory(prefix="aobus-alac-interface-") as directory:
-            root = Path(directory).resolve()
-            header = root / "include/alac/ALACDecoder.h"
-            header.parent.mkdir(parents=True)
-            header.touch()
-            # Read the reviewed fallback from the shipped policy: the fixture archive
-            # spellings witness the real JSON instead of mirroring it here.
-            policy = {"library_fallbacks": native.read_json(providers.POLICY)["library_fallbacks"]}
-            for config in ("debug", "release"):
-                selected = root / ("debug" if config == "debug" else "")
-                (selected / "lib").mkdir(parents=True, exist_ok=True)
-                for host, archive in (("windows", "libalac.lib"), ("macos", "liblibalac.a")):
-                    file = selected / "lib" / archive
-                    file.write_bytes(b"fixture static archive")
-                    with self.subTest(host=host, config=config):
-                        interface = dependencies._library_interface({"name": "alac"}, [root], config, host, policy)
-                        self.assertEqual(interface["header_dirs"], [str(root / "include")])
-                        self.assertEqual(
-                            interface["libraries"], [{"name": "libalac", "kind": "static", "file": str(file)}]
-                        )
-                        file.unlink()
-                        with self.assertRaisesRegex(native.BazelWorkspaceError, "missing/ambiguous"):
-                            dependencies._library_interface({"name": "alac"}, [root], config, host, policy)
-                        file.write_bytes(b"fixture static archive")
-            (root / "debug/lib/libalacd.lib").touch()
-            with self.assertRaisesRegex(native.BazelWorkspaceError, "unsupported static provider shape"):
-                dependencies._library_interface({"name": "alac"}, [root], "debug", "windows", policy)
 
 
 class BazelWindowsAudioInterfaceTest(unittest.TestCase):

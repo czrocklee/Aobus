@@ -106,24 +106,6 @@ let
     patches = (oldAttrs.patches or [ ]) ++ rapidyamlPatches;
   });
   aobus-icu = pkgs.icu78;
-  # Nixpkgs dropped alac as unmaintained and vulnerable. Until Aobus owns its
-  # ALAC decoder, Linux builds the codec vcpkg ships to macOS and Windows: this
-  # autotools fork's codec sources are identical to macosforge/alac c38887c5.
-  aobus-alac = pkgs.stdenv.mkDerivation {
-    pname = "alac";
-    version = "0.0.7-unstable-2026-04-10";
-    outputs = [
-      "out"
-      "dev"
-    ];
-    src = pkgs.fetchFromGitHub {
-      owner = "mikebrady";
-      repo = "alac";
-      rev = "5d8c5db0dfcadd5872f28e665cf4f4303447352a";
-      hash = "sha256-Wb6I5YHGvBVjVgOutICbRKH96odR3ZgmNS6HQedVahk=";
-    };
-    nativeBuildInputs = [ pkgs.autoreconfHook ];
-  };
   # LMDB 1.0 cannot open 0.9 data or lock files, so every platform builds the
   # contracted release; this is the same GitHub archive the vcpkg port verifies.
   aobus-lmdb = pkgs.lmdb.overrideAttrs (finalAttrs: oldAttrs: {
@@ -272,7 +254,6 @@ let
       gsl-lite = dependencyEntry pkgs.gsl-lite;
       lexy = dependencyEntry lexy;
       gperf = dependencyEntry pkgs.gperf;
-      alac = dependencyEntry aobus-alac;
       flac = dependencyEntry pkgs.flac;
       fdk-aac = dependencyEntry pkgs.fdk_aac;
       mpg123 = dependencyEntry pkgs.mpg123;
@@ -392,7 +373,6 @@ pkgs.mkShell {
 
       ffmpeg
       flac
-      aobus-alac
       fdk_aac.dev
       mpg123
       libopus

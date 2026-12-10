@@ -27,7 +27,7 @@ These sets supply Aobus's WAV compatibility masks (`Inferred` for unmasked 3–8
 
 ## ALAC
 
-ALAC identifies layouts only from trustworthy mono/stereo absence defaults (per the [ALAC magic-cookie specification](https://raw.githubusercontent.com/mikebrady/alac/5d8c5db0dfcadd5872f28e665cf4f4303447352a/ALACMagicCookieDescription.txt), which leaves untagged layouts above two channels unassigned) or complete supported big-endian declarations from [ALACAudioTypes.h](https://raw.githubusercontent.com/mikebrady/alac/5d8c5db0dfcadd5872f28e665cf4f4303447352a/codec/ALACAudioTypes.h), Apple's [CAF specification](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html), and the [QuickTime `chan` atom](https://developer.apple.com/documentation/quicktime-file-format/audio_channel_layout_atom).
+ALAC identifies layouts only from trustworthy mono/stereo absence defaults (per the [ALAC magic-cookie specification](https://raw.githubusercontent.com/macosforge/alac/c38887c5c5e64a4b31108733bd79ca9b2496d987/ALACMagicCookieDescription.txt), which leaves untagged layouts above two channels unassigned) or complete supported big-endian declarations from [ALACAudioTypes.h](https://raw.githubusercontent.com/macosforge/alac/c38887c5c5e64a4b31108733bd79ca9b2496d987/codec/ALACAudioTypes.h), Apple's [CAF specification](https://developer.apple.com/library/archive/documentation/MusicAudio/Reference/CAFSpec/CAF_spec/CAF_spec.html), and the [QuickTime `chan` atom](https://developer.apple.com/documentation/quicktime-file-format/audio_channel_layout_atom).
 
 ### Accepted named layout tags and slot permutations
 

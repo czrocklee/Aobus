@@ -174,7 +174,6 @@ cc_library(
     }),
     implementation_deps = [
         "//lib/media:mpeg_decoder_headers",
-        "@aobus_native_deps//:alac",
         "@aobus_native_deps//:boost",
         "@aobus_native_deps//:fdk_aac",
         "@aobus_native_deps//:flac",
