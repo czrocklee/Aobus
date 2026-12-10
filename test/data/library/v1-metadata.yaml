@@ -29,6 +29,8 @@ library:
       tags:
         - baroque
         - favorite
+      play-count: 1
+      last-played: 1600000000000
     - id: 2
       uri: Pop/Example Artist/Single/01 Example Song.mp3
       title: Example Song
@@ -68,6 +70,8 @@ library:
       track-number: 2
       track-total: 2
       credits: []
+      play-count: 9
+      last-played: 1700000400000
   lists:
     - id: 1
       parent-id: 0

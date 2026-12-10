@@ -98,7 +98,7 @@ namespace ao::library::test
       auto const environmentPtr =
         std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
 
-      if (::mdb_env_set_maxdbs(environmentPtr.get(), 8) != MDB_SUCCESS ||
+      if (::mdb_env_set_maxdbs(environmentPtr.get(), 9) != MDB_SUCCESS ||
           ::mdb_env_open(environmentPtr.get(), path.string().c_str(), MDB_NOTLS, 0644) != MDB_SUCCESS)
       {
         return false;
@@ -987,7 +987,7 @@ namespace ao::library::test
         auto environmentRes = lmdb::Environment::open(databasePath,
                                                       lmdb::Environment::Options{
                                                         .flags = lmdb::kEnvNoTls,
-                                                        .maxDatabases = 8,
+                                                        .maxDatabases = 9,
                                                         .pinnedMapBytes = std::size_t{16} * 1024U * 1024U,
                                                       });
 

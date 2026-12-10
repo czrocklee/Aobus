@@ -15,6 +15,9 @@
 #include <ao/library/ListStore.h>
 #include <ao/library/MetadataLayout.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/PlayStatsLayout.h>
+#include <ao/library/PlayStatsStore.h>
+#include <ao/library/PlayStatsWriter.h>
 #include <ao/library/TrackStore.h>
 #include <ao/rt/library/LibraryTransfer.h>
 #include <ao/utility/Path.h>
@@ -24,6 +27,7 @@
 #include <lmdb.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -76,6 +80,10 @@ namespace ao::rt::test
     constexpr auto kNextTrackId = TrackId{265};
     constexpr auto kNextListId = ListId{7};
     constexpr auto kWrittenTag = std::string_view{"written-after-copy"};
+    constexpr auto kWrittenStats = PlayStats{
+      .playCount = 5,
+      .lastPlayedTime = std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{1'800'000'000'000}},
+    };
 
     std::filesystem::path fixtureFile(std::string_view const relativePath)
     {
@@ -99,7 +107,7 @@ namespace ao::rt::test
       ::MDB_env* environment = nullptr;
       requireNative(::mdb_env_create(&environment));
       auto const environmentPtr = utility::makeUniquePtr<::mdb_env_close>(environment);
-      requireNative(::mdb_env_set_maxdbs(environment, 8));
+      requireNative(::mdb_env_set_maxdbs(environment, 9));
       auto const utf8Path = utility::pathToUtf8(databasePath);
       requireNative(::mdb_env_open(environment, utf8Path.c_str(), MDB_RDONLY | MDB_NOTLS, 0644));
       ::MDB_txn* transaction = nullptr;
@@ -192,9 +200,10 @@ namespace ao::rt::test
           REQUIRE(libraryRes);
           checkLibraryYamlFixtureEqual(expectedYaml, exportFull(*libraryRes, temp.path() / "export.yaml"));
 
-          // One write that reaches the Track, manifest, dictionary, List, and
-          // identifier stores of a library another platform laid out. The tag is
-          // text the fixture does not hold, so the write adds a dictionary entry.
+          // One write that reaches the Track, manifest, dictionary, List, play
+          // statistics, and identifier stores of a library another platform
+          // laid out. The tag is text the fixture does not hold, so the write
+          // adds a dictionary entry.
           REQUIRE_FALSE(libraryRes->dictionary().findId(kWrittenTag));
           auto spec = library::test::makeEmptyTrackSpec("Written/after copy.flac");
           spec.tags = {std::string{kWrittenTag}};
@@ -203,6 +212,12 @@ namespace ao::rt::test
             [&libraryRes, &spec](LibraryWrite& write) -> Result<std::pair<TrackId, ListId>>
             {
               auto const trackId = library::test::addTrack(*libraryRes, write, spec);
+
+              if (auto statsRes = write.playStats().set(trackId, kWrittenStats); !statsRes)
+              {
+                return std::unexpected{statsRes.error()};
+              }
+
               auto list = ListBuilder::makeEmpty().name("Written after copy");
               list.orderTrackIds().add(trackId);
               auto listRes = write.lists().create(list);
@@ -230,6 +245,7 @@ namespace ao::rt::test
         CHECK(optTrack->property().uri() == "Written/after copy.flac");
         REQUIRE(optTrack->tags().count() == 1);
         CHECK(libraryRes->dictionary().get(*optTrack->tags().begin()) == kWrittenTag);
+        CHECK(libraryRes->playStats().reader(transaction).get(kNextTrackId) == kWrittenStats);
         auto const optList = libraryRes->lists().reader(transaction).get(kNextListId);
         REQUIRE(optList);
         CHECK(optList->name() == "Written after copy");

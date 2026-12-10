@@ -61,6 +61,8 @@ Each element of `library.tracks` is a closed mapping:
 | `custom`         | No       | Mapping of string keys to string values                       | Emitted when non-empty                                              |
 | `segment`        | No       | Closed CUE segment mapping                                    | Emitted on every segment Track in every track-bearing mode          |
 | `tags`           | No       | Sequence of scalar strings                                    | Emitted when non-empty                                              |
+| `play-count`     | No       | Unsigned 32-bit integer, at least `1`                         | Every track-bearing mode, for a played Track                        |
+| `last-played`    | No       | Signed 64-bit integer, at least `1`                           | Every track-bearing mode, for a played Track                        |
 | `covers`         | No       | Sequence of `{type, resource}` maps                           | `full` only (empty sequence clears/records no covers)               |
 | Technical fields | No       | Typed scalars ([Technical properties](#technical-properties)) | `full` (`duration` also emitted for segments in `delta`/`metadata`) |
 | `file-size`      | No       | Unsigned 64-bit integer                                       | `full` (`0` when no manifest row exists)                            |
@@ -102,6 +104,12 @@ credits:
 Leading and trailing ASCII whitespace (` `, `\t`, `\r`, `\n`, `\f`, `\v`, excluding U+00A0 NBSP) is trimmed on `name` and `role` before UTF-8 validation and NFC normalization. Blank names reject the document; omitted or ASCII-blank `role` means absent role (while literal `null` and `~` are preserved as role text). `credits: []` clears all credits, whereas omitting `credits` preserves the mode baseline.
 
 Exact case-sensitive NFC matches to `credits`, `play-count`, `last-played`, or any [runtime TrackField ID](../model/track-field.md) (such as `sample-rate` or `album-artist`, but not `Credits` or `albumArtist`) are reserved and forbidden inside `custom`: import rejects them with `FormatRejected`, and export fails with `InvalidState` rather than emitting an unimportable document if core storage contains one.
+
+### Play statistics
+
+`play-count` is the number of counted plays, and `last-played` is the instant the most recent one counted, in Unix-epoch milliseconds (UTC). A Track that was never played has neither field. A record carries both or neither, each at least `1`; one without the other, a zero, a negative instant, or a value that is not an integer of the field's width rejects the document with `FormatRejected`.
+
+Both fields are emitted together whenever the Track has been played, in `full`, `metadata`, and `delta` alike: no media file can supply them, so `delta` carries the stored values rather than a difference. How Restore and Merge apply them belongs to [library YAML transfer](../../../system/library/yaml-transfer.md).
 
 ### Technical properties
 
@@ -171,7 +179,7 @@ Scalar integers and `{id: N}` maps reference Track payload `id` values (`ordinal
 
 ## Validation rules
 
-Import validates the complete document before mutating storage and returns `FormatRejected` on malformed YAML, unsupported or `0` `version`, forbidden or missing mode collections, unknown or duplicate keys in closed maps, malformed URIs or unsupported audio extensions, invalid UTF-8 or exceeded storage byte limits, invalid `mtime` or `recording-date` or `credits`, reserved `custom` keys, invalid or overlapping `segment` definitions, parent cycles, ambiguous `order` maps, or unclosed `resources`/`covers` graphs.
+Import validates the complete document before mutating storage and returns `FormatRejected` on malformed YAML, unsupported or `0` `version`, forbidden or missing mode collections, unknown or duplicate keys in closed maps, malformed URIs or unsupported audio extensions, invalid UTF-8 or exceeded storage byte limits, invalid `mtime` or `recording-date` or `credits`, an incomplete or invalid `play-count`/`last-played` pair, reserved `custom` keys, invalid or overlapping `segment` definitions, parent cycles, ambiguous `order` maps, or unclosed `resources`/`covers` graphs.
 
 ## Compatibility and versioning
 

@@ -19,6 +19,8 @@
 #include <ao/library/ListStore.h>
 #include <ao/library/ListView.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/PlayStatsLayout.h>
+#include <ao/library/PlayStatsStore.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackBuilder.h>
@@ -578,6 +580,19 @@ namespace ao::rt
       }
     }
 
+    // Every Track-bearing mode carries the values, because no media file can
+    // supply them and a restore would otherwise lose them.
+    void emitTrackPlayStats(ryml::NodeRef const& node, std::optional<library::PlayStats> const& optStats)
+    {
+      if (!optStats)
+      {
+        return;
+      }
+
+      appendKeyValue(node, "play-count", optStats->playCount);
+      appendKeyValue(node, "last-played", optStats->lastPlayedTime.time_since_epoch().count());
+    }
+
     void emitList(ryml::NodeRef& listsNode,
                   ListId const listId,
                   library::ListView const& listView,
@@ -662,7 +677,8 @@ namespace ao::rt
                          ExportMode mode,
                          CoverDigestTextMap const& digestText,
                          library::DictionaryStore const& dictionary,
-                         library::FileManifestStore::Reader const& manifestReader) const;
+                         library::FileManifestStore::Reader const& manifestReader,
+                         library::PlayStatsStore::Reader const& playStatsReader) const;
     void exportLists(ryml::NodeRef& node,
                      library::ReadTransaction const& transaction,
                      ExportMode mode,
@@ -744,6 +760,7 @@ namespace ao::rt
   {
     auto const trackReader = ml.tracks().reader(transaction);
     auto const manifestReader = ml.manifest().reader(transaction);
+    auto const playStatsReader = ml.playStats().reader(transaction);
     auto const& dictionary = ml.dictionary();
 
     // The table is collected before the tracks that name it so it can be emitted
@@ -767,7 +784,8 @@ namespace ao::rt
       // transaction and an emitted tree, and both are dropped whole.
       async::throwIfStopRequested(stopToken);
 
-      if (auto res = exportTrack(tracksNode, trackId, view, mode, reachable.digestText, dictionary, manifestReader);
+      if (auto res = exportTrack(
+            tracksNode, trackId, view, mode, reachable.digestText, dictionary, manifestReader, playStatsReader);
           !res)
       {
         return res;
@@ -783,7 +801,8 @@ namespace ao::rt
                                                   ExportMode mode,
                                                   CoverDigestTextMap const& digestText,
                                                   library::DictionaryStore const& dictionary,
-                                                  library::FileManifestStore::Reader const& manifestReader) const
+                                                  library::FileManifestStore::Reader const& manifestReader,
+                                                  library::PlayStatsStore::Reader const& playStatsReader) const
   {
     auto trackNode = node.append_child();
     trackNode.set_map();
@@ -867,6 +886,7 @@ namespace ao::rt
 
     emitTrackCover(trackNode, view, mode, digestText);
     emitTrackCommon(trackNode, view.tags(), dictionary);
+    emitTrackPlayStats(trackNode, playStatsReader.get(id));
     return {};
   }
 

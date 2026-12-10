@@ -18,6 +18,7 @@ namespace ao::library
   class FileManifestStore;
   class ListStore;
   class MusicLibrary;
+  class PlayStatsStore;
   class ResourceStore;
   class TrackStore;
 
@@ -53,6 +54,7 @@ namespace ao::library
     friend class FileManifestStore;
     friend class ListStore;
     friend class MusicLibrary;
+    friend class PlayStatsStore;
     friend class ResourceStore;
     friend class TrackStore;
   };

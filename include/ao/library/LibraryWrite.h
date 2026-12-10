@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ao/library/ListWriter.h>
+#include <ao/library/PlayStatsWriter.h>
 #include <ao/library/TrackWriter.h>
 
 #include <cstdint>
@@ -50,6 +51,7 @@ namespace ao::library
 
     TrackWriter tracks();
     ListWriter lists();
+    PlayStatsWriter playStats();
 
   private:
     explicit LibraryWrite(WriteTransaction& transaction) noexcept;

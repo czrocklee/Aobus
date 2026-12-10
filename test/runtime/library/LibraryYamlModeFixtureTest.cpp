@@ -14,6 +14,8 @@
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/ListStore.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/PlayStatsLayout.h>
+#include <ao/library/PlayStatsStore.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackView.h>
@@ -157,6 +159,39 @@ namespace ao::rt::test
       return shapes;
     }
 
+    // Play statistics by Track URI, with "#<ordinal>" for a segment.
+    std::map<std::string, PlayStats> playStatsByTrack(MusicLibrary const& library)
+    {
+      auto const transaction = library.readTransaction();
+      auto const statsReader = library.playStats().reader(transaction);
+      auto statsByTrack = std::map<std::string, PlayStats>{};
+
+      for (auto const& [trackId, view] : library.tracks().reader(transaction))
+      {
+        if (auto const optStats = statsReader.get(trackId); optStats)
+        {
+          auto name = std::string{view.property().uri()};
+
+          if (auto const optSegment = view.property().segment(); optSegment)
+          {
+            name += "#" + std::to_string(optSegment->ordinal);
+          }
+
+          statsByTrack.emplace(std::move(name), *optStats);
+        }
+      }
+
+      return statsByTrack;
+    }
+
+    PlayStats makeStats(std::uint32_t const playCount, std::int64_t const lastPlayedMs)
+    {
+      return PlayStats{
+        .playCount = playCount,
+        .lastPlayedTime = std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{lastPlayedMs}},
+      };
+    }
+
     // Literal values of the delta document's restore, so a symmetric
     // importer/exporter mistake cannot pass by reproducing itself.
     void checkDeltaRestoredState(MusicLibrary const& library)
@@ -202,6 +237,11 @@ namespace ao::rt::test
         CHECK(optIntro->property().duration() == std::chrono::milliseconds{2000});
       }
 
+      CHECK(playStatsByTrack(library) ==
+            std::map<std::string, PlayStats>{
+              {"Jazz/Example Quartet/Night Session/02 Late Train.opus", makeStats(3, 1'700'000'300'000)},
+            });
+
       CHECK(listShapes(library) ==
             std::vector<ListShape>{
               ListShape{
@@ -227,6 +267,11 @@ namespace ao::rt::test
       }
 
       auto const carrier = std::string{"Live/The Carrier Band/Live at the Hall.flac"};
+      CHECK(playStatsByTrack(library) ==
+            std::map<std::string, PlayStats>{
+              {"Classical/Bach/Cello Suite No. 1/01 Pr\u00e9lude.flac", makeStats(1, 1'600'000'000'000)},
+              {carrier + "#2", makeStats(9, 1'700'000'400'000)},
+            });
       CHECK(listShapes(library) == std::vector<ListShape>{
                                      ListShape{.name = "Favorites",
                                                .filter = "#favorite",

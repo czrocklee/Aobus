@@ -15,6 +15,7 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestBuilder.h>
 #include <ao/library/FileManifestStore.h>
+#include <ao/library/PlayStatsStore.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/library/TrackLayout.h>
@@ -943,6 +944,7 @@ namespace ao::library
 
     auto const removedTrack = writer.tryRemove(id);
     AO_INVARIANT(removedTrack, "Validated Track disappeared during deletion");
+    std::ignore = detail::WriteTransactionAccess::playStatsStoreWriter(*_transaction).tryRemove(id);
     return true;
   }
 
@@ -962,6 +964,11 @@ namespace ao::library
     if (auto trackRes = trackWriter.clear(); !trackRes)
     {
       throwAfterMutation(std::move(trackRes.error()));
+    }
+
+    if (auto statsRes = detail::WriteTransactionAccess::playStatsStoreWriter(*_transaction).clear(); !statsRes)
+    {
+      throwAfterMutation(std::move(statsRes.error()));
     }
 
     return {};

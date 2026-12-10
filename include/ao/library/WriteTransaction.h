@@ -45,6 +45,8 @@ namespace ao::library
   class ListStore;
   class MetadataStore;
   class MusicLibrary;
+  class PlayStatsStore;
+  class PlayStatsWriter;
   class ResourceStore;
   struct IdSpace;
   struct MetadataHeader;
@@ -141,6 +143,7 @@ namespace ao::library
                                           ResourceStore& resources,
                                           DictionaryStore& dictionary,
                                           FileManifestStore& manifest,
+                                          PlayStatsStore& playStats,
                                           MetadataStore& metadata,
                                           detail::LibraryIdentity const& identity,
                                           Options options,
@@ -154,6 +157,7 @@ namespace ao::library
     ResourceStore const& resourceStore() const;
     TrackWriter tracks();
     ListWriter lists();
+    PlayStatsWriter playStats();
     // The id space as committed before this transaction began.
     IdSpace committedIdSpace(detail::LibraryIdentity const& identity) const;
     // The highest Track id ever allocated, including ids this transaction
@@ -170,6 +174,8 @@ namespace ao::library
     friend class ListStore;
     friend class LibraryWrite;
     friend class MusicLibrary;
+    friend class PlayStatsStore;
+    friend class PlayStatsWriter;
     friend class ResourceStore;
     friend class TrackStore;
     friend class TrackWriter;
