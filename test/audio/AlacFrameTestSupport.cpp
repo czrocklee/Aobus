@@ -3,6 +3,7 @@
 
 #include "AlacFrameTestSupport.h"
 
+#include "AlacBitstreamTestSupport.h"
 #include "test/media/mp4/TestAtoms.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -18,34 +19,7 @@ namespace ao::audio::test
 {
   namespace
   {
-    // Authors uncompressed ALAC elements independently of the production
-    // decoder, an encoder, or a production channel-order table.
-    class AlacPacketBitWriter final
-    {
-    public:
-      void write(std::uint32_t value, std::uint8_t bitCount)
-      {
-        for (auto bit = bitCount; bit > 0; --bit)
-        {
-          if ((_bitOffset % 8U) == 0U)
-          {
-            _bytes.push_back(0);
-          }
-
-          auto const shift = 7U - (_bitOffset % 8U);
-          _bytes.back() |= static_cast<std::uint8_t>(((value >> (bit - 1U)) & 1U) << shift);
-          ++_bitOffset;
-        }
-      }
-
-      std::vector<std::uint8_t> const& bytes() const noexcept { return _bytes; }
-
-    private:
-      std::vector<std::uint8_t> _bytes;
-      std::size_t _bitOffset = 0;
-    };
-
-    void writeElementHeader(AlacPacketBitWriter& writer, bool pair, std::uint8_t instanceTag)
+    void writeElementHeader(AlacBitWriter& writer, bool pair, std::uint8_t instanceTag)
     {
       writer.write(pair ? 1U : 0U, 3);
       writer.write(instanceTag, 4);
@@ -108,7 +82,7 @@ namespace ao::audio::test
       default: break;
     }
 
-    auto writer = AlacPacketBitWriter{};
+    auto writer = AlacBitWriter{};
 
     // Sequential CPEs followed by an SCE for an odd final slot; mono is SCE.
     // These are arrival-order slot markers, not speaker-role declarations.
@@ -131,9 +105,9 @@ namespace ao::audio::test
     }
 
     writer.write(7, 3);
-    auto const& packet = writer.bytes();
+    auto const& packet = options.packet.empty() ? writer.bytes() : options.packet;
 
-    if (options.channels == 2U && options.precisionBits == 16U)
+    if (options.packet.empty() && options.channels == 2U && options.precisionBits == 16U)
     {
       REQUIRE(packet.size() == 72U);
     }

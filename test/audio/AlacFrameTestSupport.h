@@ -20,6 +20,9 @@ namespace ao::audio::test
     std::vector<std::uint8_t> sampleEntryPrefix{};
     std::vector<std::uint8_t> sampleEntrySuffix{};
     std::vector<std::uint8_t> cookieSuffix{};
+    // Replaces the generated packet when nonempty; the cookie keeps its
+    // 16-frame length.
+    std::vector<std::uint8_t> packet{};
   };
 
   std::vector<std::uint8_t> makeAlacChannelLayoutAtom(std::uint32_t tag,

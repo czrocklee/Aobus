@@ -887,6 +887,7 @@ cc_library(
     name = "audio_test_support",
     testonly = True,
     srcs = [
+        "audio/AlacBitstreamTestSupport.cpp",
         "audio/AlacFrameTestSupport.cpp",
         "audio/BackendTestSupport.cpp",
         "audio/DecoderTestSupport.cpp",
@@ -894,6 +895,7 @@ cc_library(
         "audio/FlacFrameTestSupport.cpp",
     ],
     hdrs = [
+        "audio/AlacBitstreamTestSupport.h",
         "audio/AlacFrameTestSupport.h",
         "audio/BackendTestSupport.h",
         "audio/DecoderTestSupport.h",
@@ -988,6 +990,7 @@ cc_test(
         "audio/AlacChannelMetadataTest.cpp",
         "audio/AlacDecoderChannelLayoutTest.cpp",
         "audio/AlacDecoderMalformedMp4Test.cpp",
+        "audio/AlacDecoderPacketTest.cpp",
         "audio/AlacDecoderSessionTest.cpp",
         "audio/AudioTimeTest.cpp",
         "audio/ChannelLayoutEvidenceTest.cpp",
@@ -1055,6 +1058,9 @@ cc_test(
         "audio/backend/detail/BackendDeviceRegistryTest.cpp",
         "audio/backend/detail/BackendGraphRegistryTest.cpp",
         "audio/backend/detail/CallbackFenceTest.cpp",
+        "audio/detail/AlacPacketDecoderCompressedTest.cpp",
+        "audio/detail/AlacPacketDecoderRejectionTest.cpp",
+        "audio/detail/AlacPacketDecoderTest.cpp",
         "audio/detail/DecoderOutputAdapterTest.cpp",
         "audio/detail/MappedFileCursorTest.cpp",
         "audio/detail/Mp4PacketSourceTest.cpp",

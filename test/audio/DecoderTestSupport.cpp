@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <span>
+#include <vector>
 
 namespace ao::audio::test
 {
@@ -57,6 +58,23 @@ namespace ao::audio::test
         CHECK(blockRes->endOfStream);
         CHECK(blockRes->frames == 0);
         CHECK(blockRes->bytes.empty());
+      }
+    }
+  }
+
+  std::vector<std::byte> readAllPcm(DecoderSession& decoder)
+  {
+    auto pcm = std::vector<std::byte>{};
+
+    while (true)
+    {
+      auto const blockRes = decoder.readNextBlock();
+      REQUIRE(blockRes);
+      pcm.insert(pcm.end(), blockRes->bytes.begin(), blockRes->bytes.end());
+
+      if (blockRes->endOfStream)
+      {
+        return pcm;
       }
     }
   }
