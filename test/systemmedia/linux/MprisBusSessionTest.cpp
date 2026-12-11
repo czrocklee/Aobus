@@ -105,7 +105,7 @@ namespace ao::systemmedia::test
       std::condition_variable _cv;
       bool _stopped = false;
       std::atomic_bool _fired = false;
-      std::thread _thread;
+      std::jthread _thread;
     };
 
     class StalledAuthenticationEndpoint final
@@ -132,21 +132,21 @@ namespace ao::systemmedia::test
         }
 
         _address = "unix:path=" + socketPath;
-        _acceptThread = std::thread{[this]
-                                    {
-                                      ::GError* acceptError = nullptr;
-                                      auto* const connection =
-                                        ::g_socket_listener_accept(_listener, nullptr, _cancellable, &acceptError);
+        _acceptThread = std::jthread{[this]
+                                     {
+                                       ::GError* acceptError = nullptr;
+                                       auto* const connection =
+                                         ::g_socket_listener_accept(_listener, nullptr, _cancellable, &acceptError);
 
-                                      {
-                                        auto const lock = std::scoped_lock{_mutex};
-                                        _accepted = connection;
-                                        _acceptFinished = true;
-                                      }
+                                       {
+                                         auto const lock = std::scoped_lock{_mutex};
+                                         _accepted = connection;
+                                         _acceptFinished = true;
+                                       }
 
-                                      ::g_clear_error(&acceptError);
-                                      _cv.notify_all();
-                                    }};
+                                       ::g_clear_error(&acceptError);
+                                       _cv.notify_all();
+                                     }};
         std::ignore = listenerPtr.release();
         std::ignore = cancellablePtr.release();
       }
@@ -215,7 +215,7 @@ namespace ao::systemmedia::test
       std::condition_variable _cv;
       ::GSocketConnection* _accepted = nullptr;
       bool _acceptFinished = false;
-      std::thread _acceptThread;
+      std::jthread _acceptThread;
     };
 
     class ScriptedAuthenticationEndpoint final
@@ -261,7 +261,7 @@ namespace ao::systemmedia::test
           _address += ",guid=ffffffffffffffffffffffffffffffff";
         }
 
-        _thread = std::thread{[this] { run(); }};
+        _thread = std::jthread{[this] { run(); }};
         std::ignore = listenerPtr.release();
         std::ignore = cancellablePtr.release();
       }
@@ -553,7 +553,7 @@ namespace ao::systemmedia::test
       bool _peerClosed = false;
       bool _closing = false;
       std::string _error;
-      std::thread _thread;
+      std::jthread _thread;
     };
 
     class DroppingExecutor final : public async::Executor

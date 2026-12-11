@@ -248,10 +248,12 @@ namespace clang::tidy::readability
   {
     using namespace clang::ast_matchers;
 
+    auto const isThreadType =
+      hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(hasName("::std::thread"))))));
     finder->addMatcher(
-      varDecl(hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(hasName("::std::thread")))))),
-              unless(hasAncestor(functionDecl(isDefinition(), isMain()))))
-        .bind("threadVar"),
+      declaratorDecl(
+        isThreadType, anyOf(varDecl(unless(hasAncestor(functionDecl(isDefinition(), isMain())))), fieldDecl()))
+        .bind("threadDecl"),
       this);
 
     finder->addMatcher(varDecl(hasType(hasUnqualifiedDesugaredType(recordType(
@@ -266,15 +268,15 @@ namespace clang::tidy::readability
 
   void ThreadingPolicyCheck::check(MatchFinder::MatchResult const& result)
   {
-    if (auto const* threadVar = result.Nodes.getNodeAs<VarDecl>("threadVar"); threadVar != nullptr)
+    if (auto const* threadDecl = result.Nodes.getNodeAs<DeclaratorDecl>("threadDecl"); threadDecl != nullptr)
     {
-      diag(threadVar->getLocation(),
+      diag(threadDecl->getLocation(),
            "prefer std::jthread over std::thread; std::jthread provides automatic joining and stop_token support");
-      diag(threadVar->getLocation(),
+      diag(threadDecl->getLocation(),
            "prefer std::jthread over std::thread for %0; std::jthread provides automatic joining and stop_token "
            "support",
            DiagnosticIDs::Note)
-        << threadVar;
+        << threadDecl;
     }
 
     if (auto const* lockVar = result.Nodes.getNodeAs<VarDecl>("uniqueLock");

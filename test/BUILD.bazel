@@ -1471,6 +1471,7 @@ cc_test(
         "tui/OutputDevicePanelTest.cpp",
         "tui/PanelDividerTest.cpp",
         "tui/PanelResizeTest.cpp",
+        "tui/PeriodicRefreshTest.cpp",
         "tui/PinnedNavigationTest.cpp",
         "tui/PlaybackHoverTest.cpp",
         "tui/PlaybackModeTest.cpp",
