@@ -29,6 +29,7 @@
 #include <ao/rt/source/TrackSourceLease.h>
 #include <ao/utility/CacheLineIsolated.h>
 #include <ao/utility/String.h>
+#include <ao/utility/TransparentStringHash.h>
 #include <ao/utility/UnicodeText.h>
 
 #include <boost/unordered/unordered_flat_map.hpp>
@@ -46,6 +47,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -469,12 +471,69 @@ namespace ao::rt
     // projection arena. Empty nonzero slots are not cached because they can later be recycled.
     using DictionaryTextCache = boost::unordered_flat_map<DictionaryId, CachedDictionaryText, std::hash<DictionaryId>>;
 
+    // Policy-derived sort keys are pure functions of text plus policy, so they persist
+    // across rebuilds (the arena is cleared per rebuild, this cache is not). Entries
+    // whose stored policy no longer matches are re-derived. The mutex is held only for
+    // map access; ICU derivation runs outside the lock, so parallel rebuild workers
+    // may compute a miss redundantly but insert it once.
+    struct SortKeyCache final
+    {
+      struct Entry final
+      {
+        TextOrderingPolicy const* policy = nullptr;
+        std::string key{};
+      };
+
+      std::optional<std::string> findDictionary(DictionaryId const id, TextOrderingPolicy const* const policy) const
+      {
+        auto const lock = std::scoped_lock{mutex};
+        auto const it = dictionaryEntries.find(id);
+
+        if (it == dictionaryEntries.end() || it->second.policy != policy)
+        {
+          return std::nullopt;
+        }
+
+        return it->second.key;
+      }
+
+      void storeDictionary(DictionaryId const id, TextOrderingPolicy const* const policy, std::string_view const key)
+      {
+        auto const lock = std::scoped_lock{mutex};
+        dictionaryEntries.insert_or_assign(id, Entry{.policy = policy, .key = std::string{key}});
+      }
+
+      std::optional<std::string> findTitle(std::string_view const text, TextOrderingPolicy const* const policy) const
+      {
+        auto const lock = std::scoped_lock{mutex};
+        auto const it = titleEntries.find(text);
+
+        if (it == titleEntries.end() || it->second.policy != policy)
+        {
+          return std::nullopt;
+        }
+
+        return it->second.key;
+      }
+
+      void storeTitle(std::string_view const text, TextOrderingPolicy const* const policy, std::string_view const key)
+      {
+        auto const lock = std::scoped_lock{mutex};
+        titleEntries.insert_or_assign(std::string{text}, Entry{.policy = policy, .key = std::string{key}});
+      }
+
+      boost::unordered_flat_map<DictionaryId, Entry, std::hash<DictionaryId>> dictionaryEntries;
+      boost::unordered_flat_map<std::string, Entry, utility::TransparentStringHash, std::equal_to<>> titleEntries;
+      mutable std::mutex mutex;
+    };
+
     CachedDictionaryText dictionaryTextCached(DictionaryTextCache& textCache,
                                               detail::StringArena& arena,
                                               std::string& scratch,
                                               library::DictionaryStore const& dictionary,
                                               DictionaryId id,
-                                              TextOrderingPolicy const* textOrderingPolicy)
+                                              TextOrderingPolicy const* textOrderingPolicy,
+                                              SortKeyCache& sortKeyCache)
     {
       if (auto const it = textCache.find(id); it != textCache.end())
       {
@@ -487,7 +546,20 @@ namespace ao::rt
       auto const sortText = stripLeadingArticle(raw);
       auto sortKey = identityKey;
 
-      if (textOrderingPolicy != nullptr || sortText.size() != raw.size())
+      if (textOrderingPolicy != nullptr)
+      {
+        if (auto const optCached = sortKeyCache.findDictionary(id, textOrderingPolicy); optCached)
+        {
+          sortKey = arena.intern(*optCached);
+        }
+        else
+        {
+          makeOrderingKeyInto(scratch, raw, textOrderingPolicy);
+          sortKey = arena.intern(scratch);
+          sortKeyCache.storeDictionary(id, textOrderingPolicy, scratch);
+        }
+      }
+      else if (sortText.size() != raw.size())
       {
         makeOrderingKeyInto(scratch, raw, textOrderingPolicy);
         sortKey = arena.intern(scratch);
@@ -516,10 +588,14 @@ namespace ao::rt
                      DictionaryTextCache& textCache,
                      detail::StringArena& arena,
                      std::string& scratch,
-                     TextOrderingPolicy const* textOrderingPolicy)
+                     TextOrderingPolicy const* textOrderingPolicy,
+                     SortKeyCache& sortKeyCache)
     {
       auto const sortText = [&](DictionaryId id) -> detail::ArenaString
-      { return dictionaryTextCached(textCache, arena, scratch, dictionary, id, textOrderingPolicy).sortKey; };
+      {
+        return dictionaryTextCached(textCache, arena, scratch, dictionary, id, textOrderingPolicy, sortKeyCache)
+          .sortKey;
+      };
 
       switch (field)
       {
@@ -531,9 +607,28 @@ namespace ao::rt
         case TrackSortField::Movement: keys.movementNumber = view.work().movementNumber(); break;
         case TrackSortField::Duration: keys.duration = view.property().duration(); break;
         case TrackSortField::Title:
-          makeOrderingKeyInto(scratch, view.metadata().title(), textOrderingPolicy);
-          keys.titleKey = arena.intern(scratch);
+          if (textOrderingPolicy == nullptr)
+          {
+            makeOrderingKeyInto(scratch, view.metadata().title(), textOrderingPolicy);
+            keys.titleKey = arena.intern(scratch);
+            break;
+          }
+
+          {
+            auto const title = view.metadata().title();
+
+            if (auto const optCached = sortKeyCache.findTitle(title, textOrderingPolicy); optCached)
+            {
+              keys.titleKey = arena.intern(*optCached);
+              break;
+            }
+
+            makeOrderingKeyInto(scratch, title, textOrderingPolicy);
+            keys.titleKey = arena.intern(scratch);
+            sortKeyCache.storeTitle(title, textOrderingPolicy, scratch);
+          }
           break;
+
         case TrackSortField::Artist: keys.artistKey = sortText(view.metadata().artistId()); break;
         case TrackSortField::Album: keys.albumKey = sortText(view.metadata().albumId()); break;
         case TrackSortField::AlbumArtist: keys.albumArtistKey = sortText(view.metadata().albumArtistId()); break;
@@ -560,18 +655,19 @@ namespace ao::rt
                       DictionaryTextCache& textCache,
                       detail::StringArena& arena,
                       std::string& scratch,
-                      TextOrderingPolicy const* textOrderingPolicy)
+                      TextOrderingPolicy const* textOrderingPolicy,
+                      SortKeyCache& sortKeyCache)
     {
       for (auto const& term : sortBy)
       {
-        fillSortKey(keys, view, dictionary, term.field, textCache, arena, scratch, textOrderingPolicy);
+        fillSortKey(keys, view, dictionary, term.field, textCache, arena, scratch, textOrderingPolicy, sortKeyCache);
       }
 
       for (auto const field : trackGroupSortFields(groupBy))
       {
         if (!std::ranges::contains(sortBy, field, &TrackSortTerm::field))
         {
-          fillSortKey(keys, view, dictionary, field, textCache, arena, scratch, textOrderingPolicy);
+          fillSortKey(keys, view, dictionary, field, textCache, arena, scratch, textOrderingPolicy, sortKeyCache);
         }
       }
     }
@@ -591,10 +687,11 @@ namespace ao::rt
                            DictionaryTextCache& textCache,
                            detail::StringArena& arena,
                            std::string& scratch,
-                           TextOrderingPolicy const* textOrderingPolicy)
+                           TextOrderingPolicy const* textOrderingPolicy,
+                           SortKeyCache& sortKeyCache)
     {
       auto const dictionaryText = [&](DictionaryId id)
-      { return dictionaryTextCached(textCache, arena, scratch, dictionary, id, textOrderingPolicy); };
+      { return dictionaryTextCached(textCache, arena, scratch, dictionary, id, textOrderingPolicy, sortKeyCache); };
 
       switch (groupBy)
       {
@@ -756,6 +853,7 @@ namespace ao::rt
     detail::StringArena stringArena;
     std::string normScratch;
     DictionaryTextCache dictionaryTextCache;
+    SortKeyCache sortKeyCache;
     // Parallel full rebuilds shard their derived strings across worker chunks;
     // each chunk owns one shard, so no locking is needed and the keys stay
     // valid until the next full rebuild clears them. std::deque keeps shard
@@ -795,15 +893,31 @@ namespace ao::rt
                                std::vector<EntryHeading>& headings)
     {
       auto entry = OrderEntry{.trackId = id};
-      fillSortKeys(
-        entry.keys, view, dictionary, sortBy, presentation.groupBy, textCache, arena, scratch, textOrderingPolicy);
+      fillSortKeys(entry.keys,
+                   view,
+                   dictionary,
+                   sortBy,
+                   presentation.groupBy,
+                   textCache,
+                   arena,
+                   scratch,
+                   textOrderingPolicy,
+                   sortKeyCache);
 
       if (presentation.groupBy != TrackGroupKey::None)
       {
         AO_EXPECTS(headings.size() < headings.capacity());
         auto& heading = headings.emplace_back();
-        fillGroupMetadata(
-          entry, heading, view, dictionary, presentation.groupBy, textCache, arena, scratch, textOrderingPolicy);
+        fillGroupMetadata(entry,
+                          heading,
+                          view,
+                          dictionary,
+                          presentation.groupBy,
+                          textCache,
+                          arena,
+                          scratch,
+                          textOrderingPolicy,
+                          sortKeyCache);
         entry.heading = &heading;
       }
 
