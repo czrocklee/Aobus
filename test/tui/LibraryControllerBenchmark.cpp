@@ -2,13 +2,13 @@
 // Copyright (c) 2026 Aobus Contributors
 
 // Library view materialization micro-benchmarks, part of the standalone
-// ao_tui_bench target (manual, mimalloc-linked like aobus-tui). The reload case
-// measures an explicit reload: it empties the row cache and reinstalls the
-// current projection's order and sections without rebuilding the projection or
-// reading row data. A publication-driven refresh installs the same way but
-// keeps the rows its change set does not name; it is not measured here. The
-// window case prices the row data one frame reads when none of its rows are
-// cached.
+// ao_tui_bench target (manual, with mimalloc as in a non-sanitized TUI build).
+// The reload case measures an explicit reload: it empties the row cache and
+// reinstalls the current projection's order and sections without rebuilding
+// the projection or reading row data. A publication-driven refresh installs
+// the same way but keeps rows its change set does not name; it is not measured
+// here. The window case prices the row data one frame reads when none of its
+// rows are cached.
 //
 // The awaiting-publication cases price installing a view while a commit's
 // publication is pending, when installation also checks every track against

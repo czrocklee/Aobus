@@ -4,6 +4,15 @@
 #include <mutex>
 #include <thread>
 
+struct ThreadMembers
+{
+  // POSITIVE | prefer std::jthread
+  std::thread worker;
+
+  // NEGATIVE
+  std::jthread joiningWorker;
+};
+
 // NEGATIVE - a parameter carries an established lock lifetime across a call boundary.
 void consumeLock(std::unique_lock<std::mutex> /*lock*/)
 {

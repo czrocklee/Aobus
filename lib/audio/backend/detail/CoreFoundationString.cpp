@@ -55,22 +55,29 @@ namespace ao::audio::backend::detail
       return makeError(Error::Code::InvalidInput, "Core Foundation string cannot be represented as UTF-8");
     }
 
-    auto bytes = std::vector<::UInt8>(static_cast<std::size_t>(byteCount));
-
     if (byteCount == 0)
     {
       return std::string{};
     }
 
-    ::CFIndex bytesWritten = 0;
-    auto const writtenCharacters = ::CFStringGetBytes(
-      value, ::CFRangeMake(0, length), ::kCFStringEncodingUTF8, 0, 0U, bytes.data(), byteCount, &bytesWritten);
+    auto text = std::string{};
+    text.resize_and_overwrite(
+      static_cast<std::size_t>(byteCount),
+      [value, length, byteCount](char* const buffer, std::size_t) noexcept
+      {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast) -- Core Foundation takes an unsigned-byte buffer.
+        auto* const utf8Bytes = reinterpret_cast<::UInt8*>(buffer);
+        ::CFIndex bytesWritten = 0;
+        auto const writtenCharacters = ::CFStringGetBytes(
+          value, ::CFRangeMake(0, length), ::kCFStringEncodingUTF8, 0, 0U, utf8Bytes, byteCount, &bytesWritten);
+        return writtenCharacters == length && bytesWritten == byteCount ? static_cast<std::size_t>(bytesWritten) : 0U;
+      });
 
-    if (writtenCharacters != length || bytesWritten != byteCount)
+    if (text.empty())
     {
       return makeError(Error::Code::InvalidInput, "Core Foundation string cannot be represented as UTF-8");
     }
 
-    return std::string{bytes.begin(), bytes.end()};
+    return text;
   }
 } // namespace ao::audio::backend::detail

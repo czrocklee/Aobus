@@ -111,7 +111,6 @@ windows_utf8_manifest_checks(
         ":winui_test",
         ":backend_test",
         ":ao_perf_baseline",
-        ":ao_tui_bench",
         ":ao_library_probe",
         ":ao_audio_fatal_probe",
         ":ao_tui_signal_probe",
@@ -128,7 +127,10 @@ windows_utf8_manifest_checks(
         ":uimodel_test",
         ":cli_test",
         ":tui_test",
-    ],
+    ] + select({
+        "//bazel:unsanitized": [":ao_tui_bench"],
+        "//conditions:default": [],
+    }),
     target_compatible_with = ["@platforms//os:windows"],
 )
 
@@ -302,6 +304,13 @@ sanitizer_suppressions(
 sanitizer_suppressions(
     name = "tsan",
     profile = ":linux_tsan",
+)
+
+# systemmedia_test forwards data to native_context_test, which requires rule targets.
+filegroup(
+    name = "tsan_suppression_file",
+    testonly = True,
+    srcs = ["sanitizer/tsan.supp"],
 )
 
 cc_binary(
@@ -563,7 +572,7 @@ cc_test(
         ":library_test_support",
         "//lib/lmdb",
         "//lib/lmdb:test_headers",
-        "//lib/utility",
+        "@aobus_native_deps//:gsl_lite",
         "@aobus_native_deps//:lmdb",
         "@aobus_test_deps//:catch2",
     ],
@@ -1462,6 +1471,7 @@ cc_test(
         "tui/OutputDevicePanelTest.cpp",
         "tui/PanelDividerTest.cpp",
         "tui/PanelResizeTest.cpp",
+        "tui/PeriodicRefreshTest.cpp",
         "tui/PinnedNavigationTest.cpp",
         "tui/PlaybackHoverTest.cpp",
         "tui/PlaybackModeTest.cpp",
@@ -1522,8 +1532,14 @@ cc_test(
     data = [
         "//app/tui:aobus-tui",
         "//test/data/audio:audio_fixtures",
-    ],
-    local_defines = ["AOBUS_BAZEL_TUI_EXECUTABLE"],
+    ] + select({
+        ":linux_tsan": [":tsan_suppression_file"],
+        "//conditions:default": [],
+    }),
+    local_defines = ["AOBUS_BAZEL_TUI_EXECUTABLE"] + select({
+        ":linux_tsan": ["AOBUS_TSAN_TUI_TEST"],
+        "//conditions:default": [],
+    }),
     tags = ["external"],
     target_compatible_with = select({
         "//bazel:linux_system_media_enabled": [],
@@ -1536,10 +1552,14 @@ cc_test(
         "//app/runtime:test_headers",
         "//app/systemmedia:test_headers",
         "//app/uimodel",
+        "@aobus_native_deps//:gsl_lite",
         "@aobus_test_deps//:catch2",
         "@aobus_test_deps//:fakeit",
     ] + select({
-        "@platforms//os:linux": ["@aobus_native_deps//:giomm"],
+        "@platforms//os:linux": [
+            "@aobus_native_deps//:cli11",
+            "@aobus_native_deps//:giomm",
+        ],
         "//conditions:default": [],
     }),
 )
@@ -2097,6 +2117,10 @@ cc_binary(
     ],
     copts = AUDIO_TEST_COPTS,
     tags = ["manual"],
+    target_compatible_with = select({
+        "//bazel:unsanitized": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
     deps = [
         ":tui_test_support",
         "@aobus_native_deps//:mimalloc",

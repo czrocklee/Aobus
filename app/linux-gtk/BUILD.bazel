@@ -229,6 +229,7 @@ cc_library(
         "@aobus_native_deps//:boost_process",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gsl_lite",
         "@aobus_native_deps//:gtkmm",
     ] + select({
         "//bazel:linux_system_media_enabled": ["//app/systemmedia:linux"],
@@ -284,6 +285,7 @@ cc_binary(
     linkstatic = True,
     target_compatible_with = GTK_COMPATIBILITY,
     visibility = ["//visibility:public"],
+    # Keep the allocator after the GTK dependencies when sorting this list.
     deps = [
         ":gtk",
         "//app/i18n",
@@ -293,6 +295,5 @@ cc_binary(
         "//lib:ao",
         "@aobus_native_deps//:giomm",
         "@aobus_native_deps//:gtkmm",
-        "@aobus_native_deps//:mimalloc",
-    ],
+    ] + ["//bazel:frontend_allocator"],
 )

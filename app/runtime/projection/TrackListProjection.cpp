@@ -165,20 +165,7 @@ namespace ao::rt
 
     bool startsWithCaseInsensitive(std::string_view str, std::string_view prefix)
     {
-      if (str.size() < prefix.size())
-      {
-        return false;
-      }
-
-      for (std::size_t i = 0; i < prefix.size(); ++i)
-      {
-        if (utility::toAsciiLower(str[i]) != utility::toAsciiLower(prefix[i]))
-        {
-          return false;
-        }
-      }
-
-      return true;
+      return std::ranges::starts_with(str, prefix, {}, utility::toAsciiLower, utility::toAsciiLower);
     }
 
     std::string_view stripLeadingArticle(std::string_view text)
@@ -915,32 +902,31 @@ namespace ao::rt
         return;
       }
 
-      for (std::size_t index = 0; index < orderIndex.size(); ++index)
-      {
-        if (auto const& entry = orderIndex[index]; sections.empty() || sections.back().identity != entry.groupIdentity)
-        {
-          auto const& heading = *entry.heading;
-          sections.push_back(GroupSection{
-            .rows = {.start = index, .count = 1},
-            .identity = entry.groupIdentity,
-            .primary = heading.primary,
-            .secondary = heading.secondary,
-            .tertiary = heading.tertiary,
-            .imageId = heading.imageId,
-          });
-        }
-        else
-        {
-          sections.back().rows.count++;
-        }
-      }
+      bool const resolveAlbumArtist = presentation.groupBy == TrackGroupKey::Album;
+      auto const entries = std::span<OrderEntry const>{orderIndex};
+      auto const sameGroup = [](OrderEntry const& lhs, OrderEntry const& rhs)
+      { return lhs.groupIdentity == rhs.groupIdentity; };
+      std::size_t start = 0;
 
-      if (presentation.groupBy == TrackGroupKey::Album)
+      for (auto const group : entries | std::views::chunk_by(sameGroup))
       {
-        for (auto& section : sections)
+        auto const& entry = group.front();
+        auto const& heading = *entry.heading;
+        auto& section = sections.emplace_back(GroupSection{
+          .rows = {.start = start, .count = group.size()},
+          .identity = entry.groupIdentity,
+          .primary = heading.primary,
+          .secondary = heading.secondary,
+          .tertiary = heading.tertiary,
+          .imageId = heading.imageId,
+        });
+
+        if (resolveAlbumArtist)
         {
-          resolveTrackArtist(section, std::span{orderIndex}.subspan(section.rows.start, section.rows.count));
+          resolveTrackArtist(section, group);
         }
+
+        start += group.size();
       }
     }
 

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-// Allocation-bound micro-benchmarks for the TUI track-table render path. Built
-// as the standalone ao_tui_bench target (EXCLUDE_FROM_ALL, linked against
-// mimalloc to mirror the shipping aobus-tui allocator), so the timings reflect
-// production rather than the test binary's system allocator, and mimalloc never
-// meets the ASan/TSan interceptors that the in-gate suites use.
+// Allocation-bound micro-benchmarks for the TUI track-table render path. The
+// manual ao_tui_bench target uses mimalloc like a non-sanitized aobus-tui build
+// rather than the test binary's system allocator.
 //
 // The A/B is the full build (viewportRows = 0, retained as the comparison path)
 // versus the windowed build

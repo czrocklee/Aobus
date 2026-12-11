@@ -84,6 +84,27 @@ config_setting(
 )
 
 config_setting(
+    name = "unsanitized",
+    flag_values = {
+        ":asan_enabled": "false",
+        ":tsan_enabled": "false",
+    },
+)
+
+# Sanitizer runtimes must own allocation interception in the executable.
+cc_library(
+    name = "frontend_allocator",
+    defines = select({
+        ":unsanitized": ["AOBUS_USE_MIMALLOC"],
+        "//conditions:default": [],
+    }),
+    deps = select({
+        ":unsanitized": ["@aobus_native_deps//:mimalloc"],
+        "//conditions:default": [],
+    }),
+)
+
+config_setting(
     name = "optimized_contracts",
     values = {"compilation_mode": "opt"},
 )

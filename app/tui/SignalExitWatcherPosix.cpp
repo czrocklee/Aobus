@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <stop_token>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -103,22 +104,18 @@ namespace ao::tui
         }
       }
 
-      void stop()
+      void run(std::stop_token const& stopToken)
       {
-        _running.store(false);
-        wake();
-      }
+        auto const wakeOnStop = std::stop_callback{stopToken, [this] noexcept { wake(); }};
 
-      void run()
-      {
-        while (_running.load())
+        while (!stopToken.stop_requested())
         {
           auto token = std::byte{};
           auto const result = ::read(_pipe[0], &token, 1);
 
           if (result > 0)
           {
-            if (_running.load())
+            if (!stopToken.stop_requested())
             {
               invokeExitCallback();
             }
@@ -136,7 +133,7 @@ namespace ao::tui
       }
 
     private:
-      void wake() const
+      void wake() const noexcept
       {
         if (_pipe[1] >= 0)
         {
@@ -192,7 +189,6 @@ namespace ao::tui
 
       compat::MoveOnlyFunction<void()> _onExit;
       std::array<int, 2> _pipe{-1, -1};
-      std::atomic_bool _running{true};
     };
     using SignalAction = struct sigaction;
 
@@ -221,7 +217,7 @@ namespace ao::tui
     bool _termInstalled = false;
     bool _hupInstalled = false;
     bool _ownsSignalHandlers = false;
-    std::thread _thread{};
+    std::jthread _thread{};
   };
 
   SignalExitWatcher::Impl::Impl(compat::MoveOnlyFunction<void()> onExit)
@@ -232,7 +228,7 @@ namespace ao::tui
       return;
     }
 
-    _thread = std::thread{[statePtr = _statePtr] { statePtr->run(); }};
+    _thread = std::jthread{[statePtr = _statePtr](std::stop_token const& stopToken) { statePtr->run(stopToken); }};
 
     std::int32_t expected = -1;
     _ownsSignalHandlers = gSignalWriteFd.compare_exchange_strong(expected, _statePtr->writeFd());
@@ -261,20 +257,11 @@ namespace ao::tui
       }
     }
 
-    _statePtr->stop();
-
-    if (!_thread.joinable())
+    if (_thread.joinable() && _thread.get_id() == std::this_thread::get_id())
     {
-      return;
-    }
-
-    if (_thread.get_id() == std::this_thread::get_id())
-    {
+      std::ignore = _thread.request_stop();
+      // The worker retains State until the callback that destroyed this watcher returns.
       _thread.detach();
-    }
-    else
-    {
-      _thread.join();
     }
   }
 

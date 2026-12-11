@@ -3,6 +3,7 @@
 
 #include "track/TrackPropertiesCoordinator.h"
 
+#include "platform/ScopedBooleanFlag.h"
 #include "track/TrackCreditsEditorControl.h"
 #include <ao/Contract.h>
 #include <ao/Error.h>
@@ -290,7 +291,7 @@ namespace ao::winui
 
   void TrackPropertiesCoordinator::buildDialogContent()
   {
-    _building = true;
+    [[maybe_unused]] auto const building = ScopedBooleanFlag{_building};
     _fieldEditors.clear();
     _customEditors.clear();
     _optFrozenError.reset();
@@ -352,7 +353,6 @@ namespace ao::winui
     Grid::SetRow(_reloadButton, 2);
     layout.Children().Append(_reloadButton);
     _dialog.Content(layout);
-    _building = false;
   }
 
   void TrackPropertiesCoordinator::buildMetadataSection(StackPanel const& content)

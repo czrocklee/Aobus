@@ -30,7 +30,7 @@ bazel test --config=release //:tests
   `//test:appkit_editor_test` alongside [AppKit smoke scenarios](../macos.md#native-desktop-development-slice).
 - **Frontend and system-media tests** cover `cli_test`, `tui_test`, and Linux
   `//test:systemmedia_test` (MPRIS adapter contracts plus real-TUI PTY/private-bus cases, run
-  normally and under ASan).
+  normally, under ASan, and under TSan).
 
 Test executables group sources by runtime and link requirements rather than directory
 ([Decision 0021](../../decision/0021-own-test-executables-by-runtime-needs.md)).

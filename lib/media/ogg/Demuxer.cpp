@@ -12,7 +12,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <numeric>
 #include <optional>
 #include <span>
 
@@ -32,7 +31,7 @@ namespace ao::media::ogg
     bool isPageBeginning(std::span<std::byte const> bytes) noexcept
     {
       return bytes.size() >= PageHeaderLayout::kSize &&
-             std::ranges::equal(bytes.first(kCapturePattern.size()), utility::bytes::view(kCapturePattern));
+             std::ranges::starts_with(bytes, utility::bytes::view(kCapturePattern));
     }
 
     // Resolves one page at an offset already known to begin a capture pattern.
@@ -51,11 +50,10 @@ namespace ao::media::ogg
       }
 
       auto const segmentTable = pageBytes.subspan(tableOffset, segmentCount);
-      auto const payloadSize =
-        std::accumulate(segmentTable.begin(),
-                        segmentTable.end(),
-                        std::size_t{0},
-                        [](std::size_t total, std::byte lacing) { return total + static_cast<std::size_t>(lacing); });
+      auto const payloadSize = std::ranges::fold_left(segmentTable,
+                                                      std::size_t{0},
+                                                      [](std::size_t total, std::byte lacing)
+                                                      { return total + static_cast<std::size_t>(lacing); });
       auto const payloadOffset = tableOffset + segmentCount;
 
       if (payloadSize > pageBytes.size() - payloadOffset)

@@ -28,6 +28,7 @@
 #include "OutputDeviceController.h"
 #include "OutputDevicePanel.h"
 #include "PanelWidths.h"
+#include "PeriodicRefresh.h"
 #include "PlaybackPanel.h"
 #include "PlaybackStatusFormatter.h"
 #include "Preferences.h"
@@ -111,7 +112,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <exception>
 #include <expected>
 #include <filesystem>
 #include <functional>
@@ -123,7 +123,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -383,65 +383,6 @@ namespace ao::tui
              (term != nullptr && std::string_view{term}.contains("xterm-kitty")) ||
              (termProgram != nullptr && std::string_view{termProgram} == "WezTerm");
     }
-
-    class PeriodicRefresh final
-    {
-    public:
-      PeriodicRefresh(ftxui::ScreenInteractive& screen,
-                      std::chrono::milliseconds interval,
-                      std::function<bool()> shouldTick)
-        : _screen{screen}
-        , _interval{interval}
-        , _shouldTick{std::move(shouldTick)}
-        , _thread{[this]
-                  {
-                    try
-                    {
-                      run();
-                    }
-                    catch (...)
-                    {
-                      AO_FATAL_EXCEPTION(std::current_exception(), "TUI periodic-refresh thread");
-                    }
-                  }}
-      {
-      }
-
-      ~PeriodicRefresh()
-      {
-        _running.store(false);
-
-        if (_thread.joinable())
-        {
-          _thread.join();
-        }
-      }
-
-      PeriodicRefresh(PeriodicRefresh const&) = delete;
-      PeriodicRefresh& operator=(PeriodicRefresh const&) = delete;
-      PeriodicRefresh(PeriodicRefresh&&) = delete;
-      PeriodicRefresh& operator=(PeriodicRefresh&&) = delete;
-
-    private:
-      void run()
-      {
-        while (_running.load())
-        {
-          std::this_thread::sleep_for(_interval);
-
-          if (_running.load() && _shouldTick != nullptr && _shouldTick())
-          {
-            _screen.PostEvent(ftxui::Event::Custom);
-          }
-        }
-      }
-
-      ftxui::ScreenInteractive& _screen;
-      std::chrono::milliseconds _interval;
-      std::function<bool()> _shouldTick;
-      std::atomic_bool _running{true};
-      std::thread _thread;
-    };
 
     uimodel::FrameClock::TimePoint monotonicFrameTime()
     {
@@ -1749,10 +1690,14 @@ namespace ao::tui
     // Loop::~Loop uninstalls terminal mode.
     auto loop = ftxui::Loop{&screen, componentPtr};
     auto const refreshTick =
-      PeriodicRefresh{screen,
-                      kPlaybackTickInterval,
-                      [&clockTickActive, &activityAutoDismissActive, &soulSettling]
-                      { return clockTickActive.load() || activityAutoDismissActive.load() || soulSettling.load(); }};
+      PeriodicRefresh{kPlaybackTickInterval,
+                      [&screen, &clockTickActive, &activityAutoDismissActive, &soulSettling]
+                      {
+                        if (clockTickActive.load() || activityAutoDismissActive.load() || soulSettling.load())
+                        {
+                          screen.PostEvent(ftxui::Event::Custom);
+                        }
+                      }};
     onSignalExit = [&screen, requestGracefulExit] { screen.Post(requestGracefulExit); };
     signalExitPtr = std::make_unique<SignalExitWatcher>(onSignalExit);
     auto const signalExitRetirement = gsl_lite::finally([&signalExitPtr] { signalExitPtr.reset(); });

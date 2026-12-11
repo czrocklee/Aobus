@@ -183,6 +183,7 @@ cc_library(
         "@platforms//os:linux": [
             ":alsa_discovery",
             "@aobus_native_deps//:alsa",
+            "@aobus_native_deps//:gsl_lite",
             "@aobus_native_deps//:pipewire",
             "@aobus_native_deps//:udev",
         ],

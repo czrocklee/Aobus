@@ -29,7 +29,10 @@ cc_library(
         "linux/MprisPlaybackEndpoint.cpp",
         "linux/MprisPlaybackEndpoint.h",
     ],
-    implementation_deps = ["//lib:ao"],
+    implementation_deps = [
+        "//lib:ao",
+        "@aobus_native_deps//:gsl_lite",
+    ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:linux"],
     visibility = [

@@ -15,6 +15,7 @@
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
 #include <ao/audio/flow/Graph.h>
+#include <ao/utility/Raii.h>
 #include <ao/utility/ScopedRegistration.h>
 #include <ao/utility/ThreadName.h>
 
@@ -143,16 +144,14 @@ namespace ao::audio::backend
         return {};
       }
 
-      LPWSTR rawId = nullptr;
+      auto idPtr = utility::makeUniquePtr<::CoTaskMemFree>(LPWSTR{});
 
-      if (FAILED(device->GetId(&rawId)) || rawId == nullptr)
+      if (auto const hr = device->GetId(std::out_ptr(idPtr)); FAILED(hr) || !idPtr)
       {
         return {};
       }
 
-      auto id = std::wstring{rawId};
-      ::CoTaskMemFree(rawId);
-      return id;
+      return std::wstring{idPtr.get()};
     }
 
     std::vector<Device> enumerateWasapiRenderDevices(IMMDeviceEnumerator* enumerator)
@@ -184,15 +183,14 @@ namespace ao::audio::backend
           continue;
         }
 
-        LPWSTR rawId = nullptr;
+        auto idPtr = utility::makeUniquePtr<::CoTaskMemFree>(LPWSTR{});
 
-        if (FAILED(device->GetId(&rawId)) || rawId == nullptr)
+        if (auto const hr = device->GetId(std::out_ptr(idPtr)); FAILED(hr) || !idPtr)
         {
           continue;
         }
 
-        auto const wideId = std::wstring{rawId};
-        ::CoTaskMemFree(rawId);
+        auto const wideId = std::wstring_view{idPtr.get()};
 
         auto utf8Id = detail::wideToUtf8(wideId);
         auto name = friendlyName(device.Get(), utf8Id);

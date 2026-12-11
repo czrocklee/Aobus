@@ -24,6 +24,7 @@
 #include <ao/audio/RenderTarget.h>
 #include <ao/audio/SampleEncoding.h>
 #include <ao/audio/SignalFormat.h>
+#include <ao/utility/Raii.h>
 #include <ao/utility/ThreadName.h>
 
 #ifndef NOMINMAX
@@ -65,6 +66,7 @@ namespace ao::audio::backend
   namespace
   {
     using Microsoft::WRL::ComPtr;
+    using RenderEventPtr = decltype(utility::makeUniquePtr<::CloseHandle>(HANDLE{}));
 
     constexpr auto kRenderWaitTimeout = std::chrono::milliseconds{500};
     constexpr auto kIdleRetryDelay = std::chrono::milliseconds{1};
@@ -351,9 +353,9 @@ namespace ao::audio::backend
     detail::WaveFormatObservation mixObservation;
     RenderTarget* renderTarget = nullptr;
 
+    RenderEventPtr renderEventPtr;
     ComPtr<IAudioClient> audioClient;
     ComPtr<IAudioRenderClient> renderClient;
-    HANDLE renderEvent = nullptr;
     UINT32 bufferFrames = 0;
     std::size_t bytesPerFrame = 0;
 
@@ -421,7 +423,8 @@ namespace ao::audio::backend
       {
         // Render events only fire while the stream is running; before Start()
         // the buffer is filled without waiting.
-        auto const waitResult = ::WaitForSingleObject(renderEvent, static_cast<DWORD>(kRenderWaitTimeout.count()));
+        auto const waitResult =
+          ::WaitForSingleObject(renderEventPtr.get(), static_cast<DWORD>(kRenderWaitTimeout.count()));
 
         if (waitResult == WAIT_TIMEOUT)
         {
@@ -768,13 +771,16 @@ namespace ao::audio::backend
     // Resolve the actual endpoint ID so the route anchor is stable even when
     // the default endpoint was requested.
     {
-      if (LPWSTR rawId = nullptr; SUCCEEDED(device->GetId(&rawId)) && rawId != nullptr)
+      auto idPtr = utility::makeUniquePtr<::CoTaskMemFree>(LPWSTR{});
+
+      if (auto const hr = device->GetId(std::out_ptr(idPtr)); SUCCEEDED(hr) && idPtr)
       {
-        _implPtr->routeAnchor = detail::wideToUtf8(rawId);
-        ::CoTaskMemFree(rawId);
+        _implPtr->routeAnchor = detail::wideToUtf8(idPtr.get());
       }
     }
 
+    // The client borrows the event after SetEventHandle(), including during failure cleanup.
+    auto renderEventPtr = RenderEventPtr{};
     auto audioClient = ComPtr<IAudioClient>{};
 
     if (auto const hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, &audioClient); FAILED(hr))
@@ -822,9 +828,9 @@ namespace ao::audio::backend
       }};
     }
 
-    auto* const renderEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    renderEventPtr.reset(::CreateEventW(nullptr, FALSE, FALSE, nullptr));
 
-    if (renderEvent == nullptr)
+    if (!renderEventPtr)
     {
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InitFailed, "Failed to create WASAPI render event").error(),
@@ -832,9 +838,8 @@ namespace ao::audio::backend
       }};
     }
 
-    if (auto const hr = audioClient->SetEventHandle(renderEvent); FAILED(hr))
+    if (auto const hr = audioClient->SetEventHandle(renderEventPtr.get()); FAILED(hr))
     {
-      ::CloseHandle(renderEvent);
       return std::unexpected{BackendOpenFailure{
         .error =
           makeError(Error::Code::InitFailed, std::format("SetEventHandle failed ({})", describeHresult(hr))).error(),
@@ -846,7 +851,6 @@ namespace ao::audio::backend
 
     if (auto const hr = audioClient->GetService(IID_PPV_ARGS(&renderClient)); FAILED(hr))
     {
-      ::CloseHandle(renderEvent);
       return std::unexpected{BackendOpenFailure{
         .error = makeError(Error::Code::InitFailed,
                            std::format("Failed to obtain IAudioRenderClient ({})", describeHresult(hr)))
@@ -871,7 +875,6 @@ namespace ao::audio::backend
 
       if (auto const hr = sessionVolume->SetMasterVolume(cachedVolume, nullptr); FAILED(hr))
       {
-        ::CloseHandle(renderEvent);
         return std::unexpected{BackendOpenFailure{
           .error = makeError(Error::Code::IoError,
                              std::format("Failed to restore WASAPI session volume ({})", describeHresult(hr)))
@@ -882,7 +885,6 @@ namespace ao::audio::backend
 
       if (auto const hr = sessionVolume->SetMute(static_cast<::BOOL>(cachedMuted), nullptr); FAILED(hr))
       {
-        ::CloseHandle(renderEvent);
         return std::unexpected{BackendOpenFailure{
           .error = makeError(Error::Code::IoError,
                              std::format("Failed to restore WASAPI session mute ({})", describeHresult(hr)))
@@ -899,7 +901,7 @@ namespace ao::audio::backend
     _implPtr->nativeClientFormat.speakerMask = wave.dwChannelMask;
     _implPtr->channelDelivery = detail::waveChannelDeliveryFromObservation(format, wave, mixObservation);
     _implPtr->mixObservation = mixObservation;
-    _implPtr->renderEvent = renderEvent;
+    _implPtr->renderEventPtr = std::move(renderEventPtr);
     _implPtr->audioClient = std::move(audioClient);
     _implPtr->renderClient = std::move(renderClient);
     _implPtr->renderTarget = &target;
@@ -987,10 +989,10 @@ namespace ao::audio::backend
   {
     _implPtr->thread.request_stop();
 
-    if (_implPtr->renderEvent != nullptr)
+    if (_implPtr->renderEventPtr)
     {
       // Wake the render loop if it is blocked waiting for a device event.
-      ::SetEvent(_implPtr->renderEvent);
+      ::SetEvent(_implPtr->renderEventPtr.get());
     }
 
     if (_implPtr->thread.joinable() && std::this_thread::get_id() != _implPtr->thread.get_id())
@@ -1036,12 +1038,7 @@ namespace ao::audio::backend
     _implPtr->nativeClientFormat = {};
     _implPtr->channelDelivery = {};
 
-    if (_implPtr->renderEvent != nullptr)
-    {
-      ::CloseHandle(_implPtr->renderEvent);
-      _implPtr->renderEvent = nullptr;
-    }
-
+    _implPtr->renderEventPtr.reset();
     _implPtr->renderTarget = nullptr;
   }
 

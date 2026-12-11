@@ -6,13 +6,13 @@
 #include <ao/Contract.h>
 #include <ao/async/Executor.h>
 #include <ao/utility/Raii.h>
-#include <ao/utility/ScopedRegistration.h>
 #include <ao/utility/ThreadName.h>
 
 #include <gio/gunixconnection.h>
 #include <giomm/cancellable.h>
 #include <giomm/dbusconnection.h>
 #include <giomm/dbusintrospection.h>
+#include <gsl-lite/gsl-lite.hpp>
 
 #include <algorithm>
 #include <array>
@@ -344,8 +344,7 @@ namespace ao::systemmedia
       setCurrentThreadName("ao-mpris");
       stopToken = token;
       ::g_main_context_push_thread_default(contextPtr.get());
-      auto const popContext =
-        utility::ScopedRegistration{[this] { ::g_main_context_pop_thread_default(contextPtr.get()); }};
+      auto const popContext = gsl_lite::finally([this] { ::g_main_context_pop_thread_default(contextPtr.get()); });
       auto const stopCallback = std::stop_callback{token,
                                                    [this]
                                                    {
