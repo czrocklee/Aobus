@@ -30,6 +30,7 @@
 #include <boost/asio/posix/stream_descriptor.hpp>
 #include <boost/system/error_code.hpp>
 #include <boost/system/system_error.hpp>
+#include <gsl-lite/gsl-lite.hpp>
 
 #pragma GCC diagnostic pop
 
@@ -177,7 +178,7 @@ namespace ao::audio::backend
 
         auto& [context, events] = *optReactor;
         // libudev owns the fd. Asio only waits for readiness; it must neither read nor close it.
-        auto const releaseFd = utility::ScopedRegistration{[&events] { std::ignore = events.release(); }};
+        auto const detachDescriptor = gsl_lite::finally([&events] { std::ignore = events.release(); });
 
         auto ec = boost::system::error_code{};
         std::ignore = events.assign(fd, ec);

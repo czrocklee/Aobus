@@ -17,6 +17,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -124,14 +125,13 @@ namespace ao::lmdb
       return std::unexpected{res.error()};
     }
 
-    ::MDB_env* handle = nullptr;
+    auto envPtr = EnvPtr{};
+    auto const createCode = ::mdb_env_create(std::out_ptr(envPtr));
 
-    if (auto res = resultFromCode("mdb_env_create", ::mdb_env_create(&handle)); !res)
+    if (auto res = resultFromCode("mdb_env_create", createCode); !res)
     {
       return std::unexpected{res.error()};
     }
-
-    auto envPtr = EnvPtr{handle};
 
     // Without a pin, mdb_env_open adopts the persisted map size. Only then can
     // the capacity policy raise it.

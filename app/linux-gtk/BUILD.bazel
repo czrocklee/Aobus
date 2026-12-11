@@ -229,6 +229,7 @@ cc_library(
         "@aobus_native_deps//:boost_process",
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:giomm",
+        "@aobus_native_deps//:gsl_lite",
         "@aobus_native_deps//:gtkmm",
     ] + select({
         "//bazel:linux_system_media_enabled": ["//app/systemmedia:linux"],

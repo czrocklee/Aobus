@@ -27,7 +27,6 @@
 #include <array>
 #include <expected>
 #include <format>
-#include <functional>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -342,8 +341,7 @@ namespace ao::rt
       auto deletedLists = std::vector<DeleteListReply>{};
       auto visiting = std::unordered_set<ListId>{};
       auto visited = std::unordered_set<ListId>{};
-      auto visit = std::function<Result<>(ListId)>{};
-      visit = [&](ListId const currentId) -> Result<>
+      auto const visit = [&](this auto const& self, ListId const currentId) -> Result<>
       {
         if (visited.contains(currentId))
         {
@@ -368,7 +366,7 @@ namespace ao::rt
         {
           for (auto const childId : children->second)
           {
-            if (auto res = visit(childId); !res)
+            if (auto res = self(childId); !res)
             {
               return res;
             }

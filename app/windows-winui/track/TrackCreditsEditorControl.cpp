@@ -3,6 +3,7 @@
 
 #include "track/TrackCreditsEditorControl.h"
 
+#include "platform/ScopedBooleanFlag.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
 #include <ao/rt/completion/CompletionResult.h>
@@ -233,7 +234,7 @@ namespace ao::winui
 
   void TrackCreditsEditorControl::rebuildRows()
   {
-    _building = true;
+    [[maybe_unused]] auto const building = ScopedBooleanFlag{_building};
     _textRevokers.clear();
     _kindRevokers.clear();
     _rowButtonRevokers.clear();
@@ -248,8 +249,6 @@ namespace ao::winui
     {
       appendRow(index);
     }
-
-    _building = false;
   }
 
   void TrackCreditsEditorControl::updateEnabled()

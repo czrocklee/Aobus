@@ -63,10 +63,10 @@
 #include <ao/uimodel/preference/ThemePreset.h>
 #include <ao/uimodel/status/activity/ActivityPresentationText.h>
 #include <ao/utility/Path.h>
-#include <ao/utility/ScopedRegistration.h>
 
 #include <gdkmm/enums.h>
 #include <giomm/simpleaction.h>
+#include <gsl-lite/gsl-lite.hpp>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/dialog.h>
 #include <gtkmm/eventcontroller.h>
@@ -726,7 +726,7 @@ namespace ao::gtk
     auto prefState = ao::uimodel::ListPresentations::Snapshot{};
     _implPtr->layoutStateStore.load(columnState, prefState);
     _implPtr->restoringLayoutState = true;
-    auto const restoreGuard = utility::ScopedRegistration{[this] { _implPtr->restoringLayoutState = false; }};
+    auto const resetLayoutRestoreFlag = gsl_lite::finally([this] { _implPtr->restoringLayoutState = false; });
     auto const knownListIds =
       _runtime.library().snapshot().lists() | std::views::transform(&rt::ListNode::id) | std::ranges::to<std::vector>();
     _implPtr->trackColumnLayouts.restore(columnState, knownListIds);

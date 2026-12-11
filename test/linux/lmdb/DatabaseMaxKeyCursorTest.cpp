@@ -6,9 +6,9 @@
 #include "test/TestFixtureSupport.h"
 #include "test/lmdb/LmdbTestSupport.h"
 #include <ao/lmdb/Environment.h>
-#include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <gsl-lite/gsl-lite.hpp>
 #include <lmdb.h>
 
 namespace ao::lmdb::test
@@ -77,7 +77,7 @@ namespace ao::lmdb::test
     auto const maxKey = [&]
     {
       // Exclude setup, assertions, and transaction teardown from observation.
-      [[maybe_unused]] auto const clearObservation = utility::ScopedRegistration{[] { activeObservation() = nullptr; }};
+      auto const clearObservation = gsl_lite::finally([] { activeObservation() = nullptr; });
       activeObservation() = &observation;
       return reader.maxKey();
     };

@@ -5,7 +5,6 @@
 #include "test/TestFixtureSupport.h"
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/utility/Raii.h>
-#include <ao/utility/ScopedRegistration.h>
 
 #include <CLI/Error.hpp>
 #include <catch2/catch_message.hpp>
@@ -15,6 +14,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <fcntl.h>
 #include <gio/gio.h>
+#include <gsl-lite/gsl-lite.hpp>
 #include <signal.h> // NOLINT(modernize-deprecated-headers) -- POSIX child signal delivery.
 #include <sys/ioctl.h>
 #include <termios.h>
@@ -599,18 +599,13 @@ namespace ao::systemmedia::test
     // CI nests Nix temporary roots. Bind through a short owned alias so sun_path
     // capacity does not depend on TMPDIR, without changing the process environment.
     auto const runtimeAlias = std::filesystem::path{"/tmp"} / ("mpris-" + directory.path().filename().string());
-    bool isRuntimeAliasCreated = false;
-    auto const runtimeAliasScope = utility::ScopedRegistration{[&runtimeAlias, &isRuntimeAliasCreated] noexcept
-                                                               {
-                                                                 if (isRuntimeAliasCreated)
-                                                                 {
-                                                                   auto error = std::error_code{};
-                                                                   std::ignore =
-                                                                     std::filesystem::remove(runtimeAlias, error);
-                                                                 }
-                                                               }};
     std::filesystem::create_directory_symlink(directory.path(), runtimeAlias);
-    isRuntimeAliasCreated = true;
+    auto const removeRuntimeAlias = gsl_lite::finally(
+      [&runtimeAlias] noexcept
+      {
+        auto error = std::error_code{};
+        std::ignore = std::filesystem::remove(runtimeAlias, error);
+      });
     auto const runtime = runtimeAlias / "runtime space,%=socket";
     std::filesystem::create_directories(runtime);
     auto const fallbackBus = PrivateBus{socketAddress(runtime / "bus")};

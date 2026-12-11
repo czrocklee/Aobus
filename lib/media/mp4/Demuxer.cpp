@@ -721,14 +721,14 @@ namespace ao::media::mp4
       detail::throwMediaError(Error::Code::FormatRejected, "Malformed stts entry table");
     }
 
-    out.resize(count);
-
-    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
-    {
-      auto const unsignedIndex = static_cast<std::size_t>(index);
-      out[unsignedIndex].sampleCount = entry.sampleCount.value();
-      out[unsignedIndex].sampleDelta = entry.sampleDelta.value();
-    }
+    out.assign_range(std::views::transform(*optEntries,
+                                           [](SttsAtomLayout::Entry const& entry)
+                                           {
+                                             return TimeToSampleEntry{
+                                               .sampleCount = entry.sampleCount.value(),
+                                               .sampleDelta = entry.sampleDelta.value(),
+                                             };
+                                           }));
   }
 
   Demuxer::SampleSizes Demuxer::parseStsz(std::span<std::byte const> bytes)
@@ -778,15 +778,15 @@ namespace ao::media::mp4
       detail::throwMediaError(Error::Code::FormatRejected, "Malformed stsc entry table");
     }
 
-    out.resize(count);
-
-    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
-    {
-      auto const unsignedIndex = static_cast<std::size_t>(index);
-      out[unsignedIndex].firstChunk = entry.firstChunk.value();
-      out[unsignedIndex].samplesPerChunk = entry.samplesPerChunk.value();
-      out[unsignedIndex].sampleDescriptionIndex = entry.sampleDescIndex.value();
-    }
+    out.assign_range(std::views::transform(*optEntries,
+                                           [](StscAtomLayout::Entry const& entry)
+                                           {
+                                             return SampleToChunkEntry{
+                                               .firstChunk = entry.firstChunk.value(),
+                                               .samplesPerChunk = entry.samplesPerChunk.value(),
+                                               .sampleDescriptionIndex = entry.sampleDescIndex.value(),
+                                             };
+                                           }));
   }
 
   void Demuxer::parseStco(std::span<std::byte const> bytes, std::vector<std::uint64_t>& out)
@@ -805,12 +805,8 @@ namespace ao::media::mp4
       detail::throwMediaError(Error::Code::FormatRejected, "Malformed stco entry table");
     }
 
-    out.resize(count);
-
-    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
-    {
-      out[static_cast<std::size_t>(index)] = entry.chunkOffset.value();
-    }
+    out.assign_range(
+      std::views::transform(*optEntries, [](StcoAtomLayout::Entry const& entry) { return entry.chunkOffset.value(); }));
   }
 
   void Demuxer::parseCo64(std::span<std::byte const> bytes, std::vector<std::uint64_t>& out)
@@ -829,12 +825,8 @@ namespace ao::media::mp4
       detail::throwMediaError(Error::Code::FormatRejected, "Malformed co64 entry table");
     }
 
-    out.resize(count);
-
-    for (auto const& [index, entry] : std::views::enumerate(*optEntries))
-    {
-      out[static_cast<std::size_t>(index)] = entry.chunkOffset.value();
-    }
+    out.assign_range(
+      std::views::transform(*optEntries, [](Co64AtomLayout::Entry const& entry) { return entry.chunkOffset.value(); }));
   }
 
   Demuxer::SampleSizes Demuxer::parseSampleTable(AtomView const& table,

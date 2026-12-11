@@ -9,10 +9,10 @@
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/systemmedia/linux/MprisBridge.h>
 #include <ao/utility/Raii.h>
-#include <ao/utility/ScopedRegistration.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <gio/gio.h>
+#include <gsl-lite/gsl-lite.hpp>
 #include <signal.h> // NOLINT(modernize-deprecated-headers) -- POSIX SIGSTOP/SIGCONT require this header.
 
 #include <charconv>
@@ -463,7 +463,7 @@ namespace ao::systemmedia::test
     auto contextPtr = utility::makeUniquePtr<::g_main_context_unref>(::g_main_context_new());
     ::g_main_context_push_thread_default(contextPtr.get());
     auto const popContext =
-      utility::ScopedRegistration{[context = contextPtr.get()] { ::g_main_context_pop_thread_default(context); }};
+      gsl_lite::finally([context = contextPtr.get()] { ::g_main_context_pop_thread_default(context); });
     ::GError* error = nullptr;
     _connection = ::g_dbus_connection_new_for_address_sync(
       address.c_str(),
