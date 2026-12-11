@@ -7,6 +7,7 @@
 #include <ao/utility/Raii.h>
 #include <ao/utility/ScopedRegistration.h>
 
+#include <CLI/Error.hpp>
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -142,6 +143,30 @@ namespace ao::systemmedia::test
         ::g_subprocess_launcher_unsetenv(launcher, "WAYLAND_DISPLAY");
         ::g_subprocess_launcher_unsetenv(launcher, "DBUS_STARTER_ADDRESS");
         ::g_subprocess_launcher_unsetenv(launcher, "DBUS_STARTER_BUS_TYPE");
+
+#ifdef AOBUS_TSAN_TUI_TEST
+        // The real frontend does not link the test binary's TSan suppression hook.
+        auto const suppressions = ao::test::resolveBazelTestRunfile("test/sanitizer/tsan.supp");
+
+        if (suppressions.empty())
+        {
+          throw std::runtime_error{"TUI TSan suppression runfile is missing"};
+        }
+
+        constexpr auto kSuppressionFile = "tsan.supp";
+        std::ignore = std::filesystem::copy_file(
+          suppressions, root / kSuppressionFile, std::filesystem::copy_options::overwrite_existing);
+        auto const* inheritedOptions = ::g_getenv("TSAN_OPTIONS");
+        auto options = inheritedOptions != nullptr ? std::string{inheritedOptions} : std::string{};
+
+        if (!options.empty())
+        {
+          options += ':';
+        }
+
+        options.append("suppressions=").append(kSuppressionFile);
+        ::g_subprocess_launcher_setenv(launcher, "TSAN_OPTIONS", options.c_str(), TRUE);
+#endif
 
         if (environment.optBusAddress)
         {
@@ -337,21 +362,13 @@ namespace ao::systemmedia::test
         }
       }
 
-      void requireExit(bool success = true)
+      void requireExit(std::int32_t const expectedStatus = 0)
       {
         await([this] { return hasExited(); });
         drain();
         INFO("terminal tail: " << _output);
         REQUIRE(::g_subprocess_get_if_exited(_process));
-
-        if (success)
-        {
-          CHECK(::g_subprocess_get_exit_status(_process) == 0);
-        }
-        else
-        {
-          CHECK(::g_subprocess_get_exit_status(_process) != 0);
-        }
+        CHECK(::g_subprocess_get_exit_status(_process) == expectedStatus);
       }
 
     private:
@@ -567,7 +584,7 @@ namespace ao::systemmedia::test
     REQUIRE_THROWS_WITH(process.awaitScreen(),
                         Catch::Matchers::ContainsSubstring("TUI exited before condition (exit code ") &&
                           Catch::Matchers::ContainsSubstring("--system-media"));
-    process.requireExit(false);
+    process.requireExit(static_cast<std::int32_t>(CLI::ExitCodes::ValidationError));
     CHECK(process.output().contains("--system-media"));
     CHECK(process.output().contains("invalid"));
     CHECK_FALSE(process.output().contains("\x1b[?1049h"));

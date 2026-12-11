@@ -226,10 +226,12 @@ bazel test --config=tsan --nocache_test_results //:tsan_tests
 - **`tsan`:** Enables TSan on Linux and macOS
   (`halt_on_error=1:second_deadlock_stack=1:exitcode=66`), including Linux
   `libstdc++` sanitizer-interface headers; rejected on Windows.
-- **Boundaries:** Imported Nix and vcpkg SDK binaries remain uninstrumented;
-  Linux test binaries embed reviewed LSan/TSan suppressions as hashed build
-  inputs. Build `//test:sanitizer_profile` for a fast compile-only profile
-  check, and pass `--nocache_test_results` when verifying race or memory fixes
+- **Boundaries:** Imported Nix and vcpkg SDK binaries remain uninstrumented.
+  Sanitized frontend executables omit mimalloc so the sanitizer runtime owns
+  allocation interception. Linux test binaries embed reviewed LSan/TSan
+  suppressions as hashed build inputs. Build `//test:sanitizer_profile` for a
+  fast compile-only profile check, and pass `--nocache_test_results` when
+  verifying race or memory fixes
   ([concurrency and sanitizer guide](test/concurrency-and-sanitizer.md)).
 
 ### Linux Debug coverage

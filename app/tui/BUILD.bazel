@@ -158,7 +158,7 @@ cc_binary(
     }),
     visibility = ["//visibility:public"],
     # Keep allocator initialization first, including after dependency-list sorting.
-    deps = ["@aobus_native_deps//:mimalloc"] + [
+    deps = ["//bazel:frontend_allocator"] + [
         ":tui",
         "//app/i18n",
         "//app/i18n:completion",

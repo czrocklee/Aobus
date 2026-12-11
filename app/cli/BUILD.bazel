@@ -64,7 +64,7 @@ cc_binary(
     linkstatic = True,
     visibility = ["//visibility:public"],
     # Keep allocator initialization first, including after dependency-list sorting.
-    deps = ["@aobus_native_deps//:mimalloc"] + [":cli"],
+    deps = ["//bazel:frontend_allocator"] + [":cli"],
 )
 
 # The CLI stays outside interactive localization. A transitive edge links as

@@ -71,10 +71,11 @@ set `BAZEL_SH` to `bash.exe`; see
 Windows uses the `x64-windows` vcpkg triplet for both target libraries and host
 tools with `/MDd` in Debug/ASan and `/MD` in fastbuild/Release, staging adjacent
 runtime DLLs through `rules_cc` (never copy or rename legacy
-`x64-windows-static-md` artifacts). CLI and TUI include `mimalloc-new-delete.h`
-to forward executable-global `operator new`/`operator delete` to mimalloc
-without intercepting cross-DLL CRT `malloc`/`free`; deallocation must stay on
-the allocating side of every DLL boundary.
+`x64-windows-static-md` artifacts). Outside
+[sanitizer profiles](bazel.md#sanitizer-profiles), CLI and TUI include
+`mimalloc-new-delete.h` to forward executable-global `operator new`/`operator delete`
+to mimalloc without intercepting cross-DLL CRT `malloc`/`free`; deallocation
+must stay on the allocating side of every DLL boundary.
 
 Before distributing Windows binaries, satisfy the
 [binary-distribution obligations](dependency-governance.md#binary-distribution),

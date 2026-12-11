@@ -182,6 +182,7 @@ test_suite(
         ":core_tests",
         "//test:backend_test",
         "//test:gtk_test",
+        "//test:systemmedia_test",
     ],
 )
 

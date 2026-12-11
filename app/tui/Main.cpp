@@ -10,7 +10,7 @@
 
 #include <CLI/CLI.hpp>
 
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && defined(AOBUS_USE_MIMALLOC)
 // Linking mimalloc alone does not replace MSVC's global C++ allocation
 // operators. Define the forwarding operators in an executable TU so /OPT:REF
 // cannot discard the mimalloc reference.
