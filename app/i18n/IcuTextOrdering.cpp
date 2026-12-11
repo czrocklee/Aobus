@@ -11,10 +11,10 @@
 
 #include <unicode/coll.h>
 #include <unicode/locid.h>
-#include <unicode/stringpiece.h>
 #include <unicode/ucol.h>
 #include <unicode/uloc.h>
-#include <unicode/unistr.h>
+#include <unicode/umachine.h>
+#include <unicode/ustring.h>
 #include <unicode/utypes.h>
 
 #include <algorithm>
@@ -81,32 +81,26 @@ namespace ao::i18n
       return {};
     }
 
-    Result<icu::UnicodeString> makeCollationInput(std::string_view const text)
+    // Folds to UTF-16 directly into the caller's scratch, so repeat calls reuse
+    // its capacity instead of allocating a UnicodeString per text. The conversion
+    // is strict like UnicodeString::fromUTF8, which admitted NFC input satisfies.
+    Result<> foldToUtf16Into(std::u16string& out, std::string_view const text)
     {
+      if (text.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
+      {
+        return makeError(Error::Code::ValueTooLarge, "Collation text exceeds ICU's 32-bit operation limit");
+      }
+
       if (utility::isAsciiText(text))
       {
-        if (text.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
+        out.resize(text.size());
+
+        for (std::size_t index = 0; index < text.size(); ++index)
         {
-          return makeError(Error::Code::ValueTooLarge, "Collation text exceeds ICU's 32-bit operation limit");
+          out[index] = static_cast<char16_t>(static_cast<unsigned char>(utility::toAsciiLower(text[index])));
         }
 
-        std::int32_t const length = static_cast<std::int32_t>(text.size());
-        auto folded = icu::UnicodeString{};
-        auto* const buffer = folded.getBuffer(length);
-
-        if (buffer == nullptr)
-        {
-          return makeError(Error::Code::ResourceExhausted, "Could not allocate the ICU collation input");
-        }
-
-        for (std::int32_t index = 0; index < length; ++index)
-        {
-          buffer[index] = static_cast<char16_t>(
-            static_cast<unsigned char>(utility::toAsciiLower(text[static_cast<std::size_t>(index)])));
-        }
-
-        folded.releaseBuffer(length);
-        return folded;
+        return {};
       }
 
       auto foldedRes = utility::makeUtf8CaselessKey(text);
@@ -116,15 +110,39 @@ namespace ao::i18n
         return std::unexpected{foldedRes.error()};
       }
 
-      auto folded =
-        icu::UnicodeString::fromUTF8(icu::StringPiece{foldedRes->data(), static_cast<std::int32_t>(foldedRes->size())});
+      auto const source = std::string_view{*foldedRes};
+      auto const sourceLength = static_cast<std::int32_t>(source.size());
+      UErrorCode status = U_ZERO_ERROR;
+      std::int32_t destLength = 0;
+      // The explicit sourceLength makes the non-terminated data() safe here.
+      ::u_strFromUTF8(nullptr,
+                      0,
+                      &destLength,
+                      source.data(), // NOLINT(bugprone-suspicious-stringview-data-usage)
+                      sourceLength,
+                      &status);
 
-      if (folded.isBogus() != 0)
+      if (status != U_BUFFER_OVERFLOW_ERROR)
       {
-        return makeError(Error::Code::ResourceExhausted, "Could not allocate the ICU collation input");
+        return makeIcuError("Could not size the folded collation input", status);
       }
 
-      return folded;
+      out.resize(static_cast<std::size_t>(destLength));
+      status = U_ZERO_ERROR;
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+      ::u_strFromUTF8(reinterpret_cast<UChar*>(out.data()),
+                      destLength,
+                      nullptr,
+                      source.data(), // NOLINT(bugprone-suspicious-stringview-data-usage)
+                      sourceLength,
+                      &status);
+
+      if (U_FAILURE(status) != 0)
+      {
+        return makeIcuError("Could not convert the folded collation input to UTF-16", status);
+      }
+
+      return {};
     }
 
     class IcuTextOrderingPolicy final : public rt::TextOrderingPolicy
@@ -144,11 +162,14 @@ namespace ao::i18n
           return {};
         }
 
-        auto foldedRes = makeCollationInput(admittedUtf8Text);
+        // Parallel projection rebuilds call this from worker threads, so the
+        // scratch is thread-local and grows once per thread.
+        thread_local auto folded = std::u16string{};
+        auto const foldRes = foldToUtf16Into(folded, admittedUtf8Text);
 
-        if (!foldedRes)
+        if (!foldRes)
         {
-          return std::unexpected{foldedRes.error()};
+          return std::unexpected{foldRes.error()};
         }
 
         std::int32_t requiredLength = 0;
@@ -162,8 +183,10 @@ namespace ao::i18n
               // ICU's byte API writes into the binary storage owned by std::string.
               // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
               auto* const byteBuffer = reinterpret_cast<std::uint8_t*>(buffer);
-              requiredLength =
-                _collatorPtr->getSortKey(*foldedRes, byteBuffer, static_cast<std::int32_t>(writableSize));
+              requiredLength = _collatorPtr->getSortKey(folded.data(),
+                                                        static_cast<std::int32_t>(folded.size()),
+                                                        byteBuffer,
+                                                        static_cast<std::int32_t>(writableSize));
 
               if (requiredLength <= 0 || std::cmp_greater(requiredLength, writableSize))
               {

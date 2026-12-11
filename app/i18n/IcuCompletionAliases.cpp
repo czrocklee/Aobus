@@ -14,6 +14,7 @@
 #include <unicode/umachine.h>
 #include <unicode/unistr.h>
 #include <unicode/uscript.h>
+#include <unicode/ustring.h>
 #include <unicode/utf8.h>
 #include <unicode/utrans.h>
 #include <unicode/utypes.h>
@@ -23,6 +24,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -190,14 +192,53 @@ namespace ao::i18n
 
     Result<std::string> transliterate(icu::Transliterator const& transform, std::string_view const source)
     {
-      auto text =
-        icu::UnicodeString::fromUTF8(icu::StringPiece{source.data(), static_cast<std::int32_t>(source.size())});
+      if (source.empty())
+      {
+        return std::string{};
+      }
 
-      if (text.isBogus() != 0)
+      if (source.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
+      {
+        return makeError(Error::Code::ValueTooLarge, "Transliteration text exceeds ICU's 32-bit operation limit");
+      }
+
+      // Thread-local scratch: repeat calls reuse the UTF-16 buffer capacity
+      // instead of allocating a UnicodeString per text.
+      thread_local auto text = icu::UnicodeString{};
+      auto const sourceLength = static_cast<std::int32_t>(source.size());
+      UErrorCode status = U_ZERO_ERROR;
+      std::int32_t needed = 0;
+      // The explicit sourceLength makes the non-terminated data() safe here.
+      ::u_strFromUTF8(
+        nullptr, 0, &needed, source.data(), sourceLength, &status); // NOLINT(bugprone-suspicious-stringview-data-usage)
+
+      if (status != U_BUFFER_OVERFLOW_ERROR)
+      {
+        return makeIcuError("Could not size the ICU transliteration input", status);
+      }
+
+      auto* const buffer = text.getBuffer(needed);
+
+      if (buffer == nullptr)
       {
         return makeError(Error::Code::ResourceExhausted, "Could not allocate ICU transliteration input");
       }
 
+      status = U_ZERO_ERROR;
+      ::u_strFromUTF8(buffer,
+                      needed,
+                      nullptr,
+                      source.data(), // NOLINT(bugprone-suspicious-stringview-data-usage)
+                      sourceLength,
+                      &status);
+
+      if (U_FAILURE(status) != 0)
+      {
+        text.releaseBuffer(0);
+        return makeIcuError("Could not convert the ICU transliteration input to UTF-16", status);
+      }
+
+      text.releaseBuffer(needed);
       transform.transliterate(text);
 
       if (text.isBogus() != 0)

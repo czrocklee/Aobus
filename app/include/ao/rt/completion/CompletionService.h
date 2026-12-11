@@ -7,10 +7,14 @@
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/library/Credits.h>
+#include <ao/utility/TransparentStringHash.h>
+
+#include <boost/unordered/unordered_flat_map.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -65,6 +69,11 @@ namespace ao::rt
     std::span<VocabularyEntry const> creditNames(library::CreditKind kind);
     std::span<VocabularyEntry const> creditRoles();
     std::span<VocabularyEntry const> aggregateValues(TrackValueVocabularySpec spec);
+    /// Bumped whenever the aggregate span's content can change; lets borrowers key
+    /// derived indexes (e.g. prefix indexes) without rebuilding on every call.
+    /// Read it only after aggregateValues(): invalidate() alone defers the bump to
+    /// the next aggregateValues() call that rebuilds the snapshot.
+    std::uint64_t aggregateGeneration() const noexcept { return _aggregateGeneration; }
 
     /// Replaces the retained ordering policy on the owner thread and invalidates materialized vocabulary order.
     void setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr);
@@ -110,6 +119,9 @@ namespace ao::rt
 
     private:
       bool _resolved = false;
+      // Alias derivation is a pure function of the text; a recycled dictionary
+      // id can carry new text, so the record re-derives when it differs.
+      std::string _resolvedText{};
       std::vector<std::string> _values;
     };
 
@@ -134,10 +146,11 @@ namespace ao::rt
     void invalidate();
     void ensureSnapshot();
     void rebuildSnapshot();
+    void evictStaleAliasRecords(std::span<TrackField const> fields);
     void materializeValues(TrackField field);
     void materializeAggregateValues();
-    std::span<std::string const> aliasesForDictionary(std::size_t aliasIndex, std::string_view text);
-    std::span<std::string const> aliasesForTitle(std::size_t titleIndex, std::string_view text);
+    std::span<std::string const> aliasesForDictionary(std::size_t dictionaryIdRaw, std::string_view text);
+    std::span<std::string const> aliasesForTitle(std::string_view text);
     std::span<std::string const> aliasesFor(AliasHandle handle, std::string_view text);
 
     library::MusicLibrary const& _library;
@@ -154,11 +167,14 @@ namespace ao::rt
     std::vector<VocabularyEntry> _titleFrequencies;
     std::array<VocabularyCache, kVocabularyCount> _vocabularies;
     std::array<std::vector<DictionaryFrequency>, kTrackFieldCount> _valueFrequencies;
-    std::vector<AliasRecord> _dictionaryAliases;
-    std::vector<AliasRecord> _titleAliases;
+    // Resolved alias records persist across snapshot rebuilds; keys are dictionary
+    // id raw values and title texts, so unchanged entries are never re-derived.
+    boost::unordered_flat_map<std::uint32_t, AliasRecord> _dictionaryAliases;
+    boost::unordered_flat_map<std::string, AliasRecord, utility::TransparentStringHash, std::equal_to<>> _titleAliases;
 
     std::vector<TrackField> _aggregateFields;
     bool _aggregateIncludesTags = false;
+    std::uint64_t _aggregateGeneration = 0;
     std::vector<VocabularyEntry> _aggregateValues;
     std::array<std::vector<VocabularyEntry>, kTrackFieldCount> _values;
   };

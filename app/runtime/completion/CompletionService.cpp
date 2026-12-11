@@ -310,6 +310,7 @@ namespace ao::rt
       _aggregateFields.assign(spec.fields.begin(), spec.fields.end());
       _aggregateIncludesTags = spec.includeTags;
       _aggregateValuesReady = false;
+      ++_aggregateGeneration;
     }
 
     if (_aggregateFields.empty() && !_aggregateIncludesTags)
@@ -447,6 +448,7 @@ namespace ao::rt
     }
 
     _aggregateValues.clear();
+    ++_aggregateGeneration;
 
     for (auto& values : _values)
     {
@@ -468,32 +470,19 @@ namespace ao::rt
 
     if (_completionAliasPolicy == nullptr)
     {
-      _dictionaryAliases = std::vector<AliasRecord>{};
-      _titleAliases = std::vector<AliasRecord>{};
+      _dictionaryAliases.clear();
+      _titleAliases.clear();
       _snapshotDirty = false;
       return;
     }
 
-    std::size_t entryCount = 0;
-
-    for (auto const& cache : _vocabularies)
-    {
-      entryCount += cache.frequencies.size();
-    }
-
-    for (auto const source : fieldSources)
-    {
-      entryCount += trackFieldArrayAt(_valueFrequencies, source.field).size();
-    }
-
-    auto aliasIndices = boost::unordered_flat_map<std::uint32_t, std::uint32_t>{};
-    aliasIndices.reserve(entryCount);
     auto const collectAliases = [&](std::span<DictionaryFrequency> const frequencies)
     {
       for (auto& entry : frequencies)
       {
-        entry.aliasIndex =
-          aliasIndices.try_emplace(entry.id.raw(), static_cast<std::uint32_t>(aliasIndices.size())).first->second;
+        // The alias index is the dictionary id raw value itself: resolved records
+        // persist in _dictionaryAliases across rebuilds keyed by that id.
+        entry.aliasIndex = entry.id.raw();
       }
     };
 
@@ -507,9 +496,73 @@ namespace ao::rt
       collectAliases(trackFieldArrayAt(_valueFrequencies, source.field));
     }
 
-    _dictionaryAliases = std::vector<AliasRecord>(aliasIndices.size());
-    _titleAliases = std::vector<AliasRecord>(_titleFrequencies.size());
+    auto liveFields = std::vector<TrackField>{};
+    liveFields.reserve(fieldSources.size());
+
+    for (auto const source : fieldSources)
+    {
+      liveFields.push_back(source.field);
+    }
+
+    evictStaleAliasRecords(liveFields);
     _snapshotDirty = false;
+  }
+
+  void CompletionService::evictStaleAliasRecords(std::span<TrackField const> const fields)
+  {
+    // Evict records whose id or title text left the library, but only once the
+    // caches outgrow the live content by 2x: rebuilding the live sets costs more
+    // than the stale records they remove on an ordinary rebuild.
+    std::size_t liveIdCount = 0;
+
+    for (auto const& cache : _vocabularies)
+    {
+      liveIdCount += cache.frequencies.size();
+    }
+
+    for (auto const field : fields)
+    {
+      liveIdCount += trackFieldArrayAt(_valueFrequencies, field).size();
+    }
+
+    if (_dictionaryAliases.size() > 2 * liveIdCount)
+    {
+      auto liveDictionaryIds = boost::unordered_flat_set<std::uint32_t>{};
+      liveDictionaryIds.reserve(liveIdCount);
+      auto const collectLiveIds = [&](std::span<DictionaryFrequency const> const frequencies)
+      {
+        for (auto const& entry : frequencies)
+        {
+          liveDictionaryIds.insert(entry.id.raw());
+        }
+      };
+
+      for (auto const& cache : _vocabularies)
+      {
+        collectLiveIds(cache.frequencies);
+      }
+
+      for (auto const field : fields)
+      {
+        collectLiveIds(trackFieldArrayAt(_valueFrequencies, field));
+      }
+
+      erase_if(_dictionaryAliases, [&](auto const& pair) { return !liveDictionaryIds.contains(pair.first); });
+    }
+
+    if (_titleAliases.size() > 2 * _titleFrequencies.size())
+    {
+      // Views borrow the live title strings, so eviction allocates nothing per rebuild.
+      auto liveTitles = boost::unordered_flat_set<std::string_view, utility::TransparentStringHash, std::equal_to<>>{};
+      liveTitles.reserve(_titleFrequencies.size());
+
+      for (auto const& entry : _titleFrequencies)
+      {
+        liveTitles.insert(entry.value);
+      }
+
+      erase_if(_titleAliases, [&](auto const& pair) { return !liveTitles.contains(pair.first); });
+    }
   }
 
   void CompletionService::materializeValues(TrackField field)
@@ -523,7 +576,7 @@ namespace ao::rt
     trackFieldArrayAt(_valuesReady, field) = true;
   }
 
-  std::span<std::string const> CompletionService::aliasesForDictionary(std::size_t const aliasIndex,
+  std::span<std::string const> CompletionService::aliasesForDictionary(std::size_t const dictionaryIdRaw,
                                                                        std::string_view const text)
   {
     if (_completionAliasPolicy == nullptr)
@@ -531,26 +584,23 @@ namespace ao::rt
       return {};
     }
 
-    AO_INVARIANT(aliasIndex < _dictionaryAliases.size(),
-                 "Dictionary alias index {} exceeds record count {}",
-                 aliasIndex,
-                 _dictionaryAliases.size());
-    return _dictionaryAliases[aliasIndex].resolve(*_completionAliasPolicy, text);
+    return _dictionaryAliases[static_cast<std::uint32_t>(dictionaryIdRaw)].resolve(*_completionAliasPolicy, text);
   }
 
-  std::span<std::string const> CompletionService::aliasesForTitle(std::size_t const titleIndex,
-                                                                  std::string_view const text)
+  std::span<std::string const> CompletionService::aliasesForTitle(std::string_view const text)
   {
     if (_completionAliasPolicy == nullptr)
     {
       return {};
     }
 
-    AO_INVARIANT(titleIndex < _titleAliases.size(),
-                 "Title alias index {} exceeds record count {}",
-                 titleIndex,
-                 _titleAliases.size());
-    return _titleAliases[titleIndex].resolve(*_completionAliasPolicy, text);
+    // Heterogeneous find first: a cached title must not allocate a key per lookup.
+    if (auto const it = _titleAliases.find(text); it != _titleAliases.end())
+    {
+      return it->second.resolve(*_completionAliasPolicy, text);
+    }
+
+    return _titleAliases.try_emplace(std::string{text}).first->second.resolve(*_completionAliasPolicy, text);
   }
 
   std::span<std::string const> CompletionService::aliasesFor(AliasHandle const handle, std::string_view const text)
@@ -558,7 +608,7 @@ namespace ao::rt
     switch (handle.source)
     {
       case AliasSource::Dictionary: return aliasesForDictionary(handle.index, text);
-      case AliasSource::Title: return aliasesForTitle(handle.index, text);
+      case AliasSource::Title: return aliasesForTitle(text);
     }
 
     AO_FATAL("Unhandled completion alias source");
@@ -567,10 +617,11 @@ namespace ao::rt
   std::span<std::string const> CompletionService::AliasRecord::resolve(CompletionAliasPolicy const& policy,
                                                                        std::string_view const text)
   {
-    if (!_resolved)
+    if (!_resolved || _resolvedText != text)
     {
       auto const res = policy.makeAliasesInto(_values, text);
       AO_INVARIANT(res.has_value(), "Admitted completion text failed alias derivation: {}", res.error().message);
+      _resolvedText.assign(text);
       _resolved = true;
     }
 
@@ -668,6 +719,7 @@ namespace ao::rt
 
     _aggregateValues = std::move(values);
     _aggregateValuesReady = true;
+    ++_aggregateGeneration;
   }
 
   void CompletionService::setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr)
@@ -683,6 +735,7 @@ namespace ao::rt
     }
 
     _aggregateValuesReady = false;
+    ++_aggregateGeneration;
     _valuesReady.fill(false);
   }
 } // namespace ao::rt
