@@ -58,6 +58,8 @@ def platform_incompatible(path: str, platform: str) -> bool:
     stem = PurePosixPath(path).stem.casefold()
     owned_by_windows = (
         parts[:2] in {("app", "windows"), ("app", "windows-winui")}
+        or parts[:5] == ("app", "include", "ao", "systemmedia", "windows")
+        or parts[:3] == ("app", "systemmedia", "windows")
         or parts[:2] == ("test", "windows")
         or parts[:2] == ("test", "winui")
         or "wasapi" in joined
@@ -78,6 +80,8 @@ def platform_incompatible(path: str, platform: str) -> bool:
     )
     owned_by_macos = (
         parts[:2] == ("app", "macos-appkit")
+        or parts[:5] == ("app", "include", "ao", "systemmedia", "macos")
+        or parts[:3] == ("app", "systemmedia", "macos")
         or parts[:2] == ("test", "macos")
         or parts[:2] == ("test", "macos-appkit")
         or "coreaudio" in joined

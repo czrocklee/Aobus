@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <ao/windows/MemoryStreamStorage.h>
+
 #pragma push_macro("GetCurrentTime")
 #include <unknwn.h>
 #pragma pop_macro("GetCurrentTime")
@@ -14,28 +16,20 @@
 
 namespace ao::winui
 {
+  // Keeps the WinUI projection out of the ABI-only prepared storage.
   class PreparedMemoryRandomAccessStream final
   {
   public:
     PreparedMemoryRandomAccessStream() = default;
-    ~PreparedMemoryRandomAccessStream();
-
+    ~PreparedMemoryRandomAccessStream() = default;
     PreparedMemoryRandomAccessStream(PreparedMemoryRandomAccessStream const&) = delete;
     PreparedMemoryRandomAccessStream& operator=(PreparedMemoryRandomAccessStream const&) = delete;
-    PreparedMemoryRandomAccessStream(PreparedMemoryRandomAccessStream&& other) noexcept;
-    PreparedMemoryRandomAccessStream& operator=(PreparedMemoryRandomAccessStream&& other) noexcept;
-    explicit operator bool() const noexcept { return _handle != nullptr; }
+    PreparedMemoryRandomAccessStream(PreparedMemoryRandomAccessStream&&) noexcept = default;
+    PreparedMemoryRandomAccessStream& operator=(PreparedMemoryRandomAccessStream&&) noexcept = default;
+    explicit operator bool() const noexcept { return static_cast<bool>(_storage); }
 
   private:
-    explicit PreparedMemoryRandomAccessStream(void* handle) noexcept
-      : _handle{handle}
-    {
-    }
-
-    void* release() noexcept;
-    void reset() noexcept;
-
-    void* _handle = nullptr;
+    windows::PreparedMemoryStream _storage;
 
     friend PreparedMemoryRandomAccessStream prepareMemoryRandomAccessStream(std::span<std::byte const> bytes);
     friend winrt::Windows::Storage::Streams::IRandomAccessStream makeMemoryRandomAccessStream(

@@ -159,7 +159,7 @@ WinUI header and XAML codegen rules:
   `WinRtStringResources.h`) and the exact C++/WinRT projection header defining
   each called method.
 - **Classic COM before C++/WinRT:** Every translation unit linked with classic
-  COM (SMTC) must include `<unknwn.h>` **before** its first C++/WinRT header
+  COM must include `<unknwn.h>` **before** its first C++/WinRT header
   (including generated `.g.h` files) to prevent silent ODR mismatches.
 - **XAML custom controls:** When a XAML page activates an in-project control,
   include that control's C++ implementation header in the `XamlTypeInfo.g.cpp`
