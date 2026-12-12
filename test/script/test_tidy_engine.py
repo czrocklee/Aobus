@@ -109,6 +109,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/systemmedia/macos/MediaPlayerAdapter.mm",
             "test/macos/CoreAudioOutputTest.cpp",
             "test/macos-appkit/AppKitSmokeMain.mm",
+            "test/tui/MainLoopWaitMacosTest.cpp",
             "lib/audio/backend/CoreAudioProvider.cpp",
         ):
             with self.subTest(relative=relative):

@@ -231,7 +231,12 @@ def prepare_workspace(
     """Write launch configuration, not a dependency snapshot or freshness stamp."""
     allowed_graph_options = {
         f"--//bazel:{name}={value}" for name in ("gtk_enabled", "system_media_enabled") for value in ("true", "false")
-    } | {"--compiler=gcc", "--compiler=clang", "--//bazel:desktop_tests=true"}
+    } | {
+        "--compiler=gcc",
+        "--compiler=clang",
+        "--//bazel:desktop_tests=true",
+        "--//bazel:experimental_macos_tui_system_media=true",
+    }
     if any(value not in allowed_graph_options for value in graph_options):
         raise native.BazelWorkspaceError("unsupported product graph setting")
     if len({value.partition("=")[0] for value in graph_options}) != len(graph_options):

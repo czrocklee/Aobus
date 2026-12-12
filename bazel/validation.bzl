@@ -163,6 +163,8 @@ def native_validation_tests(
         }),
         system_media_enabled = select({
             "//bazel:linux_system_media_enabled": "true",
+            "//bazel:macos_system_media_enabled": "true",
+            "//bazel:windows_system_media_enabled": "true",
             "//conditions:default": "false",
         }),
     )

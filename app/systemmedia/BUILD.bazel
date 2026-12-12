@@ -59,7 +59,10 @@ objc_library(
         "MediaPlayer",
     ],
     target_compatible_with = ["@platforms//os:macos"],
-    visibility = ["//app/macos-appkit:__pkg__"],
+    visibility = [
+        "//app/macos-appkit:__pkg__",
+        "//app/tui:__pkg__",
+    ],
     deps = [
         "//app/include:macos_systemmedia_headers",
         "//app/runtime",
@@ -85,6 +88,9 @@ cc_library(
     ],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
-    visibility = ["//app/windows-winui:__pkg__"],
+    visibility = [
+        "//app/tui:__pkg__",
+        "//app/windows-winui:__pkg__",
+    ],
     deps = ["//app/include:windows_systemmedia_headers"],
 )

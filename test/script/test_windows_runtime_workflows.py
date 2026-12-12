@@ -12,6 +12,33 @@ from unittest import mock
 
 from ao.core import bazel_native as native
 from ao.portal import bazel_workflows as workflows
+from ao.portal import build_dir
+
+
+class SystemMediaFeatureTest(unittest.TestCase):
+    def test_system_media_off_selects_the_windows_tui_build_flag(self):
+        with mock.patch.object(build_dir, "platform_profile", return_value=build_dir.WINDOWS_PROFILE):
+            request = workflows.Request(system_media="off")
+            self.assertEqual(workflows.validate_request(request), ("fastbuild", "windows"))
+            self.assertEqual(workflows.feature_options(request), ("--//bazel:system_media_enabled=false",))
+
+    def test_macos_tui_system_media_requires_explicit_opt_in(self):
+        with mock.patch.object(build_dir, "platform_profile", return_value=build_dir.MACOS_PROFILE):
+            self.assertEqual(workflows.feature_options(workflows.Request()), ())
+            request = workflows.Request(system_media="on")
+            self.assertEqual(workflows.validate_request(request), ("fastbuild", "macos"))
+            self.assertEqual(
+                workflows.feature_options(request),
+                ("--//bazel:system_media_enabled=true", "--//bazel:experimental_macos_tui_system_media=true"),
+            )
+            self.assertEqual(
+                workflows.feature_options(workflows.Request(system_media="off")),
+                ("--//bazel:system_media_enabled=false",),
+            )
+            self.assertEqual(
+                workflows.feature_options(workflows.Request(system_media=True)),
+                ("--//bazel:system_media_enabled=true", "--//bazel:experimental_macos_tui_system_media=true"),
+            )
 
 
 def _path_key(path):
