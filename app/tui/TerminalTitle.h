@@ -91,7 +91,7 @@ namespace ao::tui
     std::function<bool(std::string_view)> _sink;
     std::string _lastTitle;
     TerminalTitleContext _lastContext;
-    std::chrono::steady_clock::time_point _lastWriteTime{};
+    std::chrono::steady_clock::time_point _lastWrittenAt{};
     std::uint64_t _lastContentRevision = 0;
     bool _lastSoulEnabled = false;
     bool _ownsTitle = false;

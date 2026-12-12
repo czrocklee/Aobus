@@ -299,7 +299,7 @@ namespace ao::tui
     bool _navigationScrollbarDrag = false;
     TrackId _lastClickedTrack = kInvalidTrackId;
     ListId _lastClickedList = kInvalidListId;
-    std::chrono::steady_clock::time_point _lastTrackClickTime{};
+    std::chrono::steady_clock::time_point _lastTrackClickedAt{};
     bool _qualityHoverVisible = false;
     HoveredButton _hoveredButton = HoveredButton::None;
     std::optional<ftxui::Mouse> _optLastMouse;

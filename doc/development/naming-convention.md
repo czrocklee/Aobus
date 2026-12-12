@@ -38,7 +38,7 @@ Spell words in full (`rowIndex`, `byteOffset`, `dictionaryId`, `transaction`, `a
 - **Objective-C ARC pointers:** keep native spellings without `Ptr` (`_window`), prefix project Objective-C classes with `Aobus`, and preserve Cocoa `init` / `new` / `copy` / `mutableCopy` selector semantics.
 - **Optionals (`std::optional<T>`):** prefix variables, parameters, and fields with `opt` (`optTrackId`), never functions or types.
 - **Results (`ao::Result<T>`):** name variables, parameters, and fields `res`/`_res` or `*Res`/`_*Res` (`openRes`, `_openRes`), never `result` or `_result`; functions returning `ao::Result<T>` name the operation without a `Res` or `Result` suffix.
-- **Time:** name `std::chrono` durations after the phenomenon (`timeout`, `elapsed`, `retryDelay`), numeric counts with explicit units (`timeoutMs`, `frameCount`), and time points `time`, `deadline`, `startedAt`, or `updatedAt` (reserving `timestamp` for serialized/protocol fields).
+- **Time:** name `std::chrono` durations after the phenomenon (`timeout`, `elapsed`, `retryDelay`) and numeric counts with explicit units (`timeoutMs`, `frameCount`). Name the instant of a recorded or scheduled event with an event phrase followed by `At` (`clickedAt`, `writtenAt`, `expiresAt`); lint checks only that spelling, and review judges whether the phrase names an event. Keep `Time` for a thing's position on a timeline (`frameTime`) or an established external term (`lastWriteTime`), bare positional nouns (`start`, `end`, `deadline`, `now`) for span endpoints and limits, and `timestamp` for serialized/protocol fields.
 
 ## Choosing a role
 

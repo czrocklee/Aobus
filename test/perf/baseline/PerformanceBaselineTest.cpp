@@ -1801,7 +1801,7 @@ namespace ao::rt::test
           [this](TrackSourceDelta const& batch) noexcept
           {
             ++_publishedBatchCount;
-            _emissionTime = std::chrono::steady_clock::now();
+            _emittedAt = std::chrono::steady_clock::now();
             _publishedBatches.push_back(batch);
           });
         _observerSubscription = _changes.onChanged([this]([[maybe_unused]] LibraryChangeSet const& changeSet) noexcept
@@ -1870,9 +1870,9 @@ namespace ao::rt::test
 
         auto timing = AllTracksPublicationTiming{};
         timing.mutationDuration = std::chrono::duration_cast<std::chrono::microseconds>(mutationEnd - mutationStart);
-        timing.publicationDuration = std::chrono::duration_cast<std::chrono::microseconds>(_emissionTime - mutationEnd);
+        timing.publicationDuration = std::chrono::duration_cast<std::chrono::microseconds>(_emittedAt - mutationEnd);
         timing.settleDuration =
-          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - _emissionTime);
+          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - _emittedAt);
         return timing;
       }
 
@@ -1904,7 +1904,7 @@ namespace ao::rt::test
       std::size_t _publishedBatchCount = 0;
       std::size_t _observedChangeCount = 0;
       std::vector<TrackSourceDelta> _publishedBatches;
-      std::chrono::steady_clock::time_point _emissionTime{};
+      std::chrono::steady_clock::time_point _emittedAt{};
     };
 
     void reportAllTracksPublication(std::string_view const name,
