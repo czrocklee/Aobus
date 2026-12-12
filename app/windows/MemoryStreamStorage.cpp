@@ -28,7 +28,7 @@ namespace ao::windows
   }
 
   PreparedMemoryStream::PreparedMemoryStream(PreparedMemoryStream&& other) noexcept
-    : _handle{other.release()}
+    : _handle{std::exchange(other._handle, nullptr)}, _size{std::exchange(other._size, 0)}
   {
   }
 
@@ -37,7 +37,8 @@ namespace ao::windows
     if (this != &other)
     {
       reset();
-      _handle = other.release();
+      _handle = std::exchange(other._handle, nullptr);
+      _size = std::exchange(other._size, 0);
     }
 
     return *this;
@@ -45,6 +46,7 @@ namespace ao::windows
 
   void* PreparedMemoryStream::release() noexcept
   {
+    _size = 0;
     return std::exchange(_handle, nullptr);
   }
 
@@ -55,6 +57,8 @@ namespace ao::windows
       std::ignore = ::GlobalFree(_handle);
       _handle = nullptr;
     }
+
+    _size = 0;
   }
 
   HRESULT prepareMemoryStream(std::span<std::byte const> const bytes, PreparedMemoryStream& prepared) noexcept
@@ -72,7 +76,7 @@ namespace ao::windows
       return lastWin32Hresult();
     }
 
-    auto allocation = PreparedMemoryStream{handle};
+    auto allocation = PreparedMemoryStream{handle, bytes.size()};
     auto* const target = ::GlobalLock(handle);
 
     if (target == nullptr)
@@ -88,11 +92,25 @@ namespace ao::windows
 
   HRESULT makeMemoryStream(PreparedMemoryStream prepared, IStream** const stream) noexcept
   {
-    auto const status = ::CreateStreamOnHGlobal(prepared._handle, TRUE, stream);
+    auto const size = prepared._size;
+    auto status = ::CreateStreamOnHGlobal(prepared._handle, TRUE, stream);
 
-    if (SUCCEEDED(status))
+    if (FAILED(status))
     {
-      std::ignore = prepared.release();
+      return status;
+    }
+
+    // The stream owns the storage now. It starts as long as GlobalSize()
+    // reports, so trim it to the prepared bytes.
+    std::ignore = prepared.release();
+    auto streamSize = ULARGE_INTEGER{};
+    streamSize.QuadPart = size;
+    status = (*stream)->SetSize(streamSize);
+
+    if (FAILED(status))
+    {
+      (*stream)->Release();
+      *stream = nullptr;
     }
 
     return status;
