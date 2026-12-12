@@ -1,4 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
 
 package(default_visibility = ["//visibility:private"])
 
@@ -46,4 +47,50 @@ cc_library(
         "//app/uimodel",
         "@aobus_native_deps//:giomm",
     ],
+)
+
+objc_library(
+    name = "macos",
+    srcs = ["macos/MediaPlayerAdapter.mm"],
+    linkopts = [
+        "-framework",
+        "AppKit",
+        "-framework",
+        "MediaPlayer",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = [
+        "//app/macos-appkit:__pkg__",
+        "//app/tui:__pkg__",
+    ],
+    deps = [
+        "//app/include:macos_systemmedia_headers",
+        "//app/runtime",
+        "//app/uimodel",
+        "//include:async_headers",
+        "//lib/audio",
+    ],
+)
+
+cc_library(
+    name = "windows",
+    srcs = ["windows/SmtcBridge.cpp"],
+    implementation_deps = [
+        "//app/runtime",
+        "//app/uimodel",
+        "//app/windows:memory_stream_storage",
+        "//include:async_headers",
+        "//lib/audio",
+    ],
+    linkopts = [
+        "runtimeobject.lib",
+        "shcore.lib",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = [
+        "//app/tui:__pkg__",
+        "//app/windows-winui:__pkg__",
+    ],
+    deps = ["//app/include:windows_systemmedia_headers"],
 )

@@ -59,7 +59,7 @@ Before native work on macOS or Windows, complete the [macOS](macos.md) or
 [Windows](windows.md) host setup and run `./ao setup bazel` and
 `./ao setup deps` (`ao.bat` on Windows).
 
-### Linux frontend features
+### Optional frontend features
 
 Linux enables GTK and MPRIS system-media integration by default. Toggle them
 independently in the build graph (`--gtk on|off` and `--system-media on|off` on
@@ -70,10 +70,15 @@ bazel build --//bazel:gtk_enabled=false --//bazel:system_media_enabled=true //ap
 bazel build --//bazel:gtk_enabled=true --//bazel:system_media_enabled=false //app/linux-gtk:aobus-gtk
 ```
 
-`//bazel:gtk_enabled` and `//bazel:system_media_enabled` control Linux
-compilation, `ao_system_media_linux` linkage, and target compatibility only;
-they do not gate macOS or Windows media adapters. To leave a compiled Linux TUI
-adapter idle for one launch without changing the build graph, pass
+On Windows, `--//bazel:system_media_enabled=false` (or `--system-media off` on
+`ao.bat check` and `ao.bat check lint`) omits SMTC from the TUI without affecting WinUI. On macOS,
+Now Playing in the TUI is experimental and is not included in the default build.
+Opt in with `--//bazel:experimental_macos_tui_system_media=true`, or use
+`--system-media on` on `./ao check` and `./ao check lint`. The common
+`--//bazel:system_media_enabled=false` flag overrides the macOS opt-in; neither
+flag affects AppKit.
+
+To skip system media for one launch without changing the build graph, pass
 `--system-media=off` after `--`:
 
 ```bash

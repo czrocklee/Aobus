@@ -1401,6 +1401,7 @@ cc_library(
         "tui/CoverArtTestSupport.cpp",
         "tui/EventControllerTestSupport.cpp",
         "tui/KeymapTestSupport.cpp",
+        "tui/MainLoopWaitTestSupport.cpp",
         "tui/RenderTestSupport.cpp",
         "tui/TrackPropertiesEditorTestSupport.cpp",
     ],
@@ -1408,6 +1409,7 @@ cc_library(
         "tui/CoverArtTestSupport.h",
         "tui/EventControllerTestSupport.h",
         "tui/KeymapTestSupport.h",
+        "tui/MainLoopWaitTestSupport.h",
         "tui/RenderTestSupport.h",
         "tui/TrackPropertiesEditorTestSupport.h",
     ],
@@ -1418,6 +1420,7 @@ cc_library(
         ":message_catalog_test_support",
         ":runtime_test_support",
         "//app/tui",
+        "//app/tui:main_loop_wait",
         "@aobus_test_deps//:fakeit",
     ],
 )
@@ -1465,6 +1468,7 @@ cc_test(
         "tui/ListNavigationModelTest.cpp",
         "tui/ListOrderControllerTest.cpp",
         "tui/ListSearchTest.cpp",
+        "tui/MainLoopWaitTest.cpp",
         "tui/MouseBindingsTest.cpp",
         "tui/NavigationPanelTest.cpp",
         "tui/OutputDeviceControllerTest.cpp",
@@ -1487,6 +1491,7 @@ cc_test(
         "tui/SignalExitWatcherTest.cpp",
         "tui/SmartListEditorTest.cpp",
         "tui/SoulButtonTest.cpp",
+        "tui/SystemMediaNoneTest.cpp",
         "tui/TerminalTitleTest.cpp",
         "tui/TerminalTrackColumnLayoutTest.cpp",
         "tui/TextCellTest.cpp",
@@ -1503,7 +1508,14 @@ cc_test(
         "tui/TrackTagPopoverTest.cpp",
         "tui/TuiSignalProbeTest.cpp",
         "tui/WorkspaceUsabilityTest.cpp",
-    ],
+    ] + select({
+        "@platforms//os:macos": [
+            "tui/MainLoopWaitMacosTest.cpp",
+            "tui/MainLoopWaitPosixTest.cpp",
+        ],
+        "@platforms//os:windows": ["tui/MainLoopWaitWindowsTest.cpp"],
+        "//conditions:default": ["tui/MainLoopWaitPosixTest.cpp"],
+    }),
     copts = AUDIO_TEST_COPTS,
     data = [
         ":ao_tui_signal_probe",
@@ -1514,9 +1526,13 @@ cc_test(
         ":fatal_probe_support",
         ":tui_test_support",
         "//app/i18n:ordering",
+        "//app/tui:system_media_none",
         "//lib/utility:unicode_text",
         "@aobus_test_deps//:catch2",
-    ],
+    ] + select({
+        "@platforms//os:macos": ["//app/tui:main_loop_wait_macos"],
+        "//conditions:default": [],
+    }),
 )
 
 # One Linux system-media boundary includes adapter contracts and the real TUI

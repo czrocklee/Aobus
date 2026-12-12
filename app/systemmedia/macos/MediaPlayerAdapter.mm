@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "MediaPlayerAdapter.h"
+#include <ao/systemmedia/macos/MediaPlayerAdapter.h>
 
-#include "AppKitText.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
+#include <ao/async/Executor.h>
 #include <ao/async/Subscription.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackState.h>
@@ -32,9 +32,10 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string_view>
 #include <utility>
 
-namespace ao::appkit
+namespace ao::systemmedia
 {
   namespace
   {
@@ -48,6 +49,21 @@ namespace ao::appkit
     }
 
     static_assert(commandIndex(MediaRemoteCommand::ChangePosition) + 1 == kCommandCount);
+
+    void withNativePool(dispatch_block_t block)
+    {
+      AO_EXPECTS(NSThread.isMainThread);
+      @autoreleasepool
+      {
+        block();
+      }
+    }
+
+    NSString* nativeText(std::string_view const text)
+    {
+      auto* const value = [[NSString alloc] initWithBytes:text.data() length:text.size() encoding:NSUTF8StringEncoding];
+      return value != nil ? value : @"";
+    }
 
     double nativeSeconds(std::chrono::milliseconds const duration) noexcept
     {
@@ -146,6 +162,7 @@ namespace ao::appkit
     {
       mutable std::mutex mutex;
       Impl* owner = nullptr;
+      async::Executor* optOwnerExecutor = nullptr;
       AdmissionSnapshot snapshot{};
       std::uint64_t admittedCommandCount = 0;
       std::uint64_t settledCommandCount = 0;
@@ -181,25 +198,26 @@ namespace ao::appkit
           auto const lock = std::scoped_lock{gatePtr->mutex};
           gatePtr->retired = true;
           gatePtr->owner = nullptr;
+          gatePtr->optOwnerExecutor = nullptr;
           gatePtr->snapshot = {};
         }
 
-        for (auto& registration : commands)
-        {
-          auto* const command = registration.command;
-          command.enabled = NO;
-          [command removeTarget:registration.target];
-          registration = {};
-        }
+        withNativePool(^{
+          for (auto& registration : commands)
+          {
+            auto* const command = registration.command;
+            command.enabled = NO;
+            [command removeTarget:registration.target];
+            registration = {};
+          }
 
-        {
-          auto const lock = std::scoped_lock{gatePtr->mutex};
-          gatePtr->registeredCommandCount = 0;
-        }
+          auto* const center = MPNowPlayingInfoCenter.defaultCenter;
+          center.nowPlayingInfo = nil;
+          center.playbackState = MPNowPlayingPlaybackStateStopped;
+        });
 
-        auto* const center = MPNowPlayingInfoCenter.defaultCenter;
-        center.nowPlayingInfo = nil;
-        center.playbackState = MPNowPlayingPlaybackStateStopped;
+        auto const lock = std::scoped_lock{gatePtr->mutex};
+        gatePtr->registeredCommandCount = 0;
       }
 
       std::shared_ptr<AdmissionGate> gatePtr;
@@ -210,6 +228,7 @@ namespace ao::appkit
     Impl(rt::PlaybackService& playbackValue,
          uimodel::PlaybackActions& actionsValue,
          rt::ResourceByteMemoryCache& resourceBytesValue,
+         async::Executor* ownerExecutor,
          Clock clockValue)
       : playback{playbackValue}
       , actions{actionsValue}
@@ -220,9 +239,11 @@ namespace ao::appkit
       , nativeSession{gatePtr}
     {
       AO_EXPECTS(NSThread.isMainThread);
+      AO_EXPECTS(ownerExecutor == nullptr || ownerExecutor->isCurrent());
       AO_EXPECTS(clock);
       gatePtr->owner = this;
-      registerCommands();
+      gatePtr->optOwnerExecutor = ownerExecutor;
+      withNativePool(^{ registerCommands(); });
       snapshotSub =
         playback.events().onSnapshot([this](rt::PlaybackSnapshot const& snapshot) { handleSnapshot(snapshot); });
       // Selection changes can enable Play without publishing a playback snapshot.
@@ -237,7 +258,7 @@ namespace ao::appkit
     Impl(Impl&&) = delete;
     Impl& operator=(Impl&&) = delete;
 
-    // The queued block must own the shared pointer, not capture a caller's reference storage.
+    // The queued delivery must own the shared pointer, not capture a caller's reference storage.
     static MediaRemoteCommandStatus admit(std::shared_ptr<AdmissionGate> gatePtr,
                                           MediaRemoteCommandEvent const& event) noexcept
     {
@@ -297,61 +318,68 @@ namespace ao::appkit
           admitted.expectedOccurrenceId = snapshot.occurrenceId;
         }
 
+        // The executor borrow is valid only while holding the admission lock;
+        // defer never runs the delivery inline or waits for the playback owner.
+        if (auto* const executor = gatePtr->optOwnerExecutor; executor != nullptr)
+        {
+          try
+          {
+            executor->defer([gatePtr, admitted] { deliver(gatePtr, admitted); });
+          }
+          catch (...)
+          {
+            AO_AUDITED_CATCH(PlatformFallback);
+            return MediaRemoteCommandStatus::CommandFailed;
+          }
+        }
+        else
+        {
+          ::dispatch_async(dispatch_get_main_queue(), ^{ deliver(gatePtr, admitted); });
+        }
+
         ++gatePtr->admittedCommandCount;
       }
 
-      ::dispatch_async(dispatch_get_main_queue(), ^{
-        Impl* owner = nullptr;
+      return MediaRemoteCommandStatus::Success;
+    }
 
-        {
-          auto const lock = std::scoped_lock{gatePtr->mutex};
-
-          if (!gatePtr->retired)
-          {
-            owner = gatePtr->owner;
-
-            if (owner != nullptr)
-            {
-              ++gatePtr->activeDeliveryCount;
-            }
-          }
-        }
+    static void deliver(std::shared_ptr<AdmissionGate> const& gatePtr, AdmittedCommand const& admitted) noexcept
+    {
+      Impl* owner = nullptr;
+      {
+        auto const lock = std::scoped_lock{gatePtr->mutex};
+        owner = gatePtr->owner;
 
         if (owner == nullptr)
         {
           return;
         }
 
-        auto const finishDelivery = [&]
+        ++gatePtr->activeDeliveryCount;
+      }
+
+      try
+      {
+        auto const handled = owner->tryHandleAdmitted(admitted);
+        auto const lock = std::scoped_lock{gatePtr->mutex};
+        ++gatePtr->settledCommandCount;
+        --gatePtr->activeDeliveryCount;
+
+        if (handled && !gatePtr->retired)
+        {
+          ++gatePtr->handledCommandCount;
+        }
+      }
+      catch (...)
+      {
         {
           auto const lock = std::scoped_lock{gatePtr->mutex};
           AO_INVARIANT(gatePtr->activeDeliveryCount > 0);
           --gatePtr->activeDeliveryCount;
-        };
-
-        try
-        {
-          auto const handled = owner->tryHandleAdmitted(admitted);
-
-          {
-            auto const lock = std::scoped_lock{gatePtr->mutex};
-            ++gatePtr->settledCommandCount;
-
-            if (handled && !gatePtr->retired)
-            {
-              ++gatePtr->handledCommandCount;
-            }
-          }
-
-          finishDelivery();
         }
-        catch (...)
-        {
-          finishDelivery();
-          AO_FATAL_EXCEPTION(std::current_exception(), "AppKit MediaPlayer command callback");
-        }
-      });
-      return MediaRemoteCommandStatus::Success;
+
+        AO_FATAL_EXCEPTION(std::current_exception(), "macOS MediaPlayer command callback");
+      }
     }
 
     void registerCommands()
@@ -483,13 +511,18 @@ namespace ao::appkit
         gatePtr->snapshot = nextAdmission;
       }
 
-      for (std::size_t index = 0; index < nativeSession.commands.size(); ++index)
+      if (!hasSnapshot || previousAvailable != nextAdmission.available)
       {
-        if (!hasSnapshot || previousAvailable[index] != nextAdmission.available[index])
-        {
-          auto* const command = nativeSession.commands[index].command;
-          command.enabled = static_cast<BOOL>(nextAdmission.available[index]);
-        }
+        withNativePool(^{
+          for (std::size_t index = 0; index < nativeSession.commands.size(); ++index)
+          {
+            if (!hasSnapshot || previousAvailable[index] != nextAdmission.available[index])
+            {
+              auto* const command = nativeSession.commands[index].command;
+              command.enabled = static_cast<BOOL>(nextAdmission.available[index]);
+            }
+          }
+        });
       }
     }
 
@@ -523,7 +556,7 @@ namespace ao::appkit
         duration = next.duration;
         // Metadata-only snapshots can carry an old elapsed sample, not a new clock anchor.
         clockElapsed = next.elapsed;
-        clockReceiptTime = clock();
+        clockReceivedAt = clock();
       }
 
       hasSnapshot = true;
@@ -544,9 +577,11 @@ namespace ao::appkit
                                                    if (!retired && displayedCoverId == requestedId && !bytes.empty())
                                                    {
                                                      auto const encoded = bytes.view();
-                                                     auto* const data = [NSData dataWithBytes:encoded.data()
-                                                                                       length:encoded.size()];
-                                                     artwork = [[NSImage alloc] initWithData:data];
+                                                     withNativePool(^{
+                                                       auto* const data = [NSData dataWithBytes:encoded.data()
+                                                                                         length:encoded.size()];
+                                                       artwork = [[NSImage alloc] initWithData:data];
+                                                     });
                                                      publishNowPlaying();
                                                    }
                                                  });
@@ -565,6 +600,24 @@ namespace ao::appkit
     void publishNowPlaying() const
     {
       AO_EXPECTS(NSThread.isMainThread);
+      auto elapsed = std::max(clockElapsed, std::chrono::milliseconds{0});
+
+      if (currentTransport == audio::Transport::Playing && nowPlaying.trackId != kInvalidTrackId)
+      {
+        elapsed += std::chrono::duration_cast<std::chrono::milliseconds>(clock() - clockReceivedAt);
+      }
+
+      if (duration > std::chrono::milliseconds{0})
+      {
+        elapsed = std::min(elapsed, duration);
+      }
+
+      withNativePool(^{ publishNativeNowPlaying(elapsed); });
+    }
+
+    void publishNativeNowPlaying(std::chrono::milliseconds const elapsed) const
+    {
+      AO_EXPECTS(NSThread.isMainThread);
       auto* const center = MPNowPlayingInfoCenter.defaultCenter;
       center.playbackState = playbackState(currentTransport);
 
@@ -575,18 +628,6 @@ namespace ao::appkit
       }
 
       auto* const info = [NSMutableDictionary dictionary];
-      auto elapsed = std::max(clockElapsed, std::chrono::milliseconds{0});
-
-      if (currentTransport == audio::Transport::Playing)
-      {
-        elapsed += std::chrono::duration_cast<std::chrono::milliseconds>(clock() - clockReceiptTime);
-      }
-
-      if (duration > std::chrono::milliseconds{0})
-      {
-        elapsed = std::min(elapsed, duration);
-      }
-
       info[MPMediaItemPropertyTitle] = nativeText(nowPlaying.title);
       info[MPMediaItemPropertyArtist] = nativeText(nowPlaying.artist);
       info[MPMediaItemPropertyAlbumTitle] = nativeText(nowPlaying.album);
@@ -652,7 +693,7 @@ namespace ao::appkit
     rt::NowPlayingInfo nowPlaying{};
     bool hasDeferredResume = false;
     bool hasSnapshot = false;
-    std::chrono::steady_clock::time_point clockReceiptTime{};
+    std::chrono::steady_clock::time_point clockReceivedAt{};
     std::chrono::milliseconds clockElapsed{0};
     ResourceId displayedCoverId = kInvalidResourceId;
     NSImage* artwork = nil;
@@ -663,7 +704,16 @@ namespace ao::appkit
                                          uimodel::PlaybackActions& actions,
                                          rt::ResourceByteMemoryCache& resourceBytes,
                                          Clock clock)
-    : _implPtr{std::make_unique<Impl>(playback, actions, resourceBytes, std::move(clock))}
+    : _implPtr{std::make_unique<Impl>(playback, actions, resourceBytes, nullptr, std::move(clock))}
+  {
+  }
+
+  MediaPlayerAdapter::MediaPlayerAdapter(rt::PlaybackService& playback,
+                                         uimodel::PlaybackActions& actions,
+                                         rt::ResourceByteMemoryCache& resourceBytes,
+                                         async::Executor& ownerExecutor,
+                                         Clock clock)
+    : _implPtr{std::make_unique<Impl>(playback, actions, resourceBytes, &ownerExecutor, std::move(clock))}
   {
   }
 
@@ -696,4 +746,4 @@ namespace ao::appkit
   {
     _implPtr->retire();
   }
-} // namespace ao::appkit
+} // namespace ao::systemmedia

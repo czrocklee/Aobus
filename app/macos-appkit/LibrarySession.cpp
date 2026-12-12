@@ -7,7 +7,6 @@
 #include "LibraryBrowserModel.h"
 #include "LibraryEditorModel.h"
 #include "MainRunLoopExecutor.h"
-#include "MediaPlayerAdapter.h"
 #include "PlaybackSeekIntent.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
@@ -41,6 +40,7 @@
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/rt/resource/ResourceByteMemoryCache.h>
+#include <ao/systemmedia/macos/MediaPlayerAdapter.h>
 #include <ao/uimodel/FrameClock.h>
 #include <ao/uimodel/library/LibraryEditing.h>
 #include <ao/uimodel/library/list/ListTreeProjection.h>
@@ -129,7 +129,7 @@ namespace ao::appkit
     // A group that failed to load is never overwritten by this session's preferences.
     bool presentationPreferencesWritable = false;
     std::unique_ptr<uimodel::PlaybackActions> actionsPtr;
-    std::unique_ptr<MediaPlayerAdapter> mediaPlayerPtr;
+    std::unique_ptr<systemmedia::MediaPlayerAdapter> mediaPlayerPtr;
     std::array<std::unique_ptr<uimodel::TransportViewModel>, kPlaybackCommandCapacity> transportPtrs;
     std::unique_ptr<uimodel::NowPlayingViewModel> nowPlayingPtr;
     std::unique_ptr<uimodel::AobusSoulViewModel> soulPtr;
@@ -465,8 +465,8 @@ namespace ao::appkit
     };
     storage.actionsPtr = std::make_unique<uimodel::PlaybackActions>(runtime.playback(), playSelection);
     storage.actionsPtr->bindFocusedSelection(runtime.workspace(), runtime.views());
-    storage.mediaPlayerPtr =
-      std::make_unique<MediaPlayerAdapter>(runtime.playback(), *storage.actionsPtr, runtime.resourceBytes());
+    storage.mediaPlayerPtr = std::make_unique<systemmedia::MediaPlayerAdapter>(
+      runtime.playback(), *storage.actionsPtr, runtime.resourceBytes());
 
     auto const commands = uimodel::playbackCommands();
     AO_INVARIANT(commands.size() == kPlaybackCommandCapacity);
@@ -650,7 +650,7 @@ namespace ao::appkit
   {
     return _storagePtr->catalog;
   }
-  MediaPlayerAdapter& LibrarySession::mediaPlayer() const noexcept
+  systemmedia::MediaPlayerAdapter& LibrarySession::mediaPlayer() const noexcept
   {
     AO_INVARIANT(_storagePtr->mediaPlayerPtr);
     return *_storagePtr->mediaPlayerPtr;

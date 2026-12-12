@@ -167,7 +167,8 @@ bazel run //app/macos-appkit:ao_appkit_smoke -- --scenario desktop \
 authoring edits, run affected scenarios under `--config=debug`,
 `--config=release`, and `--config=tsan` (plus `--config=asan` for memory changes,
 placed before `--`), and include `app/macos-appkit` and `test/macos-appkit` in
-scoped `check lint` and `check format`.
+scoped `check lint` and `check format`. For media adapter changes, include
+`app/systemmedia/macos` and `app/include/ao/systemmedia/macos`.
 
 ## Core Audio prerequisites and validation
 

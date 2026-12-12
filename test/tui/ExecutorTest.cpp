@@ -3,6 +3,9 @@
 
 #include "tui/Executor.h"
 
+#include "tui/MainLoopWait.h"
+#include <ao/utility/ThreadName.h>
+
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/loop.hpp>
@@ -10,8 +13,10 @@
 #include <ftxui/dom/elements.hpp>
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace ao::tui::test
@@ -21,7 +26,8 @@ namespace ao::tui::test
     auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
     bool ran = false;
     bool ranOnOwner = false;
-    auto executor = Executor{screen};
+    auto const waitPtr = createMainLoopWait();
+    auto executor = Executor{screen, *waitPtr};
 
     executor.dispatch(
       [&]
@@ -38,7 +44,8 @@ namespace ao::tui::test
   TEST_CASE("Executor - defer queues work onto the FTXUI loop")
   {
     auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
-    auto executor = Executor{screen};
+    auto const waitPtr = createMainLoopWait();
+    auto executor = Executor{screen, *waitPtr};
     bool ran = false;
     auto const rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
     [[maybe_unused]] auto loop = ftxui::Loop{&screen, rendererPtr};
@@ -59,7 +66,8 @@ namespace ao::tui::test
     auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
     auto ran = std::atomic_bool{false};
     bool ranOnOwner = false;
-    auto executor = Executor{screen};
+    auto const waitPtr = createMainLoopWait();
+    auto executor = Executor{screen, *waitPtr};
 
     auto worker = std::jthread{[&]
                                {
@@ -83,6 +91,23 @@ namespace ao::tui::test
     CHECK(ranOnOwner);
   }
 
+  TEST_CASE("Executor - dispatch from a worker ends the owner's turn wait", "[concurrency]")
+  {
+    auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
+    auto const waitPtr = createMainLoopWait();
+    auto executor = Executor{screen, *waitPtr};
+    auto const start = MainLoopWait::Clock::now();
+
+    auto const worker = std::jthread{[&]
+                                     {
+                                       setCurrentThreadName("ao-test-worker");
+                                       executor.dispatch([] {});
+                                     }};
+    std::ignore = waitPtr->waitUntil({}, start + std::chrono::seconds{10});
+
+    CHECK(MainLoopWait::Clock::now() - start < std::chrono::seconds{5});
+  }
+
   TEST_CASE("Executor - callbacks queued while terminal hooks are reinstalled run after input dispatch",
             "[concurrency]")
   {
@@ -91,7 +116,8 @@ namespace ao::tui::test
     auto ranDuringInput = std::vector<bool>{};
     bool handlingInput = false;
     auto screen = ftxui::ScreenInteractive::FixedSize(20, 5);
-    auto executor = Executor{screen};
+    auto const waitPtr = createMainLoopWait();
+    auto executor = Executor{screen, *waitPtr};
     auto const rendererPtr = ftxui::Renderer([] { return ftxui::text(""); });
     auto loop = ftxui::Loop{&screen, rendererPtr};
     auto enqueueFromWorker = [&](std::int32_t const value)

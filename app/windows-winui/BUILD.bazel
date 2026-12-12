@@ -326,31 +326,26 @@ cc_library(
     ],
 )
 
-# The frame owns this adapter by value. The SMTC event subscription stays
-# private; button dispatch is shared with the native playback probe.
+# The frame owns this adapter by value. It holds the shared SMTC bridge, and
+# its button dispatch header also serves the native playback probe.
 cc_library(
     name = "main_window_playback",
-    srcs = [
-        "platform/SmtcBridge.cpp",
-        "platform/SmtcBridge.h",
-        "playback/MainWindowPlayback.cpp",
-    ],
+    srcs = ["playback/MainWindowPlayback.cpp"],
     hdrs = [
         "platform/SmtcButton.h",
         "playback/MainWindowPlayback.h",
     ],
     copts = MSVC_WINUI_COPTS,
-    implementation_deps = [
-        ":error_boundary",
-        ":generated",
-        "//app/runtime",
-        "//app/uimodel",
-        "//app/windows:windows_platform",
-    ],
+    implementation_deps = ["//app/uimodel"],
     includes = ["."],
     linkstatic = True,
     target_compatible_with = ["@platforms//os:windows"],
     visibility = ["//test:__pkg__"],
+    deps = [
+        ":generated",
+        "//app/systemmedia:windows",
+        "//include:utility_headers",
+    ],
 )
 
 # HWND operations use the SDK projection in the implementation only. The
@@ -504,7 +499,6 @@ cc_library(
         "platform/NamedControl.h",
         "platform/NativeWindow.h",
         "platform/ScopedBooleanFlag.h",
-        "platform/SmtcBridge.h",
         "platform/SmtcButton.h",
         "playback/MainWindowPlayback.h",
         "playback/OutputDeviceControl.h",

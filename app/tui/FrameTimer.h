@@ -108,7 +108,7 @@ namespace ao::tui
 
     BuildScope measureBuild() noexcept { return BuildScope{*this}; }
 
-    // Call once immediately after each loop draw step (RunOnceBlocking). When a
+    // Call once immediately after each loop turn (Loop::RunOnce). When a
     // build occurred since the previous call, records present = now - buildEnd
     // (the ftxui::Render plus terminal flush that ran between the build and here).
     void recordPresentIfDrawn();

@@ -33,10 +33,14 @@ namespace ao::rt
   struct LibraryChangeSet;
 }
 
+namespace ao::systemmedia
+{
+  class MediaPlayerAdapter;
+}
+
 namespace ao::appkit
 {
   class LibraryBrowserModel;
-  class MediaPlayerAdapter;
 
   enum class DesktopInvalidation : std::uint8_t
   {
@@ -72,7 +76,7 @@ namespace ao::appkit
     rt::AppRuntime& runtime() const noexcept;
     LibraryEditorModel& editor() const noexcept;
     i18n::MessageCatalog const& catalog() const noexcept;
-    MediaPlayerAdapter& mediaPlayer() const noexcept;
+    systemmedia::MediaPlayerAdapter& mediaPlayer() const noexcept;
     LibraryBrowserModel& browser() noexcept;
     uimodel::TrackDisplayIndex const& displayIndex() const noexcept;
     rt::TrackRow const* rowAt(std::size_t displayIndex);

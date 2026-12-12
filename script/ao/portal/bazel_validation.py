@@ -100,13 +100,18 @@ _DRIVER_EVIDENCE_DIRECTORY = "native-driver-policy"
 _EXTERNAL_PREFIX = "external/"
 
 # The frontend roots whose aggregate membership the two product toggles gate.
-# The prefixes mirror the tidy engine's linux-owned path vocabulary, split per
-# frontend; a disabled frontend's missing files are reported as deferred, never
-# silently excused, and an enabled frontend keeps every one of them an error.
+# A disabled frontend's missing files are reported as deferred, never silently
+# excused, and an enabled frontend keeps every one of them an error. The TUI
+# links its platform system-media backend only while the feature is enabled;
+# its interface and the no-op backend stay errors in every configuration.
 _GTK_FRONTEND_PREFIXES = ("app/linux-gtk/", "test/linux-gtk/")
 _SYSTEM_MEDIA_FRONTEND_PREFIXES = (
     "app/include/ao/systemmedia/linux/",
     "app/systemmedia/linux/",
+    "app/tui/SystemMediaHostWindows",
+    "app/tui/SystemMediaLinux",
+    "app/tui/SystemMediaMacos",
+    "app/tui/SystemMediaWindows",
     "test/systemmedia/linux/",
 )
 

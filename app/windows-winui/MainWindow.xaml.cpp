@@ -285,8 +285,12 @@ namespace winrt::Aobus::implementation
     // System media controls are optional; a failure here must not disable the shell's transport commands.
     try
     {
-      _playback.bindSystemMediaControls(
-        ao::winui::nativeWindowHandle(*this), playback, actions, runtime.resourceBytes(), runtime.async());
+      if (auto const boundRes = _playback.bindSystemMediaControls(
+            ao::winui::nativeWindowHandle(*this), playback, actions, runtime.resourceBytes(), runtime.async());
+          !boundRes)
+      {
+        updateStatus(ao::winui::formatResource("winui_smtc_unavailable", boundRes.error().message));
+      }
     }
     catch (hresult_error const& error)
     {

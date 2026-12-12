@@ -4,7 +4,6 @@
 #include "AppKitScenarioSupport.h"
 #include "app/macos-appkit/AppKitText.h"
 #include "app/macos-appkit/LibraryEditorModel.h"
-#include "app/macos-appkit/MediaPlayerAdapter.h"
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
@@ -22,6 +21,7 @@
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/rt/resource/ResourceByteMemoryCache.h>
+#include <ao/systemmedia/macos/MediaPlayerAdapter.h>
 #include <ao/uimodel/library/track/TrackDisplayIndex.h>
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
@@ -92,6 +92,12 @@
 
 namespace ao::appkit::test
 {
+  using systemmedia::MediaPlayerAdapter;
+  using systemmedia::MediaRemoteCommand;
+  using systemmedia::MediaRemoteCommandEvent;
+  using systemmedia::MediaRemoteCommandHandler;
+  using systemmedia::MediaRemoteCommandStatus;
+
   namespace
   {
     constexpr auto kResumeClockThreshold = std::chrono::milliseconds{250};
@@ -978,6 +984,39 @@ namespace ao::appkit::test
       waitForTransport(session, audio::Transport::Idle);
       AO_INVARIANT(center.nowPlayingInfo == nil, "Stop must clear the controlled-clock publication");
     }
+
+    void exerciseExecutorDelivery(LibrarySession& session)
+    {
+      // The TUI delivers through its frontend executor instead of the native
+      // main queue; the session's callback executor plays that role here.
+      auto& playback = session.runtime().playback();
+      auto& executor = session.runtime().async().callbackExecutor();
+      std::int32_t startAttempts = 0;
+      auto actions = uimodel::PlaybackActions{playback,
+                                              [&]
+                                              {
+                                                ++startAttempts;
+                                                return false;
+                                              }};
+      actions.bindFocusedSelection(session.runtime().workspace(), session.runtime().views());
+      auto media = MediaPlayerAdapter{playback, actions, session.runtime().resourceBytes(), executor};
+      session.select({session.rowAt(0)->id});
+      auto const handler = media.remoteCommandHandler();
+
+      requireStatus(handler, {.command = MediaRemoteCommand::Play}, MediaRemoteCommandStatus::Success);
+      AO_INVARIANT(startAttempts == 0, "Executor delivery must not run an admitted command inline");
+      requireWaitUntil(
+        [&] { return media.diagnostics().settledCommandCount == 1; }, "The executor must deliver the admitted command");
+      AO_INVARIANT(startAttempts == 1, "The delivered Play must reach the selection start");
+
+      requireStatus(handler, {.command = MediaRemoteCommand::Play}, MediaRemoteCommandStatus::Success);
+      media.retire();
+      auto const drainedPtr = std::make_shared<bool>(false);
+      executor.defer([drainedPtr] { *drainedPtr = true; });
+      requireWaitUntil([&] { return *drainedPtr; }, "The executor must drain the delivery queued before retirement");
+      AO_INVARIANT(startAttempts == 1 && media.diagnostics().settledCommandCount == 1,
+                   "A delivery queued before retirement must recheck admission and drop the command");
+    }
   } // namespace
 
   std::int32_t runMediaScenario(std::filesystem::path const& musicRoot, std::filesystem::path const& stateRoot)
@@ -1021,13 +1060,14 @@ namespace ao::appkit::test
       exerciseCommandAvailability(session);
       retiredHandler = exerciseRetirement(session);
       exerciseNowPlayingClock(session, window);
+      exerciseExecutorDelivery(session);
     }
     // This callback owns only the retired admission state, never the destroyed session.
     requireStatus(retiredHandler, {.command = MediaRemoteCommand::Play}, MediaRemoteCommandStatus::CommandFailed);
     drainMediaCallbacks();
     [window close];
     APP_LOG_INFO("MEDIA PLAYER PASS: metadata, hidden-window commands, Play targets and rejected starts, stale seeks, "
-                 "and retirement");
+                 "executor delivery, and retirement");
     return 0;
   }
 } // namespace ao::appkit::test
