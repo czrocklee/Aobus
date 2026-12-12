@@ -17,6 +17,11 @@ product_flag(
 )
 
 product_flag(
+    name = "experimental_macos_tui_system_media",
+    build_setting_default = False,
+)
+
+product_flag(
     name = "desktop_tests",
     build_setting_default = False,
 )
@@ -35,6 +40,21 @@ config_setting(
 config_setting(
     name = "linux_system_media_enabled",
     constraint_values = ["@platforms//os:linux"],
+    flag_values = {":system_media_enabled": "true"},
+)
+
+config_setting(
+    name = "macos_system_media_enabled",
+    constraint_values = ["@platforms//os:macos"],
+    flag_values = {
+        ":experimental_macos_tui_system_media": "true",
+        ":system_media_enabled": "true",
+    },
+)
+
+config_setting(
+    name = "windows_system_media_enabled",
+    constraint_values = ["@platforms//os:windows"],
     flag_values = {":system_media_enabled": "true"},
 )
 

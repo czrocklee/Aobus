@@ -1491,6 +1491,7 @@ cc_test(
         "tui/SignalExitWatcherTest.cpp",
         "tui/SmartListEditorTest.cpp",
         "tui/SoulButtonTest.cpp",
+        "tui/SystemMediaNoneTest.cpp",
         "tui/TerminalTitleTest.cpp",
         "tui/TerminalTrackColumnLayoutTest.cpp",
         "tui/TextCellTest.cpp",
@@ -1508,6 +1509,10 @@ cc_test(
         "tui/TuiSignalProbeTest.cpp",
         "tui/WorkspaceUsabilityTest.cpp",
     ] + select({
+        "@platforms//os:macos": [
+            "tui/MainLoopWaitMacosTest.cpp",
+            "tui/MainLoopWaitPosixTest.cpp",
+        ],
         "@platforms//os:windows": ["tui/MainLoopWaitWindowsTest.cpp"],
         "//conditions:default": ["tui/MainLoopWaitPosixTest.cpp"],
     }),
@@ -1521,9 +1526,13 @@ cc_test(
         ":fatal_probe_support",
         ":tui_test_support",
         "//app/i18n:ordering",
+        "//app/tui:system_media_none",
         "//lib/utility:unicode_text",
         "@aobus_test_deps//:catch2",
-    ],
+    ] + select({
+        "@platforms//os:macos": ["//app/tui:main_loop_wait_macos"],
+        "//conditions:default": [],
+    }),
 )
 
 # One Linux system-media boundary includes adapter contracts and the real TUI

@@ -119,7 +119,7 @@ def add_arguments(parser: argparse.ArgumentParser, *, default_config: str = "fas
     add_remote_cache_argument(parser, "trusted Bazel remote cache URL")
     parser.add_argument("--compiler", choices=("gcc", "clang"), help="Linux target compiler (GCC by default)")
     parser.add_argument("--gtk", choices=("on", "off"), help="enable or disable the GTK graph feature")
-    parser.add_argument("--system-media", choices=("on", "off"), help="enable or disable Linux system-media support")
+    parser.add_argument("--system-media", choices=("on", "off"), help="toggle Linux or native TUI system media")
 
 
 def feature_enabled(value: object, name: str) -> bool:
@@ -151,7 +151,12 @@ def feature_options(args: NativeRequest) -> tuple[str, ...]:
         for option, setting in (("gtk", "gtk_enabled"), ("system_media", "system_media_enabled"))
         if (value := getattr(args, option, None)) is not None
     )
-    if build_dir.platform_profile().name == "linux" and getattr(args, "compiler", None) is not None:
+    host = build_dir.platform_profile().name
+    # macOS opts in only on an explicit request; the unset default stays out.
+    requested_media = getattr(args, "system_media", None)
+    if host == "macos" and requested_media is not None and feature_enabled(requested_media, "system-media"):
+        options += ("--//bazel:experimental_macos_tui_system_media=true",)
+    if host == "linux" and getattr(args, "compiler", None) is not None:
         options += ("--compiler=" + compiler,)
     if getattr(args, "desktop_tests", False):
         options += ("--//bazel:desktop_tests=true",)
@@ -165,8 +170,6 @@ def validate_request(args: NativeRequest) -> tuple[str, str]:
     feature_options(args)
     if remote := getattr(args, "remote_cache", None):
         bazel_workspace.validate_remote_cache(remote)
-    if getattr(args, "system_media", None) is not None and host != "linux":
-        raise native.BazelWorkspaceError("--system-media is a Linux-only graph feature")
     if getattr(args, "gtk", None) is not None and host != "linux":
         raise native.BazelWorkspaceError("--gtk is a Linux-only graph feature")
     if type(getattr(args, "jobs", 1)) is not int or getattr(args, "jobs", 1) < 1:

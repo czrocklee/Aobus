@@ -44,16 +44,13 @@
 #include "SoulButton.h"
 #include "StatusBar.h"
 #include "Style.h"
+#include "SystemMedia.h"
 #include "TerminalTitle.h"
 #include "TerminalTrackColumnLayout.h"
 #include "TextCell.h"
 #include "TrackEditController.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackTable.h"
-#ifdef AOBUS_HAS_SYSTEM_MEDIA
-#include <ao/systemmedia/linux/MprisArtUrlCache.h>
-#include <ao/systemmedia/linux/MprisBridge.h>
-#endif
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -190,6 +187,18 @@ namespace ao::tui
 
       pacing.lastTurnStart = MainLoopWait::Clock::now();
       loop.RunOnce();
+    }
+
+    std::unique_ptr<MainLoopWait> createAppMainLoopWait(AppOptions const& options)
+    {
+      auto waitPtr = createTerminalMainLoopWait();
+
+      if (options.systemMediaEnabled)
+      {
+        return createSystemMediaMainLoopWait(std::move(waitPtr));
+      }
+
+      return waitPtr;
     }
 
     std::string terminalSoulFrame(Preferences const& preferences,
@@ -1386,7 +1395,7 @@ namespace ao::tui
     // Declared before the runtime owner so the executor's borrowed screen and
     // main-loop wait remain valid through runtime shutdown and destruction.
     // The wait also outlives every later thread that posts to the loop.
-    auto const mainLoopWaitPtr = createTerminalMainLoopWait();
+    auto const mainLoopWaitPtr = createAppMainLoopWait(options);
     auto& mainLoopWait = *mainLoopWaitPtr;
     auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
     auto const loopPoster = LoopPoster{screen, mainLoopWait};
@@ -1682,35 +1691,26 @@ namespace ao::tui
       }};
     activeEvents = &events;
 
-#ifdef AOBUS_HAS_SYSTEM_MEDIA
-    auto optMediaArtCache = std::optional<systemmedia::MprisArtUrlCache>{};
-    auto optMediaBridge = std::optional<systemmedia::MprisBridge>{};
+    auto mediaPtr = std::unique_ptr<SystemMedia>{};
 
     if (options.systemMediaEnabled)
     {
-      optMediaArtCache.emplace(runtime.resourceBytes(), runtime.async());
-      optMediaBridge.emplace(
-        *executor,
-        playback,
-        events.playbackActions(),
-        systemmedia::MprisBridge::Callbacks{
-          .quit = requestGracefulExit,
-          .requestArtUrl = [&optMediaArtCache](ResourceId resourceId, systemmedia::MprisBridge::OnArtUrlReady onReady)
-          { return optMediaArtCache->requestUrl(resourceId, std::move(onReady)); },
-        },
-        systemmedia::MprisBridgeOptions{
-          .busName = "org.mpris.MediaPlayer2.aobus.tui",
-          .identity = "Aobus TUI",
-          .desktopEntry = "",
-          .uniqueInstance = true,
-        });
-      optMediaBridge->start();
-      retireSystemMedia = utility::ScopedRegistration{[&optMediaBridge] { optMediaBridge->retire(); }};
+      mediaPtr = startSystemMedia(SystemMedia::Services{
+        .executor = *executor,
+        .runtime = runtime.async(),
+        .playback = playback,
+        .actions = events.playbackActions(),
+        .resourceBytes = runtime.resourceBytes(),
+        .requestGracefulExit = requestGracefulExit,
+      });
+    }
+
+    if (mediaPtr)
+    {
+      retireSystemMedia = utility::ScopedRegistration{[&mediaPtr] { mediaPtr->retire(); }};
     }
 
     auto const mediaRetirement = gsl_lite::finally([&retireSystemMedia] { retireSystemMedia.reset(); });
-#endif
-
     auto frameTimer = FrameTimer{};
     auto frameRenderer = AppFrameRenderer{
       .frameTimer = frameTimer,
@@ -1813,10 +1813,9 @@ namespace ao::tui
     }
 
     retireSystemMedia.reset();
-#ifdef AOBUS_HAS_SYSTEM_MEDIA
-    // Join the native producer before saving and retiring the remaining host state.
-    optMediaBridge.reset();
-#endif
+    // Release the native session, joining any producer thread, before saving
+    // and retiring the remaining host state.
+    mediaPtr.reset();
     terminalTitle.restore();
     coverArt.cancel();
     libraryScan.retire();

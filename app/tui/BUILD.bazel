@@ -1,4 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
 load("//bazel:frontend_query_headers.bzl", "frontend_query_headers")
 load("//bazel:windows_utf8_manifest.bzl", "WINDOWS_UTF8_LINKER_INPUTS", "WINDOWS_UTF8_LINKOPTS")
 
@@ -47,6 +48,90 @@ cc_library(
     linkstatic = True,
     strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
+)
+
+# Services the macOS main run loop between turns for native work queued there.
+objc_library(
+    name = "main_loop_wait_macos",
+    srcs = ["MainLoopWaitMacos.mm"],
+    hdrs = ["MainLoopWaitMacos.h"],
+    linkopts = [
+        "-framework",
+        "CoreFoundation",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":main_loop_wait",
+        "//bazel:compile_contract",
+        "//lib/utility",
+    ],
+)
+
+# The interface App.cpp starts; the binary links exactly one implementation.
+cc_library(
+    name = "system_media",
+    hdrs = ["SystemMedia.h"],
+    include_prefix = "tui",
+    linkstatic = True,
+    strip_include_prefix = ".",
+    visibility = ["//test:__pkg__"],
+    deps = ["//bazel:compile_contract"],
+)
+
+cc_library(
+    name = "system_media_none",
+    srcs = ["SystemMediaNone.cpp"],
+    implementation_deps = [":main_loop_wait"],
+    linkstatic = True,
+    visibility = ["//test:__pkg__"],
+    deps = [":system_media"],
+)
+
+cc_library(
+    name = "system_media_linux",
+    srcs = ["SystemMediaLinux.cpp"],
+    implementation_deps = [
+        ":main_loop_wait",
+        "//app/systemmedia:linux",
+        "//include:utility_headers",
+        "//lib/utility",
+    ],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [":system_media"],
+)
+
+cc_library(
+    name = "system_media_windows",
+    srcs = [
+        "SystemMediaHostWindows.cpp",
+        "SystemMediaHostWindows.h",
+        "SystemMediaWindows.cpp",
+    ],
+    implementation_deps = [
+        ":main_loop_wait",
+        "//app/runtime",
+        "//app/systemmedia:windows",
+        "//include:utility_headers",
+        "//lib/utility",
+    ],
+    linkopts = ["user32.lib"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    deps = [":system_media"],
+)
+
+objc_library(
+    name = "system_media_macos",
+    srcs = ["SystemMediaMacos.mm"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":main_loop_wait",
+        ":main_loop_wait_macos",
+        ":system_media",
+        "//app/systemmedia:macos",
+    ],
 )
 
 cc_library(
@@ -133,6 +218,7 @@ cc_library(
         exclude = [
             "App.h",
             "MainLoopWait*.h",
+            "SystemMedia*.h",
         ],
     ),
     implementation_deps = [
@@ -183,14 +269,11 @@ cc_binary(
     additional_linker_inputs = WINDOWS_UTF8_LINKER_INPUTS,
     linkopts = WINDOWS_UTF8_LINKOPTS,
     linkstatic = True,
-    local_defines = select({
-        "//bazel:linux_system_media_enabled": ["AOBUS_HAS_SYSTEM_MEDIA=1"],
-        "//conditions:default": [],
-    }),
     visibility = ["//visibility:public"],
     # Keep allocator initialization first, including after dependency-list sorting.
     deps = ["//bazel:frontend_allocator"] + [
         ":main_loop_wait",
+        ":system_media",
         ":tui",
         "//app/i18n",
         "//app/i18n:completion",
@@ -203,7 +286,9 @@ cc_binary(
         "@aobus_native_deps//:cli11",
         "@aobus_native_deps//:ftxui",
     ] + select({
-        "//bazel:linux_system_media_enabled": ["//app/systemmedia:linux"],
-        "//conditions:default": [],
+        "//bazel:linux_system_media_enabled": [":system_media_linux"],
+        "//bazel:macos_system_media_enabled": [":system_media_macos"],
+        "//bazel:windows_system_media_enabled": [":system_media_windows"],
+        "//conditions:default": [":system_media_none"],
     }),
 )

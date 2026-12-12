@@ -15,8 +15,8 @@ CLI --------------------> app runtime -> core libraries
 
 GTK, WinUI, AppKit ----> desktop_launch --------> utility / Boost.Process
 GTK, Linux TUI --------> systemmedia:linux -----> GIO / D-Bus
-WinUI -----------------> systemmedia:windows ---> SMTC (Windows Runtime ABI)
-AppKit ----------------> systemmedia:macos -----> MediaPlayer
+WinUI, Windows TUI ----> systemmedia:windows ---> SMTC (Windows Runtime ABI)
+AppKit, macOS TUI -----> systemmedia:macos -----> MediaPlayer
 
 core libraries: utility, async, lmdb, media, library, query, audio
 ```
@@ -27,7 +27,7 @@ core libraries: utility, async, lmdb, media, library, query, audio
 - **Application runtime (`app/include/ao/rt/`, `app/runtime/`):** Composes Core into frontend-neutral services. `CoreRuntime` is the non-interactive graph used by CLI; `AppRuntimeOwner` adds interactive views, workspace, playback, workspace config ownership, playback-session persistence, and read-through cover byte caching. Its `AppRuntime&` borrow exposes read/playback/workspace services without owner shutdown or library write commands (`libraryCommands()` and `libraryJobs()` remain separate capability borrows). `LibraryPaths` derives canonical `<root>/.aobus/...` paths from a supplied music root without discovering platform config or cache directories. Factories return complete graphs or typed `Result` errors, never partial instances; see [session lifecycle](session-lifecycle.md#interactive-runtime-composition).
 - **UIModel (`app/include/ao/uimodel/`, `app/uimodel/`):** Translates runtime state into platform-neutral presentation, edit drafts, input gestures, layout models, and UI preferences without becoming a second authority for library, workspace, or playback truth ([presentation](presentation/README.md)).
 - **Desktop launch support (`app/include/ao/desktop/`, `app/desktop/`):** Supplies pure root normalization, startup/switch planning, private successor-argument codecs, and detached Boost.Process V2 creation to GTK, WinUI, and AppKit without depending on runtime, UIModel, stores, or toolkits ([desktop library lifecycle](desktop-library-lifecycle.md)).
-- **System media (`app/include/ao/systemmedia/`, `app/systemmedia/`):** Adapters translate native media commands and publish playback state without becoming a second playback authority. The Linux adapter serves GTK and TUI ([MPRIS](frontend/mpris.md)), the Windows adapter serves WinUI (SMTC), and the macOS adapter serves [AppKit](frontend/appkit.md).
+- **System media (`app/include/ao/systemmedia/`, `app/systemmedia/`):** Adapters translate native media commands and publish playback state without becoming a second playback authority. The Linux adapter serves GTK and TUI ([MPRIS](frontend/mpris.md)), the Windows adapter serves WinUI and TUI (SMTC), and the macOS adapter serves [AppKit](frontend/appkit.md).
 - **Frontends (`app/linux-gtk/`, `app/windows-winui/`, `app/macos-appkit/`, `app/tui/`, `app/cli/`):** Composition roots and native adapters ([frontends](frontend/README.md)). Each resolves platform directories, constructs the executor and stores, places the runtime in final storage before registering audio providers or observers, and retires observers before tearing down the services they observe.
 
 ## Executable boundary constraints
