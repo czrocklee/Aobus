@@ -170,7 +170,8 @@ namespace ao::winui
       .scalar("lastOutputProfileId", state.preferredOutputSelection.profileId)
       .scalar("lastOutputDeviceId", state.preferredOutputSelection.deviceId)
       .scalar("navigationPaneWidth", state.navigationPaneWidth)
-      .scalar("inspectorPaneWidth", state.inspectorPaneWidth);
+      .scalar("inspectorPaneWidth", state.inspectorPaneWidth)
+      .scalar("recordPlayStatistics", state.recordPlayStatistics);
     return std::move(writer).finish();
   }
 
@@ -206,6 +207,7 @@ namespace ao::winui
       "lastOutputDeviceId",
       "navigationPaneWidth",
       "inspectorPaneWidth",
+      "recordPlayStatistics",
     });
 
     auto state = seed;
@@ -222,7 +224,8 @@ namespace ao::winui
       .optionalScalar("lastOutputProfileId", state.preferredOutputSelection.profileId)
       .optionalScalar("lastOutputDeviceId", state.preferredOutputSelection.deviceId)
       .optionalScalar("navigationPaneWidth", state.navigationPaneWidth)
-      .optionalScalar("inspectorPaneWidth", state.inspectorPaneWidth);
+      .optionalScalar("inspectorPaneWidth", state.inspectorPaneWidth)
+      .optionalScalar("recordPlayStatistics", state.recordPlayStatistics);
     auto res = std::move(reader).finish(std::move(state));
 
     if (!res)

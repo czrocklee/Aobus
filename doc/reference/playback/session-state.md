@@ -45,7 +45,9 @@ Each `sortBy` element is a closed mapping:
 
 ## Compatibility and versioning
 
-Only `schemaVersion: 1` is accepted (`playback-session` is losable state, with no migration from pre-release versions `1..5`). Version `1` couples to both the [predicate language](../query/predicate-language.md) grammar/semantics of `quickFilterExpression` and the numeric `TrackSortField` raw ordinals (`0..16`); changing either after the first public release requires a `schemaVersion` bump or explicit compatibility reader ([decision 0020](../../decision/0020-versioning-and-upgrade-policy.md)).
+Only `schemaVersion: 1` is accepted (`playback-session` is losable state, with no migration from pre-release versions `1..5`). Version `1` couples to the [predicate language](../query/predicate-language.md) grammar and semantics of `quickFilterExpression` and to the numeric `TrackSortField` raw ordinals (`0..16`).
+
+Two kinds of addition stay within version `1`: appended `TrackSortField` ordinals and new optional root fields. A newer build reads an older payload unchanged. An older build rejects the newer payload under the [validation rules](#validation-rules) and falls back to defaults, as it does for any rejected losable state. Any other change after the first public release, such as renumbering ordinals, changing a field's meaning, or changing the predicate language incompatibly, requires a `schemaVersion` bump or an explicit compatibility reader ([decision 0020](../../decision/0020-versioning-and-upgrade-policy.md)).
 
 ## Example
 

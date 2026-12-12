@@ -74,6 +74,36 @@ namespace ao::rt::test
     CHECK(read.lastThemePreset == "midnight");
   }
 
+  TEST_CASE("AppState - play statistics recording stays on unless a stored preference turns it off")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const configPath = tempDir.path() / "config.yaml";
+
+    SECTION("an off preference round trips")
+    {
+      auto store = ConfigStore{configPath};
+      auto written = AppPrefsState{};
+      written.recordPlayStatistics = false;
+      REQUIRE(saveAppPrefs(store, written));
+      CHECK(ao::test::readFile(configPath).contains("recordPlayStatistics: false"));
+
+      auto reloaded = ConfigStore{configPath};
+      auto read = AppPrefsState{};
+      loadAppPrefs(reloaded, read);
+      CHECK_FALSE(read.recordPlayStatistics);
+    }
+
+    SECTION("a document without the preference records")
+    {
+      writeConfig(configPath, "runtime:\n  version: 1\n  lastThemePreset: midnight\n");
+      auto store = ConfigStore{configPath};
+      auto read = AppPrefsState{};
+      loadAppPrefs(store, read);
+      CHECK(read.lastThemePreset == "midnight");
+      CHECK(read.recordPlayStatistics);
+    }
+  }
+
   TEST_CASE("AppState - unsupported output routes cannot load or save rerouting permission")
   {
     auto const tempDir = ao::test::TempDir{};

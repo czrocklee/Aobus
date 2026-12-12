@@ -18,6 +18,7 @@ namespace ao::rt
     audio::OutputDeviceSelection preferredOutputSelection{};
     std::string lastLayoutPreset;
     std::string lastThemePreset;
+    bool recordPlayStatistics = true;
   };
 
   struct AppSessionState final
