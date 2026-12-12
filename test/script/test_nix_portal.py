@@ -11,9 +11,11 @@ import unittest
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RAPIDYAML_PATCHES = (
+NIX_PATCHES = (
     "config/vcpkg/ports/ryml/escape-scalar-nul.patch",
     "config/vcpkg/ports/ryml/limit-alias-expansion.patch",
+    "config/vcpkg/ports/ftxui/consecutive-escape-sequences.patch",
+    "config/vcpkg/ports/ftxui/idle-timeout.patch",
 )
 SHELL_INPUTS = (
     "shell.nix",
@@ -22,7 +24,7 @@ SHELL_INPUTS = (
     "script/ao/bazel-toolchain.json",
     "script/ao/buildifier.json",
     "script/ao/prettier.json",
-    *RAPIDYAML_PATCHES,
+    *NIX_PATCHES,
 )
 # Flags and search paths that nix-shell setup hooks extend for each target role rather than replace.
 INHERITED_SEARCH_STATE = (
@@ -246,8 +248,8 @@ class NativeNixPortalTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "nix-shell re-entered")
 
-    def test_either_rapidyaml_patch_change_invalidates_the_entered_shell(self):
-        for name in RAPIDYAML_PATCHES:
+    def test_any_dependency_patch_change_invalidates_the_entered_shell(self):
+        for name in NIX_PATCHES:
             with self.subTest(patch=name):
                 fingerprint = self._fingerprint()
                 patch = self.checkout / name
@@ -393,7 +395,7 @@ class NativeNixPortalTest(unittest.TestCase):
                 # A fingerprint can agree on both sides even if it omits native SDK inputs.
                 shell_inputs = exported["AO_NIX_SHELL_INPUTS"].split()
                 self.assertIn("config/nixpkgs.json", shell_inputs)
-                for name in RAPIDYAML_PATCHES:
+                for name in NIX_PATCHES:
                     self.assertIn(name, shell_inputs)
                 fingerprints[mode] = exported["AO_NIX_SHELL_FINGERPRINT"]
                 result = self._run_portal(**exported, AOBUS_NIX_UNSTRIPPED_GTK=mode)

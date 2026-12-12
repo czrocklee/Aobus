@@ -1401,6 +1401,7 @@ cc_library(
         "tui/CoverArtTestSupport.cpp",
         "tui/EventControllerTestSupport.cpp",
         "tui/KeymapTestSupport.cpp",
+        "tui/MainLoopWaitTestSupport.cpp",
         "tui/RenderTestSupport.cpp",
         "tui/TrackPropertiesEditorTestSupport.cpp",
     ],
@@ -1408,6 +1409,7 @@ cc_library(
         "tui/CoverArtTestSupport.h",
         "tui/EventControllerTestSupport.h",
         "tui/KeymapTestSupport.h",
+        "tui/MainLoopWaitTestSupport.h",
         "tui/RenderTestSupport.h",
         "tui/TrackPropertiesEditorTestSupport.h",
     ],
@@ -1418,6 +1420,7 @@ cc_library(
         ":message_catalog_test_support",
         ":runtime_test_support",
         "//app/tui",
+        "//app/tui:main_loop_wait",
         "@aobus_test_deps//:fakeit",
     ],
 )
@@ -1465,6 +1468,7 @@ cc_test(
         "tui/ListNavigationModelTest.cpp",
         "tui/ListOrderControllerTest.cpp",
         "tui/ListSearchTest.cpp",
+        "tui/MainLoopWaitTest.cpp",
         "tui/MouseBindingsTest.cpp",
         "tui/NavigationPanelTest.cpp",
         "tui/OutputDeviceControllerTest.cpp",
@@ -1503,7 +1507,10 @@ cc_test(
         "tui/TrackTagPopoverTest.cpp",
         "tui/TuiSignalProbeTest.cpp",
         "tui/WorkspaceUsabilityTest.cpp",
-    ],
+    ] + select({
+        "@platforms//os:windows": ["tui/MainLoopWaitWindowsTest.cpp"],
+        "//conditions:default": ["tui/MainLoopWaitPosixTest.cpp"],
+    }),
     copts = AUDIO_TEST_COPTS,
     data = [
         ":ao_tui_signal_probe",

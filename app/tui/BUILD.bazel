@@ -24,6 +24,31 @@ cc_library(
     }),
 )
 
+# The TUI main thread's platform wait between FTXUI turns.
+cc_library(
+    name = "main_loop_wait",
+    srcs = select({
+        "@platforms//os:windows": ["MainLoopWaitWindows.cpp"],
+        "//conditions:default": ["MainLoopWaitPosix.cpp"],
+    }),
+    hdrs = ["MainLoopWait.h"] + select({
+        "@platforms//os:windows": ["MainLoopWaitWindows.h"],
+        "//conditions:default": ["MainLoopWaitPosix.h"],
+    }),
+    implementation_deps = [
+        "//app/runtime",
+        "//include:utility_headers",
+    ],
+    include_prefix = "tui",
+    linkopts = select({
+        "@platforms//os:windows": ["user32.lib"],
+        "//conditions:default": [],
+    }),
+    linkstatic = True,
+    strip_include_prefix = ".",
+    visibility = ["//test:__pkg__"],
+)
+
 cc_library(
     name = "tui",
     srcs = [
@@ -105,9 +130,13 @@ cc_library(
     # Relative sibling includes and public tui/ includes share one header tree.
     hdrs = glob(
         ["*.h"],
-        exclude = ["App.h"],
+        exclude = [
+            "App.h",
+            "MainLoopWait*.h",
+        ],
     ),
     implementation_deps = [
+        ":main_loop_wait",
         "//app/i18n",
         "//lib/utility",
         "//lib/utility:unicode_text",
@@ -161,6 +190,7 @@ cc_binary(
     visibility = ["//visibility:public"],
     # Keep allocator initialization first, including after dependency-list sorting.
     deps = ["//bazel:frontend_allocator"] + [
+        ":main_loop_wait",
         ":tui",
         "//app/i18n",
         "//app/i18n:completion",

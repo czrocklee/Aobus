@@ -9,10 +9,14 @@
 
 namespace ao::tui
 {
+  class MainLoopWait;
+
   class Executor final : public async::QueuedExecutorBase
   {
   public:
-    explicit Executor(ftxui::ScreenInteractive& screen);
+    /// Borrows `screen` and `mainLoopWait` until destruction; each wake ends
+    /// the main-loop wait so queued work runs on the next terminal turn.
+    Executor(ftxui::ScreenInteractive& screen, MainLoopWait& mainLoopWait);
     ~Executor() override = default;
 
     Executor(Executor const&) = delete;
@@ -26,5 +30,6 @@ namespace ao::tui
     void wake() noexcept override;
 
     ftxui::ScreenInteractive& _screen;
+    MainLoopWait& _mainLoopWait;
   };
 } // namespace ao::tui

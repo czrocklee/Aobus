@@ -13,6 +13,10 @@ let
     ./config/vcpkg/ports/ryml/escape-scalar-nul.patch
     ./config/vcpkg/ports/ryml/limit-alias-expansion.patch
   ];
+  ftxuiPatches = [
+    ./config/vcpkg/ports/ftxui/consecutive-escape-sequences.patch
+    ./config/vcpkg/ports/ftxui/idle-timeout.patch
+  ];
   # Every local file this expression reads. The shell exports the list, and ./ao
   # hashes it with the normalized GTK debug mode to reuse a matching shell
   # without duplicating the stdenv compiler and linker flags.
@@ -23,7 +27,7 @@ let
     ./script/ao/bazel-toolchain.json
     ./script/ao/buildifier.json
     ./script/ao/prettier.json
-  ] ++ rapidyamlPatches;
+  ] ++ rapidyamlPatches ++ ftxuiPatches;
   portalFingerprint = builtins.hashString "sha256" (
     pkgs.lib.concatMapStrings (file: builtins.hashFile "sha256" file + "\n") portalInputs
     + "gtk-unstripped=${if useUnstrippedGtk then "1" else "0"}\n"
@@ -104,6 +108,9 @@ let
   });
   aobus-rapidyaml = pkgs.rapidyaml.overrideAttrs (oldAttrs: {
     patches = (oldAttrs.patches or [ ]) ++ rapidyamlPatches;
+  });
+  aobus-ftxui = pkgs.ftxui.overrideAttrs (oldAttrs: {
+    patches = (oldAttrs.patches or [ ]) ++ ftxuiPatches;
   });
   aobus-icu = pkgs.icu78;
   # LMDB 1.0 cannot open 0.9 data or lock files, so every platform builds the
@@ -224,7 +231,7 @@ let
     dependencies = {
       boost = dependencyEntry pkgs.boost;
       fast-float = dependencyEntry aobus-fast-float;
-      ftxui = dependencyEntry pkgs.ftxui;
+      ftxui = dependencyEntry aobus-ftxui;
       mimalloc = dependencyEntry pkgs.mimalloc;
       glib = dependencyEntry pkgs.glib;
       glibmm = dependencyEntry pkgs.glibmm_2_68;
@@ -368,7 +375,7 @@ pkgs.mkShell {
       catch2_3
       gsl-lite
       aobus-rapidyaml
-      ftxui
+      aobus-ftxui
       libxml2
 
       ffmpeg

@@ -62,6 +62,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/windows/Platform.cpp",
             "app/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/systemmedia/windows/SmtcBridge.cpp",
+            "test/tui/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
@@ -83,6 +84,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/systemmedia/linux/MprisBusSession.cpp",
             "lib/audio/backend/PipewireBackend.cpp",
             "lib/utility/AtomicFilePosix.cpp",
+            "test/tui/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
@@ -95,6 +97,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "lib/audio/backend/WasapiProvider.cpp",
             "app/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/systemmedia/windows/SmtcBridge.cpp",
+            "test/tui/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
@@ -119,10 +122,23 @@ class PlatformIncompatibilityTest(unittest.TestCase):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
 
     def test_shared_posix_sources_stay_compatible_with_the_macos_native_graph(self):
-        for relative in ("lib/utility/AtomicFilePosix.cpp", "lib/utility/FileAllocationPosix.cpp"):
+        for relative in (
+            "lib/utility/AtomicFilePosix.cpp",
+            "lib/utility/FileAllocationPosix.cpp",
+            "test/tui/MainLoopWaitPosixTest.cpp",
+        ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
+
+    def test_platform_neutral_tests_stay_compatible_everywhere(self):
+        for profile in (
+            tidy_engine.build_dir.LINUX_PROFILE,
+            tidy_engine.build_dir.MACOS_PROFILE,
+            tidy_engine.build_dir.WINDOWS_PROFILE,
+        ):
+            with self.subTest(profile=profile.name):
+                self.assertFalse(self.incompatible(profile, self.ROOT / "test/tui/MainLoopWaitTest.cpp"))
 
     def test_paths_outside_the_root_are_not_classified(self):
         self.assertFalse(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, Path("/elsewhere/ThemeTest.cpp")))
