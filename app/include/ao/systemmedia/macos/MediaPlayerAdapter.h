@@ -10,6 +10,11 @@
 #include <memory>
 #include <optional>
 
+namespace ao::async
+{
+  class Executor;
+}
+
 namespace ao::rt
 {
   class PlaybackService;
@@ -21,7 +26,7 @@ namespace ao::uimodel
   class PlaybackActions;
 }
 
-namespace ao::appkit
+namespace ao::systemmedia
 {
   enum class MediaRemoteCommand : std::uint8_t
   {
@@ -60,7 +65,10 @@ namespace ao::appkit
     bool retired = false;
   };
 
-  /** Session-lifetime macOS Now Playing and remote-command adapter. */
+  /**
+   * Session-lifetime macOS Now Playing and remote-command adapter. Created,
+   * used and destroyed on the main thread; the borrowed services must outlive it.
+   */
   class [[nodiscard]] MediaPlayerAdapter final
   {
   public:
@@ -69,6 +77,17 @@ namespace ao::appkit
     MediaPlayerAdapter(rt::PlaybackService& playback,
                        uimodel::PlaybackActions& actions,
                        rt::ResourceByteMemoryCache& resourceBytes,
+                       Clock clock = std::chrono::steady_clock::now);
+
+    /**
+     * Delivers commands through `ownerExecutor` instead of the native main queue.
+     * It must be the main-thread executor that owns `playback` and `actions`, and
+     * must outlive the adapter.
+     */
+    MediaPlayerAdapter(rt::PlaybackService& playback,
+                       uimodel::PlaybackActions& actions,
+                       rt::ResourceByteMemoryCache& resourceBytes,
+                       async::Executor& ownerExecutor,
                        Clock clock = std::chrono::steady_clock::now);
     ~MediaPlayerAdapter();
 
@@ -89,4 +108,4 @@ namespace ao::appkit
     struct Impl;
     std::unique_ptr<Impl> _implPtr;
   };
-} // namespace ao::appkit
+} // namespace ao::systemmedia

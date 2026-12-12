@@ -14,7 +14,9 @@ AppKit -+
 CLI --------------------> app runtime -> core libraries
 
 GTK, WinUI, AppKit ----> desktop_launch --------> utility / Boost.Process
-Linux GTK, Linux TUI --> ao_system_media_linux -> GIO / D-Bus
+GTK, Linux TUI --------> systemmedia:linux -----> GIO / D-Bus
+WinUI -----------------> systemmedia:windows ---> SMTC (Windows Runtime ABI)
+AppKit ----------------> systemmedia:macos -----> MediaPlayer
 
 core libraries: utility, async, lmdb, media, library, query, audio
 ```
@@ -25,7 +27,7 @@ core libraries: utility, async, lmdb, media, library, query, audio
 - **Application runtime (`app/include/ao/rt/`, `app/runtime/`):** Composes Core into frontend-neutral services. `CoreRuntime` is the non-interactive graph used by CLI; `AppRuntimeOwner` adds interactive views, workspace, playback, workspace config ownership, playback-session persistence, and read-through cover byte caching. Its `AppRuntime&` borrow exposes read/playback/workspace services without owner shutdown or library write commands (`libraryCommands()` and `libraryJobs()` remain separate capability borrows). `LibraryPaths` derives canonical `<root>/.aobus/...` paths from a supplied music root without discovering platform config or cache directories. Factories return complete graphs or typed `Result` errors, never partial instances; see [session lifecycle](session-lifecycle.md#interactive-runtime-composition).
 - **UIModel (`app/include/ao/uimodel/`, `app/uimodel/`):** Translates runtime state into platform-neutral presentation, edit drafts, input gestures, layout models, and UI preferences without becoming a second authority for library, workspace, or playback truth ([presentation](presentation/README.md)).
 - **Desktop launch support (`app/include/ao/desktop/`, `app/desktop/`):** Supplies pure root normalization, startup/switch planning, private successor-argument codecs, and detached Boost.Process V2 creation to GTK, WinUI, and AppKit without depending on runtime, UIModel, stores, or toolkits ([desktop library lifecycle](desktop-library-lifecycle.md)).
-- **System media adapter (`app/include/ao/systemmedia/linux/`, `app/systemmedia/linux/`):** `ao_system_media_linux` provides shared Linux MPRIS integration to GTK and Linux TUI over private GIO/D-Bus connections while keeping runtime queries and host callbacks on the frontend's callback executor ([Linux MPRIS](frontend/mpris.md)).
+- **System media (`app/include/ao/systemmedia/`, `app/systemmedia/`):** Adapters translate native media commands and publish playback state without becoming a second playback authority. The Linux adapter serves GTK and TUI ([MPRIS](frontend/mpris.md)), the Windows adapter serves WinUI (SMTC), and the macOS adapter serves [AppKit](frontend/appkit.md).
 - **Frontends (`app/linux-gtk/`, `app/windows-winui/`, `app/macos-appkit/`, `app/tui/`, `app/cli/`):** Composition roots and native adapters ([frontends](frontend/README.md)). Each resolves platform directories, constructs the executor and stores, places the runtime in final storage before registering audio providers or observers, and retires observers before tearing down the services they observe.
 
 ## Executable boundary constraints
@@ -34,7 +36,7 @@ core libraries: utility, async, lmdb, media, library, query, audio
 
 - Core never includes `ao/rt/`, `ao/uimodel/`, or frontend/toolkit headers.
 - Public runtime headers (`app/include/ao/rt/`) hide `ao/lmdb/`, direct `MusicLibrary`/store/view headers, `WriteTransaction`/`WritableMusicLibrary`, and audio control-plane internals (`Player`, `Engine`, `Backend`, `BackendProvider`).
-- `//app/desktop:desktop_launch` (`ao::desktop`) never depends on runtime, UIModel, library/storage internals, or toolkit types; `ao_system_media_linux` never enters Core, runtime, UIModel, `ao::desktop`, `ao/i18n`, or CLI, and links no GTK, FTXUI, or WinUI headers.
+- `//app/desktop:desktop_launch` (`ao::desktop`) never depends on runtime, UIModel, library/storage internals, or toolkit types. System media adapters never enter Core, runtime, UIModel, `ao::desktop`, `ao/i18n`, or CLI, and do not depend on frontend code.
 - UIModel files never name a frontend (`Gtk*`, `WinUi*`, `Tui*`, `AppKit*`, etc.), include toolkit/AppKit/WinRT/FTXUI vocabulary, or include Core storage/library/audio-control headers beyond value types (`RecordingDate.h`, `Credits.h`).
 - Interactive frontends never reach `CoreRuntime`, `ao/lmdb/`, direct library stores, or `LibraryCommands` outside composition-granted capabilities; in GTK and WinUI, leaf components outside explicit composition roots cannot reference `AppRuntime` (or WinUI `LibrarySession`).
 - CLI uses runtime facades for behavior-bearing mutations and reserves `CoreRuntime::musicLibrary()` for low-level inspection, dump, verification, relink, and YAML interchange ([CLI](frontend/cli.md)).

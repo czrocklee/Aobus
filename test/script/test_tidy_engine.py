@@ -60,6 +60,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "test/winui/layout/LayoutDialectTest.cpp",
             "app/windows-winui/MainWindow.xaml.cpp",
             "app/windows/Platform.cpp",
+            "app/include/ao/systemmedia/windows/SmtcBridge.h",
+            "app/systemmedia/windows/SmtcBridge.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
@@ -91,6 +93,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "test/winui/ThemeTest.cpp",
             "lib/utility/AtomicFileWindows.cpp",
             "lib/audio/backend/WasapiProvider.cpp",
+            "app/include/ao/systemmedia/windows/SmtcBridge.h",
+            "app/systemmedia/windows/SmtcBridge.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
@@ -98,6 +102,8 @@ class PlatformIncompatibilityTest(unittest.TestCase):
     def test_macos_ownership_is_exclusive_to_the_macos_native_graph(self):
         for relative in (
             "app/macos-appkit/AppKitAdapter.mm",
+            "app/include/ao/systemmedia/macos/MediaPlayerAdapter.h",
+            "app/systemmedia/macos/MediaPlayerAdapter.mm",
             "test/macos/CoreAudioOutputTest.cpp",
             "test/macos-appkit/AppKitSmokeMain.mm",
             "lib/audio/backend/CoreAudioProvider.cpp",
@@ -129,6 +135,7 @@ class ComponentMappingTest(unittest.TestCase):
             (("include", "ao", "library", "MusicLibrary.h"), ("lib", "library", "MusicLibrary.h")),
             (("app", "include", "ao", "rt", "Signal.h"), ("app", "runtime", "Signal.h")),
             (("app", "include", "ao", "uimodel", "Field.h"), ("app", "uimodel", "Field.h")),
+            (("app", "include", "ao", "systemmedia", "macos"), ("app", "systemmedia", "macos")),
             (("app", "linux-gtk", "include", "ao", "gtk", "Leaf.h"), ("app", "linux-gtk", "Leaf.h")),
         )
         for parent, expected in cases:

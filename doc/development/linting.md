@@ -39,7 +39,7 @@ Custom checker changes must distinguish Objective-C methods and ivars from C++ m
 `./ao check analyzer` runs a dedicated `ANALYZER` profile including `clang-analyzer-osx.*` Cocoa and Core Foundation path checks:
 
 ```bash
-./ao check analyzer app/macos-appkit/MediaPlayerAdapter.mm --path /path/to/native/build
+./ao check analyzer app/systemmedia/macos/MediaPlayerAdapter.mm --path /path/to/native/build
 ```
 
 Batch scopes report incompatible `.mm` files as not analyzed; explicit selection without an exact compile command fails. Runtime Main Thread Checker validation stays separate; see [macOS development](macos.md).

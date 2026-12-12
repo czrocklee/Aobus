@@ -3,7 +3,9 @@
 
 #pragma once
 
-// Select the same classic COM ABI as the SMTC bridge.
+#include <ao/systemmedia/windows/SmtcBridge.h>
+
+// Select classic COM before the C++/WinRT projection fixes its interface ABI.
 #pragma push_macro("GetCurrentTime")
 #include <unknwn.h>
 #pragma pop_macro("GetCurrentTime")
@@ -18,6 +20,9 @@ namespace ao::uimodel
 namespace ao::winui
 {
   /// Handle a native SMTC button on the owner dispatcher. Unsupported buttons do nothing; there is no result reply.
-  void dispatchSmtcButton(winrt::Windows::Media::SystemMediaTransportControlsButton button,
-                          uimodel::PlaybackActions& actions);
+  inline void dispatchSmtcButton(winrt::Windows::Media::SystemMediaTransportControlsButton const button,
+                                 uimodel::PlaybackActions& actions)
+  {
+    systemmedia::dispatchSmtcButton(static_cast<systemmedia::SmtcButton>(button), actions);
+  }
 } // namespace ao::winui

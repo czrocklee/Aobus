@@ -2,6 +2,23 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# Byte-stream storage over a moveable HGLOBAL, shared by ABI-only Windows system
+# media adapters and the WinUI projection wrapper.
+cc_library(
+    name = "memory_stream_storage",
+    srcs = ["MemoryStreamStorage.cpp"],
+    hdrs = ["include/ao/windows/MemoryStreamStorage.h"],
+    includes = ["include"],
+    linkopts = ["ole32.lib"],
+    linkstatic = True,
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = [
+        "//app/systemmedia:__pkg__",
+        "//app/windows:__pkg__",
+    ],
+    deps = ["//bazel:compile_contract"],
+)
+
 # Shared Windows platform utilities and WinRT stream plumbing used by the
 # Windows frontend and tests, along with their required Windows system libraries.
 cc_library(
@@ -23,6 +40,7 @@ cc_library(
     # Share the actual C++/WinRT projection with the WinUI consumer. The
     # installed Windows SDK headers can carry a different runtime ABI.
     deps = [
+        ":memory_stream_storage",
         "//app/windows-winui:generated",
         "//bazel:compile_contract",
     ],
