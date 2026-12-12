@@ -141,7 +141,7 @@ namespace ao::library::test
     template<typename Function>
     void replaceColdTrack(std::filesystem::path const& path, TrackId id, Function function)
     {
-      auto environment = lmdb::test::openEnvironment(path, {.flags = lmdb::kEnvNoTls, .maxDatabases = 8});
+      auto environment = lmdb::test::openEnvironment(path, {.flags = lmdb::kEnvNoTls, .maxDatabases = 9});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
       auto const database = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
       auto writer = database.writer(transaction);

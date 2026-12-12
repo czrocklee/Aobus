@@ -4,14 +4,14 @@ Export curated Aobus library data to a portable [version 1 YAML file](../referen
 
 ## What a library backup contains
 
-A library YAML file never copies audio files or embedded cover images: back up your music folder separately and preserve paths relative to the music root.
+A library YAML file never copies audio files or embedded cover images: back up your music folder separately and preserve paths relative to the music root. Every mode except **Lists only** includes your play counts and last-played times, so keep backup files as private as your listening history.
 
-| Export mode    | Included library data                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Full**       | Curated metadata, tags, [deliberate blank titles](edit-metadata.md#keep-a-title-blank), audio properties, file sizes and modification times, cover content hashes, CUE segment ranges, and saved Lists. |
-| **Metadata**   | Curated metadata, tags, deliberate blank titles, and saved Lists (omits technical audio properties and cover hashes).                                                                                   |
-| **Delta**      | User edits relative to readable audio files (including blank titles when the file tag is non-empty), tags, and saved Lists.                                                                             |
-| **Lists only** | Saved Lists and Manual Order positions (referencing whole or CUE-split tracks by relative path and CUE track number), without track metadata records.                                                   |
+| Export mode    | Included library data                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Full**       | Curated metadata, tags, [deliberate blank titles](edit-metadata.md#keep-a-title-blank), audio properties, file sizes and modification times, cover content hashes, CUE segment ranges, play statistics, and saved Lists. |
+| **Metadata**   | Curated metadata, tags, deliberate blank titles, play statistics, and saved Lists (omits technical audio properties and cover hashes).                                                                                   |
+| **Delta**      | User edits relative to readable audio files (including blank titles when the file tag is non-empty), tags, play statistics, and saved Lists.                                                                             |
+| **Lists only** | Saved Lists and Manual Order positions (referencing whole or CUE-split tracks by relative path and CUE track number), without track metadata records.                                                                    |
 
 Keep these compatibility and boundary rules in mind:
 
@@ -33,6 +33,8 @@ Keep these compatibility and boundary rules in mind:
 
 - **Merge** keeps target tracks and Lists absent from the backup, updates matched tracks, and adds backup Lists as new Lists.
 - **Restore** replaces the backup's scope (**library tracks and Lists** for Full, Metadata, and Delta; **Lists** for Lists only).
+
+Play statistics (play counts and last-played times) follow their own rule: **Merge** keeps the larger play count and the later last-played time of the library and the backup, so it never lowers them, while **Restore** sets them to the backup's values. The preview counts do not include them.
 
 ### Preview and apply from the CLI
 

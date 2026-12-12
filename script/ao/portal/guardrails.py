@@ -622,7 +622,7 @@ def architecture_rules() -> tuple[Rule, ...]:
             "frontend_core",
             frontends,
             r'(#[ \t]*include[ \t]*[<"](ao/rt/CoreRuntime[.]h|ao/lmdb/|'
-            r"ao/library/(MusicLibrary|TrackStore|ListStore|ResourceStore|DictionaryStore|FileManifestStore|TrackView|ListView)))|"
+            r"ao/library/(MusicLibrary|TrackStore|ListStore|ResourceStore|DictionaryStore|FileManifestStore|PlayStatsStore|TrackView|ListView)))|"
             + write
             + r"|(^|[^A-Za-z0-9_])LibraryCommands([^A-Za-z0-9_]|$)|"
             + commands,

@@ -69,6 +69,11 @@ namespace ao::rt::test
       changes.onChanged([&publications](LibraryChangeSet const&) noexcept { ++publications; });
     auto reservedKeys = std::vector{std::string{kCreditsMetadataKey}};
 
+    for (auto const key : kPlayStatsMetadataKeys)
+    {
+      reservedKeys.emplace_back(key);
+    }
+
     for (auto const& field : trackFieldDefinitions())
     {
       reservedKeys.emplace_back(field.id);

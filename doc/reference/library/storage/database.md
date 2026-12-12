@@ -6,7 +6,7 @@ Physical library format version `1` (`kLibraryVersion = 1`) stores a music libra
 
 Normal application composition opens `<music-root>/.aobus/library`. LMDB 1.0 and 0.9 environments are mutually incompatible; opening an LMDB 0.9 environment fails with LMDB's version-mismatch error before the library version gate runs, and Aobus provides no migration.
 
-The database combines regenerable scan metadata with user-authored Lists, rank overlays, curated metadata, tags, custom metadata, cover references, and persistent Track and List identities; it cannot be reconstructed from audio files alone. Its directory must reside on a locally attached, writable filesystem that supports byte-range locking (each platform's native filesystem, plus exFAT on macOS and Windows):
+The database combines regenerable scan metadata with user-authored Lists, rank overlays, curated metadata, tags, custom metadata, cover references, play statistics, and persistent Track and List identities; it cannot be reconstructed from audio files alone. Its directory must reside on a locally attached, writable filesystem that supports byte-range locking (each platform's native filesystem, plus exFAT on macOS and Windows):
 
 - Network filesystems and shares (including UNC paths and mapped network drives) are unsupported because neither the lock files nor LMDB's mapped-file locking provides cross-host safety.
 - FAT32 is unsupported because its 4 GiB file limit caps `data.mdb` growth; open does not probe the filesystem type in advance.
@@ -18,12 +18,12 @@ Each process must hold at most one open environment per database path; independe
 - **Existence gate (`RequireExisting`):** Rejects a missing or zero-length `data.mdb` with `NotFound` before creating directories or lock files, and rejects an empty main catalog with `NotFound` without initializing the schema.
 - **Open lock (`<database-path>/.aobus-open.lock`):** Every reader and writer acquires a non-blocking whole-file shared lock (`flock` on POSIX, full-range `LockFileEx` on Windows) before opening LMDB and holds it until close. If another holder (in the same or another process) holds the lock exclusively — reserved for offline upgrade and rollback ([decision 0020](../../../decision/0020-versioning-and-upgrade-policy.md)) — open returns `ResourceBusy`. Open creates the lock file when missing, returning `IoError` if the directory is not writable.
 - **Writer lease (`<database-path>/.aobus-writer.lock`):** Held non-blockingly for the duration of a write session or active write transaction ([library structure](../../../system/library/structure.md)). Neither `.aobus-open.lock` nor `.aobus-writer.lock` carries a versioned payload, and neither may be moved or deleted while any process has the library open.
-- **Reader slots and durability:** Open configures `MDB_NOTLS`, allows eight named databases, requests `512` reader slots by default (growing smaller persistent lock tables without shrinking larger ones, and reclaiming slots from confirmed exited processes), and flushes every commit to stable storage unless disposable test mode disables `flushCommits`.
+- **Reader slots and durability:** Open configures `MDB_NOTLS`, allows nine named databases, requests `512` reader slots by default (growing smaller persistent lock tables without shrinking larger ones, and reclaiming slots from confirmed exited processes), and flushes every commit to stable storage unless disposable test mode disables `flushCommits`.
 - **Map capacity:** Managed capacity reserves at least a 2 GiB virtual map floor and doubles the map on open whenever the recorded peak page extent is within one doubling of filling it, up to a 64 GiB ceiling; it never shrinks a recorded map or resizes a live environment. Pinned map sizes override managed growth for bounded tests while still fitting committed pages. `data.mdb` grows only with pages used by transactions ([LMDB operation](../../../system/persistence/lmdb-operation.md)), returning `StorageFull` when the map fills; rolled-back page extensions remain allocated for reuse on non-sparse volumes such as Windows exFAT.
 
 ## Named databases
 
-LMDB 1.0 keys each named database in the main byte-key catalog by its ASCII name plus a terminating NUL byte. Version `1` requires exactly seven named databases (leaving one configured DBI slot spare):
+LMDB 1.0 keys each named database in the main byte-key catalog by its ASCII name plus a terminating NUL byte. Version `1` requires exactly eight named databases (leaving one configured DBI slot spare):
 
 | Database        | Key mode                  | Key                                               | Value                                                                                            |
 | --------------- | ------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -34,6 +34,7 @@ LMDB 1.0 keys each named database in the main byte-key catalog by its ASCII name
 | `resources`     | `MDB_INTEGERKEY` (32-bit) | Digest-derived `ResourceId`                       | 36-byte `ResourceDescriptor`                                                                     |
 | `dictionary`    | `MDB_INTEGERKEY` (32-bit) | `DictionaryId`                                    | Scalar-valid UTF-8 NFC bytes without a terminator                                                |
 | `file_manifest` | Byte key                  | Canonical `LibraryUri` zero-padded to 4-byte unit | `FileManifestHeader`, plus optional CUE carrier `totalFrames` and member `TrackId` array         |
+| `play_stats`    | `MDB_INTEGERKEY` (32-bit) | `TrackId` of a played Track                       | 12-byte `PlayStatsRecord`                                                                        |
 
 ## Keys and identifiers
 
@@ -59,7 +60,7 @@ All integer identifiers are unsigned 32-bit values and reserve `0` as invalid:
 
 `libraryId` identifies this physical database and its ID allocation history; YAML restore into a new database keeps the target database's own `libraryId`.
 
-The library revision (`meta` record `2`) is an unsigned 64-bit integer. Absence represents initial revision `0`; a present record must be 8 bytes in `1..UINT64_MAX - 1` (`0` and `UINT64_MAX` are invalid). Every committed write transaction increments the revision atomically; aborted or failed transactions leave it unchanged. Playback statistics must never advance the library revision ([decision 0019](../../../decision/0019-keep-play-statistics-off-the-library-revision.md)).
+The library revision (`meta` record `2`) is an unsigned 64-bit integer. Absence represents initial revision `0`; a present record must be 8 bytes in `1..UINT64_MAX - 1` (`0` and `UINT64_MAX` are invalid). Every committed write transaction increments the revision atomically; aborted or failed transactions leave it unchanged. Recording plays must never advance the library revision ([decision 0019](../../../decision/0019-keep-play-statistics-off-the-library-revision.md)); a YAML import that carries play statistics does, like any other import.
 
 `IdSpace` (`meta` record `3`) is required and is exactly 8 bytes:
 
@@ -215,13 +216,24 @@ Every segment's cold `duration` must equal `floor(frameCount * 1000 / sampleRate
 
 Stored segment ranges, ordinals, shared sample rates, and carrier `totalFrames` are immutable once created. Ordinary Track updates and manifest-fact refreshes preserve segment blocks, member lists, and `totalFrames`; single-Track create and relink reject segment Tracks. Carrier relink moves all remaining members atomically to a new URI, and deleting a segment Track removes its ID from the carrier's member list (retaining a valid 1-member carrier until the final member is deleted, which removes the manifest row).
 
+## Play statistics records
+
+Each `play_stats` value is a 12-byte `PlayStatsRecord` (4-byte aligned, no padding):
+
+| Offset | Field            | Size | Representation                                                                  |
+| -----: | ---------------- | ---: | ------------------------------------------------------------------------------- |
+|    `0` | `playCount`      | `4B` | Unsigned 32-bit count of counted plays; at least `1`                            |
+|    `4` | `lastPlayedTime` | `8B` | Low/high `uint32` halves of signed 64-bit Unix-epoch milliseconds; at least `1` |
+
+A row exists if and only if its Track has been played: a never-played Track has no row, so neither field needs its own absent value. Every key is also a `tracks_hot` key. Deleting a Track deletes its row in the same transaction, and clearing Tracks clears the table; no other path deletes a row. A row belongs to the Track rather than its file, so a rescan, relink, or move that keeps the `TrackId` keeps it.
+
 ## Validation rules
 
 Opening an existing non-empty database validates the complete environment in one coherent initialization transaction before exposing any store:
 
 1. **Main catalog and version gate:** Validates byte-key flags on the main database, reads the 8-byte `meta` magic/version prefix, and returns `NotSupported` for `libraryVersion > 1` or `CorruptData` for invalid magic or `libraryVersion == 0` before checking version-1 catalog closure or named-DBI flags.
-2. **Schema and metadata closure:** Requires exact 40-byte `MetadataHeader` (`flags == 0`, `reserved == 0`, non-nil `libraryId`), the exact seven named databases with their required key flags, optional 8-byte revision in `1..UINT64_MAX - 1`, and 8-byte `IdSpace` with `lastListId <= UINT32_MAX - 1`.
-3. **Store and cross-store invariants:** Validates `resources` (4-byte nonzero keys, 36-byte rows, unique digests, unbroken probe chains), `dictionary` (dense `1..N` keys, unique scalar-valid UTF-8 NFC), `tracks_hot` and `tracks_cold` (identical nonzero keys `<= lastTrackId`, canonical alignment/padding, valid blocks, UTF-8 NFC text, resolved `DictionaryId` and `ResourceId` references), bidirectional Track-to-manifest closure (`sum(max(1, segmentCount)) == trackCount`, valid carrier ordinals/extents/sample rates), and `lists` (nonzero keys `<= lastListId`, canonical layout, UTF-8 text limits, unique nonzero `orderTrackIds <= lastTrackId`, existing cycle-free parents).
+2. **Schema and metadata closure:** Requires exact 40-byte `MetadataHeader` (`flags == 0`, `reserved == 0`, non-nil `libraryId`), the exact eight named databases with their required key flags, optional 8-byte revision in `1..UINT64_MAX - 1`, and 8-byte `IdSpace` with `lastListId <= UINT32_MAX - 1`.
+3. **Store and cross-store invariants:** Validates `resources` (4-byte nonzero keys, 36-byte rows, unique digests, unbroken probe chains), `dictionary` (dense `1..N` keys, unique scalar-valid UTF-8 NFC), `tracks_hot` and `tracks_cold` (identical nonzero keys `<= lastTrackId`, canonical alignment/padding, valid blocks, UTF-8 NFC text, resolved `DictionaryId` and `ResourceId` references), bidirectional Track-to-manifest closure (`sum(max(1, segmentCount)) == trackCount`, valid carrier ordinals/extents/sample rates), `play_stats` (keys a subset of the `tracks_hot` keys, checked in the same walk; 12-byte rows with `playCount >= 1` and `lastPlayedTime >= 1`), and `lists` (nonzero keys `<= lastListId`, canonical layout, UTF-8 text limits, unique nonzero `orderTrackIds <= lastTrackId`, existing cycle-free parents).
 
 Any violation returns `CorruptData` with no partial library exposure. Validation runs in linear time relative to row counts and total byte size.
 

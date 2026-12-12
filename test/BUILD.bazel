@@ -514,6 +514,8 @@ cc_test(
         "library/ListWriterTest.cpp",
         "library/MetadataStoreTest.cpp",
         "library/MusicLibraryTest.cpp",
+        "library/PlayStatsLayoutTest.cpp",
+        "library/PlayStatsStoreTest.cpp",
         "library/RecordingDateTest.cpp",
         "library/ResourceLayoutTest.cpp",
         "library/ResourceStoreTest.cpp",

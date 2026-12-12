@@ -29,6 +29,8 @@ library:
       tags:
         - jazz
         - late
+      play-count: 3
+      last-played: 1700000300000
     - id: 3
       uri: Jazz/Example Quartet/Night Session (Live).wav
       segment:

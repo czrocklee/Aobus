@@ -24,6 +24,8 @@
 #include <ao/library/ListLayout.h>
 #include <ao/library/ListStore.h>
 #include <ao/library/MetadataLayout.h>
+#include <ao/library/PlayStatsLayout.h>
+#include <ao/library/PlayStatsStore.h>
 #include <ao/library/ResourceLayout.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackBuilder.h>
@@ -83,7 +85,7 @@ namespace ao::library::test
 
     void createLibraryMetadataHeader(std::filesystem::path const& path, std::uint32_t libraryVersion)
     {
-      auto env = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto env = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = lmdb::test::beginWriteTransaction(env);
       auto const metadataDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "meta");
       auto const header = MetadataHeader{
@@ -110,7 +112,7 @@ namespace ao::library::test
                              std::uint32_t const id,
                              std::span<std::byte const> const payload)
     {
-      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = beginWriteTransaction(environment);
       auto const database = openIntegerKeyDatabase(transaction, databaseName);
       REQUIRE(database.writer(transaction).create(id, payload));
@@ -131,7 +133,7 @@ namespace ao::library::test
                          std::uint32_t const lastTrackId,
                          std::uint32_t const lastListId)
     {
-      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = beginWriteTransaction(environment);
       library::test::coverRawIdSpace(transaction, lastTrackId, lastListId);
       REQUIRE(transaction.commit());
@@ -146,7 +148,7 @@ namespace ao::library::test
       REQUIRE(::mdb_env_create(&rawEnvironment) == MDB_SUCCESS);
       auto const environmentPtr =
         std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
-      REQUIRE(::mdb_env_set_maxdbs(environmentPtr.get(), 8) == MDB_SUCCESS);
+      REQUIRE(::mdb_env_set_maxdbs(environmentPtr.get(), 9) == MDB_SUCCESS);
       REQUIRE(::mdb_env_open(environmentPtr.get(), path.string().c_str(), MDB_NOTLS, 0644) == MDB_SUCCESS);
       auto* rawTransaction = static_cast<MDB_txn*>(nullptr);
       REQUIRE(::mdb_txn_begin(environmentPtr.get(), nullptr, 0, &rawTransaction) == MDB_SUCCESS);
@@ -167,7 +169,7 @@ namespace ao::library::test
                           std::span<std::byte const> const key,
                           std::span<std::byte const> const payload)
     {
-      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = beginWriteTransaction(environment);
       auto const database = openByteKeyDatabase(transaction, databaseName);
       REQUIRE(database.writer(transaction).create(key, payload));
@@ -179,7 +181,7 @@ namespace ao::library::test
                              std::uint32_t const id,
                              std::span<std::byte const> const payload)
     {
-      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = beginWriteTransaction(environment);
       auto const database = openIntegerKeyDatabase(transaction, databaseName);
       REQUIRE(database.writer(transaction).update(id, payload));
@@ -201,7 +203,7 @@ namespace ao::library::test
       REQUIRE(::mdb_env_create(&rawEnvironment) == MDB_SUCCESS);
       auto const environmentPtr =
         std::unique_ptr<MDB_env, decltype(&::mdb_env_close)>{rawEnvironment, &::mdb_env_close};
-      REQUIRE(::mdb_env_set_maxdbs(environmentPtr.get(), 8) == MDB_SUCCESS);
+      REQUIRE(::mdb_env_set_maxdbs(environmentPtr.get(), 9) == MDB_SUCCESS);
       REQUIRE(::mdb_env_open(environmentPtr.get(), path.string().c_str(), MDB_NOTLS, 0644) == MDB_SUCCESS);
       auto* rawTransaction = static_cast<MDB_txn*>(nullptr);
       REQUIRE(::mdb_txn_begin(environmentPtr.get(), nullptr, 0, &rawTransaction) == MDB_SUCCESS);
@@ -229,7 +231,7 @@ namespace ao::library::test
     // Writes a plain row at the main-catalog key that LMDB 1.0 gives the named database @p name.
     void addOrdinaryMainCatalogRow(std::filesystem::path const& path, std::string_view const name)
     {
-      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = beginWriteTransaction(environment);
       auto mainDatabaseRes = ByteKeyDatabase::main(transaction);
       REQUIRE(mainDatabaseRes);
@@ -375,7 +377,7 @@ namespace ao::library::test
     auto const countCatalogEntries = [&databasePath]
     {
       auto environment = openEnvironment(
-        databasePath, {.flags = kEnvNoTls, .maxDatabases = 8, .pinnedMapBytes = kTestMusicLibraryMapBytes});
+        databasePath, {.flags = kEnvNoTls, .maxDatabases = 9, .pinnedMapBytes = kTestMusicLibraryMapBytes});
       auto write = beginWriteTransaction(environment);
       auto const mainRes = ByteKeyDatabase::main(write);
       REQUIRE(mainRes);
@@ -482,11 +484,11 @@ namespace ao::library::test
 
     {
       auto const library = makeTestMusicLibrary(temp.path(), temp.path());
-      CHECK(detail::openValidationMetrics().namedDatabaseOpens == 7);
+      CHECK(detail::openValidationMetrics().namedDatabaseOpens == 8);
     }
 
     auto const reopened = makeTestMusicLibrary(temp.path(), temp.path());
-    CHECK(detail::openValidationMetrics().namedDatabaseOpens == 7);
+    CHECK(detail::openValidationMetrics().namedDatabaseOpens == 8);
   }
 
   TEST_CASE("MusicLibrary - admits only the exact current main catalog")
@@ -503,7 +505,7 @@ namespace ao::library::test
     SECTION("unknown named database")
     {
       {
-        auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 8});
+        auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 9});
         auto transaction = beginWriteTransaction(environment);
         std::ignore = openIntegerKeyDatabase(transaction, "future_extension");
         REQUIRE(transaction.commit());
@@ -654,7 +656,7 @@ namespace ao::library::test
     updateRawIntegerRow(temp.path(), "meta", kMetadataHeaderRecordId, enlargedHeader);
 
     {
-      auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = beginWriteTransaction(environment);
       std::ignore = openByteKeyDatabase(transaction, "future_extension");
       REQUIRE(transaction.commit());
@@ -773,7 +775,7 @@ namespace ao::library::test
     SECTION("missing id space")
     {
       {
-        auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 8});
+        auto environment = openEnvironment(temp.path(), {.flags = MDB_NOTLS, .maxDatabases = 9});
         auto transaction = beginWriteTransaction(environment);
         auto const database = openIntegerKeyDatabase(transaction, "meta");
         REQUIRE(database.writer(transaction).tryDelete(kIdSpaceRecordId));
@@ -1042,6 +1044,85 @@ namespace ao::library::test
       createRawManifestRow(temp.path(), "a.flac", TrackId{1});
       createRawManifestRow(temp.path(), "b.flac", TrackId{1});
       requireCorruptLibrary(temp.path());
+    }
+  }
+
+  TEST_CASE("MusicLibrary - admits play statistics only for existing Tracks")
+  {
+    using Instant = std::chrono::sys_time<std::chrono::milliseconds>;
+
+    auto const temp = ao::test::TempDir{};
+    auto const played =
+      PlayStats{.playCount = 4, .lastPlayedTime = Instant{std::chrono::milliseconds{1'700'000'000'000}}};
+    auto const validRow = makePlayStatsRecord(played);
+    initializeLibrary(temp.path());
+    createRawTrackPair(temp.path(), TrackId{2}, "a.flac");
+    createRawManifestRow(temp.path(), "a.flac", TrackId{2});
+    createRawTrackPair(temp.path(), TrackId{4}, "b.flac");
+    createRawManifestRow(temp.path(), "b.flac", TrackId{4});
+    coverRawIdSpace(temp.path(), 6, 0);
+
+    SECTION("a row for an existing Track")
+    {
+      createRawIntegerRow(temp.path(), "play_stats", 4, utility::bytes::view(validRow));
+      auto const libraryRes = openTestMusicLibrary(temp.path(), temp.path());
+      REQUIRE(libraryRes);
+      auto const transaction = libraryRes->readTransaction();
+      auto const reader = libraryRes->playStats().reader(transaction);
+      CHECK(reader.get(TrackId{4}) == played);
+      CHECK_FALSE(reader.get(TrackId{2}));
+    }
+
+    SECTION("reserved id zero")
+    {
+      createRawIntegerRow(temp.path(), "play_stats", 0, utility::bytes::view(validRow));
+      requireCorruptOpen(temp.path(), "Play statistics database contains the reserved id zero");
+    }
+
+    SECTION("a missing Track between existing ones")
+    {
+      createRawIntegerRow(temp.path(), "play_stats", 3, utility::bytes::view(validRow));
+      requireCorruptOpen(temp.path(), "Play statistics name Track 3, which does not exist");
+    }
+
+    SECTION("a missing Track after the last one")
+    {
+      createRawIntegerRow(temp.path(), "play_stats", 5, utility::bytes::view(validRow));
+      requireCorruptOpen(temp.path(), "Play statistics name Track 5, which does not exist");
+    }
+
+    SECTION("a Track above the id space")
+    {
+      createRawIntegerRow(temp.path(), "play_stats", 7, utility::bytes::view(validRow));
+      requireCorruptOpen(temp.path(), "Play statistics for Track 7 are above the id space's last Track id 6");
+    }
+
+    SECTION("a zero play count")
+    {
+      auto row = validRow;
+      row.playCount = 0;
+      createRawIntegerRow(temp.path(), "play_stats", 2, utility::bytes::view(row));
+      requireCorruptOpen(
+        temp.path(),
+        "Play statistics for Track 2 need a play count of at least 1 and a last-played time after the Unix epoch");
+    }
+
+    SECTION("a last-played time at the epoch")
+    {
+      auto row = validRow;
+      row.lastPlayedTimeLo = 0;
+      row.lastPlayedTimeHi = 0;
+      createRawIntegerRow(temp.path(), "play_stats", 2, utility::bytes::view(row));
+      requireCorruptOpen(
+        temp.path(),
+        "Play statistics for Track 2 need a play count of at least 1 and a last-played time after the Unix epoch");
+    }
+
+    SECTION("a row of the wrong size")
+    {
+      auto const bytes = utility::bytes::view(validRow);
+      createRawIntegerRow(temp.path(), "play_stats", 2, bytes.first(kPlayStatsRecordSize - 4));
+      requireCorruptOpen(temp.path(), "Play statistics for Track 2 hold 8 bytes rather than a 12-byte record");
     }
   }
 

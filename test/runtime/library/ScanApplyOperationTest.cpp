@@ -401,7 +401,7 @@ namespace ao::rt::test
     {
       auto environment = lmdb::test::openEnvironment(
         databasePath,
-        {.flags = lmdb::kEnvNoTls, .maxDatabases = 8, .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes});
+        {.flags = lmdb::kEnvNoTls, .maxDatabases = 9, .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
       auto const hotDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_hot");
       auto const coldDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
