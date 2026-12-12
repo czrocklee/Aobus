@@ -453,4 +453,73 @@ namespace ao::uimodel::test
     REQUIRE(optResult);
     CHECK(displayTexts(*optResult) == std::vector<std::string>{"久石譲"});
   }
+
+  TEST_CASE("TrackFilterCompleter - prefix successor crosses the DEL byte without signed overflow")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("DEL\x7FSong");
+    libraryFixture.addTrack("DELxSong");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    // The folded prefix ends in 0x7F; incrementing a signed char there would
+    // overflow, so the successor must go through unsigned arithmetic.
+    auto const delPrefix = std::string{"DEL\x7F"};
+    auto const optResult = completer.complete(delPrefix, delPrefix.size());
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"DEL\x7FSong"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - non-ASCII prefix bytes compare verbatim and are not word delimiters")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("Café Song");
+    libraryFixture.addTrack("Cafe Song");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const prefix = std::string{"caf\xC3\xA9"}; // UTF-8 "café"
+    auto const optResult = completer.complete(prefix, prefix.size());
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"Café Song"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - verifies word prefixes longer than the indexed key length")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("Song WonderfulWorld");
+    libraryFixture.addTrack("Song Wonderful");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    // 11 bytes: the word index only keeps the first 8, the exact matcher must
+    // verify the rest against the full value.
+    auto const prefix = std::string{"wonderfulwo"};
+    auto const optResult = completer.complete(prefix, prefix.size());
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"Song WonderfulWorld"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - rebuilds its prefix index when the aggregate generation changes")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("Alpha Song");
+    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const prefix = std::string{"alp"};
+    auto const optBefore = completer.complete(prefix, prefix.size());
+    REQUIRE(optBefore);
+    CHECK(displayTexts(*optBefore) == std::vector<std::string>{"Alpha Song"});
+
+    rt::test::addTrackAndPublish(libraryFixture.library(), changes, library::test::TrackSpec{.title = "Alpine Song"});
+
+    auto const optAfter = completer.complete(prefix, prefix.size());
+    REQUIRE(optAfter);
+    CHECK(displayTexts(*optAfter) == std::vector<std::string>{"Alpha Song", "Alpine Song"});
+  }
 } // namespace ao::uimodel::test

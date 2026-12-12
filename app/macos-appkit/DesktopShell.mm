@@ -755,12 +755,13 @@ namespace
   nativeCallback(
     [&]
     {
-      auto completer = ao::uimodel::TrackFilterCompleter{_sessionPtr->runtime().completion()};
+      auto completerPtr = std::make_unique<ao::uimodel::TrackFilterCompleter>(_sessionPtr->runtime().completion());
       auto& controllerPtr = toolbar != NO ? _toolbarSearchCompletionPtr : _searchCompletionPtr;
       controllerPtr = std::make_unique<ao::appkit::EntryCompletionAdapter>(
         field,
         _sessionPtr->catalog(),
-        [completer](std::string_view text, std::size_t cursor) mutable { return completer.complete(text, cursor); },
+        [completerPtr = std::move(completerPtr)](std::string_view text, std::size_t cursor) mutable
+        { return completerPtr->complete(text, cursor); },
         ao::appkit::EntryCompletionOptions{.acceptOnReturn = true});
     });
 }

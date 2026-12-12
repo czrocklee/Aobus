@@ -879,4 +879,80 @@ namespace ao::rt::test
 
     CHECK(ownerPtr->runtime().completion().tags().empty());
   }
+
+  TEST_CASE("CompletionService - aggregateGeneration bumps on spec and library change only")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "Alpha", .artist = "Artist A"});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto service = CompletionService{libraryFixture.library(), changes};
+    constexpr auto kFields = std::to_array({TrackField::Title, TrackField::Artist});
+    auto const spec = TrackValueVocabularySpec{.fields = kFields, .includeTags = true};
+
+    std::ignore = service.aggregateValues(spec);
+    auto const generation = service.aggregateGeneration();
+
+    // Repeated queries with an unchanged spec and library do not bump.
+    std::ignore = service.aggregateValues(spec);
+    CHECK(service.aggregateGeneration() == generation);
+
+    // A spec change bumps immediately.
+    constexpr auto kTitlesOnly = std::to_array({TrackField::Title});
+    std::ignore = service.aggregateValues({.fields = kTitlesOnly});
+    auto const specChangeGeneration = service.aggregateGeneration();
+    CHECK(specChangeGeneration != generation);
+
+    // Switching back bumps again.
+    std::ignore = service.aggregateValues(spec);
+    auto const restoredGeneration = service.aggregateGeneration();
+    CHECK(restoredGeneration != specChangeGeneration);
+
+    // A library change bumps once the next aggregateValues() rebuilds the snapshot.
+    addTrackAndPublish(
+      libraryFixture.library(), changes, library::test::TrackSpec{.title = "Beta", .artist = "Artist B"});
+    std::ignore = service.aggregateValues(spec);
+    CHECK(service.aggregateGeneration() != restoredGeneration);
+
+    // Steady again afterwards.
+    std::ignore = service.aggregateValues(spec);
+    CHECK(service.aggregateGeneration() == service.aggregateGeneration());
+  }
+
+  TEST_CASE("CompletionService - resolved aliases survive snapshot rebuilds without re-derivation")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "音乐", .artist = "周杰倫"});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::to_array({TrackField::Title, TrackField::Artist});
+
+    auto aggregate = service.aggregateValues({.fields = kFields});
+    auto const findValue = [](std::span<VocabularyEntry const> const entries, std::string_view const value)
+    { return std::ranges::find_if(entries, [&](VocabularyEntry const& entry) { return entry.value == value; }); };
+    auto const aggArtist = findValue(aggregate, "周杰倫");
+    auto const aggTitle = findValue(aggregate, "音乐");
+    REQUIRE(aggArtist != aggregate.end());
+    REQUIRE(aggTitle != aggregate.end());
+    CHECK(aliasValues(aggArtist->aliases) == std::vector<std::string>{"zhoujielun"});
+    CHECK(aliasValues(aggTitle->aliases) == std::vector<std::string>{"yinle"});
+    CHECK(policy.callCount("周杰倫") == 1);
+    CHECK(policy.callCount("音乐") == 1);
+
+    // An unrelated library change rebuilds the whole snapshot; unchanged texts
+    // keep their persisted alias records instead of being derived again.
+    addTrackAndPublish(
+      libraryFixture.library(), changes, library::test::TrackSpec{.title = "Unrelated", .artist = "Other"});
+    aggregate = service.aggregateValues({.fields = kFields});
+    auto const artistAfter = findValue(aggregate, "周杰倫");
+    auto const titleAfter = findValue(aggregate, "音乐");
+    REQUIRE(artistAfter != aggregate.end());
+    REQUIRE(titleAfter != aggregate.end());
+    CHECK(aliasValues(artistAfter->aliases) == std::vector<std::string>{"zhoujielun"});
+    CHECK(aliasValues(titleAfter->aliases) == std::vector<std::string>{"yinle"});
+    CHECK(policy.callCount("周杰倫") == 1);
+    CHECK(policy.callCount("音乐") == 1);
+  }
 } // namespace ao::rt::test
