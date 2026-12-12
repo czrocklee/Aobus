@@ -1210,10 +1210,10 @@ namespace ao::tui
       auto const now = std::chrono::steady_clock::now();
       auto const isDoubleClick = !mouse.control && !mouse.shift && _lastClickedTrack == hit.id &&
                                  _lastClickedList == _library.currentListId() &&
-                                 now - _lastTrackClickTime <= std::chrono::milliseconds{400};
+                                 now - _lastTrackClickedAt <= std::chrono::milliseconds{400};
       _lastClickedTrack = mouse.control || mouse.shift || isDoubleClick ? kInvalidTrackId : hit.id;
       _lastClickedList = _library.currentListId();
-      _lastTrackClickTime = now;
+      _lastTrackClickedAt = now;
 
       if (isDoubleClick)
       {

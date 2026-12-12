@@ -50,6 +50,12 @@ namespace clang::tidy::readability
         });
     }
 
+    bool isEventAtName(StringRef name)
+    {
+      StringRef const stem = name.ltrim('_');
+      return stem.size() > 2 && stem.ends_with("At");
+    }
+
     // Conversion / factory functions (fromX, toX, asX, makeX, parseX, convertX)
     // are named after their input or intent rather than their return type, so
     // they are exempt from the return-type noun convention.
@@ -71,8 +77,8 @@ namespace clang::tidy::readability
                                  });
     }
 
-    // Detects names that stack two time nouns, e.g. "elapsedDuration" or
-    // "nowTime": the stem ("elapsed", "now") is already a complete time concept,
+    // Detects names that stack two time nouns, e.g. "elapsedDuration", "nowTime"
+    // or "updatedAtTime": the stem is already a complete time concept,
     // so the trailing generic suffix is redundant. Returns the stem to suggest as
     // the rename, or an empty StringRef when the name is not redundant.
     //
@@ -109,13 +115,25 @@ namespace clang::tidy::readability
           stem = stem.drop_back();
         }
 
-        if (endsWithApprovedNoun(stem, kStrongStems))
+        if (endsWithApprovedNoun(stem, kStrongStems) || isEventAtName(stem))
         {
           return stem;
         }
       }
 
       return {};
+    }
+
+    // Dropping a span's suffix after an event-At stem would leave a span named
+    // like an instant, so that case asks for a new name instead.
+    StringRef redundantNameMessage(StringRef stem, bool isTimePoint)
+    {
+      if (!isTimePoint && isEventAtName(stem))
+      {
+        return "%0 name '%1' names an event instant ('%2'); name the span itself";
+      }
+
+      return "redundant %0 name '%1': stem '%2' is already a complete time noun; drop the trailing suffix";
     }
 
     bool isApprovedDurationName(StringRef name)
@@ -160,7 +178,7 @@ namespace clang::tidy::readability
 
     bool isApprovedTimePointName(StringRef name)
     {
-      if (isShortTimePointName(name))
+      if (isShortTimePointName(name) || isEventAtName(name))
       {
         return true;
       }
@@ -191,7 +209,8 @@ namespace clang::tidy::readability
 
     StringRef timePointNounSummaryText()
     {
-      return "time, timestamp, instant, deadline, point, epoch, mark, start, end, expiry, origin, now";
+      return "time, timestamp, instant, deadline, point, epoch, mark, start, end, expiry, origin, now, or an "
+             "event followed by At such as startedAt";
     }
   } // namespace
 
@@ -246,9 +265,7 @@ namespace clang::tidy::readability
       // but stacks two time nouns, so reject it before the approval pass.
       if (StringRef const stem = redundantStem(name); !stem.empty())
       {
-        diag(decl->getLocation(),
-             "redundant %0 name '%1': stem '%2' is already a complete time noun; drop the trailing suffix")
-          << category << name << stem;
+        diag(decl->getLocation(), redundantNameMessage(stem, isTimePoint)) << category << name << stem;
         return;
       }
 

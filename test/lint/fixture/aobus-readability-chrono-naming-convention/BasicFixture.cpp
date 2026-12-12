@@ -49,6 +49,14 @@ public:
   // POSITIVE
   std::chrono::milliseconds elapsedTime;
 
+  // An event instant is not valid for a span.
+  // POSITIVE
+  std::chrono::milliseconds startedAt;
+
+  // An event-At stem names an instant, so dropping the suffix cannot fix a span.
+  // POSITIVE | name the span itself
+  std::chrono::milliseconds startedAtDuration;
+
   // 'buffered' is a qualifier, not a time noun; the 'Duration' suffix carries it.
   // NEGATIVE
   std::chrono::milliseconds bufferedDuration;
@@ -93,11 +101,30 @@ public:
   // NEGATIVE
   std::chrono::steady_clock::time_point frameTime;
 
+  // An event followed by 'At' names the instant it happened.
+  // NEGATIVE
+  std::chrono::system_clock::time_point _updatedAt;
+
+  // A bare 'at' names no event.
+  // POSITIVE
+  std::chrono::steady_clock::time_point _at;
+
+  // 'at' must begin a camelCase segment.
+  // POSITIVE
+  std::chrono::steady_clock::time_point format;
+
+  // Redundant: 'updatedAt' already names an instant, so 'Time' is dead weight.
+  // POSITIVE | stem 'updatedAt'
+  std::chrono::system_clock::time_point updatedAtTime;
+
   // NEGATIVE
   std::chrono::steady_clock::time_point currentTime() const { return startTime; }
 
   // POSITIVE
   std::chrono::steady_clock::time_point current() const { return startTime; }
+
+  // NEGATIVE
+  std::chrono::steady_clock::time_point expiresAt() const { return startTime; }
 
   // Conversion / factory functions are exempt even without an approved suffix.
   // NEGATIVE

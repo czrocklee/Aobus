@@ -207,7 +207,7 @@ namespace ao::tui
 
     if (!_ownsTitle || *optTitle != _lastTitle)
     {
-      if (_ownsTitle && animationOnly && now - _lastWriteTime < kTitleAnimationInterval)
+      if (_ownsTitle && animationOnly && now - _lastWrittenAt < kTitleAnimationInterval)
       {
         return;
       }
@@ -217,7 +217,7 @@ namespace ao::tui
       // A throwing sink may have delivered the push before reporting failure.
       _ownsTitle = true;
       _lastTitle = std::move(*optTitle);
-      _lastWriteTime = now;
+      _lastWrittenAt = now;
 
       if (!tryWrite(escape))
       {

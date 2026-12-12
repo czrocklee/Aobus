@@ -15,8 +15,9 @@ namespace clang::tidy::readability
    *
    * std::chrono::duration declarations must end with a span noun (a measured
    * amount of time), while std::chrono::time_point declarations must end with a
-   * point noun (a specific instant). The two vocabularies are kept deliberately
-   * disjoint so that a span is never named like an instant or vice versa.
+   * point noun (a specific instant) or an event followed by "At" ("clickedAt").
+   * The two vocabularies share only the generic "time", so a span is otherwise
+   * never named like an instant or vice versa.
    *
    * Names that stack two time nouns (e.g. "elapsedDuration", "nowTime") are also
    * rejected: the stem already names a complete time concept, so the trailing
