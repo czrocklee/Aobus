@@ -22,6 +22,7 @@
 #include "LibraryScanController.h"
 #include "ListAuthoringController.h"
 #include "ListOrderController.h"
+#include "MainLoopWait.h"
 #include "MouseBindings.h"
 #include "NavigationPanel.h"
 #include "NotificationCenterPanel.h"
@@ -100,6 +101,7 @@
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/loop.hpp>
 #include <ftxui/component/screen_interactive.hpp>
+#include <ftxui/component/task.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/terminal.hpp>
@@ -134,6 +136,62 @@ namespace ao::tui
     constexpr auto kPlaybackTickInterval = std::chrono::milliseconds{250};
     constexpr std::int32_t kNotificationCenterPanelRows = 12;
 
+    // Bounds a wait that nothing ends, so work the wait cannot see keeps the
+    // cadence of FTXUI's own blocking loop: its private timers, such as Escape
+    // disambiguation and animation frames, and signals it only records, such as
+    // a resize delivered to another thread.
+    constexpr auto kFallbackTurnInterval = std::chrono::microseconds{16'666};
+    // Input bursts redraw at most 120 times a second; a wake that follows a
+    // turn without a redraw runs at once.
+    constexpr auto kMinRedrawInterval = std::chrono::microseconds{8'333};
+
+    struct TurnPacing final
+    {
+      MainLoopWait::Clock::time_point lastTurnStart{};
+      bool redrew = false;
+    };
+
+    // FTXUI picks up a task posted from outside a turn only on its next turn,
+    // so every such post must also wake the main-loop wait.
+    class LoopPoster final
+    {
+    public:
+      LoopPoster(ftxui::ScreenInteractive& screen, MainLoopWait& mainLoopWait)
+        : _screen{screen}, _mainLoopWait{mainLoopWait}
+      {
+      }
+
+      void post(ftxui::Task task) const
+      {
+        _screen.Post(std::move(task));
+        _mainLoopWait.wake();
+      }
+
+      void requestRedraw() const { post(ftxui::Event::Custom); }
+
+    private:
+      ftxui::ScreenInteractive& _screen;
+      MainLoopWait& _mainLoopWait;
+    };
+
+    void runTerminalTurn(ftxui::Loop& loop,
+                         MainLoopWait& mainLoopWait,
+                         ExitController& exitController,
+                         TurnPacing& pacing)
+    {
+      auto const earliestTime = std::exchange(pacing.redrew, false) ? pacing.lastTurnStart + kMinRedrawInterval
+                                                                    : MainLoopWait::Clock::time_point{};
+
+      if (mainLoopWait.waitUntil(earliestTime, pacing.lastTurnStart + kFallbackTurnInterval) ==
+          MainLoopWait::Outcome::Quit)
+      {
+        exitController.requestExit();
+      }
+
+      pacing.lastTurnStart = MainLoopWait::Clock::now();
+      loop.RunOnce();
+    }
+
     std::string terminalSoulFrame(Preferences const& preferences,
                                   audio::Transport const transport,
                                   uimodel::AobusSoulMotionFrame const& motion,
@@ -166,21 +224,21 @@ namespace ao::tui
       return formatter.format(transport.nowPlaying.trackId, soul);
     }
 
-    void refreshSettingsPreview(SettingsEditor& settings, ftxui::ScreenInteractive& screen)
+    void refreshSettingsPreview(SettingsEditor& settings, LoopPoster const& poster)
     {
       if (settings.tryRefreshTitlePreview())
       {
-        screen.PostEvent(ftxui::Event::Custom);
+        poster.requestRedraw();
       }
     }
 
-    void refreshWorkspaceInteraction(EventController& events, ftxui::ScreenInteractive& screen)
+    void refreshWorkspaceInteraction(EventController& events, LoopPoster const& poster)
     {
       events.syncWorkspaceGeometry();
 
       if (events.tryRetireHover())
       {
-        screen.PostEvent(ftxui::Event::Custom);
+        poster.requestRedraw();
       }
     }
 
@@ -485,13 +543,13 @@ namespace ao::tui
       signalExitPtr = std::make_unique<SignalExitWatcher>(onSignalExit);
     }
 
-    void scheduleLayoutCheckpoint(ftxui::ScreenInteractive& screen, bool& dirty, bool& requested)
+    void scheduleLayoutCheckpoint(LoopPoster const& poster, bool& dirty, bool& requested)
     {
       dirty = true;
 
       if (!std::exchange(requested, true))
       {
-        screen.PostEvent(ftxui::Event::Custom);
+        poster.requestRedraw();
       }
     }
 
@@ -1325,15 +1383,19 @@ namespace ao::tui
     auto coverDeliveryMode = coverDeliveryModeFor(options, preferences);
     auto keymap = uimodel::loadKeymap(*appConfigStorePtr, defaultKeymap());
     auto keymapPlan = KeymapPlan{keymap};
-    // Declared before the runtime owner so the executor's borrowed screen reference
-    // remains valid through runtime shutdown and destruction.
+    // Declared before the runtime owner so the executor's borrowed screen and
+    // main-loop wait remain valid through runtime shutdown and destruction.
+    // The wait also outlives every later thread that posts to the loop.
+    auto const mainLoopWaitPtr = createTerminalMainLoopWait();
+    auto& mainLoopWait = *mainLoopWaitPtr;
     auto screen = ftxui::ScreenInteractive::FullscreenAlternateScreen();
+    auto const loopPoster = LoopPoster{screen, mainLoopWait};
     screen.TrackMouse(preferences.mouseEnabled);
     // Keyboard Ctrl-C is Event::CtrlC while ISIG is off. Keep FTXUI from
     // exiting after the shell consumes that event so the App exit gate can
     // retire scan presentation and leave the loop.
     screen.ForceHandleCtrlC(false);
-    auto executorPtr = std::make_unique<Executor>(screen);
+    auto executorPtr = std::make_unique<Executor>(screen, mainLoopWait);
     auto* const executor = executorPtr.get();
     auto runtimeRes = rt::AppRuntimeOwner::open(rt::AppRuntimeDependencies{
       .executorPtr = std::move(executorPtr),
@@ -1372,7 +1434,7 @@ namespace ao::tui
     // Declared before every frontend observer so reverse destruction retires
     // all callback targets before Runtime stops producers and its executor.
     auto const runtimeShutdown = gsl_lite::finally([&runtimeOwner] { runtimeOwner.shutdown(); });
-    auto requestRefresh = [&screen] { screen.PostEvent(ftxui::Event::Custom); };
+    auto requestRefresh = [&loopPoster] { loopPoster.requestRedraw(); };
     auto shell = ShellInteractionModel{};
     auto layoutStateStore = LayoutStateStore{options.libraryRoot, runtime.library().snapshot().libraryId()};
     auto restoredColumnLayouts = uimodel::TrackColumnLayouts::Snapshot{};
@@ -1411,7 +1473,7 @@ namespace ao::tui
                        layoutStateDirty);
     };
     auto requestLayoutCheckpoint = [&]
-    { scheduleLayoutCheckpoint(screen, layoutStateDirty, layoutCheckpointRequested); };
+    { scheduleLayoutCheckpoint(loopPoster, layoutStateDirty, layoutCheckpointRequested); };
     // Interactive layout edits only resize columns; they do not change row path demand.
     auto const columnLayoutsSub =
       trackColumnLayouts.signalChanged().connect([&](ListId const) { requestLayoutCheckpoint(); });
@@ -1587,7 +1649,7 @@ namespace ao::tui
         activeEvents->cancelTransientInteractions();
         shell.closeInput();
       },
-      .postExit = [&screen] { screen.Post(screen.ExitLoopClosure()); },
+      .postExit = [&screen, &loopPoster] { loopPoster.post(screen.ExitLoopClosure()); },
       .hasPendingSubmittedWrite = makeSubmittedWriteGate(trackEdit, listAuthoring),
     }};
     activeExit = &exitController;
@@ -1676,7 +1738,13 @@ namespace ao::tui
       .soulSettling = soulSettling,
       .soulClock = {},
     };
-    auto const rendererPtr = ftxui::Renderer([&frameRenderer] { return frameRenderer(); });
+    auto turnPacing = TurnPacing{};
+    auto const rendererPtr = ftxui::Renderer(
+      [&frameRenderer, &turnPacing]
+      {
+        turnPacing.redrew = true;
+        return frameRenderer();
+      });
 
     auto const componentPtr =
       ftxui::CatchEvent(rendererPtr, [&](ftxui::Event const& event) { return events.tryHandleEvent(event); });
@@ -1691,14 +1759,14 @@ namespace ao::tui
     auto loop = ftxui::Loop{&screen, componentPtr};
     auto const refreshTick =
       PeriodicRefresh{kPlaybackTickInterval,
-                      [&screen, &clockTickActive, &activityAutoDismissActive, &soulSettling]
+                      [&loopPoster, &clockTickActive, &activityAutoDismissActive, &soulSettling]
                       {
                         if (clockTickActive.load() || activityAutoDismissActive.load() || soulSettling.load())
                         {
-                          screen.PostEvent(ftxui::Event::Custom);
+                          loopPoster.requestRedraw();
                         }
                       }};
-    onSignalExit = [&screen, requestGracefulExit] { screen.Post(requestGracefulExit); };
+    onSignalExit = [&loopPoster, requestGracefulExit] { loopPoster.post(requestGracefulExit); };
     signalExitPtr = std::make_unique<SignalExitWatcher>(onSignalExit);
     auto const signalExitRetirement = gsl_lite::finally([&signalExitPtr] { signalExitPtr.reset(); });
 
@@ -1706,9 +1774,9 @@ namespace ao::tui
 
     while (!loop.HasQuitted())
     {
-      loop.RunOnceBlocking();
+      runTerminalTurn(loop, mainLoopWait, exitController, turnPacing);
 
-      refreshSettingsPreview(settings, screen);
+      refreshSettingsPreview(settings, loopPoster);
       std::ignore = terminalTitle.setFormat(preferences.terminalTitleFormat);
       auto const& titleTransport = playback.snapshot().transport;
       auto const titleSoul = terminalSoulFrame(preferences,
@@ -1719,7 +1787,7 @@ namespace ao::tui
                            titleSoul,
                            std::chrono::steady_clock::now(),
                            {.transport = titleTransport.transport, .reducedMotion = preferences.reducedMotion});
-      refreshWorkspaceInteraction(events, screen);
+      refreshWorkspaceInteraction(events, loopPoster);
       frameTimer.recordPresentIfDrawn();
 
       if (std::exchange(layoutCheckpointRequested, false))
