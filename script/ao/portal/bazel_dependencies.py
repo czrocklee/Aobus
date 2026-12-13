@@ -1215,6 +1215,25 @@ def _lexy_interface(roots: list[Path], host: str, version: str, evidence: Path) 
     return {"header_dirs": [str(include)]}
 
 
+def _verify_overlay_revision(identity: dict[str, Any], name: str) -> None:
+    """Reject an SDK port built before its patch-carrying overlay revision.
+
+    Contract checks compare versions without the vcpkg port revision, so an
+    SDK provisioned from the official port would otherwise pass.
+    """
+    overlay_path = native.PROJECT_ROOT / providers.VCPKG_DIRECTORY / f"ports/{name}/vcpkg.json"
+    overlay = native.read_json(overlay_path)
+    version = next(
+        overlay[key] for key in ("version", "version-semver", "version-date", "version-string") if key in overlay
+    )
+    expected = f"{version}#{overlay['port-version']}" if overlay.get("port-version") else version
+    installed = identity["packages"][name]["version"]
+    if installed != expected:
+        raise native.BazelWorkspaceError(
+            f"{name} {installed} does not match its {expected} overlay; run `ao setup deps` for this SDK"
+        )
+
+
 def _stb_interface(roots: list[Path], host: str, version: str) -> dict[str, Any]:
     marker = "stb/stb_image_resize2.h" if host == "linux" else "stb_image_resize2.h"
     include = native.header_root(roots, marker)
@@ -1273,7 +1292,14 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
             raise native.BazelWorkspaceError(
                 f"{source} {versions[package['name']]} does not satisfy {dependency_policy.CONTRACT_PATH}"
             )
-    common_evidence = native.evidence([providers.POLICY, contract_path])
+    # Admission compares these native SDK ports with their overlays; watch
+    # the overlays so a changed one reruns it.
+    overlay_manifests = [
+        native.PROJECT_ROOT / providers.VCPKG_DIRECTORY / f"ports/{package['name']}/vcpkg.json"
+        for package in groups[group]
+        if host != "linux" and package["name"] in {"ftxui", "stb"}
+    ]
+    common_evidence = native.evidence([providers.POLICY, contract_path, *overlay_manifests])
     base["provider"]["evidence"].extend(common_evidence)
     base["allowed_roots"].extend(item["path"] for item in common_evidence)
     for selected_group, packages in groups.items():
@@ -1371,6 +1397,8 @@ def resolve_dependencies(tree: Path, config: str, *, group: str, prefix: str | N
                 continue
             if name == "ftxui" or (name == "cli11" and host != "linux"):
                 selected["linkage"] = "static"
+            if name == "ftxui" and host != "linux":
+                _verify_overlay_revision(identity, name)
             metadata = _has_metadata(spec, selected["modules"])
             if name == "stb":
                 patches.append(_manual_patch(spec, name, _stb_interface(roots, host, versions[name])))

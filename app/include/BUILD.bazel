@@ -82,6 +82,23 @@ cc_library(
 )
 
 cc_library(
+    name = "macos_systemmedia_headers",
+    hdrs = ["ao/systemmedia/macos/MediaPlayerAdapter.h"],
+    includes = ["."],
+    target_compatible_with = ["@platforms//os:macos"],
+    visibility = ["//app/systemmedia:__pkg__"],
+)
+
+cc_library(
+    name = "windows_systemmedia_headers",
+    hdrs = ["ao/systemmedia/windows/SmtcBridge.h"],
+    includes = ["."],
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//app/systemmedia:__pkg__"],
+    deps = ["//include:utility_headers"],
+)
+
+cc_library(
     name = "systemmedia_headers",
     hdrs = glob(["ao/systemmedia/linux/*.h"]),
     includes = ["."],

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <ao/Error.h>
+
 // Use the SDK entry point for HWND without leaking the macro that collides with XAML.
 #pragma push_macro("GetCurrentTime")
 #include <windows.h>
@@ -26,10 +28,13 @@ namespace ao::uimodel
   class PlaybackActions;
 }
 
-namespace ao::winui
+namespace ao::systemmedia
 {
   class SmtcBridge;
+}
 
+namespace ao::winui
+{
   /// Playback commands that survive shell rebuilds, and the window's optional system media controls.
   class MainWindowPlayback final
   {
@@ -43,17 +48,17 @@ namespace ao::winui
     MainWindowPlayback& operator=(MainWindowPlayback&&) = delete;
 
     void bindCommands(uimodel::PlaybackActions& actions) noexcept;
-    void bindSystemMediaControls(HWND window,
-                                 rt::PlaybackService& playback,
-                                 uimodel::PlaybackActions& actions,
-                                 rt::ResourceByteMemoryCache& resourceBytes,
-                                 async::Runtime& asyncRuntime);
+    Result<> bindSystemMediaControls(HWND window,
+                                     rt::PlaybackService& playback,
+                                     uimodel::PlaybackActions& actions,
+                                     rt::ResourceByteMemoryCache& resourceBytes,
+                                     async::Runtime& asyncRuntime);
     void unbind() noexcept;
     void playPause();
     void stop();
 
   private:
-    std::unique_ptr<SmtcBridge> _smtcPtr;
+    std::unique_ptr<systemmedia::SmtcBridge> _smtcPtr;
     // Session-owned; bound at frame activation and cleared before the session is released.
     uimodel::PlaybackActions* _actions = nullptr;
   };

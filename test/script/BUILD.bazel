@@ -415,6 +415,7 @@ _REPO_DATA = {
         "//:VERSION.txt",
         "//:config/bazel/dependencies.json",
         "//:config/dependency-contract.json",
+        "//:config/vcpkg/ports/ftxui/vcpkg.json",
         "//:config/vcpkg/ports/stb/vcpkg.json",
         "//:config/nixpkgs.json",
     ],

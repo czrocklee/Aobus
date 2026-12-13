@@ -282,6 +282,22 @@ class StbInterfaceTest(unittest.TestCase):
         )
 
 
+class FtxuiOverlayRevisionTest(unittest.TestCase):
+    # The official port reports the same upstream version as the overlay, so
+    # only the port revision tells an SDK without the overlay's patches apart.
+    def test_an_sdk_built_from_the_official_port_is_rejected(self):
+        identity = {"packages": {"ftxui": {"version": "7.0.3"}}}
+        with self.assertRaisesRegex(
+            native.BazelWorkspaceError, r"ftxui 7\.0\.3 does not match its 7\.0\.3#1 overlay; run `ao setup deps`"
+        ):
+            dependencies._verify_overlay_revision(identity, "ftxui")
+
+    def test_an_sdk_built_from_the_overlay_is_accepted(self):
+        overlay = native.read_json(native.PROJECT_ROOT / "config/vcpkg/ports/ftxui/vcpkg.json")
+        identity = {"packages": {"ftxui": {"version": f"{overlay['version-semver']}#{overlay['port-version']}"}}}
+        dependencies._verify_overlay_revision(identity, "ftxui")
+
+
 class NativeFrontendArtifactTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="aobus-native-frontend-")

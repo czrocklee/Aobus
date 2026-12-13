@@ -110,11 +110,10 @@ CONSTRUCTION_CHAINS: tuple[ConstructionChain, ...] = (
         steps=("TrackListController(ViewService&, WorkspaceService&, Library&, TrackColumnLayouts&, MessageCatalog)",),
     ),
     ConstructionChain(
-        leaf="winui.SmtcBridge",
-        path="app/windows-winui/platform/SmtcBridge.h",
+        leaf="systemmedia.SmtcBridge",
+        path="app/include/ao/systemmedia/windows/SmtcBridge.h",
         steps=(
-            "SmtcBridge(HWND, DispatcherQueue, PlaybackService&, PlaybackActions&, ResourceByteMemoryCache&,"
-            " async::Runtime&)",
+            "SmtcBridge::create(HWND, PlaybackService&, PlaybackActions&, ResourceByteMemoryCache&, async::Runtime&)",
         ),
     ),
 )

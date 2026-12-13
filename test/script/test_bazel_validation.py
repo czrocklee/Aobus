@@ -113,6 +113,24 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertIn(gtk, errors[0])
         self.assertEqual(set(deferred), {media})
 
+    def test_tui_system_media_backends_defer_only_while_system_media_is_disabled(self):
+        shared = ["app/tui/SystemMedia.h", "app/tui/SystemMediaNone.cpp"]
+        for platform, backend in (
+            ("linux", "app/tui/SystemMediaLinux.cpp"),
+            ("macos", "app/tui/SystemMediaMacos.mm"),
+            ("windows", "app/tui/SystemMediaWindows.cpp"),
+        ):
+            with self.subTest(platform=platform):
+                disabled = _document(platform=platform, gtk=False, system_media=False)
+                orphans, skipped = validation.authored_cpp_audit([disabled], [backend, *shared])
+                self.assertEqual(orphans, shared)
+                self.assertEqual(skipped, {backend: "system-media frontend disabled"})
+
+                enabled = _document(platform=platform, gtk=False)
+                orphans, skipped = validation.authored_cpp_audit([enabled], [backend])
+                self.assertEqual(orphans, [backend])
+                self.assertFalse(skipped)
+
     def test_linux_regression_requires_an_owner_even_without_frontends(self):
         source = self.registration("test/linux/library/DictionaryPublicationTest.cpp")
         for platform in ("linux", "macos", "windows"):

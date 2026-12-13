@@ -3,6 +3,7 @@
 
 #include "Executor.h"
 
+#include "MainLoopWait.h"
 #include <ao/Contract.h>
 
 #include <ftxui/component/screen_interactive.hpp>
@@ -11,8 +12,8 @@
 
 namespace ao::tui
 {
-  Executor::Executor(ftxui::ScreenInteractive& screen)
-    : _screen{screen}
+  Executor::Executor(ftxui::ScreenInteractive& screen, MainLoopWait& mainLoopWait)
+    : _screen{screen}, _mainLoopWait{mainLoopWait}
   {
   }
 
@@ -21,6 +22,7 @@ namespace ao::tui
     try
     {
       _screen.Post([this] { drainQueuedTasks(); });
+      _mainLoopWait.wake();
     }
     catch (...)
     {

@@ -1,6 +1,6 @@
 # Linux MPRIS system-media integration
 
-`ao_system_media_linux` (`app/systemmedia/linux/`, public headers under `app/include/ao/systemmedia/linux/`) implements the shared Linux D-Bus MPRIS adapter for [GTK](gtk.md) and [TUI](tui.md) over `rt::PlaybackService`, `uimodel::PlaybackActions`, GIO, and host callbacks, with no GTK or FTXUI dependency. Exact D-Bus interfaces, properties, and metadata mappings belong to the [MPRIS reference](../../reference/linux/mpris.md).
+`//app/systemmedia:linux` (`app/systemmedia/linux/`, public headers under `app/include/ao/systemmedia/linux/`) implements the shared Linux D-Bus MPRIS adapter for [GTK](gtk.md) and [TUI](tui.md) over `rt::PlaybackService`, `uimodel::PlaybackActions`, GIO, and host callbacks, with no GTK or FTXUI dependency. Exact D-Bus interfaces, properties, and metadata mappings belong to the [MPRIS reference](../../reference/linux/mpris.md).
 
 ## Bus session and executor transfer
 
@@ -24,7 +24,7 @@ The bridge subscribes to playback and command availability only after acquiring 
 
 Bus, authentication, registration, or name-ownership failures log a warning and leave the session inert without posting user notifications or disturbing playback; post-acquisition attachment exceptions clean up partial subscriptions, join the bus thread, and propagate to the executor fatal boundary.
 
-Linux builds enable `ao_system_media_linux` by default (`//bazel:system_media_enabled`, independent of `//bazel:gtk_enabled`; see [build guide](../../development/build.md)). TUI accepts portable `--system-media=auto|off` on all platforms (`off` skips bridge, thread, and artwork setup; `auto` is a no-op when disabled at build time, lacking a session bus, or running on Windows/macOS).
+Linux builds enable `//app/systemmedia:linux` by default (`//bazel:system_media_enabled`, independent of `//bazel:gtk_enabled`; see [build guide](../../development/build.md)). The [TUI `--system-media` option](../../reference/tui/command.md) skips all MPRIS bridge, thread, and artwork setup in `off` mode; `auto` stays inert when the Linux build excludes the adapter or cannot reach a usable session bus.
 
 On retirement, the bridge revokes owner callbacks, subscriptions, and artwork interests before stopping the private context. The context unregisters objects, runs an asynchronous connection flush bounded by a `250ms` deadline, initiates local `close` (which also cancels pending socket I/O and releases the bus name), waits for both async-close completion and connection-closed observation, drains queued native completions, and joins the dedicated thread without requiring further frontend-executor turns.
 

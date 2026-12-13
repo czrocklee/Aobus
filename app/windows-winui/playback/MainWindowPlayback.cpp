@@ -3,13 +3,13 @@
 
 #include "playback/MainWindowPlayback.h"
 
-#include "platform/SmtcBridge.h"
+#include <ao/Error.h>
+#include <ao/systemmedia/windows/SmtcBridge.h>
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 
-#include <winrt/Microsoft.UI.Dispatching.h>
-
-#include <memory>
+#include <expected>
+#include <utility>
 
 namespace ao::winui
 {
@@ -24,18 +24,21 @@ namespace ao::winui
     _actions = &actions;
   }
 
-  void MainWindowPlayback::bindSystemMediaControls(HWND window,
-                                                   rt::PlaybackService& playback,
-                                                   uimodel::PlaybackActions& actions,
-                                                   rt::ResourceByteMemoryCache& resourceBytes,
-                                                   async::Runtime& asyncRuntime)
+  Result<> MainWindowPlayback::bindSystemMediaControls(HWND window,
+                                                       rt::PlaybackService& playback,
+                                                       uimodel::PlaybackActions& actions,
+                                                       rt::ResourceByteMemoryCache& resourceBytes,
+                                                       async::Runtime& asyncRuntime)
   {
-    _smtcPtr = std::make_unique<SmtcBridge>(window,
-                                            winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread(),
-                                            playback,
-                                            actions,
-                                            resourceBytes,
-                                            asyncRuntime);
+    auto bridgeRes = systemmedia::SmtcBridge::create(window, playback, actions, resourceBytes, asyncRuntime);
+
+    if (!bridgeRes)
+    {
+      return std::unexpected{std::move(bridgeRes.error())};
+    }
+
+    _smtcPtr = std::move(*bridgeRes);
+    return {};
   }
 
   void MainWindowPlayback::unbind() noexcept

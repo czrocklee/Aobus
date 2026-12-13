@@ -8,8 +8,10 @@
 #include <shcore.h>
 #include <winrt/base.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <span>
 #include <utility>
 
 namespace ao::winui::test
@@ -39,15 +41,19 @@ namespace ao::winui::test
     REQUIRE(prepared);
     auto randomAccessStream = makeMemoryRandomAccessStream(std::move(prepared));
     REQUIRE(randomAccessStream);
+    CHECK(randomAccessStream.Size() == expected.size());
 
     auto stream = winrt::com_ptr<IStream>{};
     winrt::check_hresult(::CreateStreamOverRandomAccessStream(
       winrt::get_unknown(randomAccessStream), __uuidof(IStream), stream.put_void()));
-    auto actual = std::array<std::byte, expected.size()>{};
+    // One spare byte shows that the stream ends at the last prepared byte.
+    auto actual = std::array<std::byte, expected.size() + 1>{};
     ULONG readCount = 0;
     winrt::check_hresult(stream->Read(actual.data(), static_cast<ULONG>(actual.size()), &readCount));
 
-    CHECK(readCount == actual.size());
-    CHECK(actual == expected);
+    REQUIRE(readCount == expected.size());
+    CHECK(std::ranges::equal(std::span{actual}.first(expected.size()), expected));
+    winrt::check_hresult(stream->Read(actual.data(), static_cast<ULONG>(actual.size()), &readCount));
+    CHECK(readCount == 0);
   }
 } // namespace ao::winui::test

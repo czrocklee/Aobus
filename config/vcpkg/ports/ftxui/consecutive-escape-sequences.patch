@@ -1,0 +1,154 @@
+Backport upstream 182ef70cd4dc1109d06e66361a9da86445928578, "fix: handle
+consecutive escape sequences" (#1345), without its CHANGELOG entry. FTXUI
+7.0.3 predates it.
+
+An ESC inside an unfinished sequence was eaten with that sequence, and the
+rest of the next sequence came out as characters: Escape followed by a mouse
+report produced text. idle-timeout.patch keeps a lone Escape pending for its
+full 50 ms, which makes the overlap more likely.
+
+diff --git a/src/ftxui/component/terminal_input_parser.cpp b/src/ftxui/component/terminal_input_parser.cpp
+index 7212298..00789d7 100644
+--- a/src/ftxui/component/terminal_input_parser.cpp
++++ b/src/ftxui/component/terminal_input_parser.cpp
+@@ -134,6 +134,19 @@ void TerminalInputParser::Send(TerminalInputParser::Output output) {
+       pending_.clear();
+       return;
+ 
++    case RESYNC: {
++      // The bytes accumulated so far can't be continued by the one at
++      // |position_|, which starts a new sequence. Emit the truncated prefix and
++      // parse the remaining bytes again.
++      std::string next = pending_.substr(position_);
++      pending_.resize(position_);
++      Send(SPECIAL);
++      pending_ = std::move(next);
++      position_ = -1;
++      Send(Parse());
++      return;
++    }
++
+     case CHARACTER:
+       out_(Event::Character(std::move(pending_)));
+       pending_.clear();
+@@ -300,6 +313,10 @@ TerminalInputParser::Output TerminalInputParser::ParseESC() {
+     case ']':
+       return ParseOSC();
+ 
++    // An ESC is not allowed inside a sequence. This one starts a new one.
++    case '\x1B':
++      return RESYNC;
++
+     // Expecting 2 characters.
+     case ' ':
+     case '#':
+@@ -313,6 +330,9 @@ TerminalInputParser::Output TerminalInputParser::ParseESC() {
+       if (!Eat()) {
+         return UNCOMPLETED;
+       }
++      if (Current() == '\x1B') {
++        return RESYNC;
++      }
+       return SPECIAL;
+     }
+     // Expecting 1 character:
+@@ -443,9 +463,9 @@ TerminalInputParser::Output TerminalInputParser::ParseCSI() {
+       }
+     }
+ 
+-    // Invalid ESC in CSI.
++    // Invalid ESC in CSI. It starts a new sequence.
+     if (Current() == '\x1B') {
+-      return SPECIAL;
++      return RESYNC;
+     }
+   }
+ }
+diff --git a/src/ftxui/component/terminal_input_parser.hpp b/src/ftxui/component/terminal_input_parser.hpp
+index 4f1f30c..567cd96 100644
+--- a/src/ftxui/component/terminal_input_parser.hpp
++++ b/src/ftxui/component/terminal_input_parser.hpp
+@@ -27,6 +27,7 @@ class TerminalInputParser {
+   enum Type {
+     UNCOMPLETED,
+     DROP,
++    RESYNC,
+     CHARACTER,
+     MOUSE,
+     CURSOR_POSITION,
+diff --git a/src/ftxui/component/terminal_input_parser_test.cpp b/src/ftxui/component/terminal_input_parser_test.cpp
+index a8c4056..415eb61 100644
+--- a/src/ftxui/component/terminal_input_parser_test.cpp
++++ b/src/ftxui/component/terminal_input_parser_test.cpp
+@@ -83,6 +83,71 @@ TEST(Event, EscapeFast) {
+   EXPECT_EQ(received_events[1], Event::AltB);
+ }
+ 
++TEST(Event, EscapeKeyImmediatelyFollowedByMouse) {
++  std::vector<Event> received_events;
++  auto parser = TerminalInputParser(
++      [&](Event event) { received_events.push_back(std::move(event)); });
++
++  for (const char c :
++       {'\x1B', '\x1B', '[', '<', '3', '5', ';', '1', '2', ';', '4', 'M'}) {
++    parser.Add(c);
++  }
++
++  ASSERT_EQ(2u, received_events.size());
++  EXPECT_EQ(Event::Escape, received_events[0]);
++  EXPECT_TRUE(received_events[1].is_mouse());
++  EXPECT_EQ(Mouse::None, received_events[1].mouse().button);
++  EXPECT_EQ(Mouse::Moved, received_events[1].mouse().motion);
++  EXPECT_EQ(12, received_events[1].mouse().x);
++  EXPECT_EQ(4, received_events[1].mouse().y);
++}
++
++TEST(Event, RepeatedEscapeKey) {
++  std::vector<Event> received_events;
++  auto parser = TerminalInputParser(
++      [&](Event event) { received_events.push_back(std::move(event)); });
++
++  for (const char c : {'\x1B', '\x1B', '\x1B'}) {
++    parser.Add(c);
++  }
++  parser.Timeout(50);
++
++  ASSERT_EQ(3u, received_events.size());
++  EXPECT_EQ(Event::Escape, received_events[0]);
++  EXPECT_EQ(Event::Escape, received_events[1]);
++  EXPECT_EQ(Event::Escape, received_events[2]);
++}
++
++// An escape sequence interrupted in the middle must not eat the ESC starting
++// the next one.
++TEST(Event, TruncatedCSIFollowedByArrowKey) {
++  std::vector<Event> received_events;
++  auto parser = TerminalInputParser(
++      [&](Event event) { received_events.push_back(std::move(event)); });
++
++  for (const char c : {'\x1B', '[', '1', '2', '\x1B', '[', 'A'}) {
++    parser.Add(c);
++  }
++
++  ASSERT_EQ(2u, received_events.size());
++  EXPECT_EQ(Event::Special("\x1B[12"), received_events[0]);
++  EXPECT_EQ(Event::ArrowUp, received_events[1]);
++}
++
++TEST(Event, TruncatedSS3FollowedByArrowKey) {
++  std::vector<Event> received_events;
++  auto parser = TerminalInputParser(
++      [&](Event event) { received_events.push_back(std::move(event)); });
++
++  for (const char c : {'\x1B', 'O', '\x1B', '[', 'A'}) {
++    parser.Add(c);
++  }
++
++  ASSERT_EQ(2u, received_events.size());
++  EXPECT_EQ(Event::Special("\x1BO"), received_events[0]);
++  EXPECT_EQ(Event::ArrowUp, received_events[1]);
++}
++
+ TEST(Event, MouseLeftClickPressed) {
+   std::vector<Event> received_events;
+   auto parser = TerminalInputParser(

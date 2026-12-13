@@ -11,12 +11,12 @@ Command aliases and fixed modal keys are unversioned; modal workflows and render
 | `--database <path>`       | Library database directory; defaults to `<root>/.aobus/library`; normalized to an absolute path                                                            |
 | `--config <path>`         | Workspace and playback-session file; defaults to `<root>/.aobus/tui-workspace.yaml`; normalized to an absolute path; must not alias another TUI state file |
 | `--cover-art-mode <mode>` | `auto`, `kitty`, `blocks`, or `off`; overrides the saved cover-art renderer for this session (default preference: `auto`)                                  |
-| `--system-media <mode>`   | `auto` (default) or `off`; `off` constructs no adapter, native bus thread, or MPRIS artwork cache                                                          |
+| `--system-media <mode>`   | `auto` (default) or `off`; `off` creates no adapter, native session, media thread, or system-media artwork request                                         |
 | `--log-level <level>`     | `trace`, `debug`, `info`, `warn`, `error`, `critical`, or `off` (case-insensitive)                                                                         |
 | `--version`               | Prints `Aobus TUI <version>` and exits                                                                                                                     |
 
 Per-library List navigation visibility, column layouts, and presentation preferences always use `<root>/.aobus/tui_layout.yaml` (not relocated by `--config`). Startup exits with a diagnostic if it cannot prepare the workspace configuration directory or if `--config` aliases `tui_layout.yaml` or global `<config>/tui.yaml`.
-`--system-media` is accepted on every platform; `auto` activates the [Linux MPRIS adapter](../linux/mpris.md) only in Linux builds with system-media support and degrades silently without autolaunch or reconnect when the session bus is absent or unusable.
+`--system-media` is accepted on every platform. With built-in support, `auto` enables [Linux MPRIS](../linux/mpris.md), registers Windows System Media Transport Controls (SMTC), or publishes through the experimental macOS Now Playing adapter. A missing Linux bus never causes autolaunch or reconnect; Windows registration failure leaves the TUI usable and logs the failure. On builds without support, including default macOS TUI builds, both modes do nothing. See [optional frontend features](../../development/build.md#optional-frontend-features) for the macOS opt-in.
 
 ## Shortcut overrides and Settings
 

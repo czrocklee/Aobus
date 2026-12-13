@@ -43,7 +43,7 @@ build tree and query the owning resolver (`shell.nix`, the tree's
 
 `shell.nix` fetches the exact `config/nixpkgs.json` tarball hash, overrides
 source-hashed packages (`lmdb`, `fast-float`, `lexy`, `fakeit`, `stb`, `spdlog`,
-`rapidyaml`), and asserts exact version parity with
+`rapidyaml`, `ftxui`), and asserts exact version parity with
 `script/ao/{toolchain,bazel-toolchain,buildifier,prettier}.json`. Moving
 `config/nixpkgs.json` across a tool version change requires updating the
 corresponding tool contract and cross-platform locks in the same change. Linux
@@ -78,6 +78,26 @@ Repository overlays under `config/vcpkg/ports/` are short-lived exceptions:
   `//test:yaml_emission_test` (using independent JSON/PyYAML parsing) and
   bounded alias budgets in `lib/utility/RymlAdapter.cpp` with
   `//test:utility_test` and `//test:runtime_test`.
+- **`config/vcpkg/ports/ftxui`:** Applies two patches, matching `shell.nix`.
+  `idle-timeout.patch` reports each idle millisecond to the terminal input
+  parser once. FTXUI 7.0.3 passes the whole idle time on every poll and the
+  parser adds the values up, so the TUI's frequent turns would end the 50 ms
+  `Escape` disambiguation early and split escape sequences or UTF-8 characters
+  that arrive over several reads. `consecutive-escape-sequences.patch`
+  backports upstream #1345, without which an `Escape` still pending when a
+  mouse report arrives turns that report into text. Retire each patch when an
+  FTXUI release carries its fix and both Nixpkgs and the vcpkg baseline ship
+  that release; verify with the split-input cases in `//test:tui_test` on Linux
+  and macOS. Retire the overlay's revision check in
+  `script/ao/portal/bazel_dependencies.py` with the overlay.
+
+Version contracts ignore the vcpkg port revision. On Windows and macOS, SDK
+admission therefore also requires the installed `ftxui` to carry its overlay's
+version and port revision, and `stb` its overlay's version string. An SDK
+provisioned before either overlay changed fails and names `ao setup deps`. Other
+overlay changes, such as a new `ryml` patch, still pass an old SDK: rerun
+`./ao setup deps` (`ao.bat` on Windows) for each SDK tree that builds the
+checkout.
 
 ### Windows App SDK and Runtime
 

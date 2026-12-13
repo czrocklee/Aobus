@@ -55,7 +55,7 @@ When no tracks are marked, editing commands target the focused track:
   - On **Metadata**, `Ctrl+D` clears a field across all target tracks and `Ctrl+G` restores that field's loaded state. Press `Enter` on **Conductor**, **Ensemble**, or **Soloist** to edit that category's Credits, or `Ctrl+O` to edit all Credit kinds (`Ctrl+S` stages Credits into **Track Properties**; `Escape` cancels only the Credits child; see [Edit Credits](edit-metadata.md#edit-credits)).
   - With no child editor open, `Ctrl+S` commits scalar fields, staged Credits, and tags together. If the library changed while the editor was open, press `Ctrl+R` to reload current values (prompting before discarding unsaved edits).
 
-## Inspect panels, audio outputs, and Linux MPRIS
+## Inspect panels, audio outputs, and system media
 
 | Default key     | Surface or action                                                                                            |
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -69,13 +69,13 @@ When no tracks are marked, editing commands target the focused track:
 
 - **Detail Credits shortcuts:** While **Detail** has focus, press `Ctrl+K` to open all Credit kinds for the active selection, or `1`–`9` to open Credit kinds **Conductor** through **Engineer** directly.
 - **Linux audio outputs (`o` or `:output`):** Select PipeWire outputs (and toggle **Let system use other outputs**) or reselect invalidated direct ALSA endpoints ([Configure PipeWire and ALSA outputs](play-music.md#configure-pipewire-and-alsa-outputs)). When a previously saved ALSA device is absent, verify which row is focused before pressing `Enter`—Aobus does not switch outputs until you confirm a row.
-- **Linux system media (`--system-media`):** On Linux builds with MPRIS support, each TUI process registers a distinct **Aobus TUI** name on the D-Bus session bus ([Linux MPRIS reference](../reference/linux/mpris.md)). Pass `--system-media=off` to disable MPRIS:
+- **System media (`--system-media`):** Linux TUI sessions appear as **Aobus TUI** on the D-Bus session bus ([Linux MPRIS reference](../reference/linux/mpris.md)). Windows TUI publishes Now Playing information and accepts system Play, Pause, Stop, Previous, and Next commands. Pass `--system-media=off` to opt out for one launch:
 
   ```bash
   aobus-tui --library /music --system-media=off
   ```
 
-  Default `auto` mode stays inert when no session bus is available; on non-Linux builds, `--system-media` is accepted as a no-op.
+  Without a usable system media service, the TUI still works. Default macOS TUI builds accept the option but do not register a session.
 
 ## Customize workspace, mouse, Settings, and exit
 

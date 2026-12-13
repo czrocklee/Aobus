@@ -152,6 +152,8 @@ def _environment_impl(ctx):
             ctx.watch(root.get_child(name))
         ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ryml/escape-scalar-nul.patch")))
         ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ryml/limit-alias-expansion.patch")))
+        ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ftxui/consecutive-escape-sequences.patch")))
+        ctx.watch(ctx.path(Label("//:config/vcpkg/ports/ftxui/idle-timeout.patch")))
         arguments.extend(["--test-launcher", str(ctx.path("check-tool-test-launcher.json"))])
         interpreter = _quote(python) if python else '"$AO_NIX_PORTAL_PYTHON"'
         command = "exec " + interpreter + " -I -S -B -X utf8 -X "
