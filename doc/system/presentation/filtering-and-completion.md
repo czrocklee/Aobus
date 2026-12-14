@@ -30,7 +30,7 @@ Filtering narrows view membership via an ad-hoc `(baseListId, filterExpression)`
 `CompletionService` builds and caches live library vocabularies on its single owner thread (asserted on construction, access, invalidation, and rebuild; `LibraryChanges` notifications must be marshalled onto that executor):
 
 - **Invalidation and single-pass scan:** committed track insertions, mutations, deletions, and library resets mark the shared snapshot dirty; List-only commits leave caches valid. On the next non-empty request, `CompletionService` scans `TrackStore` once (hot and cold data) to count live non-empty inline titles, tags, custom metadata keys, dictionary-backed scalar fields (via `TrackFieldDefinition`'s typed query bridge), all-credit names and non-empty roles, and per-kind credit names (including `Performer` and non-first credit entries, at most one vote per track per vocabulary, ignoring unused append-only dictionary IDs).
-- **Materialization and locale ordering:** individual vocabularies resolve live IDs lazily on first read and sort by descending frequency → active locale collation key (computed once per entry) → raw NFC bytes. Replacing the text-ordering policy marks materialized vectors stale while retaining frequency counts and lazy alias records. Aggregate vocabularies (`aggregateValues(spec)`) merge equal text across requested fields and tags (retaining dictionary alias handles deterministically when merging with inline titles) and remain unordered so Quick Filter can rank only matching candidates.
+- **Materialization and locale ordering:** individual vocabularies materialize their entries on first read and sort by descending frequency → active locale collation key (computed once per entry) → raw NFC bytes. Replacing the text-ordering policy invalidates only the sorted vocabularies, not the frequency counts, alias records, or unordered aggregate. `aggregateValues(spec)` adds the votes for equal text across requested fields and tags. Quick Filter ranks only matching candidates.
 
 ## Tiered matching, romanized aliases, and replacement
 
@@ -40,7 +40,9 @@ Candidate matching compares the query prefix in three strict tiers (a higher-fre
 2. ASCII-case-insensitive prefix starting after an ASCII non-alphanumeric delimiter (without fuzzy matching or Unicode word segmentation, so `pinnock` matches `Trevor Pinnock` while `innock` and `pinnok` do not).
 3. Lowercase ASCII romanized alias prefix of at least three ASCII letters/digits (disabled whenever the typed prefix contains any non-ASCII byte).
 
-When an interactive `CompletionAliasPolicy` (`IcuCompletionAliases`) is injected, lazy snapshot-scoped aliases are derived independently of UI locale and never persisted or used during predicate evaluation:
+`CompletionService` derives aliases lazily. Inline titles and dictionary entries with identical text share the result, even when it is empty. Each snapshot rebuild keeps cached results only for text that is still live in at least one vocabulary. Eviction checks titles and published dictionary IDs without consulting the reverse index being prepared by a writer. Consumers borrow alias spans only for the lifetime of the materialized vocabulary.
+
+The interactive `CompletionAliasPolicy` (`IcuCompletionAliases`) derives aliases independently of UI locale. Admitted text containing U+0000 remains available for literal matching but receives no alias. Aliases are never written to the library or used during predicate evaluation:
 
 | Source text shape     | Derived ASCII alias                                                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

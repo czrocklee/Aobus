@@ -69,6 +69,17 @@ namespace ao::i18n::test
     CHECK(aliasesFor(*policyPtr, "").empty());
   }
 
+  TEST_CASE("IcuCompletionAliases - ASCII and text containing NUL are ineligible for aliases")
+  {
+    auto const policyPtr = createIcuCompletionAliasPolicy();
+    CHECK_FALSE(policyPtr->canHaveAliases(""));
+    CHECK_FALSE(policyPtr->canHaveAliases("plain text"));
+    CHECK_FALSE(policyPtr->canHaveAliases(std::string_view{"a\0b", 3}));
+    CHECK_FALSE(policyPtr->canHaveAliases(std::string_view{"周\0杰", 7}));
+    CHECK(policyPtr->canHaveAliases("周杰倫"));
+    CHECK(policyPtr->canHaveAliases("Dvořák"));
+  }
+
   TEST_CASE("IcuCompletionAliases - caller storage is replaced and admitted text is enforced")
   {
     auto const policyPtr = createIcuCompletionAliasPolicy();

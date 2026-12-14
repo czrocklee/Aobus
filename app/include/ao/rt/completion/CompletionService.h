@@ -7,6 +7,7 @@
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
 #include <ao/library/Credits.h>
+#include <ao/utility/TransparentStringHash.h>
 
 #include <array>
 #include <cstddef>
@@ -17,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 namespace ao::library
@@ -57,6 +59,9 @@ namespace ao::rt
     CompletionService(CompletionService&&) = delete;
     CompletionService& operator=(CompletionService&&) = delete;
 
+    /// Returned entries and alias spans are borrowed until the next snapshot rebuild or service destruction.
+    /// Replacing the ordering policy also invalidates ordered vocabularies; changing the aggregate spec
+    /// invalidates the previous aggregate only.
     std::span<VocabularyEntry const> tags();
     std::span<VocabularyEntry const> customKeys();
     std::span<VocabularyEntry const> valuesFor(TrackField field);
@@ -74,7 +79,6 @@ namespace ao::rt
     {
       DictionaryId id;
       std::uint32_t frequency = 0;
-      std::uint32_t aliasIndex = 0;
     };
 
     enum class Vocabulary : std::uint8_t
@@ -90,6 +94,12 @@ namespace ao::rt
     static constexpr std::size_t kVocabularyCount =
       static_cast<std::size_t>(Vocabulary::FirstKindNames) + library::kCreditKindCount;
 
+    struct AliasRecord final
+    {
+      std::vector<std::string> aliases;
+      bool live = false;
+    };
+
     struct VocabularyCache final
     {
       bool ready = false;
@@ -103,28 +113,6 @@ namespace ao::rt
     std::span<VocabularyEntry const> vocabularyEntries(Vocabulary vocabulary);
     std::span<DictionaryFrequency const> fieldFrequencies(TrackField field);
 
-    class AliasRecord final
-    {
-    public:
-      std::span<std::string const> resolve(CompletionAliasPolicy const& policy, std::string_view text);
-
-    private:
-      bool _resolved = false;
-      std::vector<std::string> _values;
-    };
-
-    enum class AliasSource : std::uint8_t
-    {
-      Dictionary,
-      Title,
-    };
-
-    struct AliasHandle final
-    {
-      AliasSource source;
-      std::size_t index;
-    };
-
     // The cached vocabularies carry no synchronization: every access (lazy rebuilds and dirty
     // invalidation) must happen on the thread that constructed the service. This holds today because
     // every LibraryChanges delivery is marshalled onto the main thread before the subscription
@@ -134,11 +122,10 @@ namespace ao::rt
     void invalidate();
     void ensureSnapshot();
     void rebuildSnapshot();
-    void materializeValues(TrackField field);
+    void pruneAliases(std::size_t unmatchedByTitle);
+    std::vector<VocabularyEntry> sortedDictionaryVocabulary(std::span<DictionaryFrequency const> frequencies);
+    std::span<std::string const> aliasesFor(std::string_view text);
     void materializeAggregateValues();
-    std::span<std::string const> aliasesForDictionary(std::size_t aliasIndex, std::string_view text);
-    std::span<std::string const> aliasesForTitle(std::size_t titleIndex, std::string_view text);
-    std::span<std::string const> aliasesFor(AliasHandle handle, std::string_view text);
 
     library::MusicLibrary const& _library;
     TextOrderingPolicy const* _textOrderingPolicy = nullptr;
@@ -154,8 +141,9 @@ namespace ao::rt
     std::vector<VocabularyEntry> _titleFrequencies;
     std::array<VocabularyCache, kVocabularyCount> _vocabularies;
     std::array<std::vector<DictionaryFrequency>, kTrackFieldCount> _valueFrequencies;
-    std::vector<AliasRecord> _dictionaryAliases;
-    std::vector<AliasRecord> _titleAliases;
+    // Materializing another vocabulary may grow this map while earlier entries still borrow its alias spans.
+    std::unordered_map<std::string, AliasRecord, utility::TransparentStringHash, utility::TransparentStringEqual>
+      _aliases;
 
     std::vector<TrackField> _aggregateFields;
     bool _aggregateIncludesTags = false;

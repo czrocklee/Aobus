@@ -139,6 +139,12 @@ namespace ao::rt::test
     constexpr std::size_t kCompletionCjkTrackCount = 5155;
     constexpr std::size_t kCompletionHanValueCount = 1619;
     constexpr std::size_t kCompletionKanaValueCount = 225;
+    constexpr std::size_t kCompletionAsciiEntries = kCompletionAsciiTrackCount + 1000 + 500 + 100 + 50;
+    constexpr std::size_t kCompletionCjkEntries =
+      kCompletionCjkTrackCount + kCompletionHanValueCount + kCompletionKanaValueCount + 2;
+    constexpr std::size_t kCompletionCjkAliasBytes =
+      (kCompletionHanValueCount * std::string_view{"zhoujielun0000"}.size()) +
+      ((kCompletionKanaValueCount + 1) * std::string_view{"hikaru"}.size()) + std::string_view{"yinle"}.size();
     constexpr std::size_t kCompletionLookupLimit = 8;
     constexpr auto kCompletionFields = std::to_array({
       TrackField::Title,
@@ -183,6 +189,8 @@ namespace ao::rt::test
     {
       std::uint64_t checksum = 0;
       std::size_t generatedKeyBytes = 0;
+      std::size_t entryCount = 0;
+      std::uint64_t totalFrequency = 0;
     };
 
     struct CompletionReviewHarness final
@@ -644,6 +652,21 @@ namespace ao::rt::test
         auto const finish = std::chrono::steady_clock::now();
         elapsed.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(finish - start).count());
         checksum += result.checksum;
+
+        if (measurement.scenario == "snapshot-materialization" || measurement.scenario == "snapshot-reset")
+        {
+          CAPTURE(index, measurement.dataset, measurement.scenario, measurement.optPolicy);
+          CHECK(result.entryCount ==
+                (measurement.dataset == "completion-cjk" ? kCompletionCjkEntries : kCompletionAsciiEntries));
+          CHECK(result.totalFrequency == measurement.inputCount * 5);
+        }
+
+        if (index != 0 && result.generatedKeyBytes != generatedKeyBytes && measurement.capability == "completion-alias")
+        {
+          CAPTURE(index, measurement.dataset, measurement.scenario, generatedKeyBytes, result.generatedKeyBytes);
+          FAIL("Alias bytes changed between samples of the same workload");
+        }
+
         generatedKeyBytes = result.generatedKeyBytes;
       }
 
@@ -723,18 +746,18 @@ namespace ao::rt::test
       }
     }
 
-    OperationResult materializeCompletionAliases(CompletionReviewHarness& harness)
+    OperationResult materializeCompletionAliases(CompletionService& service)
     {
-      invalidateCompletionSnapshot(harness);
-      auto const entries = harness.service.aggregateValues(TrackValueVocabularySpec{
+      auto const entries = service.aggregateValues(TrackValueVocabularySpec{
         .fields = kCompletionFields,
         .includeTags = true,
       });
-      auto result = OperationResult{.checksum = entries.size() + 1};
+      auto result = OperationResult{.entryCount = entries.size()};
 
       for (auto const& entry : entries)
       {
-        result.checksum += entry.value.size() + entry.frequency + entry.aliases.size();
+        result.totalFrequency += entry.frequency;
+        result.checksum += entry.value.size() + entry.aliases.size();
 
         for (auto const& alias : entry.aliases)
         {
@@ -1023,28 +1046,52 @@ namespace ao::rt::test
       auto libraryFixture = MusicLibraryFixture{};
       populateCompletionLibrary(libraryFixture, dataset, trackCount);
 
+      auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+      auto const materializeFresh = [&](CompletionAliasPolicy const* policy)
       {
-        auto harness = CompletionReviewHarness{libraryFixture, nullptr};
-        measurements.push_back(measureCompletionAlias(
-          "disabled",
-          "snapshot-materialization",
-          std::string{dataset},
-          trackCount,
-          warmups,
-          samples,
-          [&] { return materializeCompletionAliases(harness); },
-          false));
-      }
+        auto service = CompletionService{libraryFixture.library(), changes, nullptr, policy};
+        return materializeCompletionAliases(service);
+      };
+      measurements.push_back(measureCompletionAlias(
+        "disabled",
+        "snapshot-materialization",
+        std::string{dataset},
+        trackCount,
+        warmups,
+        samples,
+        [&] { return materializeFresh(nullptr); },
+        false));
 
       auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
-      auto harness = CompletionReviewHarness{libraryFixture, aliasPolicyPtr.get()};
       measurements.push_back(measureCompletionAlias("icu-transliteration",
                                                     "snapshot-materialization",
                                                     std::string{dataset},
                                                     trackCount,
                                                     warmups,
                                                     samples,
-                                                    [&] { return materializeCompletionAliases(harness); }));
+                                                    [&] { return materializeFresh(aliasPolicyPtr.get()); }));
+      CAPTURE(dataset);
+      REQUIRE(measurements.back().optByteMetric);
+      auto const freshAliasBytes = measurements.back().optByteMetric->count;
+      CHECK(freshAliasBytes == (dataset == "completion-cjk" ? kCompletionCjkAliasBytes : 0));
+
+      auto harness = CompletionReviewHarness{libraryFixture, aliasPolicyPtr.get()};
+      std::ignore = materializeCompletionAliases(harness.service);
+      auto const revisionBeforeResets = harness.changes.appliedRevision();
+      measurements.push_back(measureCompletionAlias("icu-transliteration",
+                                                    "snapshot-reset",
+                                                    std::string{dataset},
+                                                    trackCount,
+                                                    warmups,
+                                                    samples,
+                                                    [&]
+                                                    {
+                                                      invalidateCompletionSnapshot(harness);
+                                                      return materializeCompletionAliases(harness.service);
+                                                    }));
+      CHECK(harness.changes.appliedRevision() == revisionBeforeResets + warmups + samples);
+      REQUIRE(measurements.back().optByteMetric);
+      CHECK(measurements.back().optByteMetric->count == freshAliasBytes);
 
       if (dataset == "completion-cjk")
       {
@@ -1091,7 +1138,7 @@ namespace ao::rt::test
       }
     }
 
-    std::size_t expectedMeasurementCount = 51;
+    std::size_t expectedMeasurementCount = 53;
 
     if (auto optDataset = makeRealLibraryDataset(); optDataset)
     {

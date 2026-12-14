@@ -35,7 +35,6 @@ namespace ao::i18n
   {
     constexpr auto kKanaTransformId = std::string_view{"Any-Latin; Latin-ASCII; Lower"};
     constexpr auto kHanTransformId = std::string_view{"Han-Latin; Latin-ASCII; Lower"};
-    constexpr unsigned char kAsciiMax = 0x7fU;
 
     struct TextShape final
     {
@@ -213,6 +212,11 @@ namespace ao::i18n
     class IcuCompletionAliasPolicy final : public rt::CompletionAliasPolicy
     {
     public:
+      bool canHaveAliases(std::string_view const admittedUtf8Text) const noexcept override
+      {
+        return !utility::isAsciiText(admittedUtf8Text) && !admittedUtf8Text.contains('\0');
+      }
+
       Result<> makeAliasesInto(std::vector<std::string>& output, std::string_view const admittedUtf8Text) const override
       {
         output.clear();
@@ -222,8 +226,7 @@ namespace ao::i18n
           return makeError(Error::Code::InvalidInput, "Completion alias text contains an embedded NUL");
         }
 
-        if (std::ranges::all_of(
-              admittedUtf8Text, [](char const ch) { return static_cast<unsigned char>(ch) <= kAsciiMax; }))
+        if (utility::isAsciiText(admittedUtf8Text))
         {
           return {};
         }

@@ -13,6 +13,7 @@
 #include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/library/Credits.h>
 #include <ao/library/DictionaryStore.h>
@@ -24,7 +25,9 @@
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -42,7 +45,7 @@ namespace ao::rt::test
 {
   namespace
   {
-    class RecordingCompletionAliasPolicy final : public CompletionAliasPolicy
+    class RecordingCompletionAliasPolicy : public CompletionAliasPolicy
     {
     public:
       Result<> makeAliasesInto(std::vector<std::string>& output, std::string_view const text) const override
@@ -65,6 +68,10 @@ namespace ao::rt::test
         else if (text == "音乐")
         {
           output.emplace_back("yinle");
+        }
+        else if (text == "Echo Set")
+        {
+          output.emplace_back("echoes");
         }
 
         return {};
@@ -147,9 +154,13 @@ namespace ao::rt::test
     completion.setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const>{std::move(*germanPolicyRes)});
     CHECK(pairs(completion.valuesFor(TrackField::Artist)) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"ä", 1}, {"z", 1}});
+    constexpr auto kFields = std::array{TrackField::Artist};
+    auto const aggregate = completion.aggregateValues({.fields = kFields});
+    REQUIRE(aggregate.size() == 2);
     completion.setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const>{std::move(*swedishPolicyRes)});
     CHECK(pairs(completion.valuesFor(TrackField::Artist)) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"z", 1}, {"ä", 1}});
+    CHECK(completion.aggregateValues({.fields = kFields}).data() == aggregate.data());
   }
 
   TEST_CASE("CompletionService - equal locale keys fall back to raw NFC bytes")
@@ -452,6 +463,122 @@ namespace ao::rt::test
     CHECK(policy.callCount("王菲") == 2);
   }
 
+  TEST_CASE("CompletionService - credit names and roles retain aliases alongside tags and custom keys after insertion")
+  {
+    class SelectiveAliasPolicy final : public RecordingCompletionAliasPolicy
+    {
+    public:
+      bool canHaveAliases(std::string_view const text) const noexcept override { return text != "Literal Only"; }
+    };
+
+    auto fixture = MusicLibraryFixture{};
+    fixture.addTrack(library::test::TrackSpec{
+      .credits = {{.name = "王菲", .kind = library::CreditKind::Soloist, .role = "Echo Set"}},
+      .tags = {"Literal Only", "周杰倫"},
+      .customMetadata = {{"音乐", "Value"}},
+    });
+    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto policy = SelectiveAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, nullptr, &policy};
+    auto const checkSnapshot = [&](std::uint32_t const tagFrequency)
+    {
+      CAPTURE(tagFrequency);
+      CHECK(sortedPairs(service.tags()) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Literal Only", tagFrequency}, {"周杰倫", 1}});
+      auto const names = service.creditNames(library::CreditKind::Soloist);
+      auto const roles = service.creditRoles();
+      auto const keys = service.customKeys();
+      REQUIRE(names.size() == 1);
+      REQUIRE(roles.size() == 1);
+      REQUIRE(keys.size() == 1);
+      CHECK(aliasValues(names.front().aliases) == std::vector<std::string>{"wangfei"});
+      CHECK(aliasValues(roles.front().aliases) == std::vector<std::string>{"echoes"});
+      CHECK(aliasValues(keys.front().aliases) == std::vector<std::string>{"yinle"});
+      CHECK(policy.callCount("王菲") == 1);
+      CHECK(policy.callCount("Echo Set") == 1);
+      CHECK(policy.callCount("音乐") == 1);
+      CHECK(policy.callCount("周杰倫") == 1);
+      CHECK(policy.callCount("Literal Only") == 0);
+    };
+
+    checkSnapshot(1);
+    addTrackAndPublish(fixture.library(), changes, library::test::TrackSpec{.tags = {"Literal Only"}});
+    checkSnapshot(2);
+  }
+
+  TEST_CASE("CompletionService - widely separated live IDs keep independent votes across 256 tracks")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto transaction = library::test::writeTransaction(fixture.library());
+    REQUIRE(library::test::physicalDictionary(transaction).intern("Earlier"));
+
+    for (std::size_t index = 1; index < 512; ++index)
+    {
+      REQUIRE(library::test::physicalDictionary(transaction)
+                .intern(index == 256 ? "Later" : std::format("Retired {}", index)));
+    }
+
+    REQUIRE(library::test::physicalDictionary(transaction).intern("Echo Set"));
+    auto const track = library::test::TrackSpec{
+      .title = "Later",
+      .artist = "Later",
+      .credits =
+        {
+          {.name = "Earlier", .kind = library::CreditKind::Conductor, .role = "Earlier"},
+          {.name = "Later", .kind = library::CreditKind::Conductor, .role = "Echo Set"},
+          {.name = "Echo Set", .kind = library::CreditKind::Soloist, .role = "Later"},
+          {.name = "Later", .kind = library::CreditKind::Soloist, .role = "Echo Set"},
+        },
+      .tags = {"Earlier", "Echo Set", "Later"},
+    };
+    REQUIRE(transaction.apply(
+      [&](library::LibraryWrite& write) -> Result<>
+      {
+        for (std::size_t index = 0; index < 254; ++index)
+        {
+          library::test::addTrack(fixture.library(),
+                                  write,
+                                  library::test::TrackSpec{.title = "Later",
+                                                           .artist = "Earlier",
+                                                           .credits = {{.name = "Earlier", .role = "Later"}},
+                                                           .uri = std::format("track-{}.flac", index)});
+        }
+
+        library::test::addTrack(fixture.library(), write, track);
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, nullptr, &policy};
+
+    CHECK(pairs(service.creditNames()) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Earlier", 255}, {"Echo Set", 1}, {"Later", 1}});
+    CHECK(pairs(service.creditRoles()) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Later", 255}, {"Earlier", 1}, {"Echo Set", 1}});
+    constexpr auto kFields = std::array{TrackField::Title, TrackField::Artist, TrackField::Conductor};
+    CHECK(sortedPairs(service.aggregateValues({.fields = kFields, .includeTags = true})) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Earlier", 256}, {"Echo Set", 1}, {"Later", 258}});
+    REQUIRE(policy.callCount("Echo Set") == 1);
+    REQUIRE(policy.callCount("Earlier") == 1);
+
+    addTrackAndPublish(fixture.library(), changes, track);
+    CHECK(pairs(service.creditNames()) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Earlier", 256}, {"Echo Set", 2}, {"Later", 2}});
+    CHECK(pairs(service.creditRoles()) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Later", 256}, {"Earlier", 2}, {"Echo Set", 2}});
+    CHECK(sortedPairs(service.aggregateValues({.fields = kFields, .includeTags = true})) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Earlier", 258}, {"Echo Set", 2}, {"Later", 262}});
+    auto const tags = service.tags();
+    auto const echo = std::ranges::find(tags, std::string_view{"Echo Set"}, &VocabularyEntry::value);
+    REQUIRE(echo != tags.end());
+    CHECK(pairs(tags) ==
+          std::vector<std::pair<std::string, std::uint32_t>>{{"Earlier", 2}, {"Echo Set", 2}, {"Later", 2}});
+    CHECK(aliasValues(echo->aliases) == std::vector<std::string>{"echoes"});
+    CHECK(policy.callCount("Earlier") == 1);
+    CHECK(policy.callCount("Echo Set") == 1);
+  }
+
   TEST_CASE("CompletionService - snapshot invalidation retires stale aliases")
   {
     auto libraryFixture = MusicLibraryFixture{};
@@ -476,8 +603,10 @@ namespace ao::rt::test
     CHECK(policy.callCount("王菲") == 1);
   }
 
-  TEST_CASE("CompletionService - one library snapshot serves every live vocabulary")
+  TEST_CASE("CompletionService - one library snapshot serves every vocabulary until insertion or reset publication")
   {
+    auto const resetOnly = GENERATE(false, true);
+    CAPTURE(resetOnly);
     auto libraryFixture = MusicLibraryFixture{};
     library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
                                                 library::test::TrackSpec{
@@ -504,7 +633,7 @@ namespace ao::rt::test
       asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(libraryFixture.library()), changes};
     auto task = executeInteractiveMutationAsync(
       writeLane.captureSubmission(),
-      [&libraryFixture](library::LibraryWrite& write) -> Result<OperationOutcome<TrackId>>
+      [&libraryFixture, resetOnly](library::LibraryWrite& write) -> Result<OperationOutcome<TrackId>>
       {
         auto const trackId = library::test::addTrackWithUniqueFixtureUri(libraryFixture.library(),
                                                                          write,
@@ -515,7 +644,11 @@ namespace ao::rt::test
                                                                            .tags = {"Second Tag"},
                                                                            .customMetadata = {{"Second Key", "Value"}},
                                                                          });
-        return Changed<TrackId>{.value = trackId, .changeSet = LibraryChangeSet{.tracksInserted = {trackId}}};
+        return Changed<TrackId>{
+          .value = trackId,
+          .changeSet =
+            resetOnly ? LibraryChangeSet{.libraryReset = true} : LibraryChangeSet{.tracksInserted = {trackId}},
+        };
       });
     auto future = asyncRuntime.spawn(std::move(task));
     changesExecutor.checkQueued();
@@ -878,5 +1011,139 @@ namespace ao::rt::test
     auto ownerPtr = makeStateOnlyRuntime(tempDir);
 
     CHECK(ownerPtr->runtime().completion().tags().empty());
+  }
+
+  TEST_CASE("CompletionService - embedded NUL leaves the original text and unrelated ICU spellings available")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const withNul = std::string{"周\0杰", 7};
+    fixture.addTrack(library::test::TrackSpec{.title = withNul, .artist = "周杰倫"});
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto service = CompletionService{fixture.library(), changes, nullptr, policyPtr.get()};
+    constexpr auto kFields = std::array{TrackField::Title, TrackField::Artist};
+    auto const aggregate = service.aggregateValues({.fields = kFields});
+    REQUIRE(aggregate.size() == 2);
+    auto const literal = std::ranges::find(aggregate, withNul, &VocabularyEntry::value);
+    REQUIRE(literal != aggregate.end());
+    CHECK(literal->aliases.empty());
+    auto const artist = std::ranges::find(aggregate, std::string_view{"周杰倫"}, &VocabularyEntry::value);
+    REQUIRE(artist != aggregate.end());
+    CHECK(aliasValues(artist->aliases) == std::vector<std::string>{"zhoujielun"});
+  }
+
+  TEST_CASE("CompletionService - replacing a long title retires its cached empty alias result")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const longTitle = std::string(60000, 'x') + "é";
+    auto const id = library::test::addTrackWithUniqueFixtureUri(
+      fixture.library(), library::test::TrackSpec{.title = longTitle, .artist = "周杰倫"});
+    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto commands = LibraryCommandsFixture{fixture.library(), changes};
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::array{TrackField::Title, TrackField::Artist};
+    REQUIRE(service.aggregateValues({.fields = kFields}).size() == 2);
+    REQUIRE(policy.callCount(longTitle) == 1);
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optAlbum = "Other"}));
+    REQUIRE(service.aggregateValues({.fields = kFields}).size() == 2);
+    CHECK(policy.callCount(longTitle) == 1);
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Short"}));
+    REQUIRE(service.tags().empty());
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = longTitle}));
+    REQUIRE(service.aggregateValues({.fields = kFields}).size() == 2);
+    CHECK(policy.callCount(longTitle) == 2);
+    CHECK(policy.callCount("周杰倫") == 1);
+  }
+
+  TEST_CASE("CompletionService - resolved aliases survive snapshot rebuilds without re-derivation")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "音乐", .artist = "周杰倫"});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::to_array({TrackField::Title, TrackField::Artist});
+
+    auto aggregate = service.aggregateValues({.fields = kFields});
+    auto const findValue = [](std::span<VocabularyEntry const> const entries, std::string_view const value)
+    { return std::ranges::find(entries, value, &VocabularyEntry::value); };
+    auto const aggArtist = findValue(aggregate, "周杰倫");
+    auto const aggTitle = findValue(aggregate, "音乐");
+    REQUIRE(aggArtist != aggregate.end());
+    REQUIRE(aggTitle != aggregate.end());
+    CHECK(aliasValues(aggArtist->aliases) == std::vector<std::string>{"zhoujielun"});
+    CHECK(aliasValues(aggTitle->aliases) == std::vector<std::string>{"yinle"});
+    CHECK(policy.callCount("周杰倫") == 1);
+    CHECK(policy.callCount("音乐") == 1);
+
+    addTrackAndPublish(
+      libraryFixture.library(), changes, library::test::TrackSpec{.title = "Unrelated", .artist = "周杰倫"});
+    aggregate = service.aggregateValues({.fields = kFields});
+    CHECK(findValue(aggregate, "Unrelated") != aggregate.end());
+    auto const artistAfter = findValue(aggregate, "周杰倫");
+    auto const titleAfter = findValue(aggregate, "音乐");
+    REQUIRE(artistAfter != aggregate.end());
+    REQUIRE(titleAfter != aggregate.end());
+    CHECK(artistAfter->frequency == 2);
+    CHECK(aliasValues(artistAfter->aliases) == std::vector<std::string>{"zhoujielun"});
+    CHECK(aliasValues(titleAfter->aliases) == std::vector<std::string>{"yinle"});
+    CHECK(policy.callCount("周杰倫") == 1);
+    CHECK(policy.callCount("音乐") == 1);
+  }
+
+  TEST_CASE("CompletionService - swapping title and artist preserves each original's aliases")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const id =
+      fixture.addTrack(library::test::TrackSpec{.title = "Echo Set", .artist = "音乐", .album = "Unrequested"});
+    auto changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto commands = LibraryCommandsFixture{fixture.library(), changes};
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, nullptr, &policy};
+    constexpr auto kTitles = std::array{TrackField::Title};
+    auto titles = service.aggregateValues({.fields = kTitles});
+    auto artists = service.valuesFor(TrackField::Artist);
+    REQUIRE(titles.size() == 1);
+    REQUIRE(artists.size() == 1);
+    REQUIRE(aliasValues(titles.front().aliases) == std::vector<std::string>{"echoes"});
+    REQUIRE(aliasValues(artists.front().aliases) == std::vector<std::string>{"yinle"});
+
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "音乐", .optArtist = "Echo Set"}));
+    titles = service.aggregateValues({.fields = kTitles});
+    artists = service.valuesFor(TrackField::Artist);
+    REQUIRE(pairs(titles) == std::vector<std::pair<std::string, std::uint32_t>>{{"音乐", 1}});
+    REQUIRE(pairs(artists) == std::vector<std::pair<std::string, std::uint32_t>>{{"Echo Set", 1}});
+    CHECK(aliasValues(titles.front().aliases) == std::vector<std::string>{"yinle"});
+    CHECK(aliasValues(artists.front().aliases) == std::vector<std::string>{"echoes"});
+    CHECK(policy.callCount("音乐") == 1);
+    CHECK(policy.callCount("Echo Set") == 1);
+    CHECK(policy.callCount("Unrequested") == 0);
+  }
+
+  TEST_CASE("CompletionService - custom alias policy derives ASCII title and dictionary aliases across reset")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "Echo Set", .artist = {}});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::to_array({TrackField::Title, TrackField::Artist});
+    auto const titles = service.aggregateValues({.fields = kFields});
+    REQUIRE(titles.size() == 1);
+    CHECK(aliasValues(titles.front().aliases) == std::vector<std::string>{"echoes"});
+
+    addTrackAndPublishReset(
+      libraryFixture.library(), changes, library::test::TrackSpec{.title = "Echo Set", .artist = "Echo Set"});
+    auto const artists = service.valuesFor(TrackField::Artist);
+    REQUIRE(artists.size() == 1);
+    CHECK(aliasValues(artists.front().aliases) == std::vector<std::string>{"echoes"});
+    auto const aggregate = service.aggregateValues({.fields = kFields});
+    REQUIRE(aggregate.size() == 1);
+    CHECK(aggregate.front().frequency == 3);
+    CHECK(aliasValues(aggregate.front().aliases) == std::vector<std::string>{"echoes"});
+    CHECK(policy.callCount("Echo Set") == 1);
   }
 } // namespace ao::rt::test

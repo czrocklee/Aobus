@@ -100,8 +100,12 @@ equal binary keys before summing.
 
 Any ICU upgrade or material completion-alias change must run the completion-alias workload in
 Release/IPO (`1` warm-up, `20` samples) on Linux and native Windows (50,000 ASCII tracks plus
-5,155 CJK tracks with 1,619 distinct Han and repeated Kana/mixed values). Investigate before
-accepting if any threshold is exceeded:
+5,155 CJK tracks with 1,619 distinct Han and repeated Kana/mixed values). The snapshot budgets
+apply to `snapshot-materialization`: each sample creates, populates, and destroys a fresh completion
+service while reusing the policy, so the warm-up cannot prefill the service's alias cache. The separate
+`snapshot-reset` measurement includes publishing a library reset and rebuilding the same service
+on unchanged data. It measures reuse and has no independent budget. Investigate before accepting
+if any threshold is exceeded:
 
 - **50k ASCII snapshot median:** `> 1.10x` the same-run disabled-alias baseline
 - **CJK snapshot materialization p95:** `> 100 ms`
