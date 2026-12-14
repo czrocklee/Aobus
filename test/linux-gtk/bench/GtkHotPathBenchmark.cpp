@@ -17,10 +17,12 @@
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
 #include "test/linux-gtk/GtkRuntimeTestSupport.h"
+#include "test/linux-gtk/GtkWidgetTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/library/LibraryChangesTestAccess.h"
 #include "track/TrackListItem.h"
 #include "track/TrackListModel.h"
+#include "track/TrackQuickFilter.h"
 #include "track/TrackRowCache.h"
 #include "track/TrackRowObject.h"
 #include "track/TrackViewPage.h"
@@ -38,6 +40,7 @@
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/completion/CompletionItem.h>
+#include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/projection/TrackListProjection.h>
@@ -45,12 +48,23 @@
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <gdk/gdkenums.h>
+#include <gdk/gdkkeysyms.h>
+#include <gdkmm/frameclock.h>
 #include <glibmm/main.h>
 #include <glibmm/refptr.h>
 #include <glibmm/ustring.h>
 #include <gtk/gtk.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/eventcontroller.h>
+#include <gtkmm/eventcontrollerfocus.h>
+#include <gtkmm/eventcontrollerkey.h>
+#include <gtkmm/label.h>
+#include <gtkmm/listview.h>
+#include <gtkmm/popover.h>
+#include <gtkmm/singleselection.h>
 #include <gtkmm/window.h>
+#include <sigc++/scoped_connection.h>
 
 #include <algorithm>
 #include <chrono>
@@ -398,6 +412,201 @@ namespace ao::gtk::bench
                  providerCalls,
                  query.size() * kKeystrokeRounds,
                  providerNs);
+  }
+
+  namespace
+  {
+    struct QuickFilterSamples final
+    {
+      std::vector<std::int64_t> model;
+      std::vector<std::int64_t> editReturn;
+      std::vector<std::int64_t> layout;
+
+      void print(std::string_view state) const
+      {
+        auto const detail = std::format(
+          "tracks={} prefix=single-digit-word alias-policy=none ordering-policy=none debounce=disabled", kTrackCount);
+        report(std::format("quick-filter-{}-input-to-model", state), model, detail);
+        report(std::format("quick-filter-{}-input-to-edit-return", state), editReturn, detail);
+        std::println("BENCH quick-filter-{}-layout observed={} missing={} {}",
+                     state,
+                     layout.size(),
+                     model.size() - layout.size(),
+                     detail);
+
+        if (!layout.empty())
+        {
+          report(std::format("quick-filter-{}-input-to-popup-layout-signal", state), layout, detail);
+        }
+      }
+    };
+
+    void measureQuickFilter(TrackQuickFilter& filter, char const* prefix, QuickFilterSamples& samples)
+    {
+      auto& entry = filter.entry();
+      auto* const textWidget = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
+      REQUIRE(GTK_IS_TEXT(textWidget));
+      auto* const popover = test::findWidgetByClass<Gtk::Popover>(entry, "ao-query-completion-popover");
+      REQUIRE(popover != nullptr);
+      auto* const list = test::findWidget<Gtk::ListView>(*popover);
+      REQUIRE(list != nullptr);
+      auto const modelPtr = std::dynamic_pointer_cast<Gtk::SingleSelection>(list->get_model());
+      REQUIRE(modelPtr);
+      REQUIRE(modelPtr->get_n_items() == 0);
+      REQUIRE_FALSE(popover->get_mapped());
+
+      std::size_t modelChanges = 0;
+      std::int64_t modelAt = 0;
+      std::int64_t layoutAt = 0;
+      auto const itemsConnection = sigc::scoped_connection{modelPtr->signal_items_changed().connect(
+        [&](auto, auto, auto added)
+        {
+          ++modelChanges;
+
+          if (modelChanges == 1 && added != 0)
+          {
+            modelAt = nowNs();
+          }
+        })};
+
+      bool unmapped = false;
+      auto const unmapConnection = sigc::scoped_connection{popover->signal_unmap().connect([&] { unmapped = true; })};
+
+      // Subscribe before popup() can lay out synchronously. The first mapped paint phase ends
+      // observation even if no layout was requested. Neither signal proves frame presentation.
+      bool painted = false;
+      auto layoutConnection = sigc::scoped_connection{};
+      auto paintConnection = sigc::scoped_connection{};
+      auto const watchSurface = [&]
+      {
+        auto const surfacePtr = popover->get_surface();
+        layoutConnection = surfacePtr->signal_layout().connect(
+          [&](auto, auto)
+          {
+            if (modelAt != 0 && !painted && layoutAt == 0 && popover->get_mapped())
+            {
+              layoutAt = nowNs();
+            }
+          });
+        Glib::RefPtr<Gdk::FrameClock> const frameClockPtr = surfacePtr->get_frame_clock();
+        paintConnection = frameClockPtr->signal_paint().connect(
+          [&]
+          {
+            if (modelAt != 0 && popover->get_mapped())
+            {
+              painted = true;
+            }
+          });
+      };
+      auto realizeConnection = sigc::scoped_connection{popover->signal_realize().connect(watchSurface)};
+
+      if (popover->get_realized())
+      {
+        watchSurface();
+      }
+
+      auto const start = nowNs();
+      ::g_signal_emit_by_name(textWidget, "insert-at-cursor", prefix);
+      auto const returnedAt = nowNs();
+
+      // Bound the optional signal wait, not the time allowed for a usable row to appear.
+      auto const observationDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{100};
+      auto const allocatedFirstRow = [&]
+      {
+        auto const* const row = test::findWidgetByClass<Gtk::Label>(*list, "ao-query-completion-row-title");
+        return row != nullptr && row->get_mapped() && row->get_width() > 0 && row->get_height() > 0 ? row : nullptr;
+      };
+      REQUIRE(test::tryPumpGtkEventsUntil(
+        [&]
+        {
+          auto const observationDone =
+            layoutAt != 0 || painted || std::chrono::steady_clock::now() >= observationDeadline;
+          return unmapped || modelChanges > 1 || (observationDone && allocatedFirstRow() != nullptr);
+        }));
+      realizeConnection.disconnect();
+      paintConnection.disconnect();
+      layoutConnection.disconnect();
+
+      // A later replacement must not make an earlier, stale publication look correct.
+      REQUIRE_FALSE(unmapped);
+      REQUIRE(modelAt != 0);
+      REQUIRE(modelChanges == 1);
+      REQUIRE(filter.text() == prefix);
+      REQUIRE(filter.position() == 1);
+      REQUIRE(popover->get_mapped());
+      REQUIRE(modelPtr->get_n_items() == rt::kCompletionResultLimit);
+      REQUIRE(modelPtr->get_selected() == 0);
+      auto const* const first = allocatedFirstRow();
+      REQUIRE(first != nullptr);
+      REQUIRE(first->get_text() == std::format("Genre {}0", prefix));
+
+      auto const keyPtr = test::findControllerIf<Gtk::EventControllerKey>(
+        entry,
+        [](auto const& controller) { return controller.get_propagation_phase() == Gtk::PropagationPhase::CAPTURE; });
+      REQUIRE(keyPtr);
+
+      for (auto const key : {GDK_KEY_Down, GDK_KEY_Return})
+      {
+        gboolean handled = FALSE;
+        ::g_signal_emit_by_name(keyPtr->gobj(), "key-pressed", key, 0U, GdkModifierType{}, &handled);
+        REQUIRE(handled == TRUE);
+      }
+
+      REQUIRE(filter.text() == std::format("\"Genre {}1\"", prefix));
+      REQUIRE_FALSE(popover->get_visible());
+      samples.model.push_back(modelAt - start);
+      samples.editReturn.push_back(returnedAt - start);
+
+      if (layoutAt != 0)
+      {
+        samples.layout.push_back(layoutAt - start);
+      }
+    }
+  } // namespace
+
+  TEST_CASE("GTK bench - Quick Filter entry to usable suggestions")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture =
+      GtkRuntimeFixture{[](library::MusicLibrary& library) { std::ignore = seedLibrary(library, kTrackCount); }};
+    auto& runtime = fixture.runtime();
+    REQUIRE(runtime.workspace().navigate({.target = rt::GlobalViewKind::AllTracks}));
+    drainGtkEvents();
+
+    auto first = QuickFilterSamples{};
+    auto fresh = QuickFilterSamples{};
+    auto warm = QuickFilterSamples{};
+
+    for (std::size_t run = 0; run <= kTimingRuns; ++run)
+    {
+      auto filter = TrackQuickFilter{runtime.completion(),
+                                     runtime.views(),
+                                     runtime.workspace(),
+                                     ao::test::englishMessageCatalog(),
+                                     [](auto, auto) { return sigc::connection{}; }};
+      auto window = test::GtkWindowFixture{};
+      window.mount(filter);
+      window.present();
+      auto const focusPtr = test::findController<Gtk::EventControllerFocus>(filter.entry());
+      REQUIRE(focusPtr);
+      REQUIRE(filter.entry().grab_focus());
+      REQUIRE(test::tryPumpGtkEventsUntil([&] { return focusPtr->contains_focus(); }));
+
+      // Only the first widget pays for the service snapshot. Subsequent pairs share that snapshot,
+      // but only the second edit reuses the same widget. Change the prefix to expose stale rows.
+      measureQuickFilter(filter, run % 2 == 0 ? "1" : "2", run == 0 ? first : fresh);
+
+      if (run != 0)
+      {
+        filter.setText("");
+        drainGtkEvents();
+        measureQuickFilter(filter, run % 2 == 0 ? "2" : "1", warm);
+      }
+    }
+
+    first.print("first-service");
+    fresh.print("fresh-widget");
+    warm.print("warm-widget");
   }
 
   TEST_CASE("GTK bench - track page filter commit with a realized column view")
