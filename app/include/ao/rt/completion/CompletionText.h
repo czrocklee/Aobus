@@ -17,6 +17,11 @@ namespace ao::rt
     return utility::toAsciiLower(ch);
   }
 
+  constexpr bool isCompletionWordDelimiter(char const ch) noexcept
+  {
+    return static_cast<unsigned char>(ch) <= utility::kAsciiMax && !utility::isAsciiAlphaNumeric(ch);
+  }
+
   bool startsWithCompletionPrefixInsensitive(std::string_view candidate, std::string_view prefix);
 
   /** Finds a case-insensitive prefix at the value start or after an ASCII word delimiter. */

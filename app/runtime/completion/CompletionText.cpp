@@ -39,14 +39,9 @@ namespace ao::rt
 
     for (std::size_t offset = 0; offset <= lastOffset; ++offset)
     {
-      if (offset != 0)
+      if (offset != 0 && !isCompletionWordDelimiter(candidate[offset - 1]))
       {
-        auto const previous = static_cast<unsigned char>(candidate[offset - 1]);
-
-        if (previous > utility::kAsciiMax || utility::isAsciiAlphaNumeric(candidate[offset - 1]))
-        {
-          continue;
-        }
+        continue;
       }
 
       if (startsWithCompletionPrefixInsensitive(candidate.substr(offset), prefix))

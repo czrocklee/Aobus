@@ -71,6 +71,11 @@ namespace ao::rt
     std::span<VocabularyEntry const> creditRoles();
     std::span<VocabularyEntry const> aggregateValues(TrackValueVocabularySpec spec);
 
+    /// On the owner thread, sample after aggregateValues(spec) to key derived indexes. A different spec or
+    /// a snapshot rebuild through any vocabulary (including tags()) advances the generation. Track changes
+    /// only mark the snapshot dirty; locale changes preserve the unordered aggregate.
+    std::uint64_t aggregateGeneration() const;
+
     /// Replaces the retained ordering policy on the owner thread and invalidates materialized vocabulary order.
     void setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr);
 
@@ -120,6 +125,7 @@ namespace ao::rt
     // contract failure instead of a silent data race.
     void requireOwnerThread() const;
     void invalidate();
+    void retireAggregate();
     void ensureSnapshot();
     void rebuildSnapshot();
     void pruneAliases(std::size_t unmatchedByTitle);
@@ -147,6 +153,7 @@ namespace ao::rt
 
     std::vector<TrackField> _aggregateFields;
     bool _aggregateIncludesTags = false;
+    std::uint64_t _aggregateGeneration = 0;
     std::vector<VocabularyEntry> _aggregateValues;
     std::array<std::vector<VocabularyEntry>, kTrackFieldCount> _values;
   };

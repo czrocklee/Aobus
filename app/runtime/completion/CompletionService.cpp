@@ -302,14 +302,12 @@ namespace ao::rt
       validateAggregateFields(spec.fields);
       _aggregateFields.assign(spec.fields.begin(), spec.fields.end());
       _aggregateIncludesTags = spec.includeTags;
-      _aggregateValuesReady = false;
+      retireAggregate();
     }
 
     if (_aggregateFields.empty() && !_aggregateIncludesTags)
     {
-      _aggregateValues.clear();
-      _aggregateValuesReady = true;
-      return _aggregateValues;
+      return {};
     }
 
     ensureSnapshot();
@@ -322,10 +320,23 @@ namespace ao::rt
     return _aggregateValues;
   }
 
+  std::uint64_t CompletionService::aggregateGeneration() const
+  {
+    requireOwnerThread();
+    return _aggregateGeneration;
+  }
+
   void CompletionService::invalidate()
   {
     requireOwnerThread();
     _snapshotDirty = true;
+  }
+
+  void CompletionService::retireAggregate()
+  {
+    _aggregateValues.clear();
+    _aggregateValuesReady = false;
+    ++_aggregateGeneration;
   }
 
   void CompletionService::ensureSnapshot()
@@ -442,7 +453,7 @@ namespace ao::rt
       cache.entries.clear();
     }
 
-    _aggregateValues.clear();
+    retireAggregate();
 
     for (auto& values : _values)
     {
@@ -458,8 +469,6 @@ namespace ao::rt
     }
 
     _valueFrequencies = std::move(valueFrequencies);
-
-    _aggregateValuesReady = false;
     _valuesReady.fill(false);
 
     std::size_t unmatched = 0;
