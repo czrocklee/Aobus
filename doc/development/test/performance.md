@@ -39,7 +39,7 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 | Workload / filter                                                                                   | Purpose and environment controls                                                                                                                                                                                                                |
 | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `'PerformanceReview - graph bursts*'`                                                               | Player graph-observation producer enqueue vs owner drain (`AOBUS_AUDIT_OBSERVATIONS=100\|1000\|10000`).                                                                                                                                         |
-| `'CompletionVocabularyBaseline - *'`                                                                | 50k-track completion snapshot rebuild with `AOBUS_AUDIT_COMPLETION_HISTORY=0\|200000\|1000000` retired dictionary entries.                                                                                                                      |
+| `'CompletionVocabularyBaseline - *'`                                                                | 50k-track snapshot rebuild and synchronous Quick Filter scans on one retained client. `AOBUS_AUDIT_COMPLETION_HISTORY=0\|200000\|1000000` retired dictionary entries.                                                                           |
 | `'PerformanceReview - query expression*'` / `'PerformanceReview - query completion analyzer edits'` | Query normalization/parse/compile scaling (`AOBUS_AUDIT_QUERY_ATOMS=...`) and mid/end-cursor `analyzeQueryCompletion` latency.                                                                                                                  |
 | `'PerformanceReview - partitioned projection rebuild and smart-list scan'`                          | Serial vs `ChunkRunner`-partitioned `TrackListProjection` rebuild/re-sort and `SmartListEvaluator` scans from 1,024 to 100,000 synthetic tracks.                                                                                                |
 | `'ClassicalMetadataBaseline - *'`                                                                   | 10k/100k cold-metadata (`$work`, `$soloist`) query rebuilds, sorts, and incremental `UpdateRange` delivery (`page-cache=seeded-warm`).                                                                                                          |
@@ -48,6 +48,10 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 | `'AlacDecodeBaseline - *'`                                                                          | ALAC session open, then a full decode from a fresh session and after rewinding it, over music-like 16-bit stereo, 24-bit stereo, and 24-bit 6-channel streams at native output encoding, with untimed `allocation_metric` counts per operation. |
 | `'PerformanceReview - first completion alias*'`                                                     | Fresh-process cold ICU transform (`--samples 1 --warmups 0` with `AOBUS_PERF_COLD_ALIAS_INPUT=kana` or `han`).                                                                                                                                  |
 | `'PerformanceBaseline - *,PerformanceReview - ordering and completion-alias workloads'`             | Legacy `aobus-performance-baseline/v1` 10k/100k/1M suite written to `AOBUS_PERF_BASELINE_JSON`, paired serially with one v2 writer.                                                                                                             |
+
+In `CompletionVocabularyBaseline`, `cached-lookup` (limit 8) and `cached-lookup-limit-64` scan
+an already materialized aggregate. `after-reset-lookup` times the client's first query after each
+reset, including the aggregate rebuild but excluding reset publication.
 
 For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame micro-benchmarks linked with `mimalloc`, build and run the manual
 `//test:ao_tui_bench` binary (`test/tui/TrackTableBenchmark.cpp` and `test/tui/LibraryControllerBenchmark.cpp`) directly.
@@ -109,7 +113,7 @@ if any threshold is exceeded:
 
 - **50k ASCII snapshot median:** `> 1.10x` the same-run disabled-alias baseline
 - **CJK snapshot materialization p95:** `> 100 ms`
-- **Cached lookup p95:** `> 1 ms`
+- **Synchronous lookup over the cached CJK aggregate p95:** `> 1 ms`
 - **Process-cold first transform (`kana` or `han`):** `> 100 ms` (policy construction itself
   must perform zero transform lookups so ASCII-only startup pays no cost)
 
