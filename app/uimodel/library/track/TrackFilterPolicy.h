@@ -3,9 +3,6 @@
 
 #pragma once
 
-#include <ao/rt/TrackField.h>
-
-#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -14,16 +11,6 @@
 
 namespace ao::uimodel::detail
 {
-  inline constexpr auto kQuickFilterFields = std::to_array<rt::TrackField>({
-    rt::TrackField::Title,
-    rt::TrackField::Artist,
-    rt::TrackField::Album,
-    rt::TrackField::AlbumArtist,
-    rt::TrackField::Genre,
-    rt::TrackField::Composer,
-    rt::TrackField::Work,
-  });
-
   struct QuickFilterCompletionToken final
   {
     std::size_t replaceBegin = 0;

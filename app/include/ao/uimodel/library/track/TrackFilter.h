@@ -6,6 +6,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -42,13 +43,18 @@ namespace ao::uimodel
   {
   public:
     explicit TrackFilterCompleter(rt::CompletionService& vocabulary);
+    ~TrackFilterCompleter() = default;
+    TrackFilterCompleter(TrackFilterCompleter const&) = delete;
+    TrackFilterCompleter& operator=(TrackFilterCompleter const&) = delete;
+    TrackFilterCompleter(TrackFilterCompleter&&) = delete;
+    TrackFilterCompleter& operator=(TrackFilterCompleter&&) = delete;
 
     std::optional<rt::CompletionResult> complete(std::string_view text,
                                                  std::size_t cursor,
                                                  std::size_t limit = rt::kCompletionResultLimit);
 
   private:
-    rt::CompletionService& _vocabulary;
+    rt::QuickFilterMatcher _quickMatcher;
     rt::QueryExpressionCompleter _expressionCompleter;
   };
 } // namespace ao::uimodel

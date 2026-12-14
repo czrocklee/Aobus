@@ -54,7 +54,15 @@ The interactive `CompletionAliasPolicy` (`IcuCompletionAliases`) derives aliases
 Consumers select and apply candidates according to their input contract:
 
 - **Metadata, Credits, and tag/custom-key editors:** call `selectCompletionVocabularyEntries()` over pre-sorted vocabularies (preserving frequency/locale order within each tier) and replace the **entire** field text with the exact admitted source value. Fixed-category Credits editors use that category's name vocabulary, all-kind Credits editors use the selected row's kind, `$credit` / `$performer` queries use all-credit / Performer vocabularies, and role editors use the global role vocabulary without changing row kind.
-- **Quick Filter versus Expression Filter:** `TrackFilterCompleter` delegates `Expression`-mode input to `QueryExpressionCompleter` ([query evaluation](../query-evaluation.md)). In `Quick` mode, it scans the unordered aggregate over `$title`, `$artist`, `$album`, `$albumArtist`, `$genre`, `$composer`, `$work`, and `#tag` (excluding conductor, ensemble, movement, soloist, and technical fields), decodes quotes/escapes up to the caret, ranks matches by frequency then ascending text within each tier, and replaces only the active UTF-8 byte span of the cursor's term with one quoted string literal (converted between UTF-8 byte offsets and UTF-16 code units in WinUI and AppKit).
+- **Quick Filter versus Expression Filter:** `TrackFilterCompleter` delegates `Expression`-mode input to `QueryExpressionCompleter` ([query evaluation](../query-evaluation.md)). In `Quick` mode, it decodes quotes and escapes up to the caret and searches the unordered aggregate of the seven fields and tags in the Quick expansion above (excluding conductor, ensemble, movement, soloist, and technical fields). Within each tier, higher frequency wins, then ascending raw text bytes. Accepting a candidate replaces only the active term's UTF-8 byte span with one quoted string literal (WinUI and AppKit convert between UTF-8 byte offsets and UTF-16 code units).
+
+## Quick Filter index lifetime and fallback
+
+Each Quick Filter matcher reuses its own index on the completion service's owner thread. For a nonzero result limit, it requests the aggregate before checking its generation: a snapshot rebuild through any vocabulary or a change of aggregate specification invalidates the index, but changing locale does not. The matcher releases stale tables before building their replacements.
+
+The **32 MiB budget per matcher** covers word-key storage, fallback indices and the extra sort scratch needed beyond the value and alias keys. It is not a total memory cap: the aggregate, value and alias indexes, ranking and deduplication tables, and shared sort scratch scale with the vocabulary and its aliases.
+
+When direct matches leave room, the matcher checks indexed word candidates against the original text and scans values omitted from the word index before considering aliases. Index limits affect lookup cost, not which results qualify or how they rank.
 
 ## Related documents
 

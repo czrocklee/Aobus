@@ -3,6 +3,7 @@
 
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "test/runtime/library/LibraryChangesTestAccess.h"
 #include "uimodel/library/track/TrackFilterPolicy.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/IcuCompletionAliases.h>
@@ -19,6 +20,8 @@
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
+#include <ao/rt/library/LibraryChanges.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <catch2/catch_message.hpp>
@@ -431,6 +434,7 @@ namespace ao::uimodel::test
       libraryFixture.library(), library::test::TrackSpec{.title = "Six", .artist = "宇多田ヒカル"});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Seven", .artist = "久石譲"});
+    libraryFixture.addTrack("ハンバート ハンバート");
     auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
@@ -448,9 +452,247 @@ namespace ao::uimodel::test
     REQUIRE(optResult);
     CHECK(displayTexts(*optResult) == std::vector<std::string>{"宇多田ヒカル"});
 
+    optResult = completer.complete("hanbato", 7);
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"ハンバート ハンバート"});
+
     CHECK_FALSE(completer.complete("hisaishijoe", 11));
     optResult = completer.complete("jiushirang", 10);
     REQUIRE(optResult);
     CHECK(displayTexts(*optResult) == std::vector<std::string>{"久石譲"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - matches a prefix ending in DEL literally")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("DEL\x7FSong");
+    libraryFixture.addTrack("DELxSong");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const delPrefix = std::string{"DEL\x7F"};
+    auto const optResult = completer.complete(delPrefix, delPrefix.size());
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"DEL\x7FSong"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - non-ASCII prefix bytes compare verbatim and are not word delimiters")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("CaféSong");
+    libraryFixture.addTrack("CAFÉSong");
+    libraryFixture.addTrack("Cafe Song");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const prefix = std::string_view{"café"};
+    auto const optResult = completer.complete(prefix, prefix.size());
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"CaféSong"});
+
+    auto const optWord = completer.complete("Song", 4);
+    REQUIRE(optWord);
+    CHECK(displayTexts(*optWord) == std::vector<std::string>{"Cafe Song"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - verifies long prefixes before ranking direct and repeated word matches")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("WonderfulWorldWide");
+    libraryFixture.addTrack("WonderfulWorldWitch");
+    libraryFixture.addTrack("Song WonderfulWorldWide WonderfulWorldWide");
+    libraryFixture.addTrack("Song WonderfulWorldWitch");
+    libraryFixture.addTrack("WonderfulWorldWitch WonderfulWorldWide");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const prefix = std::string_view{"wonderfulworldwid"};
+    auto const optResult = completer.complete(prefix, prefix.size());
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"WonderfulWorldWide",
+                                                               "Song WonderfulWorldWide WonderfulWorldWide",
+                                                               "WonderfulWorldWitch WonderfulWorldWide"});
+    auto const miss = std::string_view{"wonderfulworldwin"};
+    CHECK_FALSE(completer.complete(miss, miss.size()));
+  }
+
+  TEST_CASE("TrackFilterCompleter - checks colliding long word prefixes inside adjacent separators")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    auto const dense = "Band" + std::string(65'450, '-') + "ABCDEFGHIJKLMNOPskip---abcdefghijklmnopLive";
+    libraryFixture.addTrack(dense);
+    libraryFixture.addTrack("Song---ABCDEFGHIJKLMNOPskip");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const prefix = std::string_view{"--ABCDEFGHIJKLMNOPlive"};
+    auto const optLong = completer.complete(prefix, prefix.size());
+    REQUIRE(optLong);
+    CHECK(displayTexts(*optLong) == std::vector<std::string>{dense});
+
+    auto const miss = std::string_view{"--ABCDEFGHIJKLMNOPlost"};
+    CHECK_FALSE(completer.complete(miss, miss.size()));
+
+    auto const optBroad = completer.complete("-", 1);
+    REQUIRE(optBroad);
+    CHECK(displayTexts(*optBroad) == std::vector<std::string>{dense, "Song---ABCDEFGHIJKLMNOPskip"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - ranks late words of many-word values in the same tier as ordinary words")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    auto numbered = std::string{};
+
+    for (std::size_t number = 0; number < 128; ++number)
+    {
+      numbered += "-" + std::to_string(number);
+    }
+
+    auto const direct = "Zhou" + numbered + "-Zhou";
+    auto const repeated = "Song Zhou" + numbered + "--ZhouTail";
+    libraryFixture.addTrack(direct);
+    libraryFixture.addTrack(repeated);
+    libraryFixture.addTrack(repeated);
+    libraryFixture.addTrack("Ahead Zhou");
+    libraryFixture.addTrack("周杰倫");
+    libraryFixture.addTrack("周杰倫");
+    libraryFixture.addTrack("周杰倫");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const optTail = completer.complete("-zhoutail", 9);
+    REQUIRE(optTail);
+    CHECK(displayTexts(*optTail) == std::vector<std::string>{repeated});
+
+    auto const optLimited = completer.complete("zhou", 4, 2);
+    REQUIRE(optLimited);
+    CHECK(displayTexts(*optLimited) == std::vector<std::string>{direct, repeated});
+
+    auto const optAll = completer.complete("zhou", 4, 8);
+    REQUIRE(optAll);
+    CHECK(displayTexts(*optAll) == std::vector<std::string>{direct, repeated, "Ahead Zhou", "周杰倫"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - finds late words beyond the individual fallback list")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    auto const stem = std::string{"a-b-c-d-e-f-g-h-i-j-k-l-m-n-o-p-q-r-s-t-u-v-w-x-y-z-0-1-2-3-4-5-6-7-"};
+    auto spec = library::test::TrackSpec{.title = stem + "Tail9999", .artist = "", .album = ""};
+
+    for (std::size_t number = 1000; number < 5096; ++number)
+    {
+      spec.tags.push_back(stem + "Tail" + std::to_string(number));
+    }
+
+    libraryFixture.addTrack(spec);
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    // Aggregate order is unspecified. Query the last of 4097 values with more than 32 distinct word keys each.
+    auto const entries = vocabulary.aggregateValues({.fields = rt::kQuickFilterFields, .includeTags = true});
+    REQUIRE(entries.size() == 4097);
+    auto const expected = entries.back().value;
+    auto const prefix = expected.substr(stem.size());
+    auto const optResult = completer.complete(prefix, prefix.size(), 1);
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector{expected});
+  }
+
+  TEST_CASE("TrackFilterCompleter - distinguishes numbered tags sharing long prefixes")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    auto spec = library::test::TrackSpec{};
+
+    for (std::size_t number = 1000; number < 1256; ++number)
+    {
+      spec.tags.push_back("Collection Alpha " + std::to_string(number));
+      spec.tags.push_back("Collection Beta " + std::to_string(number));
+    }
+
+    libraryFixture.addTrack(spec);
+    libraryFixture.addTrack("Collection Beta 1249");
+    auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const optBroad = completer.complete("collection", 10, 3);
+    REQUIRE(optBroad);
+    CHECK(displayTexts(*optBroad) ==
+          std::vector<std::string>{"Collection Beta 1249", "Collection Alpha 1000", "Collection Alpha 1001"});
+
+    auto const prefix = std::string_view{"\"collection alpha 1255"};
+    auto const optDirect = completer.complete(prefix, prefix.size());
+    REQUIRE(optDirect);
+    CHECK(displayTexts(*optDirect) == std::vector<std::string>{"Collection Alpha 1255"});
+
+    auto const optWord = completer.complete("1255", 4);
+    REQUIRE(optWord);
+    CHECK(displayTexts(*optWord) == std::vector<std::string>{"Collection Alpha 1255", "Collection Beta 1255"});
+    CHECK_FALSE(completer.complete("1256", 4));
+  }
+
+  TEST_CASE("TrackFilterCompleter - refreshes titles and artist aliases after a reset-only rebuild through tags")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    auto const id = libraryFixture.addTrack(
+      library::test::TrackSpec{.title = "Alpha Song", .artist = "周杰倫", .tags = {"Original"}});
+    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
+    auto completer = TrackFilterCompleter{vocabulary};
+    REQUIRE(completer.complete("Alpha", 5));
+    auto const optOriginalArtist = completer.complete("zhoujielun", 10);
+    REQUIRE(optOriginalArtist);
+    CHECK(displayTexts(*optOriginalArtist) == std::vector<std::string>{"周杰倫"});
+
+    libraryFixture.updateTrack(id,
+                               [](library::test::TrackSpec& spec)
+                               {
+                                 spec.title = "Bravo Tune";
+                                 spec.artist = "王菲";
+                                 spec.tags = {"Replaced"};
+                               });
+    auto const revision = libraryFixture.library().libraryRevision(libraryFixture.library().readTransaction());
+    rt::test::LibraryChangesAccess::publish(
+      changes, rt::LibraryChangeSet{.libraryRevision = revision, .libraryReset = true});
+    auto const tags = vocabulary.tags();
+    REQUIRE(tags.size() == 1);
+    REQUIRE(tags.front().value == "Replaced");
+
+    CHECK_FALSE(completer.complete("zhoujielun", 10));
+    auto const optNewArtist = completer.complete("wangfei", 7);
+    REQUIRE(optNewArtist);
+    CHECK(displayTexts(*optNewArtist) == std::vector<std::string>{"王菲"});
+    CHECK_FALSE(completer.complete("Alpha", 5));
+    auto const optResult = completer.complete("Tune", 4);
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"Bravo Tune"});
+  }
+
+  TEST_CASE("TrackFilterCompleter - rebuilds its prefix index when the aggregate generation changes")
+  {
+    auto libraryFixture = rt::test::MusicLibraryFixture{};
+    libraryFixture.addTrack("Alpha Song");
+    auto changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto vocabulary = rt::CompletionService{libraryFixture.library(), changes};
+    auto completer = TrackFilterCompleter{vocabulary};
+
+    auto const prefix = std::string{"alp"};
+    auto const optBefore = completer.complete(prefix, prefix.size());
+    REQUIRE(optBefore);
+    CHECK(displayTexts(*optBefore) == std::vector<std::string>{"Alpha Song"});
+
+    rt::test::addTrackAndPublish(libraryFixture.library(), changes, library::test::TrackSpec{.title = "Alpine Song"});
+
+    auto const optAfter = completer.complete(prefix, prefix.size());
+    REQUIRE(optAfter);
+    CHECK(displayTexts(*optAfter) == std::vector<std::string>{"Alpha Song", "Alpine Song"});
   }
 } // namespace ao::uimodel::test

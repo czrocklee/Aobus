@@ -9,6 +9,7 @@
 #include <ao/query/Serializer.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/WritableTagList.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/utility/String.h>
 
 #include <array>
@@ -22,15 +23,15 @@ namespace ao::uimodel
 {
   namespace
   {
-    std::array<std::string, detail::kQuickFilterFields.size()> const& quickSearchVariables()
+    std::array<std::string, rt::kQuickFilterFields.size()> const& quickSearchVariables()
     {
       static auto const kVariables = []
       {
-        auto variables = std::array<std::string, detail::kQuickFilterFields.size()>{};
+        auto variables = std::array<std::string, rt::kQuickFilterFields.size()>{};
 
-        for (std::size_t index = 0; index < detail::kQuickFilterFields.size(); ++index)
+        for (std::size_t index = 0; index < rt::kQuickFilterFields.size(); ++index)
         {
-          variables[index] = rt::trackFieldFilterExpressionVariable(detail::kQuickFilterFields[index]);
+          variables[index] = rt::trackFieldFilterExpressionVariable(rt::kQuickFilterFields[index]);
           AO_INVARIANT(!variables[index].empty());
         }
 

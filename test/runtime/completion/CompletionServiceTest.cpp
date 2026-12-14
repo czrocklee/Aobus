@@ -19,6 +19,7 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/WriteTransaction.h>
+#include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionAliasPolicy.h>
@@ -157,10 +158,13 @@ namespace ao::rt::test
     constexpr auto kFields = std::array{TrackField::Artist};
     auto const aggregate = completion.aggregateValues({.fields = kFields});
     REQUIRE(aggregate.size() == 2);
+    auto const generation = completion.aggregateGeneration();
+
     completion.setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const>{std::move(*swedishPolicyRes)});
     CHECK(pairs(completion.valuesFor(TrackField::Artist)) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"z", 1}, {"ä", 1}});
     CHECK(completion.aggregateValues({.fields = kFields}).data() == aggregate.data());
+    CHECK(completion.aggregateGeneration() == generation);
   }
 
   TEST_CASE("CompletionService - equal locale keys fall back to raw NFC bytes")
@@ -352,6 +356,71 @@ namespace ao::rt::test
             {"Other", 1},
             {"Shared", 1},
           });
+  }
+
+  TEST_CASE("CompletionService - switching aggregate specs retires the previous generation")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(),
+      library::test::TrackSpec{.title = "Song", .artist = "Artist", .album = "Record", .tags = {"Live"}});
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto service = CompletionService{libraryFixture.library(), changes};
+    constexpr auto kFields = std::array{TrackField::Title, TrackField::Artist};
+    auto const spec = TrackValueVocabularySpec{.fields = kFields};
+    auto const expected = std::vector<std::pair<std::string, std::uint32_t>>{{"Artist", 1}, {"Song", 1}};
+    REQUIRE(sortedPairs(service.aggregateValues(spec)) == expected);
+    auto const generation = service.aggregateGeneration();
+
+    SECTION("Different fields with the same count")
+    {
+      constexpr auto kOtherFields = std::array{TrackField::Title, TrackField::Album};
+      CHECK(sortedPairs(service.aggregateValues({.fields = kOtherFields})) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Record", 1}, {"Song", 1}});
+    }
+
+    SECTION("Same fields with tags")
+    {
+      CHECK(sortedPairs(service.aggregateValues({.fields = kFields, .includeTags = true})) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Artist", 1}, {"Live", 1}, {"Song", 1}});
+    }
+
+    SECTION("Empty spec")
+    {
+      CHECK(service.aggregateValues({}).empty());
+    }
+
+    auto const otherGeneration = service.aggregateGeneration();
+    CHECK(otherGeneration != generation);
+    CHECK(sortedPairs(service.aggregateValues(spec)) == expected);
+    CHECK(service.aggregateGeneration() != otherGeneration);
+    CHECK(service.aggregateGeneration() != generation);
+  }
+
+  TEST_CASE("CompletionService - list edits and clean reads preserve aggregate entries and borrowed aliases")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "Song", .artist = "王菲", .tags = {"Live"}});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::array{TrackField::Artist};
+    auto const aggregate = service.aggregateValues({.fields = kFields});
+    REQUIRE(aggregate.size() == 1);
+    auto const aliases = aggregate.front().aliases;
+    REQUIRE(aliasValues(aliases) == std::vector<std::string>{"wangfei"});
+    auto const generation = service.aggregateGeneration();
+
+    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    REQUIRE(commandsFixture.runTask(commandsFixture.commands().createListAsync(ListDraft{.name = "Favorites"})));
+    CHECK(service.tags().size() == 1);
+    auto const current = service.aggregateValues({.fields = kFields});
+    REQUIRE(current.size() == 1);
+    CHECK(service.aggregateGeneration() == generation);
+    CHECK(current.data() == aggregate.data());
+    CHECK(current.front().aliases.data() == aliases.data());
+    CHECK(aliasValues(current.front().aliases) == std::vector<std::string>{"wangfei"});
   }
 
   TEST_CASE("CompletionService - one snapshot alias record serves every materialized vocabulary")
@@ -669,15 +738,19 @@ namespace ao::rt::test
             {"First Work", 1},
           });
 
+    auto const generation = service.aggregateGeneration();
     changesExecutor.runUntilIdle();
     auto executionRes = future.get();
     REQUIRE(executionRes);
     REQUIRE(executionRes->value != kInvalidTrackId);
+    CHECK(service.aggregateGeneration() == generation);
 
     CHECK(pairs(service.tags()) == std::vector<std::pair<std::string, std::uint32_t>>{
                                      {"First Tag", 1},
                                      {"Second Tag", 1},
                                    });
+    auto const rebuiltGeneration = service.aggregateGeneration();
+    CHECK(rebuiltGeneration != generation);
     CHECK(pairs(service.customKeys()) == std::vector<std::pair<std::string, std::uint32_t>>{
                                            {"First Key", 1},
                                            {"Second Key", 1},
@@ -701,6 +774,7 @@ namespace ao::rt::test
             {"Second Title", 1},
             {"Second Work", 1},
           });
+    CHECK(service.aggregateGeneration() == rebuiltGeneration);
   }
 
   TEST_CASE("CompletionService - invalidates aggregate values for every track change kind")
@@ -717,6 +791,8 @@ namespace ao::rt::test
                               {"Original", 1},
                               {"Original Artist", 1},
                             });
+
+    auto const generation = service.aggregateGeneration();
 
     SECTION("Insertion")
     {
@@ -761,6 +837,8 @@ namespace ao::rt::test
                               {"Reset Artist", 1},
                             });
     }
+
+    CHECK(service.aggregateGeneration() != generation);
   }
 
   TEST_CASE("CompletionService - invalidates tag snapshots on track mutation")
