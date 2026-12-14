@@ -26,7 +26,6 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -67,7 +66,6 @@ namespace ao::rt::test
       std::int64_t median = 0;
       std::int64_t percentile95 = 0;
       std::size_t resultSize = 0;
-      std::uint64_t checksum = 0;
     };
 
     struct VocabularyTiming final
@@ -79,7 +77,7 @@ namespace ao::rt::test
       Timing work;
     };
 
-    Timing summarize(std::span<std::int64_t> const samples, std::size_t resultSize, std::uint64_t checksum = 0)
+    Timing summarize(std::span<std::int64_t> const samples, std::size_t resultSize)
     {
       auto measurement = Measurement{};
       setPercentiles(measurement, samples);
@@ -87,14 +85,31 @@ namespace ao::rt::test
         .median = measurement.medianNs,
         .percentile95 = measurement.percentile95Ns,
         .resultSize = resultSize,
-        .checksum = checksum,
       };
+    }
+
+    void resetSnapshot(async::Runtime& asyncRuntime,
+                       async::LoopExecutor& executor,
+                       LibraryWriteLane const& writeLane,
+                       LibraryChanges const& changes)
+    {
+      auto const previousRevision = changes.appliedRevision();
+      auto resetRes =
+        runLoopTask(asyncRuntime,
+                    executor,
+                    executeInteractiveMutationAsync(
+                      writeLane.captureSubmission(),
+                      [](library::LibraryWrite&) -> Result<OperationOutcome<bool>>
+                      { return Changed<bool>{.value = true, .changeSet = LibraryChangeSet{.libraryReset = true}}; }));
+      REQUIRE(resetRes);
+      REQUIRE(changes.appliedRevision() == previousRevision + 1U);
     }
 
     VocabularyTiming measureVocabularyRebuilds(CompletionService& service,
                                                async::Runtime& asyncRuntime,
                                                async::LoopExecutor& executor,
                                                LibraryWriteLane const& writeLane,
+                                               LibraryChanges const& changes,
                                                std::size_t const warmups,
                                                std::size_t const measuredRuns)
     {
@@ -125,14 +140,7 @@ namespace ao::rt::test
 
       for (std::size_t run = 0; run < warmups + measuredRuns; ++run)
       {
-        auto resetRes =
-          runLoopTask(asyncRuntime,
-                      executor,
-                      executeInteractiveMutationAsync(
-                        writeLane.captureSubmission(),
-                        [](library::LibraryWrite&) -> Result<OperationOutcome<bool>>
-                        { return Changed<bool>{.value = true, .changeSet = LibraryChangeSet{.libraryReset = true}}; }));
-        REQUIRE(resetRes);
+        resetSnapshot(asyncRuntime, executor, writeLane, changes);
         auto const [currentAggregateSize, aggregateElapsed] = timedSize(
           [&]
           {
@@ -171,84 +179,99 @@ namespace ao::rt::test
       };
     }
 
-    std::uint64_t completionChecksum(std::optional<CompletionResult> const& optResult)
-    {
-      if (!optResult)
-      {
-        return 1;
-      }
-
-      auto checksum = static_cast<std::uint64_t>(optResult->items.size()) + 1;
-
-      for (auto const& item : optResult->items)
-      {
-        checksum += item.displayText.size();
-        checksum += std::to_underlying(item.detail.kind);
-        checksum += item.detail.resolvedText.size();
-        checksum += item.detail.frequency;
-        checksum += item.rank;
-      }
-
-      return checksum;
-    }
-
     struct LookupExpectation final
     {
       std::string_view prefix;
-      std::size_t size;
-      std::string_view representativeDisplay;
+      std::vector<std::string> displays;
     };
 
-    Timing measureLookups(uimodel::TrackFilterCompleter& completer,
-                          std::string_view prefix,
-                          std::size_t const expectedSize,
-                          std::string_view const representativeDisplay,
+    LookupExpectation directLookup(std::size_t const limit)
+    {
+      auto expectation = LookupExpectation{"Track", {}};
+
+      for (std::size_t index = 0; index < limit; ++index)
+      {
+        expectation.displays.push_back(std::format("Track {:05}", index));
+      }
+
+      return expectation;
+    }
+
+    LookupExpectation broadWordLookup()
+    {
+      auto expectation = LookupExpectation{"0", {}};
+
+      // Each of these groups has ten words starting with 0, in descending frequency
+      // (2,500, 1,000, 500). Album Artist has 1,000 such words at 50 votes each.
+      for (auto const* const group : {"Mood", "Genre", "Tag"})
+      {
+        for (std::size_t index = 0; index < 10 && expectation.displays.size() < kCompletionResultLimit; ++index)
+        {
+          expectation.displays.push_back(std::format("{} {:02}", group, index));
+        }
+      }
+
+      for (std::size_t index = 0; expectation.displays.size() < kCompletionResultLimit; ++index)
+      {
+        expectation.displays.push_back(std::format("Album Artist {:04}", index));
+      }
+
+      return expectation;
+    }
+
+    void checkLookup(LookupExpectation const& expectation,
+                     std::optional<CompletionResult> const& optResult,
+                     std::string_view const phase,
+                     std::size_t const run)
+    {
+      CAPTURE(expectation.prefix, phase, run);
+
+      if (expectation.displays.empty())
+      {
+        REQUIRE_FALSE(optResult);
+        return;
+      }
+
+      REQUIRE(optResult);
+      REQUIRE(optResult->items.size() == expectation.displays.size());
+
+      for (std::size_t index = 0; index < expectation.displays.size(); ++index)
+      {
+        CAPTURE(index);
+        CHECK(optResult->items[index].displayText == expectation.displays[index]);
+      }
+    }
+
+    template<typename GetCompleter>
+    Timing measureLookups(GetCompleter getCompleter,
+                          std::string_view const phase,
+                          LookupExpectation const& expectation,
+                          std::size_t const limit,
                           std::size_t const warmups,
                           std::size_t const measuredRuns)
     {
       auto samples = std::vector<std::int64_t>{};
       samples.reserve(measuredRuns);
-      std::uint64_t checksum = 0;
       std::size_t resultSize = 0;
 
       for (std::size_t run = 0; run < warmups + measuredRuns; ++run)
       {
+        auto&& completer = getCompleter();
         auto const start = std::chrono::steady_clock::now();
-        auto const optResult = completer.complete(prefix, prefix.size(), kLookupLimit);
+        auto const optResult = completer.complete(expectation.prefix, expectation.prefix.size(), limit);
         auto const elapsed =
           std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
 
-        // Validate every lookup after the clock stops, including warm-ups and
-        // misses; a nonzero checksum is not evidence that a miss is correct.
-        CAPTURE(prefix, run);
-
-        if (expectedSize == 0)
-        {
-          REQUIRE_FALSE(optResult);
-        }
-        else
-        {
-          REQUIRE(optResult);
-          REQUIRE(optResult->items.size() == expectedSize);
-
-          if (!representativeDisplay.empty())
-          {
-            CHECK(std::ranges::any_of(optResult->items,
-                                      [representativeDisplay](auto const& item)
-                                      { return item.displayText == representativeDisplay; }));
-          }
-        }
-
+        checkLookup(expectation, optResult, phase, run);
         resultSize = optResult ? optResult->items.size() : 0;
 
         if (run >= warmups)
         {
           samples.push_back(elapsed);
-          checksum += completionChecksum(optResult);
         }
       }
 
-      return summarize(samples, resultSize, checksum);
+      return summarize(samples, resultSize);
     }
   } // namespace
 
@@ -332,7 +355,8 @@ namespace ao::rt::test
       asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(libraryFixture.library()), changes};
     auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
-    auto const vocabulary = measureVocabularyRebuilds(service, asyncRuntime, executor, writeLane, warmups, samples);
+    auto const vocabulary =
+      measureVocabularyRebuilds(service, asyncRuntime, executor, writeLane, changes, warmups, samples);
 
     auto const addMeasurement = [&](std::string scenario, Timing const& timing, std::int64_t const unitNs)
     {
@@ -384,33 +408,86 @@ namespace ao::rt::test
     CHECK(vocabulary.work.resultSize == kTrackCount / 2);
     REQUIRE(vocabulary.snapshotAndAggregate.resultSize == 93674);
 
-    auto completer = uimodel::TrackFilterCompleter{service};
-    constexpr auto kLookupPrefixes = std::to_array<LookupExpectation>({
-      {"Track", kLookupLimit, "Track 00000"},
-      {"\"artist 049", kLookupLimit, ""},
-      {"\"Work 2499", kLookupLimit, ""},
-      {"zhoujielun", 1, "周杰倫"},
-      {"hikaru", 1, "宇多田ヒカル"},
-      {"kanaide", 1, "行かないで"},
-      {"hanbato", 1, "ﾊﾝﾊﾞｰﾄ"},
-      {"missing", 0, ""},
-    });
-
-    APP_LOG_INFO("=== Cached Quick-filter lookup: one request per sample ===");
-
-    for (auto const& [prefix, expectedSize, representativeDisplay] : kLookupPrefixes)
-    {
-      auto const timing = measureLookups(completer, prefix, expectedSize, representativeDisplay, warmups, samples);
-      APP_LOG_INFO(
-        "  '{}': {} candidates; median/p95 {} / {} ns", prefix, timing.resultSize, timing.median, timing.percentile95);
-      addMeasurement(std::format("cached-lookup/{}", prefix), timing, 1);
-
-      if (expectedSize != 0)
+    auto const direct = directLookup(kLookupLimit);
+    auto const word = LookupExpectation{"49999", {"Track 49999"}};
+    auto const alias = LookupExpectation{"zhoujielun", {"周杰倫"}};
+    auto const miss = LookupExpectation{"missing", {}};
+    auto const lookupPrefixes = std::to_array<LookupExpectation>({
+      direct,
       {
-        CHECK(timing.checksum != 0);
-      }
+        "\"artist 049",
+        {
+          "Artist 04900",
+          "Artist 04901",
+          "Artist 04902",
+          "Artist 04903",
+          "Artist 04904",
+          "Artist 04905",
+          "Artist 04906",
+          "Artist 04907",
+        },
+      },
+      {
+        "\"Work 2499",
+        {
+          "Work 24990",
+          "Work 24991",
+          "Work 24992",
+          "Work 24993",
+          "Work 24994",
+          "Work 24995",
+          "Work 24996",
+          "Work 24997",
+        },
+      },
+      word,
+      alias,
+      {"hikaru", {"宇多田ヒカル"}},
+      {"kanaide", {"行かないで"}},
+      {"hanbato", {"ﾊﾝﾊﾞｰﾄ"}},
+      miss,
+    });
+    auto const recordLookup = [&](std::string_view phase,
+                                  LookupExpectation const& expectation,
+                                  auto getCompleter,
+                                  std::size_t const limit = kLookupLimit)
+    {
+      auto const timing = measureLookups(getCompleter, phase, expectation, limit, warmups, samples);
+      APP_LOG_INFO("  {} '{}': {} candidates; median/p95 {} / {} ns",
+                   phase,
+                   expectation.prefix,
+                   timing.resultSize,
+                   timing.median,
+                   timing.percentile95);
+      addMeasurement(std::format("{}/{}", phase, expectation.prefix), timing, 1);
+    };
 
-      CHECK(timing.resultSize == expectedSize);
+    for (auto const& expectation : std::array{direct, word, alias, miss})
+    {
+      recordLookup("first-lookup", expectation, [&] { return uimodel::TrackFilterCompleter{service}; });
+    }
+
+    // Even with zero warm-ups, invalidate a populated client before the first reset sample.
+    auto completer = uimodel::TrackFilterCompleter{service};
+    checkLookup(direct, completer.complete(direct.prefix, direct.prefix.size(), kLookupLimit), "prime", 0);
+    recordLookup("after-reset-lookup",
+                 direct,
+                 [&] -> auto&
+                 {
+                   resetSnapshot(asyncRuntime, executor, writeLane, changes);
+                   return completer;
+                 });
+
+    for (auto const& expectation : lookupPrefixes)
+    {
+      recordLookup("cached-lookup", expectation, [&] -> auto& { return completer; });
+    }
+
+    auto const desktopPhase = std::format("cached-lookup-limit-{}", kCompletionResultLimit);
+
+    for (auto const& expectation : std::array{directLookup(kCompletionResultLimit), broadWordLookup(), alias, miss})
+    {
+      recordLookup(desktopPhase, expectation, [&] -> auto& { return completer; }, kCompletionResultLimit);
     }
 
     writeReport(measurements, warmups, samples);
