@@ -3,6 +3,7 @@
 
 #include <ao/rt/library/LibraryChanges.h>
 
+#include "runtime/library/LibrarySession.h"
 #include "runtime/library/LibraryWriteLane.h"
 #include "test/TestFixtureSupport.h"
 #include "test/library/TrackTestSupport.h"
@@ -14,20 +15,26 @@
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/OperationCancelled.h>
+#include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
 #include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackStore.h>
+#include <ao/library/WritableMusicLibrary.h>
 #include <ao/library/WriteTransaction.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/rt/source/TrackSourceCache.h>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
+#include <gsl-lite/gsl-lite.hpp>
 
 #include <array>
 #include <cstddef>
@@ -474,6 +481,46 @@ namespace ao::rt::test
 
     CHECK(phaseCount == phases.size());
     CHECK(phases == std::array<std::string_view, 2>{"replica", "observer"});
+  }
+
+  TEST_CASE("LibraryChanges - a writer handoff starts publication after the preceding writer's commit", "[concurrency]")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto& storage = fixture.library();
+    auto const beforeHandoff = storage.libraryRevision(storage.readTransaction());
+    auto const trackId = fixture.addTrack("Preceding writer");
+    auto executor = QueuedExecutor{};
+    auto runtime = async::Runtime{executor, 2};
+    auto session = LibrarySession{
+      runtime, ao::test::requireValue(library::WritableMusicLibrary::acquire(storage)), nullptr, nullptr};
+    auto const shutdown = gsl_lite::finally(
+      [&session, &runtime]
+      {
+        session.owner.beginClosing();
+        runtime.requestStop();
+        runtime.join();
+      });
+    auto const& library = session.owner.library();
+    auto const baseline = beforeHandoff + 1;
+    REQUIRE(library.snapshot().revision() == baseline);
+    REQUIRE(library.authoringAvailability().libraryRevision == baseline);
+    REQUIRE(library.changes().appliedRevision() == baseline);
+    auto const tracks = ao::test::requireValue(session.sources.acquire(kAllTracksListId));
+    REQUIRE(tracks->size() == 1);
+    REQUIRE(tracks->trackIdAt(0) == trackId);
+
+    auto observed = std::vector<LibraryChangeSet>{};
+    auto const subscription =
+      library.changes().onChanged([&observed](LibraryChangeSet const& changeSet) { observed.push_back(changeSet); });
+    REQUIRE(runQueuedTask(runtime, executor, session.owner.libraryCommands().deleteTrackAsync(trackId)));
+
+    CHECK(library.snapshot().revision() == baseline + 1);
+    REQUIRE(observed.size() == 1);
+    CHECK(observed.front().libraryRevision == baseline + 1);
+    CHECK(observed.front().tracksDeleted == std::vector{trackId});
+    CHECK(library.changes().appliedRevision() == baseline + 1);
+    CHECK(library.authoringAvailability().libraryRevision == baseline + 1);
+    CHECK(tracks->size() == 0);
   }
 
   TEST_CASE("LibraryChanges - the applied revision advances after the replica and before observers")

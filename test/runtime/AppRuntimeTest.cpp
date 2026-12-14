@@ -4,6 +4,7 @@
 #include <ao/rt/AppRuntime.h>
 
 #include "lib/audio/NullBackend.h"
+#include "lib/library/LockFile.h"
 #include "runtime/PlaybackSessionState.h"
 #include "runtime/PlaybackSessionYamlSchema.h"
 #include "runtime/playback/PlaybackSuccession.h"
@@ -40,6 +41,7 @@
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
+#include <ao/rt/library/LibraryDurability.h>
 #include <ao/rt/library/LibraryImportPlan.h>
 #include <ao/rt/library/LibraryJobs.h>
 #include <ao/rt/library/LibraryPaths.h>
@@ -253,6 +255,26 @@ namespace ao::rt::test
       REQUIRE_FALSE(res);
       CHECK(res.error().code == Error::Code::IoError);
     }
+  }
+
+  TEST_CASE("CoreRuntime - a writer conflict releases the open library before returning", "[concurrency]")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto const databasePath = LibraryPaths{tempDir.path()}.databasePath();
+    std::filesystem::create_directories(databasePath);
+    using Lock = library::detail::LockFile;
+    auto const writerRes = Lock::acquire(databasePath / ".aobus-writer.lock", Lock::Mode::Exclusive);
+    REQUIRE(writerRes);
+
+    auto const runtimeRes = CoreRuntime::create(std::make_unique<InlineExecutor>(),
+                                                tempDir.path(),
+                                                databasePath,
+                                                {},
+                                                library::test::kTestMusicLibraryMapBytes,
+                                                LibraryDurability::Unflushed);
+    REQUIRE_FALSE(runtimeRes);
+    CHECK(runtimeRes.error().code == Error::Code::Conflict);
+    CHECK(Lock::acquire(databasePath / ".aobus-open.lock", Lock::Mode::Exclusive));
   }
 
   TEST_CASE("CoreRuntime - move construction preserves service identity after the source retires")

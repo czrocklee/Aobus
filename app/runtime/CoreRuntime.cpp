@@ -3,7 +3,7 @@
 
 #include <ao/rt/CoreRuntime.h>
 
-#include "library/LibraryOwner.h"
+#include "library/LibrarySession.h"
 #include "resource/ResourceByteReader.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
@@ -43,15 +43,33 @@ namespace ao::rt
     }
   } // namespace
 
+  LibrarySession::LibrarySession(async::Runtime& runtime,
+                                 library::WritableMusicLibrary writer,
+                                 TextOrderingPolicy const* orderingPolicy,
+                                 CompletionAliasPolicy const* aliasPolicy)
+    : LibrarySession{runtime, writer.library(), std::move(writer), orderingPolicy, aliasPolicy}
+  {
+  }
+
+  LibrarySession::LibrarySession(async::Runtime& runtime,
+                                 library::MusicLibrary& storage,
+                                 library::WritableMusicLibrary&& writer,
+                                 TextOrderingPolicy const* orderingPolicy,
+                                 CompletionAliasPolicy const* aliasPolicy)
+    : changes{runtime.callbackExecutor(), currentLibraryRevision(storage), utility::pathToUtf8(storage.databasePath())}
+    , owner{runtime, std::move(writer), changes}
+    , completion{storage, changes, orderingPolicy, aliasPolicy}
+    , sources{storage, changes, runtime.chunkRunner()}
+  {
+    sources.reloadAllTracks();
+  }
+
   struct CoreRuntime::Impl final
   {
     std::unique_ptr<async::Executor> executorPtr;
     async::Runtime asyncRuntime;
     library::MusicLibrary musicLibrary;
-    LibraryChanges libraryChanges;
-    std::optional<LibraryOwner> optLibrary;
-    CompletionService completionService;
-    TrackSourceCache trackSourceCache;
+    std::optional<LibrarySession> optLibrarySession;
     NotificationService notificationService;
     ResourceByteReader resourceByteReader;
     TextOrderingPolicy const* textOrderingPolicy = nullptr;
@@ -62,18 +80,10 @@ namespace ao::rt
          std::filesystem::path cacheDirectory,
          library::MusicLibrary&& library,
          async::Sleeper* sleeper,
-         TextOrderingPolicy const* orderingPolicy,
-         CompletionAliasPolicy const* aliasPolicy)
+         TextOrderingPolicy const* orderingPolicy)
       : executorPtr{std::move(execPtr)}
       , asyncRuntime{*executorPtr, sleeper}
       , musicLibrary{std::move(library)}
-      , libraryChanges{*executorPtr,
-                       currentLibraryRevision(musicLibrary),
-                       utility::pathToUtf8(musicLibrary.databasePath())}
-      , completionService{musicLibrary, libraryChanges, orderingPolicy, aliasPolicy}
-      // Partitioned smart-list membership scans borrow the async runtime's
-      // worker pool; asyncRuntime is declared above and outlives the cache.
-      , trackSourceCache{musicLibrary, libraryChanges, asyncRuntime.chunkRunner()}
       , notificationService{asyncRuntime}
       , resourceByteReader{asyncRuntime, musicLibrary, cacheDirectory}
       , textOrderingPolicy{orderingPolicy}
@@ -87,10 +97,10 @@ namespace ao::rt
 
     ~Impl() { shutdown(); }
 
-    LibraryOwner& libraryOwner() noexcept
+    LibrarySession& librarySession() noexcept
     {
-      AO_INVARIANT(optLibrary, "Core runtime library is not initialized");
-      return *optLibrary;
+      AO_INVARIANT(optLibrarySession, "Core runtime library is not initialized");
+      return *optLibrarySession;
     }
 
     void shutdown() noexcept
@@ -104,9 +114,9 @@ namespace ao::rt
       // Seal mutation/publication admission before callback resumption closes,
       // while workers can still release lane leases. Joining stops worker
       // execution before storage teardown; it does not reclaim every frame.
-      if (optLibrary)
+      if (optLibrarySession)
       {
-        optLibrary->beginClosing();
+        optLibrarySession->owner.beginClosing();
       }
 
       asyncRuntime.requestStop();
@@ -144,12 +154,8 @@ namespace ao::rt
       return std::unexpected{storageRes.error()};
     }
 
-    auto implPtr = std::make_unique<Impl>(std::move(executorPtr),
-                                          std::move(cacheDirectory),
-                                          std::move(*storageRes),
-                                          sleeper,
-                                          textOrderingPolicy,
-                                          completionAliasPolicy);
+    auto implPtr = std::make_unique<Impl>(
+      std::move(executorPtr), std::move(cacheDirectory), std::move(*storageRes), sleeper, textOrderingPolicy);
     auto writerRes = library::WritableMusicLibrary::acquire(implPtr->musicLibrary);
 
     if (!writerRes)
@@ -157,8 +163,8 @@ namespace ao::rt
       return std::unexpected{writerRes.error()};
     }
 
-    implPtr->optLibrary.emplace(implPtr->asyncRuntime, std::move(*writerRes), implPtr->libraryChanges);
-    implPtr->trackSourceCache.reloadAllTracks();
+    implPtr->optLibrarySession.emplace(
+      implPtr->asyncRuntime, std::move(*writerRes), textOrderingPolicy, completionAliasPolicy);
     return CoreRuntime{std::move(implPtr)};
   }
 
@@ -184,17 +190,17 @@ namespace ao::rt
 
   Library const& CoreRuntime::library() const noexcept
   {
-    return _implPtr->libraryOwner().library();
+    return _implPtr->librarySession().owner.library();
   }
 
   LibraryCommands& CoreRuntime::libraryCommands() noexcept
   {
-    return _implPtr->libraryOwner().libraryCommands();
+    return _implPtr->librarySession().owner.libraryCommands();
   }
 
   LibraryJobs& CoreRuntime::libraryJobs() noexcept
   {
-    return _implPtr->libraryOwner().libraryJobs();
+    return _implPtr->librarySession().owner.libraryJobs();
   }
 
   std::filesystem::path const& CoreRuntime::musicRoot() const noexcept
@@ -209,12 +215,12 @@ namespace ao::rt
 
   CompletionService& CoreRuntime::completion() noexcept
   {
-    return _implPtr->completionService;
+    return _implPtr->librarySession().completion;
   }
 
   TrackSourceCache& CoreRuntime::sources() noexcept
   {
-    return _implPtr->trackSourceCache;
+    return _implPtr->librarySession().sources;
   }
 
   NotificationService& CoreRuntime::notifications() noexcept
@@ -249,7 +255,7 @@ namespace ao::rt
   void CoreRuntime::setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr)
   {
     AO_EXPECTS(_implPtr->executorPtr->isCurrent(), "CoreRuntime ordering update invoked off the executor thread");
-    _implPtr->completionService.setTextOrderingPolicy(policyPtr);
+    completion().setTextOrderingPolicy(policyPtr);
     _implPtr->updatedTextOrderingPolicyPtr = std::move(policyPtr);
     _implPtr->textOrderingPolicy = _implPtr->updatedTextOrderingPolicyPtr.get();
   }
