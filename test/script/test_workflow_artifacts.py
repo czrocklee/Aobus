@@ -1,5 +1,6 @@
 """Configured performance artifacts and the analysis-only launch boundary."""
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -72,13 +73,27 @@ class ArtifactAdmissionTest(unittest.TestCase):
         with self.assertRaisesRegex(BazelWorkspaceError, "configured executable is missing"):
             self.parse()
 
+    def test_compiler_provenance_rejects_incomplete_or_ambiguous_target_selection(self):
+        target = {"id": 1}
+        tool = {"id": 2, "isTool": True}
+        compile_action = {"mnemonic": "CppCompile", "configurationId": 1, "arguments": ["cl.exe", "@input.params"]}
+        cases = {
+            "tool only": ([tool], [dict(compile_action, configurationId=2)]),
+            "duplicate configuration": ([target, target], [compile_action]),
+            "unknown configuration": ([target], [compile_action, dict(compile_action, configurationId=3)]),
+            "missing driver": ([target], [compile_action, dict(compile_action, arguments=["@input.params"])]),
+        }
+        for name, (configurations, actions) in cases.items():
+            with self.subTest(name=name), self.assertRaises(BazelWorkspaceError):
+                workflows._target_compilers({"configuration": configurations, "actions": actions})
+
     def test_no_build_prepares_the_configured_executable_without_running_a_build(self):
         artifact = self.artifact
         base = self.root / "configuration"
         base.mkdir()
         (base / "aobus.bazelrc").touch()
-        compiler = artifact.execution_root / "fixture/compiler"
-        compiler.touch()
+        compiler = artifact.execution_root / "fixture/cl.exe"
+        compiler.write_bytes(b"target compiler")
         bazel = str(self.root / "bazel")
 
         def run(argv, *, stdout, **kwargs):
@@ -106,14 +121,20 @@ class ArtifactAdmissionTest(unittest.TestCase):
             elif action == "aquery" and f'mnemonic("CppCompile", deps({artifact.target}))' in arguments:
                 output = {
                     "targets": [{"id": 1, "label": artifact.target}],
-                    "configuration": [{"id": 1, "isTool": False}],
+                    "configuration": [{"id": 1}, {"id": 2, "isTool": True}],
                     "actions": [
                         {
                             "mnemonic": "CppCompile",
                             "targetId": 1,
                             "configurationId": 1,
-                            "arguments": [str(compiler), "-c", "fixture.cpp"],
-                        }
+                            "arguments": ["fixture/cl.exe", "@bazel-out/fixture.obj.params"],
+                        },
+                        {
+                            "mnemonic": "CppCompile",
+                            "targetId": 1,
+                            "configurationId": 2,
+                            "arguments": ["tools/host-compiler", "-c", "tool.cpp"],
+                        },
                     ],
                 }
             else:
@@ -136,6 +157,11 @@ class ArtifactAdmissionTest(unittest.TestCase):
         ):
             self.assertEqual(selected.executable, artifact.executable)
             self.assertEqual(selected.configuration, "b" * 64)
+            digest = hashlib.sha256(b"target compiler").hexdigest()
+            self.assertEqual(
+                selected.compiler_identity,
+                f"unverified existing artifact; currently configured compiler: {compiler.resolve()} sha256={digest}",
+            )
 
 
 if __name__ == "__main__":
