@@ -21,10 +21,10 @@
 #include <ao/utility/TransparentStringHash.h>
 
 #include <boost/unordered/unordered_flat_map.hpp>
-#include <boost/unordered/unordered_flat_set.hpp>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -35,6 +35,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -42,115 +43,108 @@ namespace ao::rt
 {
   namespace
   {
-    using OwnedValueFrequencies =
-      boost::unordered_flat_map<std::string, std::uint32_t, utility::TransparentStringHash, std::equal_to<>>;
+    using ValueFrequencies = boost::unordered_flat_map<std::string_view, std::uint32_t, utility::TransparentStringHash>;
 
-    void countValue(OwnedValueFrequencies& counts, std::string_view value)
+    void countValue(ValueFrequencies& counts, std::string_view value, std::uint32_t frequency = 1)
     {
-      if (value.empty())
+      if (!value.empty())
       {
-        return;
-      }
-
-      if (auto const iter = counts.find(value); iter != counts.end())
-      {
-        ++iter->second;
-      }
-      else
-      {
-        counts.emplace(std::string{value}, 1U);
+        counts[value] += frequency;
       }
     }
 
-    using DictionaryCounts = boost::unordered_flat_map<std::uint32_t, std::uint32_t>;
-
-    void countDictionaryId(DictionaryCounts& frequencies, DictionaryId id)
+    struct TrackCount final
     {
-      if (id != kInvalidDictionaryId)
-      {
-        ++frequencies[id.raw()];
-      }
-    }
-
-    struct CreditDictionaryIds final
-    {
-      boost::unordered_flat_set<std::uint32_t> names;
-      boost::unordered_flat_set<std::uint32_t> roles;
-      boost::unordered_flat_set<std::uint32_t> categoryNames;
+      std::uint32_t frequency = 0;
+      TrackId lastTrackId = kInvalidTrackId;
     };
 
-    template<typename CountsForKind>
-    void countTrackCredits(library::PerformanceView const& performance,
-                           DictionaryCounts& nameCounts,
-                           DictionaryCounts& roleCounts,
-                           CreditDictionaryIds& ids,
-                           CountsForKind countsForKind)
+    struct DictionaryCounts final
     {
-      ids.names.clear();
-      ids.roles.clear();
+      static constexpr std::uint32_t kPageSize = 256;
+      static constexpr std::size_t kMaxPages = 256;
 
-      for (std::size_t kindIndex = 0; kindIndex < library::kCreditKindCount; ++kindIndex)
+      struct Page final
       {
-        auto const kind = static_cast<library::CreditKind>(kindIndex);
-        ids.categoryNames.clear();
+        std::uint32_t baseId = 0;
+        std::array<TrackCount, kPageSize> counts;
+      };
 
-        for (auto const& entry : performance.credits(kind))
+      std::vector<std::unique_ptr<Page>> pages;
+      boost::unordered_flat_map<std::uint32_t, TrackCount> overflow;
+      std::size_t distinct = 0;
+
+      // CompletionVocabularyBaseline varies retired IDs independently of the live tracks.
+      // Size the directory by tracks so dictionary history cannot inflate the page budget.
+      DictionaryCounts(std::size_t tracks, std::size_t previousSize)
+        : pages{std::min(kMaxPages, std::bit_ceil((tracks / kPageSize) + 1))}
+      {
+        if (auto const capacity = pages.size() * kPageSize; previousSize > capacity)
         {
-          ids.names.insert(entry.nameId.raw());
-          ids.roles.insert(entry.roleId.raw());
-          ids.categoryNames.insert(entry.nameId.raw());
-        }
-
-        for (auto const rawId : ids.categoryNames)
-        {
-          countDictionaryId(std::invoke(countsForKind, kind), DictionaryId{rawId});
-        }
-      }
-
-      for (auto const rawId : ids.names)
-      {
-        countDictionaryId(nameCounts, DictionaryId{rawId});
-      }
-
-      for (auto const rawId : ids.roles)
-      {
-        countDictionaryId(roleCounts, DictionaryId{rawId});
-      }
-    }
-
-    template<typename Frequencies, typename GetAliases>
-    std::vector<VocabularyEntry> sortedDictionaryVocabulary(Frequencies const& frequencies,
-                                                            library::DictionaryStore const& dictionary,
-                                                            TextOrderingPolicy const* textOrderingPolicy,
-                                                            GetAliases getAliases)
-    {
-      auto entries = std::vector<VocabularyEntry>{};
-      entries.reserve(frequencies.size());
-
-      for (auto const& entry : frequencies)
-      {
-        if (auto const value = dictionary.getOrDefault(entry.id); !value.empty())
-        {
-          entries.push_back(VocabularyEntry{
-            .value = std::string{value},
-            .frequency = entry.frequency,
-            .aliases = std::invoke(getAliases, entry.aliasIndex, value),
-          });
+          overflow.reserve(previousSize - capacity);
         }
       }
 
-      sortVocabularyByFrequency(entries,
-                                textOrderingPolicy,
-                                &VocabularyEntry::value,
-                                &VocabularyEntry::frequency,
-                                [](Result<> const& keyRes)
-                                {
-                                  AO_INVARIANT(keyRes.has_value(),
-                                               "Admitted completion text failed locale sort-key derivation: {}",
-                                               keyRes.error().message);
-                                });
-      return entries;
-    }
+      std::size_t pageIndex(DictionaryId id) const noexcept { return (id.raw() / kPageSize) & (pages.size() - 1); }
+
+      void add(DictionaryId id, TrackId trackId)
+      {
+        if (id == kInvalidDictionaryId)
+        {
+          return;
+        }
+
+        // The first range to claim a slot keeps it throughout the scan. Colliding ranges
+        // use the full ID in the overflow map, so a vote can never move between counters.
+        auto const offset = id.raw() % kPageSize;
+        auto const baseId = id.raw() - offset;
+        auto& pagePtr = pages[pageIndex(id)];
+
+        if (!pagePtr)
+        {
+          pagePtr = std::make_unique<Page>();
+          pagePtr->baseId = baseId;
+        }
+
+        auto& count = pagePtr->baseId == baseId ? pagePtr->counts[offset] : overflow[id.raw()];
+
+        // A single pass visits each track once. Repeated credits cast one vote per vocabulary.
+        if (count.lastTrackId != trackId)
+        {
+          count.lastTrackId = trackId;
+
+          if (++count.frequency == 1)
+          {
+            ++distinct;
+          }
+        }
+      }
+
+      template<typename Visit>
+      void forEach(Visit visit) const
+      {
+        for (auto const& pagePtr : pages)
+        {
+          if (!pagePtr)
+          {
+            continue;
+          }
+
+          for (std::uint32_t index = 0; index < kPageSize; ++index)
+          {
+            if (auto const frequency = pagePtr->counts[index].frequency; frequency != 0)
+            {
+              std::invoke(visit, DictionaryId{pagePtr->baseId + index}, frequency);
+            }
+          }
+        }
+
+        for (auto const& [rawId, count] : overflow)
+        {
+          std::invoke(visit, DictionaryId{rawId}, count.frequency);
+        }
+      }
+    };
 
     void validateAggregateFields(std::span<TrackField const> fields)
     {
@@ -226,12 +220,15 @@ namespace ao::rt
 
     ensureSnapshot();
 
-    if (!trackFieldArrayAt(_valuesReady, field))
+    auto& values = trackFieldArrayAt(_values, field);
+
+    if (auto& ready = trackFieldArrayAt(_valuesReady, field); !ready)
     {
-      materializeValues(field);
+      values = sortedDictionaryVocabulary(trackFieldArrayAt(_valueFrequencies, field));
+      ready = true;
     }
 
-    return trackFieldArrayAt(_values, field);
+    return values;
   }
 
   std::span<VocabularyEntry const> CompletionService::creditNames()
@@ -279,11 +276,7 @@ namespace ao::rt
 
     if (!cache.ready)
     {
-      cache.entries = sortedDictionaryVocabulary(cache.frequencies,
-                                                 _library.dictionary(),
-                                                 _textOrderingPolicy,
-                                                 [this](std::size_t aliasIndex, std::string_view text)
-                                                 { return aliasesForDictionary(aliasIndex, text); });
+      cache.entries = sortedDictionaryVocabulary(cache.frequencies);
       cache.ready = true;
     }
 
@@ -340,6 +333,7 @@ namespace ao::rt
     if (_snapshotDirty)
     {
       rebuildSnapshot();
+      _snapshotDirty = false;
     }
   }
 
@@ -349,37 +343,41 @@ namespace ao::rt
     {
       TrackField field;
       query::Field queryField;
+      DictionaryCounts counts;
     };
 
     auto const transaction = _library.readTransaction();
     auto const reader = _library.tracks().reader(transaction);
-    auto titleCounts = OwnedValueFrequencies{};
+    // Inline titles borrow the read transaction until copied into the snapshot.
+    auto titleCounts = ValueFrequencies{};
     // The validated store guarantees matching hot/cold counts; reserve for the first build too.
-    titleCounts.reserve(reader.entryCount());
-    auto vocabularyCounts = std::array<DictionaryCounts, kVocabularyCount>{};
+    auto const tracks = reader.entryCount();
+    titleCounts.reserve(tracks);
+    auto vocabularyCounts = std::vector<DictionaryCounts>{};
+    vocabularyCounts.reserve(kVocabularyCount);
 
-    for (std::size_t index = 0; index < vocabularyCounts.size(); ++index)
+    for (auto const& cache : _vocabularies)
     {
-      vocabularyCounts[index].reserve(_vocabularies[index].frequencies.size());
+      vocabularyCounts.emplace_back(tracks, cache.frequencies.size());
     }
 
     auto const countsFor = [&](Vocabulary vocabulary) -> DictionaryCounts&
     { return vocabularyCounts[static_cast<std::size_t>(vocabulary)]; };
-    auto creditIds = CreditDictionaryIds{};
-    auto valueCounts = std::array<DictionaryCounts, kTrackFieldCount>{};
     auto fieldSources = std::vector<FieldSource>{};
 
     for (auto const& definition : trackFieldDefinitions())
     {
       if (definition.optQueryField && query::isDictionaryField(*definition.optQueryField))
       {
-        fieldSources.push_back(FieldSource{.field = definition.field, .queryField = *definition.optQueryField});
-        trackFieldArrayAt(valueCounts, definition.field)
-          .reserve(trackFieldArrayAt(_valueFrequencies, definition.field).size());
+        fieldSources.push_back(FieldSource{
+          .field = definition.field,
+          .queryField = *definition.optQueryField,
+          .counts = DictionaryCounts{tracks, trackFieldArrayAt(_valueFrequencies, definition.field).size()},
+        });
       }
     }
 
-    for (auto const& [_, view] : reader)
+    for (auto const& [trackId, view] : reader)
     {
       if (!view.isHotValid() || !view.isColdValid())
       {
@@ -388,39 +386,37 @@ namespace ao::rt
 
       countValue(titleCounts, view.metadata().title());
 
-      for (auto const source : fieldSources)
+      for (auto& source : fieldSources)
       {
-        countDictionaryId(
-          trackFieldArrayAt(valueCounts, source.field), query::dictionaryFieldId(view, source.queryField));
+        source.counts.add(query::dictionaryFieldId(view, source.queryField), trackId);
       }
 
       for (auto const tagId : view.tags())
       {
-        countDictionaryId(countsFor(Vocabulary::Tags), tagId);
+        countsFor(Vocabulary::Tags).add(tagId, trackId);
       }
 
       for (auto const dictionaryId : view.customMetadata() | std::views::keys)
       {
-        countDictionaryId(countsFor(Vocabulary::CustomKeys), dictionaryId);
+        countsFor(Vocabulary::CustomKeys).add(dictionaryId, trackId);
       }
 
-      countTrackCredits(view.performance(),
-                        countsFor(Vocabulary::CreditNames),
-                        countsFor(Vocabulary::CreditRoles),
-                        creditIds,
-                        [&](library::CreditKind kind) -> DictionaryCounts&
-                        { return countsFor(creditVocabulary(kind)); });
+      for (auto const& credit : view.performance().credits())
+      {
+        auto const kind = static_cast<library::CreditKind>(credit.kind);
+        countsFor(Vocabulary::CreditNames).add(credit.nameId, trackId);
+        countsFor(Vocabulary::CreditRoles).add(credit.roleId, trackId);
+        countsFor(creditVocabulary(kind)).add(credit.nameId, trackId);
+      }
     }
 
     auto const compress = [](DictionaryCounts const& counts)
     {
       auto frequencies = std::vector<DictionaryFrequency>{};
-      frequencies.reserve(counts.size());
+      frequencies.reserve(counts.distinct);
 
-      for (auto const& [rawId, frequency] : counts)
-      {
-        frequencies.push_back(DictionaryFrequency{.id = DictionaryId{rawId}, .frequency = frequency});
-      }
+      counts.forEach([&](DictionaryId id, std::uint32_t frequency)
+                     { frequencies.push_back(DictionaryFrequency{.id = id, .frequency = frequency}); });
 
       return frequencies;
     };
@@ -430,17 +426,17 @@ namespace ao::rt
 
     for (auto const& [value, frequency] : titleCounts)
     {
-      titleFrequencies.push_back(VocabularyEntry{.value = value, .frequency = frequency});
+      titleFrequencies.push_back(VocabularyEntry{.value = std::string{value}, .frequency = frequency});
     }
 
     auto valueFrequencies = std::array<std::vector<DictionaryFrequency>, kTrackFieldCount>{};
 
-    for (auto const source : fieldSources)
+    for (auto const& source : fieldSources)
     {
-      trackFieldArrayAt(valueFrequencies, source.field) = compress(trackFieldArrayAt(valueCounts, source.field));
+      trackFieldArrayAt(valueFrequencies, source.field) = compress(source.counts);
     }
 
-    // Retire every span borrower before replacing the snapshot-owned alias records.
+    // Retire every span borrower before evicting aliases.
     for (auto& cache : _vocabularies)
     {
       cache.entries.clear();
@@ -466,160 +462,141 @@ namespace ao::rt
     _aggregateValuesReady = false;
     _valuesReady.fill(false);
 
-    if (_completionAliasPolicy == nullptr)
-    {
-      _dictionaryAliases = std::vector<AliasRecord>{};
-      _titleAliases = std::vector<AliasRecord>{};
-      _snapshotDirty = false;
-      return;
-    }
+    std::size_t unmatched = 0;
 
-    std::size_t entryCount = 0;
-
-    for (auto const& cache : _vocabularies)
+    for (auto& [text, record] : _aliases)
     {
-      entryCount += cache.frequencies.size();
-    }
+      record.live = titleCounts.contains(text);
 
-    for (auto const source : fieldSources)
-    {
-      entryCount += trackFieldArrayAt(_valueFrequencies, source.field).size();
-    }
-
-    auto aliasIndices = boost::unordered_flat_map<std::uint32_t, std::uint32_t>{};
-    aliasIndices.reserve(entryCount);
-    auto const collectAliases = [&](std::span<DictionaryFrequency> const frequencies)
-    {
-      for (auto& entry : frequencies)
+      if (!record.live)
       {
-        entry.aliasIndex =
-          aliasIndices.try_emplace(entry.id.raw(), static_cast<std::uint32_t>(aliasIndices.size())).first->second;
+        ++unmatched;
+      }
+    }
+
+    if (unmatched != 0)
+    {
+      pruneAliases(unmatched);
+    }
+  }
+
+  void CompletionService::pruneAliases(std::size_t unmatchedByTitle)
+  {
+    // Forward lookups read the published prefix without waiting for a writer preparing the reverse index.
+    auto remaining = unmatchedByTitle;
+    auto const& dictionary = _library.dictionary();
+    auto const markLive = [&](std::span<DictionaryFrequency const> frequencies)
+    {
+      for (auto const& entry : frequencies)
+      {
+        if (remaining == 0)
+        {
+          break;
+        }
+
+        if (auto const it = _aliases.find(dictionary.getOrDefault(entry.id)); it != _aliases.end() && !it->second.live)
+        {
+          it->second.live = true;
+          --remaining;
+        }
       }
     };
 
-    for (auto& cache : _vocabularies)
+    // CreditNames already covers every per-kind name.
+    for (auto const& cache : std::span{_vocabularies}.first(static_cast<std::size_t>(Vocabulary::FirstKindNames)))
     {
-      collectAliases(cache.frequencies);
+      markLive(cache.frequencies);
     }
 
-    for (auto const source : fieldSources)
+    for (auto const& frequencies : _valueFrequencies)
     {
-      collectAliases(trackFieldArrayAt(_valueFrequencies, source.field));
+      markLive(frequencies);
     }
 
-    _dictionaryAliases = std::vector<AliasRecord>(aliasIndices.size());
-    _titleAliases = std::vector<AliasRecord>(_titleFrequencies.size());
-    _snapshotDirty = false;
+    if (remaining == 0)
+    {
+      return;
+    }
+
+    std::erase_if(_aliases, [](auto const& record) { return !record.second.live; });
+
+    if (_aliases.size() < _aliases.bucket_count() / 4)
+    {
+      _aliases.rehash(0);
+    }
   }
 
-  void CompletionService::materializeValues(TrackField field)
+  std::vector<VocabularyEntry> CompletionService::sortedDictionaryVocabulary(
+    std::span<DictionaryFrequency const> frequencies)
   {
-    trackFieldArrayAt(_values, field) =
-      sortedDictionaryVocabulary(trackFieldArrayAt(_valueFrequencies, field),
-                                 _library.dictionary(),
-                                 _textOrderingPolicy,
-                                 [this](std::size_t const aliasIndex, std::string_view const text)
-                                 { return aliasesForDictionary(aliasIndex, text); });
-    trackFieldArrayAt(_valuesReady, field) = true;
+    auto const& dictionary = _library.dictionary();
+    auto entries = std::vector<VocabularyEntry>{};
+    entries.reserve(frequencies.size());
+
+    for (auto const& entry : frequencies)
+    {
+      if (auto const value = dictionary.getOrDefault(entry.id); !value.empty())
+      {
+        entries.push_back(VocabularyEntry{
+          .value = std::string{value},
+          .frequency = entry.frequency,
+          .aliases = aliasesFor(value),
+        });
+      }
+    }
+
+    sortVocabularyByFrequency(entries,
+                              _textOrderingPolicy,
+                              &VocabularyEntry::value,
+                              &VocabularyEntry::frequency,
+                              [](Result<> const& keyRes)
+                              {
+                                AO_INVARIANT(keyRes.has_value(),
+                                             "Admitted completion text failed locale sort-key derivation: {}",
+                                             keyRes.error().message);
+                              });
+    return entries;
   }
 
-  std::span<std::string const> CompletionService::aliasesForDictionary(std::size_t const aliasIndex,
-                                                                       std::string_view const text)
+  std::span<std::string const> CompletionService::aliasesFor(std::string_view const text)
   {
-    if (_completionAliasPolicy == nullptr)
+    if (_completionAliasPolicy == nullptr || !_completionAliasPolicy->canHaveAliases(text))
     {
       return {};
     }
 
-    AO_INVARIANT(aliasIndex < _dictionaryAliases.size(),
-                 "Dictionary alias index {} exceeds record count {}",
-                 aliasIndex,
-                 _dictionaryAliases.size());
-    return _dictionaryAliases[aliasIndex].resolve(*_completionAliasPolicy, text);
-  }
-
-  std::span<std::string const> CompletionService::aliasesForTitle(std::size_t const titleIndex,
-                                                                  std::string_view const text)
-  {
-    if (_completionAliasPolicy == nullptr)
+    if (auto const it = _aliases.find(text); it != _aliases.end())
     {
-      return {};
+      return it->second.aliases;
     }
 
-    AO_INVARIANT(titleIndex < _titleAliases.size(),
-                 "Title alias index {} exceeds record count {}",
-                 titleIndex,
-                 _titleAliases.size());
-    return _titleAliases[titleIndex].resolve(*_completionAliasPolicy, text);
-  }
-
-  std::span<std::string const> CompletionService::aliasesFor(AliasHandle const handle, std::string_view const text)
-  {
-    switch (handle.source)
-    {
-      case AliasSource::Dictionary: return aliasesForDictionary(handle.index, text);
-      case AliasSource::Title: return aliasesForTitle(handle.index, text);
-    }
-
-    AO_FATAL("Unhandled completion alias source");
-  }
-
-  std::span<std::string const> CompletionService::AliasRecord::resolve(CompletionAliasPolicy const& policy,
-                                                                       std::string_view const text)
-  {
-    if (!_resolved)
-    {
-      auto const res = policy.makeAliasesInto(_values, text);
-      AO_INVARIANT(res.has_value(), "Admitted completion text failed alias derivation: {}", res.error().message);
-      _resolved = true;
-    }
-
-    return _values;
+    auto record = AliasRecord{};
+    auto const res = _completionAliasPolicy->makeAliasesInto(record.aliases, text);
+    AO_INVARIANT(res.has_value(), "Admitted completion text failed alias derivation: {}", res.error().message);
+    return _aliases.emplace(std::string{text}, std::move(record)).first->second.aliases;
   }
 
   void CompletionService::materializeAggregateValues()
   {
-    struct AggregateValue final
-    {
-      std::uint32_t frequency = 0;
-      AliasHandle aliasHandle;
-    };
-
-    using OwnedAggregateValues =
-      boost::unordered_flat_map<std::string, AggregateValue, utility::TransparentStringHash, std::equal_to<>>;
-
     auto const& tagFrequencies = vocabularyCache(Vocabulary::Tags).frequencies;
     std::size_t entryCount = _aggregateIncludesTags ? tagFrequencies.size() : 0;
 
+    auto titles = std::span<VocabularyEntry const>{};
+
     for (auto const field : _aggregateFields)
     {
-      entryCount += field == TrackField::Title ? _titleFrequencies.size() : fieldFrequencies(field).size();
-    }
-
-    auto counts = OwnedAggregateValues{};
-    counts.reserve(entryCount);
-    auto const addAggregateValue =
-      [&](std::string_view const value, std::uint32_t const frequency, AliasHandle const aliasHandle)
-    {
-      if (value.empty())
+      if (field == TrackField::Title)
       {
-        return;
-      }
-
-      if (auto const iter = counts.find(value); iter != counts.end())
-      {
-        iter->second.frequency += frequency;
-
-        if (aliasHandle.source == AliasSource::Dictionary && iter->second.aliasHandle.source != AliasSource::Dictionary)
-        {
-          iter->second.aliasHandle = aliasHandle;
-        }
+        titles = _titleFrequencies;
       }
       else
       {
-        counts.emplace(std::string{value}, AggregateValue{.frequency = frequency, .aliasHandle = aliasHandle});
+        entryCount += fieldFrequencies(field).size();
       }
-    };
+    }
+
+    auto counts = ValueFrequencies{};
+    counts.reserve(entryCount);
 
     auto const& dictionary = _library.dictionary();
 
@@ -627,20 +604,12 @@ namespace ao::rt
     {
       if (field == TrackField::Title)
       {
-        for (std::size_t index = 0; index < _titleFrequencies.size(); ++index)
-        {
-          auto const& entry = _titleFrequencies[index];
-          addAggregateValue(entry.value, entry.frequency, AliasHandle{.source = AliasSource::Title, .index = index});
-        }
-
         continue;
       }
 
       for (auto const& entry : fieldFrequencies(field))
       {
-        addAggregateValue(dictionary.getOrDefault(entry.id),
-                          entry.frequency,
-                          AliasHandle{.source = AliasSource::Dictionary, .index = entry.aliasIndex});
+        countValue(counts, dictionary.getOrDefault(entry.id), entry.frequency);
       }
     }
 
@@ -648,21 +617,33 @@ namespace ao::rt
     {
       for (auto const& entry : tagFrequencies)
       {
-        addAggregateValue(dictionary.getOrDefault(entry.id),
-                          entry.frequency,
-                          AliasHandle{.source = AliasSource::Dictionary, .index = entry.aliasIndex});
+        countValue(counts, dictionary.getOrDefault(entry.id), entry.frequency);
       }
     }
 
     auto values = std::vector<VocabularyEntry>{};
-    values.reserve(counts.size());
+    values.reserve(counts.size() + titles.size());
 
-    for (auto const& [value, aggregate] : counts)
+    for (auto const& title : titles)
+    {
+      auto frequency = title.frequency;
+
+      if (auto const it = counts.find(title.value); it != counts.end())
+      {
+        frequency += it->second;
+        counts.erase(it);
+      }
+
+      values.push_back(
+        VocabularyEntry{.value = title.value, .frequency = frequency, .aliases = aliasesFor(title.value)});
+    }
+
+    for (auto const& [value, frequency] : counts)
     {
       values.push_back(VocabularyEntry{
-        .value = value,
-        .frequency = aggregate.frequency,
-        .aliases = aliasesFor(aggregate.aliasHandle, value),
+        .value = std::string{value},
+        .frequency = frequency,
+        .aliases = aliasesFor(value),
       });
     }
 
@@ -682,7 +663,6 @@ namespace ao::rt
       cache.ready = false;
     }
 
-    _aggregateValuesReady = false;
     _valuesReady.fill(false);
   }
 } // namespace ao::rt

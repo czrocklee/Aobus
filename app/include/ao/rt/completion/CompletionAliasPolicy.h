@@ -25,7 +25,12 @@ namespace ao::rt
     CompletionAliasPolicy& operator=(CompletionAliasPolicy&&) = delete;
     virtual ~CompletionAliasPolicy() = default;
 
-    /** Replaces caller-owned storage with lower-case ASCII alias keys. */
+    /// False keeps this value literal-only without calling makeAliasesInto. For admitted values that
+    /// return true, the synchronous completion service treats derivation failure as an invariant violation.
+    virtual bool canHaveAliases(std::string_view /*admittedUtf8Text*/) const noexcept { return true; }
+
+    /// Replaces caller-owned storage with lower-case ASCII keys. Results for identical text must remain
+    /// stable for the lifetime of the policy, including across library and locale changes.
     virtual Result<> makeAliasesInto(std::vector<std::string>& output, std::string_view admittedUtf8Text) const = 0;
   };
 } // namespace ao::rt
