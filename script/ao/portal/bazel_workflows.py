@@ -431,6 +431,35 @@ def parse_artifact(
     )
 
 
+def _target_compilers(document: Mapping[str, Any]) -> list[str]:
+    """Read only argv[0]: MSVC aquery can omit the contents of @...obj.params."""
+    tool_by_id: dict[int, bool] = {}
+    for configuration in document.get("configuration", []):
+        key = configuration.get("id")
+        is_tool = configuration.get("isTool", False)
+        if type(key) is not int or key in tool_by_id or not isinstance(is_tool, bool):
+            raise native.BazelWorkspaceError("invalid or duplicate compiler configuration for performance provenance")
+        tool_by_id[key] = is_tool
+
+    compilers = set()
+    for action in document.get("actions", []):
+        if action.get("mnemonic") != "CppCompile":
+            continue
+        key = action.get("configurationId")
+        if type(key) is not int or key not in tool_by_id:
+            raise native.BazelWorkspaceError("unknown compiler configuration for performance provenance")
+        if tool_by_id[key]:
+            continue
+        arguments = action.get("arguments")
+        compiler = arguments[0] if isinstance(arguments, list) and arguments else None
+        if not isinstance(compiler, str) or not compiler or compiler.startswith("@"):
+            raise native.BazelWorkspaceError("missing compiler executable for performance provenance")
+        compilers.add(compiler)
+    if not compilers:
+        raise native.BazelWorkspaceError("no configured C++ compiler actions for performance provenance")
+    return sorted(compilers)
+
+
 class _Invocation:
     """One caller-locked preparation; diagnostics survive failures in its tree."""
 
@@ -511,8 +540,6 @@ class _Invocation:
         return rows
 
     def compiler_identity(self, target: str, execution_root: Path) -> str:
-        from ao.policy.bazel_contract import extract_compile_actions
-
         expression = f'mnemonic("CppCompile", deps({target}))'
         document = json.loads(
             self.invoke(
@@ -522,16 +549,11 @@ class _Invocation:
                     "--output=jsonproto",
                     "--include_artifacts=false",
                     "--include_commandline=true",
-                    "--include_param_files=true",
                 ],
             )
         )
-        actions = extract_compile_actions(document)
-        compilers = sorted({action.argv[0] for action in actions if not action.is_tool and action.argv})
-        if not compilers:
-            raise native.BazelWorkspaceError("no configured C++ compiler actions for performance provenance")
         identities = []
-        for compiler in compilers:
+        for compiler in _target_compilers(document):
             path = Path(compiler)
             path = path if path.is_absolute() else execution_root / path
             if not path.is_file():
