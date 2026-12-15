@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/DismissController.h"
+#include <ao/compat/MoveOnlyFunction.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionResult.h>
 
@@ -22,6 +23,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
 
 namespace Gio
 {
@@ -36,12 +40,22 @@ namespace ao::gtk
     bool acceptOnReturn = false;
   };
 
+  struct StagedCompletionProvider final
+  {
+    compat::MoveOnlyFunction<rt::CompletionResponse(std::string_view text, std::size_t cursor)> query;
+    compat::MoveOnlyFunction<std::uint64_t()> generation;
+  };
+
   class EntryCompletionController final
   {
   public:
     EntryCompletionController(Gtk::Entry& entry,
                               i18n::MessageCatalog textCatalog,
                               rt::CompletionProvider provider,
+                              EntryCompletionControllerOptions options = {});
+    EntryCompletionController(Gtk::Entry& entry,
+                              i18n::MessageCatalog textCatalog,
+                              StagedCompletionProvider provider,
                               EntryCompletionControllerOptions options = {});
     ~EntryCompletionController();
 
@@ -51,6 +65,10 @@ namespace ao::gtk
     EntryCompletionController& operator=(EntryCompletionController&&) = delete;
 
     void update();
+    bool hasActiveRequest() const noexcept;
+    void refreshPending();
+    void invalidate();
+    void dismissIfStale();
     void hide();
     void applySelected();
     bool tryMoveSelection(std::int32_t delta);
@@ -58,18 +76,29 @@ namespace ao::gtk
     void setTextProgrammatically(Glib::ustring const& text);
 
   private:
+    struct StagedRequest;
+    struct StagedState;
+
     bool tryHandleKeyPressed(std::uint32_t keyval);
     bool tryMovePageSelection(std::int32_t direction);
-    void clearCompletionState();
+    void handlePreeditChanged(bool active);
+    void replaceText(Glib::ustring const& text, std::optional<std::int32_t> optCursor);
+    void queryAndPresent(StagedRequest& request);
+    void present(rt::CompletionResponse response, std::uint32_t selected = 0);
+    void updateRows(rt::CompletionResult& result, std::uint32_t selected);
+    bool hasRows() const noexcept;
+    void clearRows();
 
     Gtk::Entry& _entry;
     i18n::MessageCatalog _textCatalog;
     rt::CompletionProvider _provider;
+    std::unique_ptr<StagedState> _stagedPtr;
     EntryCompletionControllerOptions _options;
     Gtk::Popover _popover;
     Gtk::ScrolledWindow _scrolledWindow;
     Gtk::ListView _listView;
     sigc::scoped_connection _changedConnection;
+    sigc::scoped_connection _closeConnection;
     // Owned by _entry once installed; kept here so the destructor can remove them, otherwise their
     // lambdas would outlive `this` on a borrowed entry that survives this controller (e.g. when a
     // host re-installs a fresh provider on the same entry) and fire into freed memory.
@@ -82,6 +111,5 @@ namespace ao::gtk
     Glib::RefPtr<Gtk::SingleSelection> _selectionPtr;
     std::size_t _replaceBegin = 0;
     std::size_t _replaceEnd = 0;
-    bool _hasReplacement = false;
   };
 } // namespace ao::gtk

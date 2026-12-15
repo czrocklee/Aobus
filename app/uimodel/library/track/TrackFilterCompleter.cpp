@@ -40,7 +40,7 @@ namespace ao::uimodel
       return {};
     }
 
-    if (detail::isExplicitTrackFilterExpression(text))
+    if (isExplicitTrackFilterExpression(text))
     {
       return {.optResult = _expressionCompleter.complete(text, cursor, limit)};
     }

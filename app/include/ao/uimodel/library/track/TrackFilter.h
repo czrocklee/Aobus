@@ -34,6 +34,7 @@ namespace ao::uimodel
     std::string expression{};
   };
 
+  bool isExplicitTrackFilterExpression(std::string_view text);
   ResolvedTrackFilter resolveTrackFilter(std::string_view rawFilter);
 
   /// Returns an empty expression for an empty value or a field without a filter variable.

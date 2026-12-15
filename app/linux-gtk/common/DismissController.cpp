@@ -39,7 +39,8 @@ namespace ao::gtk
 
   void DismissController::install(Gtk::Widget& rootedWidget,
                                   std::initializer_list<Gtk::Widget*> insideWidgets,
-                                  std::function<void()> onDismiss)
+                                  std::function<void()> onDismiss,
+                                  std::uint32_t button)
   {
     if (_clickPtr)
     {
@@ -63,6 +64,7 @@ namespace ao::gtk
     _onDismiss = std::move(onDismiss);
 
     _clickPtr = Gtk::GestureClick::create();
+    _clickPtr->set_button(button);
     _clickPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     _clickPtr->signal_pressed().connect(
       [this](std::int32_t, double const xPosition, double const yPosition)

@@ -29,6 +29,7 @@
 #include <ao/rt/AppState.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
+#include <ao/rt/completion/CompletionAliasPolicy.h>
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/uimodel/input/KeymapModel.h>
 #include <ao/uimodel/preference/PreferencesEditorModel.h>
@@ -566,7 +567,7 @@ namespace
                            componentStateStorePtr,
                            textCatalog,
                            &textOrderingPolicy,
-                           &completionAliasPolicy);
+                           {&completionAliasPolicy, i18n::createIcuCompletionAliasPolicy()});
 
     if (!windowRes)
     {

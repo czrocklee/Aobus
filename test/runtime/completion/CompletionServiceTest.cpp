@@ -10,6 +10,7 @@
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "test/runtime/library/LibraryChangesTestAccess.h"
 #include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -775,6 +776,26 @@ namespace ao::rt::test
             {"Second Work", 1},
           });
     CHECK(service.aggregateGeneration() == rebuiltGeneration);
+  }
+
+  TEST_CASE("CompletionService - queued reset invalidation outlives the service but not the subscription")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto executor = ManualExecutor{};
+    auto changes = makeLibraryChanges(executor, fixture.library());
+    auto servicePtr = std::make_unique<CompletionService>(fixture.library(), changes);
+    auto notified = std::vector<std::string>{};
+    auto const live = servicePtr->onQuickInvalidated([&] { notified.emplace_back("live"); });
+    auto retired = servicePtr->onQuickInvalidated([&] { notified.emplace_back("retired"); });
+
+    fixture.addTrack("New track");
+    auto const revision = fixture.library().libraryRevision(fixture.library().readTransaction());
+    LibraryChangesAccess::publish(changes, {.libraryRevision = revision, .libraryReset = true});
+    servicePtr.reset();
+    retired.reset();
+
+    REQUIRE(executor.tryRunOne());
+    CHECK(notified == std::vector<std::string>{"live"});
   }
 
   TEST_CASE("CompletionService - invalidates aggregate values for every track change kind")

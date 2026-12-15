@@ -58,20 +58,31 @@ Consumers select and apply candidates according to their input contract:
 
 ## Quick Filter readiness
 
-GTK, AppKit, WinUI and the TUI use `TrackFilterCompleter::complete()`, which always runs synchronously. Only `query()` uses background Quick preparation. It returns a final response synchronously for Expression input or when preparation is disabled.
+Before constructing the library window, GTK calls `CompletionService::enableQuickPreparation()` with an independent ICU alias policy for the worker. GTK filter entries use `TrackFilterCompleter::query()`, which returns a final response synchronously for Expression input or when preparation is disabled. AppKit, WinUI and the TUI use `complete()`, which always runs synchronously.
 
-After the service owner calls `CompletionService::enableQuickPreparation()`, the first Quick query with a valid prefix and nonzero limit starts a build shared by all clients. For a full build, the worker counts Quick field and tag values in one read transaction, copies the text and closes the transaction before building the index. When aliases are enabled, the worker owns an equivalent, independent alias policy and cache. Synchronous clients do not reuse prepared aliases.
+With preparation enabled, the first Quick query with a valid prefix and nonzero limit starts a build shared by all clients of the service. For a full build, the worker counts Quick field and tag values in one read transaction, copies the text and closes the transaction before building the index. When aliases are enabled, the worker and synchronous clients use equivalent policies but separate instances and caches.
 
 `onQuickReady()` tells clients waiting for results to re-query the **current** text and caret on the owner thread. It carries no input or results and does not report library invalidations. Until the literal index is available, queries return an empty, non-final response. Once it is available:
 
 - Direct and word matches are final if they fill the limit, the prefix cannot match aliases, or the worker has no policy or eligible values.
 - Otherwise the response is partial, possibly empty, until alias preparation finishes. If derivation fails, `isFinal` ends the wait and `optAliasError` marks a literal-only result, not a definitive alias miss. Further queries against that index do not retry. The first build after invalidation retries alias derivation.
 
-Track changes, resets and revision gaps withdraw the prepared index and supersede pending work. The service discards superseded results and refreshes the index for pending or new queries. Clients that need to refresh a final result on library changes observe `LibraryChanges` separately.
+Track changes, resets and revision gaps withdraw the prepared index and supersede pending work. The service discards superseded results and refreshes the index for pending or new queries.
 
-Clients unsubscribe independently. `stopQuickPreparation()` requests cancellation for all clients and disconnects observers. After this terminal stop, even new subscribers receive no readiness notifications, and `query()` returns a final empty response for Quick input.
+`CompletionService::onQuickInvalidated()` reports the same track changes and resets that mark the synchronous snapshot dirty, not List-only commits. It runs during owner-thread `LibraryChanges` publication, independently of readiness, and applies even to final results. `LibraryChanges` owns this subscription: neither stopping preparation nor destroying the service disconnects it. Clients disconnect it before releasing state borrowed by the callback.
+
+Clients unsubscribe independently. `stopQuickPreparation()` requests cancellation for all clients and disconnects readiness observers. After this terminal stop, even new subscribers receive no readiness notifications, and `query()` returns a final empty response for Quick input.
 
 `CoreRuntime` stops preparation before shutting down its own async runtime. A standalone owner follows the same order: stop preparation on the owner thread (or destroy the service) while the supplied runtime is live, then call `requestStop()` and `join()` before releasing the library. Joining stops worker execution, but [coroutine cleanup](../execution.md#cooperative-cancellation-and-task-ownership) can run later. The worker policy's destructor must not depend on the service, runtime or library.
+
+### GTK filter entries
+
+- **Presentation:** While consecutive edits return matches, GTK keeps the popover open and updates its list model in place, retaining unchanged leading rows.
+- **Readiness:** Each entry re-queries only its own pending request, provided the text, caret, text selection and workspace focus generation still match. On refresh, GTK keeps the highlighted candidate if the same insertion text is available for the same replacement span, even at a different rank.
+- **Invalidation:** GTK responds to `onQuickInvalidated()` by clearing stale rows and re-querying active Quick requests with preparation enabled, even for final results or pending requests without rows. It dismisses synchronous suggestions, including Expression results, rather than rebuilding a vocabulary during publication.
+- **Dismissal:** `Escape` or a press with any mouse button elsewhere in the window, outside both the entry and the popover, ends the request even before rows appear. Entry focus loss, unmapping and workspace focus changes also end it. Late readiness cannot reopen the dismissed popover.
+- **Input methods:** Starting IME preedit dismisses suggestions. Composition notifications that leave the committed entry text unchanged neither reopen the popover nor restart the filter debounce.
+- **Acceptance:** Clicking a candidate or pressing `Tab` or `Return` accepts a visible suggestion even before aliases are ready. Acceptance closes the popover and edits the draft immediately. Filter submission follows the normal debounce; readiness alone neither edits nor submits the draft.
 
 ## Quick Filter index lifetime and fallback
 

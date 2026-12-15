@@ -14,6 +14,7 @@
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
+#include <ao/rt/completion/CompletionService.h>
 #include <ao/utility/PlatformDirectories.h>
 
 #include <gtkmm/application.h>
@@ -32,8 +33,9 @@ namespace ao::gtk
     std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
     i18n::MessageCatalog const& textCatalog,
     rt::TextOrderingPolicy const* textOrderingPolicy,
-    rt::CompletionAliasPolicy const* completionAliasPolicy)
+    CompletionAliasPolicies aliasPolicies)
   {
+    auto& [completionAliasPolicy, workerPolicyPtr] = aliasPolicies;
     auto executorPtr = std::make_unique<GtkMainContextExecutor>();
 
     auto const workspaceConfigPath = paths.databasePath / "workspace.yaml";
@@ -76,6 +78,7 @@ namespace ao::gtk
     auto const ownerPtr = std::make_shared<WindowOwner>(std::move(appConfigStorePtr), std::move(*runtimeRes), nullptr);
     auto& runtimeOwner = ownerPtr->runtimeOwner;
     auto& runtime = runtimeOwner.runtime();
+    runtime.completion().enableQuickPreparation(runtime.async(), std::move(workerPolicyPtr));
 
     for (auto& providerPtr : audio::createPlatformBackendProviders())
     {

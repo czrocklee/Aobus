@@ -8,6 +8,7 @@
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
 
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <span>
@@ -32,7 +33,8 @@ namespace ao::gtk
 
     void install(Gtk::Widget& rootedWidget,
                  std::initializer_list<Gtk::Widget*> insideWidgets,
-                 std::function<void()> onDismiss);
+                 std::function<void()> onDismiss,
+                 std::uint32_t button = 1);
     void remove();
 
   private:

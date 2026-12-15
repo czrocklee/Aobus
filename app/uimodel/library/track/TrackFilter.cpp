@@ -84,7 +84,7 @@ namespace ao::uimodel
       return ResolvedTrackFilter{};
     }
 
-    if (detail::isExplicitTrackFilterExpression(trimmed))
+    if (isExplicitTrackFilterExpression(trimmed))
     {
       return ResolvedTrackFilter{.mode = TrackFilterMode::Expression, .expression = std::string{trimmed}};
     }

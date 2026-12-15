@@ -6,11 +6,13 @@
 #include "app/MainWindow.h"
 #include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/completion/CompletionAliasPolicy.h>
 
 #include <glibmm/refptr.h>
 
 #include <filesystem>
 #include <memory>
+#include <utility>
 
 namespace Gtk
 {
@@ -19,7 +21,6 @@ namespace Gtk
 
 namespace ao::rt
 {
-  class CompletionAliasPolicy;
   class TextOrderingPolicy;
 }
 
@@ -35,6 +36,10 @@ namespace ao::gtk
     std::filesystem::path databasePath;
   };
 
+  // The borrowed owner policy must outlive the window. Transfer an independent, equivalent worker policy.
+  using CompletionAliasPolicies =
+    std::pair<rt::CompletionAliasPolicy const*, std::unique_ptr<rt::CompletionAliasPolicy>>;
+
   // The returned shared handle owns the C++ window and keeps its runtime alive
   // through wrapper destruction; a native GObject reference is not that owner.
   Result<Glib::RefPtr<MainWindow>> prepareLibraryWindow(
@@ -44,7 +49,7 @@ namespace ao::gtk
     std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
     i18n::MessageCatalog const& textCatalog,
     rt::TextOrderingPolicy const* textOrderingPolicy = nullptr,
-    rt::CompletionAliasPolicy const* completionAliasPolicy = nullptr);
+    CompletionAliasPolicies aliasPolicies = {});
 
   Result<> activateLibraryWindow(Gtk::Application& app,
                                  Glib::RefPtr<MainWindow> const& windowPtr,

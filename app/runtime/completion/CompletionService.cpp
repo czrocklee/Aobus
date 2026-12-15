@@ -151,6 +151,12 @@ namespace ao::rt
       }
     };
 
+    bool hasTrackChanges(LibraryChangeSet const& changeSet)
+    {
+      return changeSet.libraryReset || !changeSet.tracksInserted.empty() || !changeSet.tracksDeleted.empty() ||
+             !changeSet.tracksMutated.empty();
+    }
+
     void validateAggregateFields(std::span<TrackField const> fields)
     {
       for (std::size_t index = 0; index < fields.size(); ++index)
@@ -180,9 +186,7 @@ namespace ao::rt
           {
             requireOwnerThread();
 
-            bool const tracksChanged = changeSet.libraryReset || !changeSet.tracksInserted.empty() ||
-                                       !changeSet.tracksDeleted.empty() || !changeSet.tracksMutated.empty();
-            _snapshotDirty = _snapshotDirty || tracksChanged;
+            _snapshotDirty = _snapshotDirty || hasTrackChanges(changeSet);
 
             if (_quickPreparationPtr)
             {
@@ -216,6 +220,20 @@ namespace ao::rt
   {
     requireOwnerThread();
     return _quickPreparationPtr ? _quickPreparationPtr->onReady(std::move(observer)) : async::Subscription{};
+  }
+
+  async::Subscription CompletionService::onQuickInvalidated(compat::MoveOnlyFunction<void()> observer)
+  {
+    requireOwnerThread();
+    AO_EXPECTS(observer);
+    return _changes.onChanged(
+      [observer = std::move(observer)](LibraryChangeSet const& changeSet) mutable
+      {
+        if (hasTrackChanges(changeSet))
+        {
+          observer();
+        }
+      });
   }
 
   void CompletionService::stopQuickPreparation() noexcept

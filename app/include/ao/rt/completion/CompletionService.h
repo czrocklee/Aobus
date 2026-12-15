@@ -75,6 +75,10 @@ namespace ao::rt
     /// On the owner thread, re-query current input when pending results can change. This is not a library
     /// invalidation signal. The subscription is empty when preparation is disabled or stopped.
     async::Subscription onQuickReady(compat::MoveOnlyFunction<void()> observer);
+    /// Track changes and resets invalidate even final results during owner-thread LibraryChanges publication.
+    /// The subscription belongs to LibraryChanges, not preparation. Disconnect before releasing any borrowed
+    /// callback state; stopping preparation or destroying this service does not disconnect it.
+    async::Subscription onQuickInvalidated(compat::MoveOnlyFunction<void()> observer);
     /// Terminal for all clients. On the owner thread, stop preparation (or destroy the service) before
     /// runtime.requestStop(), then call runtime.join() before releasing the library. CoreRuntime does this
     /// for its own runtime. Individual clients disconnect their subscriptions instead.

@@ -4,11 +4,14 @@
 #include "completion/EntryCompletionController.h"
 
 #include "layout/LayoutConstants.h"
+#include <ao/Contract.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
+#include <ao/utility/ScopedRegistration.h>
 
+#include <gdk/gdk.h>
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/enums.h>
 #include <giomm/liststore.h>
@@ -16,6 +19,7 @@
 #include <glibmm/objectbase.h>
 #include <glibmm/refptr.h>
 #include <glibmm/ustring.h>
+#include <gtk/gtk.h>
 #include <gtkmm/box.h>
 #include <gtkmm/entry.h>
 #include <gtkmm/enums.h>
@@ -30,10 +34,13 @@
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/signallistitemfactory.h>
 #include <gtkmm/singleselection.h>
+#include <gtkmm/text.h>
+#include <sigc++/scoped_connection.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -63,6 +70,12 @@ namespace ao::gtk
     {
     public:
       rt::CompletionItem const& item() const noexcept { return _item; }
+
+      bool matches(rt::CompletionItem const& other) const noexcept
+      {
+        return _item.displayText == other.displayText && _item.insertText == other.insertText &&
+               _item.detail == other.detail && _item.rank == other.rank;
+      }
 
       static Glib::RefPtr<CompletionListItem> create(rt::CompletionItem item)
       {
@@ -104,6 +117,34 @@ namespace ao::gtk
       return static_cast<std::int32_t>(std::min(charOffset, maxOffset));
     }
   } // namespace
+
+  struct EntryCompletionController::StagedRequest final
+  {
+    std::string text;
+    std::int32_t cursor;
+    std::int32_t selectionBound;
+    std::uint64_t generation;
+    bool pending = false;
+    std::optional<std::string> optSelectedText{};
+  };
+
+  struct EntryCompletionController::StagedState final
+  {
+    StagedState(StagedCompletionProvider source, Gtk::Text& text)
+      : provider{std::move(source)}, delegate{text}
+    {
+    }
+
+    StagedCompletionProvider provider;
+    Gtk::Text& delegate;
+    std::optional<StagedRequest> optRequest;
+    std::optional<std::string> optPreeditText;
+    std::optional<std::uint64_t> optPreeditGeneration;
+    utility::ScopedRegistration preeditRegistration;
+    sigc::scoped_connection cursorChanged;
+    sigc::scoped_connection selectionChanged;
+    sigc::scoped_connection unmapped;
+  };
 
   EntryCompletionController::EntryCompletionController(Gtk::Entry& entry,
                                                        i18n::MessageCatalog textCatalog,
@@ -200,14 +241,26 @@ namespace ao::gtk
     _popover.set_child(_scrolledWindow);
     _popover.set_parent(_entry);
     _popover.add_css_class("ao-query-completion-popover");
-    _popover.signal_closed().connect(
+    _closeConnection = _popover.signal_closed().connect(
       [this]
       {
-        clearCompletionState();
-        _dismissController.remove();
+        if (hasRows())
+        {
+          hide();
+        }
       });
 
-    _changedConnection = _entry.signal_changed().connect([this] { update(); });
+    _changedConnection = _entry.signal_changed().connect(
+      [this]
+      {
+        // GtkText also emits changed when a preedit ends without committing any text.
+        if (_stagedPtr && _stagedPtr->optPreeditText == ::gtk_editable_get_text(GTK_EDITABLE(_entry.gobj())))
+        {
+          return;
+        }
+
+        update();
+      });
 
     _keyControllerPtr = Gtk::EventControllerKey::create();
     _keyControllerPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
@@ -230,8 +283,76 @@ namespace ao::gtk
     _entry.add_controller(_focusControllerPtr);
   }
 
+  EntryCompletionController::EntryCompletionController(Gtk::Entry& entry,
+                                                       i18n::MessageCatalog textCatalog,
+                                                       StagedCompletionProvider provider,
+                                                       EntryCompletionControllerOptions options)
+    : EntryCompletionController{entry, std::move(textCatalog), rt::CompletionProvider{}, options}
+  {
+    AO_EXPECTS(provider.query && provider.generation);
+
+    // GtkEntry can report the high end for both positions. GtkText exposes the directional pair.
+    auto* const delegate = ::gtk_editable_get_delegate(GTK_EDITABLE(_entry.gobj()));
+    AO_INVARIANT(GTK_IS_TEXT(delegate));
+    auto* const textWidget = Glib::wrap(GTK_TEXT(delegate));
+    AO_INVARIANT(textWidget != nullptr);
+    _stagedPtr = std::make_unique<StagedState>(std::move(provider), *textWidget);
+    auto const moved = [this, delegate]
+    {
+      // On insertion the caret can move before changed delivers the new query.
+      if (auto const& optRequest = _stagedPtr->optRequest;
+          optRequest && optRequest->text == ::gtk_editable_get_text(delegate))
+      {
+        dismissIfStale();
+      }
+    };
+    _stagedPtr->cursorChanged = _stagedPtr->delegate.property_cursor_position().signal_changed().connect(moved);
+    _stagedPtr->selectionChanged = _stagedPtr->delegate.property_selection_bound().signal_changed().connect(moved);
+    _stagedPtr->unmapped = _entry.signal_unmap().connect([this] { hide(); });
+
+    // A popdown can withdraw stale rows while another result is pending. Observe current visibility
+    // instead of letting a late closed signal dismiss the replacement popup.
+    _closeConnection = _popover.property_visible().signal_changed().connect(
+      [this]
+      {
+        if (hasRows() && !_popover.get_visible())
+        {
+          hide();
+        }
+      });
+
+    // gtkmm does not wrap GtkText's preedit-changed signal.
+    auto const handler =
+      ::g_signal_connect_data(delegate,
+                              "preedit-changed",
+                              G_CALLBACK(+[](::GtkText*, char const* text, ::gpointer data)
+                                         {
+                                           try
+                                           {
+                                             auto& controller = *static_cast<EntryCompletionController*>(data);
+                                             controller.handlePreeditChanged(text != nullptr && *text != '\0');
+                                           }
+                                           catch (...)
+                                           {
+                                             AO_FATAL_EXCEPTION(std::current_exception(), "GTK completion preedit");
+                                           }
+                                         }),
+                              this,
+                              nullptr,
+                              G_CONNECT_DEFAULT);
+    _stagedPtr->preeditRegistration = utility::ScopedRegistration{[text = g_object_ref(delegate), handler]
+                                                                  {
+                                                                    ::g_signal_handler_disconnect(text, handler);
+                                                                    ::g_object_unref(text);
+                                                                  }};
+  }
+
   EntryCompletionController::~EntryCompletionController()
   {
+    _changedConnection.disconnect();
+    _closeConnection.disconnect();
+    _stagedPtr.reset();
+
     if (_keyControllerPtr)
     {
       _entry.remove_controller(_keyControllerPtr);
@@ -259,47 +380,67 @@ namespace ao::gtk
 
   bool EntryCompletionController::tryHandleKeyPressed(std::uint32_t keyval)
   {
-    if (!_popover.get_visible())
-    {
-      if (keyval == GDK_KEY_Left || keyval == GDK_KEY_Right || keyval == GDK_KEY_Home || keyval == GDK_KEY_End)
-      {
-        hide();
-      }
+    dismissIfStale();
 
+    if (!hasActiveRequest())
+    {
       return false;
     }
 
+    bool const visible = _popover.get_visible();
+
     switch (keyval)
     {
-      case GDK_KEY_Up: return tryMoveSelection(-1);
-      case GDK_KEY_Down: return tryMoveSelection(1);
-      case GDK_KEY_Page_Up: return tryMovePageSelection(-1);
-      case GDK_KEY_Page_Down: return tryMovePageSelection(1);
+      case GDK_KEY_Up:
+      case GDK_KEY_Down:
+      case GDK_KEY_Page_Up:
+      case GDK_KEY_Page_Down:
+        if (visible)
+        {
+          std::int32_t const delta = keyval == GDK_KEY_Up || keyval == GDK_KEY_Page_Up ? -1 : 1;
+          return keyval == GDK_KEY_Up || keyval == GDK_KEY_Down ? tryMoveSelection(delta) : tryMovePageSelection(delta);
+        }
+
+        break;
       case GDK_KEY_Tab:
-      case GDK_KEY_KP_Tab: applySelected(); return true;
+      case GDK_KEY_KP_Tab:
       case GDK_KEY_Return:
       case GDK_KEY_KP_Enter:
-        if (_options.acceptOnReturn)
+        if (visible && (_options.acceptOnReturn || keyval == GDK_KEY_Tab || keyval == GDK_KEY_KP_Tab))
         {
           applySelected();
           return true;
         }
 
-        hide();
-        return false;
-      case GDK_KEY_Escape: hide(); return true;
+        break;
+      case GDK_KEY_ISO_Left_Tab:
+        if (!_stagedPtr)
+        {
+          return false;
+        }
+
+        break;
+      case GDK_KEY_Escape:
       case GDK_KEY_Left:
       case GDK_KEY_Right:
       case GDK_KEY_Home:
-      case GDK_KEY_End: hide(); return false;
+      case GDK_KEY_End: break;
       default: return false;
     }
+
+    hide();
+    return visible && keyval == GDK_KEY_Escape;
   }
 
   void EntryCompletionController::update()
   {
-    auto const text = std::string{_entry.get_text()};
-    auto const cursor = _entry.get_position();
+    if (_stagedPtr && _stagedPtr->optPreeditGeneration)
+    {
+      return;
+    }
+
+    auto const cursor =
+      _stagedPtr ? _stagedPtr->delegate.property_cursor_position().get_value() : _entry.get_position();
 
     if (cursor < 0)
     {
@@ -307,63 +448,114 @@ namespace ao::gtk
       return;
     }
 
-    auto optResult = _provider(text, charOffsetToByteOffset(text, cursor));
+    auto text = std::string{_entry.get_text()};
 
-    if (!optResult || optResult->items.empty())
+    if (!_stagedPtr)
+    {
+      present({.optResult = _provider(text, charOffsetToByteOffset(text, cursor))});
+      return;
+    }
+
+    _stagedPtr->optPreeditText.reset();
+    auto& request = _stagedPtr->optRequest.emplace(StagedRequest{
+      .text = std::move(text),
+      .cursor = cursor,
+      .selectionBound = _stagedPtr->delegate.property_selection_bound().get_value(),
+      .generation = _stagedPtr->provider.generation(),
+    });
+    queryAndPresent(request);
+
+    if (hasRows())
+    {
+      _listView.scroll_to(0);
+    }
+  }
+
+  bool EntryCompletionController::hasActiveRequest() const noexcept
+  {
+    return _stagedPtr ? _stagedPtr->optRequest.has_value() : hasRows();
+  }
+
+  void EntryCompletionController::refreshPending()
+  {
+    if (_stagedPtr && _stagedPtr->optRequest && _stagedPtr->optRequest->pending)
+    {
+      invalidate();
+    }
+  }
+
+  void EntryCompletionController::invalidate()
+  {
+    dismissIfStale();
+
+    if (!_stagedPtr || !_stagedPtr->optRequest)
+    {
+      return;
+    }
+
+    if (!_entry.get_mapped())
     {
       hide();
       return;
     }
 
-    _replaceBegin = optResult->replaceBegin;
-    _replaceEnd = optResult->replaceEnd;
-    _hasReplacement = true;
-    auto newItems = std::vector<Glib::RefPtr<Glib::Object>>{};
-    newItems.reserve(optResult->items.size());
+    auto const previous = _selectionPtr->get_selected();
+    auto& request = _stagedPtr->optRequest.value();
 
-    for (auto& item : optResult->items)
+    if (auto const selectedPtr = std::dynamic_pointer_cast<CompletionListItem>(_selectionPtr->get_selected_item());
+        selectedPtr)
     {
-      newItems.push_back(CompletionListItem::create(std::move(item)));
+      request.optSelectedText = selectedPtr->item().insertText;
     }
 
-    _itemsPtr->splice(0, _itemsPtr->get_n_items(), newItems);
+    queryAndPresent(request);
 
-    _selectionPtr->set_selected(0);
-    _listView.scroll_to(0);
-
-    if (!_popover.get_visible())
+    if (auto const selected = _selectionPtr->get_selected(); selected != kInvalidListPosition && selected != previous)
     {
-      _popover.popup();
+      _listView.scroll_to(selected);
+    }
+  }
+
+  void EntryCompletionController::dismissIfStale()
+  {
+    if (!_stagedPtr || !_stagedPtr->optRequest)
+    {
+      return;
     }
 
-    _dismissController.install(_entry, {&_entry, &_popover}, [this] { hide(); });
+    if (auto const& request = _stagedPtr->optRequest.value();
+        request.generation != _stagedPtr->provider.generation() || !_entry.is_sensitive() ||
+        (_entry.get_mapped() && !_focusControllerPtr->contains_focus()) ||
+        request.cursor != _stagedPtr->delegate.property_cursor_position().get_value() ||
+        request.selectionBound != _stagedPtr->delegate.property_selection_bound().get_value() ||
+        request.text != ::gtk_editable_get_text(GTK_EDITABLE(_entry.gobj())))
+    {
+      hide();
+    }
   }
 
   void EntryCompletionController::hide()
   {
-    clearCompletionState();
-
-    if (_popover.get_visible())
+    if (_stagedPtr)
     {
-      _popover.popdown();
+      _stagedPtr->optRequest.reset();
+
+      // Keep suppressing composition changes until preedit ends, but a dismissed edit cannot reopen.
+      if (_stagedPtr->optPreeditGeneration)
+      {
+        _stagedPtr->optPreeditText.reset();
+      }
     }
 
+    clearRows();
     _dismissController.remove();
-  }
-
-  void EntryCompletionController::clearCompletionState()
-  {
-    _hasReplacement = false;
-
-    if (_itemsPtr)
-    {
-      _itemsPtr->remove_all();
-    }
   }
 
   void EntryCompletionController::applySelected()
   {
-    if (!_hasReplacement || !_itemsPtr || _itemsPtr->get_n_items() == 0)
+    dismissIfStale();
+
+    if (!hasRows())
     {
       hide();
       return;
@@ -396,11 +588,7 @@ namespace ao::gtk
     text.replace(_replaceBegin, _replaceEnd - _replaceBegin, replacement);
     auto const newCursor = byteOffsetToCharOffset(text, _replaceBegin + replacement.size());
 
-    _changedConnection.block();
-    _entry.set_text(text);
-    _entry.set_position(newCursor);
-    _changedConnection.unblock();
-    hide();
+    replaceText(text, newCursor);
   }
 
   bool EntryCompletionController::tryMoveSelection(std::int32_t delta)
@@ -452,9 +640,173 @@ namespace ao::gtk
 
   void EntryCompletionController::setTextProgrammatically(Glib::ustring const& text)
   {
+    replaceText(text, std::nullopt);
+  }
+
+  void EntryCompletionController::handlePreeditChanged(bool active)
+  {
+    auto& staged = *_stagedPtr;
+
+    if (active)
+    {
+      if (!staged.optPreeditGeneration)
+      {
+        hide();
+        staged.optPreeditGeneration = staged.provider.generation();
+      }
+      else if (!staged.optPreeditText)
+      {
+        return;
+      }
+
+      // An IM can commit one segment and start another without an intervening empty preedit.
+      staged.optPreeditText = _entry.get_text().raw();
+      return;
+    }
+
+    // An IM can commit before clearing preedit. Query that edit once, then ignore the trailing
+    // changed notification for the same buffer. A commit after preedit goes through changed instead.
+    auto text = std::string{_entry.get_text()};
+    bool const committed = staged.optPreeditGeneration && staged.optPreeditText && staged.optPreeditText != text &&
+                           staged.optPreeditGeneration == staged.provider.generation();
+    staged.optPreeditGeneration.reset();
+
+    if (committed && !_changedConnection.blocked() && _entry.get_mapped() && _entry.is_sensitive() &&
+        _focusControllerPtr->contains_focus())
+    {
+      update();
+    }
+
+    staged.optPreeditText = std::move(text);
+  }
+
+  void EntryCompletionController::replaceText(Glib::ustring const& text, std::optional<std::int32_t> optCursor)
+  {
     _changedConnection.block();
     _entry.set_text(text);
+
+    if (optCursor)
+    {
+      _entry.set_position(*optCursor);
+    }
+
     _changedConnection.unblock();
+
+    if (_stagedPtr)
+    {
+      _stagedPtr->optPreeditText.reset();
+    }
+
     hide();
+  }
+
+  void EntryCompletionController::queryAndPresent(StagedRequest& request)
+  {
+    auto response = _stagedPtr->provider.query(request.text, charOffsetToByteOffset(request.text, request.cursor));
+    request.pending = !response.isFinal;
+    std::uint32_t selected = 0;
+
+    if (auto const& optResult = response.optResult; optResult && request.optSelectedText &&
+                                                    _replaceBegin == optResult->replaceBegin &&
+                                                    _replaceEnd == optResult->replaceEnd)
+    {
+      auto const it =
+        std::ranges::find(optResult->items, request.optSelectedText.value(), &rt::CompletionItem::insertText);
+
+      if (it != optResult->items.end())
+      {
+        selected = static_cast<std::uint32_t>(it - optResult->items.begin());
+      }
+    }
+
+    present(std::move(response), selected);
+  }
+
+  void EntryCompletionController::present(rt::CompletionResponse response, std::uint32_t selected)
+  {
+    if (auto& optResult = response.optResult; !optResult || optResult->items.empty())
+    {
+      if (response.isFinal)
+      {
+        hide();
+        return;
+      }
+
+      clearRows();
+    }
+    else
+    {
+      updateRows(*optResult, selected);
+    }
+
+    _dismissController.install(_entry, {&_entry, &_popover}, [this] { hide(); }, _stagedPtr ? 0U : GDK_BUTTON_PRIMARY);
+
+    if (hasRows() && !_popover.get_visible())
+    {
+      _popover.popup();
+    }
+  }
+
+  void EntryCompletionController::updateRows(rt::CompletionResult& result, std::uint32_t selected)
+  {
+    _replaceBegin = result.replaceBegin;
+    _replaceEnd = result.replaceEnd;
+    auto const oldSize = _itemsPtr->get_n_items();
+    guint keep = 0;
+
+    if (_stagedPtr)
+    {
+      while (keep < oldSize && keep < result.items.size())
+      {
+        if (auto const rowPtr = std::dynamic_pointer_cast<CompletionListItem>(_itemsPtr->get_item(keep));
+            !rowPtr || !rowPtr->matches(result.items[keep]))
+        {
+          break;
+        }
+
+        ++keep;
+      }
+    }
+
+    if (keep != oldSize || keep != result.items.size())
+    {
+      auto newItems = std::vector<Glib::RefPtr<Glib::Object>>{};
+      newItems.reserve(result.items.size() - keep);
+
+      for (std::size_t index = keep; index < result.items.size(); ++index)
+      {
+        newItems.push_back(CompletionListItem::create(std::move(result.items[index])));
+      }
+
+      _itemsPtr->splice(keep, oldSize - keep, newItems);
+    }
+
+    if (_selectionPtr->get_selected() != selected)
+    {
+      _selectionPtr->set_selected(selected);
+    }
+
+    if (!_stagedPtr)
+    {
+      _listView.scroll_to(selected);
+    }
+  }
+
+  bool EntryCompletionController::hasRows() const noexcept
+  {
+    return _itemsPtr && _itemsPtr->get_n_items() != 0;
+  }
+
+  void EntryCompletionController::clearRows()
+  {
+    if (hasRows())
+    {
+      _itemsPtr->remove_all();
+    }
+
+    if (_popover.get_visible())
+    {
+      _popover.popdown();
+    }
   }
 } // namespace ao::gtk
