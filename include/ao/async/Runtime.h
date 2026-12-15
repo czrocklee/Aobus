@@ -71,8 +71,11 @@ namespace ao::async
      * worker thread. Each child has a queued start, not an inline call into the
      * child from task submission. With one worker, tasks can interleave only at
      * suspension points. If any task exits with an exception, the first one in
-     * task order is rethrown after all tasks have completed. Cancellation of the
-     * awaiting coroutine is forwarded to the spawned tasks.
+     * task order is rethrown after all tasks have completed.
+     *
+     * A nonempty join resumes the caller on its associated Asio executor.
+     * The first cancellation request reaching the active group is forwarded
+     * with the types admitted by the caller. Each child applies its own policy.
      */
     Task<> whenAllAsync(std::vector<Task<>> tasks);
 
