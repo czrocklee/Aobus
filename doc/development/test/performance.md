@@ -40,6 +40,7 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `'PerformanceReview - graph bursts*'`                                                               | Player graph-observation producer enqueue vs owner drain (`AOBUS_AUDIT_OBSERVATIONS=100\|1000\|10000`).                                                                                                                                         |
 | `'CompletionVocabularyBaseline - *'`                                                                | 50k-track snapshot rebuild and synchronous Quick Filter scans on one retained client. `AOBUS_AUDIT_COMPLETION_HISTORY=0\|200000\|1000000` retired dictionary entries.                                                                           |
+| `'QuickFilterPreparationBaseline - *'`                                                              | 50k-track Quick Filter preparation: time to query return, first usable suggestions and final results on a fresh service and after a published title edit. New and existing clients reusing the ready index report return time only.             |
 | `'PerformanceReview - query expression*'` / `'PerformanceReview - query completion analyzer edits'` | Query normalization/parse/compile scaling (`AOBUS_AUDIT_QUERY_ATOMS=...`) and mid/end-cursor `analyzeQueryCompletion` latency.                                                                                                                  |
 | `'PerformanceReview - partitioned projection rebuild and smart-list scan'`                          | Serial vs `ChunkRunner`-partitioned `TrackListProjection` rebuild/re-sort and `SmartListEvaluator` scans from 1,024 to 100,000 synthetic tracks.                                                                                                |
 | `'ClassicalMetadataBaseline - *'`                                                                   | 10k/100k cold-metadata (`$work`, `$soloist`) query rebuilds, sorts, and incremental `UpdateRange` delivery (`page-cache=seeded-warm`).                                                                                                          |
@@ -52,6 +53,9 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 In `CompletionVocabularyBaseline`, `cached-lookup` (limit 8) and `cached-lookup-limit-64` scan
 an already materialized aggregate. `after-reset-lookup` times the client's first query after each
 reset, including the aggregate rebuild but excluding reset publication.
+Compare these synchronous lookups separately from `QuickFilterPreparationBaseline`, where the
+service builds an index in the background and `first-usable` can precede the final response.
+Neither workload measures widget presentation.
 
 For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame micro-benchmarks linked with `mimalloc`, build and run the manual
 `//test:ao_tui_bench` binary (`test/tui/TrackTableBenchmark.cpp` and `test/tui/LibraryControllerBenchmark.cpp`) directly.

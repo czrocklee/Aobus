@@ -6,6 +6,7 @@
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
 #include "test/runtime/AsyncTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/Error.h>
@@ -18,6 +19,7 @@
 #include <ao/library/TrackBuilder.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/QuickFilterMatcher.h>
@@ -33,6 +35,7 @@
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -460,6 +463,146 @@ namespace ao::rt::test
     for (auto const& expectation : std::array{directLookup(kCompletionResultLimit), broadWordLookup(), alias, miss})
     {
       recordLookup(desktopPhase, expectation, kCompletionResultLimit);
+    }
+
+    writeReport(measurements, warmups, samples);
+  }
+
+  TEST_CASE("QuickFilterPreparationBaseline - first results and a published title edit at 50k tracks")
+  {
+    using Clock = std::chrono::steady_clock;
+    auto const samples = configuredCount("AOBUS_PERF_SAMPLES", 20, 1);
+    auto const warmups = configuredCount("AOBUS_PERF_WARMUPS", 1, 0);
+    auto fixture = MusicLibraryFixture{};
+    auto const target = fixture.addTrack(library::test::TrackSpec{.title = "A Zhou Live", .artist = "周杰倫"});
+    auto transaction = library::test::writeTransaction(fixture.library());
+    auto const populateRes = transaction.apply(
+      [&](library::LibraryWrite& write) -> Result<>
+      {
+        for (std::size_t index = 1; index < kTrackCount; ++index)
+        {
+          auto const spec = library::test::TrackSpec{
+            .title = std::format("Track {:05} Live", index),
+            .artist = std::format("王菲{:04}", index % (kTrackCount / 10)),
+            .uri = std::format("quick/{:05}.flac", index),
+          };
+          library::test::addTrack(fixture.library(), write, spec);
+        }
+
+        return {};
+      });
+    REQUIRE(populateRes);
+    REQUIRE(transaction.commit());
+
+    auto executor = async::LoopExecutor{};
+    auto changes = makeLibraryChanges(executor, fixture.library());
+    auto commands = LibraryCommandsFixture{fixture.library(), changes, executor};
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const original = LookupExpectation{"zhou", {"A Zhou Live", "周杰倫"}};
+    auto const edited = LookupExpectation{"zhou", {"A Zhou Encore", "周杰倫"}};
+    auto live = LookupExpectation{"live", {"A Zhou Live"}};
+
+    for (std::size_t index = 1; index < kCompletionResultLimit; ++index)
+    {
+      live.displays.push_back(std::format("Track {:05} Live", index));
+    }
+
+    auto afterEdit = live;
+    afterEdit.displays.erase(afterEdit.displays.begin());
+    afterEdit.displays.emplace_back("Track 00064 Live");
+    auto timings = std::map<std::string, std::vector<std::int64_t>>{};
+
+    for (std::size_t run = 0; run < warmups + samples; ++run)
+    {
+      if (run != 0)
+      {
+        REQUIRE(commands.updateMetadata(std::array{target}, MetadataPatch{.optTitle = "A Zhou Live"}));
+      }
+
+      auto service = CompletionService{fixture.library(), changes, nullptr, policyPtr.get(), &commands.runtime()};
+      service.enableQuickPreparation(i18n::createIcuCompletionAliasPolicy());
+      auto const measure = [&](uimodel::TrackFilterCompleter& client,
+                               std::string_view phase,
+                               LookupExpectation const& expected,
+                               bool expectPending)
+      {
+        CAPTURE(run, phase);
+        auto response = CompletionResponse{};
+        auto lastQueryEnd = Clock::time_point{};
+        auto optFirst = std::optional<Clock::time_point>{};
+        auto optPartial = std::optional<CompletionResult>{};
+        auto const query = [&]
+        {
+          response = client.query(expected.prefix, expected.prefix.size(), kCompletionResultLimit);
+          lastQueryEnd = Clock::now();
+
+          if (!optFirst && response.optResult && !response.optResult->items.empty())
+          {
+            optFirst = lastQueryEnd;
+
+            if (response.status.isPending())
+            {
+              optPartial = std::move(response.optResult);
+            }
+          }
+        };
+        auto const subscription = service.onQuickReady(query);
+        auto const start = Clock::now();
+        query();
+        auto const initialQueryEnd = lastQueryEnd;
+        bool const pending = response.status.isPending();
+        bool const settled = tryRunLoopUntil(executor, [&] { return !response.status.isPending(); });
+
+        REQUIRE(settled);
+        REQUIRE(pending == expectPending);
+        REQUIRE(optFirst);
+        REQUIRE(response.status.isDefinitive());
+
+        if (optPartial)
+        {
+          checkLookup({expected.prefix, {expected.displays.front()}}, optPartial, phase, run);
+        }
+
+        checkLookup(expected, response.optResult, phase, run);
+
+        if (run >= warmups)
+        {
+          auto const record = [&](std::string_view stage, Clock::time_point end)
+          {
+            timings[std::format("{}/{}/{}", phase, expected.prefix, stage)].push_back(
+              std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
+          };
+          record("return", initialQueryEnd);
+
+          if (pending)
+          {
+            record("first-usable", *optFirst);
+            record("final", lastQueryEnd);
+          }
+        }
+      };
+
+      auto client = uimodel::TrackFilterCompleter{service};
+      measure(client, "fresh-service", original, true);
+      auto other = uimodel::TrackFilterCompleter{service};
+      measure(other, "new-client", original, false);
+      measure(client, "ready", live, false);
+      REQUIRE(commands.updateMetadata(std::array{target}, MetadataPatch{.optTitle = "A Zhou Encore"}));
+      measure(client, "published-edit", edited, true);
+      measure(client, "ready-after-edit", afterEdit, false);
+    }
+
+    auto measurements = std::vector<Measurement>{};
+
+    for (auto& [scenario, elapsed] : timings)
+    {
+      auto& measurement = measurements.emplace_back();
+      measurement.capability = "quick-filter-preparation";
+      measurement.optPolicy = "icu-transliteration";
+      measurement.scenario = scenario;
+      measurement.dataset = "50k tracks; 5k numbered Han artists; Live title suffix; limit 64";
+      measurement.inputCount = kTrackCount;
+      setPercentiles(measurement, elapsed);
     }
 
     writeReport(measurements, warmups, samples);
