@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CompletionItem.h"
+#include <ao/Error.h>
 #include <ao/compat/MoveOnlyFunction.h>
 
 #include <cstddef>
@@ -20,6 +21,14 @@ namespace ao::rt
     std::size_t replaceBegin = 0;
     std::size_t replaceEnd = 0;
     std::vector<CompletionItem> items;
+  };
+
+  struct CompletionResponse final
+  {
+    std::optional<CompletionResult> optResult;
+    bool isFinal = true;
+    /// If present, only literal matches are available; absence of an alias is not a definitive miss.
+    std::optional<Error::Code> optAliasError{};
   };
 
   using CompletionProvider =

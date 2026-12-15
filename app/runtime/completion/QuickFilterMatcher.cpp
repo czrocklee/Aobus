@@ -3,6 +3,9 @@
 
 #include <ao/rt/completion/QuickFilterMatcher.h>
 
+#include "QuickFilterIndex.h"
+#include "QuickFilterPreparation.h"
+#include <ao/Contract.h>
 #include <ao/query/Expression.h>
 #include <ao/query/Serializer.h>
 #include <ao/rt/completion/CompletionItem.h>
@@ -22,8 +25,9 @@
 #include <numeric>
 #include <optional>
 #include <span>
+#include <stop_token>
+#include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -55,11 +59,7 @@ namespace ao::rt
       return {keyPart(text, padding), keyPart(suffix, padding)};
     }
 
-    struct IndexedKey final
-    {
-      Key key;
-      std::size_t index = 0;
-    };
+    using IndexedKey = QuickFilterKey;
 
     constexpr std::size_t kMaxWordScanBytes = std::size_t{64} * 1024;
     constexpr std::size_t kMaxWordKeysPerValue = 32;
@@ -227,32 +227,21 @@ namespace ao::rt
     }
   } // namespace
 
-  class QuickFilterMatcher::Index final
+  void QuickFilterAliases::append(std::span<std::string const> aliases, std::size_t index)
   {
-  public:
-    explicit Index(std::span<VocabularyEntry const> vocabulary);
+    for (auto const& alias : aliases)
+    {
+      keys.push_back({.key = prefixKey(alias), .index = index});
+    }
+  }
 
-    /// The vocabulary must come from the same aggregate generation used to build this index.
-    std::vector<CompletionItem> matches(std::span<VocabularyEntry const> vocabulary,
-                                        std::string_view prefix,
-                                        std::size_t limit);
+  void QuickFilterAliases::sort()
+  {
+    auto scratch = std::vector<IndexedKey>(keys.size() < kMinRadixSize ? 0 : keys.size());
+    sortPrefixKeys(keys, scratch);
+  }
 
-  private:
-    std::vector<VocabularyEntry const*> directMatches(std::span<VocabularyEntry const> vocabulary,
-                                                      std::string_view prefix,
-                                                      std::size_t limit) const;
-
-    std::vector<IndexedKey> _valueKeys;
-    std::vector<std::size_t> _blockLeaders;
-    std::vector<IndexedKey> _wordKeys;
-    std::vector<std::size_t> _wordScanIndices;
-    std::size_t _wordScanFrom = 0;
-    std::vector<IndexedKey> _aliasKeys;
-    std::vector<std::uint32_t> _seenStamps;
-    std::uint32_t _seenStamp = 0;
-  };
-
-  QuickFilterMatcher::Index::Index(std::span<VocabularyEntry const> const vocabulary)
+  QuickFilterIndex::QuickFilterIndex(std::span<VocabularyEntry const> const vocabulary, std::stop_token stopToken)
     : _wordScanFrom{vocabulary.size()}
   {
     _seenStamps.resize(vocabulary.size());
@@ -260,24 +249,29 @@ namespace ao::rt
 
     for (std::size_t index = 0; index < vocabulary.size(); ++index)
     {
-      auto const& entry = vocabulary[index];
-      auto const value = std::string_view{entry.value};
-      _valueKeys.push_back({.key = prefixKey(value), .index = index});
-
-      for (auto const& alias : entry.aliases)
+      if (stopToken.stop_requested())
       {
-        _aliasKeys.push_back({.key = prefixKey(alias), .index = index});
+        return;
       }
+
+      auto const& entry = vocabulary[index];
+      _valueKeys.push_back({.key = prefixKey(entry.value), .index = index});
+      _aliases.append(entry.aliases, index);
     }
 
     // W keys need W + max(0, W - shared) slots including the extra radix scratch.
-    auto const otherKeys = std::max(_valueKeys.size(), _aliasKeys.size());
+    auto const otherKeys = std::max(_valueKeys.size(), _aliases.keys.size());
     auto const shared = otherKeys < kMinRadixSize ? 0 : std::min(kWordKeySlots, otherKeys);
     // Even when scratch is fully shared, the initial chunk must fit during growth.
     auto const wordLimit = std::min((kWordKeySlots + shared) / 2, kWordKeySlots - kInitialWordKeys);
 
     for (std::size_t index = 0; index < vocabulary.size(); ++index)
     {
+      if (stopToken.stop_requested())
+      {
+        return;
+      }
+
       if (_wordKeys.size() == wordLimit || _wordScanIndices.size() == kMaxWordScanIndices)
       {
         _wordScanFrom = index;
@@ -301,6 +295,11 @@ namespace ao::rt
 
     for (std::size_t first = 0; first < _valueKeys.size(); first += kBlockSize)
     {
+      if (stopToken.stop_requested())
+      {
+        return;
+      }
+
       auto const block = std::span{_valueKeys}.subspan(first, std::min(kBlockSize, _valueKeys.size() - first));
       auto const leader = std::ranges::min_element(
         block, isRankedBefore, [&](IndexedKey const& key) -> auto const& { return vocabulary[key.index]; });
@@ -308,13 +307,22 @@ namespace ao::rt
     }
 
     sortPrefixKeys(_wordKeys, scratch);
-    sortPrefixKeys(_aliasKeys, scratch);
+    sortPrefixKeys(_aliases.keys, scratch);
   }
 
-  std::vector<VocabularyEntry const*> QuickFilterMatcher::Index::directMatches(
-    std::span<VocabularyEntry const> vocabulary,
-    std::string_view prefix,
-    std::size_t limit) const
+  void QuickFilterIndex::publishAliases(QuickFilterAliases aliases)
+  {
+    _aliases = std::move(aliases);
+  }
+
+  QuickFilterAliases::Cache QuickFilterIndex::takeAliasCache()
+  {
+    return std::move(_aliases.cache);
+  }
+
+  std::vector<VocabularyEntry const*> QuickFilterIndex::directMatches(std::span<VocabularyEntry const> vocabulary,
+                                                                      std::string_view prefix,
+                                                                      std::size_t limit) const
   {
     auto matches = std::vector<VocabularyEntry const*>{};
     matches.reserve(limit + 1);
@@ -356,11 +364,13 @@ namespace ao::rt
     return matches;
   }
 
-  std::vector<CompletionItem> QuickFilterMatcher::Index::matches(std::span<VocabularyEntry const> const vocabulary,
-                                                                 std::string_view const prefix,
-                                                                 std::size_t const requestedLimit)
+  QuickFilterMatches QuickFilterIndex::matches(std::span<VocabularyEntry const> const vocabulary,
+                                               std::string_view const prefix,
+                                               std::size_t const requestedLimit,
+                                               bool aliasesReady)
   {
     auto const limit = std::min(requestedLimit, kCompletionResultLimit);
+    auto result = QuickFilterMatches{};
     auto matches = directMatches(vocabulary, prefix, limit);
     auto const beginTier = [&](auto accepts)
     {
@@ -410,14 +420,38 @@ namespace ao::rt
 
     auto const optAliasKey = matches.size() < limit ? makeCompletionAliasPrefixKey(prefix) : std::nullopt;
 
-    if (optAliasKey)
+    result.isFinal = aliasesReady || !optAliasKey;
+
+    if (optAliasKey && aliasesReady)
     {
-      auto const considerAlias = beginTier([&](VocabularyEntry const& entry)
-                                           { return matchesCompletionVocabularyAlias(entry, prefix, *optAliasKey); });
-      std::ranges::for_each(prefixRange(_aliasKeys, *optAliasKey), considerAlias, &IndexedKey::index);
+      result.optAliasError = _aliases.optError;
+      auto const considerAlias = beginTier(
+        [&](VocabularyEntry const& entry)
+        {
+          if (!entry.aliases.empty())
+          {
+            return matchesCompletionVocabularyAlias(entry, prefix, *optAliasKey);
+          }
+
+          // Prepared aliases are lower-case ASCII. Only prefixes beyond the packed key need the full spelling.
+          if (optAliasKey->size() > kKeyBytes)
+          {
+            auto const it = _aliases.cache.find(entry.value);
+            AO_INVARIANT(it != _aliases.cache.end());
+
+            if (std::ranges::none_of(
+                  it->second, [&](std::string_view alias) { return alias.starts_with(*optAliasKey); }))
+            {
+              return false;
+            }
+          }
+
+          return !findCompletionWordPrefixInsensitive(entry.value, prefix);
+        });
+      std::ranges::for_each(prefixRange(_aliases.keys, *optAliasKey), considerAlias, &IndexedKey::index);
     }
 
-    auto items = std::vector<CompletionItem>{};
+    auto& items = result.items;
     items.reserve(matches.size());
 
     for (auto const* const entry : matches)
@@ -430,7 +464,7 @@ namespace ao::rt
       });
     }
 
-    return items;
+    return result;
   }
 
   QuickFilterMatcher::QuickFilterMatcher(CompletionService& service)
@@ -440,12 +474,23 @@ namespace ao::rt
 
   QuickFilterMatcher::~QuickFilterMatcher() = default;
 
+  QuickFilterMatches QuickFilterMatcher::query(std::string_view prefix, std::size_t limit)
+  {
+    _service.requireOwnerThread();
+
+    if (QuickFilterPreparation* const preparation = _service._quickPreparationPtr.get(); preparation != nullptr)
+    {
+      return preparation->query(prefix, limit);
+    }
+
+    return {.items = complete(prefix, limit)};
+  }
+
   std::vector<CompletionItem> QuickFilterMatcher::complete(std::string_view prefix, std::size_t limit)
   {
     if (limit == 0)
     {
-      // Keep the owner-thread check without materializing or replacing the aggregate.
-      std::ignore = _service.aggregateGeneration();
+      _service.requireOwnerThread();
       return {};
     }
 
@@ -455,10 +500,10 @@ namespace ao::rt
     {
       // Release the stale tables before allocating their replacements and sort scratch.
       _indexPtr.reset();
-      _indexPtr = std::make_unique<Index>(vocabulary);
+      _indexPtr = std::make_unique<QuickFilterIndex>(vocabulary);
       _generation = generation;
     }
 
-    return _indexPtr->matches(vocabulary, prefix, limit);
+    return _indexPtr->matches(vocabulary, prefix, limit, true).items;
   }
 } // namespace ao::rt

@@ -3,6 +3,7 @@
 
 #include "TrackFilterPolicy.h"
 #include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <cstddef>
@@ -17,38 +18,57 @@ namespace ao::uimodel
   {
   }
 
+  rt::CompletionResponse TrackFilterCompleter::query(std::string_view text, std::size_t cursor, std::size_t limit)
+  {
+    return lookup(text, cursor, limit, true);
+  }
+
   std::optional<rt::CompletionResult> TrackFilterCompleter::complete(std::string_view text,
                                                                      std::size_t cursor,
                                                                      std::size_t limit)
   {
+    return lookup(text, cursor, limit, false).optResult;
+  }
+
+  rt::CompletionResponse TrackFilterCompleter::lookup(std::string_view text,
+                                                      std::size_t cursor,
+                                                      std::size_t limit,
+                                                      bool allowPending)
+  {
     if (cursor > text.size() || limit == 0)
     {
-      return std::nullopt;
+      return {};
     }
 
     if (detail::isExplicitTrackFilterExpression(text))
     {
-      return _expressionCompleter.complete(text, cursor, limit);
+      return {.optResult = _expressionCompleter.complete(text, cursor, limit)};
     }
 
     auto const optToken = detail::analyzeQuickFilterCompletion(text, cursor);
 
     if (!optToken)
     {
-      return std::nullopt;
+      return {};
     }
 
-    auto items = _quickMatcher.complete(optToken->prefix, limit);
-
-    if (items.empty())
-    {
-      return std::nullopt;
-    }
-
-    return rt::CompletionResult{
-      .replaceBegin = optToken->replaceBegin,
-      .replaceEnd = optToken->replaceEnd,
-      .items = std::move(items),
+    auto matches = allowPending ? _quickMatcher.query(optToken->prefix, limit)
+                                : rt::QuickFilterMatches{.items = _quickMatcher.complete(optToken->prefix, limit)};
+    auto response = rt::CompletionResponse{
+      .optResult = std::nullopt,
+      .isFinal = matches.isFinal,
+      .optAliasError = matches.optAliasError,
     };
+
+    if (!matches.items.empty())
+    {
+      response.optResult = rt::CompletionResult{
+        .replaceBegin = optToken->replaceBegin,
+        .replaceEnd = optToken->replaceEnd,
+        .items = std::move(matches.items),
+      };
+    }
+
+    return response;
   }
 } // namespace ao::uimodel

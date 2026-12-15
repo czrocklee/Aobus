@@ -117,6 +117,7 @@ namespace ao::rt
       if (optLibrarySession)
       {
         optLibrarySession->owner.beginClosing();
+        optLibrarySession->completion.stopQuickPreparation();
       }
 
       asyncRuntime.requestStop();

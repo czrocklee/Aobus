@@ -6,6 +6,7 @@
 #include "../TrackField.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Subscription.h>
+#include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/Credits.h>
 #include <ao/utility/TransparentStringHash.h>
 
@@ -21,6 +22,11 @@
 #include <unordered_map>
 #include <vector>
 
+namespace ao::async
+{
+  class Runtime;
+}
+
 namespace ao::library
 {
   class MusicLibrary;
@@ -30,6 +36,7 @@ namespace ao::rt
 {
   class CompletionAliasPolicy;
   class LibraryChanges;
+  class QuickFilterPreparation;
   class TextOrderingPolicy;
 
   struct VocabularyEntry final
@@ -48,6 +55,7 @@ namespace ao::rt
   class CompletionService final
   {
   public:
+    /// The music library and its LibraryChanges must outlive this service.
     CompletionService(library::MusicLibrary const& library,
                       LibraryChanges const& changes,
                       TextOrderingPolicy const* textOrderingPolicy = nullptr,
@@ -58,6 +66,14 @@ namespace ao::rt
     CompletionService& operator=(CompletionService const&) = delete;
     CompletionService(CompletionService&&) = delete;
     CompletionService& operator=(CompletionService&&) = delete;
+
+    /// Opt in before constructing interactive clients. Supply an equivalent, independent alias policy
+    /// supporting sequential use across workers. Stop and join the runtime before releasing the library.
+    void enableQuickPreparation(async::Runtime& runtime, std::unique_ptr<CompletionAliasPolicy> workerPolicyPtr);
+    /// Re-query current input on the owner thread. A synchronous service never needs to notify.
+    async::Subscription onQuickReady(compat::MoveOnlyFunction<void()> observer);
+    /// Terminal shutdown, not a way to dismiss a single client's pending request.
+    void stopQuickPreparation() noexcept;
 
     /// Returned entries and alias spans are borrowed until the next snapshot rebuild or service destruction.
     /// Replacing the ordering policy also invalidates ordered vocabularies; changing the aggregate spec
@@ -80,6 +96,8 @@ namespace ao::rt
     void setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr);
 
   private:
+    friend class QuickFilterMatcher;
+
     struct DictionaryFrequency final
     {
       DictionaryId id;
@@ -124,7 +142,6 @@ namespace ao::rt
     // fires. The always-active precondition turns a future off-thread delivery into a fatal
     // contract failure instead of a silent data race.
     void requireOwnerThread() const;
-    void invalidate();
     void retireAggregate();
     void ensureSnapshot();
     void rebuildSnapshot();
@@ -134,6 +151,8 @@ namespace ao::rt
     void materializeAggregateValues();
 
     library::MusicLibrary const& _library;
+    LibraryChanges const& _changes;
+    std::shared_ptr<QuickFilterPreparation> _quickPreparationPtr;
     TextOrderingPolicy const* _textOrderingPolicy = nullptr;
     std::shared_ptr<TextOrderingPolicy const> _updatedTextOrderingPolicyPtr;
     CompletionAliasPolicy const* _completionAliasPolicy = nullptr;

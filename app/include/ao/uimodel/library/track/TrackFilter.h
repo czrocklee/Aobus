@@ -49,11 +49,19 @@ namespace ao::uimodel
     TrackFilterCompleter(TrackFilterCompleter&&) = delete;
     TrackFilterCompleter& operator=(TrackFilterCompleter&&) = delete;
 
+    /// A non-final response, including an empty one, can gain matches on the next readiness notification.
+    rt::CompletionResponse query(std::string_view text,
+                                 std::size_t cursor,
+                                 std::size_t limit = rt::kCompletionResultLimit);
+
+    /// Synchronous path for clients without a readiness subscription.
     std::optional<rt::CompletionResult> complete(std::string_view text,
                                                  std::size_t cursor,
                                                  std::size_t limit = rt::kCompletionResultLimit);
 
   private:
+    rt::CompletionResponse lookup(std::string_view text, std::size_t cursor, std::size_t limit, bool allowPending);
+
     rt::QuickFilterMatcher _quickMatcher;
     rt::QueryExpressionCompleter _expressionCompleter;
   };
