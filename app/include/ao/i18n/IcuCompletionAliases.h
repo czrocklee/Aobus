@@ -9,6 +9,6 @@
 
 namespace ao::i18n
 {
-  /** Creates the owner-thread-confined ICU completion alias policy. */
+  /** Creates an independent ICU policy. Never use one instance concurrently. */
   std::unique_ptr<rt::CompletionAliasPolicy> createIcuCompletionAliasPolicy();
 } // namespace ao::i18n

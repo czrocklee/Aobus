@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CompletionItem.h"
+#include "CompletionStatus.h"
 #include <ao/compat/MoveOnlyFunction.h>
 
 #include <cstddef>
@@ -20,6 +21,12 @@ namespace ao::rt
     std::size_t replaceBegin = 0;
     std::size_t replaceEnd = 0;
     std::vector<CompletionItem> items;
+  };
+
+  struct CompletionResponse final
+  {
+    std::optional<CompletionResult> optResult;
+    CompletionStatus status{};
   };
 
   using CompletionProvider =

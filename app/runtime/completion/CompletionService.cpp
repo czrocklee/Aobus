@@ -3,9 +3,14 @@
 
 #include <ao/rt/completion/CompletionService.h>
 
+#include "QuickFilterPreparation.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/Executor.h>
+#include <ao/async/Runtime.h>
+#include <ao/async/Subscription.h>
+#include <ao/compat/MoveOnlyFunction.h>
 #include <ao/library/Credits.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/MusicLibrary.h>
@@ -146,6 +151,12 @@ namespace ao::rt
       }
     };
 
+    bool hasTrackChanges(LibraryChangeSet const& changeSet)
+    {
+      return changeSet.libraryReset || !changeSet.tracksInserted.empty() || !changeSet.tracksDeleted.empty() ||
+             !changeSet.tracksMutated.empty();
+    }
+
     void validateAggregateFields(std::span<TrackField const> fields)
     {
       for (std::size_t index = 0; index < fields.size(); ++index)
@@ -163,8 +174,11 @@ namespace ao::rt
   CompletionService::CompletionService(library::MusicLibrary const& library,
                                        LibraryChanges const& changes,
                                        TextOrderingPolicy const* textOrderingPolicy,
-                                       CompletionAliasPolicy const* completionAliasPolicy)
+                                       CompletionAliasPolicy const* completionAliasPolicy,
+                                       async::Runtime* preparationRuntime)
     : _library{library}
+    , _changes{changes}
+    , _preparationRuntime{preparationRuntime}
     , _textOrderingPolicy{textOrderingPolicy}
     , _completionAliasPolicy{completionAliasPolicy}
     , _ownerThread{std::this_thread::get_id()}
@@ -172,10 +186,14 @@ namespace ao::rt
         changes.onChanged(
           [this](LibraryChangeSet const& changeSet)
           {
-            if (changeSet.libraryReset || !changeSet.tracksInserted.empty() || !changeSet.tracksDeleted.empty() ||
-                !changeSet.tracksMutated.empty())
+            requireOwnerThread();
+
+            bool const tracksChanged = hasTrackChanges(changeSet);
+            _snapshotDirty = _snapshotDirty || tracksChanged;
+
+            if (_quickPreparationPtr)
             {
-              invalidate();
+              _quickPreparationPtr->handleChange(changeSet.libraryRevision, tracksChanged);
             }
           }),
       }
@@ -186,7 +204,51 @@ namespace ao::rt
     }
   }
 
-  CompletionService::~CompletionService() = default;
+  CompletionService::~CompletionService()
+  {
+    stopQuickPreparation();
+  }
+
+  void CompletionService::enableQuickPreparation(std::unique_ptr<CompletionAliasPolicy> workerPolicyPtr)
+  {
+    requireOwnerThread();
+    AO_EXPECTS(!_quickPreparationPtr && _preparationRuntime != nullptr);
+    AO_EXPECTS(_preparationRuntime->callbackExecutor().isCurrent());
+    AO_EXPECTS((workerPolicyPtr != nullptr) == (_completionAliasPolicy != nullptr));
+    _quickPreparationPtr =
+      std::make_shared<QuickFilterPreparation>(_library, _changes, *_preparationRuntime, std::move(workerPolicyPtr));
+  }
+
+  async::Subscription CompletionService::onQuickReady(compat::MoveOnlyFunction<void()> observer)
+  {
+    requireOwnerThread();
+    return _quickPreparationPtr ? _quickPreparationPtr->onReady(std::move(observer)) : async::Subscription{};
+  }
+
+  async::Subscription CompletionService::onQuickInvalidated(compat::MoveOnlyFunction<void()> observer)
+  {
+    requireOwnerThread();
+    AO_EXPECTS(observer);
+    return _changes.onChanged(
+      [observer = std::move(observer)](LibraryChangeSet const& changeSet) mutable
+      {
+        if (hasTrackChanges(changeSet))
+        {
+          observer();
+        }
+      });
+  }
+
+  void CompletionService::stopQuickPreparation() noexcept
+  {
+    if (_quickPreparationPtr)
+    {
+      requireOwnerThread();
+      _quickPreparationPtr->stop();
+    }
+
+    _preparationRuntime = nullptr;
+  }
 
   void CompletionService::requireOwnerThread() const
   {
@@ -320,12 +382,6 @@ namespace ao::rt
     }
 
     return _aggregateValues;
-  }
-
-  void CompletionService::invalidate()
-  {
-    requireOwnerThread();
-    _snapshotDirty = true;
   }
 
   void CompletionService::ensureSnapshot()

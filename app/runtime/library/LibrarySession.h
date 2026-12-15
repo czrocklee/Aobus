@@ -26,7 +26,8 @@ namespace ao::rt
 
   /// The writer lease must cover both the initial publication baseline and the replica's first read.
   /// The runtime and the writer's underlying MusicLibrary must outlive the session.
-  /// Call owner.beginClosing(), then runtime.requestStop() and runtime.join(), before destroying the session.
+  /// Call owner.beginClosing() and completion.stopQuickPreparation(), then runtime.requestStop() and runtime.join()
+  /// before destroying the session.
   struct [[nodiscard]] LibrarySession final
   {
     LibrarySession(async::Runtime& runtime,

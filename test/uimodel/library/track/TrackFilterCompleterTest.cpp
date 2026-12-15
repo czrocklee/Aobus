@@ -2,9 +2,12 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "test/library/TrackTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "uimodel/library/track/TrackFilterPolicy.h"
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
+#include <ao/async/Runtime.h>
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/library/Credits.h>
 #include <ao/library/DictionaryStore.h>
@@ -16,6 +19,7 @@
 #include <ao/query/QueryCompilation.h>
 #include <ao/query/Serializer.h>
 #include <ao/rt/TrackMutation.h>
+#include <ao/rt/completion/CompletionAliasPolicy.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
@@ -28,6 +32,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -229,6 +234,48 @@ namespace ao::uimodel::test
     CHECK(applyFirst(text, *optResult) == "road \"Alpha\" trip");
   }
 
+  TEST_CASE("TrackFilterCompleter - staged Quick results replace the current term while expressions stay synchronous",
+            "[concurrency]")
+  {
+    auto fixture = rt::test::MusicLibraryFixture{};
+    fixture.addTrack(library::test::TrackSpec{.title = "Zhou Live", .artist = "周杰倫"});
+    auto executor = rt::test::ManualExecutor{};
+    auto const changes = rt::test::makeLibraryChanges(executor, fixture.library());
+    auto runtime = async::Runtime{executor, 1};
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto vocabulary = rt::CompletionService{fixture.library(), changes, nullptr, policyPtr.get(), &runtime};
+    vocabulary.enableQuickPreparation(i18n::createIcuCompletionAliasPolicy());
+    auto completer = TrackFilterCompleter{vocabulary};
+    auto const text = std::string{"road zhouzz trip"};
+    auto const cursor = std::string_view{"road zhou"}.size();
+    auto responses = std::vector<rt::CompletionResponse>{};
+    auto const subscription = vocabulary.onQuickReady([&] { responses.push_back(completer.query(text, cursor)); });
+
+    auto const pending = completer.query(text, cursor);
+    CHECK(pending.status.isPending());
+    CHECK_FALSE(pending.optResult);
+    auto const expression = completer.query("$ar", 3);
+    CHECK(expression.status.isDefinitive());
+    REQUIRE(expression.optResult);
+    CHECK(applyFirst("$ar", *expression.optResult) == "$artist");
+    auto const optSynchronous = completer.complete(text, cursor);
+    REQUIRE(optSynchronous);
+    CHECK(displayTexts(*optSynchronous) == std::vector<std::string>{"Zhou Live", "周杰倫"});
+
+    REQUIRE(executor.tryDrainUntil([&] { return responses.size() == 2; }));
+    auto const& partial = responses.front();
+    CHECK(partial.status.isPending());
+    REQUIRE(partial.optResult);
+    CHECK(displayTexts(*partial.optResult) == std::vector<std::string>{"Zhou Live"});
+    CHECK(applyFirst(text, *partial.optResult) == "road \"Zhou Live\" trip");
+    auto const& ready = responses.back();
+    CHECK(ready.status.isDefinitive());
+    REQUIRE(ready.optResult);
+    CHECK(ready.optResult->replaceBegin == 5);
+    CHECK(ready.optResult->replaceEnd == 11);
+    CHECK(displayTexts(*ready.optResult) == displayTexts(*optSynchronous));
+  }
+
   TEST_CASE("TrackFilterCompleter - decodes quoted prefixes and replaces the full term around escapes")
   {
     struct Case final
@@ -401,18 +448,58 @@ namespace ao::uimodel::test
     auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
     auto completer = TrackFilterCompleter{vocabulary};
-    auto const optResult = completer.complete("zhoujielun", std::string_view{"zhoujielun"}.size());
+    auto const prefix = std::string{"zhoujielun"};
+    auto const response = completer.query(prefix, prefix.size());
+    auto const optResult = completer.complete(prefix, prefix.size());
 
     REQUIRE(optResult);
     CHECK(displayTexts(*optResult) == std::vector<std::string>{"周杰倫"});
-    auto const completed = applyFirst("zhoujielun", *optResult);
+    auto const completed = applyFirst(prefix, *optResult);
+    CHECK(response.status.isDefinitive());
+    REQUIRE(response.optResult);
+    CHECK(displayTexts(*response.optResult) == displayTexts(*optResult));
+    CHECK(applyFirst(prefix, *response.optResult) == completed);
     CHECK(completed == query::serialize(query::ConstantExpression{"周杰倫"}));
     CHECK(query::parse(resolveTrackFilter(completed).expression).has_value());
 
-    auto const unresolved = resolveTrackFilter("zhoujielun");
+    auto const unresolved = resolveTrackFilter(prefix);
     CHECK(unresolved.mode == TrackFilterMode::Quick);
     CHECK_FALSE(unresolved.expression.contains("周杰倫"));
     CHECK_FALSE(completer.complete("周abc", std::string_view{"周abc"}.size()));
+  }
+
+  TEST_CASE("TrackFilterCompleter - a failed alias-only query ends with an error rather than a definitive miss",
+            "[concurrency]")
+  {
+    class FailingAliasPolicy final : public rt::CompletionAliasPolicy
+    {
+    public:
+      Result<> makeAliasesInto(std::vector<std::string>& /*output*/,
+                               std::string_view /*admittedUtf8Text*/) const override
+      {
+        return makeError(Error::Code::InitFailed, "Transform unavailable");
+      }
+    };
+
+    auto fixture = rt::test::MusicLibraryFixture{};
+    fixture.addTrack(library::test::TrackSpec{.title = "周杰倫", .artist = "", .album = ""});
+    auto executor = rt::test::ManualExecutor{};
+    auto const changes = rt::test::makeLibraryChanges(executor, fixture.library());
+    auto runtime = async::Runtime{executor, 1};
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto vocabulary = rt::CompletionService{fixture.library(), changes, nullptr, policyPtr.get(), &runtime};
+    vocabulary.enableQuickPreparation(std::make_unique<FailingAliasPolicy>());
+    auto completer = TrackFilterCompleter{vocabulary};
+    auto const prefix = std::string_view{"zhoujielun"};
+    auto response = rt::CompletionResponse{};
+    auto const subscription = vocabulary.onQuickReady([&] { response = completer.query(prefix, prefix.size()); });
+
+    response = completer.query(prefix, prefix.size());
+    REQUIRE(response.status.isPending());
+    REQUIRE(executor.tryDrainUntil([&] { return !response.status.isPending(); }));
+    CHECK_FALSE(response.optResult);
+    CHECK_FALSE(response.status.isDefinitive());
+    CHECK(response.status.aliasError() == Error::Code::InitFailed);
   }
 
   TEST_CASE("TrackFilterCompleter - direct matches outrank aliases and alias collisions remain distinct")

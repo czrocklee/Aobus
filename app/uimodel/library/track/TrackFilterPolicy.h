@@ -18,7 +18,6 @@ namespace ao::uimodel::detail
     std::string prefix;
   };
 
-  bool isExplicitTrackFilterExpression(std::string_view text);
   std::vector<std::string> splitQuickFilterTerms(std::string_view text);
   std::optional<QuickFilterCompletionToken> analyzeQuickFilterCompletion(std::string_view text, std::size_t cursor);
 } // namespace ao::uimodel::detail

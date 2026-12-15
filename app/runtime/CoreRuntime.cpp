@@ -58,7 +58,7 @@ namespace ao::rt
                                  CompletionAliasPolicy const* aliasPolicy)
     : changes{runtime.callbackExecutor(), currentLibraryRevision(storage), utility::pathToUtf8(storage.databasePath())}
     , owner{runtime, std::move(writer), changes}
-    , completion{storage, changes, orderingPolicy, aliasPolicy}
+    , completion{storage, changes, orderingPolicy, aliasPolicy, &runtime}
     , sources{storage, changes, runtime.chunkRunner()}
   {
     sources.reloadAllTracks();
@@ -117,6 +117,7 @@ namespace ao::rt
       if (optLibrarySession)
       {
         optLibrarySession->owner.beginClosing();
+        optLibrarySession->completion.stopQuickPreparation();
       }
 
       asyncRuntime.requestStop();

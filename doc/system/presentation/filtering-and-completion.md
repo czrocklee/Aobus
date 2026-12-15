@@ -27,7 +27,7 @@ Filtering narrows view membership via an ad-hoc `(baseListId, filterExpression)`
 
 ## Live completion vocabularies
 
-`CompletionService` builds and caches live library vocabularies on its single owner thread (asserted on construction, access, invalidation, and rebuild; `LibraryChanges` notifications must be marshalled onto that executor):
+`CompletionService` records its constructing thread as its owner. Vocabulary access, invalidation, synchronous rebuilds and publication of prepared results must stay on that thread. `LibraryChanges` and the preparation runtime must deliver callbacks there. The service checks thread affinity on vocabulary access and change delivery.
 
 - **Invalidation and single-pass scan:** committed track insertions, mutations, deletions, and library resets mark the shared snapshot dirty; List-only commits leave caches valid. On the next non-empty synchronous vocabulary request, `CompletionService` scans `TrackStore` once (hot and cold data) to count live non-empty inline titles, tags, custom metadata keys, dictionary-backed scalar fields (via `TrackFieldDefinition`'s typed query bridge), all-credit names and non-empty roles, and per-kind credit names (including `Performer` and non-first credit entries, at most one vote per track per vocabulary, ignoring unused append-only dictionary IDs).
 - **Materialization and locale ordering:** individual vocabularies materialize their entries on first read and sort by descending frequency → active locale collation key (computed once per entry) → raw NFC bytes. Replacing the text-ordering policy invalidates only the sorted vocabularies, not the frequency counts, alias records, or unordered aggregate. `aggregateValues(spec)` adds the votes for equal text across requested fields and tags. The service caches one aggregate until the snapshot is rebuilt or the requested fields or tag inclusion change.
@@ -40,7 +40,7 @@ Candidate matching compares the query prefix in three strict tiers (a higher-fre
 2. ASCII-case-insensitive prefix starting after an ASCII non-alphanumeric delimiter (without fuzzy matching or Unicode word segmentation, so `pinnock` matches `Trevor Pinnock` while `innock` and `pinnok` do not).
 3. Lowercase ASCII romanized alias prefix of at least three ASCII letters/digits (disabled whenever the typed prefix contains any non-ASCII byte).
 
-`CompletionService` derives aliases lazily. Inline titles and dictionary entries with identical text share the result, even when it is empty. Each snapshot rebuild keeps cached results only for text that is still live in at least one vocabulary. Eviction checks titles and published dictionary IDs without consulting the reverse index being prepared by a writer. Consumers borrow alias spans only for the lifetime of the materialized vocabulary.
+For synchronous completion, `CompletionService` derives aliases lazily. Inline titles and dictionary entries with identical text share the result, even when it is empty. Each snapshot rebuild keeps cached results only for text that is still live in at least one vocabulary. Eviction checks titles and published dictionary IDs without consulting the reverse index being prepared by a writer. Consumers borrow alias spans only for the lifetime of the materialized vocabulary.
 
 The interactive `CompletionAliasPolicy` (`IcuCompletionAliases`) derives aliases independently of UI locale. Admitted text containing U+0000 remains available for literal matching but receives no alias. Aliases are never written to the library or used during predicate evaluation:
 
@@ -56,7 +56,35 @@ Consumers select and apply candidates according to their input contract:
 - **Metadata, Credits, and tag/custom-key editors:** call `selectCompletionVocabularyEntries()` over pre-sorted vocabularies (preserving frequency/locale order within each tier) and replace the **entire** field text with the exact admitted source value. Fixed-category Credits editors use that category's name vocabulary, all-kind Credits editors use the selected row's kind, `$credit` / `$performer` queries use all-credit / Performer vocabularies, and role editors use the global role vocabulary without changing row kind.
 - **Quick Filter versus Expression Filter:** `TrackFilterCompleter` delegates `Expression`-mode input to `QueryExpressionCompleter` ([query evaluation](../query-evaluation.md)). In `Quick` mode, it decodes quotes and escapes up to the caret and searches the unordered aggregate of the seven fields and tags in the Quick expansion above (excluding conductor, ensemble, movement, soloist, and technical fields). Within each tier, higher frequency wins, then ascending raw text bytes. Accepting a candidate replaces only the active term's UTF-8 byte span with one quoted string literal (WinUI and AppKit convert between UTF-8 byte offsets and UTF-16 code units).
 
-For Quick input, `QuickFilterMatcher::complete()` scans the service's unordered aggregate on the owner thread, keeping only the best matches up to the result limit in each tier. It tests alias prefixes only if literal matches leave room.
+## Quick Filter readiness
+
+`TrackFilterCompleter::complete()` always completes synchronously, including on a service with preparation enabled. All four frontends use this path. For Quick input, `QuickFilterMatcher::complete()` scans the service's unordered aggregate on the owner thread, keeping only the best matches up to the result limit in each tier. It tests alias prefixes only if literal matches leave room. Matchers retain no index.
+
+`TrackFilterCompleter::query()` returns a final response synchronously for Expression input or when preparation was never enabled.
+
+With preparation enabled, the first Quick query with a valid prefix and nonzero limit starts a build shared by all clients of the service. For a full build, the worker counts Quick field and tag values in one read transaction, copies the text and closes the transaction before building the index. When aliases are enabled, the worker and synchronous clients use equivalent policies but separate instances and caches.
+
+`onQuickReady()` tells clients waiting for results to re-query the **current** text and caret on the owner thread. It carries no input or results and does not report library invalidations. Quick queries distinguish three outcomes:
+
+- **Pending:** The response is empty until the literal index is ready. While aliases are pending, it can include usable literal matches. No rows yet does not imply a miss.
+- **Complete:** Results are definitive once aliases are ready, or earlier if direct and word matches fill the limit, the prefix cannot match aliases, or the worker has no policy or eligible values.
+- **Alias failure:** The error code ends the wait but does not establish an alias miss. Only literal matches are available. Further queries against that index do not retry. The first build after invalidation retries alias derivation.
+
+Track changes and resets invalidate the index and supersede pending work. The service rebuilds on demand, not incrementally. It discards superseded results and waits for [library publication](../library/mutation-and-publication.md) if the read revision is ahead.
+
+`CompletionService::onQuickInvalidated()` reports the same track changes and resets that mark the synchronous snapshot dirty, not List-only commits. It runs during owner-thread `LibraryChanges` publication, independently of readiness, and applies even to final results. `LibraryChanges` owns this subscription: neither stopping preparation nor destroying the service disconnects it. Clients disconnect it before releasing state borrowed by the callback.
+
+Clients unsubscribe independently. `stopQuickPreparation()` prevents later opt-in, requests cancellation for all clients and disconnects readiness observers. New readiness subscriptions are empty. If the service had enabled preparation, `query()` returns a definitive empty response for Quick input after the stop. Otherwise it continues to complete synchronously.
+
+`CoreRuntime` binds its own async runtime when it constructs the completion service. It stops preparation before shutting down that runtime. A standalone owner that enables preparation binds a runtime at construction and follows the same order: stop preparation on the owner thread (or destroy the service) while the runtime is live, then call `requestStop()` and `join()` before releasing the library. Joining stops worker execution, but [coroutine cleanup](../execution.md#cooperative-cancellation-and-task-ownership) can run later. The worker policy's destructor must not depend on the service, runtime or library.
+
+## Quick Filter index lifetime and fallback
+
+Only background Quick preparation builds an index. The service shares it across clients, independently of the synchronous aggregate and locale ordering.
+
+The **32 MiB word-index budget** applies once per prepared index. It covers word keys, exception records, suffix summaries and extra sort scratch beyond the value and alias keys. It is not a total memory cap: the aggregate, value and alias indexes, ranking and deduplication tables, and shared sort scratch scale with the vocabulary and its aliases.
+
+The matcher verifies prefixes longer than the packed key against the full value or alias. Fallback scans preserve exact matching, tier order, ranking and deduplication for values omitted from the word index, including oversized values. The budget does not bound worst-case lookup time.
 
 ## Related documents
 

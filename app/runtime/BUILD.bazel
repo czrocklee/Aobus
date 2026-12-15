@@ -69,6 +69,7 @@ cc_library(
         "completion/MetadataValueCompleter.cpp",
         "completion/QueryExpressionCompleter.cpp",
         "completion/QuickFilterMatcher.cpp",
+        "completion/QuickFilterPreparation.cpp",
         "library/AudioFingerprintVerification.cpp",
         "library/AudioIdentityBatchWriter.cpp",
         "library/AudioIdentityIndexer.cpp",
