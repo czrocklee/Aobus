@@ -70,7 +70,7 @@ With preparation enabled, the first Quick query with a valid prefix and nonzero 
 - **Complete:** Results are definitive once aliases are ready, or earlier if direct and word matches fill the limit, the prefix cannot match aliases, or the worker has no policy or eligible values.
 - **Alias failure:** The error code ends the wait but does not establish an alias miss. Only literal matches are available. Further queries against that index do not retry. The first build after invalidation retries alias derivation.
 
-Track changes and resets invalidate the index and supersede pending work. The service rebuilds on demand, not incrementally. It discards superseded results and waits for [library publication](../library/mutation-and-publication.md) if the read revision is ahead.
+Track changes, resets and revision gaps withdraw the prepared index and supersede pending work. The service discards superseded results and refreshes the index for pending or new queries.
 
 `CompletionService::onQuickInvalidated()` reports the same track changes and resets that mark the synchronous snapshot dirty, not List-only commits. It runs during owner-thread `LibraryChanges` publication, independently of readiness, and applies even to final results. `LibraryChanges` owns this subscription: neither stopping preparation nor destroying the service disconnects it. Clients disconnect it before releasing state borrowed by the callback.
 
@@ -80,11 +80,17 @@ Clients unsubscribe independently. `stopQuickPreparation()` prevents later opt-i
 
 ## Quick Filter index lifetime and fallback
 
-Only background Quick preparation builds an index. The service shares it across clients, independently of the synchronous aggregate and locale ordering.
+Only background Quick preparation builds an index. The service shares it across clients, independently of the synchronous aggregate and locale ordering. The worker maps each `TrackId` to its title's vocabulary slot and the sequence of dictionary IDs contributed by Quick fields and tags. A separate **48 MiB budget for requested storage** covers these rows, their dictionary IDs and temporary title views used to preserve scan order. If the views do not fit, the worker can keep the repair rows without them. The prepared index retains no borrowed views, Track objects or transactions.
+
+If the worker reads a revision ahead of [library publication](../library/mutation-and-publication.md), the service defers the build until publication catches up. List-only changes preserve the untouched index and pending mutation IDs for another repair attempt.
+
+- **Repair:** After successful final publication, the worker can take exclusive ownership of the index to repair a batch of mutations. A batch can list up to 256 track IDs before deduplication. The worker rereads the affected tracks and requires an exact match for each dictionary ID sequence. Successive title edits update frequencies and ranking. The worker derives aliases for eligible new titles and retires values from all tiers when their last vote disappears. The matcher scans the bounded suffix of appended titles linearly without adding word keys.
+- **Cumulative repair limit:** Between full builds, repairs can add or retire at most 256 values combined, with 1 MiB of text bytes in total. Additions and retirements count separately. For example, replacing the last vote for an old title with a never-seen title uses two entries. If no other limit intervenes, the 129th such replacement forces a full rebuild.
+- **Full rebuild:** A reset, revision gap, insertion, deletion or overlapping track change requires a full rebuild. After an alias error, the next invalidation also requires a full rebuild. The worker falls back to a full build if it cannot verify a track's contributions, a retired value returns or a repair limit is exceeded.
 
 The **32 MiB word-index budget** applies once per prepared index. It covers word keys, exception records, suffix summaries and extra sort scratch beyond the value and alias keys. It is not a total memory cap: the aggregate, value and alias indexes, ranking and deduplication tables, and shared sort scratch scale with the vocabulary and its aliases.
 
-The matcher verifies prefixes longer than the packed key against the full value or alias. Fallback scans preserve exact matching, tier order, ranking and deduplication for values omitted from the word index, including oversized values. The budget does not bound worst-case lookup time.
+The matcher verifies prefixes longer than the packed key against the full value or alias. Fallback scans preserve exact matching, tier order, ranking and deduplication for values omitted from the word index, including oversized values and titles appended by repair. The budget does not bound worst-case lookup time.
 
 ## Related documents
 

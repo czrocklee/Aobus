@@ -188,12 +188,11 @@ namespace ao::rt
           {
             requireOwnerThread();
 
-            bool const tracksChanged = hasTrackChanges(changeSet);
-            _snapshotDirty = _snapshotDirty || tracksChanged;
+            _snapshotDirty = _snapshotDirty || hasTrackChanges(changeSet);
 
             if (_quickPreparationPtr)
             {
-              _quickPreparationPtr->handleChange(changeSet.libraryRevision, tracksChanged);
+              _quickPreparationPtr->handleChange(changeSet);
             }
           }),
       }

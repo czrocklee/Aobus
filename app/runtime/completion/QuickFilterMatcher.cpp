@@ -139,6 +139,7 @@ namespace ao::rt
 
     constexpr std::size_t kMinRadixSize = 96;
     constexpr std::size_t kBlockSize = 128;
+    constexpr std::size_t kMaxRepairCandidates = 4096;
 
     Key varyingKeyBits(std::span<QuickFilterKey const> entries)
     {
@@ -227,10 +228,60 @@ namespace ao::rt
       return lhs.frequency > rhs.frequency || (lhs.frequency == rhs.frequency && lhs.value < rhs.value);
     }
 
+    // Equal packed keys let the best candidate lead a block without disturbing prefix order.
+    void promoteWordLeaders(std::span<QuickFilterKey> keys,
+                            std::span<VocabularyEntry const> vocabulary,
+                            std::stop_token const& cancelled)
+    {
+      while (keys.size() >= kBlockSize && !cancelled.stop_requested())
+      {
+        auto const block = keys.first(kBlockSize);
+        keys = keys.subspan(kBlockSize);
+
+        if (block.front().key != block.back().key)
+        {
+          continue;
+        }
+
+        if (auto const leader = std::ranges::min_element(
+              block, isRankedBefore, [&](QuickFilterKey const& key) -> auto const& { return vocabulary[key.index]; });
+            leader != block.begin())
+        {
+          std::swap(block.front(), *leader);
+        }
+      }
+    }
+
     std::uint64_t wordInitialBit(char initial) noexcept
     {
       auto const byte = static_cast<unsigned char>(completionLowerAscii(initial));
       return std::uint64_t{1} << (byte % std::numeric_limits<std::uint64_t>::digits);
+    }
+
+    template<typename Consider, typename CanSkip>
+    void visitWordKeys(std::span<QuickFilterKey const> keys,
+                       std::string_view prefix,
+                       Consider consider,
+                       CanSkip canSkip)
+    {
+      auto candidates = prefixRange(keys, prefix);
+
+      while (candidates.size() >= kBlockSize)
+      {
+        auto const offset = static_cast<std::size_t>(candidates.data() - keys.data());
+        auto const count = kBlockSize - (offset % kBlockSize);
+        auto const block = candidates.first(count);
+        candidates = candidates.subspan(count);
+
+        if (count == kBlockSize && block.front().key == block.back().key && canSkip(block.front().index))
+        {
+          continue;
+        }
+
+        std::ranges::for_each(block, consider, &QuickFilterKey::index);
+      }
+
+      std::ranges::for_each(candidates, consider, &QuickFilterKey::index);
     }
 
     void insertMatch(std::vector<VocabularyEntry const*>& matches,
@@ -298,15 +349,17 @@ namespace ao::rt
   }
 
   bool QuickFilterAliases::matches(VocabularyEntry const& entry,
+                                   bool indexed,
                                    std::string_view prefix,
                                    std::string_view aliasKey) const
   {
-    if (aliasKey.size() > kKeyBytes)
+    if (!indexed || aliasKey.size() > kKeyBytes)
     {
       auto const it = cache.find(entry.value);
-      AO_INVARIANT(it != cache.end());
+      AO_INVARIANT(!indexed || it != cache.end());
 
-      if (std::ranges::none_of(it->second, [&](std::string_view alias) { return alias.starts_with(aliasKey); }))
+      if (it == cache.end() ||
+          std::ranges::none_of(it->second, [&](std::string_view alias) { return alias.starts_with(aliasKey); }))
       {
         return false;
       }
@@ -366,13 +419,11 @@ namespace ao::rt
         return;
       }
 
-      auto const block = std::span{_valueKeys}.subspan(first, std::min(kBlockSize, _valueKeys.size() - first));
-      auto const leader = std::ranges::min_element(
-        block, isRankedBefore, [&](QuickFilterKey const& key) -> auto const& { return vocabulary[key.index]; });
-      _blockLeaders.push_back(leader->index);
+      _blockLeaders.push_back(blockLeader(vocabulary, first / kBlockSize));
     }
 
     sortPrefixKeys(_wordKeys, scratch);
+    promoteWordLeaders(_wordKeys, vocabulary, stopToken);
 
     if (_wordScanFrom < vocabulary.size() && !stopToken.stop_requested())
     {
@@ -380,6 +431,75 @@ namespace ao::rt
       decltype(scratch){}.swap(scratch);
       buildWordSummaries(vocabulary.subspan(_wordScanFrom), stopToken);
     }
+  }
+
+  bool QuickFilterIndex::canRepairValue(std::string_view text) const
+  {
+    return valueKeyRange(text).size() <= kMaxRepairCandidates;
+  }
+
+  std::optional<std::size_t> QuickFilterIndex::findValue(std::span<VocabularyEntry const> vocabulary,
+                                                         std::string_view value) const
+  {
+    for (auto const& key : valueKeyRange(value))
+    {
+      if (vocabulary[key.index].value == value)
+      {
+        return key.index;
+      }
+    }
+
+    for (auto index = _valueKeys.size(); index < vocabulary.size(); ++index)
+    {
+      if (vocabulary[index].value == value)
+      {
+        return index;
+      }
+    }
+
+    return std::nullopt;
+  }
+
+  void QuickFilterIndex::refreshRank(std::span<VocabularyEntry const> vocabulary, std::size_t ordinal)
+  {
+    if (ordinal >= _valueKeys.size())
+    {
+      return;
+    }
+
+    auto const& value = vocabulary[ordinal].value;
+
+    // Initial collisions only disable pruning until the next full build.
+    if (ordinal < _wordScanFrom && value.size() <= kMaxWordScanBytes)
+    {
+      for (std::size_t offset = 1; offset < value.size(); ++offset)
+      {
+        if (isCompletionWordDelimiter(value[offset - 1]))
+        {
+          _dirtyWordInitials |= wordInitialBit(value[offset]);
+        }
+      }
+    }
+
+    auto const range = valueKeyRange(value);
+    auto const key = std::ranges::find(range, ordinal, &QuickFilterKey::index);
+    AO_INVARIANT(key != range.end());
+    auto const block = static_cast<std::size_t>(std::to_address(key) - _valueKeys.data()) / kBlockSize;
+    _blockLeaders[block] = blockLeader(vocabulary, block);
+  }
+
+  std::span<QuickFilterKey const> QuickFilterIndex::valueKeyRange(std::string_view text) const
+  {
+    return std::ranges::equal_range(_valueKeys, prefixKey(text), {}, &QuickFilterKey::key);
+  }
+
+  std::size_t QuickFilterIndex::blockLeader(std::span<VocabularyEntry const> vocabulary, std::size_t block) const
+  {
+    auto const first = block * kBlockSize;
+    auto const keys = std::span{_valueKeys}.subspan(first, std::min(kBlockSize, _valueKeys.size() - first));
+    auto const leader = std::ranges::min_element(
+      keys, isRankedBefore, [&](QuickFilterKey const& key) -> auto const& { return vocabulary[key.index]; });
+    return leader->index;
   }
 
   std::vector<VocabularyEntry const*> QuickFilterIndex::directMatches(std::span<VocabularyEntry const> vocabulary,
@@ -408,7 +528,7 @@ namespace ao::rt
       {
         auto const& entry = vocabulary[key.index];
 
-        if (matches.size() == limit && !isRankedBefore(entry, *matches.back()))
+        if (entry.frequency == 0 || (matches.size() == limit && !isRankedBefore(entry, *matches.back())))
         {
           continue;
         }
@@ -420,6 +540,14 @@ namespace ao::rt
         {
           insertMatch(matches, entry, 0, limit);
         }
+      }
+    }
+
+    for (auto const& entry : vocabulary.subspan(_valueKeys.size()))
+    {
+      if (entry.frequency != 0 && startsWithCompletionPrefixInsensitive(entry.value, prefix))
+      {
+        considerMatch(matches, entry, 0, limit);
       }
     }
 
@@ -563,7 +691,8 @@ namespace ao::rt
 
       for (auto const& summary : _wordSummaries)
       {
-        auto const end = first + std::min(_wordSummaryBlockSize, valueCount - first);
+        // The final block ends at the original snapshot, never at a repair append.
+        auto const end = first + std::min(_wordSummaryBlockSize, _valueKeys.size() - first);
 
         if (summary.canMatch(required))
         {
@@ -604,15 +733,21 @@ namespace ao::rt
 
       return [&, tierStart, accepts](std::size_t index)
       {
-        if (_seenStamps[index] == _seenStamp)
+        // Appended values are visited exactly once per tier.
+        if (index < _seenStamps.size())
         {
-          return;
+          if (_seenStamps[index] == _seenStamp)
+          {
+            return;
+          }
+
+          _seenStamps[index] = _seenStamp;
         }
 
-        _seenStamps[index] = _seenStamp;
         auto const& entry = vocabulary[index];
 
-        if ((matches.size() == limit && !isRankedBefore(entry, *matches.back())) || !accepts(entry))
+        if (entry.frequency == 0 || (matches.size() == limit && !isRankedBefore(entry, *matches.back())) ||
+            !accepts(index))
         {
           return;
         }
@@ -624,12 +759,18 @@ namespace ao::rt
     if (!prefix.empty() && matches.size() < limit)
     {
       auto const considerWord = beginTier(
-        [prefix](VocabularyEntry const& entry)
+        [vocabulary, prefix](std::size_t index)
         {
-          auto const optOffset = findCompletionWordPrefixInsensitive(entry.value, prefix);
+          auto const optOffset = findCompletionWordPrefixInsensitive(vocabulary[index].value, prefix);
           return optOffset && *optOffset != 0;
         });
-      std::ranges::for_each(prefixRange(_wordKeys, prefix), considerWord, &QuickFilterKey::index);
+      bool const ranked = (_dirtyWordInitials & wordInitialBit(prefix.front())) == 0;
+      visitWordKeys(
+        _wordKeys,
+        prefix,
+        considerWord,
+        [&](std::size_t leader)
+        { return ranked && matches.size() == limit && !isRankedBefore(vocabulary[leader], *matches.back()); });
       visitWordFallbacks(prefix, vocabulary.size(), considerWord);
     }
 
@@ -648,8 +789,14 @@ namespace ao::rt
       else
       {
         auto const considerAlias =
-          beginTier([&](VocabularyEntry const& entry) { return aliases->matches(entry, prefix, *optAliasKey); });
+          beginTier([&](std::size_t index)
+                    { return aliases->matches(vocabulary[index], index < _valueKeys.size(), prefix, *optAliasKey); });
         std::ranges::for_each(prefixRange(aliases->keys, *optAliasKey), considerAlias, &QuickFilterKey::index);
+
+        for (auto index = _valueKeys.size(); index < vocabulary.size(); ++index)
+        {
+          considerAlias(index);
+        }
       }
     }
 

@@ -4,22 +4,27 @@
 #include <ao/rt/completion/QuickFilterMatcher.h>
 
 #include "test/library/TrackTestSupport.h"
+#include "test/library/WritableLibraryTestSupport.h"
 #include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/completion/CompletionTestSupport.h"
 #include "test/runtime/library/LibraryChangesTestAccess.h"
+#include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Runtime.h>
 #include <ao/async/Subscription.h>
 #include <ao/i18n/IcuCompletionAliases.h>
+#include <ao/library/LibraryWrite.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/WriteTransaction.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionAliasPolicy.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionService.h>
+#include <ao/rt/library/LibraryAuthoring.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/utility/ScopedRegistration.h>
@@ -32,8 +37,10 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -296,6 +303,352 @@ namespace ao::rt::test
     CHECK(insertTexts(results.front().items) == expected);
   }
 
+  TEST_CASE("QuickFilterMatcher - bounded title edits repair a ready index and rebuilds restore repair eligibility",
+            "[concurrency]")
+  {
+    enum class Preparation : std::uint8_t
+    {
+      Repair,
+      Rebuild,
+    };
+
+    struct Calls final
+    {
+      std::atomic<std::size_t> sentinelChecks{0};
+      std::atomic<std::size_t> originalDerivations{0};
+    };
+
+    class WorkerPolicy final : public CompletionAliasPolicy
+    {
+    public:
+      explicit WorkerPolicy(Calls& calls)
+        : _calls{calls}
+      {
+      }
+
+      bool canHaveAliases(std::string_view text) const noexcept override
+      {
+        if (text == "王菲")
+        {
+          ++_calls.sentinelChecks;
+        }
+
+        return _icuPtr->canHaveAliases(text);
+      }
+
+      Result<> makeAliasesInto(std::vector<std::string>& output, std::string_view text) const override
+      {
+        if (text == "周杰倫1234567890 Comet")
+        {
+          ++_calls.originalDerivations;
+        }
+
+        return _icuPtr->makeAliasesInto(output, text);
+      }
+
+    private:
+      Calls& _calls;
+      std::unique_ptr<CompletionAliasPolicy> _icuPtr = i18n::createIcuCompletionAliasPolicy();
+    };
+
+    auto fixture = MusicLibraryFixture{};
+    auto const direct =
+      fixture.addTrack(library::test::TrackSpec{.title = "Zhou Direct", .artist = "王菲", .album = "Another Zhou"});
+    auto const id = fixture.addTrack(library::test::TrackSpec{.title = "周杰倫1234567890 Comet", .artist = "Before"});
+    // Folded alpha sorts before Session in the direct index but loses the raw-text word tie.
+    auto const radio = fixture.addTrack(library::test::TrackSpec{
+      .title = "alpha LiveBroadcastMixRadio",
+      .artist = "alpha LiveBroadcastMixRadio",
+      .tags = {"Live Direct"},
+    });
+    auto sessions = std::array<TrackId, 257>{};
+    auto transaction = library::test::writeTransaction(fixture.library());
+    REQUIRE(transaction.apply(
+      [&](library::LibraryWrite& write) -> Result<>
+      {
+        // Rotate the titles so 000 and 256 share a full word block after the two-vote Radio cutoff.
+        for (std::size_t index = 0; index < sessions.size(); ++index)
+        {
+          auto const number = (index + 64) % sessions.size();
+          sessions[number] =
+            library::test::addTrack(fixture.library(),
+                                    write,
+                                    library::test::TrackSpec{
+                                      .title = std::format("Session {:03} LiveBroadcastMixStudio", number),
+                                      .uri = std::format("{}.flac", number),
+                                    });
+        }
+
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+
+    auto publication = ManualExecutor{};
+    auto changes = makeLibraryChanges(publication, fixture.library());
+    auto commands = LibraryCommandsFixture{fixture.library(), changes, publication};
+    auto executor = ManualExecutor{};
+    auto calls = Calls{};
+    auto runtime = async::Runtime{executor, 1};
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto service = CompletionService{fixture.library(), changes, nullptr, policyPtr.get(), &runtime};
+    service.enableQuickPreparation(std::make_unique<WorkerPolicy>(calls));
+    auto matcher = QuickFilterMatcher{service};
+    auto const checkReady =
+      [&](Preparation expected, std::initializer_list<std::string_view> prefixes, std::size_t limit = 8)
+    {
+      CAPTURE(prefixes);
+      auto const matches = awaitPreparedMatches(executor, service, matcher, "wangfei", 8);
+      CHECK(insertTexts(matches.items) == std::vector<std::string>{"\"王菲\""});
+      auto const observed = calls.sentinelChecks.exchange(0) == 0 ? Preparation::Repair : Preparation::Rebuild;
+      CHECK(observed == expected);
+
+      auto freshService = CompletionService{fixture.library(), changes, nullptr, policyPtr.get()};
+      auto fresh = QuickFilterMatcher{freshService};
+
+      for (auto const prefix : prefixes)
+      {
+        CAPTURE(prefix, limit);
+        auto const ready = matcher.query(prefix, limit);
+        REQUIRE(ready.status.isDefinitive());
+        auto const reference = fresh.complete(prefix, limit);
+        REQUIRE(ready.items.size() == reference.size());
+
+        for (std::size_t index = 0; index < reference.size(); ++index)
+        {
+          auto const& item = reference[index];
+          checkCompletionItem(
+            ready.items[index], item.displayText, item.insertText, item.detail.kind, item.detail.frequency, item.rank);
+        }
+      }
+    };
+    checkReady(Preparation::Rebuild, {"zhou", "comet", "session"});
+    REQUIRE(calls.originalDerivations.load() == 1);
+
+    SECTION("A title transferred to a later track keeps its long alias across repairs or fallback")
+    {
+      auto const repairBetweenEdits = GENERATE(false, true);
+      CAPTURE(repairBetweenEdits);
+      auto const checkAlias = [&](std::uint32_t votes)
+      {
+        auto const alias = matcher.query("zhoujielun1234567890", 8);
+        REQUIRE(alias.items.size() == 1);
+        checkCompletionItem(alias.items.front(),
+                            "周杰倫1234567890 Comet",
+                            "\"周杰倫1234567890 Comet\"",
+                            CompletionDetailKind::Frequency,
+                            votes,
+                            0);
+        CHECK(calls.originalDerivations.load() == 1);
+      };
+      auto const later = sessions.front();
+      REQUIRE(id < later);
+      REQUIRE(commands.updateMetadata(std::array{later}, MetadataPatch{.optTitle = "周杰倫1234567890 Comet"}));
+
+      if (repairBetweenEdits)
+      {
+        checkReady(Preparation::Repair, {"session 000", "comet"});
+        checkAlias(2);
+      }
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Quiet Harbor"}));
+      checkReady(repairBetweenEdits ? Preparation::Repair : Preparation::Rebuild, {"session 000", "harbor", "comet"});
+      checkAlias(1);
+    }
+
+    SECTION("A pending title repair waits for publication of a later commit")
+    {
+      auto const publishFirst = GENERATE(false, true);
+      CAPTURE(publishFirst);
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Quiet Harbor"}));
+      auto const revision = changes.appliedRevision();
+      auto const completedPtr = std::make_shared<std::atomic_bool>(false);
+      auto results = std::vector<QuickFilterMatches>{};
+      auto const subscription = service.onQuickReady([&] { results.push_back(matcher.query("harbor", 8)); });
+      auto const settlePublication = [&]
+      {
+        REQUIRE(publication.tryWaitUntilQueued());
+        REQUIRE(fixture.library().libraryRevision(fixture.library().readTransaction()) == revision + 1);
+        REQUIRE(changes.appliedRevision() == revision);
+        auto const pending = matcher.query("harbor", 8);
+        CHECK(pending.status.isPending());
+        CHECK(pending.items.empty());
+        REQUIRE(executor.tryWaitUntilQueued());
+
+        if (!publishFirst)
+        {
+          REQUIRE(executor.tryRunOne());
+        }
+
+        CHECK(results.empty());
+        REQUIRE(publication.tryDrainUntil([&] { return completedPtr->load(); }));
+        REQUIRE(changes.appliedRevision() == revision + 1);
+        REQUIRE(executor.tryDrainUntil([&] { return !results.empty() && !results.back().status.isPending(); }));
+        CHECK(results.back().status.isDefinitive());
+        CHECK(matcher.query("comet", 8).items.empty());
+      };
+
+      SECTION("A List creation preserves incremental repair")
+      {
+        auto future = commands.runtime().spawn(
+          flagCompletionAsync(completedPtr, commands.commands().createListAsync(ListDraft{.name = "Favorites"})));
+        settlePublication();
+        REQUIRE(future.get());
+        CHECK(insertTexts(results.back().items) == std::vector<std::string>{"\"Quiet Harbor\""});
+        CHECK(calls.sentinelChecks.load() == 0);
+      }
+
+      SECTION("A second title edit is visible alongside the first")
+      {
+        auto future = commands.runtime().spawn(
+          flagCompletionAsync(completedPtr,
+                              commands.commands().updateMetadataAsync(
+                                commands.bind(std::array{direct}), MetadataPatch{.optTitle = "Harbor Lights"})));
+        settlePublication();
+        auto const updateRes = future.get();
+        REQUIRE(updateRes);
+        REQUIRE(updateRes->status == AuthoringStatus::Applied);
+        CHECK(insertTexts(results.back().items) == std::vector<std::string>{"\"Harbor Lights\"", "\"Quiet Harbor\""});
+        CHECK(matcher.query("zhou direct", 8).items.empty());
+      }
+    }
+
+    SECTION("Retired words and long literal and alias keys disappear until their title returns")
+    {
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "周杰倫1234567891 Meteor"}));
+      checkReady(Preparation::Repair,
+                 {
+                   "zhou",
+                   "comet",
+                   "meteor",
+                   "周杰倫1234567890",
+                   "周杰倫1234567891",
+                   "zhoujielun1234567890",
+                   "zhoujielun1234567891",
+                 });
+      CHECK(insertTexts(matcher.query("zhoujielun1234567891", 8).items) ==
+            std::vector<std::string>{"\"周杰倫1234567891 Meteor\""});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = ""}));
+      checkReady(Preparation::Repair, {"zhou", "meteor", "周杰倫", "zhoujielun"});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "周杰倫1234567890 Comet"}));
+      checkReady(Preparation::Rebuild, {"zhou", "comet", "zhoujielun1234567890"});
+      CHECK(calls.originalDerivations.load() == 2);
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optArtist = "After"}));
+      checkReady(Preparation::Rebuild, {"before", "after", "zhou"});
+      CHECK(calls.originalDerivations.load() == 2);
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Transient"}));
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Bright Moon"}));
+      checkReady(Preparation::Repair, {"after", "transient", "moon", "comet", "zhou"});
+
+      REQUIRE(commands.runTask(commands.commands().deleteTrackAsync(id)));
+      checkReady(Preparation::Rebuild, {"after", "moon"});
+    }
+
+    SECTION("Pending edits repair together unless a later track changes dictionary votes")
+    {
+      auto const later = sessions.front();
+      REQUIRE(id < later);
+      CHECK(insertTexts(matcher.query("livebroadcastmixstudio", 1).items) ==
+            std::vector<std::string>{"\"Session 000 LiveBroadcastMixStudio\""});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "周迅"}));
+      REQUIRE(commands.updateMetadata(std::array{later}, MetadataPatch{.optTitle = "Quiet Harbor"}));
+      checkReady(Preparation::Repair, {"周", "zhoujielun", "comet", "session 000", "zhouxun", "harbor"});
+      CHECK(insertTexts(matcher.query("liVEbroadcastmixSTUDIO", 1).items) ==
+            std::vector<std::string>{"\"Session 001 LiveBroadcastMixStudio\""});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "First Light"}));
+      REQUIRE(
+        commands.updateMetadata(std::array{later}, MetadataPatch{.optTitle = "Evening Star", .optArtist = "Orchid"}));
+      checkReady(Preparation::Rebuild, {"zhouxun", "harbor", "light", "star", "artist", "orchid"});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Final Dawn"}));
+      checkReady(Preparation::Repair, {"light", "dawn", "star", "orchid"});
+    }
+
+    SECTION("A title sharing a folded key with more than 4096 values requires a rebuild")
+    {
+      auto tags = std::vector<std::string>{};
+
+      for (std::size_t index = 0; index < 4097; ++index)
+      {
+        tags.push_back(std::format("PackedValueGroup{:04}", index));
+      }
+
+      REQUIRE(commands.editTags(std::array{sessions.front()}, tags, {}));
+      checkReady(Preparation::Rebuild, {"packedvaluegroup4096"});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "packedvaluegroup4096"}));
+      checkReady(Preparation::Rebuild, {"comet", "packedvaluegroup4096"});
+      CHECK(insertTexts(matcher.query("packedvaluegroup4096", 8).items) ==
+            std::vector<std::string>{"\"PackedValueGroup4096\"", "\"packedvaluegroup4096\""});
+    }
+
+    SECTION("A late block overtakes the cutoff then loses its extra vote")
+    {
+      REQUIRE(
+        commands.updateMetadata(std::array{id, direct}, MetadataPatch{.optTitle = "Encore LiveBroadcastMixStudio"}));
+      checkReady(Preparation::Repair, {"live", "livebroadcastmixradio"}, 2);
+      CHECK(insertTexts(matcher.query("live", 2).items) ==
+            std::vector<std::string>{"\"Live Direct\"", "\"Encore LiveBroadcastMixStudio\""});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "Session 256 LiveBroadcastMixStudio"}));
+      checkReady(Preparation::Repair, {"session", "liveBroadcastMix"}, 1);
+      auto const promoted = std::vector<std::string>{"\"Session 256 LiveBroadcastMixStudio\""};
+      CHECK(insertTexts(matcher.query("session", 1).items) == promoted);
+      CHECK(insertTexts(matcher.query("liveBroadcastMix", 1).items) == promoted);
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = ""}));
+      checkReady(Preparation::Repair, {"session", "session 256", "liveBroadcastMix"}, 1);
+      CHECK(insertTexts(matcher.query("session", 1).items) ==
+            std::vector<std::string>{"\"Session 000 LiveBroadcastMixStudio\""});
+
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "周迅"}));
+      checkReady(Preparation::Repair, {"周迅", "zhouxun", "session 256"});
+      CHECK(insertTexts(matcher.query("zhouxun", 8).items) == std::vector<std::string>{"\"周迅\""});
+    }
+
+    SECTION("More than 256 pending IDs require a rebuild even without title changes")
+    {
+      auto const updateRes = commands.updateMetadata(sessions, MetadataPatch{.optYear = 2021});
+      REQUIRE(updateRes);
+      REQUIRE(updateRes->changes.size() == sessions.size());
+      checkReady(Preparation::Rebuild, {"session"});
+    }
+
+    SECTION("Changed title bytes accumulate across repairs up to exactly one MiB")
+    {
+      // Each intermediate title is added and retired: 11 (Zhou Direct) + 16 * 65,535 + 5 (Limit) = 1 MiB.
+      for (auto const letter : std::string_view{"ABCDEFGH"})
+      {
+        REQUIRE(commands.updateMetadata(std::array{direct}, MetadataPatch{.optTitle = std::string(65'535, letter)}));
+        checkReady(Preparation::Repair, {});
+      }
+
+      REQUIRE(commands.updateMetadata(std::array{direct}, MetadataPatch{.optTitle = "Limit"}));
+      checkReady(Preparation::Repair, {"limit", "zhou direct"});
+
+      // The artist still votes for Radio, so only the new byte is charged.
+      REQUIRE(commands.updateMetadata(std::array{radio}, MetadataPatch{.optTitle = "X"}));
+      checkReady(Preparation::Rebuild, {"x", "livebroadcastmixradio"});
+    }
+
+    SECTION("The 256 changed terms accumulate across otherwise repairable batches")
+    {
+      // 255 retirements plus one new title exhaust the budget. The next retirement crosses it.
+      REQUIRE(commands.updateMetadata(std::span{sessions}.first(255), MetadataPatch{.optTitle = "Group Edition"}));
+      checkReady(Preparation::Repair, {"session", "group", "edition"});
+      REQUIRE(commands.updateMetadata(std::array{sessions[255]}, MetadataPatch{.optTitle = "Group Edition"}));
+      checkReady(Preparation::Rebuild, {"session", "group", "edition"});
+
+      REQUIRE(commands.updateMetadata(std::array{sessions.front()}, MetadataPatch{.optTitle = "Group Solo"}));
+      checkReady(Preparation::Repair, {"group", "solo"});
+    }
+  }
+
   TEST_CASE("QuickFilterMatcher - a track change supersedes queued literal or alias results", "[concurrency]")
   {
     auto fixture = MusicLibraryFixture{};
@@ -351,6 +704,7 @@ namespace ao::rt::test
       bool ranOnOwner = false;
       std::atomic_bool active{false};
       std::atomic_bool overlap{false};
+      std::atomic_bool checkedOther{false};
     };
 
     class GatedPolicy final : public CompletionAliasPolicy
@@ -366,6 +720,11 @@ namespace ao::rt::test
         if (_gate.active.load())
         {
           _gate.overlap.store(true);
+        }
+
+        if (text == "Other")
+        {
+          _gate.checkedOther.store(true);
         }
 
         return text == "周杰倫" || text == "周迅";
@@ -395,9 +754,12 @@ namespace ao::rt::test
       Gate& _gate;
     };
 
+    auto const repair = GENERATE(false, true);
+    CAPTURE(repair);
     auto const deadline = ScopedTestDeadline{};
     auto fixture = MusicLibraryFixture{};
-    auto const id = fixture.addTrack("周杰倫");
+    auto const other = fixture.addTrack("Other");
+    auto const id = fixture.addTrack(repair ? "Before" : "周杰倫");
     auto publication = ManualExecutor{};
     auto changes = makeLibraryChanges(publication, fixture.library());
     auto commands = LibraryCommandsFixture{fixture.library(), changes, publication};
@@ -411,13 +773,25 @@ namespace ao::rt::test
     auto results = std::vector<QuickFilterMatches>{};
     auto const subscription = service.onQuickReady([&] { results.push_back(matcher.query("zhou", 8)); });
     auto releaseGuard = utility::ScopedRegistration{[&] { gate.barrier.release(); }};
+
+    if (repair)
+    {
+      REQUIRE(matcher.query("zhou", 8).status.isPending());
+      REQUIRE(executor.tryDrainUntil([&] { return !results.empty() && !results.back().status.isPending(); }));
+      REQUIRE(results.back().status.isDefinitive());
+      REQUIRE(gate.checkedOther.exchange(false));
+      results.clear();
+      REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "周杰倫"}));
+    }
+
     REQUIRE(matcher.query("zhou", 8).status.isPending());
     REQUIRE(executor.tryDrainUntil([&] { return gate.active.load() || gate.ranOnOwner; }));
     REQUIRE_FALSE(gate.ranOnOwner);
     REQUIRE(results.size() == 1);
     REQUIRE(results.front().status.isPending());
 
-    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "周迅"}));
+    CHECK(gate.checkedOther.load() == !repair);
+    REQUIRE(commands.updateMetadata(std::array{repair ? other : id}, MetadataPatch{.optTitle = "周迅"}));
     // With one worker held in the policy, the other must pass this checkpoint without publishing a replacement.
     runtime.spawn(runtime.resumeOnWorkerAsync()).get();
     executor.runUntilIdle();
@@ -431,7 +805,17 @@ namespace ao::rt::test
     CHECK_FALSE(gate.overlap.load());
     REQUIRE(results.size() == 3);
     CHECK(results[1].status.isPending());
-    CHECK(insertTexts(results.back().items) == std::vector<std::string>{"\"周迅\""});
+
+    if (repair)
+    {
+      CHECK(insertTexts(results.back().items) == std::vector<std::string>{"\"周杰倫\"", "\"周迅\""});
+      CHECK(matcher.query("before", 8).items.empty());
+      CHECK(matcher.query("other", 8).items.empty());
+    }
+    else
+    {
+      CHECK(insertTexts(results.back().items) == std::vector<std::string>{"\"周迅\""});
+    }
   }
 
   TEST_CASE("QuickFilterMatcher - shutdown retires queued readiness before the service or runtime exits",
@@ -503,19 +887,33 @@ namespace ao::rt::test
 
   TEST_CASE("QuickFilterMatcher - failed aliases leave literal matches and retry on the next build", "[concurrency]")
   {
+    struct Calls final
+    {
+      std::atomic<std::size_t> derivations{0};
+      std::atomic_bool checkedUnchangedTitle{false};
+    };
+
     class FailSecondPolicy final : public CompletionAliasPolicy
     {
     public:
-      FailSecondPolicy(Error::Code failure, std::atomic<std::size_t>& calls)
+      FailSecondPolicy(Error::Code failure, Calls& calls)
         : _failure{failure}, _calls{calls}
       {
       }
 
-      bool canHaveAliases(std::string_view text) const noexcept override { return text == "周杰倫" || text == "周迅"; }
+      bool canHaveAliases(std::string_view text) const noexcept override
+      {
+        if (text == "Zhou Live")
+        {
+          _calls.checkedUnchangedTitle.store(true);
+        }
+
+        return text == "周杰倫" || text == "周迅";
+      }
 
       Result<> makeAliasesInto(std::vector<std::string>& output, std::string_view text) const override
       {
-        if (++_calls == 2)
+        if (++_calls.derivations == 2)
         {
           output = {"incomplete"};
           return makeError(_failure, "Transform unavailable");
@@ -527,14 +925,16 @@ namespace ao::rt::test
 
     private:
       Error::Code _failure;
-      std::atomic<std::size_t>& _calls;
+      Calls& _calls;
     };
 
     auto const failure = GENERATE(Error::Code::InitFailed, Error::Code::ResourceExhausted);
-    CAPTURE(failure);
-    auto calls = std::atomic<std::size_t>{0};
+    auto const repair = GENERATE(false, true);
+    CAPTURE(failure, repair);
+    auto calls = Calls{};
     auto fixture = MusicLibraryFixture{};
-    fixture.addTrack(library::test::TrackSpec{.title = "Zhou Live", .artist = "周杰倫", .album = "周迅"});
+    fixture.addTrack(library::test::TrackSpec{.title = "Zhou Live", .artist = "周杰倫"});
+    auto const target = fixture.addTrack(repair ? "Retiring" : "周迅");
     auto const id = fixture.addTrack("Before");
     auto executor = ManualExecutor{};
     auto changes = makeLibraryChanges(executor, fixture.library());
@@ -553,11 +953,23 @@ namespace ao::rt::test
       return matches;
     };
 
+    if (repair)
+    {
+      auto const warm = settle();
+      REQUIRE(warm.status.isDefinitive());
+      REQUIRE(insertTexts(warm.items) == std::vector<std::string>{"\"Zhou Live\"", "\"周杰倫\""});
+      REQUIRE(calls.checkedUnchangedTitle.exchange(false));
+      REQUIRE(commands.updateMetadata(std::array{target}, MetadataPatch{.optTitle = "周迅"}));
+    }
+
     auto const failed = settle();
     CHECK_FALSE(failed.status.isPending());
     CHECK(failed.status.aliasError() == failure);
-    CHECK(calls.load() == 2);
+    CHECK(calls.derivations.load() == 2);
+    CHECK(calls.checkedUnchangedTitle.exchange(false) == !repair);
     CHECK(insertTexts(failed.items) == std::vector<std::string>{"\"Zhou Live\""});
+    CHECK(insertTexts(matcher.query("周迅", 8).items) == std::vector<std::string>{"\"周迅\""});
+    CHECK(matcher.query("retiring", 8).items.empty());
     CHECK(matcher.query("incomplete", 8).items.empty());
     CHECK(matcher.query("zh", 8).status.isDefinitive());
 
@@ -567,16 +979,20 @@ namespace ao::rt::test
       CHECK(recovered.status.isDefinitive());
       CHECK(insertTexts(recovered.items) == std::vector<std::string>{"\"Zhou Live\"", "\"周杰倫\"", "\"周迅\""});
       CHECK(matcher.query("incomplete", 8).items.empty());
-      CHECK(calls.load() == (failure == Error::Code::ResourceExhausted ? 4U : 3U));
+      CHECK(calls.checkedUnchangedTitle.load());
+      CHECK(calls.derivations.load() == (failure == Error::Code::ResourceExhausted ? 4U : 3U));
     };
 
-    SECTION("Reset")
+    if (!repair)
     {
-      addTrackAndPublishReset(fixture.library(), changes, library::test::TrackSpec{.title = "Other"}, executor);
-      checkRecovery();
+      SECTION("Reset")
+      {
+        addTrackAndPublishReset(fixture.library(), changes, library::test::TrackSpec{.title = "Other"}, executor);
+        checkRecovery();
+      }
     }
 
-    SECTION("Title edit after a failed build")
+    SECTION("Title edit after failed alias derivation")
     {
       REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "After"}));
       checkRecovery();
@@ -632,5 +1048,84 @@ namespace ao::rt::test
 
     CHECK(insertTexts(matcher.complete("blue", 3)) == expected);
     CHECK(insertTexts(matcher.complete("note", 1)) == std::vector<std::string>{"\"Blue Note\""});
+  }
+
+  TEST_CASE("QuickFilterMatcher - prepared word fallback keeps short prefixes and follows repaired titles",
+            "[concurrency]")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const probe = std::string{"Tail -Éc"} + '\0' + "Ho";
+    auto edges = std::vector<std::string>{};
+    auto id = kInvalidTrackId;
+    auto transaction = library::test::writeTransaction(fixture.library());
+    REQUIRE(transaction.apply(
+      [&](library::LibraryWrite& write) -> Result<>
+      {
+        // At 32 keys per title the table fills before the probe. End with 64 single-word titles
+        // so the final partial block's summary rejects both words appended by repair.
+        constexpr std::size_t kProbeIndex = 22'220;
+        for (std::size_t i = 0; i <= kProbeIndex + 64; ++i)
+        {
+          auto spec = library::test::makeEmptyTrackSpec(std::format("{}.flac", i));
+
+          if (i == kProbeIndex)
+          {
+            spec.title = probe;
+            id = library::test::addTrack(fixture.library(), write, spec);
+            continue;
+          }
+
+          spec.title = std::format("{:05}", i);
+
+          if (i < kProbeIndex)
+          {
+            spec.title += "-a-b-c-d-e-f-g-h-i-j-k-l-m-n-o-p-q-r-s-t-u-v-w-x-y-z-0-1-2-3-4-5";
+          }
+
+          // The 33rd word needs an exception at both ends of a group and the start of the next.
+          if (i == 0 || i == 31 || i == 32)
+          {
+            spec.title += "-Boundary";
+            edges.push_back(spec.title);
+          }
+
+          library::test::addTrack(fixture.library(), write, spec);
+        }
+
+        return {};
+      }));
+    REQUIRE(transaction.commit());
+
+    auto executor = ManualExecutor{};
+    auto changes = makeLibraryChanges(executor, fixture.library());
+    auto commands = LibraryCommandsFixture{fixture.library(), changes, executor};
+    auto service = CompletionService{fixture.library(), changes, nullptr, nullptr, &commands.runtime()};
+    service.enableQuickPreparation(nullptr);
+    auto matcher = QuickFilterMatcher{service};
+    auto const settle = [&](std::string_view prefix)
+    { return awaitPreparedMatches(executor, service, matcher, prefix, 8); };
+    CHECK(std::ranges::equal(settle("boundary").items, edges, {}, &CompletionItem::displayText));
+
+    for (auto const prefix : std::to_array<std::string_view>({"-", "É", "ÉC", "-ÉC", std::string_view{"ÉC\0h", 5}}))
+    {
+      CAPTURE(prefix);
+      auto const matches = matcher.query(prefix, 8);
+      REQUIRE(matches.items.size() == 1);
+      CHECK(matches.items.front().displayText == probe);
+    }
+
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "New Horizon"}));
+    CHECK(insertTexts(settle("horizon").items) == std::vector<std::string>{"\"New Horizon\""});
+    CHECK(matcher.query("ÉC", 8).items.empty());
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optTitle = "New Zenith"}));
+    CHECK(insertTexts(settle("zenith").items) == std::vector<std::string>{"\"New Zenith\""});
+    CHECK(matcher.query("horizon", 8).items.empty());
+
+    // Changing a dictionary vote rebuilds the same fixture with an always-scan final block.
+    auto const artist = std::string(65'537, 'X') + " ~Remote";
+    REQUIRE(commands.updateMetadata(std::array{id}, MetadataPatch{.optArtist = artist}));
+    auto const distant = settle("~remot");
+    REQUIRE(distant.items.size() == 1);
+    CHECK(distant.items.front().displayText == artist);
   }
 } // namespace ao::rt::test

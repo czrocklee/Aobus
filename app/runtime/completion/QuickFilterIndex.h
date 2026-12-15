@@ -40,8 +40,8 @@ namespace ao::rt
 
     void append(std::span<std::string const> aliases, std::size_t index);
     void sort();
-    /// The packed alias key must already match the prefix.
-    bool matches(VocabularyEntry const& entry, std::string_view prefix, std::string_view aliasKey) const;
+    /// Indexed entries must come from the packed prefix range for aliasKey.
+    bool matches(VocabularyEntry const& entry, bool indexed, std::string_view prefix, std::string_view aliasKey) const;
   };
 
   class QuickFilterIndex final
@@ -49,6 +49,12 @@ namespace ao::rt
   public:
     /// Discard the index if cancellation was requested during construction.
     QuickFilterIndex(std::span<VocabularyEntry const> vocabulary, std::stop_token stopToken);
+    bool canRepairValue(std::string_view text) const;
+    /// Keep indexed values at their original ordinals. Appended values are scanned, not indexed.
+    /// A zero frequency retires a value from matching but not from exact lookup.
+    std::optional<std::size_t> findValue(std::span<VocabularyEntry const> vocabulary, std::string_view value) const;
+    /// Refresh each changed frequency before matching again.
+    void refreshRank(std::span<VocabularyEntry const> vocabulary, std::size_t ordinal);
     /// Requires a nonzero limit. Borrows the worker's aliases for this call only.
     /// Null means literal results may still gain aliases.
     QuickFilterMatches matches(std::span<VocabularyEntry const> vocabulary,
@@ -77,6 +83,8 @@ namespace ao::rt
     void buildWordSummaries(std::span<VocabularyEntry const> tail, std::stop_token const& stopToken);
     template<typename Consider>
     void visitWordFallbacks(std::string_view prefix, std::size_t valueCount, Consider const& consider) const;
+    std::span<QuickFilterKey const> valueKeyRange(std::string_view text) const;
+    std::size_t blockLeader(std::span<VocabularyEntry const> vocabulary, std::size_t block) const;
     std::vector<VocabularyEntry const*> directMatches(std::span<VocabularyEntry const> vocabulary,
                                                       std::string_view prefix,
                                                       std::size_t limit) const;
@@ -90,5 +98,6 @@ namespace ao::rt
     std::size_t _wordSummaryBlockSize = 0;
     std::vector<std::uint32_t> _seenStamps;
     std::uint32_t _seenStamp = 0;
+    std::uint64_t _dirtyWordInitials = 0;
   };
 } // namespace ao::rt

@@ -4,6 +4,7 @@
 #include "QuickFilterPreparation.h"
 
 #include "QuickFilterIndex.h"
+#include "QuickFilterRows.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -11,29 +12,21 @@
 #include <ao/async/Signal.h>
 #include <ao/async/Subscription.h>
 #include <ao/async/Task.h>
-#include <ao/library/DictionaryStore.h>
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/ReadTransaction.h>
-#include <ao/library/TrackStore.h>
-#include <ao/library/TrackView.h>
-#include <ao/query/Field.h>
-#include <ao/query/FieldIds.h>
 #include <ao/rt/Log.h>
-#include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionAliasPolicy.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/CompletionStatus.h>
 #include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/LibraryChanges.h>
-#include <ao/utility/TransparentStringHash.h>
 
-#include <boost/unordered/unordered_flat_map.hpp>
-
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stop_token>
-#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -44,143 +37,17 @@ namespace ao::rt
   namespace
   {
     constexpr std::size_t kAliasBatchSize = 256;
+    constexpr std::size_t kMaxRepairIds = 256;
     using Values = std::vector<VocabularyEntry>;
-    using ValueCounts = boost::unordered_flat_map<std::string_view, std::uint32_t, utility::TransparentStringHash>;
-
-    std::vector<query::Field> quickDictionaryFields()
-    {
-      auto fields = std::vector<query::Field>{};
-
-      for (auto const field : kQuickFilterFields)
-      {
-        if (field != TrackField::Title)
-        {
-          auto const optField = trackFieldQueryField(field);
-          AO_INVARIANT(optField && query::isDictionaryField(*optField));
-          fields.push_back(*optField);
-        }
-      }
-
-      return fields;
-    }
-
-    void pruneAliases(QuickFilterAliases::Cache& cache, ValueCounts const& counts, std::stop_token cancelled)
-    {
-      for (auto it = cache.begin(); it != cache.end();)
-      {
-        if (cancelled.stop_requested())
-        {
-          return;
-        }
-
-        if (auto const current = it++; !counts.contains(current->first))
-        {
-          cache.erase(current);
-        }
-      }
-
-      if (cache.size() < cache.bucket_count() / 4)
-      {
-        cache.rehash(0);
-      }
-    }
-
-    Values collectQuickValues(library::MusicLibrary const& library,
-                              library::ReadTransaction const& transaction,
-                              QuickFilterAliases::Cache& cache,
-                              std::stop_token cancelled)
-    {
-      auto const fields = quickDictionaryFields();
-      auto const reader = library.tracks().reader(transaction);
-      auto counts = ValueCounts{};
-      counts.reserve(reader.entryCount());
-      auto votes = boost::unordered_flat_map<std::uint32_t, std::uint32_t>{};
-      auto const vote = [&](DictionaryId id)
-      {
-        if (id != kInvalidDictionaryId)
-        {
-          ++votes[id.raw()];
-        }
-      };
-
-      for (auto const& [_, view] : reader)
-      {
-        if (cancelled.stop_requested())
-        {
-          return {};
-        }
-
-        if (!view.isHotValid() || !view.isColdValid())
-        {
-          continue;
-        }
-
-        if (auto const title = view.metadata().title(); !title.empty())
-        {
-          ++counts[title];
-        }
-
-        // Quick fields are scalar and admitted tags are unique. The same ID in two fields casts two votes.
-        for (auto const field : fields)
-        {
-          vote(query::dictionaryFieldId(view, field));
-        }
-
-        for (auto const id : view.tags())
-        {
-          vote(id);
-        }
-      }
-
-      auto const& dictionary = library.dictionary();
-      counts.reserve(counts.size() + votes.size());
-
-      for (auto const& [id, frequency] : votes)
-      {
-        if (cancelled.stop_requested())
-        {
-          return {};
-        }
-
-        if (auto const text = dictionary.getOrDefault(DictionaryId{id}); !text.empty())
-        {
-          counts[text] += frequency;
-        }
-      }
-
-      pruneAliases(cache, counts, cancelled);
-
-      if (cancelled.stop_requested())
-      {
-        return {};
-      }
-
-      // Inline title bytes are borrowed from the read transaction, not the append-only dictionary.
-      auto values = Values{};
-      values.reserve(counts.size());
-
-      for (auto const& [text, frequency] : counts)
-      {
-        if (cancelled.stop_requested())
-        {
-          return {};
-        }
-
-        values.push_back({.value = std::string{text}, .frequency = frequency});
-      }
-
-      return values;
-    }
   } // namespace
 
   struct QuickFilterPreparation::Snapshot final
   {
-    // Alias derivation may outlive the owner's literal snapshot. Only immutable input crosses that boundary.
-    std::shared_ptr<Values const> valuesPtr;
+    std::shared_ptr<Values> valuesPtr;
     QuickFilterIndex index;
 
     Snapshot(Values values, std::stop_token cancelled)
-      : valuesPtr{std::make_shared<Values const>(std::move(values))}, index{*valuesPtr, cancelled}
+      : valuesPtr{std::make_shared<Values>(std::move(values))}, index{*valuesPtr, cancelled}
     {
     }
   };
@@ -190,14 +57,41 @@ namespace ao::rt
     std::unique_ptr<CompletionAliasPolicy> policyPtr;
     std::unique_ptr<Snapshot> snapshotPtr;
     QuickFilterAliases aliases;
+    QuickFilterRows rows;
+    std::optional<std::vector<TrackId>> optRepairIds;
+    std::optional<std::uint64_t> optAheadRevision;
     std::size_t firstAlias = 0;
-    std::uint64_t revision = 0;
+
+    bool tryRepair(library::MusicLibrary const& library,
+                   library::ReadTransaction const& transaction,
+                   std::stop_token cancelled)
+    {
+      AO_INVARIANT(snapshotPtr && snapshotPtr->valuesPtr.use_count() == 1 && optRepairIds);
+      auto& ids = *optRepairIds;
+      std::ranges::sort(ids);
+      ids.erase(std::ranges::unique(ids).begin(), ids.end());
+      auto& values = *snapshotPtr->valuesPtr;
+      firstAlias = values.size();
+      return rows.tryRepair(library, transaction, ids, values, snapshotPtr->index, aliases.cache, cancelled);
+    }
+
+    void discardSnapshot()
+    {
+      optRepairIds.reset();
+      snapshotPtr.reset();
+      rows = {};
+      decltype(aliases.keys){}.swap(aliases.keys);
+      aliases.optError.reset();
+    }
 
     void build(library::MusicLibrary const& library, std::uint64_t expectedRevision, std::stop_token cancelled)
     {
-      snapshotPtr.reset();
-      decltype(aliases.keys){}.swap(aliases.keys);
-      aliases.optError.reset();
+      optAheadRevision.reset();
+
+      if (!optRepairIds)
+      {
+        discardSnapshot();
+      }
 
       if (cancelled.stop_requested())
       {
@@ -207,39 +101,50 @@ namespace ao::rt
       auto values = Values{};
       {
         auto const transaction = library.readTransaction();
-        revision = library.libraryRevision(transaction);
+        auto const revision = library.libraryRevision(transaction);
         AO_INVARIANT(revision >= expectedRevision);
 
         if (revision > expectedRevision)
         {
+          // No repair has started. The retained snapshot is an input, not a publishable result.
+          optAheadRevision = revision;
           return;
         }
 
-        values = collectQuickValues(library, transaction, aliases.cache, cancelled);
-      }
-
-      firstAlias = values.size();
-
-      if (policyPtr)
-      {
-        for (std::size_t index = 0; index < values.size(); ++index)
+        if (optRepairIds && !tryRepair(library, transaction, cancelled))
         {
-          if (cancelled.stop_requested())
-          {
-            return;
-          }
+          discardSnapshot();
+        }
 
-          if (policyPtr->canHaveAliases(values[index].value))
-          {
-            firstAlias = index;
-            break;
-          }
+        if (!snapshotPtr && !cancelled.stop_requested())
+        {
+          values = rows.collect(library, transaction, aliases.cache, cancelled);
         }
       }
 
-      if (!cancelled.stop_requested())
+      if (cancelled.stop_requested())
       {
+        return;
+      }
+
+      if (!snapshotPtr)
+      {
+        firstAlias = 0;
         snapshotPtr = std::make_unique<Snapshot>(std::move(values), cancelled);
+      }
+
+      auto const& entries = *snapshotPtr->valuesPtr;
+
+      if (!policyPtr)
+      {
+        firstAlias = entries.size();
+        return;
+      }
+
+      while (firstAlias < entries.size() && !cancelled.stop_requested() &&
+             !policyPtr->canHaveAliases(entries[firstAlias].value))
+      {
+        ++firstAlias;
       }
     }
 
@@ -281,6 +186,7 @@ namespace ao::rt
             }
 
             aliases.optError = res.error().code;
+            rows = {};
 
             if (!cancelled.stop_requested())
             {
@@ -291,7 +197,11 @@ namespace ao::rt
           }
         }
 
-        aliases.append(it->second, index);
+        if (!optRepairIds)
+        {
+          aliases.append(it->second, index);
+        }
+
         ++processed;
 
         if (processed % kAliasBatchSize == 0 && index + 1 < valuesPtr->size())
@@ -300,7 +210,7 @@ namespace ao::rt
         }
       }
 
-      if (!cancelled.stop_requested())
+      if (!optRepairIds && !cancelled.stop_requested())
       {
         aliases.sort();
       }
@@ -316,10 +226,11 @@ namespace ao::rt
     {
       workerPtr->build(*library, revision, cancelled);
 
-      if (!cancelled.stop_requested() && workerPtr->snapshotPtr &&
+      if (!cancelled.stop_requested() && !workerPtr->optAheadRevision &&
           workerPtr->firstAlias < workerPtr->snapshotPtr->valuesPtr->size())
       {
-        auto valuesPtr = workerPtr->snapshotPtr->valuesPtr;
+        // Derivation can outlive the owner's literal snapshot. Only immutable values cross that boundary.
+        auto valuesPtr = std::shared_ptr<Values const>{workerPtr->snapshotPtr->valuesPtr};
         co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
 
         if (auto const ownerPtr = weakPtr.lock(); ownerPtr && !cancelled.stop_requested())
@@ -392,18 +303,33 @@ namespace ao::rt
       *_snapshotPtr->valuesPtr, prefix, limit, _phase == Phase::Ready ? &_workerPtr->aliases : nullptr);
   }
 
-  void QuickFilterPreparation::handleChange(std::uint64_t revision, bool tracksChanged)
+  void QuickFilterPreparation::handleChange(LibraryChangeSet const& changeSet)
   {
     if (_phase == Phase::Stopped)
     {
       return;
     }
 
-    _observedRevision = revision;
+    bool const rebuild = changeSet.libraryRevision != _observedRevision + 1 || changeSet.libraryReset ||
+                         !changeSet.tracksInserted.empty() || !changeSet.tracksDeleted.empty();
+    _observedRevision = changeSet.libraryRevision;
     bool const queried = std::exchange(_queriedDuringDelivery, false);
 
-    if (tracksChanged)
+    if (rebuild || !changeSet.tracksMutated.empty())
     {
+      if (_workerPtr && _workerPtr->optRepairIds)
+      {
+        if (auto& ids = *_workerPtr->optRepairIds;
+            rebuild || _workerPtr->optAheadRevision || changeSet.tracksMutated.size() > kMaxRepairIds - ids.size())
+        {
+          _workerPtr->optRepairIds.reset();
+        }
+        else
+        {
+          ids.append_range(changeSet.tracksMutated);
+        }
+      }
+
       std::ignore = _cancellation.request_stop();
       _phase = _task || queried || _phase == Phase::Requested ? Phase::Requested : Phase::Idle;
     }
@@ -434,7 +360,7 @@ namespace ao::rt
 
   void QuickFilterPreparation::startIfNeeded()
   {
-    if (_task || _phase != Phase::Requested || _observedRevision < _workerPtr->revision)
+    if (_task || _phase != Phase::Requested || _observedRevision < _workerPtr->optAheadRevision.value_or(0))
     {
       return;
     }
@@ -462,6 +388,14 @@ namespace ao::rt
   {
     _task.reset();
     _workerPtr = std::move(workerPtr);
+    bool const superseded = _cancellation.stop_requested();
+
+    // Track changes during a job cannot append their IDs until the worker returns. Only a read ahead
+    // with no such change can retry the original repair, even if List publication already caught up.
+    if (superseded || !_workerPtr->optAheadRevision)
+    {
+      _workerPtr->optRepairIds.reset();
+    }
 
     if (_observedRevision != _changes.appliedRevision())
     {
@@ -469,7 +403,7 @@ namespace ao::rt
       return;
     }
 
-    if (_cancellation.stop_requested() || (_phase == Phase::Requested && !_workerPtr->snapshotPtr))
+    if (superseded || _workerPtr->optAheadRevision)
     {
       startIfNeeded();
       return;
@@ -481,6 +415,12 @@ namespace ao::rt
     }
 
     AO_INVARIANT(_snapshotPtr);
+
+    if (!_workerPtr->rows.empty())
+    {
+      _workerPtr->optRepairIds.emplace();
+    }
+
     _phase = Phase::Ready;
     _ready.emit();
   }
