@@ -19,9 +19,11 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/WriteTransaction.h>
+#include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionAliasPolicy.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 
@@ -352,6 +354,81 @@ namespace ao::rt::test
             {"Other", 1},
             {"Shared", 1},
           });
+  }
+
+  TEST_CASE("CompletionService - switching aggregate specs replaces fields and tags without leaking prior values")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(),
+      library::test::TrackSpec{.title = "Song", .artist = "Artist", .album = "Record", .tags = {"Live"}});
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto service = CompletionService{libraryFixture.library(), changes};
+    constexpr auto kFields = std::array{TrackField::Title, TrackField::Artist};
+    auto const spec = TrackValueVocabularySpec{.fields = kFields};
+    auto const expected = std::vector<std::pair<std::string, std::uint32_t>>{{"Artist", 1}, {"Song", 1}};
+    REQUIRE(sortedPairs(service.aggregateValues(spec)) == expected);
+
+    SECTION("Different fields with the same count")
+    {
+      constexpr auto kOtherFields = std::array{TrackField::Title, TrackField::Album};
+      CHECK(sortedPairs(service.aggregateValues({.fields = kOtherFields})) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Record", 1}, {"Song", 1}});
+    }
+
+    SECTION("Same fields with tags")
+    {
+      CHECK(sortedPairs(service.aggregateValues({.fields = kFields, .includeTags = true})) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Artist", 1}, {"Live", 1}, {"Song", 1}});
+    }
+
+    SECTION("Empty spec")
+    {
+      CHECK(service.aggregateValues({}).empty());
+    }
+
+    CHECK(sortedPairs(service.aggregateValues(spec)) == expected);
+  }
+
+  TEST_CASE("CompletionService - list edits and clean reads preserve aggregate entries and borrowed aliases")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "Song", .artist = "王菲", .tags = {"Live"}});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::array{TrackField::Artist};
+    auto const aggregate = service.aggregateValues({.fields = kFields});
+    REQUIRE(aggregate.size() == 1);
+    auto const aliases = aggregate.front().aliases;
+    REQUIRE(aliasValues(aliases) == std::vector<std::string>{"wangfei"});
+
+    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    REQUIRE(commandsFixture.runTask(commandsFixture.commands().createListAsync(ListDraft{.name = "Favorites"})));
+    CHECK(service.tags().size() == 1);
+    auto const current = service.aggregateValues({.fields = kFields});
+    REQUIRE(current.size() == 1);
+    CHECK(current.data() == aggregate.data());
+    CHECK(current.front().aliases.data() == aliases.data());
+    CHECK(aliasValues(current.front().aliases) == std::vector<std::string>{"wangfei"});
+  }
+
+  TEST_CASE("QuickFilterMatcher - a zero limit skips synchronous alias derivation")
+  {
+    auto fixture = MusicLibraryFixture{};
+    fixture.addTrack("周杰倫");
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, nullptr, &policy};
+    auto matcher = QuickFilterMatcher{service};
+
+    CHECK(matcher.complete("zhou", 0).empty());
+    CHECK(policy.callCount("周杰倫") == 0);
+    auto const matches = matcher.complete("zhou", 1);
+    REQUIRE(matches.size() == 1);
+    CHECK(matches.front().displayText == "周杰倫");
+    CHECK(policy.callCount("周杰倫") == 1);
   }
 
   TEST_CASE("CompletionService - one snapshot alias record serves every materialized vocabulary")

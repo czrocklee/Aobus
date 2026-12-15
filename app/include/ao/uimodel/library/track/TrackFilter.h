@@ -6,6 +6,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -48,7 +49,7 @@ namespace ao::uimodel
                                                  std::size_t limit = rt::kCompletionResultLimit);
 
   private:
-    rt::CompletionService& _vocabulary;
+    rt::QuickFilterMatcher _quickMatcher;
     rt::QueryExpressionCompleter _expressionCompleter;
   };
 } // namespace ao::uimodel

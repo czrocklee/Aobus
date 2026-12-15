@@ -75,6 +75,8 @@ namespace ao::rt
     void setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const> policyPtr);
 
   private:
+    friend class QuickFilterMatcher;
+
     struct DictionaryFrequency final
     {
       DictionaryId id;

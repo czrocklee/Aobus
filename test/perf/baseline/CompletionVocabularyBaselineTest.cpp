@@ -20,6 +20,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
@@ -50,15 +51,6 @@ namespace ao::rt::test
       "宇多田ヒカル",
       "行かないで",
       "ﾊﾝﾊﾞｰﾄ",
-    });
-    constexpr auto kRepresentativeQuickFilterFields = std::to_array({
-      TrackField::Title,
-      TrackField::Artist,
-      TrackField::Album,
-      TrackField::AlbumArtist,
-      TrackField::Genre,
-      TrackField::Composer,
-      TrackField::Work,
     });
 
     struct Timing final
@@ -145,7 +137,7 @@ namespace ao::rt::test
           [&]
           {
             return service.aggregateValues(TrackValueVocabularySpec{
-              .fields = kRepresentativeQuickFilterFields,
+              .fields = kQuickFilterFields,
               .includeTags = true,
             });
           });

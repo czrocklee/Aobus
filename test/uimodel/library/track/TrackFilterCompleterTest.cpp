@@ -247,6 +247,7 @@ namespace ao::uimodel::test
            Case{R"(go "ab\qcd" end)", 6, "ab", 3, 11},      // Before an unknown escape.
            Case{R"(go "ab\qcd" end)", 8, R"(ab\q)", 3, 11}, // After an unknown escape.
            Case{"go \"ab\\", 7, "ab\\", 3, 7},              // Trailing escape.
+           Case{"go DEL\x7FSong end", 7, "DEL\x7F", 3, 11},
          })
     {
       CAPTURE(example.text, example.cursor);
@@ -431,6 +432,7 @@ namespace ao::uimodel::test
       libraryFixture.library(), library::test::TrackSpec{.title = "Six", .artist = "宇多田ヒカル"});
     library::test::addTrackWithUniqueFixtureUri(
       libraryFixture.library(), library::test::TrackSpec{.title = "Seven", .artist = "久石譲"});
+    libraryFixture.addTrack("ハンバート ハンバート");
     auto const changes = rt::test::makeStateOnlyLibraryChanges(libraryFixture.library());
     auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto vocabulary = rt::CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
@@ -447,6 +449,10 @@ namespace ao::uimodel::test
     optResult = completer.complete("hikaru", 6);
     REQUIRE(optResult);
     CHECK(displayTexts(*optResult) == std::vector<std::string>{"宇多田ヒカル"});
+
+    optResult = completer.complete("hanbato", 7);
+    REQUIRE(optResult);
+    CHECK(displayTexts(*optResult) == std::vector<std::string>{"ハンバート ハンバート"});
 
     CHECK_FALSE(completer.complete("hisaishijoe", 11));
     optResult = completer.complete("jiushirang", 10);
