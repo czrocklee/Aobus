@@ -186,7 +186,7 @@ namespace ao::rt
 
             if (_quickPreparationPtr)
             {
-              _quickPreparationPtr->handleChange(changeSet.libraryRevision, tracksChanged);
+              _quickPreparationPtr->handleChange(changeSet);
             }
           }),
       }

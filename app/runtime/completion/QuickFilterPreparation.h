@@ -23,6 +23,7 @@ namespace ao::rt
 {
   class CompletionAliasPolicy;
   class LibraryChanges;
+  struct LibraryChangeSet;
 
   /// Confined to the callback executor. Stop before shutting down the runtime and join before releasing storage.
   class QuickFilterPreparation final : public std::enable_shared_from_this<QuickFilterPreparation>
@@ -39,7 +40,7 @@ namespace ao::rt
     QuickFilterPreparation& operator=(QuickFilterPreparation&&) = delete;
 
     QuickFilterMatches query(std::string_view prefix, std::size_t limit);
-    void handleChange(std::uint64_t revision, bool tracksChanged);
+    void handleChange(LibraryChangeSet const& changeSet);
     void stop() noexcept;
     async::Subscription onReady(async::Signal<>::Handler observer);
 

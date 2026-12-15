@@ -70,6 +70,7 @@ cc_library(
         "completion/QueryExpressionCompleter.cpp",
         "completion/QuickFilterMatcher.cpp",
         "completion/QuickFilterPreparation.cpp",
+        "completion/QuickFilterRows.cpp",
         "library/AudioFingerprintVerification.cpp",
         "library/AudioIdentityBatchWriter.cpp",
         "library/AudioIdentityIndexer.cpp",

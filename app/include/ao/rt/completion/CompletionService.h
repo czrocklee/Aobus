@@ -55,7 +55,7 @@ namespace ao::rt
   class CompletionService final
   {
   public:
-    /// The music library and its LibraryChanges must outlive this service.
+    /// The music library, its LibraryChanges and any borrowed completion alias policy must outlive this service.
     CompletionService(library::MusicLibrary const& library,
                       LibraryChanges const& changes,
                       TextOrderingPolicy const* textOrderingPolicy = nullptr,
@@ -67,12 +67,17 @@ namespace ao::rt
     CompletionService(CompletionService&&) = delete;
     CompletionService& operator=(CompletionService&&) = delete;
 
-    /// Opt in before constructing interactive clients. Supply an equivalent, independent alias policy
-    /// supporting sequential use across workers. Stop and join the runtime before releasing the library.
+    /// Opt in once on the owner thread before constructing clients. The borrowed runtime must deliver callbacks
+    /// on that thread and remain live through stopQuickPreparation(). Use CoreRuntime::async() for its service.
+    /// Pass null when the service has no alias policy; otherwise transfer an equivalent, independent policy
+    /// that supports sequential use across workers and destruction after runtime and library teardown.
     void enableQuickPreparation(async::Runtime& runtime, std::unique_ptr<CompletionAliasPolicy> workerPolicyPtr);
-    /// Re-query current input on the owner thread. A synchronous service never needs to notify.
+    /// On the owner thread, re-query current input when pending results can change. This is not a library
+    /// invalidation signal. The subscription is empty when preparation is disabled or stopped.
     async::Subscription onQuickReady(compat::MoveOnlyFunction<void()> observer);
-    /// Terminal shutdown, not a way to dismiss a single client's pending request.
+    /// Terminal for all clients. On the owner thread, stop preparation (or destroy the service) before
+    /// runtime.requestStop(), then call runtime.join() before releasing the library. CoreRuntime does this
+    /// for its own runtime. Individual clients disconnect their subscriptions instead.
     void stopQuickPreparation() noexcept;
 
     /// Returned entries and alias spans are borrowed until the next snapshot rebuild or service destruction.
