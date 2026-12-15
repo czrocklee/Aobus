@@ -7,11 +7,10 @@
 #include "SelectionNavigation.h"
 #include "TextFieldModel.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <utility>
+#include <variant>
 
 namespace ao::tui
 {
@@ -30,65 +29,106 @@ namespace ao::tui
     }
   } // namespace
 
-  void CommandCompletionState::set(std::optional<CommandCompletionResult> optResult)
+  void CommandCompletionState::update(CommandCompletionResponse response)
   {
-    if (!optResult || optResult->items.empty())
+    if (source() != CommandCompletionSource::Quick || response.source != CommandCompletionSource::Quick)
     {
-      clear();
-      return;
+      _selection = std::monostate{};
+    }
+    else if (auto& optResult = _response.optResult; optResult && isNavigated())
+    {
+      auto& item = optResult->items[static_cast<std::size_t>(selection())].completion;
+      _selection = DeferredSelection{
+        .replaceBegin = optResult->replaceBegin,
+        .replaceEnd = optResult->replaceEnd,
+        .insertText = std::move(item.insertText),
+      };
     }
 
-    _optResult = std::move(optResult);
-    _selection = 0;
+    _response = std::move(response);
+    auto& optResult = _response.optResult;
+
+    if (optResult && optResult->items.empty())
+    {
+      optResult.reset();
+    }
+
+    if (auto const* preferred = std::get_if<DeferredSelection>(&_selection); preferred != nullptr)
+    {
+      bool const spanChanged = optResult && (preferred->replaceBegin != optResult->replaceBegin ||
+                                             preferred->replaceEnd != optResult->replaceEnd);
+
+      if (optResult && !spanChanged)
+      {
+        for (std::size_t index = 0; index < optResult->items.size(); ++index)
+        {
+          if (optResult->items[index].completion.insertText == preferred->insertText)
+          {
+            _selection = static_cast<std::int32_t>(index);
+            return;
+          }
+        }
+      }
+
+      if (spanChanged || isDefinitive())
+      {
+        _selection = std::monostate{};
+      }
+    }
+  }
+
+  std::int32_t CommandCompletionState::selection() const noexcept
+  {
+    // A temporary literal-only page can highlight row zero without making it the user's choice.
+    auto const* index = std::get_if<std::int32_t>(&_selection);
+    return index != nullptr ? *index : 0;
   }
 
   bool CommandCompletionState::tryMoveSelection(std::int32_t const delta)
   {
-    if (!_optResult || _optResult->items.empty())
+    auto const& optResult = _response.optResult;
+
+    if (!optResult)
     {
       return false;
     }
 
-    auto const count = static_cast<std::int32_t>(_optResult->items.size());
-    _selection = wrapSelection(_selection, delta, count);
+    auto const count = static_cast<std::int32_t>(optResult->items.size());
+    _selection = wrapSelection(selection(), delta, count);
     return true;
   }
 
   bool CommandCompletionState::tryMoveSelectionByPage(std::int32_t const delta)
   {
-    if (!_optResult || _optResult->items.empty())
+    auto const& optResult = _response.optResult;
+
+    if (!optResult)
     {
       return false;
     }
 
-    _selection = moveSelection(_selection, delta, _optResult->items.size());
+    _selection = moveSelection(selection(), delta, optResult->items.size());
     return true;
   }
 
   bool CommandCompletionState::tryApplyTo(TextFieldModel& draft)
   {
-    if (!_optResult || _optResult->items.empty())
+    auto const& optResult = _response.optResult;
+
+    if (!optResult)
     {
       return false;
     }
 
-    auto const index = static_cast<std::size_t>(std::max<std::int32_t>(0, _selection)) % _optResult->items.size();
-    auto const& result = *_optResult;
-
-    if (auto const& item = result.items[index].completion;
-        !draft.tryReplaceRange(result.replaceBegin, result.replaceEnd, item.insertText))
-    {
-      clear();
-      return false;
-    }
-
+    auto const& item = optResult->items[static_cast<std::size_t>(selection())].completion;
+    bool const applied = draft.tryReplaceRange(optResult->replaceBegin, optResult->replaceEnd, item.insertText);
     clear();
-    return true;
+    return applied;
   }
 
   void CommandCompletionState::clear()
   {
-    _optResult.reset();
-    _selection = 0;
+    _response = {.source = CommandCompletionSource::Inactive};
+    _selection = std::monostate{};
   }
 } // namespace ao::tui

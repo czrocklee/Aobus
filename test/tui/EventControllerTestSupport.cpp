@@ -12,6 +12,8 @@
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/PlaybackTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "test/tui/KeymapTestSupport.h"
+#include "tui/CommandCompletion.h"
 #include "tui/EventController.h"
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"
@@ -36,6 +38,7 @@
 #include <ftxui/component/mouse.hpp>
 #include <ftxui/screen/box.hpp>
 
+#include <cstddef>
 #include <expected>
 #include <memory>
 #include <optional>
@@ -181,6 +184,18 @@ namespace ao::tui::test
                              .filterCompletionCallback = std::move(filterCompletion),
                              .requestLayoutCheckpoint = [this] { ++layoutCheckpointCount; },
                            }};
+  }
+
+  EventController EventControllerFixture::makeFilterEvents(LibraryController& library, FilterQuery const& query)
+  {
+    auto const command = [&library, query](std::string_view draft, std::size_t cursor, bool deferQuick)
+    {
+      return completeCommandDraft(
+        library.textCatalog(), draft, cursor, {.filterCompleter = query, .deferQuick = deferQuick});
+    };
+    auto const filter = [query](std::string_view draft, std::size_t cursor, bool deferQuick)
+    { return queryFilterDraft(draft, cursor, query, kInputCompletionResultLimit, deferQuick); };
+    return makeEvents(library, defaultKeymapPlan(), command, filter);
   }
 
   TrackId EventControllerFixture::addTrack(library::test::TrackSpec const& spec) const

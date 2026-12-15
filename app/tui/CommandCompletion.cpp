@@ -12,8 +12,10 @@
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/CompletionStatus.h>
 #include <ao/rt/completion/CompletionText.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 #include <ao/utility/UnicodeText.h>
 
 #include <algorithm>
@@ -263,77 +265,82 @@ namespace ao::tui
       }
     }
 
-    std::optional<CommandCompletionResult> buildResult(std::size_t const replaceBegin,
-                                                       std::size_t const replaceEnd,
-                                                       std::vector<CommandCompletionItem> items)
+    CommandCompletionResponse buildResponse(std::size_t const replaceBegin,
+                                            std::size_t const replaceEnd,
+                                            std::vector<CommandCompletionItem> items)
     {
       if (items.empty())
       {
-        return std::nullopt;
+        return {};
       }
 
-      return CommandCompletionResult{
-        .replaceBegin = replaceBegin,
-        .replaceEnd = replaceEnd,
-        .items = std::move(items),
+      return {
+        .optResult =
+          CommandCompletionResult{
+            .replaceBegin = replaceBegin,
+            .replaceEnd = replaceEnd,
+            .items = std::move(items),
+          },
       };
     }
 
-    std::optional<CommandCompletionResult> completeFilter(CommandCompletionContext const& context,
-                                                          std::string_view const filter,
-                                                          std::size_t const offset,
-                                                          std::size_t const cursor,
-                                                          std::size_t const limit)
+    std::optional<CommandCompletionResult> toCommandCompletion(std::optional<rt::CompletionResult> optResult)
     {
-      if (!context.filterCompleter)
-      {
-        return std::nullopt;
-      }
-
-      auto optResult = toCommandCompletion(context.filterCompleter(filter, cursor, limit));
-
       if (!optResult)
       {
         return std::nullopt;
       }
 
-      optResult->replaceBegin += offset;
-      optResult->replaceEnd += offset;
-      return optResult;
+      auto result =
+        CommandCompletionResult{.replaceBegin = optResult->replaceBegin, .replaceEnd = optResult->replaceEnd};
+      result.items.reserve(optResult->items.size());
+
+      for (auto& item : optResult->items)
+      {
+        result.items.push_back(CommandCompletionItem{.completion = std::move(item)});
+      }
+
+      return result;
     }
   } // namespace
 
-  std::optional<CommandCompletionResult> toCommandCompletion(std::optional<rt::CompletionResult> optResult)
+  CommandCompletionResponse queryFilterDraft(std::string_view text,
+                                             std::size_t cursor,
+                                             FilterQuery const& filterCompleter,
+                                             std::size_t limit,
+                                             bool deferQuick)
   {
-    if (!optResult)
+    auto const source = !uimodel::isExplicitTrackFilterExpression(text) ? CommandCompletionSource::Quick
+                                                                        : CommandCompletionSource::Expression;
+
+    if (!filterCompleter || cursor > text.size() || limit == 0)
     {
-      return std::nullopt;
+      return {.source = source};
     }
 
-    auto result = CommandCompletionResult{.replaceBegin = optResult->replaceBegin, .replaceEnd = optResult->replaceEnd};
-    result.items.reserve(optResult->items.size());
-
-    for (auto& item : optResult->items)
+    if (deferQuick && source == CommandCompletionSource::Quick)
     {
-      result.items.push_back(CommandCompletionItem{.completion = std::move(item)});
+      return {.status = rt::CompletionStatus::pending(), .source = source};
     }
 
-    return result;
+    auto response = filterCompleter(text, cursor, limit);
+    return {
+      .optResult = toCommandCompletion(std::move(response.optResult)),
+      .status = response.status,
+      .source = source,
+    };
   }
 
-  std::optional<CommandCompletionResult> completeCommandDraft(i18n::MessageCatalog const& textCatalog,
-                                                              std::string_view const draft,
-                                                              std::size_t const cursor,
-                                                              CommandCompletionContext const& context,
-                                                              std::size_t const limit)
+  CommandCompletionResponse completeCommandDraft(i18n::MessageCatalog const& textCatalog,
+                                                 std::string_view const draft,
+                                                 std::size_t const cursor,
+                                                 CommandCompletionContext const& context,
+                                                 std::size_t const limit)
   {
-    if (cursor > draft.size())
+    if (cursor > draft.size() || limit == 0)
     {
-      return std::nullopt;
+      return {};
     }
-
-    auto items = std::vector<CommandCompletionItem>{};
-    items.reserve(limit);
 
     for (auto const& spec : commandPrefixSpecs())
     {
@@ -342,30 +349,40 @@ namespace ao::tui
         auto const replaceBegin = spec.prefix.size();
         auto const argumentPrefix = draft.substr(replaceBegin);
 
+        if (spec.action == CommandAction::QuickFilter)
+        {
+          auto response =
+            queryFilterDraft(argumentPrefix, cursor - replaceBegin, context.filterCompleter, limit, context.deferQuick);
+
+          if (response.optResult)
+          {
+            response.optResult->replaceBegin += replaceBegin;
+            response.optResult->replaceEnd += replaceBegin;
+          }
+
+          return response;
+        }
+
+        auto const prefix = argumentPrefix.substr(0, cursor - replaceBegin);
+        auto items = std::vector<CommandCompletionItem>{};
+        items.reserve(limit);
+
         if (spec.action == CommandAction::SetPresentation)
         {
-          appendPresentationItems(items, textCatalog, context, argumentPrefix.substr(0, cursor - replaceBegin), limit);
-          return buildResult(replaceBegin, draft.size(), std::move(items));
+          appendPresentationItems(items, textCatalog, context, prefix, limit);
         }
-
-        if (spec.action == CommandAction::SortColumn)
+        else if (spec.action == CommandAction::SortColumn)
         {
-          appendSortColumnItems(
-            items, textCatalog, context.sortableColumns, argumentPrefix.substr(0, cursor - replaceBegin), limit);
-          return buildResult(replaceBegin, draft.size(), std::move(items));
+          appendSortColumnItems(items, textCatalog, context.sortableColumns, prefix, limit);
         }
 
-        return completeFilter(context, argumentPrefix, replaceBegin, cursor - replaceBegin, limit);
+        return buildResponse(replaceBegin, draft.size(), std::move(items));
       }
     }
 
+    auto items = std::vector<CommandCompletionItem>{};
+    items.reserve(limit);
     appendCommandItems(items, textCatalog, draft, limit);
-
-    if (!items.empty())
-    {
-      return buildResult(0, draft.size(), std::move(items));
-    }
-
-    return std::nullopt;
+    return buildResponse(0, draft.size(), std::move(items));
   }
 } // namespace ao::tui

@@ -58,9 +58,9 @@ Consumers select and apply candidates according to their input contract:
 
 ## Quick Filter readiness
 
-`TrackFilterCompleter::complete()` always completes synchronously, including on a service with preparation enabled. AppKit, WinUI and the TUI use this path. For Quick input, `QuickFilterMatcher::complete()` scans the service's unordered aggregate on the owner thread, keeping only the best matches up to the result limit in each tier. It tests alias prefixes only if literal matches leave room. Matchers retain no index.
+`TrackFilterCompleter::complete()` always completes synchronously, including on a service with preparation enabled. AppKit and WinUI use this path. For Quick input, `QuickFilterMatcher::complete()` scans the service's unordered aggregate on the owner thread, keeping only the best matches up to the result limit in each tier. It tests alias prefixes only if literal matches leave room. Matchers retain no index.
 
-GTK calls `CompletionService::enableQuickPreparation()` with an independent ICU alias policy for the worker before constructing its filter clients. GTK uses `TrackFilterCompleter::query()`, which returns a final response synchronously for Expression input or when preparation was never enabled.
+GTK and the TUI call `CompletionService::enableQuickPreparation()` with an independent ICU alias policy for the worker before constructing their filter clients. Both use `TrackFilterCompleter::query()`, which returns a final response synchronously for Expression input or when preparation was never enabled.
 
 With preparation enabled, the first Quick query with a valid prefix and nonzero limit starts a build shared by all clients of the service. For a full build, the worker counts Quick field and tag values in one read transaction, copies the text and closes the transaction before building the index. When aliases are enabled, the worker and synchronous clients use equivalent policies but separate instances and caches.
 
@@ -86,6 +86,15 @@ Clients unsubscribe independently. `stopQuickPreparation()` prevents later opt-i
 - **Dismissal:** `Escape` or a press with any mouse button elsewhere in the window, outside both the entry and the popover, ends the request even before rows appear. Entry focus loss, unmapping and workspace focus changes also end it. Late readiness cannot reopen the dismissed popover.
 - **Input methods:** Starting IME preedit dismisses suggestions. Composition notifications that leave the committed entry text unchanged neither reopen the popover nor restart the filter debounce.
 - **Acceptance:** Clicking a candidate or pressing `Tab` or `Return` accepts a visible suggestion even before aliases are ready. Acceptance ends the request, closes the popover and edits the draft immediately. Late readiness cannot reopen it. Filter submission follows the normal debounce; readiness alone neither edits nor submits the draft.
+
+### TUI filter inputs
+
+The TUI queries the `/` draft or the argument of `:filter`. For `:filter`, it subtracts the UTF-8 byte length of the command prefix (`filter` plus a space) from the caret offset and adds it back to both replacement bounds. The `:` prompt is not part of the draft. Metadata and non-filter command completion are synchronous.
+
+- **Readiness:** Edits and caret moves normally query completion immediately. When readiness arrives for a pending Quick request, the owner thread schedules a redraw. While that redraw is pending, queued edits and caret moves in both `/` and `:filter` skip the Quick provider. The TUI re-queries the current draft and caret at paint time so queued input cannot accept newly ready suggestions before they appear.
+- **Invalidation and dismissal:** Track changes and resets refresh active Quick requests, even final ones, and dismiss Expression suggestions. Closing the input or changing workspace focus retires the request. Late readiness cannot reopen it or submit the draft.
+- **Results:** Users can accept suggestions while preparation continues. With no rows, the TUI shows a no-match message only for a final response without an alias error.
+- **Selection:** The TUI restores an explicit choice by insertion text and replacement span, even across a temporary literal-only result, unless the user chooses another row. A default highlight does not override a complete typed `:filter` command on `Return`.
 
 ## Quick Filter index lifetime and fallback
 

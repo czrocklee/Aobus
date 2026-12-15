@@ -62,7 +62,7 @@ namespace ao::tui
   enum class ListEditorMode : std::uint8_t;
 
   using InputCompletionCallback =
-    std::function<std::optional<CommandCompletionResult>(std::string_view draft, std::size_t cursor)>;
+    std::function<CommandCompletionResponse(std::string_view draft, std::size_t cursor, bool deferQuick)>;
 
   struct TrackColumnResizeTarget final
   {
@@ -125,6 +125,10 @@ namespace ao::tui
     HoveredButton hoveredButton() const noexcept { return _hoveredButton; }
     GoToMenuState goToMenuState() const;
     bool tryHandleEvent(ftxui::Event const& event);
+    bool isFilterFocusCurrent() const;
+    bool tryMarkCompletionReady() noexcept;
+    void prepareCompletionFrame();
+    bool tryInvalidateCompletion();
     // Media composition borrows the same selection-aware actions. Its native
     // producer and subscriptions must retire before this controller.
     uimodel::PlaybackActions& playbackActions() noexcept { return _playbackActions; }
@@ -174,8 +178,10 @@ namespace ao::tui
     void executeKeyAction(KeyAction action);
     void runCommand(Command const& command);
     void postActivityNotification(rt::NotificationSeverity severity, std::string message);
+    void inputEdited();
     void refreshCommandCompletion();
-    void scheduleFilterDebounce();
+    void dismissCompletion();
+    void dismissStaleCompletion();
     void cancelFilterDebounce() noexcept;
     void applyPendingFilter(std::uint64_t generation);
     void closeQuickFilter(bool acceptCompletion);
@@ -293,6 +299,8 @@ namespace ao::tui
     std::function<bool()> _isExitWaiting;
     InputCompletionCallback _commandCompletionCallback;
     InputCompletionCallback _filterCompletionCallback;
+    std::uint64_t _filterFocusGeneration = 0;
+    bool _quickRefreshDue = false;
     std::function<void()> _requestLayoutCheckpoint;
     NavigationGeometry _lastNavigationGeometry{};
     ftxui::Box _lastTrackTableBox = kEmptyMouseBox;

@@ -4,9 +4,10 @@
 #pragma once
 
 #include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/CompletionStatus.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <variant>
@@ -34,5 +35,18 @@ namespace ao::tui
     std::vector<CommandCompletionItem> items{};
   };
 
-  std::optional<CommandCompletionResult> toCommandCompletion(std::optional<rt::CompletionResult> optResult);
+  enum class CommandCompletionSource : std::uint8_t
+  {
+    Inactive,
+    Command,
+    Quick,
+    Expression,
+  };
+
+  struct CommandCompletionResponse final
+  {
+    std::optional<CommandCompletionResult> optResult{};
+    rt::CompletionStatus status{};
+    CommandCompletionSource source = CommandCompletionSource::Command;
+  };
 } // namespace ao::tui

@@ -4,6 +4,7 @@
 #include "test/MessageCatalogTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
+#include "tui/CommandCompletionResult.h"
 #include "tui/CommandPalettePanel.h"
 #include "tui/Keymap.h"
 #include "tui/PlaybackPanel.h"
@@ -20,6 +21,7 @@
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
 
 #include <algorithm>
@@ -103,18 +105,28 @@ namespace ao::tui::test
   TEST_CASE("QuickFilter - footer explains literal input and untouched filter transitions")
   {
     auto shell = ShellInteractionModel{};
+    auto const render = [&]
+    {
+      return renderText(quickFilterCompletionPanel(
+                          ao::test::englishMessageCatalog(), shell, defaultKeymapPlan(), {.canSubmit = true}, 48),
+                        48);
+    };
     shell.beginInput(ShellInputMode::QuickFilter);
-    auto rendered =
-      renderText(quickFilterCompletionPanel(ao::test::englishMessageCatalog(), shell, defaultKeymapPlan(), 48), 48);
+    shell.updateCommandCompletion({.source = CommandCompletionSource::Quick});
+    auto rendered = render();
     CHECK(rendered.contains("Enter clear filter"));
     CHECK(rendered.contains("Esc keep filter"));
-    shell.insertInputText("unlisted");
-    rendered =
-      renderText(quickFilterCompletionPanel(ao::test::englishMessageCatalog(), shell, defaultKeymapPlan(), 48), 48);
+
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("unlisted")));
+    shell.updateCommandCompletion({.source = CommandCompletionSource::Quick});
+    rendered = render();
     CHECK(rendered.contains("No suggestions."));
     CHECK(rendered.contains("Enter apply text"));
     CHECK(rendered.contains("Esc keep text"));
     CHECK_FALSE(rendered.contains("Tab complete"));
+
+    shell.clearCommandCompletion();
+    CHECK_FALSE(render().contains("No suggestions."));
   }
 
   TEST_CASE("PlaybackBar - narrow terminals retain title time and the complete volume value")
@@ -178,9 +190,11 @@ namespace ao::tui::test
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::QuickFilter);
-    auto const rows = quickFilterPanelRows(shell, false, 24);
+    shell.updateCommandCompletion({.source = CommandCompletionSource::Quick});
+    auto const state = QuickFilterPanelState{.canSubmit = true};
+    auto const rows = quickFilterPanelRows(shell, state, 24);
     auto const rendered = renderElement(
-      quickFilterCompletionPanel(ao::test::messageCatalog("de"), shell, defaultKeymapPlan(), 48), 48, rows);
+      quickFilterCompletionPanel(ao::test::messageCatalog("de"), shell, defaultKeymapPlan(), state, 48), 48, rows);
     CHECK(rendered.text.contains("Keine Vorschläge."));
     CHECK(rendered.text.contains("nutzbar."));
     CHECK(rendered.text.contains("Enter Filter löschen"));

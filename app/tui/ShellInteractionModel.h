@@ -88,7 +88,10 @@ namespace ao::tui
     bool tryMoveInputHistory(std::int32_t delta);
     bool isInputTouched() const noexcept;
     std::optional<CommandCompletionResult> const& commandCompletion() const noexcept;
-    bool isCompletionNavigated() const noexcept { return _completionNavigated; }
+    bool isCommandCompletionPending() const noexcept { return _completion.isPending(); }
+    bool isCommandCompletionDefinitive() const noexcept { return _completion.isDefinitive(); }
+    CommandCompletionSource commandCompletionSource() const noexcept { return _completion.source(); }
+    bool isCompletionNavigated() const noexcept { return _completion.isNavigated(); }
     std::int32_t commandCompletionSelection() const noexcept;
     ListSearch& listSearch() noexcept { return _listSearch; }
     ListSearch const& listSearch() const noexcept { return _listSearch; }
@@ -97,10 +100,8 @@ namespace ao::tui
     void scrollOverlay(std::int32_t delta, std::int32_t lastRow);
 
     void beginInput(ShellInputMode mode, std::string draft = {});
-    void insertInputText(std::string_view text);
-    void backspaceInput();
     void closeInput();
-    void setCommandCompletion(std::optional<CommandCompletionResult> optCompletion);
+    void updateCommandCompletion(CommandCompletionResponse response);
     bool tryMoveCommandCompletion(std::int32_t delta);
     bool tryMoveCommandCompletionByPage(std::int32_t delta);
     bool tryApplyCommandCompletion();
@@ -124,7 +125,6 @@ namespace ao::tui
     std::string _historyDraft{};
     bool _inputTouched = false;
     CommandCompletionState _completion{};
-    bool _completionNavigated = false;
     ListSearch _listSearch{};
     Overlay _overlay = Overlay::None;
     std::int32_t _overlayScroll = 0;

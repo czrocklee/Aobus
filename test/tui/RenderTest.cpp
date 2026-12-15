@@ -27,13 +27,14 @@
 #include "tui/TrackTable.h"
 #include <ao/AudioCodec.h>
 #include <ao/CoreIds.h>
+#include <ao/Error.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/CompletionStatus.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
@@ -188,8 +189,11 @@ namespace ao::tui::test
                                               std::int32_t const columns = 0,
                                               std::string_view const filterError = {})
     {
-      return ao::tui::quickFilterCompletionPanel(
-        ao::test::englishMessageCatalog(), shell, defaultKeymapPlan(), columns, filterError);
+      return ao::tui::quickFilterCompletionPanel(ao::test::englishMessageCatalog(),
+                                                 shell,
+                                                 defaultKeymapPlan(),
+                                                 {.canSubmit = true, .filterError = filterError},
+                                                 columns);
     }
 
     ftxui::Element helpPane(std::int32_t const columns = 0)
@@ -1303,7 +1307,8 @@ namespace ao::tui::test
 
     auto const& textCatalog = ao::test::englishMessageCatalog();
     shell.beginInput(ShellInputMode::Command);
-    shell.setCommandCompletion(completeCommandDraft(textCatalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+    shell.updateCommandCompletion(
+      completeCommandDraft(textCatalog, shell.inputDraft(), shell.inputField().cursor(), {}));
     auto const palette = renderElement(commandPalettePanel(textCatalog, shell, keymapPlan, 72), 72, 18).text;
     REQUIRE(palette.contains("F2"));
     REQUIRE(palette.contains(":detail"));
@@ -1584,19 +1589,17 @@ namespace ao::tui::test
 
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "a");
-    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .replaceBegin = 0,
-      .replaceEnd = 1,
-      .items =
+    auto result = CommandCompletionResult{.replaceEnd = 1};
+    result.items.push_back({
+      .completion =
         {
-          rt::CompletionItem{
-            .displayText = "a very long completion label that should not resize the panel",
-            .insertText = "a very long completion label that should not resize the panel",
-            .detail = rt::CompletionDetail::makeResolvedText(
-              "a long detail that should also stay inside the fixed ratio frame"),
-          },
+          .displayText = "a very long completion label that should not resize the panel",
+          .insertText = "a very long completion label that should not resize the panel",
+          .detail =
+            rt::CompletionDetail::makeResolvedText("a long detail that should also stay inside the fixed ratio frame"),
         },
-    }));
+    });
+    shell.updateCommandCompletion({.optResult = std::move(result)});
 
     auto populatedBox = ftxui::Box{};
     auto const rendered = renderBesideWorkspace(commandPalettePanel(shell, wideColumns), populatedBox, 180);
@@ -1609,21 +1612,23 @@ namespace ao::tui::test
   TEST_CASE("Render - command palette keeps selected completion visible in constrained height")
   {
     auto shell = ShellInteractionModel{};
-    auto items = std::vector<rt::CompletionItem>{};
+    auto result = CommandCompletionResult{.replaceEnd = 1};
 
     for (std::int32_t index = 0; index < 8; ++index)
     {
       auto const value = std::format("Option {}", index);
-      items.push_back(rt::CompletionItem{
-        .displayText = value,
-        .insertText = value,
-        .detail = rt::CompletionDetail::makeResolvedText("item"),
+      result.items.push_back({
+        .completion =
+          {
+            .displayText = value,
+            .insertText = value,
+            .detail = rt::CompletionDetail::makeResolvedText("item"),
+          },
       });
     }
 
     shell.beginInput(ShellInputMode::Command, "o");
-    shell.setCommandCompletion(
-      toCommandCompletion(rt::CompletionResult{.replaceBegin = 0, .replaceEnd = 1, .items = std::move(items)}));
+    shell.updateCommandCompletion({.optResult = std::move(result)});
 
     for (std::int32_t index = 0; index < 7; ++index)
     {
@@ -1641,18 +1646,16 @@ namespace ao::tui::test
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::QuickFilter, "A");
-    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .replaceBegin = 0,
-      .replaceEnd = 1,
-      .items =
+    auto result = CommandCompletionResult{.replaceEnd = 1};
+    result.items.push_back({
+      .completion =
         {
-          rt::CompletionItem{
-            .displayText = "Aimer",
-            .insertText = "Aimer",
-            .detail = rt::CompletionDetail::makeResolvedText("artist"),
-          },
+          .displayText = "Aimer",
+          .insertText = "Aimer",
+          .detail = rt::CompletionDetail::makeResolvedText("artist"),
         },
-    }));
+    });
+    shell.updateCommandCompletion({.optResult = std::move(result), .source = CommandCompletionSource::Quick});
 
     auto const status = renderText(statusBar(StatusBarViewState{.shell = &shell}));
     auto const popup = renderText(quickFilterCompletionPanel(shell));
@@ -1664,6 +1667,34 @@ namespace ao::tui::test
     CHECK(popup.contains("Aimer"));
     CHECK(popup.contains("Enter accept"));
     CHECK(popup.contains("Esc keep typed"));
+  }
+
+  TEST_CASE("Render - an incomplete empty Quick result never claims a definitive miss")
+  {
+    auto shell = ShellInteractionModel{};
+    auto response = CommandCompletionResponse{.source = CommandCompletionSource::Quick};
+
+    SECTION("Pending preparation")
+    {
+      response.status = rt::CompletionStatus::pending();
+    }
+
+    SECTION("Alias preparation failed")
+    {
+      response.status = rt::CompletionStatus::aliasFailed(Error::Code::InitFailed);
+    }
+
+    shell.beginInput(ShellInputMode::QuickFilter, "zhou");
+    shell.updateCommandCompletion(response);
+    auto const popup = renderText(quickFilterCompletionPanel(shell));
+    CHECK_FALSE(popup.contains("No suggestions"));
+    CHECK(popup.contains("Enter apply text"));
+
+    shell.beginInput(ShellInputMode::Command, "filter zhou");
+    shell.updateCommandCompletion(response);
+    auto const palette = renderText(commandPalettePanel(shell));
+    CHECK_FALSE(palette.contains("No matches"));
+    CHECK(palette.contains(":filter zhou"));
   }
 
   TEST_CASE("Render - Quick Filter popup shows the current expression error")
@@ -1682,38 +1713,46 @@ namespace ao::tui::test
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::QuickFilter, "a");
-    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .replaceBegin = 0,
+    auto result = CommandCompletionResult{
       .replaceEnd = 1,
       .items =
         {
-          rt::CompletionItem{.displayText = "Aimer", .insertText = "Aimer"},
-          rt::CompletionItem{.displayText = "Adele", .insertText = "Adele"},
+          {.completion = {.displayText = "Aimer", .insertText = "Aimer"}},
+          {.completion = {.displayText = "Adele", .insertText = "Adele"}},
         },
-    }));
+    };
+    shell.updateCommandCompletion({.optResult = std::move(result), .source = CommandCompletionSource::Quick});
 
-    CHECK(quickFilterPanelRows(shell, false, 24) == 7);
-    CHECK(quickFilterPanelRows(shell, true, 24) == 9);
-    CHECK(quickFilterPanelRows(shell, true, 5) == 4);
+    auto const error = QuickFilterPanelState{.canSubmit = true, .filterError = "Filter error: expected value"};
+    CHECK(quickFilterPanelRows(shell, {.canSubmit = true}, 24) == 7);
+    CHECK(quickFilterPanelRows(shell, error, 24) == 9);
+    CHECK(quickFilterPanelRows(shell, error, 5) == 4);
+
+    shell.clearCommandCompletion();
+    auto const stale = QuickFilterPanelState{.canSubmit = false};
+    CHECK(quickFilterPanelRows(shell, stale, 24) == 5);
+    CHECK(quickFilterPanelRows(shell, stale, 5) == 4);
   }
 
-  TEST_CASE("Render - command palette renders without completion matches")
+  TEST_CASE("Render - command palette shows no matches only for a final empty response")
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "view albums");
-
+    shell.updateCommandCompletion({});
     auto const rendered = renderText(commandPalettePanel(shell));
-
     CHECK(rendered.contains(":view albums"));
     CHECK(rendered.contains("No matches"));
     CHECK(rendered.contains("Enter run"));
+
+    shell.clearCommandCompletion();
+    CHECK_FALSE(renderText(commandPalettePanel(shell)).contains("No matches"));
   }
 
   TEST_CASE("Render - command palette keeps empty input separate from suggestions")
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command);
-    shell.setCommandCompletion(
+    shell.updateCommandCompletion(
       completeCommandDraft(ao::test::englishMessageCatalog(), shell.inputDraft(), shell.inputField().cursor(), {}, 1));
 
     auto const rendered = renderText(commandPalettePanel(shell));
@@ -1732,11 +1771,11 @@ namespace ao::tui::test
     auto const keymapPlan = KeymapPlan{model};
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "preset");
-    auto optCompletion = completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {});
+    shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+    auto const& optCompletion = shell.commandCompletion();
     REQUIRE(optCompletion);
     REQUIRE(optCompletion->items.size() == 1);
     CHECK(optCompletion->items.front().completion.insertText == "presentation ");
-    shell.setCommandCompletion(std::move(optCompletion));
 
     auto const rendered = renderElement(commandPalettePanel(catalog, shell, keymapPlan, 72), 72, 9);
     auto const optRow = findTextCells(rendered.screen, "track view");
@@ -1755,7 +1794,8 @@ namespace ao::tui::test
     model.applyOverrides({{"tui.navigation.openGoTo", {"Z"}}});
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "artist");
-    shell.setCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1));
+    shell.updateCommandCompletion(
+      completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1));
 
     auto const rendered = renderText(commandPalettePanel(catalog, shell, KeymapPlan{model}, 72), 72);
     CHECK(rendered.contains("z a"));
@@ -1765,16 +1805,16 @@ namespace ao::tui::test
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command);
-    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .items =
+    auto result = CommandCompletionResult{};
+    result.items.push_back({
+      .completion =
         {
-          rt::CompletionItem{
-            .displayText = "Aimer",
-            .insertText = "Aimer",
-            .detail = rt::CompletionDetail::makeResolvedText("artist"),
-          },
+          .displayText = "Aimer",
+          .insertText = "Aimer",
+          .detail = rt::CompletionDetail::makeResolvedText("artist"),
         },
-    }));
+    });
+    shell.updateCommandCompletion({.optResult = std::move(result)});
 
     auto const rendered = renderElement(commandPalettePanel(shell, 48), 48, 9);
 
@@ -1803,14 +1843,15 @@ namespace ao::tui::test
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "lists");
 
-    auto optCompletion = completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1);
+    shell.updateCommandCompletion(
+      completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1));
+    auto const& optCompletion = shell.commandCompletion();
     REQUIRE(optCompletion);
     REQUIRE(optCompletion->items.size() == 1);
     REQUIRE(optCompletion->items.front().completion.insertText == "lists");
     REQUIRE(optCompletion->items.front().completion.displayText == label);
     auto const replaceBegin = optCompletion->replaceBegin;
     auto const replaceEnd = optCompletion->replaceEnd;
-    shell.setCommandCompletion(std::move(optCompletion));
 
     auto const command = renderElement(commandPalettePanel(catalog, shell, keymapPlan, 72), 72, 9);
     auto const optCommandLabel = findTextCells(command.screen, label);
@@ -1822,18 +1863,16 @@ namespace ao::tui::test
     CHECK(optCategory->y_min == optCommandLabel->y_min);
     CHECK(optShortcut->y_min == optCommandLabel->y_min);
 
-    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .replaceBegin = replaceBegin,
-      .replaceEnd = replaceEnd,
-      .items =
+    auto result = CommandCompletionResult{.replaceBegin = replaceBegin, .replaceEnd = replaceEnd};
+    result.items.push_back({
+      .completion =
         {
-          rt::CompletionItem{
-            .displayText = label,
-            .insertText = "lists",
-            .detail = rt::CompletionDetail::makeResolvedText(genericDetail),
-          },
+          .displayText = label,
+          .insertText = "lists",
+          .detail = rt::CompletionDetail::makeResolvedText(genericDetail),
         },
-    }));
+    });
+    shell.updateCommandCompletion({.optResult = std::move(result)});
 
     auto const generic = renderElement(commandPalettePanel(catalog, shell, keymapPlan, 72), 72, 9);
     auto const optGenericLabel = findTextCells(generic.screen, label);

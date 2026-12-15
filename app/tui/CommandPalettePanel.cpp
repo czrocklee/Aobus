@@ -41,7 +41,8 @@ namespace ao::tui
     constexpr double kCommandPaletteWidthRatio = 0.40;
     constexpr double kCommandPaletteHeightRatio = 0.35;
     constexpr std::size_t kCommandCompletionRowCellReserve = 6;
-    constexpr std::int32_t kQuickFilterPanelChromeRows = 5;
+    constexpr std::int32_t kQuickFilterPanelChromeRows = 3;
+    constexpr std::int32_t kQuickFilterActionRows = 2;
     constexpr std::int32_t kQuickFilterErrorRows = 2;
 
     struct CommandPaletteEntryDescriptor final
@@ -193,6 +194,11 @@ namespace ao::tui
           }));
       }
 
+      if (!shell.isCommandCompletionDefinitive())
+      {
+        return style::panelBody(ftxui::filler());
+      }
+
       if (shell.inputMode() == ShellInputMode::QuickFilter)
       {
         return style::panelBody(
@@ -239,14 +245,15 @@ namespace ao::tui
   }
 
   std::int32_t quickFilterPanelRows(ShellInteractionModel const& shell,
-                                    bool const hasFilterError,
+                                    QuickFilterPanelState const state,
                                     std::int32_t const terminalRows)
   {
     auto const completionRows = shell.commandCompletion() && !shell.commandCompletion()->items.empty()
                                   ? static_cast<std::int32_t>(shell.commandCompletion()->items.size())
                                   : 2;
-    auto const desiredRows =
-      completionRows + kQuickFilterPanelChromeRows + (hasFilterError ? kQuickFilterErrorRows : 0);
+    auto const desiredRows = completionRows + kQuickFilterPanelChromeRows +
+                             (state.canSubmit ? kQuickFilterActionRows : 0) +
+                             (state.hasVisibleError() ? kQuickFilterErrorRows : 0);
 
     if (terminalRows <= 0)
     {
@@ -295,8 +302,8 @@ namespace ao::tui
   ftxui::Element quickFilterCompletionPanel(i18n::MessageCatalog const& textCatalog,
                                             ShellInteractionModel const& shell,
                                             KeymapPlan const& keymapPlan,
+                                            QuickFilterPanelState const state,
                                             std::int32_t columns,
-                                            std::string_view const filterError,
                                             CompletionHitRegions* hitRegions)
   {
     using namespace ftxui;
@@ -309,26 +316,30 @@ namespace ao::tui
     auto rows = Elements{};
     auto const contentColumns = style::popupPanelBodyColumns(columns);
 
-    if (!filterError.empty())
+    if (state.hasVisibleError())
     {
-      rows.push_back(style::panelBody(fixedText(filterError, contentColumns) | style::danger()));
+      rows.push_back(style::panelBody(fixedText(state.filterError, contentColumns) | style::danger()));
       rows.push_back(style::panelBody(separator()));
     }
 
     rows.push_back(commandCompletionList(textCatalog, shell, keymapPlan, contentColumns, hitRegions));
-    rows.push_back(style::panelBody(separator()));
-    auto footer = i18n::MessageId::TuiQuickFilterLiteralFooter;
 
-    if (shell.inputDraft().empty())
+    if (state.canSubmit)
     {
-      footer = i18n::MessageId::TuiQuickFilterEmptyFooter;
-    }
-    else if (shell.commandCompletion() && !shell.commandCompletion()->items.empty())
-    {
-      footer = i18n::MessageId::TuiShellQuickFilterFooter;
-    }
+      rows.push_back(style::panelBody(separator()));
+      auto footer = i18n::MessageId::TuiQuickFilterLiteralFooter;
 
-    rows.push_back(style::panelBody(paragraph(chromeText(textCatalog, footer)) | dim));
+      if (shell.inputDraft().empty())
+      {
+        footer = i18n::MessageId::TuiQuickFilterEmptyFooter;
+      }
+      else if (shell.commandCompletion() && !shell.commandCompletion()->items.empty())
+      {
+        footer = i18n::MessageId::TuiShellQuickFilterFooter;
+      }
+
+      rows.push_back(style::panelBody(paragraph(chromeText(textCatalog, footer)) | dim));
+    }
 
     constexpr std::int32_t kHistoryHintColumns = 80;
 

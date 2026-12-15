@@ -4,6 +4,7 @@
 #include "EventController.h"
 
 #include "Command.h"
+#include "CommandCompletionResult.h"
 #include "GoToMenu.h"
 #include "HitRegions.h"
 #include "Keymap.h"
@@ -73,6 +74,11 @@ namespace ao::tui
   namespace
   {
     constexpr auto kFilterDebounceInterval = std::chrono::milliseconds{200};
+
+    bool isFilterCompletion(CommandCompletionSource const source) noexcept
+    {
+      return source == CommandCompletionSource::Quick || source == CommandCompletionSource::Expression;
+    }
 
     bool isPopoverOverlay(Overlay const overlay)
     {
@@ -282,6 +288,8 @@ namespace ao::tui
       return true;
     }
 
+    dismissStaleCompletion();
+
     if (event.is_mouse())
     {
       auto mouseEvent = event;
@@ -391,6 +399,7 @@ namespace ao::tui
     _lastClickedTrack = kInvalidTrackId;
     _navigationScrollbarDrag = false;
     cancelFilterDebounce();
+    dismissCompletion();
     cancelWorkspaceGestures();
     _qualityHoverVisible = false;
     _hoveredButton = HoveredButton::None;
@@ -751,8 +760,10 @@ namespace ao::tui
         if (action == OpenQuickFilter)
         {
           leaveNavigation();
+          _filterFocusGeneration = _library.focusGeneration();
         }
 
+        _quickRefreshDue = false;
         cancelWorkspaceGestures();
         _hoveredButton = HoveredButton::None;
         _shell.beginInput(action == OpenQuickFilter ? ShellInputMode::QuickFilter : ShellInputMode::Command);
@@ -902,39 +913,108 @@ namespace ao::tui
       rt::NotificationRequest{.severity = severity, .message = std::move(message), .lifetime = lifetime});
   }
 
-  void EventController::refreshCommandCompletion()
+  void EventController::inputEdited()
   {
-    if (!_shell.isInputActive())
+    if (_shell.inputMode() == ShellInputMode::QuickFilter)
     {
-      _shell.clearCommandCompletion();
-      return;
+      // Only an edit, not a caret move or completion refresh, can rebind a draft after a focus change.
+      cancelFilterDebounce();
+      _filterFocusGeneration = _library.focusGeneration();
+      auto const generation = _filterDebounceGeneration;
+      _filterDebounceTask = _asyncRuntime.spawnCancellable(
+        [runtime = &_asyncRuntime, owner = this, generation](std::stop_token const stopToken)
+        { return waitForFilterDebounceAsync(runtime, owner, generation, stopToken); },
+        "TUI Quick-filter debounce");
     }
 
-    auto const* callback =
-      _shell.inputMode() == ShellInputMode::QuickFilter ? &_filterCompletionCallback : &_commandCompletionCallback;
-
-    if (!*callback)
-    {
-      _shell.clearCommandCompletion();
-      return;
-    }
-
-    _shell.setCommandCompletion((*callback)(_shell.inputDraft(), _shell.inputField().cursor()));
+    refreshCommandCompletion();
   }
 
-  void EventController::scheduleFilterDebounce()
+  bool EventController::isFilterFocusCurrent() const
   {
-    if (_shell.inputMode() != ShellInputMode::QuickFilter || !_shell.isInputTouched())
+    return _filterFocusGeneration == _library.focusGeneration();
+  }
+
+  void EventController::refreshCommandCompletion()
+  {
+    auto const mode = _shell.inputMode();
+    bool const slash = mode == ShellInputMode::QuickFilter;
+    auto const& callback = slash ? _filterCompletionCallback : _commandCompletionCallback;
+
+    if (mode == ShellInputMode::None || !callback || (slash && !isFilterFocusCurrent()))
     {
+      dismissCompletion();
       return;
     }
 
-    cancelFilterDebounce();
-    auto const generation = _filterDebounceGeneration;
-    _filterDebounceTask = _asyncRuntime.spawnCancellable(
-      [runtime = &_asyncRuntime, owner = this, generation](std::stop_token const stopToken)
-      { return waitForFilterDebounceAsync(runtime, owner, generation, stopToken); },
-      "TUI Quick-filter debounce");
+    auto response = callback(_shell.inputDraft(), _shell.inputField().cursor(), _quickRefreshDue);
+
+    if (!slash && isFilterCompletion(response.source))
+    {
+      _filterFocusGeneration = _library.focusGeneration();
+    }
+
+    _shell.updateCommandCompletion(std::move(response));
+  }
+
+  void EventController::dismissCompletion()
+  {
+    _quickRefreshDue = false;
+    _shell.clearCommandCompletion();
+  }
+
+  void EventController::dismissStaleCompletion()
+  {
+    // The shell clears completion on draft, caret or mode changes. Workspace focus can change independently.
+    if (isFilterCompletion(_shell.commandCompletionSource()) && !isFilterFocusCurrent())
+    {
+      dismissCompletion();
+    }
+  }
+
+  bool EventController::tryMarkCompletionReady() noexcept
+  {
+    // Queued input must not accept a row before the frame that presents it.
+    return _shell.commandCompletionSource() == CommandCompletionSource::Quick && _shell.isCommandCompletionPending() &&
+           !std::exchange(_quickRefreshDue, true);
+  }
+
+  void EventController::prepareCompletionFrame()
+  {
+    dismissStaleCompletion();
+
+    if (std::exchange(_quickRefreshDue, false) && _shell.commandCompletionSource() == CommandCompletionSource::Quick &&
+        _shell.isCommandCompletionPending())
+    {
+      refreshCommandCompletion();
+    }
+  }
+
+  bool EventController::tryInvalidateCompletion()
+  {
+    auto const source = _shell.commandCompletionSource();
+
+    if (!isFilterCompletion(source))
+    {
+      return false;
+    }
+
+    // Expression completion would rebuild the synchronous vocabulary during library publication.
+    if (source == CommandCompletionSource::Quick && isFilterFocusCurrent())
+    {
+      if (_shell.inputMode() == ShellInputMode::QuickFilter && _shell.inputField().cursor() == 0)
+      {
+        return false;
+      }
+
+      refreshCommandCompletion();
+    }
+    else
+    {
+      dismissCompletion();
+    }
+
+    return true;
   }
 
   void EventController::cancelFilterDebounce() noexcept
@@ -946,7 +1026,7 @@ namespace ao::tui
   void EventController::applyPendingFilter(std::uint64_t const generation)
   {
     if (generation != _filterDebounceGeneration || _shell.inputMode() != ShellInputMode::QuickFilter ||
-        !_shell.isInputTouched())
+        !isFilterFocusCurrent() || !_shell.isInputTouched())
     {
       return;
     }
@@ -959,7 +1039,7 @@ namespace ao::tui
   {
     cancelFilterDebounce();
 
-    if (!acceptCompletion && !_shell.isInputTouched())
+    if (!isFilterFocusCurrent() || (!acceptCompletion && !_shell.isInputTouched()))
     {
       _shell.closeInput();
       return;
@@ -1956,8 +2036,7 @@ namespace ao::tui
     {
       if (_shell.tryApplyCommandCompletion())
       {
-        refreshCommandCompletion();
-        scheduleFilterDebounce();
+        inputEdited();
       }
 
       return true;
@@ -1986,24 +2065,19 @@ namespace ao::tui
     {
       if (_shell.tryMoveInputHistory(event == ftxui::Event::CtrlP ? -1 : 1))
       {
-        refreshCommandCompletion();
-        scheduleFilterDebounce();
+        inputEdited();
       }
 
       return true;
     }
 
-    auto const previousCursor = _shell.inputField().cursor();
-    auto const edited = _shell.tryEditInput(event);
-
-    if (edited || previousCursor != _shell.inputField().cursor())
+    if (auto const previousCursor = _shell.inputField().cursor(); _shell.tryEditInput(event))
+    {
+      inputEdited();
+    }
+    else if (previousCursor != _shell.inputField().cursor())
     {
       refreshCommandCompletion();
-    }
-
-    if (edited)
-    {
-      scheduleFilterDebounce();
     }
 
     return true;
