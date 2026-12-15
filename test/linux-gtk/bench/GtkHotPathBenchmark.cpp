@@ -48,6 +48,7 @@
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <gdk/gdkenums.h>
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/frameclock.h>
@@ -441,7 +442,10 @@ namespace ao::gtk::bench
       }
     };
 
-    void measureQuickFilter(TrackQuickFilter& filter, char const* prefix, QuickFilterSamples& samples)
+    void measureQuickFilter(TrackQuickFilter& filter,
+                            char const* prefix,
+                            QuickFilterSamples& samples,
+                            bool const expectPending)
     {
       auto& entry = filter.entry();
       auto* const textWidget = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
@@ -508,9 +512,8 @@ namespace ao::gtk::bench
       auto const start = nowNs();
       ::g_signal_emit_by_name(textWidget, "insert-at-cursor", prefix);
       auto const returnedAt = nowNs();
+      bool const pending = modelAt == 0;
 
-      // Bound the optional signal wait, not the time allowed for a usable row to appear.
-      auto const observationDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{100};
       auto const allocatedFirstRow = [&]
       {
         auto const* const row = test::findWidgetByClass<Gtk::Label>(*list, "ao-query-completion-row-title");
@@ -519,9 +522,20 @@ namespace ao::gtk::bench
       REQUIRE(test::tryPumpGtkEventsUntil(
         [&]
         {
-          auto const observationDone =
-            layoutAt != 0 || painted || std::chrono::steady_clock::now() >= observationDeadline;
-          return unmapped || modelChanges > 1 || (observationDone && allocatedFirstRow() != nullptr);
+          if (unmapped || modelChanges > 1)
+          {
+            return true;
+          }
+
+          if (modelAt == 0)
+          {
+            return false;
+          }
+
+          // A pending build must not consume the observation window for the popup's own layout.
+          auto const elapsed = std::chrono::nanoseconds{nowNs() - std::max(modelAt, returnedAt)};
+          return (layoutAt != 0 || painted || elapsed >= std::chrono::milliseconds{100}) &&
+                 allocatedFirstRow() != nullptr;
         }));
       realizeConnection.disconnect();
       paintConnection.disconnect();
@@ -529,6 +543,7 @@ namespace ao::gtk::bench
 
       // A later replacement must not make an earlier, stale publication look correct.
       REQUIRE_FALSE(unmapped);
+      REQUIRE(pending == expectPending);
       REQUIRE(modelAt != 0);
       REQUIRE(modelChanges == 1);
       REQUIRE(filter.text() == prefix);
@@ -564,12 +579,19 @@ namespace ao::gtk::bench
     }
   } // namespace
 
-  TEST_CASE("GTK bench - Quick Filter entry to usable suggestions")
+  TEST_CASE("GTK bench - Quick Filter entry to usable suggestions", "[concurrency]")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    bool const prepared = GENERATE(false, true);
     auto fixture =
       GtkRuntimeFixture{[](library::MusicLibrary& library) { std::ignore = seedLibrary(library, kTrackCount); }};
     auto& runtime = fixture.runtime();
+
+    if (prepared)
+    {
+      runtime.completion().enableQuickPreparation(runtime.async(), nullptr);
+    }
+
     REQUIRE(runtime.workspace().navigate({.target = rt::GlobalViewKind::AllTracks}));
     drainGtkEvents();
 
@@ -592,21 +614,20 @@ namespace ao::gtk::bench
       REQUIRE(filter.entry().grab_focus());
       REQUIRE(test::tryPumpGtkEventsUntil([&] { return focusPtr->contains_focus(); }));
 
-      // Only the first widget pays for the service snapshot. Subsequent pairs share that snapshot,
-      // but only the second edit reuses the same widget. Change the prefix to expose stale rows.
-      measureQuickFilter(filter, run % 2 == 0 ? "1" : "2", run == 0 ? first : fresh);
+      // A fresh widget shares the prepared index but builds its own synchronous index.
+      measureQuickFilter(filter, run % 2 == 0 ? "1" : "2", run == 0 ? first : fresh, prepared && run == 0);
 
       if (run != 0)
       {
         filter.setText("");
         drainGtkEvents();
-        measureQuickFilter(filter, run % 2 == 0 ? "2" : "1", warm);
+        measureQuickFilter(filter, run % 2 == 0 ? "2" : "1", warm, false);
       }
     }
 
-    first.print("first-service");
-    fresh.print("fresh-widget");
-    warm.print("warm-widget");
+    first.print(prepared ? "prepared-first-service" : "first-service");
+    fresh.print(prepared ? "prepared-fresh-widget" : "fresh-widget");
+    warm.print(prepared ? "prepared-warm-widget" : "warm-widget");
   }
 
   TEST_CASE("GTK bench - track page filter commit with a realized column view")
