@@ -1,7 +1,8 @@
 # Performance review
 
-This guide covers the standalone Release/IPO performance suite (`//test:ao_perf_baseline` and
-`//test:ao_tui_bench`), sampling controls, structured JSON reports, and standing review budgets.
+This guide covers the standalone Release/IPO performance suite (`//test:ao_perf_baseline`,
+`//test:ao_tui_bench` and `//test:gtk_bench_test`), sampling controls, structured JSON reports,
+and standing review budgets.
 `./ao check` compiles manual performance targets to prevent bitrot without executing them; use
 [build guide](../build.md) for optimized build modes and [Windows development](../windows.md)
 for native Windows prerequisites.
@@ -68,6 +69,19 @@ timings come from the default fastbuild, and without `--nocache_test_results` a 
 prints the cached log of an earlier one. The manual `//test:ao_gtk_bench` binary needs the owned
 Xvfb display and private session bus that only this wrapper starts, so do not launch it with
 `bazel run`.
+
+The `quick-filter-icu-*` lines report one fresh service per case over 50k tracks with 5k
+numbered Han artists. Repeat uncached runs to compare samples. With filter submission disabled,
+the benchmark sends one GTK `insert-at-cursor` signal per character in a burst:
+
+- `zhou`: time from the first edit to the literal and final list-model changes. The benchmark
+  checks the mapped alias row, continues typing `jielun` without closing the popup and accepts
+  the alias. Model changes need not occupy separate frames and do not measure display latency.
+- `zhoujielum`: time from the first edit to final readiness. A separate query **after** timing
+  verifies a definitive miss; an empty list alone cannot establish it.
+- `owner_max_ns`: longest individual edit or acceptance signal, or nonblocking GLib iteration
+  that dispatched work while waiting for readiness and the hit's row allocation. This includes
+  unrelated GTK work in the same iteration, not idle waits or total worker time.
 
 ## Report contract and evidence discipline
 
