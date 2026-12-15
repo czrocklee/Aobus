@@ -146,14 +146,19 @@ namespace ao::rt::test
           }
         }};
 
+      // stop_requested() can become true before the callback runs. Returning on that
+      // signal could unregister the callback before it records cancellation.
+      bool cancelledAtPublication = false;
+
       {
         auto const lock = std::scoped_lock{mutex};
         entries[index].published = true;
+        cancelledAtPublication = entries[index].cancelled;
       }
 
       cv.notify_all();
 
-      if (stopToken.stop_requested())
+      if (cancelledAtPublication)
       {
         co_return;
       }
