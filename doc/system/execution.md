@@ -30,7 +30,7 @@ CLI runs an owner-driven `LoopExecutor` on the invocation thread until a command
 
 Worker tasks operate only on isolated values, stop tokens, and thread-safe Core facilities; they must never touch widgets, frontend state, or executor-affine services. Cross-domain work validates and captures inputs on the callback executor, performs blocking Core work on the pool, hops back to the callback executor, and revalidates both owner lifetime and request identity (revision, route, resource ID, generation, or token) before committing state.
 
-`Runtime::whenAllAsync()` runs child tasks concurrently on the worker pool while suspending the awaiting coroutine without holding a worker thread. It forwards parent cancellation to child tasks and rethrows the first exception in task order after all children finish.
+`Runtime::whenAllAsync()` runs child tasks concurrently on the worker pool while suspending the awaiting coroutine without holding a worker thread. The active group forwards only the first parent cancellation request it receives, preserving the types admitted by the caller's filter. Later requests cannot escalate cancellation even if a child's policy ignores the first request. After all children finish, `whenAllAsync()` rethrows the first exception in task order.
 
 `ChunkRunner::runChunks()` (`Runtime::chunkRunner()` or `Runtime::chunkRunnerWithThreadBudget()`; a default-constructed `ChunkRunner` runs serially, and a runtime-backed runner must not outlive its `Runtime`) is the pool's sole blocking fork-join:
 
