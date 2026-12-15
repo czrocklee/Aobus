@@ -10,7 +10,9 @@
 #include <glibmm/refptr.h>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 
 namespace Gtk
 {
@@ -35,6 +37,13 @@ namespace ao::gtk
     std::filesystem::path databasePath;
   };
 
+  // The owner policy must outlive the window. workerPtr must own an independent, equivalent policy.
+  struct CompletionAliasPolicies final
+  {
+    std::reference_wrapper<rt::CompletionAliasPolicy const> owner;
+    std::unique_ptr<rt::CompletionAliasPolicy> workerPtr;
+  };
+
   // The returned shared handle owns the C++ window and keeps its runtime alive
   // through wrapper destruction; a native GObject reference is not that owner.
   Result<Glib::RefPtr<MainWindow>> prepareLibraryWindow(
@@ -43,8 +52,16 @@ namespace ao::gtk
     std::shared_ptr<ShellLayoutStore> shellLayoutStorePtr,
     std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
     i18n::MessageCatalog const& textCatalog,
-    rt::TextOrderingPolicy const* textOrderingPolicy = nullptr,
-    rt::CompletionAliasPolicy const* completionAliasPolicy = nullptr);
+    rt::TextOrderingPolicy const* textOrderingPolicy = nullptr);
+
+  Result<Glib::RefPtr<MainWindow>> prepareLibraryWindow(
+    LibraryWindowPaths paths,
+    std::shared_ptr<AppConfigStore> appConfigStorePtr,
+    std::shared_ptr<ShellLayoutStore> shellLayoutStorePtr,
+    std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
+    i18n::MessageCatalog const& textCatalog,
+    rt::TextOrderingPolicy const* textOrderingPolicy,
+    std::optional<CompletionAliasPolicies> optAliasPolicies);
 
   Result<> activateLibraryWindow(Gtk::Application& app,
                                  Glib::RefPtr<MainWindow> const& windowPtr,

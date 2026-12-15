@@ -45,5 +45,7 @@ namespace ao::rt
     std::string insertText;
     CompletionDetail detail{};
     std::uint32_t rank = 0;
+
+    bool operator==(CompletionItem const&) const = default;
   };
 } // namespace ao::rt

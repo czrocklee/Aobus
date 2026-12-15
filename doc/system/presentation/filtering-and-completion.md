@@ -58,9 +58,9 @@ Consumers select and apply candidates according to their input contract:
 
 ## Quick Filter readiness
 
-`TrackFilterCompleter::complete()` always completes synchronously, including on a service with preparation enabled. All four frontends use this path. For Quick input, `QuickFilterMatcher::complete()` scans the service's unordered aggregate on the owner thread, keeping only the best matches up to the result limit in each tier. It tests alias prefixes only if literal matches leave room. Matchers retain no index.
+`TrackFilterCompleter::complete()` always completes synchronously, including on a service with preparation enabled. AppKit, WinUI and the TUI use this path. For Quick input, `QuickFilterMatcher::complete()` scans the service's unordered aggregate on the owner thread, keeping only the best matches up to the result limit in each tier. It tests alias prefixes only if literal matches leave room. Matchers retain no index.
 
-`TrackFilterCompleter::query()` returns a final response synchronously for Expression input or when preparation was never enabled.
+GTK calls `CompletionService::enableQuickPreparation()` with an independent ICU alias policy for the worker before constructing its filter clients. GTK uses `TrackFilterCompleter::query()`, which returns a final response synchronously for Expression input or when preparation was never enabled.
 
 With preparation enabled, the first Quick query with a valid prefix and nonzero limit starts a build shared by all clients of the service. For a full build, the worker counts Quick field and tag values in one read transaction, copies the text and closes the transaction before building the index. When aliases are enabled, the worker and synchronous clients use equivalent policies but separate instances and caches.
 
@@ -77,6 +77,15 @@ Track changes, resets and revision gaps withdraw the prepared index and supersed
 Clients unsubscribe independently. `stopQuickPreparation()` prevents later opt-in, requests cancellation for all clients and disconnects readiness observers. New readiness subscriptions are empty. If the service had enabled preparation, `query()` returns a definitive empty response for Quick input after the stop. Otherwise it continues to complete synchronously.
 
 `CoreRuntime` binds its own async runtime when it constructs the completion service. It stops preparation before shutting down that runtime. A standalone owner that enables preparation binds a runtime at construction and follows the same order: stop preparation on the owner thread (or destroy the service) while the runtime is live, then call `requestStop()` and `join()` before releasing the library. Joining stops worker execution, but [coroutine cleanup](../execution.md#cooperative-cancellation-and-task-ownership) can run later. The worker policy's destructor must not depend on the service, runtime or library.
+
+### GTK filter entries
+
+- **Presentation:** GTK starts staged completion only when the entry is mapped, sensitive and focused. While consecutive edits return matches, GTK keeps the popover open and updates its list model in place, retaining unchanged leading rows.
+- **Readiness:** Each entry re-queries only its own pending request, provided the text, caret, text selection and workspace focus generation still match. On refresh, GTK keeps the highlighted candidate if the same insertion text is available for the same replacement span, even at a different rank. If a rebuild temporarily offers only literals, GTK restores the selected alias when it returns unless the user selects another row.
+- **Invalidation:** GTK responds to `onQuickInvalidated()` by clearing stale rows and re-querying active Quick requests with preparation enabled, even for final results or pending requests without rows. An empty alias failure ends the wait but keeps the request active for the next invalidation; a definitive miss ends the request. GTK dismisses synchronous suggestions, including Expression results, rather than rebuilding a vocabulary during publication.
+- **Dismissal:** `Escape` or a press with any mouse button elsewhere in the window, outside both the entry and the popover, ends the request even before rows appear. Entry focus loss, unmapping and workspace focus changes also end it. Late readiness cannot reopen the dismissed popover.
+- **Input methods:** Starting IME preedit dismisses suggestions. Composition notifications that leave the committed entry text unchanged neither reopen the popover nor restart the filter debounce.
+- **Acceptance:** Clicking a candidate or pressing `Tab` or `Return` accepts a visible suggestion even before aliases are ready. Acceptance ends the request, closes the popover and edits the draft immediately. Late readiness cannot reopen it. Filter submission follows the normal debounce; readiness alone neither edits nor submits the draft.
 
 ## Quick Filter index lifetime and fallback
 

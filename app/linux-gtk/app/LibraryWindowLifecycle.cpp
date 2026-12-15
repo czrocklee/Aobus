@@ -8,12 +8,15 @@
 #include "app/MainWindow.h"
 #include "app/ShellLayoutComponentStateStore.h"
 #include "app/ShellLayoutStore.h"
+#include <ao/Contract.h>
 #include <ao/Error.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ConfigStore.h>
 #include <ao/rt/Log.h>
+#include <ao/rt/completion/CompletionAliasPolicy.h>
+#include <ao/rt/completion/CompletionService.h>
 #include <ao/utility/PlatformDirectories.h>
 
 #include <gtkmm/application.h>
@@ -21,6 +24,7 @@
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace ao::gtk
@@ -31,9 +35,28 @@ namespace ao::gtk
     std::shared_ptr<ShellLayoutStore> shellLayoutStorePtr,
     std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
     i18n::MessageCatalog const& textCatalog,
-    rt::TextOrderingPolicy const* textOrderingPolicy,
-    rt::CompletionAliasPolicy const* completionAliasPolicy)
+    rt::TextOrderingPolicy const* textOrderingPolicy)
   {
+    return prepareLibraryWindow(std::move(paths),
+                                std::move(appConfigStorePtr),
+                                std::move(shellLayoutStorePtr),
+                                std::move(componentStateStorePtr),
+                                textCatalog,
+                                textOrderingPolicy,
+                                std::nullopt);
+  }
+
+  Result<Glib::RefPtr<MainWindow>> prepareLibraryWindow(
+    LibraryWindowPaths paths,
+    std::shared_ptr<AppConfigStore> appConfigStorePtr,
+    std::shared_ptr<ShellLayoutStore> shellLayoutStorePtr,
+    std::shared_ptr<ShellLayoutComponentStateStore> componentStateStorePtr,
+    i18n::MessageCatalog const& textCatalog,
+    rt::TextOrderingPolicy const* textOrderingPolicy,
+    std::optional<CompletionAliasPolicies> optAliasPolicies)
+  {
+    AO_EXPECTS(!optAliasPolicies || optAliasPolicies->workerPtr != nullptr);
+
     auto executorPtr = std::make_unique<GtkMainContextExecutor>();
 
     auto const workspaceConfigPath = paths.databasePath / "workspace.yaml";
@@ -57,7 +80,7 @@ namespace ao::gtk
       .workspaceConfigStorePtr = std::move(workspaceConfigStorePtr),
       .playbackSessionConfigStore = &appConfigStorePtr->playbackSessionStore(),
       .textOrderingPolicy = textOrderingPolicy,
-      .completionAliasPolicy = completionAliasPolicy,
+      .completionAliasPolicy = optAliasPolicies ? &optAliasPolicies->owner.get() : nullptr,
     });
 
     if (!runtimeRes)
@@ -76,6 +99,8 @@ namespace ao::gtk
     auto const ownerPtr = std::make_shared<WindowOwner>(std::move(appConfigStorePtr), std::move(*runtimeRes), nullptr);
     auto& runtimeOwner = ownerPtr->runtimeOwner;
     auto& runtime = runtimeOwner.runtime();
+    runtime.completion().enableQuickPreparation(optAliasPolicies ? std::move(optAliasPolicies->workerPtr)
+                                                                 : std::unique_ptr<rt::CompletionAliasPolicy>{});
 
     for (auto& providerPtr : audio::createPlatformBackendProviders())
     {

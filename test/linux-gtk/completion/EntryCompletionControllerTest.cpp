@@ -5,11 +5,17 @@
 
 #include "test/MessageCatalogTestSupport.h"
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
+#include "test/linux-gtk/GtkNativeInputTestSupport.h"
 #include "test/linux-gtk/GtkWidgetTestSupport.h"
+#include <ao/Error.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/CompletionStatus.h>
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <gdk/gdk.h>
 #include <gdk/gdkenums.h>
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/enums.h>
@@ -17,18 +23,27 @@
 #include <glib-object.h>
 #include <glibmm/refptr.h>
 #include <glibmm/ustring.h>
+#include <gtk/gtk.h>
+#include <gtkmm/box.h>
+#include <gtkmm/button.h>
 #include <gtkmm/entry.h>
+#include <gtkmm/enums.h>
 #include <gtkmm/eventcontroller.h>
+#include <gtkmm/eventcontrollerfocus.h>
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listview.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
+#include <gtkmm/singleselection.h>
 #include <gtkmm/widget.h>
 #include <gtkmm/window.h>
+#include <sigc++/scoped_connection.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -314,6 +329,485 @@ namespace ao::gtk::test
 
     CHECK(providerCalls == 2);
     CHECK(entry.get_text() == "$composer");
+  }
+
+  TEST_CASE("EntryCompletionController - readiness refreshes only a live staged request")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto entry = Gtk::Entry{};
+    auto outside = Gtk::Button{"Outside"};
+    outside.set_focus_on_click(false);
+    auto host = Gtk::Box{Gtk::Orientation::HORIZONTAL};
+    host.append(entry);
+    host.append(outside);
+    auto window = GtkWindowFixture{};
+    window.mount(host);
+    entry.set_text("$a");
+
+    auto queries = std::vector<std::pair<std::string, std::size_t>>{};
+    auto response = rt::CompletionResponse{.optResult = std::nullopt, .status = rt::CompletionStatus::pending()};
+    std::uint64_t generation = 1;
+    auto controller = EntryCompletionController{entry,
+                                                ao::test::englishMessageCatalog(),
+                                                StagedCompletionProvider{
+                                                  .query =
+                                                    [&](std::string_view text, std::size_t cursor)
+                                                  {
+                                                    queries.emplace_back(text, cursor);
+                                                    return response;
+                                                  },
+                                                  .generation = [&] { return generation; },
+                                                }};
+    window.present();
+    auto const focusPtr = findController<Gtk::EventControllerFocus>(entry);
+    REQUIRE(focusPtr);
+    REQUIRE(entry.grab_focus());
+    REQUIRE(tryPumpGtkEventsUntil([&] { return entry.get_mapped() && focusPtr->contains_focus(); }));
+    entry.set_position(2);
+    auto* const popover = findCompletionPopover(entry);
+    REQUIRE(popover != nullptr);
+    controller.update();
+    REQUIRE(queries.size() == 1);
+    REQUIRE_FALSE(popover->get_visible());
+    response.optResult = keyboardCompletionResult();
+
+    SECTION("A mapped entry starts a new query only when focused and sensitive")
+    {
+      SECTION("Text changes while another widget has focus")
+      {
+        REQUIRE(outside.grab_focus());
+        REQUIRE_FALSE(focusPtr->contains_focus());
+        entry.set_text("$A");
+      }
+
+      SECTION("The parent disables the entry")
+      {
+        host.set_sensitive(false);
+        REQUIRE_FALSE(entry.is_sensitive());
+        controller.update();
+        host.set_sensitive(true);
+      }
+
+      CHECK(queries.size() == 1);
+      CHECK_FALSE(popover->get_visible());
+      REQUIRE(entry.grab_focus());
+      entry.set_position(2);
+      controller.update();
+      CHECK(queries.size() == 2);
+      CHECK(popover->get_visible());
+    }
+
+    SECTION("An unmapped entry cannot start another request before a fresh edit")
+    {
+      REQUIRE(controller.hasActiveRequest());
+      entry.set_visible(false);
+      REQUIRE_FALSE(entry.get_mapped());
+      CHECK_FALSE(controller.hasActiveRequest());
+      response.optResult.reset();
+      entry.set_text("$");
+      entry.set_position(1);
+      controller.update();
+      CHECK_FALSE(controller.hasActiveRequest());
+      CHECK(queries.size() == 1);
+
+      entry.set_visible(true);
+      REQUIRE(entry.grab_focus());
+      REQUIRE(tryPumpGtkEventsUntil([&] { return entry.get_mapped() && focusPtr->contains_focus(); }));
+      response = {.optResult = keyboardCompletionResult()};
+      controller.refreshPending();
+      CHECK(queries.size() == 1);
+      CHECK_FALSE(popover->get_visible());
+
+      entry.set_position(1);
+      auto* const text = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
+      REQUIRE(GTK_IS_TEXT(text));
+      ::g_signal_emit_by_name(text, "insert-at-cursor", "a");
+      REQUIRE(queries.size() == 2);
+      CHECK(queries.back() == std::pair<std::string, std::size_t>{"$a", 2});
+      CHECK(popover->get_visible());
+    }
+
+    SECTION("Dismissal before the first rows arrive")
+    {
+      SECTION("Dismissal keys remain available to the entry")
+      {
+        auto const key = GENERATE(guint{GDK_KEY_Escape}, guint{GDK_KEY_Tab}, guint{GDK_KEY_Return});
+        CAPTURE(key);
+        CHECK_FALSE(tryEmitCompletionKey(entry, key));
+      }
+
+      SECTION("Focus leaves the entry")
+      {
+        REQUIRE(tryEmitFocusLeave(entry));
+      }
+
+      SECTION("Outside press")
+      {
+        REQUIRE(tryEmitGesturePressed(window.window(), 1, -100.0, -100.0, Gtk::PropagationPhase::CAPTURE));
+      }
+
+      SECTION("A native secondary press outside dismisses without moving focus")
+      {
+        requireOwnedGtkDisplay();
+        bool lostFocus = false;
+        auto const leave = sigc::scoped_connection{focusPtr->signal_leave().connect([&] { lostFocus = true; })};
+        auto& root = window.window();
+        double x = 0;
+        double y = 0;
+        REQUIRE(tryPumpGtkEventsUntil(
+          [&]
+          {
+            return outside.get_mapped() && outside.get_width() > 0 && outside.get_height() > 0 &&
+                   outside.translate_coordinates(root, outside.get_width() / 2.0, outside.get_height() / 2.0, x, y);
+          }));
+        auto* const target = root.pick(x, y);
+        REQUIRE(target != nullptr);
+        REQUIRE((target == &outside || target->is_ancestor(outside)));
+
+        // A press handled in window capture need not reach the button's own event controllers.
+        auto pointer = GtkNativePointerFixture{root, GDK_BUTTON_SECONDARY};
+        pointer.movePointerTo(x, y);
+        REQUIRE(controller.hasActiveRequest());
+        pointer.press();
+        CHECK_FALSE(controller.hasActiveRequest());
+        pointer.release();
+        REQUIRE_FALSE(lostFocus);
+        REQUIRE(focusPtr->contains_focus());
+      }
+
+      controller.refreshPending();
+      window.drain();
+      CHECK(queries.size() == 1);
+      CHECK_FALSE(popover->get_visible());
+    }
+
+    SECTION("An alias-only selection survives an empty failed rebuild until dismissal")
+    {
+      controller.setTextProgrammatically("zhou");
+      entry.set_position(4);
+      auto const aliases = rt::CompletionResult{
+        .replaceEnd = 4,
+        .items =
+          {
+            {.displayText = "周杰倫", .insertText = "\"周杰倫\""},
+            {.displayText = "周迅", .insertText = "\"周迅\"", .rank = 1},
+          },
+      };
+      response = {.optResult = aliases};
+      controller.update();
+      REQUIRE(tryPumpGtkEventsUntil([&] { return popover->get_mapped(); }));
+      REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Down));
+
+      response = {.optResult = std::nullopt, .status = rt::CompletionStatus::pending()};
+      controller.invalidate();
+      REQUIRE(tryPumpGtkEventsUntil([&] { return !popover->get_mapped(); }));
+
+      auto const failed = GENERATE(false, true);
+      response.status = failed ? rt::CompletionStatus::aliasFailed(Error::Code::InitFailed) : rt::CompletionStatus{};
+
+      controller.refreshPending();
+      auto const settled = queries.size();
+      response = {.optResult = std::nullopt, .status = rt::CompletionStatus::pending()};
+      controller.refreshPending();
+      CHECK(queries.size() == settled);
+      CHECK_FALSE(popover->get_visible());
+
+      auto const dismissed = failed && GENERATE(false, true);
+      auto const emptyResult = failed && !dismissed && GENERATE(false, true);
+      CAPTURE(failed, dismissed, emptyResult);
+
+      if (dismissed)
+      {
+        CHECK_FALSE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+        CHECK(entry.get_text() == "zhou");
+      }
+
+      if (emptyResult)
+      {
+        response.optResult.emplace();
+      }
+
+      controller.invalidate();
+      response = {.optResult = aliases};
+      controller.refreshPending();
+
+      if (failed && !dismissed)
+      {
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+        CHECK(entry.get_text() == "\"周迅\"");
+        CHECK_FALSE(popover->get_visible());
+      }
+      else
+      {
+        CHECK(queries.size() == settled);
+        CHECK_FALSE(popover->get_visible());
+      }
+    }
+
+    SECTION("Partial rows arrive")
+    {
+      response.optResult->items[1].detail = rt::CompletionDetail::makeUsageFrequency(12);
+      controller.refreshPending();
+      REQUIRE(queries.size() == 2);
+      REQUIRE(popover->get_visible());
+      auto* const list = findWidget<Gtk::ListView>(*popover);
+      REQUIRE(list != nullptr);
+      auto const selectionPtr = std::dynamic_pointer_cast<Gtk::SingleSelection>(list->get_model());
+      REQUIRE(selectionPtr);
+      REQUIRE(selectionPtr->get_n_items() == 2);
+      auto* const text = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
+      REQUIRE(GTK_IS_TEXT(text));
+      response.status = {};
+
+      SECTION("The selected insertion survives an empty pending result and a new label and rank")
+      {
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Down));
+        response = {.optResult = std::nullopt, .status = rt::CompletionStatus::pending()};
+        controller.invalidate();
+        REQUIRE(selectionPtr->get_n_items() == 0);
+        REQUIRE_FALSE(popover->get_visible());
+
+        response = {.optResult = keyboardCompletionResult()};
+        auto& items = response.optResult->items;
+        items.insert(items.begin(), rt::CompletionItem{.displayText = "$arranger", .insertText = "$arranger"});
+        items[1].rank = 1;
+        items[2].displayText = "Album field";
+        items[2].rank = 2;
+        controller.refreshPending();
+        REQUIRE(selectionPtr->get_n_items() == 3);
+        CHECK(selectionPtr->get_selected() == 2);
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+        CHECK(entry.get_text() == "$album");
+        CHECK_FALSE(popover->get_visible());
+      }
+
+      SECTION("Final publication reuses the model and unchanged rows")
+      {
+        auto deltas = std::vector<std::array<guint, 3>>{};
+        auto const connection = sigc::scoped_connection{selectionPtr->signal_items_changed().connect(
+          [&](guint start, guint removed, guint added) { deltas.push_back({start, removed, added}); })};
+
+        SECTION("The rows are unchanged")
+        {
+          controller.refreshPending();
+          CHECK(deltas.empty());
+        }
+
+        SECTION("An alias is appended")
+        {
+          response.optResult->items.push_back({.displayText = "阿", .insertText = "阿", .rank = 2});
+          controller.refreshPending();
+          CHECK(deltas == std::vector<std::array<guint, 3>>{{2, 0, 1}});
+        }
+
+        SECTION("Only the second row's frequency changes")
+        {
+          ++response.optResult->items[1].detail.frequency;
+          controller.refreshPending();
+          CHECK(deltas == std::vector<std::array<guint, 3>>{{1, 1, 1}});
+        }
+
+        REQUIRE(queries.size() == 3);
+        CHECK(list->get_model() == selectionPtr);
+      }
+
+      SECTION("An alias error preserves the selected alias but a definitive miss retires it")
+      {
+        auto const failed = GENERATE(false, true);
+        CAPTURE(failed);
+        auto const alias = rt::CompletionItem{.displayText = "阿", .insertText = "阿", .rank = 2};
+        response.optResult->items.push_back(alias);
+        controller.refreshPending();
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Up));
+        REQUIRE(selectionPtr->get_selected() == 2);
+
+        response.optResult->items.pop_back();
+
+        if (failed)
+        {
+          response.status = rt::CompletionStatus::aliasFailed(Error::Code::InitFailed);
+        }
+
+        controller.invalidate();
+        REQUIRE(selectionPtr->get_n_items() == 2);
+        response.status = {};
+        response.optResult->items.push_back(alias);
+        controller.invalidate();
+        REQUIRE(selectionPtr->get_n_items() == 3);
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+        CHECK(entry.get_text() == (failed ? "阿" : "$artist"));
+      }
+
+      SECTION("Typing consecutive characters keeps the popup mapped while matches remain")
+      {
+        REQUIRE(tryPumpGtkEventsUntil([&] { return popover->get_mapped(); }));
+        bool unmapped = false;
+        auto const connection = sigc::scoped_connection{popover->signal_unmap().connect([&] { unmapped = true; })};
+        response.optResult->items.erase(response.optResult->items.begin());
+
+        for (auto const* chunk : {"l", "b"})
+        {
+          ++response.optResult->replaceEnd;
+          ::g_signal_emit_by_name(text, "insert-at-cursor", chunk);
+          window.drain();
+          CHECK_FALSE(unmapped);
+          REQUIRE(popover->get_mapped());
+        }
+
+        CHECK(queries.back() == std::pair<std::string, std::size_t>{"$alb", 4});
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+        CHECK(entry.get_text() == "$album");
+      }
+
+      SECTION("Preedit cancels the request until text is committed")
+      {
+        ::g_signal_emit_by_name(text, "preedit-changed", "l");
+        ::g_signal_emit_by_name(text, "changed");
+        REQUIRE(tryEmitGestureReleased(entry));
+        CHECK_FALSE(popover->get_visible());
+        controller.refreshPending();
+        CHECK(queries.size() == 2);
+
+        response.optResult->replaceEnd = 3;
+        response.optResult->items.erase(response.optResult->items.begin());
+        auto const endPreedit = [&]
+        {
+          ::g_signal_emit_by_name(text, "preedit-changed", "");
+          ::g_signal_emit_by_name(text, "changed");
+          controller.refreshPending();
+          window.drain();
+        };
+        auto const checkCommit = [&]
+        {
+          REQUIRE(queries.size() == 3);
+          REQUIRE(queries.back() == std::pair<std::string, std::size_t>{"$al", 3});
+          REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+          CHECK(entry.get_text() == "$album");
+        };
+
+        SECTION("Commit follows the empty preedit")
+        {
+          endPreedit();
+          CHECK_FALSE(popover->get_visible());
+          CHECK(queries.size() == 2);
+          ::g_signal_emit_by_name(text, "insert-at-cursor", "l");
+          window.drain();
+          checkCommit();
+        }
+
+        SECTION("Dismissal during preedit suppresses changes until the next edit")
+        {
+          SECTION("Regaining focus does not reactivate the dismissed preedit")
+          {
+            REQUIRE(outside.grab_focus());
+            REQUIRE_FALSE(focusPtr->contains_focus());
+            REQUIRE(entry.grab_focus());
+            REQUIRE(focusPtr->contains_focus());
+            entry.set_text("$");
+          }
+
+          SECTION("A programmatic replacement dismisses the composition")
+          {
+            controller.setTextProgrammatically("$");
+            ::g_signal_emit_by_name(text, "changed");
+          }
+
+          entry.set_position(1);
+          endPreedit();
+          CHECK(queries.size() == 2);
+          CHECK_FALSE(popover->get_visible());
+          ::g_signal_emit_by_name(text, "insert-at-cursor", "al");
+          checkCommit();
+        }
+
+        SECTION("Commit precedes the empty preedit")
+        {
+          ::g_signal_emit_by_name(text, "insert-at-cursor", "l");
+          REQUIRE(entry.get_text() == "$al");
+          CHECK(queries.size() == 2);
+          CHECK_FALSE(popover->get_visible());
+
+          SECTION("The trailing changed signal does not repeat the query")
+          {
+            endPreedit();
+            checkCommit();
+          }
+
+          SECTION("A superseded commit cannot reopen the popup")
+          {
+            SECTION("A second preedit starts without an intervening empty preedit and is cancelled")
+            {
+              ::g_signal_emit_by_name(text, "preedit-changed", "b");
+              ::g_signal_emit_by_name(text, "changed");
+            }
+
+            SECTION("The view changes before preedit ends")
+            {
+              ++generation;
+            }
+
+            endPreedit();
+            CHECK(queries.size() == 2);
+            CHECK_FALSE(popover->get_visible());
+          }
+        }
+      }
+
+      SECTION("Stale partial rows cannot be refreshed or accepted")
+      {
+        SECTION("Caret moved without a text change")
+        {
+          entry.set_position(1);
+        }
+
+        SECTION("Only the selection bound changes")
+        {
+          std::int32_t start = 0;
+          std::int32_t end = 0;
+          REQUIRE_FALSE(entry.get_selection_bounds(start, end));
+          REQUIRE(entry.get_position() == 2);
+          entry.select_region(0, 2);
+          REQUIRE(entry.get_selection_bounds(start, end));
+          REQUIRE(start == 0);
+          REQUIRE(end == 2);
+          REQUIRE(entry.get_position() == 2);
+        }
+
+        SECTION("Acceptance races a generation change before dismissal")
+        {
+          ++generation;
+
+          SECTION("Direct acceptance")
+          {
+            controller.applySelected();
+          }
+
+          SECTION("Row activation")
+          {
+            ::g_signal_emit_by_name(list->gobj(), "activate", 1U);
+          }
+
+          CHECK(entry.get_text() == "$a");
+          CHECK_FALSE(popover->get_visible());
+        }
+
+        SECTION("The provider generation changed")
+        {
+          controller.dismissIfStale();
+          REQUIRE(popover->get_visible());
+          ++generation;
+          controller.dismissIfStale();
+          CHECK_FALSE(popover->get_visible());
+        }
+
+        controller.refreshPending();
+        window.drain();
+        CHECK(queries.size() == 2);
+        CHECK_FALSE(popover->get_visible());
+        controller.applySelected();
+        CHECK(entry.get_text() == "$a");
+      }
+    }
   }
 
   TEST_CASE("EntryCompletionController - keyboard navigation cycles and only Tab accepts a selection")
