@@ -28,7 +28,7 @@ The C++ stage of `./ao check lint` consumes Bazel native Debug lint-report actio
 - Pass file/directory paths, `--commit` / `--all`, and repeatable `--target` to scope owners. `--target` alone covers every translation unit and paired header main in those owners (`./ao check lint --target //lib/utility:utility include/ao/utility/Base64.h` checks just that header in its owner's context without requiring its sibling `.cpp` report).
 - Unpaired headers and include fragments replay through an observed consuming translation unit; compatible files without a compile owner or consumer fail closed, while host-incompatible files defer in batch scans (Linux owns PipeWire, ALSA, POSIX, and GTK; macOS owns Darwin; Windows owns WASAPI, Win32, and WinUI; shared units run on every host).
 - Exit codes are `0` (clean), `1` (warnings), and `2` (selected compiler errors or incomplete attempts).
-- `--tidy-check <alias>` isolates requested C++ checks (still honoring `RELAXED` disables on `test/`) and skips non-C++ lint stages.
+- `--tidy-check <alias>` runs only the selected native diagnostics. It skips `test-audit`, `name-audit`, and all non-native lint stages. File-mode exclusions still apply, so selecting a rule disabled in `RELAXED` mode does not enable it on `test/` files.
 - `./ao check lint` and `./ao check analyzer` are strictly diagnostic-only: `--tidy-arg` accepts only the diagnostic allowlist, rejecting `-fix`, `-fix-errors`, `-fix-notes`, `-export-fixes`, and standalone `@responsefile` tidy flags (while `--extra-arg=@responsefile` compiler responses remain valid).
 
 ## Objective-C diagnostics
@@ -99,7 +99,8 @@ Run `./ao check docs` for global link, anchor, and navigation checks and `./ao c
 
 ## GitHub Actions workflow lint
 
-`./ao check lint` and the Linux `workflows` Bazel target validate direct `.github/workflows/*.yml` and `*.yaml` files using `actionlint` (with packaged ShellCheck and Pyflakes) pinned in [`config/nixpkgs.json`](../../config/nixpkgs.json), without initializing C++ or managed Python SDKs.
-Format workflow YAML with `./ao format`, and rerun `./ao check lint .github/workflows` or the `workflows` target after edits.
+On Linux, `./ao check lint` and the `workflows` Bazel target validate direct `.github/workflows/*.yml` and `*.yaml` files using `actionlint` (with packaged ShellCheck and Pyflakes) pinned in [`config/nixpkgs.json`](../../config/nixpkgs.json), without initializing C++ or managed Python SDKs.
+On other hosts, `./ao check lint` reports that it skipped workflow lint. That stage returns zero without running `actionlint`; other stages can still fail.
+Format workflow YAML with `./ao format`, and rerun `./ao check lint .github/workflows` or the `workflows` target on Linux after edits.
 
 After any lint fix, rerun the narrowest `./ao check lint <paths>` scope (plus affected native builds and tests if code semantics changed) before completing [validation and review](test/validation-and-review.md).
