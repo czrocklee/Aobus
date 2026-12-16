@@ -1,27 +1,29 @@
 ---
 name: run-lint
-description: Run, review, or fix requested lint, static-analysis, or formatting work across C++ (clang-tidy, analyze), Python (Ruff, mypy), Bazel (Buildifier), and workflows (actionlint). Skip during ordinary completion hygiene.
+description: Use for explicit lint, static analysis, or formatting requests (clang-tidy, analyzer, Ruff, mypy, Buildifier, actionlint), including fixes. Skip checks run solely to finish another task and custom checker development.
 ---
 
 # Run Aobus lint and static analysis
 
-Findings review is read-only unless fixes or formatting changes are requested;
-reserve `--all` for explicitly requested whole-repository runs.
+Use the [portal](../../../doc/development/linting.md), not the underlying tools.
+`./ao check lint`, `./ao check analyzer`, and `./ao check format` are read-only.
+Edit only for requested fixes or formatting (`./ao format`). Reserve `--all`
+for an explicit whole-repository request.
 
-- Enter through `./ao check lint`, `./ao check analyzer`, `./ao check format`,
-  or `./ao format`; requested workflow lint runs through `./ao check lint`.
-  Do not invoke `clang-tidy`, `Ruff`, `mypy`,
-  or `Buildifier` directly.
-- Route rules through [linting policy](../../../doc/development/linting.md):
-  [triage](../../../doc/development/linting.md#triage),
-  [`NOLINT` governance](../../../doc/development/linting.md#repository-wide-suppression-governance),
-  [Objective-C diagnostics](../../../doc/development/linting.md#objective-c-diagnostics),
-  [workflow lint](../../../doc/development/linting.md#github-actions-workflow-lint),
-  and the [tooling runner](../../../doc/development/test/test-suite.md#tooling-and-lint-fixtures).
-  For custom `aobus-*` checker implementation, load `develop-lint-checker`.
-- Silent `--tidy-check` traps
-  ([scope behavior](../../../doc/development/linting.md#scope-behavior),
-  [Bazel-backed reports](../../../doc/development/linting.md#bazel-backed-reports)):
-  `./ao check lint --tidy-check <name>` selects only C++ diagnostics, exits 0 without diagnostics on
-  `test/` files when `<name>` is disabled in `RELAXED` mode, and cannot run on
-  `test/lint/fixture/` files (no `cc_*` compile owner).
+**Did the check actually run on the file in question?**
+
+An empty report doesn't prove the selected check ran.
+[`./ao check lint --tidy-check <alias> <path>`](../../../doc/development/linting.md#bazel-backed-reports)
+skips the naming and test audits and cannot re-enable rules disabled by the
+[file's mode](../../../doc/development/linting.md#scope-behavior), including
+`RELAXED` under `test/`. Verify the compile owner and the
+[native host for Objective-C++](../../../doc/development/linting.md#objective-c-diagnostics).
+For [workflow lint](../../../doc/development/linting.md#github-actions-workflow-lint),
+run `./ao check lint .github/workflows` on Linux. Other hosts skip that stage
+without failing the command.
+
+[Triage](../../../doc/development/linting.md#triage) the finding before considering
+[a suppression](../../../doc/development/linting.md#repository-wide-suppression-governance).
+For `aobus-*` checker changes or `test/lint/fixture/` assertions, use
+[develop-lint-checker](../develop-lint-checker/SKILL.md). Batch lint skips
+fixtures; an explicit fixture file has no compile owner.

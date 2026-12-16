@@ -1,28 +1,44 @@
 ---
 name: deslop-changes
-description: Use for deslop or patch cleanup requests, or to find leftovers and interface drift from repeated edits in code, tests, and docs. Not for general PR or documentation reviews, lint-only work, or build-failure diagnosis.
+description: Use for deslop, patch cleanup, or finding unnecessary complexity and interface drift after repeated edits to code, tests, or docs. Not for general PR or documentation reviews, lint-only work, or build-failure diagnosis.
 ---
 
 # Deslop a change
 
-Use the user's goal or the PR description to identify the intended behavior. Review the whole patch against its intended base, not just the last fixup; include relevant unpublished work in a local review. If a guard, test, or documented guarantee disappeared, identify what still protects the behavior or which agreed requirement superseded it. If neither is clear, report what callers lose. Rewriting the docs and tests to match the code does not by itself establish intent.
+**If we had known the final requirements from day one, what would we never have written?**
 
-A cleanup review is read-only. An explicit request to clean up the patch authorizes in-scope edits that preserve observable behavior. If the user only names the skill or the request is ambiguous, report first. Get agreement before changing behavior or a public contract.
+Take the requirements from the user's goal or the PR description. Review the
+whole patch against its intended base, including relevant unpublished work in
+a local review. Limit cleanup to complexity the patch introduced or made
+obsolete. A whole dependency chain can outlive its purpose. Removing it may
+justify a larger diff.
 
-For each proposed deletion, ask **what would we lose?** A one-caller API, repeated check, or long test is a lead, not a finding. There is no deletion quota.
+**What would we lose?**
 
-## Checklist
+What does this [abstraction](../../../doc/development/design-review.md#evaluating-abstractions)
+let callers ignore? [Where would that responsibility go](../../../doc/development/design-review.md#reviewing-simplification)?
+What can change between two [runtime checks](../../../doc/development/test/scope.md#runtime-checks)?
+Could a catch or fallback make [a failed operation](../../../doc/system/failure-and-reporting.md#outcome-channels-and-recovery-authority)
+look successful to the caller?
+Which regression would go undetected [without this test](../../../doc/development/test/scope.md#removal)?
+What would become harder to understand, change, or verify?
 
-- [ ] **Iteration residue:** Can each changed file, flag, helper, dependency, and fixture be traced to the final approach? Check callers and build registrations before calling code dead. Flag stray probes or unrelated churn in the patch. An untracked probe may be the user's unfinished work: inspecting it does not authorize changing or deleting it.
-- [ ] **Interface shape and boundaries:** Did repeated edits accrete coupled `bool`/`optional` flags, widened leaf dependencies, pass-through wrappers, one-field ID structs, ungoverned test-only backdoors, or `shared_ptr` used to dodge teardown ownership? Distinguish real composition roots, boundary adapters, contractual observation, and independently retained `State` from patch drift. See [responsibility and boundaries](../../../doc/development/design-review.md#responsibility-and-boundaries), [evaluating abstractions](../../../doc/development/design-review.md#evaluating-abstractions), [published lifetimes](../../../doc/development/coding-style.md#composition-and-published-lifetimes), [types](../../../doc/development/coding-style.md#types-casts-and-output), and [testability seams](../../../doc/development/test.md#testability-seams).
-- [ ] **Duplicate state or machinery:** Is a second set, cache, wrapper, or public accessor doing work an existing owner already does? Name the owner that would take over. Does it live long enough and expose the state each caller actually needs? See [reviewing simplification](../../../doc/development/design-review.md#reviewing-simplification).
-- [ ] **Guards and fallbacks:** What untrusted input or change can reach this [runtime check](../../../doc/development/test/scope.md#runtime-checks)? Look for a redundant check when every path already validated the same condition and its inputs cannot have changed. Before proposing removal, check what failure the caller would see and when. A preview can report a conflict early, but it cannot prevent a later write from committing stale data; the write-time check still has work to do. Treat a catch or fallback that turns failure into success as a possible bug, not cosmetic clutter.
-- [ ] **False greens:** What wrong implementation would still pass? Does an update test start from a different value and read back the result? For a batch operation, what shows that the intended item changed? Exit zero or a nonzero total may say nothing about that item; a preview is not a commit.
-- [ ] **Test overlap:** For each case proposed for removal, name the failure it catches and the retained case or cheaper check that would still catch it. Equal expected outputs can exercise different writers; absent and zero need not mean the same thing. If nothing replaces the coverage, it is not duplication: use the [admission](../../../doc/development/test/scope.md#the-admission-rule) and [removal](../../../doc/development/test/scope.md#removal) rules to justify any loss.
-- [ ] **Docs and comments:** Does the text give the reader the current rule, or just recount how it was written? Keep ordered steps when the order matters to the user, not because it was the order of implementation. For a command, check its prerequisites, what it can skip, and how to recognize success. Hold code comments to the [comment rules](../../../doc/development/coding-style.md#comments). If code and a documented guarantee disagree, report the discrepancy rather than deleting the guarantee. See [writing a page](../../../doc/development/documentation.md#writing-a-page) and [facts and evidence](../../../doc/development/documentation.md#facts-and-evidence).
+If the patch drops a guard, test, or documented guarantee, show what still
+protects the behavior or which agreed requirement superseded it. Otherwise,
+report what callers lose. Rewriting tests and docs to match the implementation
+does not establish intent.
 
-## Report or fix
+## Review or edit
 
-Report findings, not a work diary. Group by consequence, not by file or by the order of edits and test runs. For each finding, cite the line or removed hunk, the evidence, and the smallest safe change. Distinguish what the patch introduced from pre-existing issues it exposed; leave the latter out of the fix unless requested. Label suspicions as unverified. Say why a tempting deletion should stay when that prevents repeating the same review debate. "No findings" is a valid result.
+For a review, a bare skill name, or an ambiguous request, report without
+editing. There is no deletion quota. “No findings” is a valid result.
+For each finding, cite the line or removed hunk, evidence, and smallest safe change.
+Consult [write-tests](../write-tests/SKILL.md) or [write-docs](../write-docs/SKILL.md)
+for findings about tests or docs, even in a read-only review.
 
-For findings about tests or documentation, consult [write-tests](../write-tests/SKILL.md) or [write-docs](../write-docs/SKILL.md) even in a read-only review. If cleanup is authorized, verify the behavior it could affect using [validation and review](../../../doc/development/test/validation-and-review.md#validation). Distinguish inspected source from executed checks; do not present evidence from an older patch as a run on the new one. Cleanup alone does not authorize staging, committing, or publishing.
+An explicit cleanup request authorizes behavior-preserving edits to the patch.
+Leave untracked user work alone. Get agreement before changing behavior or a
+public contract. Cleanup alone does not authorize staging, committing, or publishing.
+
+[Validate the revised patch](../../../doc/development/test/validation-and-review.md#validation)
+and distinguish what you ran from what you inspected.

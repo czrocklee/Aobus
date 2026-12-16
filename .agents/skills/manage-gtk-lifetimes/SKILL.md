@@ -1,49 +1,49 @@
 ---
 name: manage-gtk-lifetimes
-description: Review or change app/linux-gtk/ widget lifetimes, signals, Gio actions, replaceable dependencies, view rebuilds, async callbacks, and popover first layout. Skip pure UIModel policy, non-GTK frontends, and static GTK layout or styling.
+description: Review or change GTK widget lifetimes, signals, Gio actions, view rebuilds, replaceable dependencies, async callbacks, or popover first layout in app/linux-gtk/. Skip pure UIModel policy and static layout or styling.
 ---
 
 # Manage GTK lifetimes
 
-Review is read-only unless fixes are requested.
+**What can still call, retain, or display the old object after replacement?**
 
-- **Owners and rebuilds.** Name the C++ owner, GTK parent, emitter, and receiver,
-  and what can replace or retire them. Keep each connection or attachment within
-  the shortest lifetime it depends on. For rebuilds, trace
-  [generation teardown](../../../doc/development/gtk-lifetime.md#view-generations)
-  and check what [crosses lifetimes](../../../doc/development/gtk-lifetime.md#cross-lifetime-data).
-  If a widget, gesture, bound action, or view generation would be destroyed in
-  its own callback, queue retirement on the GTK main context so dispatch can
-  unwind. The owner must be able to cancel the pending callback.
-- **Signals and rebinding.** For [signal connections](../../../doc/development/gtk-lifetime.md#signal-connections),
-  flag a synchronous or owner-bounded raw `this` capture only if you can show how
-  the emitter outlives the receiver or calls back into it during teardown. A
-  `sigc::scoped_connection` alone doesn't follow a replacement; check the
-  [outer watcher, rebinding, and reconciliation](../../../doc/development/gtk-lifetime.md#replaceable-dependencies).
-- **Actions.** For [action maps and attached groups](../../../doc/development/gtk-lifetime.md#action-maps-and-attached-groups),
-  check that retirement disconnects handlers before removal and removes an action
-  only if that exact object is still installed. A retained old action must be
-  inert; the activation context and its window and anchor are synchronous borrows.
-  An action handler must not destroy its registration synchronously.
-- **Async completion.** For an [owner-member coroutine](../../../doc/development/gtk-lifetime.md#signal-connections)
-  awaiting a runtime task, capture stable service input and create one
-  `MainContextCallbackScope`-guarded presentation closure before suspension.
-  After that `co_await`, invoke only the closure: no owner read or second
-  main-context hop. For [dialog workflows](../../../doc/system/frontend/gtk.md#dialog-failure-and-cancellation),
-  check presentation invalidation separately from cancellation and committed
-  data delivery.
-- **Popover lifetime and first layout.** Check explicit, idempotent detach.
-  Render size-determining contents from current state before first presentation;
-  a show or map handler can be too late. Keep contents current on every open and
-  while open. See
-  [transient attachments](../../../doc/development/gtk-lifetime.md#transient-attachments)
-  and verify real first presentation through the popover's
-  [own first native layout](../../../doc/development/test/uimodel-and-gtk.md#popover-first-layout),
-  not just its attachment or an event drain.
+Trace the C++ owner, GTK parent, emitter, and receiver through [teardown](../../../doc/development/gtk-lifetime.md#view-generations).
+A raw `this` capture alone isn't a finding in a synchronous or owner-bounded
+callback. For a retained callback, identify [what prevents it](../../../doc/development/gtk-lifetime.md#signal-connections)
+from reaching the receiver during or after teardown. Review without editing
+unless fixes are requested.
 
-Use [focused GTK lifecycle validation](../../../doc/development/gtk-lifetime.md#validation)
-to prove replacement or retirement, not just construction. See
-[Driving GTK behavior](../../../doc/development/test/uimodel-and-gtk.md#driving-gtk-behavior)
-for how to exercise the affected path, and
-[UIModel and GTK testing](../../../doc/development/test/uimodel-and-gtk.md)
-for test layering and shared fixtures.
+## Replace a live object
+
+A scoped connection stops late emissions but doesn't [follow a replacement](../../../doc/development/gtk-lifetime.md#replaceable-dependencies).
+Show that emissions from the old source no longer affect the view and that
+rebinding reflects the new state without waiting for another signal. Check
+[what crosses generations](../../../doc/development/gtk-lifetime.md#cross-lifetime-data)
+when a view rebuilds.
+
+For [Gio actions](../../../doc/development/gtk-lifetime.md#action-maps-and-attached-groups),
+disconnect handlers before removing names. A retained old action must be inert
+and a same-name replacement must survive. Borrow the activation context, window,
+and anchor only during the call.
+
+## Retire during dispatch or suspension
+
+If a callback would destroy its own widget, gesture, action registration, or
+view generation, defer retirement on the GTK main context until dispatch
+unwinds. The owner must be able to cancel that callback.
+
+In an [owner-member coroutine](../../../doc/development/gtk-lifetime.md#signal-connections),
+capture stable inputs and build one `MainContextCallbackScope`-guarded
+presentation closure before awaiting a Runtime task. After `co_await`, call
+only that closure, without reading the owner or scheduling a second hop.
+[Closing a dialog](../../../doc/system/frontend/gtk.md#dialog-failure-and-cancellation)
+can invalidate presentation without undoing a committed write.
+
+## Prove the first open works
+
+Populate size-determining content before presenting a [popover](../../../doc/development/gtk-lifetime.md#transient-attachments);
+`show` or `map` can be too late. Refresh on reopen and while open, and make
+detachment idempotent. Verify the same popover stays open through
+[its own first native layout](../../../doc/development/test/uimodel-and-gtk.md#popover-first-layout);
+draining events cannot prove that. Other [lifecycle tests](../../../doc/development/gtk-lifetime.md#validation)
+should exercise replacement or retirement, not just construction.

@@ -1,21 +1,23 @@
 ---
 name: diagnose-issue
-description: Reproduce and root-cause Aobus build failures, failing tests, crashes, hangs, and ASan/TSan failures; apply a fix when requested. Do not load for static code review or writing/reviewing test suites.
+description: Diagnose build failures, failing or flaky tests, crashes, hangs, and sanitizer reports (ASan, UBSan, TSan), or verify a fix. Skip static code review and test authoring.
 ---
 
 # Diagnose an Aobus issue
 
-Diagnosis permits reproduction and inspection; source edits require a fix
-request. Preserve the original reproducer—a passing retry never explains an
-intermittent failure.
+Preserve the original reproducer. A passing retry doesn't explain an intermittent
+failure. Look for a cause that explains both outcomes. Edit source only when
+a fix is requested.
 
-- Route target selection, `--test_filter` rules, and host prerequisites through
-  [test suites](../../../doc/development/test/test-suite.md), and cross-thread
-  races, deadlocks, or sanitizer failures through
-  [concurrency and sanitizer validation](../../../doc/development/test/concurrency-and-sanitizer.md)
-  ([sanitizer findings](../../../doc/development/test/concurrency-and-sanitizer.md#sanitizer-findings)).
-- Executing an existing test binary directly is diagnostic reuse only: it
-  neither validates edited C++ nor starts the private display, D-Bus, or audio
-  services managed by `./ao check`.
-- For `app/linux-gtk/` signal lifetimes, replaceable dependencies, or widget
-  teardown, load `manage-gtk-lifetimes`.
+Check that the [owning target and filter](../../../doc/development/test/test-suite.md#ordinary-selection-and-focused-filters)
+actually ran the failing case. Even inside shell quotes, Catch2 treats a comma
+as OR unless escaped as `\,`. Running an existing binary directly neither
+validates edited C++ nor starts the [private Linux fixtures](../../../doc/development/test/test-suite.md#complete-validation-and-native-prerequisites).
+
+For [races and hangs](../../../doc/development/test/concurrency-and-sanitizer.md#review-model-and-race-matrix),
+trace who can still run and what each participant is waiting for. Follow
+[GTK lifetimes](../manage-gtk-lifetimes/SKILL.md) for signals, replacement,
+and teardown. Reproduce and verify [sanitizer findings](../../../doc/development/test/concurrency-and-sanitizer.md#sanitizer-findings)
+with `bazel test --nocache_test_results` and the applicable `--config=asan`
+or `--config=tsan`. On Linux and macOS, `--config=asan` also runs UBSan.
+Checking compile flags alone never runs the case.

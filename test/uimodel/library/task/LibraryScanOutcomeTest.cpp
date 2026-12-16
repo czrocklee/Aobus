@@ -255,7 +255,7 @@ namespace ao::uimodel::test
     REQUIRE(catalogRes);
     auto const message = formatLibraryScanMessage(*catalogRes, outcome);
     CHECK(message.contains("音乐/image.flac"));
-    CHECK(message.contains("请移除该音轨后重新扫描以分割文件"));
+    CHECK(message.contains("请移除该曲目后重新扫描以分割文件"));
     CHECK_FALSE(message.contains("English runtime wording"));
   }
 
