@@ -217,6 +217,11 @@ namespace ao::tui
       });
   }
 
+  std::uint64_t LibraryController::focusGeneration() const
+  {
+    return _workspace.focusGeneration();
+  }
+
   std::string LibraryController::emptyStateText() const
   {
     if (!_viewSyncError.empty())

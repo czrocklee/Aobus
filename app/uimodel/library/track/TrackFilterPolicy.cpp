@@ -4,6 +4,7 @@
 #include "TrackFilterPolicy.h"
 
 #include <ao/query/Parser.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 #include <ao/utility/String.h>
 
 #include <cstddef>
@@ -14,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace ao::uimodel::detail
+namespace ao::uimodel
 {
   namespace
   {
@@ -155,7 +156,10 @@ namespace ao::uimodel::detail
 
     return position < text.size() && isExpressionVariablePrefix(text[position]);
   }
+} // namespace ao::uimodel
 
+namespace ao::uimodel::detail
+{
   std::vector<std::string> splitQuickFilterTerms(std::string_view text)
   {
     auto result = std::vector<std::string>{};

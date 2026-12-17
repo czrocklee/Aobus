@@ -186,19 +186,32 @@ namespace ao::tui
 
   bool ShellInteractionModel::tryEditInput(ftxui::Event const& event)
   {
-    if (!_input.tryApplyEvent(event))
+    auto const previous = _input.cursor();
+    bool const edited = _input.tryApplyEvent(event);
+
+    if (edited || _input.cursor() != previous)
     {
-      return false;
+      clearCommandCompletion();
     }
 
-    _inputTouched = true;
-    _optHistoryIndex.reset();
-    return true;
+    if (edited)
+    {
+      _inputTouched = true;
+      _optHistoryIndex.reset();
+    }
+
+    return edited;
   }
 
   bool ShellInteractionModel::tryMoveInputCursor(std::int32_t const column)
   {
-    return _input.tryMoveToCell(column);
+    if (!_input.tryMoveToCell(column))
+    {
+      return false;
+    }
+
+    clearCommandCompletion();
+    return true;
   }
 
   void ShellInteractionModel::rememberInput()
@@ -324,24 +337,6 @@ namespace ao::tui
     clearCommandCompletion();
   }
 
-  void ShellInteractionModel::insertInputText(std::string_view const text)
-  {
-    if (_input.tryInsert(text))
-    {
-      _inputTouched = true;
-      _optHistoryIndex.reset();
-    }
-  }
-
-  void ShellInteractionModel::backspaceInput()
-  {
-    if (_input.tryBackspace())
-    {
-      _inputTouched = true;
-      _optHistoryIndex.reset();
-    }
-  }
-
   void ShellInteractionModel::closeInput()
   {
     _inputMode = ShellInputMode::None;
@@ -350,21 +345,18 @@ namespace ao::tui
     clearCommandCompletion();
   }
 
-  void ShellInteractionModel::setCommandCompletion(std::optional<CommandCompletionResult> optCompletion)
+  void ShellInteractionModel::updateCommandCompletion(CommandCompletionResponse response)
   {
-    _completionNavigated = false;
-    _completion.set(std::move(optCompletion));
+    _completion.update(std::move(response));
   }
 
   bool ShellInteractionModel::tryMoveCommandCompletion(std::int32_t const delta)
   {
-    _completionNavigated = true;
     return _completion.tryMoveSelection(delta);
   }
 
   bool ShellInteractionModel::tryMoveCommandCompletionByPage(std::int32_t const delta)
   {
-    _completionNavigated = true;
     return _completion.tryMoveSelectionByPage(delta);
   }
 
@@ -377,13 +369,11 @@ namespace ao::tui
 
     _inputTouched = true;
     _optHistoryIndex.reset();
-    clearCommandCompletion();
     return true;
   }
 
   void ShellInteractionModel::clearCommandCompletion()
   {
-    _completionNavigated = false;
     _completion.clear();
   }
 

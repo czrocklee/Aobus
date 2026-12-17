@@ -497,6 +497,7 @@ namespace ao::rt::test
       [&session, &runtime]
       {
         session.owner.beginClosing();
+        session.completion.stopQuickPreparation();
         runtime.requestStop();
         runtime.join();
       });

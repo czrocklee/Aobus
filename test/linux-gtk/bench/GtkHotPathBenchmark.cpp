@@ -8,11 +8,13 @@
 // than a headless approximation. Timings are printed as "BENCH <name> ..." lines
 // and read from the test log.
 
+#include "app/GtkMainContextExecutor.h"
 #include "completion/EntryCompletionController.h"
 #include "image/ImageCache.h"
 #include "image/ResourceImageLoader.h"
 #include "test/MessageCatalogTestSupport.h"
 #include "test/TestFixtureSupport.h"
+#include "test/library/MusicLibraryTestSupport.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/linux-gtk/GtkApplicationTestSupport.h"
@@ -35,6 +37,7 @@
 #include <ao/library/MusicLibrary.h>
 #include <ao/library/TrackBuilder.h>
 #include <ao/rt/AppRuntime.h>
+#include <ao/rt/ConfigStore.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/ViewState.h>
 #include <ao/rt/VirtualListIds.h>
@@ -43,11 +46,13 @@
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/library/LibraryChanges.h>
+#include <ao/rt/library/LibraryDurability.h>
 #include <ao/rt/projection/TrackListProjection.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <gdk/gdkenums.h>
 #include <gdk/gdkkeysyms.h>
 #include <gdkmm/frameclock.h>
@@ -70,6 +75,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <format>
 #include <memory>
 #include <optional>
@@ -77,6 +83,7 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -93,7 +100,9 @@ namespace ao::gtk::bench
     constexpr std::size_t kWindowColumns = 10;
     constexpr std::size_t kTimingRuns = 9;
 
-    std::vector<TrackId> seedLibrary(library::MusicLibrary& library, std::size_t const count)
+    std::vector<TrackId> seedLibrary(library::MusicLibrary& library,
+                                     std::size_t const count,
+                                     bool const withHan = false)
     {
       auto transaction = library::test::writeTransaction(library);
       auto trackIds = std::vector<TrackId>{};
@@ -108,7 +117,7 @@ namespace ao::gtk::bench
           {
             auto builder = library::TrackBuilder::makeEmpty();
             // Named spec: the builder stores non-owning views into it.
-            auto const spec = library::test::TrackSpec{
+            auto spec = library::test::TrackSpec{
               .title = std::format("Track {:05}", index),
               .artist = std::format("Artist {:03}", index % 100),
               .album = std::format("Album {:04}", index % 1000),
@@ -117,6 +126,16 @@ namespace ao::gtk::bench
               .uri = std::format("music/track_{}.flac", index),
               .duration = std::chrono::minutes{3},
             };
+            if (withHan)
+            {
+              spec.artist = index == 0 ? "周杰倫" : std::format("王菲{:04}", index % 5000);
+
+              if (index == 0)
+              {
+                spec.title = "Zhou Live";
+              }
+            }
+
             library::test::applyTrackSpec(builder, spec);
             trackIds.push_back(
               ao::test::requireValue(writer.create(builder, library::FileManifestBuilder::makeEmpty())));
@@ -441,7 +460,20 @@ namespace ao::gtk::bench
       }
     };
 
-    void measureQuickFilter(TrackQuickFilter& filter, char const* prefix, QuickFilterSamples& samples)
+    void presentFocused(test::GtkWindowFixture& window, TrackQuickFilter& filter)
+    {
+      window.mount(filter);
+      window.present();
+      auto const focusPtr = test::findController<Gtk::EventControllerFocus>(filter.entry());
+      REQUIRE(focusPtr);
+      REQUIRE(filter.entry().grab_focus());
+      REQUIRE(test::tryPumpGtkEventsUntil([&] { return focusPtr->contains_focus(); }));
+    }
+
+    void measureQuickFilter(TrackQuickFilter& filter,
+                            char const* prefix,
+                            QuickFilterSamples& samples,
+                            bool const expectPending)
     {
       auto& entry = filter.entry();
       auto* const textWidget = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
@@ -508,9 +540,8 @@ namespace ao::gtk::bench
       auto const start = nowNs();
       ::g_signal_emit_by_name(textWidget, "insert-at-cursor", prefix);
       auto const returnedAt = nowNs();
+      bool const pending = modelAt == 0;
 
-      // Bound the optional signal wait, not the time allowed for a usable row to appear.
-      auto const observationDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{100};
       auto const allocatedFirstRow = [&]
       {
         auto const* const row = test::findWidgetByClass<Gtk::Label>(*list, "ao-query-completion-row-title");
@@ -519,9 +550,20 @@ namespace ao::gtk::bench
       REQUIRE(test::tryPumpGtkEventsUntil(
         [&]
         {
-          auto const observationDone =
-            layoutAt != 0 || painted || std::chrono::steady_clock::now() >= observationDeadline;
-          return unmapped || modelChanges > 1 || (observationDone && allocatedFirstRow() != nullptr);
+          if (unmapped || modelChanges > 1)
+          {
+            return true;
+          }
+
+          if (modelAt == 0)
+          {
+            return false;
+          }
+
+          // A pending build must not consume the observation window for the popup's own layout.
+          auto const elapsed = std::chrono::nanoseconds{nowNs() - std::max(modelAt, returnedAt)};
+          return (layoutAt != 0 || painted || elapsed >= std::chrono::milliseconds{100}) &&
+                 allocatedFirstRow() != nullptr;
         }));
       realizeConnection.disconnect();
       paintConnection.disconnect();
@@ -529,6 +571,7 @@ namespace ao::gtk::bench
 
       // A later replacement must not make an earlier, stale publication look correct.
       REQUIRE_FALSE(unmapped);
+      REQUIRE(pending == expectPending);
       REQUIRE(modelAt != 0);
       REQUIRE(modelChanges == 1);
       REQUIRE(filter.text() == prefix);
@@ -564,12 +607,19 @@ namespace ao::gtk::bench
     }
   } // namespace
 
-  TEST_CASE("GTK bench - Quick Filter entry to usable suggestions")
+  TEST_CASE("GTK bench - Quick Filter entry to usable suggestions", "[concurrency]")
   {
     [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    bool const prepared = GENERATE(false, true);
     auto fixture =
       GtkRuntimeFixture{[](library::MusicLibrary& library) { std::ignore = seedLibrary(library, kTrackCount); }};
     auto& runtime = fixture.runtime();
+
+    if (prepared)
+    {
+      runtime.completion().enableQuickPreparation(nullptr);
+    }
+
     REQUIRE(runtime.workspace().navigate({.target = rt::GlobalViewKind::AllTracks}));
     drainGtkEvents();
 
@@ -585,28 +635,198 @@ namespace ao::gtk::bench
                                      ao::test::englishMessageCatalog(),
                                      [](auto, auto) { return sigc::connection{}; }};
       auto window = test::GtkWindowFixture{};
-      window.mount(filter);
-      window.present();
-      auto const focusPtr = test::findController<Gtk::EventControllerFocus>(filter.entry());
-      REQUIRE(focusPtr);
-      REQUIRE(filter.entry().grab_focus());
-      REQUIRE(test::tryPumpGtkEventsUntil([&] { return focusPtr->contains_focus(); }));
+      presentFocused(window, filter);
 
-      // Only the first widget pays for the service snapshot. Subsequent pairs share that snapshot,
-      // but only the second edit reuses the same widget. Change the prefix to expose stale rows.
-      measureQuickFilter(filter, run % 2 == 0 ? "1" : "2", run == 0 ? first : fresh);
+      // Fresh widgets reuse the service's prepared index or its synchronous aggregate.
+      measureQuickFilter(filter, run % 2 == 0 ? "1" : "2", run == 0 ? first : fresh, prepared && run == 0);
 
       if (run != 0)
       {
         filter.setText("");
         drainGtkEvents();
-        measureQuickFilter(filter, run % 2 == 0 ? "2" : "1", warm);
+        measureQuickFilter(filter, run % 2 == 0 ? "2" : "1", warm, false);
       }
     }
 
-    first.print("first-service");
-    fresh.print("fresh-widget");
-    warm.print("warm-widget");
+    first.print(prepared ? "prepared-first-service" : "first-service");
+    fresh.print(prepared ? "prepared-fresh-widget" : "fresh-widget");
+    warm.print(prepared ? "prepared-warm-widget" : "warm-widget");
+  }
+
+  TEST_CASE("GTK bench - Quick Filter ICU suggestions during typing", "[concurrency]")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    bool const miss = GENERATE(false, true);
+    auto const temp = ao::test::TempDir{};
+    auto const root = temp.path() / "music";
+    auto const database = temp.path() / "db";
+    std::filesystem::create_directories(root);
+    std::filesystem::create_directories(database);
+    {
+      auto library = library::test::makeTestMusicLibrary(root, database);
+      std::ignore = seedLibrary(library, kTrackCount, true);
+    }
+
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto owner = ao::test::requireValue(rt::AppRuntimeOwner::open(rt::AppRuntimeDependencies{
+      .executorPtr = std::make_unique<GtkMainContextExecutor>(),
+      .musicRoot = root,
+      .databasePath = database,
+      .musicLibraryPinnedMapBytes = library::test::kTestMusicLibraryMapBytes,
+      .musicLibraryDurability = rt::LibraryDurability::Unflushed,
+      .workspaceConfigStorePtr = std::make_unique<rt::ConfigStore>(temp.path() / "config.yaml"),
+      .completionAliasPolicy = policyPtr.get(),
+    }));
+    auto& runtime = owner.runtime();
+    auto& completion = runtime.completion();
+    completion.enableQuickPreparation(i18n::createIcuCompletionAliasPolicy());
+    REQUIRE(runtime.workspace().navigate({.target = rt::GlobalViewKind::AllTracks}));
+    auto filter = TrackQuickFilter{completion,
+                                   runtime.views(),
+                                   runtime.workspace(),
+                                   ao::test::englishMessageCatalog(),
+                                   [](auto, auto) { return sigc::connection{}; }};
+    auto window = test::GtkWindowFixture{};
+    presentFocused(window, filter);
+    auto* const text = ::gtk_editable_get_delegate(GTK_EDITABLE(filter.entry().gobj()));
+    REQUIRE(GTK_IS_TEXT(text));
+    auto* const popover = test::findWidgetByClass<Gtk::Popover>(filter.entry(), "ao-query-completion-popover");
+    REQUIRE(popover != nullptr);
+    auto* const list = test::findWidget<Gtk::ListView>(*popover);
+    REQUIRE(list != nullptr);
+    auto const modelPtr = std::dynamic_pointer_cast<Gtk::SingleSelection>(list->get_model());
+    REQUIRE(modelPtr);
+    REQUIRE(modelPtr->get_n_items() == 0);
+
+    // Both readiness notifications can run before the popup's first frame.
+    auto publications = std::vector<std::int64_t>{};
+    publications.reserve(2);
+    bool appended = true;
+    auto itemsConnection = sigc::scoped_connection{modelPtr->signal_items_changed().connect(
+      [&](auto position, auto removed, auto added)
+      {
+        appended = appended && position == publications.size() && removed == 0 && added == 1;
+        publications.push_back(nowNs());
+      })};
+    bool unmapped = false;
+    auto const unmapConnection = sigc::scoped_connection{popover->signal_unmap().connect([&] { unmapped = true; })};
+    std::size_t readyCount = 0;
+    std::size_t literalPublications = 0;
+    std::int64_t readyAt = 0;
+    // Signal delivers in connection order, after the filter's synchronous refresh.
+    auto const subscription = completion.onQuickReady(
+      [&]
+      {
+        readyAt = nowNs();
+
+        if (++readyCount == 1)
+        {
+          literalPublications = publications.size();
+        }
+      });
+
+    auto const contextPtr = Glib::MainContext::get_default();
+    std::int64_t ownerMax = 0;
+    auto const typeBurst = [&](std::string_view keys)
+    {
+      std::int64_t editMax = 0;
+
+      for (char const key : keys)
+      {
+        auto const chunk = std::string{key};
+        auto const start = nowNs();
+        ::g_signal_emit_by_name(text, "insert-at-cursor", chunk.c_str());
+        editMax = std::max(editMax, nowNs() - start);
+      }
+
+      ownerMax = std::max(ownerMax, editMax);
+      return editMax;
+    };
+    auto const prefix = std::string_view{miss ? "zhoujielum" : "zhou"};
+    auto const deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+    auto const start = nowNs();
+    auto const coldEditMax = typeBurst(prefix);
+
+    // Time nonblocking dispatches, not the wait for worker completion or a GTK frame.
+    bool settled = false;
+
+    while (!settled && std::chrono::steady_clock::now() < deadline)
+    {
+      auto const before = nowNs();
+
+      if (!contextPtr->iteration(false))
+      {
+        std::this_thread::yield();
+        continue;
+      }
+
+      ownerMax = std::max(ownerMax, nowNs() - before);
+
+      if (readyCount >= 2)
+      {
+        auto const* const alias = test::findLabelByText(*list, "周杰倫");
+
+        settled =
+          miss || (alias != nullptr && alias->get_mapped() && alias->get_width() > 0 && alias->get_height() > 0);
+      }
+    }
+
+    itemsConnection.disconnect();
+    REQUIRE(settled);
+    REQUIRE(readyCount == 2);
+    REQUIRE(literalPublications == (miss ? 0U : 1U));
+    REQUIRE(filter.text().raw() == prefix);
+    REQUIRE_FALSE(unmapped);
+    auto const detail = std::format("tracks={} numbered-han-artists=5000 debounce=disabled", kTrackCount);
+
+    if (miss)
+    {
+      // A hidden popup alone cannot distinguish a miss from a pending lookup or an alias failure.
+      auto probe = uimodel::TrackFilterCompleter{completion};
+      auto const result = probe.query(prefix, prefix.size());
+      REQUIRE(result.status.isDefinitive());
+      REQUIRE_FALSE(result.optResult);
+      REQUIRE(publications.empty());
+      REQUIRE_FALSE(popover->get_visible());
+      std::println("BENCH quick-filter-icu-near-miss prefix={} edit_max_ns={} final_ready_ns={} owner_max_ns={} {}",
+                   prefix,
+                   coldEditMax,
+                   readyAt - start,
+                   ownerMax,
+                   detail);
+      return;
+    }
+
+    REQUIRE(publications.size() == 2);
+    REQUIRE(appended);
+    REQUIRE(popover->get_mapped());
+    REQUIRE(test::findLabelByText(*list, "Zhou Live") != nullptr);
+    REQUIRE(test::findLabelByText(*list, "周杰倫") != nullptr);
+    auto const warmEditMax = typeBurst("jielun");
+    REQUIRE(filter.text() == "zhoujielun");
+    REQUIRE(modelPtr->get_n_items() == 1);
+    REQUIRE_FALSE(unmapped);
+    REQUIRE(popover->get_mapped());
+    auto const keyPtr = test::findControllerIf<Gtk::EventControllerKey>(
+      filter.entry(),
+      [](auto const& controller) { return controller.get_propagation_phase() == Gtk::PropagationPhase::CAPTURE; });
+    REQUIRE(keyPtr);
+    gboolean handled = FALSE;
+    auto const beforeAccept = nowNs();
+    ::g_signal_emit_by_name(keyPtr->gobj(), "key-pressed", GDK_KEY_Return, 0U, GdkModifierType{}, &handled);
+    ownerMax = std::max(ownerMax, nowNs() - beforeAccept);
+    REQUIRE(handled == TRUE);
+    REQUIRE(filter.text() == "\"周杰倫\"");
+    REQUIRE_FALSE(popover->get_visible());
+    std::println("BENCH quick-filter-icu-hit prefix={} edit_max_ns={} literal_model_ns={} final_model_ns={} "
+                 "suffix=jielun suffix_edit_max_ns={} owner_max_ns={} {}",
+                 prefix,
+                 coldEditMax,
+                 publications[0] - start,
+                 publications[1] - start,
+                 warmEditMax,
+                 ownerMax,
+                 detail);
   }
 
   TEST_CASE("GTK bench - track page filter commit with a realized column view")

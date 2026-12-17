@@ -2,170 +2,72 @@
 // Copyright (c) 2024-2026 Aobus Contributors
 
 #include "TrackFilterPolicy.h"
-#include <ao/query/Expression.h>
-#include <ao/query/Serializer.h>
-#include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
-#include <ao/rt/completion/CompletionService.h>
-#include <ao/rt/completion/CompletionText.h>
-#include <ao/rt/completion/CompletionVocabulary.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
-#include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <optional>
-#include <span>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 namespace ao::uimodel
 {
-  namespace
-  {
-    bool isRankedBefore(rt::VocabularyEntry const& lhs, rt::VocabularyEntry const& rhs)
-    {
-      return lhs.frequency > rhs.frequency || (lhs.frequency == rhs.frequency && lhs.value < rhs.value);
-    }
-
-    void insertRanked(std::vector<rt::VocabularyEntry const*>& matches,
-                      rt::VocabularyEntry const& entry,
-                      std::size_t const limit)
-    {
-      auto const position = std::ranges::lower_bound(matches,
-                                                     &entry,
-                                                     [](rt::VocabularyEntry const* lhs, rt::VocabularyEntry const* rhs)
-                                                     { return isRankedBefore(*lhs, *rhs); });
-
-      if (matches.size() < limit)
-      {
-        matches.insert(position, &entry);
-      }
-      else if (position != matches.end())
-      {
-        matches.insert(position, &entry);
-        matches.pop_back();
-      }
-    }
-
-    std::vector<rt::VocabularyEntry const*> bestMatches(std::span<rt::VocabularyEntry const> vocabulary,
-                                                        std::string_view prefix,
-                                                        std::size_t limit)
-    {
-      auto directMatches = std::vector<rt::VocabularyEntry const*>{};
-      auto wordMatches = std::vector<rt::VocabularyEntry const*>{};
-      directMatches.reserve(limit + 1);
-      wordMatches.reserve(limit + 1);
-
-      for (auto const& entry : vocabulary)
-      {
-        auto const optMatchOffset = rt::findCompletionWordPrefixInsensitive(entry.value, prefix);
-
-        if (!optMatchOffset)
-        {
-          continue;
-        }
-
-        insertRanked(*optMatchOffset == 0 ? directMatches : wordMatches, entry, limit);
-      }
-
-      auto matches = std::move(directMatches);
-      auto const appendBucket = [&](std::vector<rt::VocabularyEntry const*> const& bucket)
-      {
-        auto const count = std::min(bucket.size(), limit - matches.size());
-        matches.insert(matches.end(), bucket.begin(), bucket.begin() + static_cast<std::ptrdiff_t>(count));
-      };
-
-      if (matches.size() < limit)
-      {
-        appendBucket(wordMatches);
-      }
-
-      if (matches.size() >= limit)
-      {
-        return matches;
-      }
-
-      auto const optAliasKey = rt::makeCompletionAliasPrefixKey(prefix);
-
-      if (!optAliasKey)
-      {
-        return matches;
-      }
-
-      auto aliasMatches = std::vector<rt::VocabularyEntry const*>{};
-      auto const aliasLimit = limit - matches.size();
-      aliasMatches.reserve(aliasLimit + 1);
-
-      for (auto const& entry : vocabulary)
-      {
-        if (rt::matchesCompletionVocabularyAlias(entry, prefix, *optAliasKey))
-        {
-          insertRanked(aliasMatches, entry, aliasLimit);
-        }
-      }
-
-      appendBucket(aliasMatches);
-      return matches;
-    }
-  } // namespace
-
   TrackFilterCompleter::TrackFilterCompleter(rt::CompletionService& vocabulary)
-    : _vocabulary{vocabulary}, _expressionCompleter{vocabulary}
+    : _quickMatcher{vocabulary}, _expressionCompleter{vocabulary}
   {
+  }
+
+  rt::CompletionResponse TrackFilterCompleter::query(std::string_view text, std::size_t cursor, std::size_t limit)
+  {
+    return lookup(text, cursor, limit, true);
   }
 
   std::optional<rt::CompletionResult> TrackFilterCompleter::complete(std::string_view text,
                                                                      std::size_t cursor,
                                                                      std::size_t limit)
   {
+    return lookup(text, cursor, limit, false).optResult;
+  }
+
+  rt::CompletionResponse TrackFilterCompleter::lookup(std::string_view text,
+                                                      std::size_t cursor,
+                                                      std::size_t limit,
+                                                      bool allowPending)
+  {
     if (cursor > text.size() || limit == 0)
     {
-      return std::nullopt;
+      return {};
     }
 
-    if (detail::isExplicitTrackFilterExpression(text))
+    if (isExplicitTrackFilterExpression(text))
     {
-      return _expressionCompleter.complete(text, cursor, limit);
+      return {.optResult = _expressionCompleter.complete(text, cursor, limit)};
     }
 
     auto const optToken = detail::analyzeQuickFilterCompletion(text, cursor);
 
     if (!optToken)
     {
-      return std::nullopt;
+      return {};
     }
 
-    auto const resultLimit = std::min(limit, rt::kCompletionResultLimit);
-    auto const vocabulary = _vocabulary.aggregateValues(rt::TrackValueVocabularySpec{
-      .fields = std::span{detail::kQuickFilterFields},
-      .includeTags = true,
-    });
-    auto const matches = bestMatches(vocabulary, optToken->prefix, resultLimit);
-
-    if (matches.empty())
-    {
-      return std::nullopt;
-    }
-
-    auto items = std::vector<rt::CompletionItem>{};
-    items.reserve(matches.size());
-
-    for (auto const* const entry : matches)
-    {
-      items.push_back(rt::CompletionItem{
-        .displayText = entry->value,
-        .insertText = query::serialize(query::ConstantExpression{entry->value}),
-        .detail = rt::CompletionDetail::makeUsageFrequency(entry->frequency),
-        .rank = static_cast<std::uint32_t>(items.size()),
-      });
-    }
-
-    return rt::CompletionResult{
-      .replaceBegin = optToken->replaceBegin,
-      .replaceEnd = optToken->replaceEnd,
-      .items = std::move(items),
+    auto matches = allowPending ? _quickMatcher.query(optToken->prefix, limit)
+                                : rt::QuickFilterMatches{.items = _quickMatcher.complete(optToken->prefix, limit)};
+    auto response = rt::CompletionResponse{
+      .optResult = std::nullopt,
+      .status = matches.status,
     };
+
+    if (!matches.items.empty())
+    {
+      response.optResult = rt::CompletionResult{
+        .replaceBegin = optToken->replaceBegin,
+        .replaceEnd = optToken->replaceEnd,
+        .items = std::move(matches.items),
+      };
+    }
+
+    return response;
   }
 } // namespace ao::uimodel

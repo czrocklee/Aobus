@@ -75,6 +75,7 @@ namespace ao::tui
     std::uint64_t trackRowsRevision() const noexcept { return _trackRowsRevision; }
     ListId currentListId() const noexcept { return _currentListId; }
     rt::ViewId activeViewId() const noexcept { return _activeViewId; }
+    std::uint64_t focusGeneration() const;
     std::int32_t selectedPresentation() const noexcept { return _selectedPresentation; }
     std::int32_t selectedTrack() const noexcept { return _selectedTrack; }
     std::unordered_set<TrackId> const& markedIds() const noexcept { return _markedIds; }

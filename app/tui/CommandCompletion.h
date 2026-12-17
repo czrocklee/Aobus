@@ -11,7 +11,6 @@
 
 #include <cstddef>
 #include <functional>
-#include <optional>
 #include <span>
 #include <string_view>
 
@@ -19,18 +18,26 @@ namespace ao::tui
 {
   inline constexpr std::size_t kInputCompletionResultLimit = 8;
 
+  using FilterQuery =
+    std::function<rt::CompletionResponse(std::string_view text, std::size_t cursor, std::size_t limit)>;
+
   struct CommandCompletionContext final
   {
     std::span<rt::TrackPresentationPreset const> builtinPresentations{};
     std::span<rt::CustomTrackPresentationPreset const> customPresentations{};
     std::span<rt::TrackField const> sortableColumns{};
-    std::function<std::optional<rt::CompletionResult>(std::string_view text, std::size_t cursor, std::size_t limit)>
-      filterCompleter{};
+    FilterQuery filterCompleter{};
+    bool deferQuick = false;
   };
 
-  std::optional<CommandCompletionResult> completeCommandDraft(i18n::MessageCatalog const& textCatalog,
-                                                              std::string_view draft,
-                                                              std::size_t cursor,
-                                                              CommandCompletionContext const& context,
-                                                              std::size_t limit = kInputCompletionResultLimit);
+  CommandCompletionResponse queryFilterDraft(std::string_view text,
+                                             std::size_t cursor,
+                                             FilterQuery const& filterCompleter,
+                                             std::size_t limit = kInputCompletionResultLimit,
+                                             bool deferQuick = false);
+  CommandCompletionResponse completeCommandDraft(i18n::MessageCatalog const& textCatalog,
+                                                 std::string_view draft,
+                                                 std::size_t cursor,
+                                                 CommandCompletionContext const& context,
+                                                 std::size_t limit = kInputCompletionResultLimit);
 } // namespace ao::tui

@@ -6,6 +6,7 @@
 #include "test/library/WritableLibraryTestSupport.h"
 #include "test/perf/report/PerformanceReport.h"
 #include "test/runtime/AsyncTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/Error.h>
@@ -18,21 +19,23 @@
 #include <ao/library/TrackBuilder.h>
 #include <ao/rt/Log.h>
 #include <ao/rt/TrackField.h>
+#include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/CompletionService.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <format>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -52,22 +55,12 @@ namespace ao::rt::test
       "行かないで",
       "ﾊﾝﾊﾞｰﾄ",
     });
-    constexpr auto kRepresentativeQuickFilterFields = std::to_array({
-      TrackField::Title,
-      TrackField::Artist,
-      TrackField::Album,
-      TrackField::AlbumArtist,
-      TrackField::Genre,
-      TrackField::Composer,
-      TrackField::Work,
-    });
 
     struct Timing final
     {
       std::int64_t median = 0;
       std::int64_t percentile95 = 0;
       std::size_t resultSize = 0;
-      std::uint64_t checksum = 0;
     };
 
     struct VocabularyTiming final
@@ -79,7 +72,7 @@ namespace ao::rt::test
       Timing work;
     };
 
-    Timing summarize(std::span<std::int64_t> const samples, std::size_t resultSize, std::uint64_t checksum = 0)
+    Timing summarize(std::span<std::int64_t> const samples, std::size_t resultSize)
     {
       auto measurement = Measurement{};
       setPercentiles(measurement, samples);
@@ -87,14 +80,31 @@ namespace ao::rt::test
         .median = measurement.medianNs,
         .percentile95 = measurement.percentile95Ns,
         .resultSize = resultSize,
-        .checksum = checksum,
       };
+    }
+
+    void resetSnapshot(async::Runtime& asyncRuntime,
+                       async::LoopExecutor& executor,
+                       LibraryWriteLane const& writeLane,
+                       LibraryChanges const& changes)
+    {
+      auto const previousRevision = changes.appliedRevision();
+      auto resetRes =
+        runLoopTask(asyncRuntime,
+                    executor,
+                    executeInteractiveMutationAsync(
+                      writeLane.captureSubmission(),
+                      [](library::LibraryWrite&) -> Result<OperationOutcome<bool>>
+                      { return Changed<bool>{.value = true, .changeSet = LibraryChangeSet{.libraryReset = true}}; }));
+      REQUIRE(resetRes);
+      REQUIRE(changes.appliedRevision() == previousRevision + 1U);
     }
 
     VocabularyTiming measureVocabularyRebuilds(CompletionService& service,
                                                async::Runtime& asyncRuntime,
                                                async::LoopExecutor& executor,
                                                LibraryWriteLane const& writeLane,
+                                               LibraryChanges const& changes,
                                                std::size_t const warmups,
                                                std::size_t const measuredRuns)
     {
@@ -125,19 +135,12 @@ namespace ao::rt::test
 
       for (std::size_t run = 0; run < warmups + measuredRuns; ++run)
       {
-        auto resetRes =
-          runLoopTask(asyncRuntime,
-                      executor,
-                      executeInteractiveMutationAsync(
-                        writeLane.captureSubmission(),
-                        [](library::LibraryWrite&) -> Result<OperationOutcome<bool>>
-                        { return Changed<bool>{.value = true, .changeSet = LibraryChangeSet{.libraryReset = true}}; }));
-        REQUIRE(resetRes);
+        resetSnapshot(asyncRuntime, executor, writeLane, changes);
         auto const [currentAggregateSize, aggregateElapsed] = timedSize(
           [&]
           {
             return service.aggregateValues(TrackValueVocabularySpec{
-              .fields = kRepresentativeQuickFilterFields,
+              .fields = kQuickFilterFields,
               .includeTags = true,
             });
           });
@@ -171,84 +174,67 @@ namespace ao::rt::test
       };
     }
 
-    std::uint64_t completionChecksum(std::optional<CompletionResult> const& optResult)
-    {
-      if (!optResult)
-      {
-        return 1;
-      }
-
-      auto checksum = static_cast<std::uint64_t>(optResult->items.size()) + 1;
-
-      for (auto const& item : optResult->items)
-      {
-        checksum += item.displayText.size();
-        checksum += std::to_underlying(item.detail.kind);
-        checksum += item.detail.resolvedText.size();
-        checksum += item.detail.frequency;
-        checksum += item.rank;
-      }
-
-      return checksum;
-    }
-
     struct LookupExpectation final
     {
       std::string_view prefix;
-      std::size_t size;
-      std::string_view representativeDisplay;
+      std::vector<std::string> displays;
     };
 
-    Timing measureLookups(uimodel::TrackFilterCompleter& completer,
-                          std::string_view prefix,
-                          std::size_t const expectedSize,
-                          std::string_view const representativeDisplay,
-                          std::size_t const warmups,
-                          std::size_t const measuredRuns)
+    LookupExpectation directLookup(std::size_t const limit)
     {
-      auto samples = std::vector<std::int64_t>{};
-      samples.reserve(measuredRuns);
-      std::uint64_t checksum = 0;
-      std::size_t resultSize = 0;
+      auto expectation = LookupExpectation{"Track", {}};
 
-      for (std::size_t run = 0; run < warmups + measuredRuns; ++run)
+      for (std::size_t index = 0; index < limit; ++index)
       {
-        auto const start = std::chrono::steady_clock::now();
-        auto const optResult = completer.complete(prefix, prefix.size(), kLookupLimit);
-        auto const elapsed =
-          std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
+        expectation.displays.push_back(std::format("Track {:05}", index));
+      }
 
-        // Validate every lookup after the clock stops, including warm-ups and
-        // misses; a nonzero checksum is not evidence that a miss is correct.
-        CAPTURE(prefix, run);
+      return expectation;
+    }
 
-        if (expectedSize == 0)
+    LookupExpectation broadWordLookup()
+    {
+      auto expectation = LookupExpectation{"0", {}};
+
+      // Each of these groups has ten words starting with 0, in descending frequency
+      // (2,500, 1,000, 500). Album Artist has 1,000 such words at 50 votes each.
+      for (auto const* const group : {"Mood", "Genre", "Tag"})
+      {
+        for (std::size_t index = 0; index < 10 && expectation.displays.size() < kCompletionResultLimit; ++index)
         {
-          REQUIRE_FALSE(optResult);
-        }
-        else
-        {
-          REQUIRE(optResult);
-          REQUIRE(optResult->items.size() == expectedSize);
-
-          if (!representativeDisplay.empty())
-          {
-            CHECK(std::ranges::any_of(optResult->items,
-                                      [representativeDisplay](auto const& item)
-                                      { return item.displayText == representativeDisplay; }));
-          }
-        }
-
-        resultSize = optResult ? optResult->items.size() : 0;
-
-        if (run >= warmups)
-        {
-          samples.push_back(elapsed);
-          checksum += completionChecksum(optResult);
+          expectation.displays.push_back(std::format("{} {:02}", group, index));
         }
       }
 
-      return summarize(samples, resultSize, checksum);
+      for (std::size_t index = 0; expectation.displays.size() < kCompletionResultLimit; ++index)
+      {
+        expectation.displays.push_back(std::format("Album Artist {:04}", index));
+      }
+
+      return expectation;
+    }
+
+    void checkLookup(LookupExpectation const& expectation,
+                     std::optional<CompletionResult> const& optResult,
+                     std::string_view const phase,
+                     std::size_t const run)
+    {
+      CAPTURE(expectation.prefix, phase, run);
+
+      if (expectation.displays.empty())
+      {
+        REQUIRE_FALSE(optResult);
+        return;
+      }
+
+      REQUIRE(optResult);
+      REQUIRE(optResult->items.size() == expectation.displays.size());
+
+      for (std::size_t index = 0; index < expectation.displays.size(); ++index)
+      {
+        CAPTURE(index);
+        CHECK(optResult->items[index].displayText == expectation.displays[index]);
+      }
     }
   } // namespace
 
@@ -332,12 +318,14 @@ namespace ao::rt::test
       asyncRuntime.callbackExecutor(), library::test::requireWritableLibrary(libraryFixture.library()), changes};
     auto const aliasPolicyPtr = i18n::createIcuCompletionAliasPolicy();
     auto service = CompletionService{libraryFixture.library(), changes, nullptr, aliasPolicyPtr.get()};
-    auto const vocabulary = measureVocabularyRebuilds(service, asyncRuntime, executor, writeLane, warmups, samples);
+    auto const vocabulary =
+      measureVocabularyRebuilds(service, asyncRuntime, executor, writeLane, changes, warmups, samples);
 
     auto const addMeasurement = [&](std::string scenario, Timing const& timing, std::int64_t const unitNs)
     {
       measurements.push_back(Measurement{
         .capability = "completion-snapshot",
+        .optPolicy = "icu-transliteration",
         .scenario = std::move(scenario),
         .dataset = std::format("{} tracks; {} retired strings; {} dictionary entries; {} results",
                                kTrackCount,
@@ -384,33 +372,237 @@ namespace ao::rt::test
     CHECK(vocabulary.work.resultSize == kTrackCount / 2);
     REQUIRE(vocabulary.snapshotAndAggregate.resultSize == 93674);
 
-    auto completer = uimodel::TrackFilterCompleter{service};
-    constexpr auto kLookupPrefixes = std::to_array<LookupExpectation>({
-      {"Track", kLookupLimit, "Track 00000"},
-      {"\"artist 049", kLookupLimit, ""},
-      {"\"Work 2499", kLookupLimit, ""},
-      {"zhoujielun", 1, "周杰倫"},
-      {"hikaru", 1, "宇多田ヒカル"},
-      {"kanaide", 1, "行かないで"},
-      {"hanbato", 1, "ﾊﾝﾊﾞｰﾄ"},
-      {"missing", 0, ""},
-    });
-
-    APP_LOG_INFO("=== Cached Quick-filter lookup: one request per sample ===");
-
-    for (auto const& [prefix, expectedSize, representativeDisplay] : kLookupPrefixes)
-    {
-      auto const timing = measureLookups(completer, prefix, expectedSize, representativeDisplay, warmups, samples);
-      APP_LOG_INFO(
-        "  '{}': {} candidates; median/p95 {} / {} ns", prefix, timing.resultSize, timing.median, timing.percentile95);
-      addMeasurement(std::format("cached-lookup/{}", prefix), timing, 1);
-
-      if (expectedSize != 0)
+    auto const direct = directLookup(kLookupLimit);
+    auto const alias = LookupExpectation{"zhoujielun", {"周杰倫"}};
+    auto const miss = LookupExpectation{"missing", {}};
+    auto const lookupPrefixes = std::to_array<LookupExpectation>({
+      direct,
       {
-        CHECK(timing.checksum != 0);
+        "\"artist 049",
+        {
+          "Artist 04900",
+          "Artist 04901",
+          "Artist 04902",
+          "Artist 04903",
+          "Artist 04904",
+          "Artist 04905",
+          "Artist 04906",
+          "Artist 04907",
+        },
+      },
+      {
+        "\"Work 2499",
+        {
+          "Work 24990",
+          "Work 24991",
+          "Work 24992",
+          "Work 24993",
+          "Work 24994",
+          "Work 24995",
+          "Work 24996",
+          "Work 24997",
+        },
+      },
+      {"49999", {"Track 49999"}},
+      alias,
+      {"hikaru", {"宇多田ヒカル"}},
+      {"kanaide", {"行かないで"}},
+      {"hanbato", {"ﾊﾝﾊﾞｰﾄ"}},
+      miss,
+    });
+    auto completer = uimodel::TrackFilterCompleter{service};
+    auto const recordLookup = [&](std::string_view phase,
+                                  LookupExpectation const& expectation,
+                                  std::size_t const limit,
+                                  bool const resetBeforeLookup = false)
+    {
+      auto elapsed = std::vector<std::int64_t>{};
+      elapsed.reserve(samples);
+      std::size_t resultSize = 0;
+
+      for (std::size_t run = 0; run < warmups + samples; ++run)
+      {
+        if (resetBeforeLookup)
+        {
+          resetSnapshot(asyncRuntime, executor, writeLane, changes);
+        }
+
+        auto const start = std::chrono::steady_clock::now();
+        auto const optResult = completer.complete(expectation.prefix, expectation.prefix.size(), limit);
+        auto const end = std::chrono::steady_clock::now();
+        checkLookup(expectation, optResult, phase, run);
+        resultSize = optResult ? optResult->items.size() : 0;
+
+        if (run >= warmups)
+        {
+          elapsed.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
+        }
       }
 
-      CHECK(timing.resultSize == expectedSize);
+      auto const timing = summarize(elapsed, resultSize);
+      APP_LOG_INFO("  {} '{}': {} candidates; median/p95 {} / {} ns",
+                   phase,
+                   expectation.prefix,
+                   timing.resultSize,
+                   timing.median,
+                   timing.percentile95);
+      addMeasurement(std::format("{}/{}", phase, expectation.prefix), timing, 1);
+      measurements.back().dataset += std::format("; synchronous linear scan; limit {}", limit);
+    };
+
+    checkLookup(direct, completer.complete(direct.prefix, direct.prefix.size(), kLookupLimit), "prime", 0);
+    recordLookup("after-reset-lookup", direct, kLookupLimit, true);
+
+    for (auto const& expectation : lookupPrefixes)
+    {
+      recordLookup("cached-lookup", expectation, kLookupLimit);
+    }
+
+    auto const desktopPhase = std::format("cached-lookup-limit-{}", kCompletionResultLimit);
+
+    for (auto const& expectation : std::array{directLookup(kCompletionResultLimit), broadWordLookup(), alias, miss})
+    {
+      recordLookup(desktopPhase, expectation, kCompletionResultLimit);
+    }
+
+    writeReport(measurements, warmups, samples);
+  }
+
+  TEST_CASE("QuickFilterPreparationBaseline - first results and a published title edit at 50k tracks")
+  {
+    using Clock = std::chrono::steady_clock;
+    auto const samples = configuredCount("AOBUS_PERF_SAMPLES", 20, 1);
+    auto const warmups = configuredCount("AOBUS_PERF_WARMUPS", 1, 0);
+    auto fixture = MusicLibraryFixture{};
+    auto const target = fixture.addTrack(library::test::TrackSpec{.title = "A Zhou Live", .artist = "周杰倫"});
+    auto transaction = library::test::writeTransaction(fixture.library());
+    auto const populateRes = transaction.apply(
+      [&](library::LibraryWrite& write) -> Result<>
+      {
+        for (std::size_t index = 1; index < kTrackCount; ++index)
+        {
+          auto const spec = library::test::TrackSpec{
+            .title = std::format("Track {:05} Live", index),
+            .artist = std::format("王菲{:04}", index % (kTrackCount / 10)),
+            .uri = std::format("quick/{:05}.flac", index),
+          };
+          library::test::addTrack(fixture.library(), write, spec);
+        }
+
+        return {};
+      });
+    REQUIRE(populateRes);
+    REQUIRE(transaction.commit());
+
+    auto executor = async::LoopExecutor{};
+    auto changes = makeLibraryChanges(executor, fixture.library());
+    auto commands = LibraryCommandsFixture{fixture.library(), changes, executor};
+    auto const policyPtr = i18n::createIcuCompletionAliasPolicy();
+    auto const original = LookupExpectation{"zhou", {"A Zhou Live", "周杰倫"}};
+    auto const edited = LookupExpectation{"zhou", {"A Zhou Encore", "周杰倫"}};
+    auto live = LookupExpectation{"live", {"A Zhou Live"}};
+
+    for (std::size_t index = 1; index < kCompletionResultLimit; ++index)
+    {
+      live.displays.push_back(std::format("Track {:05} Live", index));
+    }
+
+    auto afterEdit = live;
+    afterEdit.displays.erase(afterEdit.displays.begin());
+    afterEdit.displays.emplace_back("Track 00064 Live");
+    auto timings = std::map<std::string, std::vector<std::int64_t>>{};
+
+    for (std::size_t run = 0; run < warmups + samples; ++run)
+    {
+      if (run != 0)
+      {
+        REQUIRE(commands.updateMetadata(std::array{target}, MetadataPatch{.optTitle = "A Zhou Live"}));
+      }
+
+      auto service = CompletionService{fixture.library(), changes, nullptr, policyPtr.get(), &commands.runtime()};
+      service.enableQuickPreparation(i18n::createIcuCompletionAliasPolicy());
+      auto const measure = [&](uimodel::TrackFilterCompleter& client,
+                               std::string_view phase,
+                               LookupExpectation const& expected,
+                               bool expectPending)
+      {
+        CAPTURE(run, phase);
+        auto response = CompletionResponse{};
+        auto lastQueryEnd = Clock::time_point{};
+        auto optFirst = std::optional<Clock::time_point>{};
+        auto optPartial = std::optional<CompletionResult>{};
+        auto const query = [&]
+        {
+          response = client.query(expected.prefix, expected.prefix.size(), kCompletionResultLimit);
+          lastQueryEnd = Clock::now();
+
+          if (!optFirst && response.optResult && !response.optResult->items.empty())
+          {
+            optFirst = lastQueryEnd;
+
+            if (response.status.isPending())
+            {
+              optPartial = std::move(response.optResult);
+            }
+          }
+        };
+        auto const subscription = service.onQuickReady(query);
+        auto const start = Clock::now();
+        query();
+        auto const initialQueryEnd = lastQueryEnd;
+        bool const pending = response.status.isPending();
+        bool const settled = tryRunLoopUntil(executor, [&] { return !response.status.isPending(); });
+
+        REQUIRE(settled);
+        REQUIRE(pending == expectPending);
+        REQUIRE(optFirst);
+        REQUIRE(response.status.isDefinitive());
+
+        if (optPartial)
+        {
+          checkLookup({expected.prefix, {expected.displays.front()}}, optPartial, phase, run);
+        }
+
+        checkLookup(expected, response.optResult, phase, run);
+
+        if (run >= warmups)
+        {
+          auto const record = [&](std::string_view stage, Clock::time_point end)
+          {
+            timings[std::format("{}/{}/{}", phase, expected.prefix, stage)].push_back(
+              std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count());
+          };
+          record("return", initialQueryEnd);
+
+          if (pending)
+          {
+            record("first-usable", *optFirst);
+            record("final", lastQueryEnd);
+          }
+        }
+      };
+
+      auto client = uimodel::TrackFilterCompleter{service};
+      measure(client, "fresh-service", original, true);
+      auto other = uimodel::TrackFilterCompleter{service};
+      measure(other, "new-client", original, false);
+      measure(client, "ready", live, false);
+      REQUIRE(commands.updateMetadata(std::array{target}, MetadataPatch{.optTitle = "A Zhou Encore"}));
+      measure(client, "published-edit", edited, true);
+      measure(client, "ready-after-edit", afterEdit, false);
+    }
+
+    auto measurements = std::vector<Measurement>{};
+
+    for (auto& [scenario, elapsed] : timings)
+    {
+      auto& measurement = measurements.emplace_back();
+      measurement.capability = "quick-filter-preparation";
+      measurement.optPolicy = "icu-transliteration";
+      measurement.scenario = scenario;
+      measurement.dataset = "50k tracks; 5k numbered Han artists; Live title suffix; limit 64";
+      measurement.inputCount = kTrackCount;
+      setPercentiles(measurement, elapsed);
     }
 
     writeReport(measurements, warmups, samples);

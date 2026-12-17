@@ -141,6 +141,7 @@ Both single-line shell inputs share grapheme editing (`Backspace`, `Delete`, `Le
 They differ on confirmation and cancellation:
 
 - **Quick Filter** opens empty in the bottom status bar without copying or clearing the current filter, and applies edited text live after a 200 ms quiet interval. `Enter` accepts any selected completion, applies immediately, and closes (clearing the filter if the empty draft was untouched). `Escape` ignores completion selection, applies the literal edited draft, and closes (leaving the existing filter unchanged if the draft was untouched).
+  If the active workspace view changes while `/` is open, the pending live update cannot apply the draft, even if you switch back. Until you edit the text again, `Enter`, `Escape`, and an outside left-click close Quick Filter without applying the draft. Editing the text binds the draft to the active view; moving the caret does not count as an edit.
 - **Command Palette** opens centered with no live effect. `Enter` executes a complete typed command or activates the highlighted candidate (leaving argument prefixes open); `Escape` discards the draft and closes.
 
 ### Quick tag popover and Track Properties editor keys
@@ -198,7 +199,7 @@ The playback bar displays a locale-neutral four-character ASCII code (`SEQ`/`SHF
 
 ## Mouse targets
 
-Left-clicking outside a floating menu or centered Help dismisses it and consumes the click; outside clicks during Command Palette or Quick Filter apply their `Escape` rules (counting the Quick Filter status-bar field as inside). Modal editors block workspace mouse gestures; Detail does not.
+Left-clicking outside a floating menu or centered Help dismisses it and consumes the click; outside left-clicks during Command Palette or Quick Filter apply their `Escape` rules (counting the Quick Filter status-bar field as inside). Modal editors block workspace mouse gestures; Detail does not.
 
 | Target / gesture                      | Action                                                                                                      |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

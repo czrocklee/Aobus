@@ -65,8 +65,11 @@
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
 #include <ao/rt/WorkspaceSnapshot.h>
+#include <ao/rt/completion/CompletionAliasPolicy.h>
 #include <ao/rt/completion/CompletionItem.h>
 #include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/CompletionService.h>
+#include <ao/rt/completion/CompletionStatus.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
@@ -78,6 +81,7 @@
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 #include <ao/uimodel/playback/command/PlaybackActions.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
@@ -101,10 +105,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -205,18 +211,69 @@ namespace ao::tui::test
       CHECK(controller.tryHandleEvent(ftxui::Event::Return));
     }
 
-    std::optional<CommandCompletionResult> completeYuduo(std::string_view const draft, std::size_t /*unused*/)
+    void typeFilter(EventController& controller, ShellInputMode mode, std::string const& text)
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(mode == ShellInputMode::Command ? ":" : "/")));
+      auto const draft = mode == ShellInputMode::Command ? "filter " + text : text;
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(draft)));
+    }
+
+    void prepareReadyCompletion(EventController& controller)
+    {
+      REQUIRE(controller.tryMarkCompletionReady());
+      controller.prepareCompletionFrame();
+    }
+
+    rt::CompletionItem quickSuggestion(std::string const& text)
+    {
+      return {.displayText = text, .insertText = "\"" + text + "\""};
+    }
+
+    struct StagedFilterQuery final
+    {
+      std::vector<rt::CompletionItem> items{};
+      rt::CompletionStatus status = rt::CompletionStatus::pending();
+      std::size_t calls = 0;
+      std::string lastText{};
+      std::size_t lastCursor = 0;
+
+      rt::CompletionResponse operator()(std::string_view text, std::size_t cursor, std::size_t /*unused*/)
+      {
+        ++calls;
+
+        if (text.empty())
+        {
+          return {};
+        }
+
+        lastText = text;
+        lastCursor = cursor;
+        auto response = rt::CompletionResponse{.optResult = std::nullopt, .status = status};
+
+        if (!items.empty())
+        {
+          response.optResult = rt::CompletionResult{.replaceEnd = text.size(), .items = items};
+        }
+
+        return response;
+      }
+    };
+
+    CommandCompletionResponse completeYuduo(std::string_view const draft, std::size_t /*cursor*/, bool /*deferQuick*/)
     {
       if (draft != "yuduo")
       {
-        return std::nullopt;
+        return {.source = CommandCompletionSource::Quick};
       }
 
-      return toCommandCompletion(rt::CompletionResult{
-        .replaceBegin = 0,
-        .replaceEnd = draft.size(),
-        .items = {rt::CompletionItem{.displayText = "宇多田光", .insertText = "\"宇多田光\""}},
-      });
+      return {
+        .optResult =
+          CommandCompletionResult{
+            .replaceEnd = draft.size(),
+            .items = {{.completion = quickSuggestion("宇多田光")}},
+          },
+        .source = CommandCompletionSource::Quick,
+      };
     }
 
     std::string lastNotification(EventControllerFixture const& fixture)
@@ -933,6 +990,147 @@ namespace ao::tui::test
     CHECK(fixture.shell.isInputActive());
   }
 
+  TEST_CASE("EventController - a queued Quick Filter debounce cannot change the next view", "[concurrency]")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto const other = fixture.addList("Other");
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    fixture.executor->drain();
+    typeFilter(controller, ShellInputMode::QuickFilter, "First");
+    REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(1));
+    REQUIRE(fixture.executor->queuedCount() == 0);
+    REQUIRE(fixture.sleeperPtr->tryFire(0));
+    REQUIRE(fixture.executor->tryWaitUntilQueued());
+
+    openList(library, other);
+    REQUIRE(library.filterDraft().empty());
+    fixture.executor->drain();
+    REQUIRE(fixture.shell.inputDraft() == "First");
+    REQUIRE(library.filterDraft().empty());
+    REQUIRE(fixture.shell.isInputTouched());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+    CHECK_FALSE(fixture.shell.isInputActive());
+    CHECK(library.filterDraft().empty());
+  }
+
+  TEST_CASE("EventController - only a new Quick Filter edit can replace the next view's filter")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto const other = fixture.addList("Other");
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    openList(library, other);
+    typeFilter(controller, ShellInputMode::QuickFilter, "Fi");
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    openList(library, rt::kAllTracksListId);
+    library.setFilterDraft("Second");
+    REQUIRE(library.applyFilter());
+    REQUIRE(trackTitles(library) == std::vector<std::string>{"Second"});
+    auto expectedDraft = std::string_view{"Second"};
+    auto expectedTitle = std::string_view{"Second"};
+
+    SECTION("caret movement before Return does not retarget the draft")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+      REQUIRE(fixture.shell.inputField().cursor() == 1);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    }
+
+    SECTION("an outside press discards the stale draft")
+    {
+      fixture.hitRegions.inputPanel.box = {.x_min = 20, .x_max = 60, .y_min = 5, .y_max = 15};
+      REQUIRE(controller.tryHandleEvent(
+        ftxui::Event::Mouse("", {.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = 5, .y = 2})));
+    }
+
+    SECTION("typing in the new view makes the edited draft eligible for submission")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("r")));
+      REQUIRE(fixture.shell.inputDraft() == "Fir");
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      expectedDraft = "Fir";
+      expectedTitle = "First";
+    }
+
+    CHECK_FALSE(fixture.shell.isInputActive());
+    CHECK(library.filterDraft() == expectedDraft);
+    REQUIRE(library.tracks().size() == 1);
+    CHECK(library.tracks()[0].title == expectedTitle);
+  }
+
+  TEST_CASE("EventController - Quick Filter hints follow the draft across workspace focus changes")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto const other = fixture.addList("Other");
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    auto const render = [&](std::int32_t columns = 48)
+    {
+      controller.prepareCompletionFrame();
+      auto const state = QuickFilterPanelState{
+        .canSubmit = controller.isFilterFocusCurrent(),
+        .filterError = library.filterError(),
+      };
+      return renderText(
+        quickFilterCompletionPanel(library.textCatalog(), fixture.shell, defaultKeymapPlan(), state, columns), columns);
+    };
+    auto const checkStalePanel = [&]
+    {
+      auto const panel = render();
+      CHECK_FALSE(panel.contains("Enter"));
+      CHECK_FALSE(panel.contains("Esc"));
+      CHECK_FALSE(panel.contains("Tab"));
+    };
+    auto const switchAwayAndBack = [&](std::string filter)
+    {
+      auto const originalView = library.activeViewId();
+      openList(library, other);
+      REQUIRE(library.navigateHistory(false));
+      REQUIRE(library.activeViewId() == originalView);
+      library.setFilterDraft(std::move(filter));
+      REQUIRE(library.applyFilter());
+    };
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("/")));
+
+    SECTION("an untouched draft can no longer clear the filter")
+    {
+      CHECK(render().contains("Enter clear filter"));
+      switchAwayAndBack("Second");
+      checkStalePanel();
+      CHECK(render(80).contains("Ctrl+P/N history"));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.filterDraft() == "Second");
+    }
+
+    SECTION("the current view's error does not belong to an identical stale draft")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("$artist =")));
+      switchAwayAndBack("$artist =");
+      REQUIRE(library.filterError().contains("Filter error:"));
+      CHECK_FALSE(render().contains("Filter error:"));
+    }
+
+    SECTION("only editing the text restores the apply hint without completion")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("Fr")));
+      CHECK(render().contains("Enter apply text"));
+      switchAwayAndBack("Second");
+      checkStalePanel();
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+      REQUIRE(fixture.shell.inputField().cursor() == 1);
+      checkStalePanel();
+
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("i")));
+      REQUIRE(fixture.shell.inputDraft() == "Fir");
+      CHECK(render().contains("Enter apply text"));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.filterDraft() == "Fir");
+    }
+  }
+
   TEST_CASE("EventController - backspacing Quick Filter to empty restores all tracks after debounce", "[concurrency]")
   {
     auto fixture = EventControllerFixture{true};
@@ -1022,6 +1220,423 @@ namespace ao::tui::test
     CHECK(fixture.shell.isInputActive());
   }
 
+  TEST_CASE("EventController - pending filter input stays editable and submits according to its mode")
+  {
+    auto const mode = GENERATE(ShellInputMode::QuickFilter, ShellInputMode::Command);
+    CAPTURE(mode);
+    auto fixture = EventControllerFixture{true};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, mode, "Fi");
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    CHECK(fixture.shell.commandCompletionSource() == CommandCompletionSource::Quick);
+    auto const draft = fixture.shell.inputDraft();
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
+    CHECK(fixture.shell.inputDraft() == draft);
+    CHECK(fixture.shell.isCommandCompletionPending());
+
+    SECTION("a closed draft ignores readiness and invalidation")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      CHECK(library.filterDraft() == (mode == ShellInputMode::Command ? "" : "Fi"));
+    }
+
+    SECTION("Return after readiness but before paint submits the literal draft")
+    {
+      query.items = {quickSuggestion("First")};
+      query.status = {};
+      auto const calls = query.calls;
+      REQUIRE(controller.tryMarkCompletionReady());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      controller.prepareCompletionFrame();
+      CHECK(query.calls == calls);
+      CHECK(library.filterDraft() == "Fi");
+    }
+
+    SECTION("automatic selection completes slash but does not override a complete filter command")
+    {
+      query.items = {quickSuggestion("First")};
+      query.status = {};
+      prepareReadyCompletion(controller);
+      REQUIRE(fixture.shell.commandCompletion());
+      CHECK_FALSE(fixture.shell.isCompletionNavigated());
+      CHECK_FALSE(fixture.shell.isCommandCompletionPending());
+      CHECK(fixture.shell.inputDraft() == draft);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.filterDraft() == (mode == ShellInputMode::Command ? "Fi" : "\"First\""));
+    }
+
+    SECTION("an explicit choice survives a reordered page and is submitted in either mode")
+    {
+      query.items = {quickSuggestion("Fifth"), quickSuggestion("First")};
+      auto const calls = query.calls;
+      REQUIRE(controller.tryMarkCompletionReady());
+      CHECK_FALSE(controller.tryMarkCompletionReady());
+      CHECK(query.calls == calls);
+      controller.prepareCompletionFrame();
+      controller.prepareCompletionFrame();
+      CHECK(query.calls == calls + 1);
+      REQUIRE(fixture.shell.isCommandCompletionPending());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+      REQUIRE(fixture.shell.commandCompletionSelection() == 1);
+      std::ranges::reverse(query.items);
+      query.status = {};
+      prepareReadyCompletion(controller);
+      CHECK(fixture.shell.commandCompletionSelection() == 0);
+      CHECK(fixture.shell.isCompletionNavigated());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.filterDraft() == "\"First\"");
+    }
+
+    auto const calls = query.calls;
+    CHECK_FALSE(fixture.shell.isInputActive());
+    CHECK_FALSE(controller.tryMarkCompletionReady());
+    CHECK_FALSE(controller.tryInvalidateCompletion());
+    CHECK(query.calls == calls);
+    CHECK_FALSE(fixture.shell.commandCompletion());
+    CHECK_FALSE(fixture.shell.isCommandCompletionPending());
+  }
+
+  TEST_CASE("EventController - queued Quick Filter edits cannot submit an unseen suggestion")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::QuickFilter, "Fi");
+    controller.prepareCompletionFrame();
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    REQUIRE(fixture.shell.inputField().cursor() == 2);
+    query.items = {quickSuggestion("First")};
+    query.status = {};
+    REQUIRE(controller.tryMarkCompletionReady());
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    auto const calls = query.calls;
+    auto expectedDraft = std::string_view{"Fi"};
+
+    SECTION("a caret round trip before paint keeps the literal draft")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+      REQUIRE(fixture.shell.inputField().cursor() == 1);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+      REQUIRE(fixture.shell.inputField().cursor() == 2);
+      REQUIRE(fixture.shell.inputDraft() == "Fi");
+    }
+
+    SECTION("another character changes the request before paint")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("r")));
+      REQUIRE(fixture.shell.inputDraft() == "Fir");
+      CHECK(query.calls == calls);
+
+      SECTION("Return before paint submits only the edited text")
+      {
+        expectedDraft = "Fir";
+      }
+
+      SECTION("the next frame makes the suggestion for the current edit available")
+      {
+        controller.prepareCompletionFrame();
+        CHECK(query.calls == calls + 1);
+        CHECK(query.lastText == "Fir");
+        CHECK(query.lastCursor == 3);
+        REQUIRE_FALSE(fixture.shell.isCommandCompletionPending());
+        REQUIRE(fixture.shell.commandCompletion());
+        CHECK(fixture.shell.inputDraft() == "Fir");
+        CHECK(library.filterDraft().empty());
+        expectedDraft = "\"First\"";
+      }
+    }
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK_FALSE(fixture.shell.isInputActive());
+    CHECK(library.filterDraft() == expectedDraft);
+  }
+
+  TEST_CASE("EventController - invalidation skips an empty Quick Filter but refreshes a literal miss")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{.status = {}};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("/")));
+    REQUIRE(fixture.shell.isCommandCompletionDefinitive());
+    auto const calls = query.calls;
+    CHECK_FALSE(controller.tryInvalidateCompletion());
+    CHECK(query.calls == calls);
+    CHECK(fixture.shell.isCommandCompletionDefinitive());
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("Fire")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Home));
+    REQUIRE(fixture.shell.inputField().cursor() == 0);
+    auto const callsAtHome = query.calls;
+    CHECK_FALSE(controller.tryInvalidateCompletion());
+    CHECK(query.calls == callsAtHome);
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::End));
+    REQUIRE(fixture.shell.isCommandCompletionDefinitive());
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    query.items = {quickSuggestion("Firefly")};
+    REQUIRE(controller.tryInvalidateCompletion());
+    REQUIRE(fixture.shell.commandCompletion());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
+    CHECK(fixture.shell.inputDraft() == "\"Firefly\"");
+  }
+
+  TEST_CASE("EventController - invalidation retires a final filter page without losing an explicit choice")
+  {
+    auto const navigate = GENERATE(false, true);
+    CAPTURE(navigate);
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{
+      .items = {quickSuggestion("Zhou Amber"), quickSuggestion("周杰倫")},
+      .status = {},
+    };
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::Command, "zhou");
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+    REQUIRE(fixture.shell.isCompletionNavigated());
+    CHECK_FALSE(controller.tryMarkCompletionReady());
+    query.items.clear();
+    query.status = rt::CompletionStatus::pending();
+    REQUIRE(controller.tryInvalidateCompletion());
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    query.items = {quickSuggestion("Zhou Amber"), quickSuggestion("Zhou Violet")};
+    prepareReadyCompletion(controller);
+    REQUIRE(fixture.shell.commandCompletion());
+    CHECK_FALSE(fixture.shell.isCompletionNavigated());
+    CHECK(fixture.shell.inputDraft() == "filter zhou");
+
+    if (navigate)
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+    }
+
+    query.items.push_back(quickSuggestion("周杰倫"));
+    query.status = {};
+    prepareReadyCompletion(controller);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK(library.filterDraft() == (navigate ? "\"Zhou Violet\"" : "\"周杰倫\""));
+  }
+
+  TEST_CASE("EventController - readiness re-queries only the current filter command and focus")
+  {
+    auto fixture = EventControllerFixture{};
+    auto const other = fixture.addList("Other");
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::Command, "Fi");
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("r")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+    auto expectedDraft = std::string_view{"filter Fir"};
+    auto const calls = query.calls;
+    query.items = {quickSuggestion("First")};
+    query.status = {};
+
+    SECTION("a notification from the earlier edit uses the new text and caret")
+    {
+      prepareReadyCompletion(controller);
+      CHECK(query.calls == calls + 1);
+      CHECK(query.lastText == "Fir");
+      CHECK(query.lastCursor == 2);
+      REQUIRE(fixture.shell.commandCompletion());
+      CHECK_FALSE(controller.tryMarkCompletionReady());
+      CHECK(query.calls == calls + 1);
+    }
+
+    SECTION("Tab after a queued edit accepts the new suggestion only after paint")
+    {
+      REQUIRE(controller.tryMarkCompletionReady());
+      query.items = {quickSuggestion("Fiery")};
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("e")));
+      REQUIRE(fixture.shell.inputDraft() == "filter Fier");
+      CHECK(query.calls == calls);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
+      REQUIRE(fixture.shell.inputDraft() == "filter Fier");
+      CHECK(query.calls == calls);
+
+      controller.prepareCompletionFrame();
+      CHECK(query.calls == calls + 1);
+      CHECK(query.lastText == "Fier");
+      CHECK(query.lastCursor == 3);
+      REQUIRE(fixture.shell.inputDraft() == "filter Fier");
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
+      expectedDraft = "filter \"Fiery\"";
+    }
+
+    SECTION("switching to an expression is immediate but switching back still waits for paint")
+    {
+      REQUIRE(controller.tryMarkCompletionReady());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+      CHECK(query.calls == calls);
+      query.items = {rt::CompletionItem{.displayText = "$artist", .insertText = "$artist"}};
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("$")));
+      REQUIRE(fixture.shell.commandCompletionSource() == CommandCompletionSource::Expression);
+      REQUIRE(fixture.shell.commandCompletion());
+      CHECK(query.calls == calls + 1);
+      CHECK(query.lastText == "$Fir");
+      CHECK(query.lastCursor == 1);
+
+      query.items = {quickSuggestion("First")};
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Backspace));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowRight));
+      REQUIRE(fixture.shell.isCommandCompletionPending());
+      CHECK_FALSE(fixture.shell.commandCompletion());
+      CHECK(query.calls == calls + 1);
+      controller.prepareCompletionFrame();
+      CHECK(query.calls == calls + 2);
+      CHECK(query.lastText == "Fir");
+      CHECK(query.lastCursor == 1);
+      CHECK(fixture.shell.commandCompletion());
+    }
+
+    SECTION("a newer, already final edit ignores readiness from the pending edit")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::End));
+      REQUIRE_FALSE(fixture.shell.isCommandCompletionPending());
+      REQUIRE(fixture.shell.commandCompletion());
+      query.items.clear();
+      CHECK_FALSE(controller.tryMarkCompletionReady());
+      controller.prepareCompletionFrame();
+      CHECK(query.calls == calls + 1);
+      CHECK(fixture.shell.commandCompletion());
+    }
+
+    SECTION("leaving and returning to the same list retires the request")
+    {
+      REQUIRE(controller.tryMarkCompletionReady());
+      auto const generation = fixture.runtime.workspace().focusGeneration();
+      openList(library, other);
+      openList(library, rt::kAllTracksListId);
+      REQUIRE(fixture.runtime.workspace().focusGeneration() != generation);
+      controller.prepareCompletionFrame();
+      CHECK_FALSE(controller.tryInvalidateCompletion());
+      CHECK(query.calls == calls);
+      CHECK_FALSE(fixture.shell.commandCompletion());
+    }
+
+    CHECK_FALSE(fixture.shell.isCommandCompletionPending());
+    CHECK(fixture.shell.inputDraft() == expectedDraft);
+  }
+
+  TEST_CASE("EventController - stale filter readiness cannot replace a new command")
+  {
+    auto const readyBeforeSwitch = GENERATE(false, true);
+    CAPTURE(readyBeforeSwitch);
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::Command, "Fi");
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+
+    if (readyBeforeSwitch)
+    {
+      REQUIRE(controller.tryMarkCompletionReady());
+    }
+
+    auto const calls = query.calls;
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlU));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("detail")));
+    REQUIRE(fixture.shell.commandCompletionSource() == CommandCompletionSource::Command);
+    REQUIRE(fixture.shell.commandCompletion());
+    CHECK_FALSE(controller.tryMarkCompletionReady());
+    CHECK_FALSE(controller.tryInvalidateCompletion());
+    controller.prepareCompletionFrame();
+    CHECK(query.calls == calls);
+    REQUIRE(fixture.shell.commandCompletion());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK(fixture.shell.isDetailVisible());
+  }
+
+  TEST_CASE("EventController - library invalidation dismisses expressions without synchronous lookup")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{
+      .items = {rt::CompletionItem{.displayText = "$artist", .insertText = "$artist"}},
+      .status = {},
+    };
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::Command, "$ar");
+    REQUIRE(fixture.shell.commandCompletion());
+    REQUIRE(fixture.shell.commandCompletionSource() == CommandCompletionSource::Expression);
+    auto const calls = query.calls;
+    REQUIRE(controller.tryInvalidateCompletion());
+    CHECK_FALSE(fixture.shell.commandCompletion());
+    CHECK(fixture.shell.commandCompletionSource() == CommandCompletionSource::Inactive);
+    CHECK_FALSE(controller.tryMarkCompletionReady());
+    CHECK(query.calls == calls);
+    CHECK(fixture.shell.inputDraft() == "filter $ar");
+  }
+
+  TEST_CASE("EventController - prepared Quick Filter pages refresh without restarting debounce", "[concurrency]")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto& service = fixture.runtime.completion();
+    service.enableQuickPreparation(std::unique_ptr<rt::CompletionAliasPolicy>{});
+    auto completer = uimodel::TrackFilterCompleter{service};
+    auto library = fixture.makeLibrary();
+    auto const query = [&completer](std::string_view text, std::size_t cursor, std::size_t limit)
+    { return completer.query(text, cursor, limit); };
+    auto controller = fixture.makeFilterEvents(library, query);
+    bool frameRequested = false;
+    auto const readySub = service.onQuickReady(
+      [&]
+      {
+        if (controller.tryMarkCompletionReady())
+        {
+          frameRequested = true;
+        }
+      });
+    auto const invalidatedSub =
+      service.onQuickInvalidated([&controller] { std::ignore = controller.tryInvalidateCompletion(); });
+    typeFilter(controller, ShellInputMode::QuickFilter, "Fir");
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(1));
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return frameRequested; }));
+    REQUIRE_FALSE(fixture.shell.commandCompletion());
+    controller.prepareCompletionFrame();
+    REQUIRE_FALSE(fixture.shell.isCommandCompletionPending());
+    REQUIRE(fixture.shell.commandCompletion());
+    REQUIRE(fixture.shell.commandCompletion()->items.size() == 1);
+    CHECK(fixture.shell.commandCompletion()->items.front().completion.insertText == "\"First\"");
+
+    frameRequested = false;
+    fixture.addTrack(library::test::TrackSpec{.title = "Firefly"});
+    REQUIRE(fixture.executor->tryDrainUntil(
+      [&]
+      {
+        if (std::exchange(frameRequested, false))
+        {
+          controller.prepareCompletionFrame();
+        }
+
+        auto const& result = fixture.shell.commandCompletion();
+        return !fixture.shell.isCommandCompletionPending() && result && result->items.size() == 2;
+      }));
+    CHECK(std::ranges::is_permutation(fixture.shell.commandCompletion()->items,
+                                      std::to_array<std::string_view>({"\"First\"", "\"Firefly\""}),
+                                      {},
+                                      [](CommandCompletionItem const& item) -> std::string_view
+                                      { return item.completion.insertText; }));
+    CHECK(fixture.shell.inputDraft() == "Fir");
+    CHECK(library.filterDraft().empty());
+    CHECK(fixture.sleeperPtr->callCount() == 1);
+    REQUIRE(fixture.sleeperPtr->tryFire(0));
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return library.filterDraft() == "Fir"; }));
+    CHECK(std::ranges::is_permutation(trackTitles(library), std::to_array<std::string_view>({"First", "Firefly"})));
+  }
+
   TEST_CASE("EventController - Quick Filter shows transient expression errors without posting notifications")
   {
     auto fixture = EventControllerFixture{true};
@@ -1082,34 +1697,26 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto controller =
-      fixture.makeEvents(library,
-                         defaultKeymapPlan(),
-                         [](std::string_view const draft, std::size_t) -> std::optional<CommandCompletionResult>
-                         {
-                           if (draft != "de")
-                           {
-                             return std::nullopt;
-                           }
+    auto const complete = [](std::string_view draft, std::size_t, bool) -> CommandCompletionResponse
+    {
+      if (draft != "de")
+      {
+        return {};
+      }
 
-                           return toCommandCompletion(rt::CompletionResult{
-                             .replaceBegin = 0,
-                             .replaceEnd = 2,
-                             .items =
-                               {
-                                 rt::CompletionItem{
-                                   .displayText = ":detail",
-                                   .insertText = "detail",
-                                   .detail = rt::CompletionDetail::makeResolvedText("track detail"),
-                                 },
-                                 rt::CompletionItem{
-                                   .displayText = ":devices",
-                                   .insertText = "devices",
-                                   .detail = rt::CompletionDetail::makeResolvedText("output devices"),
-                                 },
-                               },
-                           });
-                         });
+      return {
+        .optResult =
+          CommandCompletionResult{
+            .replaceEnd = 2,
+            .items =
+              {
+                {.completion = {.displayText = ":detail", .insertText = "detail"}},
+                {.completion = {.displayText = ":devices", .insertText = "devices"}},
+              },
+          },
+      };
+    };
+    auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Character(":")));
     CHECK(controller.tryHandleEvent(ftxui::Event::Character("d")));
@@ -2878,7 +3485,7 @@ namespace ao::tui::test
                .visibleFields = {MovementNumber, Movement, Title, Year}},
     }));
     REQUIRE(library.setPresentation(presetId));
-    auto const complete = [&library](std::string_view const draft, std::size_t const cursor)
+    auto const complete = [&library](std::string_view const draft, std::size_t const cursor, bool /*deferQuick*/)
     {
       auto const columns = library.sortableTrackColumns();
       return completeCommandDraft(library.textCatalog(), draft, cursor, {.sortableColumns = columns});
@@ -4240,7 +4847,7 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     auto const& textCatalog = library.textCatalog();
-    auto const complete = [&textCatalog](std::string_view const draft, std::size_t const cursor)
+    auto const complete = [&textCatalog](std::string_view const draft, std::size_t const cursor, bool /*deferQuick*/)
     { return completeCommandDraft(textCatalog, draft, cursor, {}, 1); };
     auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
     typeCommand(controller, "set");
@@ -4261,51 +4868,78 @@ namespace ao::tui::test
     CHECK(fixture.settingsPtr->isActive());
   }
 
-  TEST_CASE("EventController - completion mouse coordinates cannot accept an older draft")
+  TEST_CASE("EventController - Quick Filter clicks accept only the current painted suggestion")
   {
-    auto fixture = EventControllerFixture{};
+    auto fixture = EventControllerFixture{true};
+    auto const other = fixture.addList("Other");
     auto library = fixture.makeLibrary();
-    auto controller = fixture.makeEvents(library);
-    fixture.shell.beginInput(ShellInputMode::QuickFilter, "old");
-    fixture.shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
-      .replaceBegin = 0,
-      .replaceEnd = 3,
-      .items = {rt::CompletionItem{.displayText = "older", .insertText = "older"}},
-    }));
-    auto const rendered = renderElement(mousePanel(quickFilterCompletionPanel(ao::test::englishMessageCatalog(),
-                                                                              fixture.shell,
-                                                                              defaultKeymapPlan(),
-                                                                              60,
-                                                                              {},
-                                                                              &fixture.hitRegions.completion),
-                                                   fixture.hitRegions.inputPanel),
-                                        60,
-                                        15);
+    auto query = StagedFilterQuery{.items = {quickSuggestion("older")}};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::QuickFilter, "old");
+    REQUIRE(fixture.shell.isCommandCompletionPending());
+    auto const rendered =
+      renderElement(mousePanel(quickFilterCompletionPanel(ao::test::englishMessageCatalog(),
+                                                          fixture.shell,
+                                                          defaultKeymapPlan(),
+                                                          {.canSubmit = controller.isFilterFocusCurrent()},
+                                                          60,
+                                                          &fixture.hitRegions.completion),
+                               fixture.hitRegions.inputPanel),
+                    60,
+                    15);
     auto const optBox = findTextCells(rendered.screen, "older");
     REQUIRE(optBox);
 
     auto expectedDraft = std::string_view{"old"};
 
-    SECTION("the draft changed")
+    SECTION("a matching partial row is usable before preparation finishes")
     {
-      fixture.shell.insertInputText("x");
-      expectedDraft = "oldx";
+      query.items.clear();
+      query.status = {};
+      expectedDraft = "\"older\"";
+    }
+
+    SECTION("only the draft changed, with the same live row, range and caret")
+    {
+      query.status = {};
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Backspace));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("e")));
+      expectedDraft = "ole";
+      REQUIRE(fixture.shell.commandCompletion());
+      REQUIRE(fixture.shell.commandCompletion()->items.front().completion.insertText == "\"older\"");
     }
 
     SECTION("only the insertion at the painted row changed")
     {
+      query.items.front().insertText = "\"oldest\"";
+      query.status = {};
+      prepareReadyCompletion(controller);
       REQUIRE(fixture.shell.commandCompletion());
-      auto refreshed = *fixture.shell.commandCompletion();
-      refreshed.items.front().completion.insertText = "oldest";
-      fixture.shell.setCommandCompletion(std::move(refreshed));
+      REQUIRE(fixture.shell.commandCompletion()->items.front().completion.insertText == "\"oldest\"");
     }
 
-    REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse(
-      "",
-      ftxui::Mouse{
-        .button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = optBox->x_min, .y = optBox->y_min})));
+    SECTION("focus changed without a readiness notification or repaint")
+    {
+      openList(library, other);
+      REQUIRE(fixture.shell.commandCompletion());
+    }
+
+    SECTION("Tab cannot activate a final row after focus changes either")
+    {
+      query.status = {};
+      prepareReadyCompletion(controller);
+      openList(library, other);
+      REQUIRE(fixture.shell.commandCompletion());
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
+      CHECK_FALSE(fixture.shell.commandCompletion());
+      CHECK(fixture.shell.inputDraft() == expectedDraft);
+    }
+
+    REQUIRE(controller.tryHandleEvent(clickBox(*optBox)));
     CHECK(fixture.shell.isInputActive());
     CHECK(fixture.shell.inputDraft() == expectedDraft);
+    CHECK_FALSE(fixture.shell.isCommandCompletionPending());
+    CHECK(library.filterDraft().empty());
   }
 
   TEST_CASE("EventController - one stable mode button cycles every playback preset")
@@ -4562,20 +5196,21 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    auto controller = fixture.makeEvents(library,
-                                         defaultKeymapPlan(),
-                                         [](std::string_view draft, std::size_t)
-                                         {
-                                           return toCommandCompletion(rt::CompletionResult{
-                                             .replaceBegin = 0,
-                                             .replaceEnd = draft.size(),
-                                             .items =
-                                               {
-                                                 rt::CompletionItem{.displayText = "output", .insertText = "output"},
-                                                 rt::CompletionItem{.displayText = "detail", .insertText = "detail"},
-                                               },
-                                           });
-                                         });
+    auto const complete = [](std::string_view draft, std::size_t, bool) -> CommandCompletionResponse
+    {
+      return {
+        .optResult =
+          CommandCompletionResult{
+            .replaceEnd = draft.size(),
+            .items =
+              {
+                {.completion = {.displayText = "output", .insertText = "output"}},
+                {.completion = {.displayText = "detail", .insertText = "detail"}},
+              },
+          },
+      };
+    };
+    auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(":")));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("detail")));
 
@@ -4643,15 +5278,14 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{true};
     auto library = fixture.makeLibrary();
     std::size_t seenCursor = 0;
-    auto controller =
-      fixture.makeEvents(library,
-                         defaultKeymapPlan(),
-                         {},
-                         [&](std::string_view, std::size_t cursor) -> std::optional<CommandCompletionResult>
-                         {
-                           seenCursor = cursor;
-                           return std::nullopt;
-                         });
+    auto controller = fixture.makeEvents(library,
+                                         defaultKeymapPlan(),
+                                         {},
+                                         [&](std::string_view, std::size_t cursor, bool) -> CommandCompletionResponse
+                                         {
+                                           seenCursor = cursor;
+                                           return {.source = CommandCompletionSource::Quick};
+                                         });
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("/")));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("First")));
     REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(1));

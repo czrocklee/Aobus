@@ -4,8 +4,8 @@
 #pragma once
 
 #include "completion/EntryCompletionController.h"
+#include <ao/async/Subscription.h>
 #include <ao/i18n/MessageCatalog.h>
-#include <ao/rt/completion/CompletionResult.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 #include <ao/uimodel/library/track/TrackFilterView.h>
 
@@ -20,12 +20,9 @@
 #include <sigc++/signal.h>
 
 #include <chrono>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <optional>
 #include <string>
-#include <string_view>
 
 namespace ao::rt
 {
@@ -66,8 +63,6 @@ namespace ao::gtk
     std::int32_t position() const;
 
   private:
-    std::optional<rt::CompletionResult> complete(std::string_view text, std::size_t cursor);
-
     void handleFilterTextChanged();
     void handleClearClicked();
     void handleCreateSmartListClicked();
@@ -79,6 +74,7 @@ namespace ao::gtk
     Gtk::Button _clearButton;
     Gtk::Button _createSmartListButton;
     Glib::RefPtr<Gtk::EventControllerFocus> _focusControllerPtr;
+    std::string _renderedText;
     std::string _resolvedExpression;
     uimodel::TrackFilterCompleter _completer;
     EntryCompletionController _completionController;
@@ -89,5 +85,7 @@ namespace ao::gtk
 
     CreateSmartListSignal _signalCreateSmartListRequested;
     uimodel::TrackFilterViewModel _filterViewModel;
+    async::Subscription _quickReadySub;
+    async::Subscription _quickInvalidatedSub;
   };
 } // namespace ao::gtk

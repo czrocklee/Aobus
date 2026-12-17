@@ -5,7 +5,6 @@
 
 #include "AnchoredOverlay.h"
 #include "CommandCompletion.h"
-#include "CommandCompletionResult.h"
 #include "CommandPalettePanel.h"
 #include "CoverArt.h"
 #include "CoverArtLoader.h"
@@ -54,6 +53,7 @@
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/Subscription.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/audio/Transport.h>
@@ -71,6 +71,7 @@
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
+#include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryPaths.h>
 #include <ao/rt/library/LibrarySnapshot.h>
@@ -251,6 +252,30 @@ namespace ao::tui
       }
     }
 
+    std::pair<async::Subscription, async::Subscription> subscribeQuickCompletion(
+      rt::CompletionService& completion,
+      EventController& events,
+      std::function<void()> const& requestRefresh)
+    {
+      auto readySub = completion.onQuickReady(
+        [&events, requestRefresh]
+        {
+          if (events.tryMarkCompletionReady())
+          {
+            requestRefresh();
+          }
+        });
+      auto invalidatedSub = completion.onQuickInvalidated(
+        [&events, requestRefresh]
+        {
+          if (events.tryInvalidateCompletion())
+          {
+            requestRefresh();
+          }
+        });
+      return {std::move(readySub), std::move(invalidatedSub)};
+    }
+
     ftxui::Element commandPalettePopover(i18n::MessageCatalog const& textCatalog,
                                          ShellInteractionModel const& shell,
                                          KeymapPlan const& keymapPlan,
@@ -275,7 +300,7 @@ namespace ao::tui
     ftxui::Element quickFilterPopover(i18n::MessageCatalog const& textCatalog,
                                       ShellInteractionModel const& shell,
                                       KeymapPlan const& keymapPlan,
-                                      std::string_view const filterError,
+                                      QuickFilterPanelState const state,
                                       std::int32_t const terminalColumns,
                                       std::int32_t const terminalRows,
                                       HitRegions& hitRegions)
@@ -286,11 +311,11 @@ namespace ao::tui
       }
 
       auto const panelColumns = commandPalettePanelColumns(terminalColumns);
-      auto const panelRows = quickFilterPanelRows(shell, !filterError.empty(), terminalRows);
+      auto const panelRows = quickFilterPanelRows(shell, state, terminalRows);
 
       return anchoredOverlay(
         mousePanel(
-          quickFilterCompletionPanel(textCatalog, shell, keymapPlan, panelColumns, filterError, &hitRegions.completion),
+          quickFilterCompletionPanel(textCatalog, shell, keymapPlan, state, panelColumns, &hitRegions.completion),
           hitRegions.inputPanel) |
           ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) | ftxui::size(ftxui::HEIGHT, ftxui::EQUAL, panelRows),
         {},
@@ -904,6 +929,7 @@ namespace ao::tui
         using namespace ftxui;
 
         auto const frameBuildScope = frameTimer.measureBuild();
+        events.prepareCompletionFrame();
 
         auto const terminalSize = ftxui::Terminal::Size();
         auto const terminalColumns = terminalSize.dimx;
@@ -1120,18 +1146,18 @@ namespace ao::tui
           return composedPtr;
         }
 
-        auto visibleFilterError = std::string_view{};
+        auto const slash = shell.inputMode() == ShellInputMode::QuickFilter;
+        auto filterPanel = QuickFilterPanelState{.canSubmit = slash && events.isFilterFocusCurrent()};
 
-        if (shell.inputMode() == ShellInputMode::QuickFilter && shell.isInputTouched() &&
-            shell.inputDraft() == library.filterDraft())
+        if (slash && shell.isInputTouched() && shell.inputDraft() == library.filterDraft())
         {
-          visibleFilterError = library.filterError();
+          filterPanel.filterError = library.filterError();
         }
 
-        if (auto composedPtr = composeOverlay(
-              rootPtr,
-              quickFilterPopover(
-                textCatalog, shell, keymapPlan, visibleFilterError, terminalColumns, terminalRows, hitRegions));
+        if (auto composedPtr =
+              composeOverlay(rootPtr,
+                             quickFilterPopover(
+                               textCatalog, shell, keymapPlan, filterPanel, terminalColumns, terminalRows, hitRegions));
             composedPtr != nullptr)
         {
           return composedPtr;
@@ -1424,6 +1450,8 @@ namespace ao::tui
 
     auto runtimeOwner = std::move(*runtimeRes);
     auto& runtime = runtimeOwner.runtime();
+    auto& completion = runtime.completion();
+    completion.enableQuickPreparation(i18n::createIcuCompletionAliasPolicy());
     auto const editing = uimodel::LibraryEditing{runtimeOwner.libraryCommands()};
     runtime.setTextOrderingPolicy(textOrderingPolicyPtr);
 
@@ -1537,23 +1565,24 @@ namespace ao::tui
       playback.events().onSnapshot([requestRefresh](rt::PlaybackSnapshot const&) { requestRefresh(); });
     auto outputDevices =
       OutputDeviceController{playback, textCatalog, makeOutputDeviceIntent(*appConfigStorePtr), requestRefresh};
-    auto filterCompleter = uimodel::TrackFilterCompleter{runtime.completion()};
-    auto const completeCommand = [&runtime, &textCatalog, &filterCompleter, &library](
-                                   std::string_view const draft, std::size_t const cursor)
+    auto filterCompleter = uimodel::TrackFilterCompleter{completion};
+    auto const queryFilter =
+      FilterQuery{[&filterCompleter](std::string_view const text, std::size_t const cursor, std::size_t const limit)
+                  { return filterCompleter.query(text, cursor, limit); }};
+    auto const completeCommand = [&runtime, &textCatalog, &queryFilter, &library](
+                                   std::string_view const draft, std::size_t const cursor, bool const deferQuick)
     {
       auto const sortableColumns = library.sortableTrackColumns();
-      return completeCommandDraft(
-        textCatalog,
-        draft,
-        cursor,
-        CommandCompletionContext{
-          .builtinPresentations = rt::builtinTrackPresentationPresets(),
-          .customPresentations = runtime.workspace().customPresets(),
-          .sortableColumns = sortableColumns,
-          .filterCompleter = [&filterCompleter](
-                               std::string_view const text, std::size_t const cursor, std::size_t const limit)
-          { return filterCompleter.complete(text, cursor, limit); },
-        });
+      return completeCommandDraft(textCatalog,
+                                  draft,
+                                  cursor,
+                                  CommandCompletionContext{
+                                    .builtinPresentations = rt::builtinTrackPresentationPresets(),
+                                    .customPresentations = runtime.workspace().customPresets(),
+                                    .sortableColumns = sortableColumns,
+                                    .filterCompleter = queryFilter,
+                                    .deferQuick = deferQuick,
+                                  });
     };
     auto libraryScan =
       LibraryScanController{runtime.async(), runtimeOwner.libraryJobs(), runtime.notifications(), textCatalog};
@@ -1577,7 +1606,7 @@ namespace ao::tui
                                            .requestRefresh = requestRefresh,
                                            .notifySubmittedWriteSettled = notifySubmittedWriteSettled,
                                          },
-                                         runtime.completion(),
+                                         completion,
                                          runtime.textOrderingPolicy()};
     auto listAuthoring =
       makeListAuthoringController(runtime, editing, textCatalog, requestRefresh, notifySubmittedWriteSettled, library);
@@ -1685,11 +1714,13 @@ namespace ao::tui
         .requestExit = requestGracefulExit,
         .isExitWaiting = [&exitController] { return exitController.isWaitingForSubmittedWrite(); },
         .commandCompletionCallback = completeCommand,
-        .filterCompletionCallback = [&filterCompleter](std::string_view const draft, std::size_t const cursor)
-        { return toCommandCompletion(filterCompleter.complete(draft, cursor, kInputCompletionResultLimit)); },
+        .filterCompletionCallback = [&queryFilter](
+                                      std::string_view const draft, std::size_t const cursor, bool const deferQuick)
+        { return queryFilterDraft(draft, cursor, queryFilter, kInputCompletionResultLimit, deferQuick); },
         .requestLayoutCheckpoint = requestLayoutCheckpoint,
       }};
     activeEvents = &events;
+    auto [quickReadySub, quickInvalidatedSub] = subscribeQuickCompletion(completion, events, requestRefresh);
 
     auto mediaPtr = std::unique_ptr<SystemMedia>{};
 
@@ -1805,6 +1836,9 @@ namespace ao::tui
                           frameRenderer.isDetailArtworkSuppressed() || isCoverObstructed(hitRegions, shell));
       }
     }
+
+    quickInvalidatedSub.reset();
+    quickReadySub.reset();
 
     if (kittyPaintState.visible)
     {

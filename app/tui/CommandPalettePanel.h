@@ -38,9 +38,19 @@ namespace ao::tui
     std::vector<ftxui::Box> rows{};
   };
 
+  struct QuickFilterPanelState final
+  {
+    bool canSubmit;
+    std::string_view filterError{};
+
+    bool hasVisibleError() const noexcept { return canSubmit && !filterError.empty(); }
+  };
+
   std::int32_t commandPalettePanelColumns(std::int32_t terminalColumns);
   std::int32_t commandPalettePanelRows(std::int32_t terminalRows);
-  std::int32_t quickFilterPanelRows(ShellInteractionModel const& shell, bool hasFilterError, std::int32_t terminalRows);
+  std::int32_t quickFilterPanelRows(ShellInteractionModel const& shell,
+                                    QuickFilterPanelState state,
+                                    std::int32_t terminalRows);
   ftxui::Element commandPalettePanel(i18n::MessageCatalog const& textCatalog,
                                      ShellInteractionModel const& shell,
                                      KeymapPlan const& keymapPlan,
@@ -49,7 +59,7 @@ namespace ao::tui
   ftxui::Element quickFilterCompletionPanel(i18n::MessageCatalog const& textCatalog,
                                             ShellInteractionModel const& shell,
                                             KeymapPlan const& keymapPlan,
+                                            QuickFilterPanelState state,
                                             std::int32_t columns = 0,
-                                            std::string_view filterError = {},
                                             CompletionHitRegions* hitRegions = nullptr);
 } // namespace ao::tui

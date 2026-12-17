@@ -3,6 +3,7 @@
 
 #include "common/DismissController.h"
 
+#include <gdk/gdk.h>
 #include <gtkmm/eventcontroller.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/widget.h>
@@ -39,7 +40,8 @@ namespace ao::gtk
 
   void DismissController::install(Gtk::Widget& rootedWidget,
                                   std::initializer_list<Gtk::Widget*> insideWidgets,
-                                  std::function<void()> onDismiss)
+                                  std::function<void()> onDismiss,
+                                  DismissButtons buttons)
   {
     if (_clickPtr)
     {
@@ -63,6 +65,7 @@ namespace ao::gtk
     _onDismiss = std::move(onDismiss);
 
     _clickPtr = Gtk::GestureClick::create();
+    _clickPtr->set_button(buttons == DismissButtons::Any ? 0U : GDK_BUTTON_PRIMARY);
     _clickPtr->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     _clickPtr->signal_pressed().connect(
       [this](std::int32_t, double const xPosition, double const yPosition)

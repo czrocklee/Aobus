@@ -38,6 +38,8 @@
 #include <ao/rt/ViewState.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
+#include <ao/rt/completion/CompletionService.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
@@ -515,6 +517,36 @@ namespace ao::rt::test
     CHECK(executor->queuedCount() == 0);
     CHECK(playback.snapshot() == before);
     CHECK(views.trackListState(viewId).selection == std::vector{hiddenTrackId});
+  }
+
+  TEST_CASE("CoreRuntime - shutdown retires queued Quick Filter readiness", "[concurrency]")
+  {
+    auto const tempDir = ao::test::TempDir{};
+    auto executorPtr = std::make_unique<QueuedExecutor>();
+    auto* const executor = executorPtr.get();
+    auto runtime = ao::test::requireValue(CoreRuntime::create(std::move(executorPtr),
+                                                              tempDir.path(),
+                                                              LibraryPaths{tempDir.path()}.databasePath(),
+                                                              {},
+                                                              library::test::kTestMusicLibraryMapBytes,
+                                                              LibraryDurability::Unflushed));
+    auto& completion = runtime.completion();
+    completion.enableQuickPreparation(nullptr);
+    auto matcher = QuickFilterMatcher{completion};
+    std::size_t notifications = 0;
+    auto const subscription = completion.onQuickReady([&] { ++notifications; });
+    REQUIRE(static_cast<bool>(subscription));
+    executor->drain();
+    REQUIRE(matcher.query("blue", 1).status.isPending());
+    REQUIRE(executor->tryWaitUntilQueued());
+
+    runtime.shutdown();
+    executor->drain();
+
+    CHECK(notifications == 0);
+    auto const stopped = matcher.query("blue", 1);
+    CHECK(stopped.status.isDefinitive());
+    CHECK(stopped.items.empty());
   }
 
   TEST_CASE("CoreRuntime - shutdown retires a queued library publication", "[concurrency]")

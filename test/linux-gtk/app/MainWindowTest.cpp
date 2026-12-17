@@ -29,6 +29,7 @@
 #include "test/linux-gtk/GtkRuntimeTestSupport.h"
 #include "test/linux-gtk/GtkWidgetTestSupport.h"
 #include "test/runtime/AppRuntimeTestSupport.h"
+#include "track/TrackQuickFilter.h"
 #include "track/TrackViewPage.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendIds.h>
@@ -72,12 +73,17 @@
 #include <giomm/action.h>
 #include <giomm/actiongroup.h>
 #include <giomm/actionmap.h>
+#include <giomm/listmodel.h>
 #include <glibmm/ustring.h>
 #include <gsl-lite/gsl-lite.hpp>
+#include <gtk/gtk.h>
 #include <gtkmm/button.h>
 #include <gtkmm/columnview.h>
 #include <gtkmm/dialog.h>
+#include <gtkmm/entry.h>
+#include <gtkmm/eventcontrollerfocus.h>
 #include <gtkmm/listbox.h>
+#include <gtkmm/listview.h>
 #include <gtkmm/menubutton.h>
 #include <gtkmm/popovermenubar.h>
 #include <gtkmm/switch.h>
@@ -96,6 +102,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -601,7 +608,7 @@ namespace ao::gtk::test
     CHECK_FALSE(window.hasRequestedMprisStart());
   }
 
-  TEST_CASE("prepareLibraryWindow - releases C++ and GTK ownership with or without activation")
+  TEST_CASE("prepareLibraryWindow - releases C++ and GTK ownership with or without activation", "[concurrency]")
   {
     auto const appPtr = ensureRegisteredGtkApplication();
     auto const tempDir = ao::test::TempDir{};
@@ -612,18 +619,23 @@ namespace ao::gtk::test
     auto const initialConfigOwners = configStorePtr.use_count();
     auto const weakConfigStorePtr = std::weak_ptr{configStorePtr};
     auto const activate = GENERATE(false, true);
+    auto layoutStorePtr = std::shared_ptr<ShellLayoutStore>{};
 
-#ifdef AOBUS_HAS_SYSTEM_MEDIA
     if (activate)
     {
+#ifdef AOBUS_HAS_SYSTEM_MEDIA
       requireOwnedGtkSessionBus();
-    }
 #endif
-    bool finalized = false;
+      layoutStorePtr = std::make_shared<ShellLayoutStore>(rt::ConfigStore::NoLocation{});
+      std::filesystem::create_directories(databasePath);
+      auto library = library::test::makeTestMusicLibrary(musicRoot, databasePath);
+      std::ignore = library::test::addTrack(library, {.title = "Pinnock Sonata"});
+    }
 
+    bool finalized = false;
     auto windowRes = prepareLibraryWindow({.musicRoot = musicRoot, .databasePath = databasePath},
                                           configStorePtr,
-                                          nullptr,
+                                          std::move(layoutStorePtr),
                                           nullptr,
                                           ao::test::englishMessageCatalog());
     REQUIRE(windowRes);
@@ -657,6 +669,29 @@ namespace ao::gtk::test
 #else
       CHECK_FALSE(windowPtr->hasRequestedMprisStart());
 #endif
+
+      TrackQuickFilter* filter = nullptr;
+      REQUIRE(tryPumpGtkEventsUntil(
+        [&]
+        {
+          filter = findWidget<TrackQuickFilter>(*windowPtr);
+          return filter != nullptr && filter->entry().get_mapped();
+        }));
+      auto& entry = filter->entry();
+      auto const focusPtr = findController<Gtk::EventControllerFocus>(entry);
+      REQUIRE(focusPtr);
+      REQUIRE(entry.grab_focus());
+      REQUIRE(tryPumpGtkEventsUntil([&] { return focusPtr->contains_focus(); }));
+      auto* const list = findWidget<Gtk::ListView>(entry);
+      REQUIRE(list != nullptr);
+      auto const modelPtr = std::dynamic_pointer_cast<Gio::ListModel>(list->get_model());
+      REQUIRE(modelPtr);
+      auto* const text = ::gtk_editable_get_delegate(GTK_EDITABLE(entry.gobj()));
+      REQUIRE(GTK_IS_TEXT(text));
+
+      ::g_signal_emit_by_name(text, "insert-at-cursor", "pinn");
+      CHECK(modelPtr->get_n_items() == 0);
+      CHECK(tryPumpGtkEventsUntil([&] { return findLabelByText(*list, "Pinnock Sonata") != nullptr; }));
 
       REQUIRE(windowPtr->retireForLibrarySwitch());
       windowPtr->close();

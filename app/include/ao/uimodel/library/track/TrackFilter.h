@@ -6,6 +6,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/completion/CompletionResult.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +34,7 @@ namespace ao::uimodel
     std::string expression{};
   };
 
+  bool isExplicitTrackFilterExpression(std::string_view text);
   ResolvedTrackFilter resolveTrackFilter(std::string_view rawFilter);
 
   /// Returns an empty expression for an empty value or a field without a filter variable.
@@ -43,12 +45,20 @@ namespace ao::uimodel
   public:
     explicit TrackFilterCompleter(rt::CompletionService& vocabulary);
 
+    /// Wait for the next readiness notification only if response.status.isPending(), even when there are no rows.
+    rt::CompletionResponse query(std::string_view text,
+                                 std::size_t cursor,
+                                 std::size_t limit = rt::kCompletionResultLimit);
+
+    /// Synchronous path for clients without a readiness subscription.
     std::optional<rt::CompletionResult> complete(std::string_view text,
                                                  std::size_t cursor,
                                                  std::size_t limit = rt::kCompletionResultLimit);
 
   private:
-    rt::CompletionService& _vocabulary;
+    rt::CompletionResponse lookup(std::string_view text, std::size_t cursor, std::size_t limit, bool allowPending);
+
+    rt::QuickFilterMatcher _quickMatcher;
     rt::QueryExpressionCompleter _expressionCompleter;
   };
 } // namespace ao::uimodel

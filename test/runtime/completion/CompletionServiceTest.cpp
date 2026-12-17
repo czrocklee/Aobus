@@ -10,18 +10,23 @@
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
+#include "test/runtime/library/LibraryChangesTestAccess.h"
 #include "test/runtime/library/LibraryWriteLaneTestSupport.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/async/Runtime.h>
 #include <ao/i18n/IcuCompletionAliases.h>
 #include <ao/i18n/IcuTextOrdering.h>
 #include <ao/library/Credits.h>
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/LibraryWrite.h>
 #include <ao/library/WriteTransaction.h>
+#include <ao/rt/ListMutation.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackMutation.h>
 #include <ao/rt/completion/CompletionAliasPolicy.h>
+#include <ao/rt/completion/CompletionItem.h>
+#include <ao/rt/completion/QuickFilterMatcher.h>
 #include <ao/rt/library/LibraryChanges.h>
 #include <ao/rt/library/LibraryCommands.h>
 
@@ -34,6 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -157,6 +163,7 @@ namespace ao::rt::test
     constexpr auto kFields = std::array{TrackField::Artist};
     auto const aggregate = completion.aggregateValues({.fields = kFields});
     REQUIRE(aggregate.size() == 2);
+
     completion.setTextOrderingPolicy(std::shared_ptr<TextOrderingPolicy const>{std::move(*swedishPolicyRes)});
     CHECK(pairs(completion.valuesFor(TrackField::Artist)) ==
           std::vector<std::pair<std::string, std::uint32_t>>{{"z", 1}, {"ä", 1}});
@@ -352,6 +359,81 @@ namespace ao::rt::test
             {"Other", 1},
             {"Shared", 1},
           });
+  }
+
+  TEST_CASE("CompletionService - switching aggregate specs replaces fields and tags without leaking prior values")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(),
+      library::test::TrackSpec{.title = "Song", .artist = "Artist", .album = "Record", .tags = {"Live"}});
+    auto const changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto service = CompletionService{libraryFixture.library(), changes};
+    constexpr auto kFields = std::array{TrackField::Title, TrackField::Artist};
+    auto const spec = TrackValueVocabularySpec{.fields = kFields};
+    auto const expected = std::vector<std::pair<std::string, std::uint32_t>>{{"Artist", 1}, {"Song", 1}};
+    REQUIRE(sortedPairs(service.aggregateValues(spec)) == expected);
+
+    SECTION("Different fields with the same count")
+    {
+      constexpr auto kOtherFields = std::array{TrackField::Title, TrackField::Album};
+      CHECK(sortedPairs(service.aggregateValues({.fields = kOtherFields})) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Record", 1}, {"Song", 1}});
+    }
+
+    SECTION("Same fields with tags")
+    {
+      CHECK(sortedPairs(service.aggregateValues({.fields = kFields, .includeTags = true})) ==
+            std::vector<std::pair<std::string, std::uint32_t>>{{"Artist", 1}, {"Live", 1}, {"Song", 1}});
+    }
+
+    SECTION("Empty spec")
+    {
+      CHECK(service.aggregateValues({}).empty());
+    }
+
+    CHECK(sortedPairs(service.aggregateValues(spec)) == expected);
+  }
+
+  TEST_CASE("CompletionService - list edits and clean reads preserve aggregate entries and borrowed aliases")
+  {
+    auto libraryFixture = MusicLibraryFixture{};
+    library::test::addTrackWithUniqueFixtureUri(
+      libraryFixture.library(), library::test::TrackSpec{.title = "Song", .artist = "王菲", .tags = {"Live"}});
+    auto changes = makeStateOnlyLibraryChanges(libraryFixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{libraryFixture.library(), changes, nullptr, &policy};
+    constexpr auto kFields = std::array{TrackField::Artist};
+    auto const aggregate = service.aggregateValues({.fields = kFields});
+    REQUIRE(aggregate.size() == 1);
+    auto const aliases = aggregate.front().aliases;
+    REQUIRE(aliasValues(aliases) == std::vector<std::string>{"wangfei"});
+
+    auto commandsFixture = LibraryCommandsFixture{libraryFixture.library(), changes};
+    REQUIRE(commandsFixture.runTask(commandsFixture.commands().createListAsync(ListDraft{.name = "Favorites"})));
+    CHECK(service.tags().size() == 1);
+    auto const current = service.aggregateValues({.fields = kFields});
+    REQUIRE(current.size() == 1);
+    CHECK(current.data() == aggregate.data());
+    CHECK(current.front().aliases.data() == aliases.data());
+    CHECK(aliasValues(current.front().aliases) == std::vector<std::string>{"wangfei"});
+  }
+
+  TEST_CASE("QuickFilterMatcher - a zero limit skips synchronous alias derivation")
+  {
+    auto fixture = MusicLibraryFixture{};
+    fixture.addTrack("周杰倫");
+    auto const changes = makeStateOnlyLibraryChanges(fixture.library());
+    auto policy = RecordingCompletionAliasPolicy{};
+    auto service = CompletionService{fixture.library(), changes, nullptr, &policy};
+    auto matcher = QuickFilterMatcher{service};
+
+    CHECK(matcher.complete("zhou", 0).empty());
+    CHECK(policy.callCount("周杰倫") == 0);
+    auto const matches = matcher.complete("zhou", 1);
+    REQUIRE(matches.size() == 1);
+    CHECK(matches.front().displayText == "周杰倫");
+    CHECK(policy.callCount("周杰倫") == 1);
   }
 
   TEST_CASE("CompletionService - one snapshot alias record serves every materialized vocabulary")
@@ -701,6 +783,82 @@ namespace ao::rt::test
             {"Second Title", 1},
             {"Second Work", 1},
           });
+  }
+
+  TEST_CASE("CompletionService - Quick invalidation follows track changes independently of preparation",
+            "[concurrency]")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto const original = fixture.addTrack("Blue Moon");
+    auto publication = ManualExecutor{};
+    auto changes = makeLibraryChanges(publication, fixture.library());
+    auto executor = ManualExecutor{};
+    auto runtime = async::Runtime{executor, 1};
+    auto service = CompletionService{fixture.library(), changes, nullptr, nullptr, &runtime};
+    service.enableQuickPreparation(nullptr);
+    auto matcher = QuickFilterMatcher{service};
+    auto const query = [&] { return matcher.query("blue", 8); };
+    auto matches = query();
+    auto const ready = service.onQuickReady([&] { matches = query(); });
+    std::size_t invalidations = 0;
+    auto const invalidated = service.onQuickInvalidated(
+      [&]
+      {
+        ++invalidations;
+        matches = query();
+      });
+    auto const checkRefresh = [&](std::size_t expectedCount, std::initializer_list<std::string_view> expected)
+    {
+      CAPTURE(expectedCount, expected);
+      REQUIRE(invalidations == expectedCount);
+      REQUIRE(matches.status.isPending());
+      CHECK(matches.items.empty());
+      REQUIRE(executor.tryDrainUntil([&] { return !matches.status.isPending(); }));
+      CHECK(matches.status.isDefinitive());
+      CHECK(std::ranges::equal(matches.items, expected, {}, &CompletionItem::displayText));
+    };
+    checkRefresh(0, {"Blue Moon"});
+
+    auto const inserted = fixture.addTrack("Blue Sky");
+    auto const insertedRevision = fixture.library().libraryRevision(fixture.library().readTransaction());
+    LibraryChangesAccess::publish(changes, {.libraryRevision = insertedRevision, .tracksInserted = {inserted}});
+    REQUIRE(publication.tryRunOne());
+    checkRefresh(1, {"Blue Moon", "Blue Sky"});
+
+    auto commands = LibraryCommandsFixture{fixture.library(), changes, publication};
+    REQUIRE(commands.runTask(commands.commands().createListAsync(ListDraft{.name = "Favorites"})));
+    REQUIRE(changes.appliedRevision() == insertedRevision + 1);
+    CHECK(invalidations == 1);
+
+    REQUIRE(commands.updateMetadata(std::array{inserted}, MetadataPatch{.optTitle = "Blue Dawn"}));
+    checkRefresh(2, {"Blue Dawn", "Blue Moon"});
+
+    REQUIRE(commands.runTask(commands.commands().deleteTrackAsync(inserted)));
+    checkRefresh(3, {"Blue Moon"});
+
+    service.stopQuickPreparation();
+    REQUIRE(commands.runTask(commands.commands().deleteTrackAsync(original)));
+    CHECK(invalidations == 4);
+  }
+
+  TEST_CASE("CompletionService - queued reset invalidation outlives the service but not the subscription")
+  {
+    auto fixture = MusicLibraryFixture{};
+    auto executor = ManualExecutor{};
+    auto changes = makeLibraryChanges(executor, fixture.library());
+    auto servicePtr = std::make_unique<CompletionService>(fixture.library(), changes);
+    auto notified = std::vector<std::string>{};
+    auto const live = servicePtr->onQuickInvalidated([&] { notified.emplace_back("live"); });
+    auto retired = servicePtr->onQuickInvalidated([&] { notified.emplace_back("retired"); });
+
+    fixture.addTrack("New track");
+    auto const revision = fixture.library().libraryRevision(fixture.library().readTransaction());
+    LibraryChangesAccess::publish(changes, {.libraryRevision = revision, .libraryReset = true});
+    servicePtr.reset();
+    retired.reset();
+
+    REQUIRE(executor.tryRunOne());
+    CHECK(notified == std::vector<std::string>{"live"});
   }
 
   TEST_CASE("CompletionService - invalidates aggregate values for every track change kind")

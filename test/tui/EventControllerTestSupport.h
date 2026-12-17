@@ -8,6 +8,7 @@
 #include "test/runtime/AsyncTestSupport.h"
 #include "test/runtime/ExecutorTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
+#include "tui/CommandCompletion.h"
 #include "tui/EventController.h"
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
@@ -94,6 +95,7 @@ namespace ao::tui::test
                                KeymapPlan const& keymapPlan = defaultKeymapPlan(),
                                InputCompletionCallback commandCompletion = {},
                                InputCompletionCallback filterCompletion = {});
+    EventController makeFilterEvents(LibraryController& library, FilterQuery const& query);
 
     TrackId addTrack(library::test::TrackSpec const& spec) const;
 

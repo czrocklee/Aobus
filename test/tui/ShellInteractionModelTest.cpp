@@ -7,8 +7,7 @@
 #include "test/tui/KeymapTestSupport.h"
 #include "tui/CommandCompletionResult.h"
 #include "tui/Keymap.h"
-#include <ao/rt/completion/CompletionItem.h>
-#include <ao/rt/completion/CompletionResult.h>
+#include <ao/rt/completion/CompletionStatus.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -31,7 +30,7 @@ namespace ao::tui::test
     CHECK_FALSE(model.isInputTouched());
     CHECK(model.inputDraft().empty());
 
-    model.insertInputText("detail");
+    REQUIRE(model.tryEditInput(ftxui::Event::Character("detail")));
 
     CHECK(model.isInputTouched());
     CHECK(model.inputDraft() == "detail");
@@ -60,15 +59,13 @@ namespace ao::tui::test
     auto model = ShellInteractionModel{};
 
     model.beginInput(ShellInputMode::Command);
-    model.insertInputText("a翼e\u0301👨‍👩‍👧‍👦");
-    model.backspaceInput();
+    REQUIRE(model.tryEditInput(ftxui::Event::Character("a翼e\u0301👨‍👩‍👧‍👦")));
 
+    REQUIRE(model.tryEditInput(ftxui::Event::Backspace));
     CHECK(model.inputDraft() == "a翼e\u0301");
-    model.backspaceInput();
-
+    REQUIRE(model.tryEditInput(ftxui::Event::Backspace));
     CHECK(model.inputDraft() == "a翼");
-    model.backspaceInput();
-
+    REQUIRE(model.tryEditInput(ftxui::Event::Backspace));
     CHECK(model.inputDraft() == "a");
   }
 
@@ -251,15 +248,70 @@ namespace ao::tui::test
     CHECK(shell.inputDraft() == "filter AB");
   }
 
+  TEST_CASE("ShellInteractionModel - navigation before the first rows arrive cannot override a typed command")
+  {
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, "filter zhou");
+    shell.updateCommandCompletion(
+      {.status = rt::CompletionStatus::pending(), .source = CommandCompletionSource::Quick});
+    CHECK(shell.isCommandCompletionPending());
+    CHECK(shell.commandCompletionSource() == CommandCompletionSource::Quick);
+    CHECK_FALSE(shell.tryMoveCommandCompletion(1));
+    CHECK_FALSE(shell.tryMoveCommandCompletionByPage(-5));
+    CHECK_FALSE(shell.isCompletionNavigated());
+
+    auto const result = CommandCompletionResult{
+      .replaceBegin = 7,
+      .replaceEnd = 11,
+      .items = {{.completion = {.displayText = "Zhou", .insertText = "Zhou"}}},
+    };
+    shell.updateCommandCompletion({
+      .optResult = result,
+      .status = rt::CompletionStatus::pending(),
+      .source = CommandCompletionSource::Quick,
+    });
+    REQUIRE(shell.commandCompletion());
+    CHECK_FALSE(shell.isCompletionNavigated());
+    CHECK(shell.inputDraft() == "filter zhou");
+    REQUIRE(shell.tryMoveCommandCompletion(0));
+    REQUIRE(shell.isCompletionNavigated());
+
+    SECTION("Typing replaces the request")
+    {
+      REQUIRE(shell.tryEditInput(ftxui::Event::Character("j")));
+    }
+
+    SECTION("Keyboard caret movement does not count as a text edit")
+    {
+      CHECK_FALSE(shell.tryEditInput(ftxui::Event::ArrowLeft));
+    }
+
+    SECTION("Mouse caret movement replaces the request")
+    {
+      REQUIRE(shell.tryMoveInputCursor(7));
+    }
+
+    SECTION("Dismissal retires the request")
+    {
+      shell.closeInput();
+    }
+
+    CHECK_FALSE(shell.commandCompletion());
+    CHECK_FALSE(shell.isCommandCompletionPending());
+    CHECK_FALSE(shell.isCompletionNavigated());
+    CHECK(shell.commandCompletionSource() == CommandCompletionSource::Inactive);
+  }
+
   TEST_CASE("ShellInteractionModel - completion applies only its interior range and retires the result")
   {
     auto shell = ShellInteractionModel{};
     shell.beginInput(ShellInputMode::Command, "filter $ar = Aimer");
-    shell.setCommandCompletion(toCommandCompletion(rt::CompletionResult{
+    auto const result = CommandCompletionResult{
       .replaceBegin = 7,
       .replaceEnd = 10,
-      .items = {rt::CompletionItem{.displayText = "$artist", .insertText = "$artist"}},
-    }));
+      .items = {{.completion = {.displayText = "$artist", .insertText = "$artist"}}},
+    };
+    shell.updateCommandCompletion({.optResult = result, .source = CommandCompletionSource::Expression});
     REQUIRE(shell.tryApplyCommandCompletion());
     CHECK(shell.inputDraft() == "filter $artist = Aimer");
     CHECK(shell.inputField().cursor() == 14);

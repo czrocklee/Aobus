@@ -69,7 +69,19 @@ namespace ao::gtk
     , _completer{completion}
     , _completionController{_entry,
                             textCatalog,
-                            [this](std::string_view text, std::size_t cursor) { return complete(text, cursor); },
+                            StagedCompletionProvider{
+                              .query =
+                                [this, &workspace](std::string_view text, std::size_t cursor)
+                              {
+                                if (_filterViewModel.observedFocusGeneration() != workspace.focusGeneration())
+                                {
+                                  return rt::CompletionResponse{};
+                                }
+
+                                return _completer.query(text, cursor);
+                              },
+                              .generation = [&workspace] { return workspace.focusGeneration(); },
+                            },
                             EntryCompletionControllerOptions{.acceptOnReturn = true}}
     , _debounceScheduler{std::move(debounceScheduler)}
     , _textChangedConn{_entry.signal_changed().connect(
@@ -129,10 +141,31 @@ namespace ao::gtk
       false);
 
     _entry.add_controller(dropTargetPtr);
+
+    _quickReadySub = completion.onQuickReady([this] { _completionController.refreshPending(); });
+    _quickInvalidatedSub = completion.onQuickInvalidated(
+      [this]
+      {
+        if (!_completionController.hasActiveRequest())
+        {
+          return;
+        }
+
+        // Never rebuild the synchronous vocabulary during library publication.
+        if (!_quickReadySub || uimodel::isExplicitTrackFilterExpression(_entry.get_text().raw()))
+        {
+          _completionController.hide();
+          return;
+        }
+
+        _completionController.invalidate();
+      });
   }
 
   TrackQuickFilter::~TrackQuickFilter()
   {
+    _quickInvalidatedSub.reset();
+    _quickReadySub.reset();
     _debounceTimer.disconnect();
     _textChangedConn.disconnect();
   }
@@ -157,15 +190,17 @@ namespace ao::gtk
     return _entry.get_position();
   }
 
-  std::optional<rt::CompletionResult> TrackQuickFilter::complete(std::string_view text, std::size_t cursor)
-  {
-    return _completer.complete(text, cursor);
-  }
-
   void TrackQuickFilter::handleFilterTextChanged()
   {
-    updateClearButton();
-    _filterViewModel.editFilter(_entry.get_text().raw());
+    auto const text = _entry.get_text();
+
+    // IME preedit can emit changed without changing the editable text.
+    if (text.raw() == _renderedText)
+    {
+      return;
+    }
+
+    _filterViewModel.editFilter(text.raw());
     _debounceTimer.disconnect();
     auto callback = sigc::slot<bool()>{[this]
                                        {
@@ -193,6 +228,8 @@ namespace ao::gtk
 
   void TrackQuickFilter::applyState(ao::uimodel::TrackFilterViewState const& view)
   {
+    _completionController.dismissIfStale();
+    _renderedText = view.entryText;
     set_sensitive(view.enabled);
     _resolvedExpression = view.resolvedExpression;
 

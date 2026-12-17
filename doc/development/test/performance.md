@@ -1,7 +1,8 @@
 # Performance review
 
-This guide covers the standalone Release/IPO performance suite (`//test:ao_perf_baseline` and
-`//test:ao_tui_bench`), sampling controls, structured JSON reports, and standing review budgets.
+This guide covers the standalone Release/IPO performance suite (`//test:ao_perf_baseline`,
+`//test:ao_tui_bench` and `//test:gtk_bench_test`), sampling controls, structured JSON reports,
+and standing review budgets.
 `./ao check` compiles manual performance targets to prevent bitrot without executing them; use
 [build guide](../build.md) for optimized build modes and [Windows development](../windows.md)
 for native Windows prerequisites.
@@ -39,7 +40,8 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 | Workload / filter                                                                                   | Purpose and environment controls                                                                                                                                                                                                                |
 | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `'PerformanceReview - graph bursts*'`                                                               | Player graph-observation producer enqueue vs owner drain (`AOBUS_AUDIT_OBSERVATIONS=100\|1000\|10000`).                                                                                                                                         |
-| `'CompletionVocabularyBaseline - *'`                                                                | 50k-track completion snapshot rebuild with `AOBUS_AUDIT_COMPLETION_HISTORY=0\|200000\|1000000` retired dictionary entries.                                                                                                                      |
+| `'CompletionVocabularyBaseline - *'`                                                                | 50k-track snapshot rebuild and synchronous Quick Filter scans on one retained client. `AOBUS_AUDIT_COMPLETION_HISTORY=0\|200000\|1000000` retired dictionary entries.                                                                           |
+| `'QuickFilterPreparationBaseline - *'`                                                              | 50k-track Quick Filter preparation: time to query return, first usable suggestions and final results on a fresh service and after a published title edit. New and existing clients reusing the ready index report return time only.             |
 | `'PerformanceReview - query expression*'` / `'PerformanceReview - query completion analyzer edits'` | Query normalization/parse/compile scaling (`AOBUS_AUDIT_QUERY_ATOMS=...`) and mid/end-cursor `analyzeQueryCompletion` latency.                                                                                                                  |
 | `'PerformanceReview - partitioned projection rebuild and smart-list scan'`                          | Serial vs `ChunkRunner`-partitioned `TrackListProjection` rebuild/re-sort and `SmartListEvaluator` scans from 1,024 to 100,000 synthetic tracks.                                                                                                |
 | `'ClassicalMetadataBaseline - *'`                                                                   | 10k/100k cold-metadata (`$work`, `$soloist`) query rebuilds, sorts, and incremental `UpdateRange` delivery (`page-cache=seeded-warm`).                                                                                                          |
@@ -48,6 +50,13 @@ median (upper-middle on even counts) and nearest-rank p95 timings:
 | `'AlacDecodeBaseline - *'`                                                                          | ALAC session open, then a full decode from a fresh session and after rewinding it, over music-like 16-bit stereo, 24-bit stereo, and 24-bit 6-channel streams at native output encoding, with untimed `allocation_metric` counts per operation. |
 | `'PerformanceReview - first completion alias*'`                                                     | Fresh-process cold ICU transform (`--samples 1 --warmups 0` with `AOBUS_PERF_COLD_ALIAS_INPUT=kana` or `han`).                                                                                                                                  |
 | `'PerformanceBaseline - *,PerformanceReview - ordering and completion-alias workloads'`             | Legacy `aobus-performance-baseline/v1` 10k/100k/1M suite written to `AOBUS_PERF_BASELINE_JSON`, paired serially with one v2 writer.                                                                                                             |
+
+In `CompletionVocabularyBaseline`, `cached-lookup` (limit 8) and `cached-lookup-limit-64` scan
+an already materialized aggregate. `after-reset-lookup` times the client's first query after each
+reset, including the aggregate rebuild but excluding reset publication.
+Compare these synchronous lookups separately from `QuickFilterPreparationBaseline`, where the
+service builds an index in the background and `first-usable` can precede the final response.
+Neither workload measures widget presentation.
 
 For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame micro-benchmarks linked with `mimalloc`, build and run the manual
 `//test:ao_tui_bench` binary (`test/tui/TrackTableBenchmark.cpp` and `test/tui/LibraryControllerBenchmark.cpp`) directly.
@@ -60,6 +69,19 @@ timings come from the default fastbuild, and without `--nocache_test_results` a 
 prints the cached log of an earlier one. The manual `//test:ao_gtk_bench` binary needs the owned
 Xvfb display and private session bus that only this wrapper starts, so do not launch it with
 `bazel run`.
+
+The `quick-filter-icu-*` lines report one fresh service per case over 50k tracks with 5k
+numbered Han artists. Repeat uncached runs to compare samples. With filter submission disabled,
+the benchmark sends one GTK `insert-at-cursor` signal per character in a burst:
+
+- `zhou`: time from the first edit to the literal and final list-model changes. The benchmark
+  checks the mapped alias row, continues typing `jielun` without closing the popup and accepts
+  the alias. Model changes need not occupy separate frames and do not measure display latency.
+- `zhoujielum`: time from the first edit to final readiness. A separate query **after** timing
+  verifies a definitive miss; an empty list alone cannot establish it.
+- `owner_max_ns`: longest individual edit or acceptance signal, or nonblocking GLib iteration
+  that dispatched work while waiting for readiness and the hit's row allocation. This includes
+  unrelated GTK work in the same iteration, not idle waits or total worker time.
 
 ## Report contract and evidence discipline
 
@@ -109,7 +131,7 @@ if any threshold is exceeded:
 
 - **50k ASCII snapshot median:** `> 1.10x` the same-run disabled-alias baseline
 - **CJK snapshot materialization p95:** `> 100 ms`
-- **Cached lookup p95:** `> 1 ms`
+- **Synchronous lookup over the cached CJK aggregate p95:** `> 1 ms`
 - **Process-cold first transform (`kana` or `han`):** `> 100 ms` (policy construction itself
   must perform zero transform lookups so ASCII-only startup pays no cost)
 
