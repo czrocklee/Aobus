@@ -100,6 +100,7 @@ namespace ao::tui
     ListAuthoringController& listAuthoring;
     SettingsEditor& settings;
     Preferences const& preferences;
+    std::function<void()> requestRefresh;
     std::function<void()> requestExit;
     /// Whether the shell is holding input while a submitted write settles.
     std::function<bool()> isExitWaiting{};
@@ -295,6 +296,7 @@ namespace ao::tui
     ListAuthoringController& _listAuthoring;
     SettingsEditor& _settings;
     Preferences const& _preferences;
+    std::function<void()> _requestRefresh;
     std::function<void()> _requestExit;
     std::function<bool()> _isExitWaiting;
     InputCompletionCallback _commandCompletionCallback;

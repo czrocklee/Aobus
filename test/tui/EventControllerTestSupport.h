@@ -83,6 +83,7 @@ namespace ao::tui::test
     Preferences preferences{};
     uimodel::KeymapModel settingsKeymap{defaultKeymap()};
     std::unique_ptr<SettingsEditor> settingsPtr;
+    std::size_t refreshRequestCount = 0;
     std::size_t exitRequestCount = 0;
     bool exitWaiting = false;
 

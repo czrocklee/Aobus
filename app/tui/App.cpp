@@ -1711,6 +1711,7 @@ namespace ao::tui
         .listAuthoring = listAuthoring,
         .settings = settings,
         .preferences = preferences,
+        .requestRefresh = requestRefresh,
         .requestExit = requestGracefulExit,
         .isExitWaiting = [&exitController] { return exitController.isWaitingForSubmittedWrite(); },
         .commandCompletionCallback = completeCommand,

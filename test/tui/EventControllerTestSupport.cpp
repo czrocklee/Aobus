@@ -178,6 +178,7 @@ namespace ao::tui::test
                              .listAuthoring = *listAuthoringPtr,
                              .settings = *settingsPtr,
                              .preferences = preferences,
+                             .requestRefresh = [this] { ++refreshRequestCount; },
                              .requestExit = [this] { ++exitRequestCount; },
                              .isExitWaiting = [this] { return exitWaiting; },
                              .commandCompletionCallback = std::move(commandCompletion),
