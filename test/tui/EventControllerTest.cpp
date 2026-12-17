@@ -981,6 +981,7 @@ namespace ao::tui::test
     REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(1));
     CHECK(fixture.sleeperPtr->call(0).delay == std::chrono::milliseconds{200});
     CHECK(library.filterDraft().empty());
+    CHECK(fixture.refreshRequestCount == 0);
 
     REQUIRE(fixture.sleeperPtr->tryFire(0));
     REQUIRE(fixture.executor->tryDrainUntil([&library] { return library.filterDraft() == "Second"; }));
@@ -988,6 +989,7 @@ namespace ao::tui::test
     REQUIRE(library.selectedTrackRow() != nullptr);
     CHECK(library.selectedTrackRow()->title == "Second");
     CHECK(fixture.shell.isInputActive());
+    CHECK(fixture.refreshRequestCount == 1);
   }
 
   TEST_CASE("EventController - a queued Quick Filter debounce cannot change the next view", "[concurrency]")
@@ -1008,6 +1010,7 @@ namespace ao::tui::test
     fixture.executor->drain();
     REQUIRE(fixture.shell.inputDraft() == "First");
     REQUIRE(library.filterDraft().empty());
+    CHECK(fixture.refreshRequestCount == 0);
     REQUIRE(fixture.shell.isInputTouched());
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
     CHECK_FALSE(fixture.shell.isInputActive());
@@ -1145,15 +1148,18 @@ namespace ao::tui::test
     REQUIRE(library.tracks().size() == 1);
     REQUIRE(library.selectedTrackRow() != nullptr);
     CHECK(library.selectedTrackRow()->title == "First");
+    CHECK(fixture.refreshRequestCount == 1);
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Backspace));
     CHECK(fixture.shell.inputDraft().empty());
     REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(2));
+    CHECK(fixture.refreshRequestCount == 1);
     REQUIRE(fixture.sleeperPtr->tryFire(1));
     REQUIRE(fixture.executor->tryDrainUntil([&library] { return library.filterDraft().empty(); }));
 
     CHECK(library.tracks().size() == 2);
     CHECK(fixture.shell.isInputActive());
+    CHECK(fixture.refreshRequestCount == 2);
   }
 
   TEST_CASE("EventController - Quick Filter Enter accepts completion and cancels pending debounce", "[concurrency]")
@@ -1211,6 +1217,7 @@ namespace ao::tui::test
     CHECK(fixture.shell.inputDraft() == "\"宇多田光\"");
     REQUIRE(fixture.sleeperPtr->tryWaitForCancellation(0));
     REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(2));
+    CHECK(fixture.refreshRequestCount == 0);
 
     REQUIRE(fixture.sleeperPtr->tryFire(1));
     REQUIRE(fixture.executor->tryDrainUntil([&library] { return library.filterDraft() == "\"宇多田光\""; }));
@@ -1218,6 +1225,7 @@ namespace ao::tui::test
     REQUIRE(library.selectedTrackRow() != nullptr);
     CHECK(library.selectedTrackRow()->artist == "宇多田光");
     CHECK(fixture.shell.isInputActive());
+    CHECK(fixture.refreshRequestCount == 1);
   }
 
   TEST_CASE("EventController - pending filter input stays editable and submits according to its mode")
@@ -1637,7 +1645,8 @@ namespace ao::tui::test
     CHECK(std::ranges::is_permutation(trackTitles(library), std::to_array<std::string_view>({"First", "Firefly"})));
   }
 
-  TEST_CASE("EventController - Quick Filter shows transient expression errors without posting notifications")
+  TEST_CASE("EventController - Quick Filter shows transient expression errors without posting notifications",
+            "[concurrency]")
   {
     auto fixture = EventControllerFixture{true};
     auto library = fixture.makeLibrary();
@@ -1651,6 +1660,7 @@ namespace ao::tui::test
 
     CHECK(fixture.shell.isInputActive());
     CHECK(library.filterError().contains("Filter error:"));
+    CHECK(fixture.refreshRequestCount == 1);
     CHECK(fixture.runtime.notifications().feed().entries.empty());
 
     CHECK(controller.tryHandleEvent(ftxui::Event::Return));

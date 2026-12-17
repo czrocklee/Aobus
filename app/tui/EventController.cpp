@@ -194,6 +194,7 @@ namespace ao::tui
     , _listAuthoring{bindings.listAuthoring}
     , _settings{bindings.settings}
     , _preferences{bindings.preferences}
+    , _requestRefresh{std::move(bindings.requestRefresh)}
     , _requestExit{std::move(bindings.requestExit)}
     , _isExitWaiting{std::move(bindings.isExitWaiting)}
     , _commandCompletionCallback{std::move(bindings.commandCompletionCallback)}
@@ -1033,6 +1034,8 @@ namespace ao::tui
 
     _library.setFilterDraft(_shell.inputDraft());
     applyFilter(false);
+    // Unlike input events, executor callbacks do not invalidate FTXUI's frame.
+    _requestRefresh();
   }
 
   void EventController::closeQuickFilter(bool const acceptCompletion)
