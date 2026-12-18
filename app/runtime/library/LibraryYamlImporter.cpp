@@ -24,6 +24,8 @@
 #include <ao/library/ListWriter.h>
 #include <ao/library/MetadataLayout.h>
 #include <ao/library/MusicLibrary.h>
+#include <ao/library/PlayStatsLayout.h>
+#include <ao/library/PlayStatsWriter.h>
 #include <ao/library/ReadTransaction.h>
 #include <ao/library/RecordingDate.h>
 #include <ao/library/ResourceLayout.h>
@@ -146,6 +148,7 @@ namespace ao::rt
       std::optional<SegmentFacts> optSegment;
       TrackBuilderSnapshot builder;
       library::FileManifestBuilder manifest;
+      std::optional<library::PlayStats> optPlayStats;
       // Whether the record changes the size or mtime its existing file stores.
       bool fileFactsChanged = false;
     };
@@ -319,6 +322,8 @@ namespace ao::rt
       "custom",
       "segment",
       "tags",
+      "play-count",
+      "last-played",
       "covers",
       "duration",
       "bitrate",
@@ -627,8 +632,33 @@ namespace ao::rt
       return {};
     }
 
+    /**
+     * Each present field rises to the payload's value and never falls, so a
+     * Merge cannot roll statistics back. The stored row is read in the apply
+     * transaction rather than captured when the import is prepared. A Track the
+     * import created has no row, so it takes the payload exactly.
+     */
+    Result<> importPlayStats(PreparedTrack const& track, TrackId const target, library::PlayStatsWriter& writer)
+    {
+      if (!track.optPlayStats)
+      {
+        return {};
+      }
+
+      auto stats = *track.optPlayStats;
+
+      if (auto const optStored = writer.get(target); optStored)
+      {
+        stats.playCount = std::max(stats.playCount, optStored->playCount);
+        stats.lastPlayedTime = std::max(stats.lastPlayedTime, optStored->lastPlayedTime);
+      }
+
+      return writer.set(target, stats);
+    }
+
     Result<> importCarrierGroup(std::span<PreparedTrack const* const> members,
                                 library::TrackWriter& trackWriter,
+                                library::PlayStatsWriter& playStatsWriter,
                                 library::FileManifestStore::Reader const& manifestReader,
                                 std::unordered_map<std::uint32_t, TrackId>& yamlTrackIdToInternalId,
                                 ImportReport& report)
@@ -650,6 +680,11 @@ namespace ao::rt
         auto const builder = member->builder.makeBuilder();
 
         if (auto res = trackWriter.update(*optExistingTrackId, builder); !res)
+        {
+          return yamlRepresentationError(res.error(), member->uri);
+        }
+
+        if (auto res = importPlayStats(*member, *optExistingTrackId, playStatsWriter); !res)
         {
           return yamlRepresentationError(res.error(), member->uri);
         }
@@ -687,6 +722,11 @@ namespace ao::rt
 
         for (std::size_t index = 0; index < newMembers.size(); ++index)
         {
+          if (auto res = importPlayStats(*newMembers[index], (*idsRes)[index], playStatsWriter); !res)
+          {
+            return yamlRepresentationError(res.error(), first.uri);
+          }
+
           if (newMembers[index]->yamlId != 0)
           {
             yamlTrackIdToInternalId[newMembers[index]->yamlId] = (*idsRes)[index];
@@ -753,6 +793,53 @@ namespace ao::rt
       }
 
       return std::optional<FileTimestamp>{mtime};
+    }
+
+    /**
+     * Both statistics fields or neither, each at least 1: only a played Track has
+     * statistics, so a record has nothing to say about one that never played.
+     * Absence is the caller's overlay decision.
+     */
+    Result<std::optional<library::PlayStats>> parseTrackPlayStats(ryml::ConstNodeRef const& trackNode)
+    {
+      auto const countNode = yaml::findChild(trackNode, "play-count");
+      auto const lastPlayedNode = yaml::findChild(trackNode, "last-played");
+
+      if (!countNode.readable() && !lastPlayedNode.readable())
+      {
+        return std::optional<library::PlayStats>{};
+      }
+
+      if (!countNode.readable() || !lastPlayedNode.readable())
+      {
+        return makeError(Error::Code::FormatRejected, "Track record must carry play-count and last-played together");
+      }
+
+      auto countRes = requireScalarInFieldContextAs<std::uint32_t>(countNode, "Track record", "play-count");
+
+      if (!countRes)
+      {
+        return std::unexpected{countRes.error()};
+      }
+
+      auto lastPlayedRes = requireScalarInFieldContextAs<std::int64_t>(lastPlayedNode, "Track record", "last-played");
+
+      if (!lastPlayedRes)
+      {
+        return std::unexpected{lastPlayedRes.error()};
+      }
+
+      auto const stats = library::PlayStats{
+        .playCount = *countRes,
+        .lastPlayedTime = std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{*lastPlayedRes}},
+      };
+
+      if (!library::isStorablePlayStats(stats))
+      {
+        return makeError(Error::Code::FormatRejected, "Track record.play-count and last-played must be at least 1");
+      }
+
+      return std::optional<library::PlayStats>{stats};
     }
 
     Result<std::optional<std::filesystem::path>> resolvePresentMediaPath(std::string_view uri,
@@ -962,6 +1049,38 @@ namespace ao::rt
       return makeError(Error::Code::FormatRejected, "Track record.title must be a scalar or {clear: true}");
     }
 
+    Result<> validateTrackCustom(ryml::ConstNodeRef const& custom)
+    {
+      if (auto res = requireMap(custom, "Track record.custom"); !res)
+      {
+        return res;
+      }
+
+      auto keys = std::unordered_set<std::string_view>{};
+
+      for (auto const& entry : custom.children())
+      {
+        auto const key = yaml::keyView(entry);
+
+        // Runtime authoring tests the NFC-normalized key instead. Reserved keys are
+        // lowercase ASCII identifiers, which no other text normalizes to, so the
+        // raw key reaches the same decision.
+        if (isReservedCustomMetadataKey(key))
+        {
+          return makeError(
+            Error::Code::FormatRejected, std::format("Track record.custom contains reserved metadata key '{}'", key));
+        }
+
+        if (!keys.insert(key).second)
+        {
+          return makeError(
+            Error::Code::FormatRejected, std::format("Track record.custom contains duplicate field '{}'", key));
+        }
+      }
+
+      return {};
+    }
+
     Result<> validateTrackNestedSchema(ryml::ConstNodeRef const& trackNode)
     {
       if (auto res = validateTrackTitle(yaml::findChild(trackNode, "title")); !res)
@@ -971,31 +1090,9 @@ namespace ao::rt
 
       if (auto const custom = yaml::findChild(trackNode, "custom"); custom.readable())
       {
-        if (auto res = requireMap(custom, "Track record.custom"); !res)
+        if (auto res = validateTrackCustom(custom); !res)
         {
           return res;
-        }
-
-        auto keys = std::unordered_set<std::string_view>{};
-
-        for (auto const& entry : custom.children())
-        {
-          auto const key = yaml::keyView(entry);
-
-          // Runtime authoring tests the NFC-normalized key instead. Reserved keys are
-          // lowercase ASCII identifiers, which no other text normalizes to, so the
-          // raw key reaches the same decision.
-          if (isReservedCustomMetadataKey(key))
-          {
-            return makeError(
-              Error::Code::FormatRejected, std::format("Track record.custom contains reserved metadata key '{}'", key));
-          }
-
-          if (!keys.insert(key).second)
-          {
-            return makeError(
-              Error::Code::FormatRejected, std::format("Track record.custom contains duplicate field '{}'", key));
-          }
         }
       }
 
@@ -1009,6 +1106,11 @@ namespace ao::rt
         {
           return std::unexpected{parsedRes.error()};
         }
+      }
+
+      if (auto statsRes = parseTrackPlayStats(trackNode); !statsRes)
+      {
+        return std::unexpected{statsRes.error()};
       }
 
       // Like mtime, the recording date and the whole Credits list are
@@ -1587,6 +1689,7 @@ namespace ao::rt
                           ImportReport& report) const;
     Result<> importTrackRecord(PreparedTrack const& preparedTrack,
                                library::TrackWriter& trackWriter,
+                               library::PlayStatsWriter& playStatsWriter,
                                std::unordered_map<std::uint32_t, TrackId>& yamlTrackIdToInternalId,
                                ImportReport& report) const;
 
@@ -2522,6 +2625,13 @@ namespace ao::rt
       return std::unexpected{snapshotRes.error()};
     }
 
+    auto playStatsRes = parseTrackPlayStats(validatedTrack.node);
+
+    if (!playStatsRes)
+    {
+      return std::unexpected{playStatsRes.error()};
+    }
+
     return PreparedTrack{
       .yamlId = validatedTrack.yamlId,
       .uri = validatedTrack.uri,
@@ -2529,6 +2639,7 @@ namespace ao::rt
       .optSegment = validatedTrack.optSegment,
       .builder = std::move(*snapshotRes),
       .manifest = std::move(manifestBuilder),
+      .optPlayStats = *playStatsRes,
       .fileFactsChanged = *fileFactsRes,
     };
   }
@@ -2539,6 +2650,7 @@ namespace ao::rt
                                                    ImportReport& report) const
   {
     auto trackWriter = transaction.tracks();
+    auto playStatsWriter = transaction.playStats();
     auto const manifestReader = ml.manifest().reader(transaction);
     auto const carrierGroups = groupCarrierMembers(tracks);
 
@@ -2546,7 +2658,8 @@ namespace ao::rt
     {
       if (!preparedTrack.optSegment)
       {
-        if (auto res = importTrackRecord(preparedTrack, trackWriter, yamlTrackIdToInternalId, report); !res)
+        if (auto res = importTrackRecord(preparedTrack, trackWriter, playStatsWriter, yamlTrackIdToInternalId, report);
+            !res)
         {
           return res;
         }
@@ -2561,7 +2674,9 @@ namespace ao::rt
         continue;
       }
 
-      if (auto res = importCarrierGroup(group, trackWriter, manifestReader, yamlTrackIdToInternalId, report); !res)
+      if (auto res =
+            importCarrierGroup(group, trackWriter, playStatsWriter, manifestReader, yamlTrackIdToInternalId, report);
+          !res)
       {
         return res;
       }
@@ -2573,6 +2688,7 @@ namespace ao::rt
   Result<> LibraryYamlImporter::Impl::importTrackRecord(
     PreparedTrack const& preparedTrack,
     library::TrackWriter& trackWriter,
+    library::PlayStatsWriter& playStatsWriter,
     std::unordered_map<std::uint32_t, TrackId>& yamlTrackIdToInternalId,
     ImportReport& report) const
   {
@@ -2603,6 +2719,11 @@ namespace ao::rt
 
       targetTrackId = *createRes;
       ++report.tracksCreated;
+    }
+
+    if (auto statsRes = importPlayStats(preparedTrack, targetTrackId, playStatsWriter); !statsRes)
+    {
+      return yamlRepresentationError(std::move(statsRes.error()), std::format("Track '{}'", uri));
     }
 
     if (preparedTrack.yamlId != 0)

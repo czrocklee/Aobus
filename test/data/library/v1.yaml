@@ -58,6 +58,8 @@ library:
         - classical
         - favorite
         - 交響曲
+      play-count: 42
+      last-played: 1700000200000
     - id: 2
       uri: J-Pop/宇多田ヒカル/First Love/02 First Love.mp3
       title: First Love
@@ -3793,6 +3795,8 @@ library:
       covers: []
       tags:
         - live
+      play-count: 4294967295
+      last-played: 1
   lists:
     - id: 1
       parent-id: 0

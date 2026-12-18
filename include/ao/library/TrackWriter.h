@@ -103,7 +103,9 @@ namespace ao::library
     Result<> updateManifest(TrackId id, FileManifestBuilder manifest);
     Result<> relink(TrackId id, TrackBuilder const& track, FileManifestBuilder manifest);
 
+    /** Also deletes the Track's play statistics row. */
     Result<bool> remove(TrackId id);
+    /** Also clears every play statistics row. */
     Result<> clear();
 
   private:

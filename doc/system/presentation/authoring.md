@@ -26,7 +26,7 @@ Technical and synthetic display fields are read-only. In multi-track Properties,
 
 ### Custom metadata and undo eligibility
 
-Custom keys trim and normalize to NFC, rejecting writes to `credits` or any exact case-sensitive `TrackField` ID while still permitting deletion of legacy reserved keys. Updates apply the value (including empty string) to every bound target; deletions remove the key from every bound target.
+Custom keys trim and normalize to NFC, rejecting writes to `credits`, the play statistics keys `play-count` and `last-played`, or any exact case-sensitive `TrackField` ID while still permitting deletion of legacy reserved keys. Updates apply the value (including empty string) to every bound target; deletions remove the key from every bound target.
 
 Scoped clear/delete undo (exposed by GTK's 5-second detail undo bar) is eligible only after `Applied` when every bound target shared one common stored custom value (including common empty) or one common non-empty Credits scope; replay submits the inverse patch through the post-commit `TrackAuthoringSession` and becomes stale if any intervening commit lands.
 

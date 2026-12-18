@@ -26,6 +26,8 @@
 #include <ao/library/ListStore.h>
 #include <ao/library/ListView.h>
 #include <ao/library/MetadataLayout.h>
+#include <ao/library/PlayStatsLayout.h>
+#include <ao/library/PlayStatsStore.h>
 #include <ao/library/ResourceLayout.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackStore.h>
@@ -75,7 +77,7 @@ namespace ao::library
     // real collection; the ceiling is here to bound the address space one open
     // library reserves, not because the figure is expected.
     constexpr std::uint64_t kLmdbMapCeiling = std::uint64_t{64} * 1024 * 1024 * 1024;
-    constexpr std::uint32_t kLmdbMaxDatabases = 8; // Seven named stores plus one spare.
+    constexpr std::uint32_t kLmdbMaxDatabases = 9; // Eight named stores plus one spare.
     constexpr std::uint32_t kLmdbFileMode = 0664;
 
     // Every process holds this file's shared lock for as long as it has the
@@ -187,7 +189,7 @@ namespace ao::library
     }
 
     constexpr auto kCurrentDatabaseNames = std::to_array<std::string_view>(
-      {"meta", "tracks_hot", "tracks_cold", "lists", "resources", "dictionary", "file_manifest"});
+      {"meta", "tracks_hot", "tracks_cold", "lists", "resources", "dictionary", "file_manifest", "play_stats"});
 
     struct MetadataPrefix final
     {
@@ -206,6 +208,7 @@ namespace ao::library
       lmdb::IntegerKeyDatabase resources;
       lmdb::IntegerKeyDatabase dictionary;
       lmdb::ByteKeyDatabase manifest;
+      lmdb::IntegerKeyDatabase playStats;
     };
 
     Result<std::span<std::byte const>> loadMetadataHeaderBytes(lmdb::detail::UnvalidatedDatabase const& database,
@@ -367,6 +370,7 @@ namespace ao::library
       auto resourcesRes = openIntegerKeySchemaDatabase(transaction, create, "resources");
       auto dictionaryRes = openIntegerKeySchemaDatabase(transaction, create, "dictionary");
       auto manifestRes = openByteKeySchemaDatabase(transaction, create, "file_manifest");
+      auto playStatsRes = openIntegerKeySchemaDatabase(transaction, create, "play_stats");
 
       if (!tracksHotRes)
       {
@@ -398,6 +402,11 @@ namespace ao::library
         return std::unexpected{manifestRes.error()};
       }
 
+      if (!playStatsRes)
+      {
+        return std::unexpected{playStatsRes.error()};
+      }
+
       return SchemaDatabases{
         .metadata = std::move(metadata),
         .tracksHot = std::move(*tracksHotRes),
@@ -406,6 +415,7 @@ namespace ao::library
         .resources = std::move(*resourcesRes),
         .dictionary = std::move(*dictionaryRes),
         .manifest = std::move(*manifestRes),
+        .playStats = std::move(*playStatsRes),
       };
     }
 
@@ -894,10 +904,100 @@ namespace ao::library
       return {};
     }
 
+    Result<> rejectOrphanPlayStats(std::uint32_t const id, std::uint32_t const lastTrackId)
+    {
+      if (id == 0)
+      {
+        return makeError(Error::Code::CorruptData, "Play statistics database contains the reserved id zero");
+      }
+
+      if (id > lastTrackId)
+      {
+        return makeError(
+          Error::Code::CorruptData,
+          std::format("Play statistics for Track {} are above the id space's last Track id {}", id, lastTrackId));
+      }
+
+      return makeError(
+        Error::Code::CorruptData, std::format("Play statistics name Track {}, which does not exist", id));
+    }
+
+    /**
+     * Admits the statistics rows keyed at or below @p trackId and leaves @p stats
+     * at the first row of a later Track. Both tables are integer-keyed, so the
+     * rows arrive in the same order as the Track walk and one cursor suffices.
+     */
+    Result<> admitPlayStatsThrough(lmdb::IntegerKeyDatabase::Reader::Iterator& stats,
+                                   std::uint32_t const trackId,
+                                   std::uint32_t const lastTrackId)
+    {
+      while (stats != lmdb::IntegerKeyDatabase::Reader::EndSentinel{})
+      {
+        auto const& [key, payload] = *stats;
+        auto idRes = decodePersistedId(key, "Play statistics database");
+
+        if (!idRes)
+        {
+          return std::unexpected{idRes.error()};
+        }
+
+        if (*idRes > trackId)
+        {
+          return {};
+        }
+
+        if (*idRes != trackId)
+        {
+          return rejectOrphanPlayStats(*idRes, lastTrackId);
+        }
+
+        if (payload.size() != kPlayStatsRecordSize)
+        {
+          return makeError(Error::Code::CorruptData,
+                           std::format("Play statistics for Track {} hold {} bytes rather than a {}-byte record",
+                                       *idRes,
+                                       payload.size(),
+                                       kPlayStatsRecordSize));
+        }
+
+        if (!parsePlayStatsRecord(payload))
+        {
+          return makeError(Error::Code::CorruptData,
+                           std::format("Play statistics for Track {} need a play count of at least 1 and a "
+                                       "last-played time after the Unix epoch",
+                                       *idRes));
+        }
+
+        ++stats;
+      }
+
+      return {};
+    }
+
+    /// A row left after the Track walk names no Track.
+    Result<> rejectPlayStatsAfterLastTrack(lmdb::IntegerKeyDatabase::Reader::Iterator const& stats,
+                                           std::uint32_t const lastTrackId)
+    {
+      if (stats == lmdb::IntegerKeyDatabase::Reader::EndSentinel{})
+      {
+        return {};
+      }
+
+      auto idRes = decodePersistedId(stats->first, "Play statistics database");
+
+      if (!idRes)
+      {
+        return std::unexpected{idRes.error()};
+      }
+
+      return rejectOrphanPlayStats(*idRes, lastTrackId);
+    }
+
     Result<> validateTrackDatabases(lmdb::IntegerKeyDatabase const& hotDatabase,
                                     lmdb::IntegerKeyDatabase const& coldDatabase,
                                     lmdb::IntegerKeyDatabase const& resourceDatabase,
                                     lmdb::ByteKeyDatabase const& manifestDatabase,
+                                    lmdb::IntegerKeyDatabase const& playStatsDatabase,
                                     lmdb::ReadTransaction const& transaction,
                                     DictionaryStore const& dictionary,
                                     std::uint32_t const lastTrackId)
@@ -906,9 +1006,11 @@ namespace ao::library
       auto const coldReader = coldDatabase.reader(transaction);
       auto const resourceReader = resourceDatabase.reader(transaction);
       auto const manifestReader = manifestDatabase.reader(transaction);
+      auto const playStatsReader = playStatsDatabase.reader(transaction);
 
       auto hot = hotReader.begin();
       auto cold = coldReader.begin();
+      auto stats = playStatsReader.begin();
       auto const hotEnd = hotReader.end();
       auto const coldEnd = coldReader.end();
 
@@ -942,6 +1044,11 @@ namespace ao::library
         {
           return makeError(Error::Code::CorruptData,
                            std::format("Track {} is above the id space's last Track id {}", *hotIdRes, lastTrackId));
+        }
+
+        if (auto statsRes = admitPlayStatsThrough(stats, *hotIdRes, lastTrackId); !statsRes)
+        {
+          return statsRes;
         }
 
         if (auto validationRes = validateSerializedTrackReferences(hotPayload, coldPayload, dictionary); !validationRes)
@@ -991,6 +1098,11 @@ namespace ao::library
       if (hot != hotEnd || cold != coldEnd)
       {
         return makeError(Error::Code::CorruptData, "Hot and cold Track databases contain different key sets");
+      }
+
+      if (auto statsRes = rejectPlayStatsAfterLastTrack(stats, lastTrackId); !statsRes)
+      {
+        return statsRes;
       }
 
       return validateCarrierMemberships(hotReader, coldReader, manifestReader);
@@ -1138,6 +1250,7 @@ namespace ao::library
     ResourceStore resources;
     DictionaryStore dictionary;
     FileManifestStore manifest;
+    PlayStatsStore playStats;
 
     Impl(detail::LockFile openLock,
          std::filesystem::path musicRoot,
@@ -1151,7 +1264,8 @@ namespace ao::library
          lmdb::IntegerKeyDatabase listsDb,
          lmdb::IntegerKeyDatabase resourcesDb,
          lmdb::IntegerKeyDatabase dictionaryDb,
-         lmdb::ByteKeyDatabase manifestDb)
+         lmdb::ByteKeyDatabase manifestDb,
+         lmdb::IntegerKeyDatabase playStatsDb)
       : openLock{std::move(openLock)}
       , musicRoot{std::move(musicRoot)}
       , databasePath{std::move(databasePath)}
@@ -1164,6 +1278,7 @@ namespace ao::library
       , resources{std::move(resourcesDb), identity}
       , dictionary{std::move(dictionaryDb), this->initializationTransaction, identity}
       , manifest{std::move(manifestDb), identity}
+      , playStats{std::move(playStatsDb), identity}
     {
     }
 
@@ -1262,7 +1377,8 @@ namespace ao::library
                                             schema.lists,
                                             schema.resources,
                                             schema.dictionary,
-                                            schema.manifest);
+                                            schema.manifest,
+                                            schema.playStats);
 
       if (auto validationRes = validateResourceDatabase(schema.resources, implPtr->initializationTransaction);
           !validationRes)
@@ -1280,6 +1396,7 @@ namespace ao::library
                                                       schema.tracksCold,
                                                       schema.resources,
                                                       schema.manifest,
+                                                      schema.playStats,
                                                       implPtr->initializationTransaction,
                                                       implPtr->dictionary,
                                                       admittedSchema.idSpace.lastTrackId);
@@ -1401,6 +1518,7 @@ namespace ao::library
                                                   _implPtr->resources,
                                                   _implPtr->dictionary,
                                                   _implPtr->manifest,
+                                                  _implPtr->playStats,
                                                   _implPtr->metadataStore,
                                                   _implPtr->identity,
                                                   std::move(options),
@@ -1454,6 +1572,11 @@ namespace ao::library
   FileManifestStore const& MusicLibrary::manifest() const
   {
     return _implPtr->manifest;
+  }
+
+  PlayStatsStore const& MusicLibrary::playStats() const
+  {
+    return _implPtr->playStats;
   }
 
   MetadataHeader MusicLibrary::metadataHeader() const

@@ -66,7 +66,7 @@ namespace ao::cli::test
     {
       auto environmentRes = lmdb::Environment::open(
         databasePath,
-        {.flags = lmdb::kEnvNoTls, .maxDatabases = 8, .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes});
+        {.flags = lmdb::kEnvNoTls, .maxDatabases = 9, .pinnedMapBytes = library::test::kTestMusicLibraryMapBytes});
       REQUIRE(environmentRes);
       auto environment = std::move(*environmentRes);
       auto transactionRes = lmdb::WriteTransaction::begin(environment);

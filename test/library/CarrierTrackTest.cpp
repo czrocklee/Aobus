@@ -78,7 +78,7 @@ namespace ao::library::test
     template<typename Function>
     void changeManifest(std::filesystem::path const& path, Function function)
     {
-      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
       auto const database = lmdb::test::openByteKeyDatabase(transaction, "file_manifest");
       auto writer = database.writer(transaction);
@@ -94,7 +94,7 @@ namespace ao::library::test
     template<typename Function>
     void changeTrack(std::filesystem::path const& path, std::string_view databaseName, TrackId id, Function function)
     {
-      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
       auto const database = lmdb::test::openIntegerKeyDatabase(transaction, std::string{databaseName});
       auto writer = database.writer(transaction);

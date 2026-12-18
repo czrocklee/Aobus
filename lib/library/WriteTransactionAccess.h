@@ -6,6 +6,7 @@
 #include <ao/library/DictionaryStore.h>
 #include <ao/library/FileManifestStore.h>
 #include <ao/library/ListStore.h>
+#include <ao/library/PlayStatsStore.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackStore.h>
 
@@ -20,8 +21,8 @@ namespace ao::library::detail
    * Library-private access to the per-store writers a WriteTransaction owns.
    *
    * These live here rather than on WriteTransaction because their return types
-   * are nested in the five store classes, and a member declaration would pull
-   * all five store headers into every translation unit that only wants to hold
+   * are nested in the store classes, and a member declaration would pull
+   * every store header into each translation unit that only wants to hold
    * or apply a transaction. The dictionary writer is created with the
    * transaction; the other writers are created on first use. Each reference
    * stays valid until the transaction ends.
@@ -37,6 +38,7 @@ namespace ao::library::detail
     static TrackStore::Writer& trackStoreWriter(WriteTransaction& transaction);
     static ListStore::Writer& listStoreWriter(WriteTransaction& transaction);
     static FileManifestStore::Writer& manifestStoreWriter(WriteTransaction& transaction);
+    static PlayStatsStore::Writer& playStatsStoreWriter(WriteTransaction& transaction);
     static ResourceStore::Writer& resourceStoreWriter(WriteTransaction& transaction, ResourceStore const& resources);
   };
 } // namespace ao::library::detail

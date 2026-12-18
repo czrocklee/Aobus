@@ -73,7 +73,7 @@ namespace ao::library::test
 
     void setRawLastListId(std::filesystem::path const& path, std::uint32_t const lastListId)
     {
-      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+      auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
       auto transaction = lmdb::test::beginWriteTransaction(environment);
       coverRawIdSpace(transaction, 0, lastListId);
       REQUIRE(transaction.commit());

@@ -549,6 +549,20 @@ namespace ao::rt::test
     CHECK_FALSE(isReservedCustomMetadataKey("credit"));
   }
 
+  TEST_CASE("TrackField - play statistics keys are reserved without being field ids")
+  {
+    for (auto const key : kPlayStatsMetadataKeys)
+    {
+      CAPTURE(key);
+      CHECK_FALSE(trackFieldFromId(key));
+      CHECK(isReservedCustomMetadataKey(key));
+    }
+
+    CHECK_FALSE(isReservedCustomMetadataKey("Play-Count"));
+    CHECK_FALSE(isReservedCustomMetadataKey("playCount"));
+    CHECK_FALSE(isReservedCustomMetadataKey("last-played-at"));
+  }
+
   TEST_CASE("TrackField - only category projections map to credit kinds")
   {
     CHECK(creditKindForTrackField(TrackField::Conductor) == library::CreditKind::Conductor);

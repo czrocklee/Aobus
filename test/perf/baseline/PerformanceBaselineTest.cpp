@@ -2618,7 +2618,7 @@ namespace ao::rt::test
 
     CHECK(metrics.trackCursorRows == kTrackCount);
     CHECK(metrics.manifestPointReads == kTrackCount);
-    CHECK(metrics.namedDatabaseOpens == 7);
+    CHECK(metrics.namedDatabaseOpens == 8);
   }
 
   TEST_CASE("PerformanceBaseline - phase 0 100k baseline")

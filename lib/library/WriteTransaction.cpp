@@ -18,6 +18,8 @@
 #include <ao/library/ListStore.h>
 #include <ao/library/ListWriter.h>
 #include <ao/library/MetadataLayout.h>
+#include <ao/library/PlayStatsStore.h>
+#include <ao/library/PlayStatsWriter.h>
 #include <ao/library/ResourceStore.h>
 #include <ao/library/TrackStore.h>
 #include <ao/library/TrackWriter.h>
@@ -47,6 +49,7 @@ namespace ao::library
          ResourceStore& resourcesValue,
          DictionaryStore& dictionary,
          FileManifestStore& manifestValue,
+         PlayStatsStore& playStatsValue,
          MetadataStore& metadataValue,
          MetadataHeader metadataHeader,
          std::uint64_t revision,
@@ -61,6 +64,7 @@ namespace ao::library
       , lists{&listsValue}
       , resources{&resourcesValue}
       , manifest{&manifestValue}
+      , playStats{&playStatsValue}
       , metadata{&metadataValue}
       , header{metadataHeader}
       , previousRevision{revision}
@@ -117,6 +121,7 @@ namespace ao::library
     ListStore* lists;
     ResourceStore* resources;
     FileManifestStore* manifest;
+    PlayStatsStore* playStats;
     MetadataStore* metadata;
     MetadataHeader header{};
     std::uint64_t previousRevision = 0;
@@ -126,6 +131,7 @@ namespace ao::library
     std::optional<ListStore::Writer> optListWriter;
     std::optional<ResourceStore::Writer> optResourceWriter;
     std::optional<FileManifestStore::Writer> optManifestWriter;
+    std::optional<PlayStatsStore::Writer> optPlayStatsWriter;
     detail::LibraryIdentity const* identity;
     std::optional<Error> optInjectedCommitFailure;
     std::shared_ptr<void const> writerSessionAnchorPtr;
@@ -138,6 +144,7 @@ namespace ao::library
                                                    ResourceStore& resources,
                                                    DictionaryStore& dictionary,
                                                    FileManifestStore& manifest,
+                                                   PlayStatsStore& playStats,
                                                    MetadataStore& metadata,
                                                    detail::LibraryIdentity const& identity,
                                                    Options options,
@@ -184,6 +191,7 @@ namespace ao::library
                                           resources,
                                           dictionary,
                                           manifest,
+                                          playStats,
                                           metadata,
                                           metadataHeader,
                                           revision,
@@ -225,6 +233,12 @@ namespace ao::library
   {
     requireOperationActive();
     return ListWriter{*this};
+  }
+
+  PlayStatsWriter WriteTransaction::playStats()
+  {
+    requireOperationActive();
+    return PlayStatsWriter{*this};
   }
 
   ListStore const& WriteTransaction::listStore() const
@@ -459,6 +473,19 @@ namespace ao::library::detail
     }
 
     return *impl.optManifestWriter;
+  }
+
+  PlayStatsStore::Writer& WriteTransactionAccess::playStatsStoreWriter(WriteTransaction& transaction)
+  {
+    transaction.requireOperationActive();
+    auto& impl = *transaction._implPtr;
+
+    if (!impl.optPlayStatsWriter)
+    {
+      impl.optPlayStatsWriter.emplace(impl.playStats->writer(transaction));
+    }
+
+    return *impl.optPlayStatsWriter;
   }
 
   ResourceStore::Writer& WriteTransactionAccess::resourceStoreWriter(WriteTransaction& transaction,

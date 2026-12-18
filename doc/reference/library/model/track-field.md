@@ -97,7 +97,7 @@ Valid group-key slugs are `none`, `artist`, `album`, `album-artist`, `genre`, `c
 ## Validation rules
 
 - Stable field, sort-field, and group-key IDs are exhaustive, unique within their domain, lowercase, and matched case-sensitively (`""`, unknown tokens, and differently cased spellings fail lookup).
-- Every exact field ID above, plus `credits`, is a reserved key forbidden in Track `custom` metadata ([library YAML format](../format/yaml.md#credits)).
+- Every exact field ID above, plus `credits` and the play statistics keys `play-count` and `last-played`, is a reserved key forbidden in Track `custom` metadata ([library YAML format](../format/yaml.md#credits)).
 - Every canonical core `$` or `@` query variable maps to one runtime field except `$coverArt`, `$performer`, and `$credit`.
 - Value completion is enabled only for fields backed by dictionary scalars or credit-member vocabularies ([filtering and completion](../../../system/presentation/filtering-and-completion.md)).
 

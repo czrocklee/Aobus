@@ -167,9 +167,10 @@ namespace ao::rt
   std::optional<library::CreditKind> creditKindForTrackField(TrackField field) noexcept;
 
   inline constexpr std::string_view kCreditsMetadataKey = "credits";
+  inline constexpr auto kPlayStatsMetadataKeys = std::to_array<std::string_view>({"play-count", "last-played"});
 
-  /// Exact TrackField ids plus the structured Credits list name.
-  /// Matching is case-sensitive and does not accept query aliases.
+  /// Exact TrackField ids, the structured Credits list name, and the play
+  /// statistics keys. Matching is case-sensitive and does not accept query aliases.
   bool isReservedCustomMetadataKey(std::string_view key) noexcept;
   std::optional<TrackSortField> trackSortFieldForColumn(TrackField column);
   std::optional<TrackSortField> trackSortFieldFromId(std::string_view id);

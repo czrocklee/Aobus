@@ -21,6 +21,7 @@ namespace ao::library
   class ResourceStore;
   class DictionaryStore;
   class FileManifestStore;
+  class PlayStatsStore;
   class WritableMusicLibrary;
 
   class MusicLibrary final
@@ -120,6 +121,8 @@ namespace ao::library
     DictionaryStore const& dictionary() const;
 
     FileManifestStore const& manifest() const;
+
+    PlayStatsStore const& playStats() const;
 
     std::filesystem::path const& rootPath() const;
     std::filesystem::path const& databasePath() const;

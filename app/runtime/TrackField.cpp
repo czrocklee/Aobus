@@ -476,9 +476,10 @@ namespace ao::rt
 
   bool isReservedCustomMetadataKey(std::string_view const key) noexcept
   {
-    // Structured credits have no scalar TrackField. Match exact field ids,
-    // without case folding or query aliases.
-    return key == kCreditsMetadataKey || trackFieldFromId(key).has_value();
+    // Structured credits and play statistics have no scalar TrackField. Match
+    // exact field ids, without case folding or query aliases.
+    return key == kCreditsMetadataKey || std::ranges::contains(kPlayStatsMetadataKeys, key) ||
+           trackFieldFromId(key).has_value();
   }
 
   std::optional<TrackSortField> trackSortFieldForColumn(TrackField const column)

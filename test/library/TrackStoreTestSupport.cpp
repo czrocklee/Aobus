@@ -73,7 +73,7 @@ namespace ao::library::test
                        std::span<std::byte const> const hotData,
                        std::span<std::byte const> const coldData)
   {
-    auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 8});
+    auto environment = lmdb::test::openEnvironment(path, {.flags = MDB_NOTLS, .maxDatabases = 9});
     auto transaction = lmdb::test::beginWriteTransaction(environment);
     auto const hotDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_hot");
     auto const coldDatabase = lmdb::test::openIntegerKeyDatabase(transaction, "tracks_cold");
