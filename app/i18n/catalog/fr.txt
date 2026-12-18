@@ -639,7 +639,7 @@ fr:table {
     tui_shell_help_playback { "lecture" }
     tui_shell_help_quit { "quitter" }
     tui_shell_help_footer { "{closeKey} fermer" }
-    tui_shell_notification_footer { "{toggleState, select, bound {{toggleKey} basculer  } other {}}{hideKey} masquer compact  clic sur ligne effaçable  {closeKey} fermer" }
+    tui_shell_notification_footer { "{target, select, compact {↑↓ ou j/k déplacer  {hideKey} masquer le résumé  } detail {↑↓ ou j/k déplacer  {hideKey} masquer la ligne  } offscreen {↑↓ ou j/k déplacer  } other {}}{closeKey} fermer" }
     tui_library_detail { "bibliothèque" }
     tui_library_no_sections { "Aucune section dans cette vue" }
     tui_library_no_section_selected { "Aucune section sélectionnée" }

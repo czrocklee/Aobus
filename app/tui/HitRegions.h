@@ -8,7 +8,6 @@
 #include "LibraryChooser.h"
 #include "MouseBindings.h"
 #include "NavigationPanel.h"
-#include "NotificationCenterPanel.h"
 #include "OutputDevicePanel.h"
 #include "PlaybackPanel.h"
 #include "PresentationPanel.h"
@@ -98,7 +97,6 @@ namespace ao::tui
     std::vector<OutputDeviceRowHitRegion> outputDeviceRows{};
     std::vector<LibraryRowHitRegion> libraryRows{};
     std::vector<PresentationRowHitRegion> presentationRows{};
-    std::vector<NotificationDetailRowHitRegion> notificationDetailRows{};
     std::vector<TrackColumnResizeHandle> trackColumnResizeHandles{};
     std::vector<TrackSectionRowHitRegion> trackSectionRows{};
 

@@ -400,6 +400,7 @@ namespace ao::tui
 
     ftxui::Element notificationPopover(i18n::MessageCatalog const& textCatalog,
                                        ShellInteractionModel const& shell,
+                                       NotificationCenterPanel& center,
                                        uimodel::ActivityStatusViewState const& state,
                                        ftxui::Box const& activityStatusBox,
                                        std::int32_t const terminalColumns,
@@ -417,9 +418,7 @@ namespace ao::tui
         notificationCenterPanelColumns(textCatalog, state, std::max(1, terminalColumns - kAnchoredOverlayHaloColumns));
 
       return followingAnchoredOverlay(
-        mousePanel(notificationCenterPanel(textCatalog, state, &hitRegions.notificationDetailRows, panelColumns),
-                   hitRegions.overlayPanel,
-                   shell.overlayScroll()) |
+        mousePanel(center.render(textCatalog, state, panelColumns), hitRegions.overlayPanel) |
           ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) |
           ftxui::size(ftxui::HEIGHT, ftxui::LESS_THAN, kNotificationCenterPanelRows),
         activityStatusBox,
@@ -1201,6 +1200,7 @@ namespace ao::tui
         if (auto composedPtr = composeOverlay(rootPtr,
                                               notificationPopover(textCatalog,
                                                                   shell,
+                                                                  events.notificationCenter(),
                                                                   activityStatusViewModel.viewState(),
                                                                   hitRegions.activityStatusBox,
                                                                   terminalColumns,

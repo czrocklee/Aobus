@@ -639,7 +639,7 @@ zh_Hant:table {
     tui_shell_help_playback { "播放控制" }
     tui_shell_help_quit { "結束" }
     tui_shell_help_footer { "{closeKey} 關閉" }
-    tui_shell_notification_footer { "{toggleState, select, bound {{toggleKey} 切換  } other {}}{hideKey} 隱藏狀態摘要  按一下可清除的通知  {closeKey} 關閉" }
+    tui_shell_notification_footer { "{target, select, compact {↑↓ 或 j/k 移動  {hideKey} 隱藏狀態摘要  } detail {↑↓ 或 j/k 移動  {hideKey} 隱藏目前列  } offscreen {↑↓ 或 j/k 移動  } other {}}{closeKey} 關閉" }
     tui_library_detail { "音樂庫" }
     tui_library_no_sections { "此檢視中無分節" }
     tui_library_no_section_selected { "未選取分節" }

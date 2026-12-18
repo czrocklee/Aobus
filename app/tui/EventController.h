@@ -12,6 +12,7 @@
 #include "ListOrderController.h"
 #include "MouseBindings.h"
 #include "NavigationPanel.h"
+#include "NotificationCenterPanel.h"
 #include "OutputDeviceController.h"
 #include "PanelResize.h"
 #include "PanelWidths.h"
@@ -125,6 +126,7 @@ namespace ao::tui
     std::optional<PanelDivider> keyboardResizeDivider() const noexcept;
     HoveredButton hoveredButton() const noexcept { return _hoveredButton; }
     GoToMenuState goToMenuState() const;
+    NotificationCenterPanel& notificationCenter() noexcept { return _notificationCenter; }
     bool tryHandleEvent(ftxui::Event const& event);
     bool isFilterFocusCurrent() const;
     bool tryMarkCompletionReady() noexcept;
@@ -288,6 +290,7 @@ namespace ao::tui
     std::variant<std::monostate, TrackColumnResizeDrag, TrackScrollbarDrag, SeekRailDrag, PanelResizeInteraction>
       _workspaceGesture{};
     uimodel::SeekInteraction _seekSlider{};
+    NotificationCenterPanel _notificationCenter{};
     uimodel::ActivityStatusViewModel& _activityStatusViewModel;
     rt::NotificationService& _notifications;
     LibraryScanController& _libraryScan;

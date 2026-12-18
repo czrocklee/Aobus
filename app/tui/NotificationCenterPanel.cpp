@@ -3,18 +3,26 @@
 
 #include "NotificationCenterPanel.h"
 
+#include "SelectionNavigation.h"
 #include "ShellInteractionModel.h"
-#include "ShellText.h"
 #include "StatusBar.h"
 #include "Style.h"
 #include "TextCell.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/box.hpp>
+#include <ftxui/screen/screen.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -25,20 +33,142 @@ namespace ao::tui
   namespace
   {
     constexpr std::int32_t kActivityProgressRailColumns = 10;
+    constexpr std::string_view kCompactTarget = "compact";
+    constexpr std::string_view kDetailTarget = "detail";
+    constexpr std::string_view kNoTarget = "none";
+    constexpr std::string_view kHintSeparator = "  ";
+
+    std::string notificationFooter(i18n::MessageCatalog const& catalog, std::string_view const target)
+    {
+      return i18n::requiredFormat(catalog,
+                                  i18n::MessageId::TuiShellNotificationFooter,
+                                  {{"target", target}, {"hideKey", "x"}, {"closeKey", "Esc"}});
+    }
+
+    ftxui::Element footerRows(i18n::MessageCatalog const& catalog,
+                              std::string_view const target,
+                              std::int32_t const columns)
+    {
+      auto const footer = notificationFooter(catalog, target);
+      auto rows = ftxui::Elements{ftxui::separator()};
+      auto line = std::string{};
+      auto const flushLine = [&]
+      {
+        for (auto const& wrapped : wrapCellText(line, columns))
+        {
+          rows.push_back(style::panelFooterHint(wrapped));
+        }
+
+        line.clear();
+      };
+
+      for (auto const part : std::views::split(footer, kHintSeparator))
+      {
+        auto const hint = std::string_view{part};
+
+        if (!line.empty() && cellWidth(line) + cellWidth(kHintSeparator) + cellWidth(hint) > columns)
+        {
+          flushLine();
+        }
+
+        if (!line.empty())
+        {
+          line += kHintSeparator;
+        }
+
+        line += hint;
+      }
+
+      flushLine();
+      return ftxui::vbox(std::move(rows));
+    }
+
+    std::int32_t compactChromeColumns(uimodel::ActivityStatusKind const kind)
+    {
+      return cellWidth(activityKindLabel(kind)) + cellWidth(" ") + cellWidth(" …");
+    }
+
+    std::int32_t detailChromeColumns(uimodel::ActivityDetailItem const& item)
+    {
+      return cellWidth(activityKindLabel(activityKindForSeverity(item.severity))) + cellWidth(" ") +
+             (item.dismissible ? cellWidth(" x") : 0);
+    }
   } // namespace
+
+  // The actual viewport is known only at layout time. Reserve the same footer height
+  // when focus scrolls out of view so hiding the action hint cannot reveal it again.
+  class NotificationCenterPanel::Content final : public ftxui::Node
+  {
+  public:
+    Content(NotificationCenterPanel& panel,
+            ftxui::Element bodyPtr,
+            ftxui::Element footerPtr,
+            ftxui::Element offscreenPtr)
+      : Node{{std::move(bodyPtr), std::move(footerPtr), std::move(offscreenPtr)}}, _panel{panel}
+    {
+    }
+
+    void ComputeRequirement() override
+    {
+      Node::ComputeRequirement();
+      requirement_ = children_.front()->requirement();
+      _footerHeight = std::max(children_[1]->requirement().min_y, children_.back()->requirement().min_y);
+      requirement_.min_y += _footerHeight;
+      requirement_.flex_shrink_y = 1;
+    }
+
+    void SetBox(ftxui::Box const box) override
+    {
+      Node::SetBox(box);
+      auto viewport = box;
+      viewport.y_max -= _footerHeight;
+      _panel.layoutViewport(viewport);
+      auto content = viewport;
+      content.y_min -= _panel._top;
+      content.y_max = content.y_min + _panel._lineCount - 1;
+      children_.front()->SetBox(content);
+      auto footer = box;
+      footer.y_min = viewport.y_max + 1;
+      footerPtr()->SetBox(footer);
+    }
+
+    void Render(ftxui::Screen& screen) override
+    {
+      auto const stencil = screen.stencil;
+      screen.stencil = ftxui::Box::Intersection(stencil, _panel._viewport);
+      children_.front()->Render(screen);
+      screen.stencil = ftxui::Box::Intersection(stencil, box_);
+      footerPtr()->Render(screen);
+      screen.stencil = stencil;
+    }
+
+  private:
+    ftxui::Element const& footerPtr() const { return _panel.isFocusVisible() ? children_[1] : children_.back(); }
+
+    NotificationCenterPanel& _panel;
+    std::int32_t _footerHeight = 0;
+  };
 
   std::int32_t notificationCenterPanelColumns(i18n::MessageCatalog const& textCatalog,
                                               uimodel::ActivityStatusViewState const& state,
                                               std::int32_t const terminalColumns)
   {
-    auto const footer = notificationFooter(textCatalog);
-    auto contentColumns = std::max(cellWidth(overlayLabel(textCatalog, Overlay::Notifications)), cellWidth(footer));
+    auto contentColumns = cellWidth(overlayLabel(textCatalog, Overlay::Notifications));
 
-    if (state.compact.kind != uimodel::ActivityStatusKind::Idle)
+    if (hasVisibleActivity(&state))
     {
-      contentColumns = std::max(contentColumns,
-                                cellWidth(activityKindLabel(state.compact.kind)) + cellWidth(" ") +
-                                  cellWidth(state.compact.text) + cellWidth(" …"));
+      contentColumns =
+        std::max(contentColumns, compactChromeColumns(state.compact.kind) + cellWidth(state.compact.text));
+
+      if (state.compact.dismissible)
+      {
+        contentColumns = std::max(contentColumns, cellWidth(notificationFooter(textCatalog, kCompactTarget)));
+      }
+    }
+    else if (!uimodel::hasDetailContent(state.detail))
+    {
+      contentColumns =
+        std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)));
     }
 
     if (state.detail.optLibraryTask)
@@ -51,39 +181,141 @@ namespace ao::tui
           cellWidth(activityProgressRail(state.detail.optLibraryTask->progressFraction, kActivityProgressRailColumns)));
     }
 
+    auto detailTarget = kNoTarget;
+
     for (auto const& item : state.detail.items)
     {
-      auto const itemKind = activityKindForSeverity(item.severity);
-      auto const dismissColumns = item.dismissible ? cellWidth(" x") : 0;
-      auto const itemColumns =
-        cellWidth(activityKindLabel(itemKind)) + cellWidth(" ") + cellWidth(item.message) + dismissColumns;
-      contentColumns = std::max(contentColumns, itemColumns);
+      contentColumns = std::max(contentColumns, detailChromeColumns(item) + cellWidth(item.message));
+
+      if (item.dismissible)
+      {
+        detailTarget = kDetailTarget;
+      }
     }
 
+    contentColumns = std::max(contentColumns, cellWidth(notificationFooter(textCatalog, detailTarget)));
     return style::popupPanelColumnsForContent(contentColumns, terminalColumns);
   }
 
-  ftxui::Element notificationCenterPanel(i18n::MessageCatalog const& textCatalog,
-                                         uimodel::ActivityStatusViewState const& state,
-                                         std::vector<NotificationDetailRowHitRegion>* const rowHitRegions,
-                                         std::int32_t const columns)
+  void NotificationCenterPanel::moveFocus(std::int32_t const delta)
+  {
+    auto const count = static_cast<std::int32_t>(_rows.size());
+    auto const edge = delta > 0 ? -1 : count;
+    auto const current = _optFocus ? static_cast<std::int32_t>(*_optFocus) : edge;
+    auto const step = delta > 0 ? 1 : -1;
+
+    for (auto index = current + step; index >= 0 && index < count; index += step)
+    {
+      if (auto const row = static_cast<std::size_t>(index); _rows[row].isDismissible())
+      {
+        _optFocus = row;
+        _revealFocus = true;
+        return;
+      }
+    }
+
+    scroll(step);
+  }
+
+  void NotificationCenterPanel::scroll(std::int32_t const delta)
+  {
+    auto const maxTop = std::max(0, _lineCount - navigationPageRows(_viewport));
+    _top = moveSelection(_top, delta, static_cast<std::size_t>(maxTop) + 1);
+    _revealFocus = false;
+  }
+
+  void NotificationCenterPanel::dismissFocused(uimodel::ActivityStatusViewModel& activity) const
+  {
+    if (_optFocus && isFocusVisible() && !_rows[*_optFocus].box.IsEmpty())
+    {
+      dismiss(activity, _rows[*_optFocus]);
+    }
+  }
+
+  void NotificationCenterPanel::dismissAt(uimodel::ActivityStatusViewModel& activity,
+                                          std::int32_t const column,
+                                          std::int32_t const line) const
+  {
+    if (!_viewport.Contain(column, line))
+    {
+      return;
+    }
+
+    for (auto const& row : _rows)
+    {
+      if (row.isDismissible() && row.box.Contain(column, line))
+      {
+        dismiss(activity, row);
+        return;
+      }
+    }
+  }
+
+  ftxui::Element NotificationCenterPanel::render(i18n::MessageCatalog const& textCatalog,
+                                                 uimodel::ActivityStatusViewState const& state,
+                                                 std::int32_t const columns)
   {
     using namespace ftxui;
 
     auto const panelColumns = columns <= 0 ? notificationCenterPanelColumns(textCatalog, state, 0) : columns;
+    auto const bodyColumns = style::popupPanelBodyColumns(panelColumns);
+    auto rows = buildRows(textCatalog, state, bodyColumns);
+    auto const inactive = std::ranges::any_of(_rows, &Row::isDismissible) ? std::string_view{"offscreen"} : kNoTarget;
+    auto target = inactive;
 
-    if (rowHitRegions != nullptr)
+    if (_optFocus)
     {
-      rowHitRegions->clear();
-      rowHitRegions->reserve(state.detail.items.size());
+      auto const& selected = _rows[*_optFocus];
+      target = selected.optDetail ? kDetailTarget : kCompactTarget;
+      auto& elementPtr = rows[selected.elementIndex];
+      elementPtr = std::move(elementPtr) | style::selected();
     }
 
-    auto rows = Elements{};
-
-    if (state.compact.kind != uimodel::ActivityStatusKind::Idle && !state.compact.text.empty())
+    for (auto& row : _rows)
     {
-      rows.push_back(activityCompactLine(state.compact));
-      rows.push_back(separator());
+      if (!row.isDismissible())
+      {
+        continue;
+      }
+
+      auto& elementPtr = rows[row.elementIndex];
+      elementPtr = std::move(elementPtr) | reflect(row.box);
+    }
+
+    auto contentPtr = std::make_shared<Content>(*this,
+                                                vbox(std::move(rows)),
+                                                footerRows(textCatalog, target, bodyColumns),
+                                                footerRows(textCatalog, inactive, bodyColumns));
+    return style::popupPanel(overlayLabel(textCatalog, Overlay::Notifications), std::move(contentPtr)) |
+           size(WIDTH, EQUAL, panelColumns);
+  }
+
+  std::vector<ftxui::Element> NotificationCenterPanel::buildRows(i18n::MessageCatalog const& textCatalog,
+                                                                 uimodel::ActivityStatusViewState const& state,
+                                                                 std::int32_t const bodyColumns)
+  {
+    using namespace ftxui;
+
+    auto rows = Elements{};
+    auto targets = std::vector<Row>{};
+    targets.reserve(state.detail.items.size() + 1);
+
+    if (hasVisibleActivity(&state))
+    {
+      if (state.compact.dismissible)
+      {
+        targets.push_back({});
+      }
+
+      auto compact = state.compact;
+      auto const messageColumns = bodyColumns - compactChromeColumns(compact.kind);
+      compact.text = truncateToCellWidth(compact.text, std::max(1, messageColumns));
+      rows.push_back(activityCompactLine(compact));
+
+      if (uimodel::hasDetailContent(state.detail))
+      {
+        rows.push_back(separator());
+      }
     }
 
     if (state.detail.optLibraryTask)
@@ -95,19 +327,19 @@ namespace ao::tui
         text(activityProgressRail(state.detail.optLibraryTask->progressFraction, kActivityProgressRailColumns)) |
           style::accent(),
       }));
-      rows.push_back(separator());
+
+      if (!state.detail.items.empty())
+      {
+        rows.push_back(separator());
+      }
     }
 
-    auto const bodyColumns = style::popupPanelBodyColumns(panelColumns);
+    auto lineCount = static_cast<std::int32_t>(rows.size());
 
     for (auto const& item : state.detail.items)
     {
       auto const itemKind = activityKindForSeverity(item.severity);
-      auto const label = activityKindLabel(itemKind);
-      auto const dismissColumns = item.dismissible ? cellWidth(" x") : 0;
-      // The compact status line truncates, so this is where a long message
-      // must be readable to its end.
-      auto const messageColumns = std::max(1, bodyColumns - cellWidth(label) - cellWidth(" ") - dismissColumns);
+      auto const messageColumns = std::max(1, bodyColumns - detailChromeColumns(item));
       auto bodyRows = Elements{};
 
       for (auto const& line : wrapCellText(item.message, messageColumns))
@@ -115,20 +347,18 @@ namespace ao::tui
         bodyRows.push_back(text(line));
       }
 
-      auto rowPtr = hbox({
-        text(label) | activityKindColor(itemKind) | bold,
+      auto const firstLine = lineCount;
+      lineCount += std::max(1, static_cast<std::int32_t>(bodyRows.size()));
+
+      targets.push_back(
+        {.optDetail = item, .elementIndex = rows.size(), .firstLine = firstLine, .lastLine = lineCount - 1});
+
+      rows.push_back(hbox({
+        text(activityKindLabel(itemKind)) | activityKindColor(itemKind) | bold,
         text(" "),
         vbox(std::move(bodyRows)) | flex,
         item.dismissible ? text(" x") | dim : emptyElement(),
-      });
-
-      if (rowHitRegions != nullptr)
-      {
-        rowHitRegions->push_back(NotificationDetailRowHitRegion{.id = item.id, .dismissible = item.dismissible});
-        rowPtr = std::move(rowPtr) | reflect(rowHitRegions->back().box);
-      }
-
-      rows.push_back(std::move(rowPtr));
+      }));
     }
 
     if (rows.empty())
@@ -136,14 +366,125 @@ namespace ao::tui
       rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::TuiNotificationNone)) | dim);
     }
 
-    rows.push_back(separator());
+    _lineCount = std::max(1, lineCount);
+    reconcileRows(std::move(targets));
+    _compactRevision = state.compactRevision;
+    return rows;
+  }
 
-    for (auto const& line : wrapCellText(notificationFooter(textCatalog), style::popupPanelBodyColumns(panelColumns)))
+  void NotificationCenterPanel::reconcileRows(std::vector<Row> rows)
+  {
+    auto const optFocus = restoredFocus(rows);
+
+    if (optFocus && (!_optFocus || _rows[*_optFocus].id() != rows[*optFocus].id()))
     {
-      rows.push_back(style::panelFooterHint(line));
+      _revealFocus = !_optFocus || isFocusVisible();
     }
 
-    return style::popupPanel(overlayLabel(textCatalog, Overlay::Notifications), vbox(std::move(rows))) |
-           size(WIDTH, EQUAL, panelColumns);
+    auto const anchor =
+      std::ranges::find_if(_rows, [this](Row const& row) { return row.firstLine <= _top && _top <= row.lastLine; });
+
+    if (anchor != _rows.end())
+    {
+      if (auto const current = std::ranges::find(rows, anchor->id(), &Row::id); current != rows.end())
+      {
+        _top = std::min(current->firstLine + (_top - anchor->firstLine), current->lastLine);
+      }
+    }
+
+    _optFocus = optFocus;
+    _rows = std::move(rows);
+  }
+
+  std::optional<std::size_t> NotificationCenterPanel::restoredFocus(std::vector<Row> const& rows) const
+  {
+    if (_optFocus)
+    {
+      auto const surviving = [&](Row const& old) -> std::optional<std::size_t>
+      {
+        if (!old.isDismissible())
+        {
+          return std::nullopt;
+        }
+
+        if (auto const current = std::ranges::find(rows, old.id(), &Row::id);
+            current != rows.end() && current->isDismissible())
+        {
+          return static_cast<std::size_t>(current - rows.begin());
+        }
+
+        return std::nullopt;
+      };
+
+      for (auto index = *_optFocus; index < _rows.size(); ++index)
+      {
+        if (auto const optNext = surviving(_rows[index]); optNext)
+        {
+          return optNext;
+        }
+      }
+
+      for (auto index = *_optFocus; index > 0; --index)
+      {
+        if (auto const optPrevious = surviving(_rows[index - 1]); optPrevious)
+        {
+          return optPrevious;
+        }
+      }
+    }
+
+    auto const first = std::ranges::find_if(rows, &Row::isDismissible);
+    return first == rows.end() ? std::nullopt : std::optional<std::size_t>{first - rows.begin()};
+  }
+
+  void NotificationCenterPanel::layoutViewport(ftxui::Box const viewport)
+  {
+    _viewport = viewport;
+    auto const height = std::max(0, viewport.y_max - viewport.y_min + 1);
+
+    if (_revealFocus && _optFocus && height > 0)
+    {
+      auto const& row = _rows[*_optFocus];
+      auto const bottom = std::min(row.lastLine, row.firstLine + height - 1);
+      _top = std::clamp(_top, bottom - height + 1, row.firstLine);
+      _revealFocus = false;
+    }
+
+    _top = std::clamp(_top, 0, std::max(0, _lineCount - height));
+  }
+
+  bool NotificationCenterPanel::isFocusVisible() const
+  {
+    if (!_optFocus || _viewport.IsEmpty())
+    {
+      return false;
+    }
+
+    auto const& row = _rows[*_optFocus];
+    return row.lastLine >= _top && row.firstLine <= _top + _viewport.y_max - _viewport.y_min;
+  }
+
+  void NotificationCenterPanel::dismiss(uimodel::ActivityStatusViewModel& activity, Row const& row) const
+  {
+    auto const& state = activity.viewState();
+
+    if (!row.optDetail)
+    {
+      if (state.compact.dismissible && state.compactRevision == _compactRevision)
+      {
+        activity.dismissCompact();
+      }
+
+      return;
+    }
+
+    auto const& painted = *row.optDetail;
+    auto const current = std::ranges::find(state.detail.items, painted.id, &uimodel::ActivityDetailItem::id);
+
+    if (current != state.detail.items.end() && current->dismissible && current->severity == painted.severity &&
+        current->message == painted.message)
+    {
+      activity.hideDetailNotification(painted.id);
+    }
   }
 } // namespace ao::tui

@@ -640,7 +640,7 @@ zh_Hans:table {
     tui_shell_help_playback { "播放控制" }
     tui_shell_help_quit { "退出" }
     tui_shell_help_footer { "{closeKey} 关闭" }
-    tui_shell_notification_footer { "{toggleState, select, bound {{toggleKey} 切换  } other {}}{hideKey} 隐藏状态摘要  点击可清除的通知  {closeKey} 关闭" }
+    tui_shell_notification_footer { "{target, select, compact {↑↓ 或 j/k 移动  {hideKey} 隐藏状态摘要  } detail {↑↓ 或 j/k 移动  {hideKey} 隐藏当前行  } offscreen {↑↓ 或 j/k 移动  } other {}}{closeKey} 关闭" }
     tui_library_detail { "音乐库" }
     tui_library_no_sections { "此视图中无分节" }
     tui_library_no_section_selected { "未选择分节" }

@@ -19,7 +19,6 @@ namespace ao::tui
   /// Resolves argument-free text and the fixed argument-bearing TUI chrome cases; other invalid selections fail closed.
   std::string chromeText(i18n::MessageCatalog const& catalog, i18n::MessageId id);
   std::string overlayHintText(i18n::MessageCatalog const& catalog, i18n::MessageId id);
-  std::string notificationFooter(i18n::MessageCatalog const& catalog);
   std::string playbackVolume(i18n::MessageCatalog const& catalog, std::int32_t percent);
   std::string trackDisplayTitle(i18n::MessageCatalog const& catalog, rt::TrackRow const& row);
   std::string librarySection(i18n::MessageCatalog const& catalog, std::string_view name);

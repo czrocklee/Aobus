@@ -48,18 +48,6 @@ namespace ao::tui
     }
   }
 
-  std::string notificationFooter(MessageCatalog const& catalog)
-  {
-    return requiredFormat(catalog,
-                          MessageId::TuiShellNotificationFooter,
-                          {
-                            MessageArgument{"toggleState", "unbound"},
-                            MessageArgument{"toggleKey", ""},
-                            MessageArgument{"hideKey", "x"},
-                            MessageArgument{"closeKey", "Esc"},
-                          });
-  }
-
   std::string overlayHintText(MessageCatalog const& catalog, MessageId const id)
   {
     switch (id)

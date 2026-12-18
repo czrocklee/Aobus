@@ -639,7 +639,7 @@ ja:table {
     tui_shell_help_playback { "再生" }
     tui_shell_help_quit { "終了" }
     tui_shell_help_footer { "{closeKey} 閉じる" }
-    tui_shell_notification_footer { "{toggleState, select, bound {{toggleKey} 切り替え  } other {}}{hideKey} ステータスの要約表示を隠す  消去可能な行をクリック  {closeKey} 閉じる" }
+    tui_shell_notification_footer { "{target, select, compact {↑↓ または j/k 移動  {hideKey} 要約を隠す  } detail {↑↓ または j/k 移動  {hideKey} 行を隠す  } offscreen {↑↓ または j/k 移動  } other {}}{closeKey} 閉じる" }
     tui_library_detail { "ライブラリ" }
     tui_library_no_sections { "この表示にはセクションがありません" }
     tui_library_no_section_selected { "セクションが選択されていません" }
