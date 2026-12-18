@@ -141,12 +141,14 @@ namespace ao::uimodel::test
 
       REQUIRE(latest.compact.text == "Saved playlist");
       REQUIRE(latest.compact.optAutoDismissTimeout);
+      auto const revision = latest.compactRevision;
 
       now += kActivityStatusDefaultAutoDismissTimeout - std::chrono::milliseconds{1};
       request.message = "Background task advanced";
       notifications.createOrUpdate(reportKey, request);
 
       CHECK(latest.compact.text == "Saved playlist");
+      CHECK(latest.compactRevision == revision);
 
       now += std::chrono::milliseconds{1};
       CHECK(viewModel.tryAutoDismissCompactIfDue());
