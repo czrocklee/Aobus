@@ -36,6 +36,7 @@ namespace ao::winui
     audio::OutputDeviceSelection preferredOutputSelection{};
     double navigationPaneWidth = kDefaultNavigationPaneWidth;
     double inspectorPaneWidth = kDefaultInspectorPaneWidth;
+    bool recordPlayStatistics = true;
 
     friend bool operator==(DesktopSettings const&, DesktopSettings const&) = default;
   };

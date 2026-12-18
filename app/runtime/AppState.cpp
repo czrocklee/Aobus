@@ -35,7 +35,8 @@ namespace ao::rt
           .scalar("lastOutputProfileId", selection.profileId)
           .scalar("lastOutputDeviceId", selection.deviceId)
           .scalar("lastLayoutPreset", state.lastLayoutPreset)
-          .scalar("lastThemePreset", state.lastThemePreset);
+          .scalar("lastThemePreset", state.lastThemePreset)
+          .scalar("recordPlayStatistics", state.recordPlayStatistics);
 
         if (audio::supportsOutputRoutingPolicy(selection))
         {
@@ -81,6 +82,7 @@ namespace ao::rt
           "lastLayoutPreset",
           "lastThemePreset",
           "allowSystemOutputReroute",
+          "recordPlayStatistics",
         });
 
         auto state = seed;
@@ -92,6 +94,7 @@ namespace ao::rt
           .optionalScalar("lastOutputDeviceId", selection.deviceId)
           .optionalScalar("lastLayoutPreset", state.lastLayoutPreset)
           .optionalScalar("lastThemePreset", state.lastThemePreset)
+          .optionalScalar("recordPlayStatistics", state.recordPlayStatistics)
           .optionalValue("allowSystemOutputReroute",
                          allowsRerouting,
                          [](ryml::ConstNodeRef child, std::string_view) -> Result<bool>

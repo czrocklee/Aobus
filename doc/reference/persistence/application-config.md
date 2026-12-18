@@ -59,15 +59,16 @@ Missing known fields retain the caller's seed, unknown fields are ignored, and d
 
 `runtime` (GTK and TUI) requires `version: 1` (checked before sibling keys), tolerates unknown keys, rejects duplicate keys or malformed present scalars, and retains seeded values for omitted optional keys:
 
-| Field                      | YAML type   | Default | Meaning                             |
-| -------------------------- | ----------- | ------- | ----------------------------------- |
-| `version`                  | Unsigned 32 | `1`     | Required schema version (`1`)       |
-| `lastOutputBackendId`      | String      | `""`    | Preferred audio backend ID          |
-| `lastOutputProfileId`      | String      | `""`    | Preferred backend profile ID        |
-| `lastOutputDeviceId`       | String      | `""`    | Preferred output device ID          |
-| `lastLayoutPreset`         | String      | `""`    | Selected shell-layout preset ID     |
-| `lastThemePreset`          | String      | `""`    | Selected theme preset ID            |
-| `allowSystemOutputReroute` | Boolean     | omitted | Optional PipeWire rerouting consent |
+| Field                      | YAML type   | Default | Meaning                                                                                   |
+| -------------------------- | ----------- | ------- | ----------------------------------------------------------------------------------------- |
+| `version`                  | Unsigned 32 | `1`     | Required schema version (`1`)                                                             |
+| `lastOutputBackendId`      | String      | `""`    | Preferred audio backend ID                                                                |
+| `lastOutputProfileId`      | String      | `""`    | Preferred backend profile ID                                                              |
+| `lastOutputDeviceId`       | String      | `""`    | Preferred output device ID                                                                |
+| `lastLayoutPreset`         | String      | `""`    | Selected shell-layout preset ID                                                           |
+| `lastThemePreset`          | String      | `""`    | Selected theme preset ID                                                                  |
+| `allowSystemOutputReroute` | Boolean     | omitted | Optional PipeWire rerouting consent                                                       |
+| `recordPlayStatistics`     | Boolean     | `true`  | Reserved opt-out for recording play statistics; this build stores it and records no plays |
 
 Output restore rules ([playback application commit](../../system/playback/application-commit.md), [audio execution](../../system/playback/audio-execution.md)):
 
@@ -170,6 +171,7 @@ runtime:
   lastLayoutPreset: classic
   lastThemePreset: classic
   allowSystemOutputReroute: false
+  recordPlayStatistics: true
 session:
   lastLibraryPath: /music
   lastOutputBackendId: pipewire

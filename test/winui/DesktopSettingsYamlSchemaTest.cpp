@@ -39,6 +39,7 @@ namespace ao::winui::test
     };
     state.navigationPaneWidth = 260.0;
     state.inspectorPaneWidth = 360.0;
+    state.recordPlayStatistics = false;
 
     auto tree = ryml::Tree{yaml::callbacks()};
     REQUIRE(DesktopSettingsYamlSchema{}.serialize(tree.rootref(), state));
@@ -294,6 +295,7 @@ shellMode: modern
     };
     seed.navigationPaneWidth = 250.0;
     seed.inspectorPaneWidth = 330.0;
+    seed.recordPlayStatistics = false;
 
     SECTION("every optional field absent")
     {
@@ -313,6 +315,7 @@ shellMode: classic
       CHECK(res->preferredOutputSelection == seed.preferredOutputSelection);
       CHECK(res->navigationPaneWidth == 250.0);
       CHECK(res->inspectorPaneWidth == 330.0);
+      CHECK_FALSE(res->recordPlayStatistics);
     }
 
     SECTION("partial window placement")
