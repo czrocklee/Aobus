@@ -44,6 +44,7 @@
 #include "tui/TrackSection.h"
 #include "tui/TrackTable.h"
 #include <ao/CoreIds.h>
+#include <ao/async/Runtime.h>
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/Device.h>
@@ -3430,6 +3431,40 @@ namespace ao::tui::test
     CHECK(fixture.shell.overlay() == Overlay::None);
   }
 
+  TEST_CASE("NotificationCenterPanel - unchanged summary text cannot dismiss a replacement before repaint")
+  {
+    auto executor = rt::test::InlineExecutor{};
+    auto runtime = async::Runtime{executor, 1};
+    auto notifications = rt::NotificationService{runtime, rt::NotificationFeedLimits{.maxEntries = 2}};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto model = uimodel::ActivityStatusViewModel{notifications, catalog, [](auto const&) {}};
+    auto panel = NotificationCenterPanel{};
+    auto const post = [&](std::string message)
+    { notifications.post(rt::NotificationSeverity::Warning, std::move(message), rt::NotificationLifetime::history()); };
+    auto const paint = [&] { return renderElement(panel.render(catalog, model.viewState(), 64), 64, 12); };
+
+    post("A");
+    post("B");
+    REQUIRE(paint().text.contains("2 warnings"));
+
+    post("C");
+    auto const& current = model.viewState();
+    REQUIRE(current.detail.items.size() == 2);
+    CHECK(current.detail.items[0].message == "C");
+    CHECK(current.detail.items[1].message == "B");
+    REQUIRE(current.compact.text == "2 warnings");
+
+    panel.dismissFocused(model);
+    CHECK(current.compact.text == "2 warnings");
+
+    REQUIRE(paint().text.contains("2 warnings"));
+    panel.dismissFocused(model);
+    CHECK(current.compact.kind == uimodel::ActivityStatusKind::Idle);
+    REQUIRE(current.detail.items.size() == 2);
+    CHECK(current.detail.items[0].message == "C");
+    CHECK(current.detail.items[1].message == "B");
+  }
+
   TEST_CASE("EventController - notification focus follows the selected ID through insertions and skips pinned rows")
   {
     auto fixture = EventControllerFixture{};
@@ -3487,12 +3522,26 @@ namespace ao::tui::test
 
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("n")));
     auto const initial = renderNotifications(fixture, controller);
-    auto const compactHints = i18n::requiredFormat(ao::test::englishMessageCatalog(),
-                                                   i18n::MessageId::TuiShellNotificationFooter,
-                                                   {{"target", "compact"}, {"hideKey", "x"}, {"closeKey", "Esc"}});
-    REQUIRE(initial.text.contains(compactHints));
+    REQUIRE(initial.text.contains("x hide summary"));
     REQUIRE(view.compact.text == "16 warnings");
     REQUIRE(view.detail.items.size() == 16);
+
+    SECTION("x waits until the newly focused notification is highlighted")
+    {
+      REQUIRE(initial.text.contains("Notice 16"));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("j")));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("x")));
+      CHECK(view.compact.text == "16 warnings");
+      REQUIRE(view.detail.items.size() == 16);
+
+      auto const focused = renderNotifications(fixture, controller);
+      auto const optRow = findTextCells(focused.screen, "Notice 16");
+      REQUIRE(optRow);
+      checkInteractiveSurface(focused.screen.PixelAt(optRow->x_min, optRow->y_min));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("x")));
+      REQUIRE(view.detail.items.size() == 15);
+      CHECK(view.detail.items.front().message == "Notice 15");
+    }
 
     SECTION("PageDown disables dismissal until Home reveals the focused compact status")
     {
@@ -3507,7 +3556,7 @@ namespace ao::tui::test
 
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Home));
       auto const restored = renderNotifications(fixture, controller);
-      CHECK(restored.text.contains(compactHints));
+      CHECK(restored.text.contains("x hide summary"));
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("x")));
       CHECK(view.compact.kind == uimodel::ActivityStatusKind::Idle);
       CHECK(view.detail.items.size() == 16);

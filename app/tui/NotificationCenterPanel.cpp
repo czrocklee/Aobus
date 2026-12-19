@@ -3,6 +3,9 @@
 
 #include "NotificationCenterPanel.h"
 
+#include "AnchoredOverlay.h"
+#include "HitRegions.h"
+#include "MouseBindings.h"
 #include "SelectionNavigation.h"
 #include "ShellInteractionModel.h"
 #include "StatusBar.h"
@@ -83,9 +86,16 @@ namespace ao::tui
       return ftxui::vbox(std::move(rows));
     }
 
-    std::int32_t compactChromeColumns(uimodel::ActivityStatusKind const kind)
+    std::int32_t compactChromeColumns(uimodel::ActivityCompactState const& compact)
     {
-      return cellWidth(activityKindLabel(kind)) + cellWidth(" ") + cellWidth(" …");
+      auto const labelColumns = cellWidth(activityKindLabel(compact.kind)) + cellWidth(" ");
+
+      if (compact.hasDetails)
+      {
+        return labelColumns + cellWidth(" …");
+      }
+
+      return labelColumns + (compact.dismissible ? cellWidth(" ×") : 0);
     }
 
     std::int32_t detailChromeColumns(uimodel::ActivityDetailItem const& item)
@@ -103,8 +113,9 @@ namespace ao::tui
     Content(NotificationCenterPanel& panel,
             ftxui::Element bodyPtr,
             ftxui::Element footerPtr,
-            ftxui::Element offscreenPtr)
-      : Node{{std::move(bodyPtr), std::move(footerPtr), std::move(offscreenPtr)}}, _panel{panel}
+            ftxui::Element offscreenPtr,
+            ftxui::Element closePtr)
+      : Node{{std::move(bodyPtr), std::move(footerPtr), std::move(offscreenPtr), std::move(closePtr)}}, _panel{panel}
     {
     }
 
@@ -112,7 +123,7 @@ namespace ao::tui
     {
       Node::ComputeRequirement();
       requirement_ = children_.front()->requirement();
-      _footerHeight = std::max(children_[1]->requirement().min_y, children_.back()->requirement().min_y);
+      _footerHeight = std::max(children_[1]->requirement().min_y, children_[2]->requirement().min_y);
       requirement_.min_y += _footerHeight;
       requirement_.flex_shrink_y = 1;
     }
@@ -120,16 +131,27 @@ namespace ao::tui
     void SetBox(ftxui::Box const box) override
     {
       Node::SetBox(box);
+      auto const height = box.y_max - box.y_min + 1;
+      auto const closeOnly = height <= _footerHeight;
       auto viewport = box;
-      viewport.y_max -= _footerHeight;
+      viewport.y_max -= closeOnly ? std::clamp(height - 1, 0, 1) : _footerHeight;
       _panel.layoutViewport(viewport);
       auto content = viewport;
       content.y_min -= _panel._top;
       content.y_max = content.y_min + _panel._lineCount - 1;
       children_.front()->SetBox(content);
+
+      if (height <= 1)
+      {
+        _footerPtr.reset();
+        return;
+      }
+
+      auto const offscreen = _panel._optFocus && _panel.visibleFocus() == nullptr;
+      _footerPtr = closeOnly ? children_.back() : children_[offscreen ? 2 : 1];
       auto footer = box;
       footer.y_min = viewport.y_max + 1;
-      footerPtr()->SetBox(footer);
+      _footerPtr->SetBox(footer);
     }
 
     void Render(ftxui::Screen& screen) override
@@ -137,15 +159,19 @@ namespace ao::tui
       auto const stencil = screen.stencil;
       screen.stencil = ftxui::Box::Intersection(stencil, _panel._viewport);
       children_.front()->Render(screen);
-      screen.stencil = ftxui::Box::Intersection(stencil, box_);
-      footerPtr()->Render(screen);
+
+      if (_footerPtr)
+      {
+        screen.stencil = ftxui::Box::Intersection(stencil, box_);
+        _footerPtr->Render(screen);
+      }
+
       screen.stencil = stencil;
     }
 
   private:
-    ftxui::Element const& footerPtr() const { return _panel.isFocusVisible() ? children_[1] : children_.back(); }
-
     NotificationCenterPanel& _panel;
+    ftxui::Element _footerPtr{};
     std::int32_t _footerHeight = 0;
   };
 
@@ -158,7 +184,7 @@ namespace ao::tui
     if (hasVisibleActivity(&state))
     {
       contentColumns =
-        std::max(contentColumns, compactChromeColumns(state.compact.kind) + cellWidth(state.compact.text));
+        std::max(contentColumns, compactChromeColumns(state.compact) + cellWidth(flattenCellText(state.compact.text)));
 
       if (state.compact.dismissible)
       {
@@ -177,7 +203,7 @@ namespace ao::tui
         std::max(contentColumns, cellWidth(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)));
       contentColumns = std::max(
         contentColumns,
-        cellWidth(state.detail.optLibraryTask->message) + cellWidth(" ") +
+        cellWidth(flattenCellText(state.detail.optLibraryTask->message)) + cellWidth(" ") +
           cellWidth(activityProgressRail(state.detail.optLibraryTask->progressFraction, kActivityProgressRailColumns)));
     }
 
@@ -199,10 +225,16 @@ namespace ao::tui
 
   void NotificationCenterPanel::moveFocus(std::int32_t const delta)
   {
-    auto const count = static_cast<std::int32_t>(_rows.size());
-    auto const edge = delta > 0 ? -1 : count;
-    auto const current = _optFocus ? static_cast<std::int32_t>(*_optFocus) : edge;
     auto const step = delta > 0 ? 1 : -1;
+
+    if (!_optFocus)
+    {
+      scroll(step);
+      return;
+    }
+
+    auto const count = static_cast<std::int32_t>(_rows.size());
+    auto const current = static_cast<std::int32_t>(*_optFocus);
 
     for (auto index = current + step; index >= 0 && index < count; index += step)
     {
@@ -226,9 +258,9 @@ namespace ao::tui
 
   void NotificationCenterPanel::dismissFocused(uimodel::ActivityStatusViewModel& activity) const
   {
-    if (_optFocus && isFocusVisible() && !_rows[*_optFocus].box.IsEmpty())
+    if (auto const* row = visibleFocus(); row != nullptr && row->highlighted && !row->box.IsEmpty())
     {
-      dismiss(activity, _rows[*_optFocus]);
+      dismiss(activity, *row);
     }
   }
 
@@ -251,6 +283,23 @@ namespace ao::tui
     }
   }
 
+  ftxui::Element NotificationCenterPanel::renderPopover(i18n::MessageCatalog const& textCatalog,
+                                                        uimodel::ActivityStatusViewState const& state,
+                                                        HitRegions& hitRegions,
+                                                        AnchoredOverlayTerminal const terminal)
+  {
+    constexpr std::int32_t kPanelRows = 12;
+    auto const columns =
+      notificationCenterPanelColumns(textCatalog, state, std::max(1, terminal.columns - kAnchoredOverlayHaloColumns));
+    return followingAnchoredOverlay(mousePanel(render(textCatalog, state, columns), hitRegions.overlayPanel) |
+                                      ftxui::size(ftxui::HEIGHT, ftxui::LESS_THAN, kPanelRows),
+                                    hitRegions.activityStatusBox,
+                                    AnchoredOverlayPlacement::Above,
+                                    AnchoredOverlaySize{.columns = columns, .rows = kPanelRows},
+                                    terminal,
+                                    AnchoredOverlayOptions{.fallbackToBottom = true});
+  }
+
   ftxui::Element NotificationCenterPanel::render(i18n::MessageCatalog const& textCatalog,
                                                  uimodel::ActivityStatusViewState const& state,
                                                  std::int32_t const columns)
@@ -260,12 +309,12 @@ namespace ao::tui
     auto const panelColumns = columns <= 0 ? notificationCenterPanelColumns(textCatalog, state, 0) : columns;
     auto const bodyColumns = style::popupPanelBodyColumns(panelColumns);
     auto rows = buildRows(textCatalog, state, bodyColumns);
-    auto const inactive = std::ranges::any_of(_rows, &Row::isDismissible) ? std::string_view{"offscreen"} : kNoTarget;
-    auto target = inactive;
+    auto target = kNoTarget;
 
     if (_optFocus)
     {
-      auto const& selected = _rows[*_optFocus];
+      auto& selected = _rows[*_optFocus];
+      selected.highlighted = true;
       target = selected.optDetail ? kDetailTarget : kCompactTarget;
       auto& elementPtr = rows[selected.elementIndex];
       elementPtr = std::move(elementPtr) | style::selected();
@@ -282,10 +331,12 @@ namespace ao::tui
       elementPtr = std::move(elementPtr) | reflect(row.box);
     }
 
-    auto contentPtr = std::make_shared<Content>(*this,
-                                                vbox(std::move(rows)),
-                                                footerRows(textCatalog, target, bodyColumns),
-                                                footerRows(textCatalog, inactive, bodyColumns));
+    auto contentPtr =
+      std::make_shared<Content>(*this,
+                                vbox(std::move(rows)),
+                                footerRows(textCatalog, target, bodyColumns),
+                                _optFocus ? footerRows(textCatalog, "offscreen", bodyColumns) : emptyElement(),
+                                style::panelFooterHint(notificationFooter(textCatalog, kNoTarget)));
     return style::popupPanel(overlayLabel(textCatalog, Overlay::Notifications), std::move(contentPtr)) |
            size(WIDTH, EQUAL, panelColumns);
   }
@@ -308,8 +359,9 @@ namespace ao::tui
       }
 
       auto compact = state.compact;
-      auto const messageColumns = bodyColumns - compactChromeColumns(compact.kind);
-      compact.text = truncateToCellWidth(compact.text, std::max(1, messageColumns));
+      compact.optProgressFraction.reset();
+      auto const messageColumns = bodyColumns - compactChromeColumns(compact);
+      compact.text = truncateToCellWidth(flattenCellText(compact.text), std::max(1, messageColumns));
       rows.push_back(activityCompactLine(compact));
 
       if (uimodel::hasDetailContent(state.detail))
@@ -322,7 +374,7 @@ namespace ao::tui
     {
       rows.push_back(text(i18n::requiredText(textCatalog, i18n::MessageId::LibraryTaskLabel)) | style::accent() | bold);
       rows.push_back(hbox({
-        text(state.detail.optLibraryTask->message) | flex,
+        text(flattenCellText(state.detail.optLibraryTask->message)) | flex,
         text(" "),
         text(activityProgressRail(state.detail.optLibraryTask->progressFraction, kActivityProgressRailColumns)) |
           style::accent(),
@@ -378,7 +430,7 @@ namespace ao::tui
 
     if (optFocus && (!_optFocus || _rows[*_optFocus].id() != rows[*optFocus].id()))
     {
-      _revealFocus = !_optFocus || isFocusVisible();
+      _revealFocus = _revealFocus || !_optFocus || visibleFocus() != nullptr;
     }
 
     auto const anchor =
@@ -453,15 +505,16 @@ namespace ao::tui
     _top = std::clamp(_top, 0, std::max(0, _lineCount - height));
   }
 
-  bool NotificationCenterPanel::isFocusVisible() const
+  NotificationCenterPanel::Row const* NotificationCenterPanel::visibleFocus() const
   {
     if (!_optFocus || _viewport.IsEmpty())
     {
-      return false;
+      return nullptr;
     }
 
     auto const& row = _rows[*_optFocus];
-    return row.lastLine >= _top && row.firstLine <= _top + _viewport.y_max - _viewport.y_min;
+    auto const bottom = _top + _viewport.y_max - _viewport.y_min;
+    return row.lastLine >= _top && row.firstLine <= bottom ? &row : nullptr;
   }
 
   void NotificationCenterPanel::dismiss(uimodel::ActivityStatusViewModel& activity, Row const& row) const

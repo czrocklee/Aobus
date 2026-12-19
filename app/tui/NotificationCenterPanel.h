@@ -28,6 +28,9 @@ namespace ao::uimodel
 
 namespace ao::tui
 {
+  struct AnchoredOverlayTerminal;
+  struct HitRegions;
+
   std::int32_t notificationCenterPanelColumns(i18n::MessageCatalog const& textCatalog,
                                               uimodel::ActivityStatusViewState const& state,
                                               std::int32_t terminalColumns);
@@ -40,6 +43,12 @@ namespace ao::tui
     void scroll(std::int32_t delta);
     void dismissFocused(uimodel::ActivityStatusViewModel& activity) const;
     void dismissAt(uimodel::ActivityStatusViewModel& activity, std::int32_t column, std::int32_t line) const;
+
+    /// The popover borrows the panel and the frame's hit regions during layout and rendering.
+    ftxui::Element renderPopover(i18n::MessageCatalog const& textCatalog,
+                                 uimodel::ActivityStatusViewState const& state,
+                                 HitRegions& hitRegions,
+                                 AnchoredOverlayTerminal terminal);
 
     /// The returned element borrows the panel until the next render or reset.
     ftxui::Element render(i18n::MessageCatalog const& textCatalog,
@@ -56,6 +65,7 @@ namespace ao::tui
       std::int32_t firstLine = 0;
       std::int32_t lastLine = 0;
       ftxui::Box box{.x_max = -1, .y_max = -1};
+      bool highlighted = false;
 
       rt::NotificationId id() const noexcept { return optDetail ? optDetail->id : rt::kInvalidNotificationId; }
       bool isDismissible() const noexcept { return !optDetail || optDetail->dismissible; }
@@ -67,7 +77,7 @@ namespace ao::tui
     void reconcileRows(std::vector<Row> rows);
     std::optional<std::size_t> restoredFocus(std::vector<Row> const& rows) const;
     void layoutViewport(ftxui::Box viewport);
-    bool isFocusVisible() const;
+    Row const* visibleFocus() const;
     void dismiss(uimodel::ActivityStatusViewModel& activity, Row const& row) const;
 
     ftxui::Box _viewport{.x_max = -1, .y_max = -1};

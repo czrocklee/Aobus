@@ -178,8 +178,10 @@ namespace ao::i18n::test
         CAPTURE(locale, target);
         auto const footer = requiredFormat(*catalogRes,
                                            MessageId::TuiShellNotificationFooter,
-                                           {{"target", target}, {"hideKey", "x"}, {"closeKey", "Esc"}});
+                                           {{"target", target}, {"hideKey", "<hide>"}, {"closeKey", "Esc"}});
         CHECK(footer.contains(hint));
+        CHECK(footer.contains("<hide>") == (std::string_view{target} != "offscreen"));
+        CHECK(footer.contains("Esc"));
       }
     }
   }

@@ -132,7 +132,6 @@ namespace ao::tui
   namespace
   {
     constexpr auto kPlaybackTickInterval = std::chrono::milliseconds{250};
-    constexpr std::int32_t kNotificationCenterPanelRows = 12;
 
     // Bounds a wait that nothing ends, so work the wait cannot see keeps the
     // cadence of FTXUI's own blocking loop: its private timers, such as Escape
@@ -396,36 +395,6 @@ namespace ao::tui
                                       AnchoredOverlayPlacement::Above,
                                       AnchoredOverlaySize{.columns = panelColumns, .rows = kPresentationPanelRows},
                                       AnchoredOverlayTerminal{.columns = terminalColumns});
-    }
-
-    ftxui::Element notificationPopover(i18n::MessageCatalog const& textCatalog,
-                                       ShellInteractionModel const& shell,
-                                       NotificationCenterPanel& center,
-                                       uimodel::ActivityStatusViewState const& state,
-                                       ftxui::Box const& activityStatusBox,
-                                       std::int32_t const terminalColumns,
-                                       std::int32_t const terminalRows,
-                                       HitRegions& hitRegions)
-    {
-      if (shell.overlay() != Overlay::Notifications)
-      {
-        return {};
-      }
-
-      // A panel as wide as the terminal would be drawn narrower inside the
-      // overlay's halo than the width its messages were wrapped to.
-      auto const panelColumns =
-        notificationCenterPanelColumns(textCatalog, state, std::max(1, terminalColumns - kAnchoredOverlayHaloColumns));
-
-      return followingAnchoredOverlay(
-        mousePanel(center.render(textCatalog, state, panelColumns), hitRegions.overlayPanel) |
-          ftxui::size(ftxui::WIDTH, ftxui::EQUAL, panelColumns) |
-          ftxui::size(ftxui::HEIGHT, ftxui::LESS_THAN, kNotificationCenterPanelRows),
-        activityStatusBox,
-        AnchoredOverlayPlacement::Above,
-        AnchoredOverlaySize{.columns = panelColumns, .rows = kNotificationCenterPanelRows},
-        AnchoredOverlayTerminal{.columns = terminalColumns, .rows = terminalRows},
-        AnchoredOverlayOptions{.fallbackToBottom = true});
     }
 
     enum class OverlayBackdrop : std::uint8_t
@@ -1197,18 +1166,14 @@ namespace ao::tui
           return composedPtr;
         }
 
-        if (auto composedPtr = composeOverlay(rootPtr,
-                                              notificationPopover(textCatalog,
-                                                                  shell,
-                                                                  events.notificationCenter(),
-                                                                  activityStatusViewModel.viewState(),
-                                                                  hitRegions.activityStatusBox,
-                                                                  terminalColumns,
-                                                                  terminalRows,
-                                                                  hitRegions));
-            composedPtr != nullptr)
+        if (shell.overlay() == Overlay::Notifications)
         {
-          return composedPtr;
+          return composeOverlay(
+            rootPtr,
+            events.notificationCenter().renderPopover(textCatalog,
+                                                      activityStatusViewModel.viewState(),
+                                                      hitRegions,
+                                                      {.columns = terminalColumns, .rows = terminalRows}));
         }
 
         return rootPtr;
