@@ -14,16 +14,25 @@ from pathlib import Path
 
 from ao.core.paths import PROJECT_ROOT
 
-
-def linux_build_root(*, environ: Mapping[str, str] | None = None, project_root: Path = PROJECT_ROOT) -> Path:
-    """Return the project-specific Linux build root, host-overridable via AOBUS_BUILD_ROOT."""
-    environment = os.environ if environ is None else environ
-    base = Path(environment.get("AOBUS_BUILD_ROOT") or "/tmp/build")
-    return base / project_root.name
-
-
 _CHECKOUT_ID_FILE = "aobus-checkout-id"
 _CHECKOUT_KEY_LENGTH = 12
+_POSIX_CHECKOUT_KEY_MAX_BYTES = 255
+
+
+def _checkout_label(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-.") or "aobus"
+
+
+def linux_build_root(*, environ: Mapping[str, str] | None = None, project_root: Path = PROJECT_ROOT) -> Path:
+    """Key Linux and macOS build trees by canonical source path without requiring Git metadata."""
+    environment = os.environ if environ is None else environ
+    base = Path(environment.get("AOBUS_BUILD_ROOT") or "/tmp/build")
+    source = project_root.resolve()
+    digest = hashlib.sha256(os.fsencode(source)).hexdigest()[:_CHECKOUT_KEY_LENGTH]
+    key = f"{_checkout_label(source.name)}-{digest}"
+    if len(os.fsencode(key)) > _POSIX_CHECKOUT_KEY_MAX_BYTES:
+        key = f"aobus-{digest}"
+    return base / key
 
 
 def _windows_canonical_path(path: str) -> str | None:
@@ -150,8 +159,7 @@ def windows_checkout_key(
     normalized_root = path_module.normcase(path_module.abspath(resolved_root or absolute_root))
     identity = _checkout_id(project_root, environment=environment, create=create)
     digest = hashlib.sha256(f"{normalized_root}\0{identity}".encode()).hexdigest()[:_CHECKOUT_KEY_LENGTH]
-    label = re.sub(r"[^A-Za-z0-9._-]+", "-", project_root.name).strip("-.") or "aobus"
-    return f"{label}-{digest}"
+    return f"{_checkout_label(project_root.name)}-{digest}"
 
 
 def windows_build_root(

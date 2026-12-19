@@ -121,9 +121,11 @@ class BazelWorkspaceTests(unittest.TestCase):
                     with self.subTest(selected=selected), self.assertRaises(native.BazelWorkspaceError):
                         workspace.workspace_path(str(selected), "debug")
 
-    def test_build_dir_override_is_exact_and_external(self):
-        with patch.dict(os.environ, {"BUILD_DIR": str(self.root)}):
+    def test_explicit_path_and_build_dir_select_exact_trees_before_the_build_root(self):
+        explicit = self.root / "explicit"
+        with patch.dict(os.environ, {"BUILD_DIR": str(self.root), "AOBUS_BUILD_ROOT": str(self.root / "base")}):
             self.assertEqual(workspace.workspace_path(None, "release"), self.root)
+            self.assertEqual(workspace.workspace_path(str(explicit), "debug"), explicit)
 
     def test_state_root_selection_never_consults_the_host_profile(self):
         # An explicit selection must resolve without the user profile lookup that
