@@ -406,8 +406,14 @@ namespace ao::tui
   bool LibraryController::isFilterTargetCurrent(std::weak_ptr<rt::TrackListProjection const> const& targetPtr) const
   {
     auto const projectionPtr = targetPtr.lock();
-    return projectionPtr && _workspace.snapshot().activeViewId == _activeViewId &&
-           _views.findTrackListProjection(_activeViewId) == projectionPtr;
+
+    if (!projectionPtr || _workspace.snapshot().activeViewId != _activeViewId)
+    {
+      return false;
+    }
+
+    auto const currentProjectionRes = _views.findTrackListProjection(_activeViewId);
+    return currentProjectionRes && *currentProjectionRes == projectionPtr;
   }
 
   Result<ShellInputDraft> LibraryController::beginFilterEdit()
@@ -432,8 +438,9 @@ namespace ao::tui
       publishSelection();
 
       // Selection observers can synchronously replace the filter or close the view.
-      if (workspace.focusGeneration != focusGeneration() ||
-          _views.findTrackListProjection(_activeViewId) != *projectionRes)
+      if (auto const currentProjectionRes = _views.findTrackListProjection(_activeViewId);
+          workspace.focusGeneration != focusGeneration() || !currentProjectionRes ||
+          *currentProjectionRes != *projectionRes)
       {
         return makeError(
           Error::Code::InvalidState, chromeText(_textCatalog, i18n::MessageId::TuiEditorOpenUnavailable));
@@ -1396,7 +1403,7 @@ namespace ao::tui
 
     auto const state = _views.trackListState(_activeViewId);
     auto snapshot = materializeUpdatedView(state);
-    auto const sameFilter = previousProjectionRes == snapshot.projectionPtr;
+    auto const sameFilter = previousProjectionRes && *previousProjectionRes == snapshot.projectionPtr;
     _filterDraftPending = false;
 
     if (state.filterExpression.empty() || _filterDraft.text == state.filterExpression)
