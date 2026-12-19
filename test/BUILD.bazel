@@ -1537,7 +1537,7 @@ cc_test(
         "tui/SoulButtonTest.cpp",
         "tui/SystemMediaNoneTest.cpp",
         "tui/TerminalTitleTest.cpp",
-        "tui/TerminalTrackColumnLayoutTest.cpp",
+        "tui/TerminalTrackColumnProjectionTest.cpp",
         "tui/TextCellTest.cpp",
         "tui/TextFieldModelTest.cpp",
         "tui/TrackCreditsEditorTest.cpp",

@@ -162,6 +162,18 @@ objc_library(
     ],
 )
 
+TUI_PRIVATE_HEADERS = [
+    "SelectableList.h",
+    "TextField.h",
+]
+
+# Headers in srcs still reach downstream lint actions as declared inputs.
+cc_library(
+    name = "private_headers",
+    hdrs = TUI_PRIVATE_HEADERS,
+    deps = ["@aobus_native_deps//:ftxui"],
+)
+
 cc_library(
     name = "tui",
     srcs = [
@@ -216,7 +228,7 @@ cc_library(
         "Style.cpp",
         "TerminalTitle.cpp",
         "TerminalTitleFormat.cpp",
-        "TerminalTrackColumnLayout.cpp",
+        "TerminalTrackColumnProjection.cpp",
         "TextCell.cpp",
         "TextField.cpp",
         "TextFieldModel.cpp",
@@ -234,10 +246,9 @@ cc_library(
         "@platforms//os:windows": ["TerminalCellMetricsWindows.cpp"],
         "//conditions:default": ["TerminalCellMetricsPosix.cpp"],
     }),
-    # Relative sibling includes and public tui/ includes share one header tree.
     hdrs = glob(
         ["*.h"],
-        exclude = [
+        exclude = TUI_PRIVATE_HEADERS + [
             "App.h",
             "MainLoopWait*.h",
             "SignalExitWatcher.h",
@@ -246,6 +257,7 @@ cc_library(
     ),
     implementation_deps = [
         ":main_loop_wait",
+        ":private_headers",
         "//app/i18n",
         "//lib/utility",
         "//lib/utility:unicode_text",

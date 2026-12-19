@@ -39,6 +39,7 @@
 #include "tui/SmartListEditor.h"
 #include "tui/StatusBar.h"
 #include "tui/TerminalTrackColumnLayout.h"
+#include "tui/TerminalTrackColumnProjection.h"
 #include "tui/TextCell.h"
 #include "tui/TrackEditController.h"
 #include "tui/TrackPresentationNavigation.h"

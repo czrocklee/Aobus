@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "tui/TerminalTrackColumnLayout.h"
+#include "tui/TerminalTrackColumnProjection.h"
 
+#include "tui/TerminalTrackColumnLayout.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
@@ -113,8 +114,8 @@ namespace ao::tui::test
     auto const layout = projectTerminalTrackColumnLayout(presentation, stored, 300);
 
     REQUIRE(layout.columns.size() == 2);
-    CHECK(layout.columns[0].columns == kMinimumTrackColumnWidthColumns);
-    CHECK(layout.columns[1].columns == kMaximumTrackColumnWidthColumns);
+    CHECK(layout.columns[0].columns == 8);
+    CHECK(layout.columns[1].columns == 160);
   }
 
   TEST_CASE("TerminalTrackColumnLayout - permits every presentation field to be hidden")
@@ -207,6 +208,10 @@ namespace ao::tui::test
 
     auto const minimum = resizeTerminalTrackColumnLayout(presentation, {}, rt::TrackField::Duration, -100, 100);
     auto const maximum = resizeTerminalTrackColumnLayout(presentation, {}, rt::TrackField::Duration, 1000, 200);
+    auto const storedDuration = std::ranges::find(maximum, rt::TrackField::Duration, &uimodel::TrackColumnState::field);
+    REQUIRE(storedDuration != maximum.end());
+    CHECK(storedDuration->width == 160);
+
     auto const minimumProjection = projectTerminalTrackColumnLayout(presentation, minimum, 100);
     auto const maximumProjection = projectTerminalTrackColumnLayout(presentation, maximum, 200);
     auto const minimumDuration =
@@ -216,7 +221,7 @@ namespace ao::tui::test
 
     REQUIRE(minimumDuration != minimumProjection.columns.end());
     REQUIRE(maximumDuration != maximumProjection.columns.end());
-    CHECK(minimumDuration->columns == kMinimumTrackColumnWidthColumns);
-    CHECK(maximumDuration->columns == kMaximumTrackColumnWidthColumns);
+    CHECK(minimumDuration->columns == 8);
+    CHECK(maximumDuration->columns == 160);
   }
 } // namespace ao::tui::test

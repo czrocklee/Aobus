@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aobus Contributors
 
-#include "TerminalTrackColumnLayout.h"
+#include "TerminalTrackColumnProjection.h"
 
+#include "TerminalTrackColumnLayout.h"
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/uimodel/library/presentation/TrackColumnDefaults.h>
@@ -19,6 +20,7 @@ namespace ao::tui
 {
   namespace
   {
+    constexpr std::int32_t kMaximumTrackColumnWidthColumns = 160;
     constexpr std::int32_t kSecondaryTextPreferredColumns = 14;
     constexpr std::int32_t kWideMetadataPreferredColumns = 18;
     constexpr std::int32_t kTimestampPreferredColumns = 12;

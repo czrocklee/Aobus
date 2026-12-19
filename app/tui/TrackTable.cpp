@@ -7,6 +7,7 @@
 #include "ShellText.h"
 #include "Style.h"
 #include "TerminalTrackColumnLayout.h"
+#include "TerminalTrackColumnProjection.h"
 #include "TextCell.h"
 #include "TrackSection.h"
 #include <ao/CoreIds.h>

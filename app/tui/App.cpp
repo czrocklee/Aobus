@@ -45,7 +45,7 @@
 #include "Style.h"
 #include "SystemMedia.h"
 #include "TerminalTitle.h"
-#include "TerminalTrackColumnLayout.h"
+#include "TerminalTrackColumnProjection.h"
 #include "TextCell.h"
 #include "TrackEditController.h"
 #include "TrackPresentationNavigation.h"
