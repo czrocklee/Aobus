@@ -197,7 +197,7 @@ namespace ao::tui
     bool tryHandleTrackPress(ftxui::Mouse const& mouse);
     std::optional<bool> handleActiveMouseDrag(ftxui::Mouse const& mouse);
     bool tryHandleTrackColumnResizeDrag(ftxui::Mouse const& mouse);
-    std::optional<bool> handleMouseWheel(ftxui::Mouse const& mouse);
+    bool tryHandleMouseWheel(ftxui::Mouse const& mouse, std::int32_t wheel);
     bool tryHandleMouseMove(ftxui::Mouse const& mouse);
     std::optional<bool> handleSeekRailPress(ftxui::Mouse const& mouse, bool modalInputActive);
     std::optional<bool> handleColumnResizePress(ftxui::Mouse const& mouse);

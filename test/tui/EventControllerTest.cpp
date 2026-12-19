@@ -5346,22 +5346,28 @@ namespace ao::tui::test
     }
   }
 
-  TEST_CASE("EventController - volume mouse wheel and mute share the volume model")
+  TEST_CASE("EventController - wheel and keyboard share the configured volume step across mute")
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     prepareSeekablePlayback(fixture, library);
+    fixture.preferences.volumePercent = 10;
     auto controller = fixture.makeEvents(library);
+    auto& playback = fixture.runtime.playback();
+    playback.commands().setVolume(1.0F);
     fixture.hitRegions.volumeBox = {.x_min = 70, .x_max = 79, .y_min = 0, .y_max = 0};
     auto mouse = ftxui::Mouse{.button = ftxui::Mouse::WheelDown, .motion = ftxui::Mouse::Pressed, .x = 75, .y = 0};
-    auto const before = currentPlayback(fixture).transport.volume.level;
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", mouse)));
-    fixture.executor->drain();
-    CHECK(currentPlayback(fixture).transport.volume.level < before);
+    CHECK(playback.snapshot().transport.volume.level == 0.9F);
+
     mouse.button = ftxui::Mouse::Left;
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse("", mouse)));
-    fixture.executor->drain();
-    CHECK(currentPlayback(fixture).transport.volume.muted);
+    CHECK(playback.snapshot().transport.volume.muted);
+    CHECK(playback.snapshot().transport.volume.level == 0.9F);
+
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("+")));
+    CHECK_FALSE(playback.snapshot().transport.volume.muted);
+    CHECK(playback.snapshot().transport.volume.level == 1.0F);
   }
 
   TEST_CASE("EventController - foreground detail content scrolls and blocks controls under its painted cells")
