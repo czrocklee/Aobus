@@ -26,6 +26,11 @@ WRITE = f"2026/11/04 06:10:19 GRPC BYTESTREAM WRITE COMPLETED: uploads/1b4a/blob
 AC_PUT = f"2026/11/04 06:10:19 GRPC AC PUT {HASH} OK"
 CAS_PUT = f"2026/11/04 06:10:19 GRPC CAS PUT {HASH} OK"
 SKIPPED = f"2026/11/04 06:10:19 GRPC BYTESTREAM SKIPPED WRITE: uploads/f5ed/blobs/{HASH}/146"
+HTTP_AC_PUT = f"2026/11/04 06:10:19  PUT 200       127.0.0.1 /ac/{HASH}"
+HTTP_CAS_PUT = f"2026/11/04 06:10:19  PUT 200       127.0.0.1 /cas/{HASH}"
+HTTP_CAS_GET = f"2026/11/04 06:10:19  GET 200       127.0.0.1 /cas/{HASH}"
+HTTP_PUT_FULL = f"2026/11/04 06:10:19  PUT 507       127.0.0.1 /cas/{HASH}"
+EMPTY_HASH = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 UPLOADED = f"2026/11/04 06:22:57 S3 UPLOAD aobus-sccache bazel-v1/cas.v2/41/{HASH} OK"
 UPLOAD_DENIED = f"2026/11/04 06:22:57 S3 UPLOAD aobus-sccache bazel-v1/ac/41/{HASH} Access Denied."
 AC_UPLOADED = f"2026/11/04 06:22:57 S3 UPLOAD aobus-sccache bazel-v1/ac/41/{HASH} OK"
@@ -630,7 +635,7 @@ class WslStartTest(unittest.TestCase):
             {"pid": 77, "upload": True, "key_prefix": remote.KEY_PREFIX, "host": "wsl"},
         )
         self.assertFalse((self.state / f"{remote.SERVER_NAME}.partial").exists())
-        self.assertEqual(self.output.read_text(encoding="utf-8"), "url=grpc://127.0.0.1:9092\n")
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "url=http://127.0.0.1:9090\n")
 
     def test_credentials_enter_only_the_start_call_through_wslenv(self):
         self.start(upload=False)
@@ -1011,6 +1016,14 @@ class ActivityTest(unittest.TestCase):
             remote.Activity(queued=3, uploaded=2, upload_failures=1, downloaded=1, download_misses=1),
         )
         self.assertEqual(remote.activity(log).pending, 1)
+
+    def test_accepted_http_puts_queue_uploads_like_grpc_writes(self):
+        instance = HTTP_CAS_PUT.replace(" /cas/", " /instance/cas/")
+        empty = HTTP_CAS_PUT.replace(HASH, EMPTY_HASH)
+        log = "\n".join([HTTP_AC_PUT, instance, empty, HTTP_CAS_GET, HTTP_PUT_FULL, UPLOADED])
+        result = remote.activity(log)
+        self.assertEqual((result.queued, result.uploaded, result.pending), (2, 1, 1))
+        self.assertEqual(remote.activity(f"{log}\n{AC_UPLOADED}").pending, 0)
 
     def test_ac_and_cas_completions_with_the_same_digest_remain_distinct(self):
         result = remote.activity(f"{AC_PUT}\n{UPLOADED}")

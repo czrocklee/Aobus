@@ -4,18 +4,19 @@ Bazel reaches a loopback bazel-remote whose local directory fronts the bucket
 the compiler cache uses, under a Bazel-only key prefix. The caller controls
 which trusted jobs receive credentials; secretless runs keep their disk cache.
 Neither the uploader flag nor an isolated validation prefix is a backend
-authorization boundary. The gRPC action-cache dependency check
-treats a result whose blobs have expired from R2 as a miss, so an age-based
-lifecycle rule on the prefix costs rebuilds, not failures. bazel-remote's
-graceful shutdown abandons queued proxy uploads, so ``stop`` drains them,
-accounted from its access log, before terminating it.
+authorization boundary. The action-cache dependency check, which HTTP AC
+validation shares, treats a result whose blobs have expired from R2 as a miss,
+so an age-based lifecycle rule on the prefix costs rebuilds, not failures.
+bazel-remote's graceful shutdown abandons queued proxy uploads, so ``stop``
+drains them, accounted from its access log, before terminating it.
 
 bazel-remote refuses Windows builds, so a Windows runner hosts the pinned Linux
 binary in a throwaway WSL2 distribution imported from a pinned base rootfs.
-WSL forwards the distribution's loopback listeners to Windows, which keeps the
-URL identical. That rootfs carries no trust store; the runner image's Git for
-Windows CA bundle supplies it. Only the three backend variables named in
-``WSLENV`` enter the distribution.
+WSL forwards the distribution's loopback listeners to Windows. Bazel there
+speaks HTTP: its gRPC client can wait without bound for a channel that never
+terminates after a finished command. That rootfs carries no trust store; the
+runner image's Git for Windows CA bundle supplies it. Only the three backend
+variables named in ``WSLENV`` enter the distribution.
 """
 
 from __future__ import annotations
@@ -52,6 +53,8 @@ MANIFEST_PATH = Path(__file__).resolve().parents[1] / "bazel-remote.json"
 KEY_PREFIX = "bazel-v1"
 GRPC_ADDRESS = "127.0.0.1:9092"
 HTTP_ADDRESS = "127.0.0.1:9090"
+# bazel-remote accepts the empty blob without storing or proxying it.
+_EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 LOCAL_SIZE_GIB = 10
 LOG_NAME = "bazel-remote.log"
 SERVER_NAME = "bazel-remote.json"
@@ -235,6 +238,9 @@ def activity(log: str, *, key_prefix: str = KEY_PREFIX) -> Activity:
             queued["CAS", match.group(1)] += 1
         elif match := re.search(r" GRPC (AC|CAS) PUT ([0-9a-f]{64}) OK$", line):
             queued[match.group(1), match.group(2)] += 1
+        elif match := re.search(r" PUT 200 +\S+ /(?:\S+/)?(ac|cas)/([0-9a-f]{64})$", line):
+            if match.group(1) == "ac" or match.group(2) != _EMPTY_SHA256:
+                queued[match.group(1).upper(), match.group(2)] += 1
         elif match := re.search(
             rf" S3 (UPLOAD|DOWNLOAD) {re.escape(R2_BUCKET)} {re.escape(key_prefix)}/"
             r"(ac|cas\.v2)/[0-9a-f]{2}/([0-9a-f]{64}) (.*)$",
@@ -483,6 +489,7 @@ def start(
     binary = install(artifact(runner_os, runner_arch), state / "bin")
     _require_free_addresses()
     hosted = runner_os == "Windows"
+    url = f"http://{HTTP_ADDRESS}" if hosted else f"grpc://{GRPC_ADDRESS}"
     if hosted:
         server = _start_in_wsl(
             state.resolve(),
@@ -515,7 +522,7 @@ def start(
         pending.write_text(json.dumps(record), encoding="utf-8")
         os.replace(pending, state / SERVER_NAME)
         # Each Bazel step maps this output explicitly; other steps never see it.
-        _write_github_output(github_output, {"url": f"grpc://{GRPC_ADDRESS}"})
+        _write_github_output(github_output, {"url": url})
     except BaseException:
         try:
             server.abandon()
@@ -527,7 +534,7 @@ def start(
             )
         raise
     mode = "uploads from this trusted run" if upload else "uploads disabled"
-    print(f"Bazel remote cache ready ({mode}): {R2_BUCKET}/{key_prefix} through grpc://{GRPC_ADDRESS}")
+    print(f"Bazel remote cache ready ({mode}): {R2_BUCKET}/{key_prefix} through {url}")
 
 
 def drain(
