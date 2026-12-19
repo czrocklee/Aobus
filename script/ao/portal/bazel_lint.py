@@ -434,6 +434,7 @@ def _new_run_dir(tree: Path, kind: str = "lint") -> Path:
 
 
 def _run_process(argv: Sequence[str], stdout: Path, stderr: Path) -> int:
+    # Changing AOBUS_STATE_ROOT between queries and builds makes Bazel resolve native dependencies again.
     with stdout.open("wb") as out, stderr.open("wb") as err:
         result = subprocess.run(
             list(argv),

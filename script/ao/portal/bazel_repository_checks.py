@@ -85,6 +85,8 @@ def _prepare_runtime(environ: MutableMapping[str, str] | None = None) -> Path | 
     bytecode = temporary / "pycache"
     sys.pycache_prefix = str(bytecode)
     environment["PYTHONPYCACHEPREFIX"] = str(bytecode)
+    sys.dont_write_bytecode = False
+    environment.pop("PYTHONDONTWRITEBYTECODE", None)
     # Ruff and mypy honor these when no explicit cache option is passed.
     environment["RUFF_CACHE_DIR"] = str(temporary / "ruff-cache")
     environment["MYPY_CACHE_DIR"] = str(temporary / "mypy-cache")
