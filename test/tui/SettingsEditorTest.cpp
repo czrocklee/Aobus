@@ -510,6 +510,19 @@ namespace ao::tui::test
     CHECK_FALSE(std::ranges::contains(chords, *uimodel::KeyChord::parse("F12")));
   }
 
+  TEST_CASE("SettingsEditor - editing the current filter has a distinct keyboard label")
+  {
+    using ftxui::Event;
+    auto fixture = SettingsFixture{};
+    fixture.editor.open();
+    fixture.page(SettingsPage::Keyboard);
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Character("/")));
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Character("tui.library.editQuickFilter")));
+    auto const rendered = fixture.render();
+    CHECK(rendered.contains(i18n::requiredText(fixture.catalog, i18n::MessageId::TuiShellDetailEditQuickFilter)));
+    CHECK(rendered.contains("[F]"));
+  }
+
   TEST_CASE("SettingsEditor - a saved Shift+M override does not block edits to a sibling chord")
   {
     using ftxui::Event;

@@ -92,7 +92,7 @@ namespace ao::tui::test
   EventController EventControllerFixture::makeEvents(LibraryController& library,
                                                      KeymapPlan const& keymapPlan,
                                                      InputCompletionCallback commandCompletion,
-                                                     InputCompletionCallback filterCompletion)
+                                                     FilterQuery filterCompletion)
   {
     auto const editing = uimodel::LibraryEditing{runtimeOwnerPtr->libraryCommands()};
 
@@ -194,9 +194,7 @@ namespace ao::tui::test
       return completeCommandDraft(
         library.textCatalog(), draft, cursor, {.filterCompleter = query, .deferQuick = deferQuick});
     };
-    auto const filter = [query](std::string_view draft, std::size_t cursor, bool deferQuick)
-    { return queryFilterDraft(draft, cursor, query, kInputCompletionResultLimit, deferQuick); };
-    return makeEvents(library, defaultKeymapPlan(), command, filter);
+    return makeEvents(library, defaultKeymapPlan(), command, query);
   }
 
   TrackId EventControllerFixture::addTrack(library::test::TrackSpec const& spec) const

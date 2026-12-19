@@ -7,6 +7,7 @@
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "tui/CommandCompletionResult.h"
+#include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
 #include <ao/Error.h>
 #include <ao/rt/TrackField.h>
@@ -25,6 +26,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -87,7 +89,7 @@ namespace ao::tui::test
     REQUIRE_FALSE(optInterior->items.empty());
     CHECK(optInterior->items.front().completion.insertText == "output");
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "output");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "output"});
     REQUIRE(shell.tryMoveInputCursor(2));
     CHECK(shell.inputField().cursor() == 2);
     shell.updateCommandCompletion(interior);
@@ -146,7 +148,7 @@ namespace ao::tui::test
     REQUIRE_FALSE(optInterior->items.empty());
     CHECK(optInterior->items.front().completion.insertText == "artists");
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "view artists");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "view artists"});
     REQUIRE(shell.tryMoveInputCursor(7));
     CHECK(shell.inputField().cursor() == 7);
     shell.updateCommandCompletion(interior);
@@ -226,7 +228,7 @@ namespace ao::tui::test
   {
     auto const custom = std::array{customView(1, "\u0301Solo")};
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "view \u0301So");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "view \u0301So"});
     shell.updateCommandCompletion(completeCommandDraft(ao::test::englishMessageCatalog(),
                                                        shell.inputDraft(),
                                                        shell.inputField().cursor(),
@@ -433,8 +435,7 @@ namespace ao::tui::test
     auto service = rt::CompletionService{libraryFixture.library(), changes};
     auto completer = uimodel::TrackFilterCompleter{service};
     auto const context = CommandCompletionContext{
-      .filterCompleter = [&completer](std::string_view text, std::size_t cursor, std::size_t limit)
-      { return completer.query(text, cursor, limit); },
+      .filterCompleter = std::bind_front(&uimodel::TrackFilterCompleter::query, &completer),
     };
     auto const& catalog = ao::test::englishMessageCatalog();
     auto const field = completeCommandDraft(catalog, "filter $ar", 10, context);
@@ -464,7 +465,7 @@ namespace ao::tui::test
   {
     auto const context = CommandCompletionContext{
       .filterCompleter =
-        [](std::string_view text, std::size_t cursor, std::size_t limit)
+        [](std::string_view text, std::size_t cursor, std::size_t limit, uimodel::TrackFilterSyntax)
       {
         CHECK(text == "夜 livex later");
         CHECK(cursor == 7);
@@ -497,27 +498,28 @@ namespace ao::tui::test
   TEST_CASE("CommandCompletion - direct Quick queries retain final alias failure with or without literal rows")
   {
     bool const hasLiteral = GENERATE(false, true);
-    auto const query = FilterQuery{[hasLiteral](std::string_view text, std::size_t cursor, std::size_t limit)
-                                   {
-                                     CHECK(text == "zhou");
-                                     CHECK(cursor == 4);
-                                     CHECK(limit == kInputCompletionResultLimit);
-                                     auto response = rt::CompletionResponse{
-                                       .optResult = std::nullopt,
-                                       .status = rt::CompletionStatus::aliasFailed(Error::Code::ResourceExhausted),
-                                     };
+    auto const query =
+      FilterQuery{[hasLiteral](std::string_view text, std::size_t cursor, std::size_t limit, uimodel::TrackFilterSyntax)
+                  {
+                    CHECK(text == "zhou");
+                    CHECK(cursor == 4);
+                    CHECK(limit == kInputCompletionResultLimit);
+                    auto response = rt::CompletionResponse{
+                      .optResult = std::nullopt,
+                      .status = rt::CompletionStatus::aliasFailed(Error::Code::ResourceExhausted),
+                    };
 
-                                     if (hasLiteral)
-                                     {
-                                       response.optResult = rt::CompletionResult{
-                                         .replaceBegin = 0,
-                                         .replaceEnd = 4,
-                                         .items = {rt::CompletionItem{.displayText = "Zhou", .insertText = "\"Zhou\""}},
-                                       };
-                                     }
+                    if (hasLiteral)
+                    {
+                      response.optResult = rt::CompletionResult{
+                        .replaceBegin = 0,
+                        .replaceEnd = 4,
+                        .items = {rt::CompletionItem{.displayText = "Zhou", .insertText = "\"Zhou\""}},
+                      };
+                    }
 
-                                     return response;
-                                   }};
+                    return response;
+                  }};
 
     auto const response = queryFilterDraft("zhou", 4, query);
 
@@ -583,7 +585,7 @@ namespace ao::tui::test
     std::size_t calls = 0;
     auto const context = CommandCompletionContext{
       .filterCompleter =
-        [&calls](std::string_view, std::size_t, std::size_t)
+        [&calls](std::string_view, std::size_t, std::size_t, uimodel::TrackFilterSyntax)
       {
         ++calls;
         return rt::CompletionResponse{};
@@ -605,7 +607,7 @@ namespace ao::tui::test
     std::size_t calls = 0;
     auto const context = CommandCompletionContext{
       .filterCompleter =
-        [&calls](std::string_view text, std::size_t cursor, std::size_t limit)
+        [&calls](std::string_view text, std::size_t cursor, std::size_t limit, uimodel::TrackFilterSyntax)
       {
         ++calls;
         CHECK(text == "two  words");

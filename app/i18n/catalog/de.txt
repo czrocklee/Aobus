@@ -561,6 +561,7 @@ de:table {
     tui_list_expression_placeholder { "$, @, # oder % eingeben" }
     tui_shell_command_palette_footer { "{completeKey} ergänzen  {runKey} ausführen  {cancelKey} abbrechen" }
     tui_shell_quick_filter_title { "Schnellfilter" }
+    tui_shell_quick_filter_expression_title { "Schnellfilter · Ausdruck" }
     tui_shell_quick_filter_footer { "{acceptKey} übernehmen  {completeKey} ergänzen  {keepKey} Eingabe behalten" }
     tui_shell_workspace_list { "Liste" }
     tui_shell_workspace_view { "Ansicht" }
@@ -592,6 +593,7 @@ de:table {
     tui_shell_category_playback { "Wiedergabe" }
     tui_shell_category_app { "Anwendung" }
     tui_shell_detail_quick_filter { "Schnellfilter" }
+    tui_shell_detail_edit_quick_filter { "Aktuellen Filter bearbeiten" }
     tui_shell_detail_track_view { "Titelansicht" }
     tui_shell_detail_choose_list { "Liste wählen" }
     tui_shell_detail_track_detail { "Titeldetails" }
@@ -655,6 +657,8 @@ de:table {
     tui_quick_filter_no_suggestions { "Keine Vorschläge. Der eingegebene Text ist weiterhin nutzbar." }
     tui_quick_filter_literal_footer { "{acceptKey} Text anwenden  {keepKey} Text behalten" }
     tui_quick_filter_empty_footer { "{acceptKey} Filter löschen  {keepKey} Filter behalten" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} Filter löschen" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} ohne Änderungen schließen" }
     tui_status_keep_marks { "Markierungen behalten" }
     tui_status_cancel_range { "Bereich verwerfen" }
     tui_status_play { "abspielen" }

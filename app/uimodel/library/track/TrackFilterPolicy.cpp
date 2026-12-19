@@ -156,6 +156,38 @@ namespace ao::uimodel
 
     return position < text.size() && isExpressionVariablePrefix(text[position]);
   }
+
+  TrackFilterMode classifyTrackFilter(std::string_view text, TrackFilterSyntax const syntax)
+  {
+    text = utility::trim(text);
+
+    if (text.empty())
+    {
+      return TrackFilterMode::None;
+    }
+
+    if (syntax == TrackFilterSyntax::Expression || isExplicitTrackFilterExpression(text))
+    {
+      return TrackFilterMode::Expression;
+    }
+
+    auto state = QuoteState{};
+
+    for (auto const ch : text)
+    {
+      if (state.quote == '\0' && utility::isAsciiWhitespace(ch))
+      {
+        continue;
+      }
+
+      if (advanceQuoteState(state, ch) != TermByte::Syntax || state.escaped)
+      {
+        return TrackFilterMode::Quick;
+      }
+    }
+
+    return TrackFilterMode::None;
+  }
 } // namespace ao::uimodel
 
 namespace ao::uimodel::detail

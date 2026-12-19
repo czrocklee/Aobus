@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
+#include "uimodel/library/track/TrackFilterPolicy.h"
 #include <ao/query/Parser.h>
 #include <ao/query/Serializer.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
+#include <ao/utility/String.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -12,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 using namespace ao::uimodel;
 
@@ -60,6 +63,39 @@ namespace ao::uimodel::test
       CHECK(resolved.mode == TrackFilterMode::Quick);
       CHECK(resolved.expression.contains("or #123"));
     }
+  }
+
+  TEST_CASE("TrackFilterResolution - Quick classification agrees with decoded search terms")
+  {
+    auto const check = [](std::string_view text, std::vector<std::string> const& expectedTerms)
+    {
+      CAPTURE(text);
+      auto const expectedMode = expectedTerms.empty() ? TrackFilterMode::None : TrackFilterMode::Quick;
+      CHECK(classifyTrackFilter(text) == expectedMode);
+      CHECK(detail::splitQuickFilterTerms(utility::trim(text)) == expectedTerms);
+      auto const resolved = resolveTrackFilter(text);
+      CHECK(resolved.mode == expectedMode);
+      CHECK(resolved.expression.empty() == expectedTerms.empty());
+    };
+
+    check("   ", {});
+    check(R"(  '' ""  )", {});
+    check("'  ", {});
+    check("' '", {" "});
+    check(R"("'")", {"'"});
+    check("'\\", {"\\"});
+    check(R"("\"")", {"\""});
+    check(R"("\x41" '' "\q")", {"A", R"(\q)"});
+    check("'' Bach", {"Bach"});
+  }
+
+  TEST_CASE("TrackFilterResolution - empty quotes clear only a Quick search")
+  {
+    CHECK(resolveTrackFilter("\"\"").mode == TrackFilterMode::None);
+    CHECK(resolveTrackFilter("  ", TrackFilterSyntax::Expression).mode == TrackFilterMode::None);
+    auto const expression = resolveTrackFilter("\"\"", TrackFilterSyntax::Expression);
+    CHECK(expression.mode == TrackFilterMode::Expression);
+    CHECK(expression.expression == "\"\"");
   }
 
   TEST_CASE("TrackFilterResolution - resolves complex expressions")

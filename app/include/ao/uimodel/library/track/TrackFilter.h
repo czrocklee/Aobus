@@ -21,6 +21,12 @@ namespace ao::rt
 
 namespace ao::uimodel
 {
+  enum class TrackFilterSyntax : std::uint8_t
+  {
+    Auto,
+    Expression,
+  };
+
   enum class TrackFilterMode : std::uint8_t
   {
     None,
@@ -35,7 +41,11 @@ namespace ao::uimodel
   };
 
   bool isExplicitTrackFilterExpression(std::string_view text);
-  ResolvedTrackFilter resolveTrackFilter(std::string_view rawFilter);
+
+  TrackFilterMode classifyTrackFilter(std::string_view text, TrackFilterSyntax syntax = TrackFilterSyntax::Auto);
+
+  ResolvedTrackFilter resolveTrackFilter(std::string_view rawFilter,
+                                         TrackFilterSyntax syntax = TrackFilterSyntax::Auto);
 
   /// Returns an empty expression for an empty value or a field without a filter variable.
   std::string trackFieldTextEqualityFilter(rt::TrackField field, std::string_view value);
@@ -48,7 +58,8 @@ namespace ao::uimodel
     /// Wait for the next readiness notification only if response.status.isPending(), even when there are no rows.
     rt::CompletionResponse query(std::string_view text,
                                  std::size_t cursor,
-                                 std::size_t limit = rt::kCompletionResultLimit);
+                                 std::size_t limit = rt::kCompletionResultLimit,
+                                 TrackFilterSyntax syntax = TrackFilterSyntax::Auto);
 
     /// Synchronous path for clients without a readiness subscription.
     std::optional<rt::CompletionResult> complete(std::string_view text,
@@ -56,7 +67,11 @@ namespace ao::uimodel
                                                  std::size_t limit = rt::kCompletionResultLimit);
 
   private:
-    rt::CompletionResponse lookup(std::string_view text, std::size_t cursor, std::size_t limit, bool allowPending);
+    rt::CompletionResponse lookup(std::string_view text,
+                                  std::size_t cursor,
+                                  std::size_t limit,
+                                  bool allowPending,
+                                  TrackFilterSyntax syntax);
 
     rt::QuickFilterMatcher _quickMatcher;
     rt::QueryExpressionCompleter _expressionCompleter;

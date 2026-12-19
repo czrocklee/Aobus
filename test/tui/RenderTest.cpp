@@ -19,6 +19,7 @@
 #include "tui/OutputDevicePanel.h"
 #include "tui/PresentationPanel.h"
 #include "tui/QualityPanel.h"
+#include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/ShellText.h"
 #include "tui/StatusBar.h"
@@ -45,12 +46,14 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -264,7 +267,7 @@ namespace ao::tui::test
           "This List has no tracks. Choose another List to browse.");
 
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "view albums");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "view albums"});
     auto const narrow = renderElement(commandPalettePanel(pseudo, shell, defaultKeymapPlan(), 32), 32, 8);
     CHECK(narrow.text.contains(":view albums"));
     CHECK_FALSE(narrow.text.empty());
@@ -1079,7 +1082,7 @@ namespace ao::tui::test
     auto const shell = ShellInteractionModel{};
     auto const rendered = renderText(statusBar(StatusBarViewState{.filterDraft = "Aimer", .shell = &shell}), 140);
 
-    CHECK(rendered.contains("/ Aimer"));
+    CHECK(rendered.contains("F Aimer"));
     CHECK(rendered.contains("C clear filter"));
     CHECK_FALSE(rendered.contains("/ Filter"));
     CHECK_FALSE(rendered.contains("Filter:"));
@@ -1088,13 +1091,13 @@ namespace ao::tui::test
   TEST_CASE("Render - an applied filter remains visible when its entry shortcut is unbound")
   {
     auto model = uimodel::KeymapModel{defaultKeymap()};
-    model.applyOverrides({{"tui.library.openQuickFilter", {}}});
+    model.applyOverrides({{"tui.library.editQuickFilter", {}}});
     auto const plan = KeymapPlan{model};
     auto const shell = ShellInteractionModel{};
     auto const rendered = renderText(statusBar(StatusBarViewState{.filterDraft = "Aimer", .shell = &shell}, plan), 140);
 
     CHECK(rendered.contains("Filter Aimer"));
-    CHECK_FALSE(rendered.contains("/ Aimer"));
+    CHECK_FALSE(rendered.contains("F Aimer"));
   }
 
   TEST_CASE("Render - overlay status retains activity without repeating panel chrome")
@@ -1323,6 +1326,7 @@ namespace ao::tui::test
       {"tui.shell.toggleNotifications", {"F8"}},
       {"tui.playback.toggleMute", {"F9"}},
       {"tui.library.openQuickFilter", {"F3"}},
+      {"tui.library.editQuickFilter", {"F10"}},
       {"tui.shell.openCommandPalette", {"F4"}},
     });
     auto const keymapPlan = KeymapPlan{model};
@@ -1367,6 +1371,9 @@ namespace ao::tui::test
     CHECK(help.contains("quick filter"));
     CHECK(lineIndexContaining(help, "F2") == lineIndexContaining(help, "choose list"));
     CHECK(lineIndexContaining(help, "F3") == lineIndexContaining(help, "quick filter"));
+    REQUIRE(help.contains("F10"));
+    CHECK(lineIndexContaining(help, "F10") ==
+          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellDetailEditQuickFilter)));
     REQUIRE(help.contains("F9"));
     CHECK(lineIndexContaining(help, "F9") ==
           lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::PlaybackActionToggleMute)));
@@ -1392,6 +1399,35 @@ namespace ao::tui::test
     CHECK_FALSE(notification.contains("j/k"));
   }
 
+  TEST_CASE("Render - Help and palette distinguish filter actions when shortcuts are unavailable")
+  {
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    model.applyOverrides({{"tui.library.openQuickFilter", {}}, {"tui.playback.toggleMute", {"Shift+F"}}});
+    auto const plan = KeymapPlan{model};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const checkCommands = [&](std::string_view rendered, i18n::MessageId quickFilter)
+    {
+      auto const edit = i18n::requiredText(catalog, i18n::MessageId::TuiShellDetailEditQuickFilter);
+      REQUIRE(rendered.contains(":filter <text>"));
+      CHECK(lineIndexContaining(rendered, ":filter <text>") ==
+            lineIndexContaining(rendered, i18n::requiredText(catalog, quickFilter)));
+      CHECK(std::ranges::any_of(std::views::split(rendered, '\n'),
+                                [&](auto row)
+                                {
+                                  auto const line = std::string_view{row};
+                                  return line.contains(edit) && line.contains(":filter") && !line.contains("<text>");
+                                }));
+    };
+    auto const help = renderElement(helpPane(catalog, plan, 120), 120, 80).text;
+    checkCommands(help, i18n::MessageId::TuiShellHelpQuickFilter);
+
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "fil"});
+    shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+    auto const palette = renderElement(commandPalettePanel(catalog, shell, plan, 72), 72, 12).text;
+    checkCommands(palette, i18n::MessageId::TuiShellDetailQuickFilter);
+  }
+
   TEST_CASE("Render - Help and the palette show the mute command when another action owns Shift+M")
   {
     auto const& catalog = ao::test::englishMessageCatalog();
@@ -1404,7 +1440,7 @@ namespace ao::tui::test
     CHECK(lineIndexContaining(help, ":mute") == lineIndexContaining(help, label));
 
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "mu");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "mu"});
     shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
     auto const palette = renderElement(commandPalettePanel(catalog, shell, plan, 72), 72, 9).text;
     REQUIRE(palette.contains(":mute"));
@@ -1890,7 +1926,7 @@ namespace ao::tui::test
   TEST_CASE("Render - text input leaves bottom status bar in workspace layout")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "view albums");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "view albums"});
 
     auto const rendered = renderText(statusBar(StatusBarViewState{.terminalColumns = 100, .shell = &shell}));
 
@@ -1919,7 +1955,7 @@ namespace ao::tui::test
     std::ignore = renderBesideWorkspace(commandPalettePanel(emptyShell, wideColumns), emptyBox, 180);
 
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "a");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "a"});
     auto result = CommandCompletionResult{.replaceEnd = 1};
     result.items.push_back({
       .completion =
@@ -1958,7 +1994,7 @@ namespace ao::tui::test
       });
     }
 
-    shell.beginInput(ShellInputMode::Command, "o");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "o"});
     shell.updateCommandCompletion({.optResult = std::move(result)});
 
     for (std::int32_t index = 0; index < 7; ++index)
@@ -1976,7 +2012,8 @@ namespace ao::tui::test
   TEST_CASE("Render - Quick Filter moves input to the status bar and keeps completions in its popup")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::QuickFilter, "A");
+    shell.beginInput(ShellInputMode::QuickFilter);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("A")));
     auto result = CommandCompletionResult{.replaceEnd = 1};
     result.items.push_back({
       .completion =
@@ -2015,13 +2052,14 @@ namespace ao::tui::test
       response.status = rt::CompletionStatus::aliasFailed(Error::Code::InitFailed);
     }
 
-    shell.beginInput(ShellInputMode::QuickFilter, "zhou");
+    shell.beginInput(ShellInputMode::QuickFilter);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("zhou")));
     shell.updateCommandCompletion(response);
     auto const popup = renderText(quickFilterCompletionPanel(shell));
     CHECK_FALSE(popup.contains("No suggestions"));
     CHECK(popup.contains("Enter apply text"));
 
-    shell.beginInput(ShellInputMode::Command, "filter zhou");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "filter zhou"});
     shell.updateCommandCompletion(response);
     auto const palette = renderText(commandPalettePanel(shell));
     CHECK_FALSE(palette.contains("No matches"));
@@ -2031,19 +2069,36 @@ namespace ao::tui::test
   TEST_CASE("Render - Quick Filter popup shows the current expression error")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::QuickFilter, "$artist =");
+    shell.beginInput(ShellInputMode::QuickFilter);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("$artist =")));
 
     auto const rendered = renderText(quickFilterCompletionPanel(shell, 56, "Filter error: expected value"));
 
-    CHECK(rendered.contains("Quick Filter"));
+    CHECK(rendered.contains(
+      i18n::requiredText(ao::test::englishMessageCatalog(), i18n::MessageId::TuiShellQuickFilterExpressionTitle)));
     CHECK(rendered.contains("Filter error: expected value"));
     CHECK(rendered.contains("Esc keep text"));
+  }
+
+  TEST_CASE("Render - Quick Filter announces clearing only when the edited text has no terms")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const cleared = i18n::requiredFormat(
+      catalog, i18n::MessageId::TuiQuickFilterClearedFooter, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::QuickFilter);
+    auto const* const draft = GENERATE("   ", "''", "\"\"", " '' \"\" ");
+    CAPTURE(draft);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character(draft)));
+    CHECK(renderText(quickFilterCompletionPanel(shell)).contains(cleared));
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("Bach")));
+    CHECK_FALSE(renderText(quickFilterCompletionPanel(shell)).contains(cleared));
   }
 
   TEST_CASE("Render - Quick Filter popup height follows results and leaves the status row visible")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::QuickFilter, "a");
+    shell.beginInput(ShellInputMode::QuickFilter, ShellInputDraft{.text = "a"});
     auto result = CommandCompletionResult{
       .replaceEnd = 1,
       .items =
@@ -2068,7 +2123,7 @@ namespace ao::tui::test
   TEST_CASE("Render - command palette shows no matches only for a final empty response")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "view albums");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "view albums"});
     shell.updateCommandCompletion({});
     auto const rendered = renderText(commandPalettePanel(shell));
     CHECK(rendered.contains(":view albums"));
@@ -2101,7 +2156,7 @@ namespace ao::tui::test
     model.applyOverrides({{"tui.shell.togglePresentationChooser", {"F7"}}});
     auto const keymapPlan = KeymapPlan{model};
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "preset");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "preset"});
     shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
     auto const& optCompletion = shell.commandCompletion();
     REQUIRE(optCompletion);
@@ -2124,7 +2179,7 @@ namespace ao::tui::test
     auto model = uimodel::KeymapModel{defaultKeymap()};
     model.applyOverrides({{"tui.navigation.openGoTo", {"Z"}}});
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "artist");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "artist"});
     shell.updateCommandCompletion(
       completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1));
 
@@ -2172,7 +2227,7 @@ namespace ao::tui::test
     model.applyOverrides({{"tui.shell.toggleListChooser", {"F2"}}});
     auto const keymapPlan = KeymapPlan{model};
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "lists");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "lists"});
 
     shell.updateCommandCompletion(
       completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}, 1));

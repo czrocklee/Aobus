@@ -83,6 +83,7 @@ TUI defines an independent terminal keymap (where canonical `C` means unmodified
 | `tui.navigation.back`                 | _(unbound)_        |
 | `tui.navigation.forward`              | _(unbound)_        |
 | `tui.library.openQuickFilter`         | `/`                |
+| `tui.library.editQuickFilter`         | `Shift+F`          |
 | `tui.library.clearFilter`             | `Shift+C`          |
 | `tui.library.reloadActiveList`        | `Shift+R`          |
 | `tui.library.scan`                    | _(unbound)_        |

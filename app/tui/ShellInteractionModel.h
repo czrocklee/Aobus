@@ -8,9 +8,11 @@
 #include "Keymap.h"
 #include "ListSearch.h"
 #include "PanelWidths.h"
+#include "ShellInputDraft.h"
 #include "TextFieldModel.h"
 #include "TrackDetailLines.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <ftxui/component/event.hpp>
 
@@ -80,18 +82,23 @@ namespace ao::tui
     void switchWorkspaceFocus(bool canDock) noexcept;
     bool isInputActive() const noexcept;
     ShellInputMode inputMode() const noexcept;
-    std::string const& inputDraft() const noexcept;
+    std::string const& inputDraft() const noexcept { return _input.value(); }
+    uimodel::TrackFilterSyntax filterSyntax() const noexcept { return _filterSyntax; }
+    ShellInputDraft inputSnapshot() const;
     TextFieldModel const& inputField() const noexcept { return _input; }
     bool tryEditInput(ftxui::Event const& event);
     bool tryMoveInputCursor(std::int32_t column);
     void rememberInput();
     bool tryMoveInputHistory(std::int32_t delta);
-    bool isInputTouched() const noexcept;
+    bool isInputFresh() const noexcept { return _inputState == InputState::Fresh; }
+    bool isInputTouched() const noexcept { return _inputState == InputState::Edited; }
+    bool shouldApplyFilterOnEnter() const noexcept;
     std::optional<CommandCompletionResult> const& commandCompletion() const noexcept;
     bool isCommandCompletionPending() const noexcept { return _completion.isPending(); }
     bool isCommandCompletionDefinitive() const noexcept { return _completion.isDefinitive(); }
     CommandCompletionSource commandCompletionSource() const noexcept { return _completion.source(); }
     bool isCompletionNavigated() const noexcept { return _completion.isNavigated(); }
+    bool isCommandPrefixSelected() const noexcept;
     std::int32_t commandCompletionSelection() const noexcept;
     ListSearch& listSearch() noexcept { return _listSearch; }
     ListSearch const& listSearch() const noexcept { return _listSearch; }
@@ -99,7 +106,7 @@ namespace ao::tui
     std::int32_t overlayScroll() const noexcept { return _overlayScroll; }
     void scrollOverlay(std::int32_t delta, std::int32_t lastRow);
 
-    void beginInput(ShellInputMode mode, std::string draft = {});
+    void beginInput(ShellInputMode mode, std::optional<ShellInputDraft> optDraft = std::nullopt);
     void closeInput();
     void updateCommandCompletion(CommandCompletionResponse response);
     bool tryMoveCommandCompletion(std::int32_t delta);
@@ -111,6 +118,16 @@ namespace ao::tui
     void closeOverlay() noexcept;
 
   private:
+    enum class InputState : std::uint8_t
+    {
+      Fresh,
+      Prefilled,
+      Edited,
+    };
+
+    void loadInput(ShellInputDraft draft, InputState state);
+    void markInputEdited();
+
     PanelWidths _panelWidths{};
     bool _detailVisible = false;
     DetailSectionState _detailSections{};
@@ -119,11 +136,12 @@ namespace ao::tui
     WorkspaceFocus _workspaceFocus = WorkspaceFocus::Tracks;
     ShellInputMode _inputMode = ShellInputMode::None;
     TextFieldModel _input{};
-    std::vector<std::string> _commandHistory{};
-    std::vector<std::string> _filterHistory{};
+    uimodel::TrackFilterSyntax _filterSyntax = uimodel::TrackFilterSyntax::Auto;
+    std::vector<ShellInputDraft> _commandHistory{};
+    std::vector<ShellInputDraft> _filterHistory{};
     std::optional<std::size_t> _optHistoryIndex{};
-    std::string _historyDraft{};
-    bool _inputTouched = false;
+    ShellInputDraft _historyDraft{};
+    InputState _inputState = InputState::Fresh;
     CommandCompletionState _completion{};
     ListSearch _listSearch{};
     Overlay _overlay = Overlay::None;

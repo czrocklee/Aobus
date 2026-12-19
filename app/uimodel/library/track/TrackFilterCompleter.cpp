@@ -18,29 +18,33 @@ namespace ao::uimodel
   {
   }
 
-  rt::CompletionResponse TrackFilterCompleter::query(std::string_view text, std::size_t cursor, std::size_t limit)
+  rt::CompletionResponse TrackFilterCompleter::query(std::string_view text,
+                                                     std::size_t cursor,
+                                                     std::size_t limit,
+                                                     TrackFilterSyntax const syntax)
   {
-    return lookup(text, cursor, limit, true);
+    return lookup(text, cursor, limit, true, syntax);
   }
 
   std::optional<rt::CompletionResult> TrackFilterCompleter::complete(std::string_view text,
                                                                      std::size_t cursor,
                                                                      std::size_t limit)
   {
-    return lookup(text, cursor, limit, false).optResult;
+    return lookup(text, cursor, limit, false, TrackFilterSyntax::Auto).optResult;
   }
 
   rt::CompletionResponse TrackFilterCompleter::lookup(std::string_view text,
                                                       std::size_t cursor,
                                                       std::size_t limit,
-                                                      bool allowPending)
+                                                      bool allowPending,
+                                                      TrackFilterSyntax const syntax)
   {
     if (cursor > text.size() || limit == 0)
     {
       return {};
     }
 
-    if (isExplicitTrackFilterExpression(text))
+    if (classifyTrackFilter(text, syntax) == TrackFilterMode::Expression)
     {
       return {.optResult = _expressionCompleter.complete(text, cursor, limit)};
     }

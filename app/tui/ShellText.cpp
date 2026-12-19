@@ -40,6 +40,8 @@ namespace ao::tui
                                 MessageArgument{"completeKey", "Tab"},
                                 MessageArgument{"keepKey", "Esc"},
                               });
+      case MessageId::TuiQuickFilterClearedFooter:
+      case MessageId::TuiQuickFilterUnchangedFooter:
       case MessageId::TuiQuickFilterEmptyFooter:
       case MessageId::TuiQuickFilterLiteralFooter:
         return requiredFormat(catalog, id, {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});

@@ -75,35 +75,34 @@ namespace ao::uimodel
     return std::format("{} = {}", variable, query::serialize(query::ConstantExpression{std::string{value}}));
   }
 
-  ResolvedTrackFilter resolveTrackFilter(std::string_view rawFilter)
+  ResolvedTrackFilter resolveTrackFilter(std::string_view rawFilter, TrackFilterSyntax const syntax)
   {
+    auto const mode = classifyTrackFilter(rawFilter, syntax);
+
+    if (mode == TrackFilterMode::None)
+    {
+      return {};
+    }
+
     auto const trimmed = utility::trim(rawFilter);
 
-    if (trimmed.empty())
+    if (mode == TrackFilterMode::Expression)
     {
-      return ResolvedTrackFilter{};
+      return {.mode = mode, .expression = std::string{trimmed}};
     }
 
-    if (isExplicitTrackFilterExpression(trimmed))
+    auto expression = std::string{};
+
+    for (auto const& term : detail::splitQuickFilterTerms(trimmed))
     {
-      return ResolvedTrackFilter{.mode = TrackFilterMode::Expression, .expression = std::string{trimmed}};
+      if (!expression.empty())
+      {
+        expression += " and ";
+      }
+
+      expression += buildQuickTermExpression(term);
     }
 
-    auto const terms = detail::splitQuickFilterTerms(trimmed);
-
-    if (terms.empty())
-    {
-      return ResolvedTrackFilter{};
-    }
-
-    auto expression = buildQuickTermExpression(terms.front());
-
-    for (std::size_t index = 1; index < terms.size(); ++index)
-    {
-      expression += " and ";
-      expression += buildQuickTermExpression(terms[index]);
-    }
-
-    return ResolvedTrackFilter{.mode = TrackFilterMode::Quick, .expression = std::move(expression)};
+    return {.mode = mode, .expression = std::move(expression)};
   }
 } // namespace ao::uimodel

@@ -11,6 +11,7 @@
 #include "tui/HitRegions.h"
 #include "tui/LibraryController.h"
 #include "tui/PlaybackPanel.h"
+#include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -88,7 +89,7 @@ namespace ao::tui::test
     fixture.addTrack(library::test::TrackSpec{.title = "Other", .artist = "Someone else"});
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Songs));
-    library.setFilterDraft("First");
+    library.setFilterDraft({.text = "First"});
     REQUIRE(library.applyFilter());
     library.toggleVisualSelection();
     auto const previousView = library.activeViewId();
@@ -104,7 +105,7 @@ namespace ao::tui::test
     CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
-    CHECK(library.filterDraft() == previousFilter);
+    CHECK(library.filterDraft() == "First");
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
     REQUIRE(library.tracks().size() == 1);
     CHECK(library.tracks().front().title == "First");
@@ -119,7 +120,7 @@ namespace ao::tui::test
     auto const target = fixture.addTrack(library::test::TrackSpec{.title = "Target", .album = "Another album"});
     auto library = fixture.makeLibrary();
     REQUIRE(library.setPresentation(rt::BuiltinPreset::Songs));
-    library.setFilterDraft("First");
+    library.setFilterDraft({.text = "First"});
     REQUIRE(library.applyFilter());
     auto const previousView = library.activeViewId();
     auto const previousFilter = fixture.runtime.views().trackListState(previousView).filterExpression;
@@ -136,7 +137,8 @@ namespace ao::tui::test
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
-    CHECK(library.filterDraft() == previousFilter);
+    CHECK(library.filterDraft() == "First");
+    CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
   }
 
   TEST_CASE("LibraryController - absent metadata targets leave navigation and marks untouched")
@@ -338,7 +340,7 @@ namespace ao::tui::test
     auto const target = library.tracks().front().id;
     REQUIRE(playback.commands().startFromView(library.activeViewId(), target));
     REQUIRE(fixture.tryWaitForPlayback(target));
-    library.setFilterDraft("Second");
+    library.setFilterDraft({.text = "Second"});
     REQUIRE(library.applyFilter());
     auto const previousView = library.activeViewId();
     auto const previousFilter = fixture.runtime.views().trackListState(previousView).filterExpression;
@@ -387,7 +389,8 @@ namespace ao::tui::test
     CHECK(playback.snapshot().transport.nowPlaying.trackId == target);
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
-    CHECK(library.filterDraft() == previousFilter);
+    CHECK(library.filterDraft() == "Second");
+    CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
   }
 
   TEST_CASE("EventController - current returns to the playback list even when the track is visible elsewhere")
@@ -406,7 +409,7 @@ namespace ao::tui::test
     REQUIRE(playback.commands().startFromView(sourceView, target));
     REQUIRE(fixture.tryWaitForPlayback(target));
     REQUIRE(library.openList(rt::kAllTracksListId));
-    library.setFilterDraft("Second");
+    library.setFilterDraft({.text = "Second"});
     REQUIRE(library.applyFilter());
     REQUIRE(library.tracks().size() == 1);
     REQUIRE(library.tracks().front().id == target);
@@ -439,12 +442,13 @@ namespace ao::tui::test
 
     // An in-place reveal should neither replace an unfinished filter draft nor
     // put another copy of the source on Back.
-    library.setFilterDraft("unfinished");
+    library.setFilterDraft({.text = "unfinished"});
     revealCurrent();
     CHECK(library.filterDraft() == "unfinished");
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == browsingView);
-    CHECK(library.filterDraft() == filter);
+    CHECK(library.filterDraft() == "Second");
+    CHECK(fixture.runtime.views().trackListState(browsingView).filterExpression == filter);
   }
 
   TEST_CASE("EventController - revealing a source deleted before publication keeps the browsing view and pane focus")
@@ -469,7 +473,7 @@ namespace ao::tui::test
     library.moveTrackSelection(1);
     REQUIRE(library.selectedTrackRow() != nullptr);
     REQUIRE(library.selectedTrackRow()->id == target);
-    library.setFilterDraft("unfinished");
+    library.setFilterDraft({.text = "unfinished"});
     fixture.shell.focusNavigation();
 
     rt::test::inspectBeforePublication(
@@ -519,7 +523,7 @@ namespace ao::tui::test
     auto const target = library.tracks().back().id;
 
     REQUIRE(library.openList(rt::kAllTracksListId));
-    library.setFilterDraft("First");
+    library.setFilterDraft({.text = "First"});
     REQUIRE(library.applyFilter());
     auto const browsingView = library.activeViewId();
     REQUIRE(library.openList(forwardList));
@@ -530,8 +534,8 @@ namespace ao::tui::test
     REQUIRE(library.tracks().size() == 1);
     auto const retained = library.tracks().front().id;
     REQUIRE(retained != target);
-    auto const filter = library.filterDraft();
-    library.setFilterDraft("unfinished");
+    auto const filter = runtime.views().trackListState(browsingView).filterExpression;
+    library.setFilterDraft({.text = "unfinished"});
     auto const before = runtime.workspace().snapshot();
 
     rt::test::inspectBeforePublication(fixture.runtime,
@@ -765,7 +769,7 @@ namespace ao::tui::test
 
     SECTION("Quick Filter owns pointer input")
     {
-      fixture.shell.beginInput(ShellInputMode::QuickFilter, "draft");
+      fixture.shell.beginInput(ShellInputMode::QuickFilter, ShellInputDraft{.text = "draft"});
     }
 
     SECTION("Track Properties owns pointer input")

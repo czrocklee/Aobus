@@ -12,6 +12,7 @@
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"
+#include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
 #include <ao/CoreIds.h>
@@ -54,7 +55,7 @@ namespace ao::tui::test
     auto const target = library.tracks().front().id;
     REQUIRE(playback.commands().startFromView(library.activeViewId(), target));
     REQUIRE(fixture.tryWaitForPlayback(target));
-    library.setFilterDraft("Second");
+    library.setFilterDraft({.text = "Second"});
     REQUIRE(library.applyFilter());
     auto const previous = library.activeViewId();
     press(events, 'g');
@@ -140,7 +141,7 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     auto events = fixture.makeEvents(library);
-    fixture.shell.beginInput(ShellInputMode::QuickFilter, "");
+    fixture.shell.beginInput(ShellInputMode::QuickFilter, ShellInputDraft{});
     press(events, 'g');
     press(events, 'a');
     CHECK(fixture.shell.overlay() == Overlay::None);

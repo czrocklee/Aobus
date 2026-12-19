@@ -45,6 +45,7 @@ namespace ao::tui
     constexpr auto kShowHelpDefaults = std::to_array<std::string_view>({"?", "F1"});
     constexpr auto kOpenCommandPaletteDefaults = std::to_array<std::string_view>({":"});
     constexpr auto kOpenQuickFilterDefaults = std::to_array<std::string_view>({"/"});
+    constexpr auto kEditQuickFilterDefaults = std::to_array<std::string_view>({"Shift+F"});
     constexpr auto kGoToDefaults = std::to_array<std::string_view>({"G"});
     constexpr auto kRevealDefaults = std::to_array<std::string_view>({"C"});
     constexpr auto kClearFilterDefaults = std::to_array<std::string_view>({"Shift+C"});
@@ -272,8 +273,13 @@ namespace ao::tui
           .action = KeyAction::OrderMoveToBottom,
           .defaultChords = kOrderMoveToBottomDefaults,
         },
-        // Register mute last so existing Shift+M overrides retain precedence.
+        // Append new defaults so existing overrides retain precedence.
         {.actionId = "tui.playback.toggleMute", .action = KeyAction::ToggleMute, .defaultChords = kToggleMuteDefaults},
+        {
+          .actionId = "tui.library.editQuickFilter",
+          .action = KeyAction::EditQuickFilter,
+          .defaultChords = kEditQuickFilterDefaults,
+        },
       };
     }
 
