@@ -342,47 +342,40 @@ namespace ao::tui
       return {};
     }
 
-    for (auto const& spec : commandPrefixSpecs())
+    auto const beforeCaret = draft.substr(0, cursor);
+    auto const* spec = findCommandPrefix(beforeCaret);
+    auto const replaceBegin = spec == nullptr ? 0 : spec->prefix.size();
+
+    if (spec != nullptr && spec->action == CommandAction::QuickFilter)
     {
-      if (cursor >= spec.prefix.size() && rt::startsWithCompletionPrefixInsensitive(draft, spec.prefix))
+      auto response = queryFilterDraft(
+        draft.substr(replaceBegin), cursor - replaceBegin, context.filterCompleter, limit, context.deferQuick);
+
+      if (response.optResult)
       {
-        auto const replaceBegin = spec.prefix.size();
-        auto const argumentPrefix = draft.substr(replaceBegin);
-
-        if (spec.action == CommandAction::QuickFilter)
-        {
-          auto response =
-            queryFilterDraft(argumentPrefix, cursor - replaceBegin, context.filterCompleter, limit, context.deferQuick);
-
-          if (response.optResult)
-          {
-            response.optResult->replaceBegin += replaceBegin;
-            response.optResult->replaceEnd += replaceBegin;
-          }
-
-          return response;
-        }
-
-        auto const prefix = argumentPrefix.substr(0, cursor - replaceBegin);
-        auto items = std::vector<CommandCompletionItem>{};
-        items.reserve(limit);
-
-        if (spec.action == CommandAction::SetPresentation)
-        {
-          appendPresentationItems(items, textCatalog, context, prefix, limit);
-        }
-        else if (spec.action == CommandAction::SortColumn)
-        {
-          appendSortColumnItems(items, textCatalog, context.sortableColumns, prefix, limit);
-        }
-
-        return buildResponse(replaceBegin, draft.size(), std::move(items));
+        response.optResult->replaceBegin += replaceBegin;
+        response.optResult->replaceEnd += replaceBegin;
       }
+
+      return response;
     }
 
     auto items = std::vector<CommandCompletionItem>{};
     items.reserve(limit);
-    appendCommandItems(items, textCatalog, draft, limit);
-    return buildResponse(0, draft.size(), std::move(items));
+
+    if (spec == nullptr)
+    {
+      appendCommandItems(items, textCatalog, draft, limit);
+    }
+    else if (spec->action == CommandAction::SetPresentation)
+    {
+      appendPresentationItems(items, textCatalog, context, beforeCaret.substr(replaceBegin), limit);
+    }
+    else if (spec->action == CommandAction::SortColumn)
+    {
+      appendSortColumnItems(items, textCatalog, context.sortableColumns, beforeCaret.substr(replaceBegin), limit);
+    }
+
+    return buildResponse(replaceBegin, draft.size(), std::move(items));
   }
 } // namespace ao::tui

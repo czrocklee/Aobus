@@ -104,12 +104,20 @@ namespace ao::tui::test
     REQUIRE(optArguments);
     CHECK(insertTexts(*optArguments) == std::vector<std::string>{"title", "artist"});
 
-    auto const optTitle = completeDraft(catalog, "sort Tit", context);
+    auto const optTitle = completeDraft(catalog, "sort Tite", context);
     REQUIRE(optTitle);
     CHECK(optTitle->replaceBegin == 5);
-    CHECK(optTitle->replaceEnd == 8);
+    CHECK(optTitle->replaceEnd == 9);
     CHECK(insertTexts(*optTitle) == std::vector<std::string>{"title"});
     CHECK(optTitle->items.front().completion.displayText == "Titel");
+  }
+
+  TEST_CASE("CommandCompletion - a space after the caret does not start view argument completion")
+  {
+    auto const response = completeCommandDraft(ao::test::englishMessageCatalog(), "view ", 4, {});
+    REQUIRE(response.optResult);
+    CHECK(response.optResult->replaceBegin == 0);
+    CHECK(insertTexts(*response.optResult) == std::vector<std::string>{"presentation "});
   }
 
   TEST_CASE("CommandCompletion - completes presentation ids after view commands")
