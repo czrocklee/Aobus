@@ -7,7 +7,6 @@
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/utility/String.h>
 
-#include <algorithm>
 #include <array>
 #include <optional>
 #include <span>
@@ -467,17 +466,24 @@ namespace ao::tui
       {.command = CommandAction::ToggleMute, .key = KeyAction::ToggleMute},
       {.command = CommandAction::Quit, .key = KeyAction::Quit},
     });
-
-    std::string lower(std::string value)
-    {
-      std::ranges::transform(value, value.begin(), utility::toAsciiLower);
-      return value;
-    }
   } // namespace
 
   std::span<CommandPrefixSpec const> commandPrefixSpecs()
   {
     return kPrefixCommands;
+  }
+
+  CommandPrefixSpec const* findCommandPrefix(std::string_view const input) noexcept
+  {
+    for (auto const& spec : kPrefixCommands)
+    {
+      if (utility::isEqualIgnoringAsciiCase(input.substr(0, spec.prefix.size()), spec.prefix))
+      {
+        return &spec;
+      }
+    }
+
+    return nullptr;
   }
 
   std::span<CommandAliasSpec const> commandAliasSpecs()
@@ -541,38 +547,26 @@ namespace ao::tui
   {
     auto value = utility::trim(input);
 
-    if (!value.empty() && value.front() == ':')
+    if (value.starts_with(':'))
     {
-      value.remove_prefix(1);
-      value = utility::trim(value);
+      value = utility::trim(value.substr(1));
     }
 
-    if (value.empty())
+    if (auto const* spec = findCommandPrefix(value); spec != nullptr)
     {
-      return std::nullopt;
+      auto const argument = utility::trim(value.substr(spec->prefix.size()));
+      return Command{
+        .action = spec->action,
+        .argument = spec->action == CommandAction::SortColumn ? utility::toLower(argument) : std::string{argument},
+      };
     }
 
-    auto command = lower(std::string{value});
-
-    for (auto const& prefixCommand : kPrefixCommands)
+    for (auto const& spec : kAliasCommands)
     {
-      if (command.starts_with(prefixCommand.prefix))
+      if (utility::isEqualIgnoringAsciiCase(value, spec.alias))
       {
-        auto const arguments = prefixCommand.action == CommandAction::SortColumn ? std::string_view{command} : value;
-        return Command{
-          .action = prefixCommand.action,
-          .argument = std::string{utility::trim(arguments.substr(prefixCommand.prefix.size()))},
-        };
+        return Command{.action = spec.action};
       }
-    }
-
-    // NOLINTNEXTLINE(readability-qualified-auto) -- std::array iterator representations differ across libraries.
-    auto const aliasIt = std::ranges::find_if(
-      kAliasCommands, [&](CommandAliasSpec const& aliasCommand) { return command == aliasCommand.alias; });
-
-    if (aliasIt != kAliasCommands.end())
-    {
-      return Command{.action = aliasIt->action};
     }
 
     return std::nullopt;

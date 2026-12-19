@@ -67,7 +67,6 @@
 #include <ao/rt/Log.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
-#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/WorkspaceService.h>
@@ -1534,16 +1533,15 @@ namespace ao::tui
     auto const queryFilter =
       FilterQuery{[&filterCompleter](std::string_view const text, std::size_t const cursor, std::size_t const limit)
                   { return filterCompleter.query(text, cursor, limit); }};
-    auto const completeCommand = [&runtime, &textCatalog, &queryFilter, &library](
+    auto const completeCommand = [&presentationCatalog, &queryFilter, &library](
                                    std::string_view const draft, std::size_t const cursor, bool const deferQuick)
     {
       auto const sortableColumns = library.sortableTrackColumns();
-      return completeCommandDraft(textCatalog,
+      return completeCommandDraft(library.textCatalog(),
                                   draft,
                                   cursor,
                                   CommandCompletionContext{
-                                    .builtinPresentations = rt::builtinTrackPresentationPresets(),
-                                    .customPresentations = runtime.workspace().customPresets(),
+                                    .customPresentations = presentationCatalog.customPresentations(),
                                     .sortableColumns = sortableColumns,
                                     .filterCompleter = queryFilter,
                                     .deferQuick = deferQuick,

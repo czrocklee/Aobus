@@ -41,6 +41,7 @@ Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/
 :scan cancel
 ```
 
+- Type `:view`, a space, then the start of a key or a name from **Views**. Matches with the same name show distinct keys. Choose a row with `Up`/`Down`, press `Tab` to insert its key, then `Enter` to switch views.
 - `:sort` takes a stable column ID (case-insensitive) rather than a localized column header; pressing `Enter` on `:sort` alone opens eligible column completions (`Tab` inserts, `Enter` runs).
 - `:scan` runs an eager scan that indexes audio identity immediately; `:scan cancel` requests cancellation without reporting an error or queuing a follow-up scan.
 - Common commands include `:lists`, `:detail`, `:quality`, `:output`, `:views`, `:notifications`, `:settings`, `:edit`, `:tags`, `:current`, `:back`, `:forward`, and `:quit`.

@@ -76,14 +76,7 @@ namespace ao::tui
     CommandAction action;
     i18n::MessageId detail;
     i18n::MessageId category;
-    /**
-     * @brief The action whose key this entry advertises, when not its own.
-     *
-     * A prefix can lead to a related interactive path: `/` opens Quick Filter
-     * editing for `:filter`, while `p` opens the chooser for `:view <name>`.
-     * Naming that action rather than its key keeps the hint from drifting: a
-     * rebound key moves the hint with it, and an unbound one shows nothing.
-     */
+    /// Related action whose current shortcut opens the picker or editor for this argument.
     std::optional<KeyAction> optShortcutAction{};
   };
 
@@ -98,6 +91,7 @@ namespace ao::tui
   };
 
   std::span<CommandPrefixSpec const> commandPrefixSpecs();
+  CommandPrefixSpec const* findCommandPrefix(std::string_view input) noexcept;
   std::span<CommandAliasSpec const> commandAliasSpecs();
   /// The root shortcut worth showing beside a command alias, when one has the same semantics.
   std::optional<KeyAction> shortcutActionForCommand(CommandAction action) noexcept;

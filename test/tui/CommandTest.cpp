@@ -52,7 +52,7 @@ namespace ao::tui::test
     presentationCommand = requiredCommand(":presentation tagging");
     CHECK(presentationCommand.action == CommandAction::SetPresentation);
     CHECK(presentationCommand.argument == "tagging");
-    presentationCommand = requiredCommand(":preset Albums");
+    presentationCommand = requiredCommand(":PrEsEt Albums");
     CHECK(presentationCommand.action == CommandAction::SetPresentation);
     CHECK(presentationCommand.argument == "Albums");
     CHECK(requiredCommand("now").action == CommandAction::RevealCurrentTrack);
@@ -184,10 +184,9 @@ namespace ao::tui::test
     CHECK(command.action == CommandAction::QuickFilter);
     CHECK(command.argument == "live acoustic");
 
-    command = requiredCommand("  :filter   spaced query   ");
-
+    command = requiredCommand("  :FiLtEr   Spaced Query   ");
     CHECK(command.action == CommandAction::QuickFilter);
-    CHECK(command.argument == "spaced query");
+    CHECK(command.argument == "Spaced Query");
 
     command = requiredCommand(":filter  artist  album");
     CHECK(command.action == CommandAction::QuickFilter);
