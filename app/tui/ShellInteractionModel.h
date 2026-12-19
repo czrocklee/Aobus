@@ -86,12 +86,15 @@ namespace ao::tui
     bool tryMoveInputCursor(std::int32_t column);
     void rememberInput();
     bool tryMoveInputHistory(std::int32_t delta);
-    bool isInputTouched() const noexcept;
+    bool isInputFresh() const noexcept { return _inputState == InputState::Fresh; }
+    bool isInputTouched() const noexcept { return _inputState == InputState::Edited; }
+    bool shouldApplyFilterOnEnter() const noexcept;
     std::optional<CommandCompletionResult> const& commandCompletion() const noexcept;
     bool isCommandCompletionPending() const noexcept { return _completion.isPending(); }
     bool isCommandCompletionDefinitive() const noexcept { return _completion.isDefinitive(); }
     CommandCompletionSource commandCompletionSource() const noexcept { return _completion.source(); }
     bool isCompletionNavigated() const noexcept { return _completion.isNavigated(); }
+    bool isCommandPrefixSelected() const noexcept;
     std::int32_t commandCompletionSelection() const noexcept;
     ListSearch& listSearch() noexcept { return _listSearch; }
     ListSearch const& listSearch() const noexcept { return _listSearch; }
@@ -99,7 +102,7 @@ namespace ao::tui
     std::int32_t overlayScroll() const noexcept { return _overlayScroll; }
     void scrollOverlay(std::int32_t delta, std::int32_t lastRow);
 
-    void beginInput(ShellInputMode mode, std::string draft = {});
+    void beginInput(ShellInputMode mode, std::optional<std::string> optDraft = std::nullopt);
     void closeInput();
     void updateCommandCompletion(CommandCompletionResponse response);
     bool tryMoveCommandCompletion(std::int32_t delta);
@@ -123,7 +126,13 @@ namespace ao::tui
     std::vector<std::string> _filterHistory{};
     std::optional<std::size_t> _optHistoryIndex{};
     std::string _historyDraft{};
-    bool _inputTouched = false;
+    enum class InputState : std::uint8_t
+    {
+      Fresh,
+      Prefilled,
+      Edited,
+    };
+    InputState _inputState = InputState::Fresh;
     CommandCompletionState _completion{};
     ListSearch _listSearch{};
     Overlay _overlay = Overlay::None;

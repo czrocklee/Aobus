@@ -71,6 +71,7 @@ namespace ao::tui
     PlaybackRepeat,
     SwitchWorkspaceFocus,
     BeginPanelResize,
+    EditQuickFilter,
     Count,
   };
 

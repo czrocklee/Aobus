@@ -89,9 +89,9 @@ Clients unsubscribe independently. `stopQuickPreparation()` prevents later opt-i
 
 ### TUI filter inputs
 
-The TUI queries the `/` draft or the argument of `:filter`. For `:filter`, it subtracts the UTF-8 byte length of the command prefix (`filter` plus a space) from the caret offset and adds it back to both replacement bounds. The `:` prompt is not part of the draft. Metadata and non-filter command completion are synchronous.
+The TUI queries the [Quick Filter draft](../frontend/tui.md#input-hierarchy-workspace-navigation-and-selection) or the argument of `:filter <text>`. For `:filter <text>`, it subtracts the UTF-8 byte length of the command prefix (`filter` plus a space) from the caret offset and adds it back to both replacement bounds. The `:` prompt is not part of the draft. Metadata and non-filter command completion are synchronous.
 
-- **Readiness:** Edits and caret moves normally query completion immediately. When readiness arrives for a pending Quick request, the owner thread schedules a redraw. While that redraw is pending, queued edits and caret moves in both `/` and `:filter` skip the Quick provider. The TUI re-queries the current draft and caret at paint time so queued input cannot accept newly ready suggestions before they appear.
+- **Readiness:** Edits and caret moves normally query completion immediately. When readiness arrives for a pending Quick request, the owner thread schedules a redraw. While that redraw is pending, queued edits and caret moves in both inputs skip the Quick provider. The TUI re-queries the current draft and caret at paint time so queued input cannot accept newly ready suggestions before they appear.
 - **Invalidation and dismissal:** Track changes and resets refresh active Quick requests, even final ones, and dismiss Expression suggestions. Closing the input or changing workspace focus retires the request. Late readiness cannot reopen it or submit the draft.
 - **Results:** Users can accept suggestions while preparation continues. With no rows, the TUI shows a no-match message only for a final response without an alias error.
 - **Selection:** The TUI restores an explicit choice by insertion text and replacement span, even across a temporary literal-only result, unless the user chooses another row. A default highlight does not override a complete typed `:filter` command on `Return`.

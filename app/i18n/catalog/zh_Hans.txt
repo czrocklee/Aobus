@@ -593,6 +593,7 @@ zh_Hans:table {
     tui_shell_category_playback { "播放" }
     tui_shell_category_app { "程序" }
     tui_shell_detail_quick_filter { "快速筛选" }
+    tui_shell_detail_edit_quick_filter { "编辑当前筛选条件" }
     tui_shell_detail_track_view { "曲目视图" }
     tui_shell_detail_choose_list { "选择列表" }
     tui_shell_detail_track_detail { "曲目详情" }
@@ -656,6 +657,8 @@ zh_Hans:table {
     tui_quick_filter_no_suggestions { "无补全建议，仍可使用输入的文字。" }
     tui_quick_filter_literal_footer { "{acceptKey} 应用文字  {keepKey} 保留文字" }
     tui_quick_filter_empty_footer { "{acceptKey} 清除筛选  {keepKey} 保留筛选" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} 清除筛选" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} 关闭且不作更改" }
     tui_status_keep_marks { "保留标记" }
     tui_status_cancel_range { "取消范围" }
     tui_status_play { "播放" }

@@ -5,6 +5,7 @@
 
 #include "Command.h"
 #include "CommandCompletionResult.h"
+#include "CommandPalettePanel.h"
 #include "GoToMenu.h"
 #include "HitRegions.h"
 #include "Keymap.h"
@@ -128,7 +129,7 @@ namespace ao::tui
     GoToMenuState goToMenuState() const;
     NotificationCenterPanel& notificationCenter() noexcept { return _notificationCenter; }
     bool tryHandleEvent(ftxui::Event const& event);
-    bool isFilterFocusCurrent() const;
+    QuickFilterPanelState quickFilterPanelState() const;
     bool tryMarkCompletionReady() noexcept;
     void prepareCompletionFrame();
     bool tryInvalidateCompletion();
@@ -152,7 +153,7 @@ namespace ao::tui
     void switchWorkspaceFocus();
     void reportNavigationPinChange(bool previous);
     void selectNavigationFromScrollbar(std::int32_t row);
-    void applyFilter(bool reportError = true);
+    void applyFilter(std::string draft, bool reportError = true);
     void toggleLists();
     void togglePinnedLists();
     void toggleDetailPanel();
@@ -181,7 +182,9 @@ namespace ao::tui
     void executeKeyAction(KeyAction action);
     void runCommand(Command const& command);
     void postActivityNotification(rt::NotificationSeverity severity, std::string message);
+    void openInput(ShellInputMode mode, std::optional<std::string> optDraft = std::nullopt);
     void inputEdited();
+    bool isFilterFocusCurrent() const;
     void refreshCommandCompletion();
     void dismissCompletion();
     void dismissStaleCompletion();

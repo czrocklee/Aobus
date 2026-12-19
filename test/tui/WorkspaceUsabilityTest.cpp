@@ -53,7 +53,8 @@ namespace ao::tui::test
                                                     defaultKeymapPlan()),
                                           48,
                                           1);
-      CHECK(rendered.text.contains("/ Alpha"));
+      CHECK(rendered.text.contains("F Alpha"));
+      CHECK(std::ranges::contains(actions, KeyAction::EditQuickFilter, &StatusActionHitRegion::action));
       CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiStatusClear)));
       CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::SettingsTitle)));
       CHECK(activityBox.IsEmpty());
@@ -98,7 +99,7 @@ namespace ao::tui::test
                            {.terminalColumns = 80, .filterDraft = "$artist =", .filterInvalid = true},
                            defaultKeymapPlan()),
                  80);
-    CHECK(rendered.contains("/ ! $artist ="));
+    CHECK(rendered.contains("F ! $artist ="));
     CHECK(rendered.contains("C clear"));
   }
 

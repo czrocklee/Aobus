@@ -234,6 +234,7 @@ namespace ao::tui
         case KeyAction::TogglePresentations:
         case KeyAction::ToggleNotifications:
         case KeyAction::OpenCommandPalette:
+        case KeyAction::EditQuickFilter:
         case KeyAction::ShowHelp:
         case KeyAction::OpenSettings:
         case KeyAction::OpenGoTo:

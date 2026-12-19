@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -109,8 +110,8 @@ namespace ao::tui
     uimodel::TrackCreditSections const& focusedCredits() const;
 
     void setTextCatalog(i18n::MessageCatalog textCatalog);
+    Result<std::string> beginFilterEdit();
     void setFilterDraft(std::string value);
-    void clearFilterDraft();
     void moveTrackSelection(std::int32_t delta);
     void movePresentationSelection(std::int32_t delta);
     bool trySetSelectedPresentation(std::int32_t index);
@@ -172,7 +173,7 @@ namespace ao::tui
     void focusActiveView();
     void syncSelectedPresentation();
     void refreshPresentationNavigation();
-    void refreshFilterError();
+    void syncFilter(rt::TrackListViewState const& state, rt::TrackListProjection const& projection);
     void refreshNavigationTree();
     // The display order and sections of a view; row data is not read here.
     struct TrackItemsSnapshot final
@@ -185,9 +186,9 @@ namespace ao::tui
       bool matchesProjection = true;
     };
 
-    Result<TrackItemsSnapshot> materializeView(rt::ViewId viewId);
     Result<TrackItemsSnapshot> materializeView(rt::TrackListViewState const& state);
-    void installRows(TrackItemsSnapshot snapshot);
+    TrackItemsSnapshot materializeUpdatedView(rt::TrackListViewState const& state);
+    void installRows(rt::TrackListViewState const& state, TrackItemsSnapshot snapshot);
     Result<> refreshActiveView();
     Result<> refreshKeepingSelection();
     void refreshActiveList();
@@ -230,7 +231,14 @@ namespace ao::tui
     // selection started from so cancelling can restore it exactly.
     std::optional<TrackId> _optVisualAnchor{};
     std::unordered_set<TrackId> _visualBaseIds{};
+    struct FilterInput final
+    {
+      std::string text;
+      std::weak_ptr<rt::TrackListProjection const> projectionPtr;
+    };
+    std::unordered_map<rt::ViewId, FilterInput> _filterInputs{};
     std::string _filterDraft{};
+    bool _filterDraftPending = false;
     std::string _filterError{};
     // One focused track. Hits compare that id with the library revision last
     // observed from a committed change or from the snapshot that filled the
@@ -241,6 +249,7 @@ namespace ao::tui
     mutable std::uint64_t _observedLibraryRevision = 0;
     mutable bool _focusedCreditsPopulated = false;
     mutable uimodel::TrackCreditSections _focusedCredits{};
+    async::Subscription _viewDestroyedSub;
     async::Subscription _loadedProjectionSub;
     async::Subscription _customPresetsSub;
     async::Subscription _libraryChangesSub;

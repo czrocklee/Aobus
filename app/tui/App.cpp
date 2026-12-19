@@ -1113,18 +1113,14 @@ namespace ao::tui
           return composedPtr;
         }
 
-        auto const slash = shell.inputMode() == ShellInputMode::QuickFilter;
-        auto filterPanel = QuickFilterPanelState{.canSubmit = slash && events.isFilterFocusCurrent()};
-
-        if (slash && shell.isInputTouched() && shell.inputDraft() == library.filterDraft())
-        {
-          filterPanel.filterError = library.filterError();
-        }
-
-        if (auto composedPtr =
-              composeOverlay(rootPtr,
-                             quickFilterPopover(
-                               textCatalog, shell, keymapPlan, filterPanel, terminalColumns, terminalRows, hitRegions));
+        if (auto composedPtr = composeOverlay(rootPtr,
+                                              quickFilterPopover(textCatalog,
+                                                                 shell,
+                                                                 keymapPlan,
+                                                                 events.quickFilterPanelState(),
+                                                                 terminalColumns,
+                                                                 terminalRows,
+                                                                 hitRegions));
             composedPtr != nullptr)
         {
           return composedPtr;

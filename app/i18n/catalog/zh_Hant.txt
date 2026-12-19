@@ -592,6 +592,7 @@ zh_Hant:table {
     tui_shell_category_playback { "播放" }
     tui_shell_category_app { "應用程式" }
     tui_shell_detail_quick_filter { "快速篩選" }
+    tui_shell_detail_edit_quick_filter { "編輯目前的篩選條件" }
     tui_shell_detail_track_view { "曲目檢視" }
     tui_shell_detail_choose_list { "選取列表" }
     tui_shell_detail_track_detail { "曲目詳情" }
@@ -655,6 +656,8 @@ zh_Hant:table {
     tui_quick_filter_no_suggestions { "無補全建議，仍可使用輸入的文字。" }
     tui_quick_filter_literal_footer { "{acceptKey} 套用文字  {keepKey} 保留文字" }
     tui_quick_filter_empty_footer { "{acceptKey} 清除篩選  {keepKey} 保留篩選" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} 清除篩選" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} 關閉且不做變更" }
     tui_status_keep_marks { "保留標記" }
     tui_status_cancel_range { "取消範圍" }
     tui_status_play { "播放" }

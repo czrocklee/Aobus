@@ -31,6 +31,7 @@
 #include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/rt/projection/TrackListProjection.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
@@ -48,8 +49,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace ao::tui::test
@@ -857,19 +860,81 @@ namespace ao::tui::test
     CHECK(controller.tracks()[0].id == trackId);
   }
 
-  TEST_CASE("LibraryController - exposes and clears transient expression errors")
+  TEST_CASE("LibraryController - expression errors follow the displayed filter")
   {
     auto fixture = LibraryControllerFixture{};
-    fixture.addTrack("Needle");
+    auto const trackId = fixture.addTrack("Needle");
 
     auto controller = fixture.makeController();
     controller.setFilterDraft("$artist =");
 
     REQUIRE(controller.applyFilter());
-    CHECK(controller.filterError().contains("Filter error:"));
+    auto const expressionError = controller.filterError();
+    REQUIRE(expressionError.contains("Filter error:"));
 
     controller.setFilterDraft("Needle");
-    REQUIRE(controller.applyFilter());
+    CHECK(controller.filterError().empty());
+    controller.reloadActiveList();
+    CHECK(controller.filterDraft() == "Needle");
+    CHECK(controller.filterError().empty());
+
+    SECTION("editing the accepted expression restores its diagnostic")
+    {
+      CHECK(ao::test::requireValue(controller.beginFilterEdit()) == "$artist =");
+      CHECK(controller.filterError() == expressionError);
+    }
+
+    SECTION("applying the replacement restores the matching rows without the diagnostic")
+    {
+      REQUIRE(controller.applyFilter());
+      CHECK(controller.filterError().empty());
+      REQUIRE(controller.tracks().size() == 1);
+      CHECK(controller.tracks().front().id == trackId);
+    }
+  }
+
+  TEST_CASE("LibraryController - a presentation refresh keeps the rejected filter draft and its error")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto const listId = fixture.addList("Temporary");
+    auto controller = fixture.makeController();
+    REQUIRE(controller.openList(listId));
+    controller.setFilterDraft("Needle");
+
+    auto const projectionPtr =
+      ao::test::requireValue(fixture.runtime().views().findTrackListProjection(controller.activeViewId()));
+    REQUIRE(projectionPtr);
+    auto filterRes = Result<>{};
+    auto refreshedDraft = std::string{};
+    auto refreshedError = std::string{};
+
+    // The source is gone before the workspace closes the view, so a new filter cannot acquire it.
+    auto const sub = projectionPtr->subscribe(
+      [&](rt::TrackListProjectionDeltaBatch const& batch)
+      {
+        if (!std::holds_alternative<rt::ProjectionSourceInvalidated>(batch.deltas.front()))
+        {
+          return;
+        }
+
+        filterRes = controller.applyFilter();
+
+        if (controller.setPresentation(rt::BuiltinPreset::Albums))
+        {
+          refreshedDraft = controller.filterDraft();
+          refreshedError = controller.filterError();
+        }
+      });
+
+    REQUIRE(
+      rt::test::runRuntimeTask(fixture.runtime(), fixture.runtimeOwnerPtr->libraryCommands().deleteListAsync(listId)));
+
+    REQUIRE_FALSE(filterRes);
+    CHECK(filterRes.error().code == Error::Code::NotFound);
+    CHECK(refreshedDraft == "Needle");
+    CHECK(refreshedError == "Filter error: " + filterRes.error().message);
+    CHECK(controller.currentListId() == rt::kAllTracksListId);
+    CHECK(controller.filterDraft().empty());
     CHECK(controller.filterError().empty());
   }
 
@@ -986,6 +1051,93 @@ namespace ao::tui::test
     CHECK(controller.tracks().front().title == "First");
     REQUIRE(controller.navigateHistory(true));
     CHECK(controller.tracks().size() == 2);
+  }
+
+  TEST_CASE("LibraryController - editing reads the accepted filter rather than an unfinished or superseded draft")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto controller = fixture.makeController();
+    controller.setFilterDraft("Bach");
+    REQUIRE(controller.applyFilter());
+
+    SECTION("an unfinished draft survives refresh but is not the active filter")
+    {
+      controller.setFilterDraft("unsubmitted");
+      controller.reloadActiveList();
+      CHECK(controller.filterDraft() == "unsubmitted");
+      CHECK(ao::test::requireValue(controller.beginFilterEdit()) == "Bach");
+      CHECK(controller.filterDraft() == "Bach");
+    }
+
+    SECTION("a replacement on the same view updates both the filter and its error")
+    {
+      REQUIRE(fixture.runtime().views().setFilter(controller.activeViewId(), "$artist ="));
+      controller.reloadActiveList();
+      CHECK(controller.filterDraft() == "$artist =");
+      CHECK_FALSE(controller.filterError().empty());
+      CHECK(ao::test::requireValue(controller.beginFilterEdit()) == "$artist =");
+    }
+
+    SECTION("a selection observer replaces the filter during reattachment")
+    {
+      auto& views = fixture.runtime().views();
+      auto const viewId = controller.activeViewId();
+      REQUIRE(views.setFilter(viewId, "$artist ="));
+      auto const sub = views.onSelectionChanged([&](rt::ViewService::SelectionChanged const&)
+                                                { std::ignore = views.setFilter(viewId, "$album?"); });
+      CHECK_FALSE(controller.beginFilterEdit());
+      CHECK(views.trackListState(viewId).filterExpression == "$album?");
+    }
+
+    SECTION("a closed view cannot provide its old filter")
+    {
+      REQUIRE(fixture.runtime().workspace().closeView(controller.activeViewId()));
+      CHECK_FALSE(controller.beginFilterEdit());
+    }
+  }
+
+  TEST_CASE("LibraryController - Quick Filter spelling follows the live view through Back and Forward")
+  {
+    auto fixture = LibraryControllerFixture{};
+    auto controller = fixture.makeController();
+    auto& views = fixture.runtime().views();
+    auto const home = controller.activeViewId();
+    controller.setFilterDraft("Bach");
+    REQUIRE(controller.applyFilter());
+    auto const expression = views.trackListState(home).filterExpression;
+    REQUIRE(expression.contains("$composer"));
+
+    REQUIRE(controller.navigateToArtist("Another artist"));
+    REQUIRE(controller.navigateHistory(false));
+    REQUIRE(controller.activeViewId() == home);
+    CHECK(controller.filterDraft() == "Bach");
+    REQUIRE(controller.navigateHistory(false));
+    REQUIRE(controller.activeViewId() != home);
+    CHECK(controller.filterDraft().empty());
+
+    SECTION("Forward reuses the original filtered view")
+    {
+      REQUIRE(controller.navigateHistory(true));
+      REQUIRE(controller.activeViewId() == home);
+      CHECK(controller.filterDraft() == "Bach");
+    }
+
+    SECTION("replacing and restoring the expression while away retires its spelling")
+    {
+      REQUIRE(views.setFilter(home, "$album?"));
+      REQUIRE(views.setFilter(home, expression));
+      REQUIRE(controller.navigateHistory(true));
+      REQUIRE(controller.activeViewId() == home);
+      CHECK(controller.filterDraft() == expression);
+    }
+
+    SECTION("a recreated view with the same expression has no input spelling")
+    {
+      REQUIRE(fixture.runtime().workspace().closeView(home));
+      REQUIRE(controller.navigateHistory(true));
+      REQUIRE(controller.activeViewId() != home);
+      CHECK(controller.filterDraft() == expression);
+    }
   }
 
   TEST_CASE("LibraryController - revealing a track leaves no extra Back stop after a column sort")
@@ -2026,7 +2178,7 @@ namespace ao::tui::test
     REQUIRE(controller.applyFilter());
     REQUIRE_FALSE(controller.filterError().empty());
     CHECK(controller.emptyStateText() == "The filter could not be applied. Edit or clear it.");
-    controller.clearFilterDraft();
+    controller.setFilterDraft({});
     REQUIRE(controller.applyFilter());
     REQUIRE(controller.tracks().size() == 1);
     CHECK(controller.tracks().front().title == "Alpha");

@@ -104,7 +104,7 @@ namespace ao::tui::test
     CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
-    CHECK(library.filterDraft() == previousFilter);
+    CHECK(library.filterDraft() == "First");
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
     REQUIRE(library.tracks().size() == 1);
     CHECK(library.tracks().front().title == "First");
@@ -136,7 +136,8 @@ namespace ao::tui::test
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
     CHECK(library.activePresentation().isPreset(rt::BuiltinPreset::Songs));
-    CHECK(library.filterDraft() == previousFilter);
+    CHECK(library.filterDraft() == "First");
+    CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
   }
 
   TEST_CASE("LibraryController - absent metadata targets leave navigation and marks untouched")
@@ -387,7 +388,8 @@ namespace ao::tui::test
     CHECK(playback.snapshot().transport.nowPlaying.trackId == target);
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == previousView);
-    CHECK(library.filterDraft() == previousFilter);
+    CHECK(library.filterDraft() == "Second");
+    CHECK(fixture.runtime.views().trackListState(previousView).filterExpression == previousFilter);
   }
 
   TEST_CASE("EventController - current returns to the playback list even when the track is visible elsewhere")
@@ -444,7 +446,8 @@ namespace ao::tui::test
     CHECK(library.filterDraft() == "unfinished");
     REQUIRE(library.navigateHistory(false));
     CHECK(library.activeViewId() == browsingView);
-    CHECK(library.filterDraft() == filter);
+    CHECK(library.filterDraft() == "Second");
+    CHECK(fixture.runtime.views().trackListState(browsingView).filterExpression == filter);
   }
 
   TEST_CASE("EventController - revealing a source deleted before publication keeps the browsing view and pane focus")
@@ -530,7 +533,7 @@ namespace ao::tui::test
     REQUIRE(library.tracks().size() == 1);
     auto const retained = library.tracks().front().id;
     REQUIRE(retained != target);
-    auto const filter = library.filterDraft();
+    auto const filter = runtime.views().trackListState(browsingView).filterExpression;
     library.setFilterDraft("unfinished");
     auto const before = runtime.workspace().snapshot();
 
