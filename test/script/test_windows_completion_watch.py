@@ -1,11 +1,13 @@
 """Process regressions for the Bazel client completion watchdog."""
 
+import contextlib
 import io
 import json
 import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -14,10 +16,15 @@ from pathlib import Path
 from unittest import mock
 
 from ao.core import proc
-from ao.portal import windows_completion_snapshot
-from ao.portal.windows_completion_watch import CompletionWatch, _await_terminal
+from ao.portal import windows_completion_snapshot, windows_completion_watch
+from ao.portal.windows_completion_watch import RELEASE_NAME, CompletionWatch, _await_terminal, _release
 
 _HANG_GUARD = 40
+_JVM_A = (4242, 1001)
+_JVM_B = (4343, 1002)
+_TERMINAL_BEP = (
+    '{"id":{"buildFinished":{}},"finished":{"overallSuccess":true}}\n{"id":{"buildMetrics":{}},"lastMessage":true}\n'
+)
 _RUNNER_FRAME = re.compile(r'[/\\]ao[/\\]core[/\\]proc\.py", line \d+ in (?:run|drain)\b')
 _CHILD = r"""
 import os
@@ -157,6 +164,134 @@ class WindowsCompletionWatchTest(unittest.TestCase):
         )
         rows = windows_completion_snapshot._stacks(output + b"tool diagnostic: private data\n")
         self.assertEqual(rows, ["thread state=RUNNABLE", "  at pkg.Work.run"])
+
+    def test_only_one_thread_closing_the_remote_cache_channel_is_the_known_hang(self):
+        # Frames as recorded in the hung Windows runs.
+        closing = [
+            "thread state=TIMED_WAITING",
+            "  at java.util.concurrent.CountDownLatch.await",
+            "  at io.grpc.internal.ManagedChannelImpl.awaitTermination",
+            "  at io.grpc.internal.ForwardingManagedChannel.awaitTermination",
+            "  at com.google.devtools.build.lib.remote.grpc.ChannelConnectionFactory$ChannelConnection.close",
+            "  at com.google.devtools.build.lib.remote.grpc.SharedConnectionFactory.close",
+            "  at com.google.devtools.build.lib.remote.GrpcCacheClient.close",
+            "  at com.google.devtools.build.lib.remote.CombinedCache.deallocate",
+        ]
+        idle = ["thread state=RUNNABLE", "  at io.netty.channel.nio.NioEventLoop.run"]
+        hang = windows_completion_snapshot.channel_close_hang
+        self.assertTrue(hang(["jvm_pid=1 creation_filetime=2", "stacks=ok", *idle, *closing, *idle]))
+        self.assertFalse(hang([*closing[:4], *idle, *closing[4:]]))
+        self.assertFalse(hang([row for row in closing if "GrpcCacheClient" not in row]))
+        self.assertFalse(hang(["stacks=unavailable (timeout; no method frames)"]))
+
+    def test_histogram_keeps_only_remote_cache_transport_counts(self):
+        output = (
+            b" num     #instances         #bytes  class name (module)\n"
+            b"-------------------------------------------------------\n"
+            b"   1:        123456       9876543  [B (java.base@21.0.8)\n"
+            b"   2:             3            144  io.grpc.internal.InternalSubchannel\n"
+            b"   3:             1             72  io.netty.channel.nio.NioEventLoop$1/0x0000012345 (private)\n"
+            b"   4:             2             64  com.google.devtools.build.lib.remote.GrpcCacheClient\n"
+            b"   5:             9             99  com.example.private.Secret\n"
+            b"Total        123462       9876822\n"
+        )
+        self.assertEqual(
+            windows_completion_snapshot._histogram(output),
+            [
+                "class instances=3 io.grpc.internal.InternalSubchannel",
+                "class instances=1 io.netty.channel.nio.NioEventLoop$1",
+                "class instances=2 com.google.devtools.build.lib.remote.GrpcCacheClient",
+            ],
+        )
+
+    def test_release_is_reported_only_after_the_server_was_terminated(self):
+        watch = CompletionWatch(self.attempt, self.tree)
+        self.assertFalse(watch.released())
+        for outcome, released in (("terminated", True), ("skipped (not a live Java server)", False)):
+            with self.subTest(outcome=outcome):
+
+                def end_server(outcome=outcome):
+                    record = json.loads((self.attempt / RELEASE_NAME).read_text(encoding="utf-8"))
+                    self.assertEqual(record["outcome"], "pending")
+                    return outcome
+
+                _release(self.attempt, end_server)
+                self.assertEqual(watch.released(), released)
+
+    def _watch(self, samples):
+        (self.attempt / "tests.bep.json").write_text(_TERMINAL_BEP, encoding="utf-8")
+        with (
+            mock.patch.object(windows_completion_watch.os, "write"),
+            mock.patch.object(windows_completion_snapshot, "capture", side_effect=samples),
+            mock.patch.object(windows_completion_snapshot, "release", return_value="terminated") as release,
+        ):
+            windows_completion_watch._watch(self.attempt, self.tree, 7, 0, 0, 0, threading.Event())
+        return release
+
+    def test_release_binds_to_the_one_jvm_both_samples_saw_hung(self):
+        release = self._watch([_JVM_A, _JVM_A])
+        release.assert_called_once()
+        self.assertEqual(release.call_args.args[1], _JVM_A)
+        self.assertTrue(CompletionWatch(self.attempt, self.tree).released())
+
+    def test_samples_from_different_or_unhung_jvms_never_release(self):
+        for samples in ([_JVM_A, _JVM_B], [_JVM_A, None], [None, _JVM_A], [None, None]):
+            with self.subTest(samples=samples):
+                self._watch(samples).assert_not_called()
+                self.assertFalse((self.attempt / RELEASE_NAME).exists())
+
+
+_HUNG = ("thread state=TIMED_WAITING", *windows_completion_snapshot._HANG_FRAMES)
+
+
+class ReleaseTest(unittest.TestCase):
+    def release(self, *, bound=True, stacks=_HUNG, client_state="live", disarm=False):
+        server = windows_completion_snapshot.ClientProcess(_JVM_A[0], handle=mock.sentinel.handle, created=_JVM_A[1])
+        opened = []
+
+        def bound_server(identity, access):
+            opened.append(identity)
+            return contextlib.nullcontext(
+                (server, "C:/jdk/bin/java.exe") if bound else (None, "not a live Java server")
+            )
+
+        kernel = mock.Mock(**{"TerminateProcess.return_value": 1, "WaitForSingleObject.return_value": 0})
+        stop = threading.Event()
+
+        def thread_print(tool, pid):
+            if disarm:
+                stop.set()  # The portal returns while the final probe runs.
+            return "ok", list(stacks)
+
+        snapshot = windows_completion_snapshot
+        with (
+            mock.patch.object(snapshot, "_bound_server", side_effect=bound_server),
+            mock.patch.object(snapshot, "_jcmd", return_value=Path("jcmd.exe")),
+            mock.patch.object(snapshot, "_thread_print", side_effect=thread_print),
+            mock.patch.object(snapshot, "_state", return_value=(client_state, "")),
+            mock.patch.object(snapshot, "_kernel", return_value=kernel),
+        ):
+            outcome = snapshot.release(snapshot.ClientProcess(7), _JVM_A, stop)
+        # The output base's current markers are never consulted.
+        self.assertEqual(opened, [_JVM_A])
+        return outcome, kernel.TerminateProcess
+
+    def test_terminates_the_sampled_server_while_it_still_blocks_the_client(self):
+        outcome, terminate = self.release()
+        self.assertEqual(outcome, "terminated")
+        terminate.assert_called_once_with(mock.sentinel.handle, 1)
+
+    def test_any_changed_condition_leaves_the_server_running(self):
+        for changed in (
+            {"bound": False},
+            {"stacks": ["thread state=RUNNABLE", "  at pkg.Work.run"]},
+            {"client_state": "exited"},
+            {"disarm": True},
+        ):
+            with self.subTest(changed=changed):
+                outcome, terminate = self.release(**changed)
+                self.assertTrue(outcome.startswith("skipped"), outcome)
+                terminate.assert_not_called()
 
 
 if __name__ == "__main__":

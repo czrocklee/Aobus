@@ -1,4 +1,8 @@
-"""Bounded native observations for the out-of-process Windows completion watchdog."""
+"""Bounded native observations for the out-of-process Windows completion watchdog.
+
+The only action it takes is :func:`release`, which ends the sampled Bazel
+server while its frames still show the known remote-cache channel shutdown hang.
+"""
 
 from __future__ import annotations
 
@@ -29,14 +33,18 @@ def _kernel() -> ctypes.CDLL:
     return ctypes.windll.kernel32
 
 
+_OBSERVE = 0x101000  # SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION
+_TERMINATE = _OBSERVE | 0x0001  # | PROCESS_TERMINATE
+
+
 @contextmanager
-def _process(pid: int) -> Iterator[ClientProcess]:
+def _process(pid: int, access: int = _OBSERVE) -> Iterator[ClientProcess]:
     process = ClientProcess(pid)
     if sys.platform == "win32" and 0 < pid <= 0xFFFFFFFF:
         kernel = _kernel()
         kernel.OpenProcess.restype = ctypes.c_void_p
-        # SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, never inheritable.
-        raw = kernel.OpenProcess(0x101000, False, ctypes.c_ulong(pid))
+        # Never inheritable.
+        raw = kernel.OpenProcess(access, False, ctypes.c_ulong(pid))
         if raw:
             handle = ctypes.c_void_p(raw)
             try:
@@ -64,12 +72,12 @@ def creation_filetime(pid: int) -> int | None:
 
 
 @contextmanager
-def client_process(pid: int, *, expected_filetime: int | None) -> Iterator[ClientProcess]:
+def client_process(pid: int, *, expected_filetime: int | None, access: int = _OBSERVE) -> Iterator[ClientProcess]:
     """Verify the spawner's identity before observing; never rebind at sample time."""
     if not expected_filetime:
         yield ClientProcess(pid, reason="original creation time unavailable")
         return
-    with _process(pid) as process:
+    with _process(pid, access) as process:
         if process.created is not None and process.created != expected_filetime:
             process.handle = None
             process.reason = "creation time mismatch"
@@ -221,39 +229,137 @@ def _stacks(data: bytes) -> list[str]:
     return rows
 
 
-def _jvm(tree: Path) -> list[str]:
+_HISTOGRAM = re.compile(
+    rb"\s*\d+:\s+(\d+)\s+\d+\s+((?:io\.grpc|io\.netty|com\.google\.devtools\.build\.lib\.remote)\.[\w.$]+)\b.*"
+)
+_HANG_FRAMES = (
+    "  at io.grpc.internal.ManagedChannelImpl.awaitTermination",
+    "  at com.google.devtools.build.lib.remote.grpc.ChannelConnectionFactory$ChannelConnection.close",
+    "  at com.google.devtools.build.lib.remote.GrpcCacheClient.close",
+)
+
+
+def _histogram(data: bytes) -> list[str]:
+    rows = [
+        f"class instances={int(match[1])} {match[2].decode('ascii')}"
+        for line in data.splitlines()
+        if (match := _HISTOGRAM.fullmatch(line)) and len(match[2]) <= 300
+    ]
+    return rows[:400]
+
+
+def channel_close_hang(rows: list[str]) -> bool:
+    """Recognize one thread blocked closing Bazel's remote-cache gRPC channel."""
+    thread: list[str] = []
+    for row in [*rows, "thread state=END"]:
+        if row.startswith("thread state="):
+            frames = [frame for frame in thread if frame in _HANG_FRAMES]
+            if frames == list(_HANG_FRAMES):
+                return True
+            thread = []
+        else:
+            thread.append(row)
+    return False
+
+
+ServerIdentity = tuple[int, int]
+"""A Bazel server JVM's PID and creation FILETIME."""
+
+
+@contextmanager
+def _bound_server(identity: ServerIdentity, access: int = _OBSERVE) -> Iterator[tuple[ClientProcess | None, str]]:
+    """Open exactly this live Java process, or report why it is not available."""
+    pid, created = identity
+    with client_process(pid, expected_filetime=created, access=access) as server:
+        if not server.handle:
+            yield None, "server identity unverified"
+            return
+        image = _image(server)
+        if not image or image.name.lower() != "java.exe" or _state(server)[0] != "live":
+            yield None, "not a live Java server"
+            return
+        yield server, str(image)
+
+
+def _marked_server(tree: Path) -> ServerIdentity:
     directory = tree / "state/output/server"
-    pid_file, start_file = directory / "server.pid.txt", directory / "server.starttime"
+    return _marker(directory / "server.pid.txt"), _marker(directory / "server.starttime")
+
+
+def _jcmd(image: str) -> Path | None:
+    tool = Path(image).with_name("jcmd.exe")
+    if tool.is_file():
+        return tool
+    home = Path(os.environ.get("JAVA_HOME", ""))
+    if home.is_absolute() and (home / "bin/jcmd.exe").is_file():
+        return home / "bin/jcmd.exe"
+    return None
+
+
+def _thread_print(tool: Path, pid: int) -> tuple[str, list[str]]:
+    status, raw = _bounded([str(tool), str(pid), "Thread.print"], 1 << 20, 6)
+    stacks = _stacks(raw)
+    if not any(row.startswith("  at ") for row in stacks):
+        status = f"unavailable ({status}; no method frames)"
+    return status, stacks
+
+
+def _jvm(tree: Path) -> tuple[list[str], ServerIdentity | None]:
+    """Sample the output base's server; return its identity only when it shows the hang."""
     try:
-        pid, created = _marker(pid_file), _marker(start_file)
-        with client_process(pid, expected_filetime=created) as server:
-            # Pin the verified server through attach; a bare PID, a Java image,
+        identity = _marked_server(tree)
+        with _bound_server(identity) as (server, detail):
+            # Pin the verified server through the sample; a bare PID, a Java image,
             # or the PID file's modification time is insufficient on its own.
-            if not server.handle or (_marker(pid_file), _marker(start_file)) != (pid, created):
-                return ["jvm=unavailable (server identity unverified)"]
-            image = _image(server)
-            if not image or image.name.lower() != "java.exe" or _state(server)[0] != "live":
-                return ["jvm=unavailable (not a live Java server)"]
-            rows = [f"jvm_pid={pid} creation_filetime={server.created}"]
-            tool = image.with_name("jcmd.exe")
-            if not tool.is_file():
-                home = Path(os.environ.get("JAVA_HOME", ""))
-                if not home.is_absolute() or not (home / "bin/jcmd.exe").is_file():
-                    return [*rows, "stacks=unavailable (jcmd not found beside Java or in JAVA_HOME)"]
-                tool = home / "bin/jcmd.exe"
-            status, raw = _bounded([str(tool), str(pid), "Thread.print"], 1 << 20, 6)
-            stacks = _stacks(raw)
-            if not any(row.startswith("  at ") for row in stacks):
-                status = f"unavailable ({status}; no method frames)"
-            return [*rows, f"stacks={status}", *stacks]
+            if server is None or _marked_server(tree) != identity:
+                return [f"jvm=unavailable ({detail if server is None else 'server identity unverified'})"], None
+            rows = [f"jvm_pid={server.pid} creation_filetime={server.created}"]
+            tool = _jcmd(detail)
+            if tool is None:
+                return [*rows, "stacks=unavailable (jcmd not found beside Java or in JAVA_HOME)"], None
+            status, stacks = _thread_print(tool, server.pid)
+            rows += [f"stacks={status}", *stacks]
+            if not channel_close_hang(stacks):
+                return rows, None
+            # Live-object counts tell which channel component never terminated.
+            status, raw = _bounded([str(tool), str(server.pid), "GC.class_histogram"], 1 << 23, 30)
+            return [*rows, f"histogram={status}", *_histogram(raw)], identity
     except OSError, ValueError, subprocess.TimeoutExpired:
-        return ["jvm=unavailable (output-base identity marker or server query inaccessible)"]
+        return ["jvm=unavailable (output-base identity marker or server query inaccessible)"], None
+
+
+def release(client: ClientProcess, identity: ServerIdentity, stop: threading.Event) -> str:
+    """End the sampled server only while it still blocks the original client."""
+    try:
+        with _bound_server(identity, _TERMINATE) as (server, detail):
+            if server is None or not server.handle:
+                return f"skipped ({detail})"
+            tool = _jcmd(detail)
+            if tool is None or not channel_close_hang(_thread_print(tool, server.pid)[1]):
+                return "skipped (server no longer shows the channel-close hang)"
+            if _state(client)[0] != "live":
+                return "skipped (client no longer waiting)"
+            # The portal can disarm the watch during the frame probe above.
+            if stop.is_set():
+                return "skipped (watch disarmed)"
+            kernel = _kernel()
+            if not kernel.TerminateProcess(server.handle, 1):
+                return "failed (TerminateProcess)"
+            if kernel.WaitForSingleObject(server.handle, 30000) != 0:
+                return "failed (server still running)"
+            return "terminated"
+    except OSError, ValueError, subprocess.TimeoutExpired:
+        return "skipped (server query inaccessible)"
 
 
 def capture(
     directory: Path, *, pid: int, tree: Path, sample: int, client: ClientProcess, stop: threading.Event | None = None
-) -> None:
-    """Publish client state first: an interrupted slow probe must not lose that answer."""
+) -> ServerIdentity | None:
+    """Publish client state first: an interrupted slow probe must not lose that answer.
+
+    Return the server's identity when a live client waits on it stuck closing
+    its remote-cache channel.
+    """
     process = client if client.pid == pid else ClientProcess(pid, reason="bound PID mismatch")
     state, detail = _state(process)
     directory.mkdir(parents=True, exist_ok=True)
@@ -271,8 +377,12 @@ def capture(
             rows = ["threads=unavailable (no verified live client)"]
         output.write("\n".join(rows) + "\n")
         output.flush()
+        identity = None
         if stop is not None and stop.is_set():
             rows = ["jvm=skipped (watch disarmed)"]
+        elif sys.platform == "win32":
+            rows, identity = _jvm(tree)
         else:
-            rows = _jvm(tree) if sys.platform == "win32" else ["jvm=unavailable (not Windows)"]
+            rows = ["jvm=unavailable (not Windows)"]
         output.write("\n".join(rows) + "\n")
+    return identity if state == "live" else None

@@ -78,9 +78,14 @@ artifacts retain:
 
 If a Windows run stalls after the test summary, inspect `phases.jsonl` plus
 `native-1.txt` and `python-1.txt` under `checks/fastbuild/check-*` for Bazel
-client PID/exit state, JVM frames, and portal stack traces. Use
-`AOBUS_PHASE_LOG_DIR` ([phase timing](build.md#measure-native-validation)) for
-local timing comparisons.
+client PID/exit state, JVM frames, and portal stack traces. When both samples
+show the same server JVM waiting on its remote-cache gRPC channel to terminate
+after a successful terminal BEP record, and it still blocks the client, the
+watch ends that JVM, records `release.json`, and the step warns and verifies
+the required checks from the BEP; `native-*.txt` then also carries the live
+`io.grpc`/`io.netty` class counts. Use `AOBUS_PHASE_LOG_DIR`
+([phase timing](build.md#measure-native-validation)) for local timing
+comparisons.
 
 ## Workflow caches
 

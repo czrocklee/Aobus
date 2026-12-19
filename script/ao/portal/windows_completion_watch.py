@@ -1,4 +1,10 @@
-"""Observe the Windows CI test-to-verification handoff; never decide its outcome."""
+"""Observe the Windows CI test-to-verification handoff.
+
+The watch never decides an outcome. After a successful terminal BEP record,
+it releases only one known hang: Bazel 9.2's server waiting without bound for
+its remote-cache gRPC channel to terminate. Ending that server lets the client
+return, and the portal still verifies every required check from the BEP.
+"""
 
 from __future__ import annotations
 
@@ -9,9 +15,12 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
 from typing import BinaryIO
+
+RELEASE_NAME = "release.json"
 
 
 class CompletionWatch:
@@ -76,6 +85,23 @@ class CompletionWatch:
         except OSError, RuntimeError:
             self.phase("watch-unavailable")
 
+    def released(self) -> bool:
+        """Report whether the watch ended a server stuck after a successful graph."""
+        record = self.attempt / RELEASE_NAME
+        if not record.is_file():
+            return False
+        if self._worker is not None:
+            try:
+                # The client can return before the worker records the outcome.
+                self._worker.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                return False
+        try:
+            outcome: object = json.loads(record.read_text(encoding="utf-8")).get("outcome")
+        except OSError, ValueError:
+            return False
+        return outcome == "terminated"
+
     def _stacks(self, requests: BinaryIO) -> None:
         # The worker asks for snapshots on its private pipe, not GitHub's tee.
         with requests:
@@ -133,8 +159,6 @@ def _await_terminal(path: Path, stop: threading.Event, interval: float) -> bool:
 
 
 def _monitor(attempt: Path, tree: Path, pid: int, creation: int, delay: float, interval: float) -> None:
-    from ao.portal import windows_completion_snapshot as native
-
     stop = threading.Event()
 
     def wait_for_parent() -> None:
@@ -144,18 +168,37 @@ def _monitor(attempt: Path, tree: Path, pid: int, creation: int, delay: float, i
             stop.set()
 
     threading.Thread(target=wait_for_parent, daemon=True).start()
+    _watch(attempt, tree, pid, creation, delay, interval, stop)
+
+
+def _watch(
+    attempt: Path, tree: Path, pid: int, creation: int, delay: float, interval: float, stop: threading.Event
+) -> None:
+    from ao.portal import windows_completion_snapshot as native
+
     with native.client_process(pid, expected_filetime=creation) as client:
         if not _await_terminal(attempt / "tests.bep.json", stop, interval) or stop.wait(delay):
             return
+        hung: list[tuple[int, int] | None] = []
         for sample in (1, 2):
             if sample == 2 and stop.wait(interval):
-                break
+                return
             (attempt / f"sample-{sample}.json").write_text(
                 json.dumps({"time_ns": time.time_ns(), "pid": pid}) + "\n", encoding="utf-8"
             )
             os.write(1, b"S")
-            if sys.platform == "win32":
-                native.capture(attempt, pid=pid, tree=tree, sample=sample, client=client, stop=stop)
+            hung.append(native.capture(attempt, pid=pid, tree=tree, sample=sample, client=client, stop=stop))
+        # Both samples must show the same JVM hung; release binds to that JVM alone.
+        if len(hung) == 2 and (server := hung[0]) is not None and hung[1] == server and not stop.is_set():
+            _release(attempt, lambda: native.release(client, server, stop))
+
+
+def _release(attempt: Path, end_server: Callable[[], str]) -> None:
+    """Record intent first so the portal waits for the outcome, not a guess."""
+    record = attempt / RELEASE_NAME
+    record.write_text(json.dumps({"time_ns": time.time_ns(), "outcome": "pending"}) + "\n", encoding="utf-8")
+    outcome = end_server()
+    record.write_text(json.dumps({"time_ns": time.time_ns(), "outcome": outcome}) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

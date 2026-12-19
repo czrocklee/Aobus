@@ -353,6 +353,16 @@ def _test_graph(request: Request, tree: Path, config: str, selection: _CheckSele
             bep = attempt / "tests.bep.json"
             if watch:
                 watch.phase("bazel-returned", status)
+                if status and watch.released():
+                    # The watch arms only after a successful terminal BEP record,
+                    # which the required-check verification below still reads.
+                    print(
+                        "::warning::Bazel's server hung closing its remote-cache gRPC channel after a successful "
+                        f"test graph; the completion watch ended it (client status {status}).",
+                        flush=True,
+                    )
+                    watch.phase("server-released", status)
+                    status = 0
             if windows:
                 if watch:
                     watch.phase("wasapi-read")

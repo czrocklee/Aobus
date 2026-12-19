@@ -275,6 +275,29 @@ class CheckInvocationTest(unittest.TestCase):
             {"//test:winui_uia_test", "//test:winui_uia_selection_test"}, selection.required - selection.optional
         )
 
+    def test_only_a_released_server_hang_turns_a_failed_client_into_bep_verification(self):
+        for released, expected in ((True, 0), (False, 37)):
+            self.bazel.reset_mock()
+            self.bazel.return_value = 37
+            stdout = io.StringIO()
+            with (
+                self.subTest(released=released),
+                contextlib.redirect_stdout(stdout),
+                mock.patch.object(bazel_native, "native_platform", return_value="windows"),
+                mock.patch.object(build_dir, "platform_profile", return_value=build_dir.WINDOWS_PROFILE),
+                mock.patch.object(bazel_workspace.providers, "vcpkg_prefix", return_value=self.tree / "sdk"),
+                mock.patch.object(bazel_workspace.bazel_environment, "windows_compiler_selection", return_value={}),
+                mock.patch.dict(
+                    os.environ,
+                    {"AOBUS_NUGET_PACKAGES_DIR": str(self.tree / "nuget"), "AOBUS_WINDOWS_COMPLETION_DIAGNOSTICS": "1"},
+                ),
+                mock.patch.object(completion.CompletionWatch, "released", return_value=released),
+                mock.patch.object(completion, "_verify_required_checks") as verify,
+            ):
+                self.assertEqual(self.check("--native-only", "--extend"), expected)
+                self.assertEqual(verify.called, released)
+                self.assertEqual("::warning::" in stdout.getvalue(), released)
+
     def test_clean_failure_stops_before_tests(self):
         self.bazel.return_value = 9
         self.assertEqual(self.check("--extend", "--clean"), 9)
