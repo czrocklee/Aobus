@@ -67,12 +67,13 @@ namespace ao::gtk
       false);
     _button.add_controller(clickGesturePtr);
 
+    constexpr double kScaleStepIncrement = 0.02;
     auto const scrollControllerPtr = Gtk::EventControllerScroll::create();
     scrollControllerPtr->set_flags(Gtk::EventControllerScroll::Flags::VERTICAL);
     scrollControllerPtr->signal_scroll().connect(
       [this](double /*dx*/, double dy)
       {
-        _volumeViewModel.handleScroll(dy);
+        _volumeViewModel.adjustVolume(static_cast<float>(dy > 0.0 ? -kScaleStepIncrement : kScaleStepIncrement));
 
         if (!_popover.get_visible())
         {
@@ -110,7 +111,6 @@ namespace ao::gtk
     _valueLabel.set_halign(Gtk::Align::CENTER);
     vbox->append(_valueLabel);
 
-    constexpr double kScaleStepIncrement = 0.02;
     constexpr double kScalePageIncrement = 0.1;
     constexpr int kScaleHeight = 160;
     _scale.set_increments(kScaleStepIncrement, kScalePageIncrement);
