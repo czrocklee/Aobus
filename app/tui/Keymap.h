@@ -62,6 +62,7 @@ namespace ao::tui
     SeekForward,
     VolumeDown,
     VolumeUp,
+    ToggleMute,
     PlaybackPlayPause,
     PlaybackStop,
     PlaybackPrevious,
@@ -88,7 +89,9 @@ namespace ao::tui
   /// Deliberate terminal defaults using shared action identities where applicable.
   uimodel::KeymapBindings defaultKeymap();
 
-  /// Validates only the edited action against executable terminal ownership.
+  Result<ftxui::Event> validateActionBinding(uimodel::KeymapModel const& keymap,
+                                             std::string_view actionId,
+                                             uimodel::KeyChord const& chord);
   Result<> validateActionBindings(uimodel::KeymapModel const& candidate, std::string_view actionId);
 
   /// Projects one neutral chord when the pinned terminal protocol can represent it safely.

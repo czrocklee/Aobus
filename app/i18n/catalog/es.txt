@@ -376,6 +376,7 @@ es:table {
     playback_action_previous { "Anterior" }
     playback_action_toggle_shuffle { "Activar/desactivar reproducción aleatoria" }
     playback_action_cycle_repeat { "Cambiar modo de repetición" }
+    playback_action_toggle_mute { "Activar/desactivar silencio" }
     playback_volume_tooltip { "Volumen: {percent}%{state, select, muted { (Silenciado)} hardware { (Hardware)} other {}}" }
     shell_menu_file { "Archivo" }
     shell_scan_library { "Escanear biblioteca" }
@@ -392,7 +393,6 @@ es:table {
     gtk_shell_about { "Acerca de" }
     gtk_shell_application_menu { "Menú de la aplicación" }
     gtk_playback_reveal_playing_track { "Mostrar la pista en reproducción" }
-    gtk_playback_toggle_mute { "Activar/desactivar silencio" }
     gtk_playback_show_current_album { "Mostrar álbum actual" }
     gtk_playback_now_playing_cover_art { "Portada de reproducción actual" }
     playback_position { "Posición de reproducción" }

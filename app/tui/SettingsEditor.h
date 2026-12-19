@@ -82,7 +82,7 @@ namespace ao::tui
     void handleTitleEditing(ftxui::Event const& event);
     ftxui::Element renderTitleEditing(std::int32_t columns) const;
     void handleChordEditing(ftxui::Event const& event);
-    void submitKeymap(uimodel::KeymapModel candidate);
+    void reportBindingError(Error const& error);
     void handleKeyboard(ftxui::Event const& event);
     std::string actionLabel(std::size_t index) const;
     std::string preferenceLabel(std::size_t index) const;

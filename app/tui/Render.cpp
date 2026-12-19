@@ -165,6 +165,7 @@ namespace ao::tui
       {.descriptionId = i18n::MessageId::TuiSettingsSeekForward},
       {.descriptionId = i18n::MessageId::TuiSettingsVolumeDown},
       {.descriptionId = i18n::MessageId::TuiSettingsVolumeUp},
+      {.descriptionId = i18n::MessageId::PlaybackActionToggleMute, .command = ":mute"},
       {
         .groupId = i18n::MessageId::TuiKeyGroupSelection,
         .descriptionId = i18n::MessageId::TuiShellHelpSelect,

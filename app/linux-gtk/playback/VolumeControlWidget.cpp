@@ -133,7 +133,7 @@ namespace ao::gtk
     vbox->append(_scale);
 
     _muteButton.set_icon_name("audio-volume-muted-symbolic");
-    setTooltipAndAccessibleLabel(_muteButton, gtkText(textCatalog, i18n::MessageId::GtkPlaybackToggleMute));
+    setTooltipAndAccessibleLabel(_muteButton, gtkText(textCatalog, i18n::MessageId::PlaybackActionToggleMute));
     _muteButton.set_halign(Gtk::Align::CENTER);
     _muteButton.signal_toggled().connect(
       [this]

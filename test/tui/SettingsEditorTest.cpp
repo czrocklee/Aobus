@@ -481,6 +481,17 @@ namespace ao::tui::test
     CHECK(fixture.render().contains("[,]"));
   }
 
+  TEST_CASE("SettingsEditor - restoring defaults rejects a chord owned by another action")
+  {
+    auto fixture = SettingsFixture{};
+    fixture.keymap.applyOverrides({{"tui.shell.openSettings", {"F9"}}, {"track.orderMoveToBottom", {","}}});
+    fixture.editor.open();
+    fixture.page(SettingsPage::Keyboard);
+    REQUIRE(fixture.editor.tryHandleEvent(ftxui::Event::Character("r")));
+    CHECK(fixture.keymap.chordsFor("tui.shell.openSettings") == std::vector{*uimodel::KeyChord::parse("F9")});
+    CHECK(fixture.render().contains("Already assigned"));
+  }
+
   TEST_CASE("SettingsEditor - replacing a chord removes the old binding and retains its siblings")
   {
     auto fixture = SettingsFixture{};
@@ -497,6 +508,45 @@ namespace ao::tui::test
     CHECK(std::ranges::contains(chords, *uimodel::KeyChord::parse("F10")));
     CHECK(std::ranges::contains(chords, *uimodel::KeyChord::parse("F11")));
     CHECK_FALSE(std::ranges::contains(chords, *uimodel::KeyChord::parse("F12")));
+  }
+
+  TEST_CASE("SettingsEditor - a saved Shift+M override does not block edits to a sibling chord")
+  {
+    using ftxui::Event;
+    auto fixture = SettingsFixture{};
+    fixture.keymap.applyOverrides({{"track.orderMoveToBottom", {"Shift+M", "F8"}}});
+    fixture.editor.open();
+    fixture.page(SettingsPage::Keyboard);
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Character("/")));
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Character("track.orderMoveToBottom")));
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Escape));
+    REQUIRE(fixture.editor.tryHandleEvent(Event::ArrowRight));
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Return));
+    REQUIRE(fixture.editor.tryHandleEvent(Event::Backspace));
+
+    SECTION("replacing F8 preserves the override until the user removes it")
+    {
+      REQUIRE(fixture.editor.tryHandleEvent(Event::Character("9")));
+      REQUIRE(fixture.editor.tryHandleEvent(Event::Return));
+      REQUIRE(fixture.keymap.toOverrides() == uimodel::KeymapOverrides{{"track.orderMoveToBottom", {"Shift+M", "F9"}}});
+      auto const plan = KeymapPlan{fixture.keymap};
+      CHECK(plan.actionFor(Event::Character("M")) == KeyAction::OrderMoveToBottom);
+      CHECK(plan.actionFor(Event::F9) == KeyAction::OrderMoveToBottom);
+      CHECK_FALSE(plan.actionFor(Event::F8));
+      CHECK(fixture.render().contains("Stored binding needs attention: tui.playback.toggleMute"));
+
+      REQUIRE(fixture.editor.tryHandleEvent(Event::ArrowLeft));
+      REQUIRE(fixture.editor.tryHandleEvent(Event::Delete));
+      CHECK(KeymapPlan{fixture.keymap}.actionFor(Event::Character("M")) == KeyAction::ToggleMute);
+    }
+
+    SECTION("a new conflict reports the owner of the entered chord")
+    {
+      REQUIRE(fixture.editor.tryHandleEvent(Event::Character("1")));
+      REQUIRE(fixture.editor.tryHandleEvent(Event::Return));
+      CHECK(fixture.keymap.toOverrides() == uimodel::KeymapOverrides{{"track.orderMoveToBottom", {"Shift+M", "F8"}}});
+      CHECK(fixture.render().contains("Already assigned to help"));
+    }
   }
 
   TEST_CASE("SettingsEditor - adding and removing a binding preserves the other chords")

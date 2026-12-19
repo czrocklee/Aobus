@@ -815,6 +815,7 @@ namespace ao::tui
       case EditProperties:
       case OpenSettings:
       case PlaySelection:
+      case ToggleMute:
       case PlaybackPlayPause:
       case PlaybackPrevious:
       case PlaybackNext:
@@ -894,6 +895,7 @@ namespace ao::tui
       case CommandAction::Next: executePlaybackCommand(uimodel::PlaybackCommand::Next); break;
       case CommandAction::Shuffle: executePlaybackCommand(uimodel::PlaybackCommand::ToggleShuffle); break;
       case CommandAction::Repeat: executePlaybackCommand(uimodel::PlaybackCommand::CycleRepeat); break;
+      case CommandAction::ToggleMute: _volumeViewModel.toggleMuted(); break;
       case CommandAction::Back:
       case CommandAction::Forward:
         if (!_library.navigateHistory(command.action == CommandAction::Forward))
@@ -1715,12 +1717,12 @@ namespace ao::tui
           return true;
         }
       }
-    }
 
-    if (!isModalOverlay(_shell.overlay()) && contains(_hitRegions.volumeBox, mouse.x, mouse.y))
-    {
-      _volumeViewModel.toggleMuted();
-      return true;
+      if (contains(_hitRegions.volumeBox, mouse.x, mouse.y))
+      {
+        runCommand(Command{.action = CommandAction::ToggleMute});
+        return true;
+      }
     }
 
     if (contains(_hitRegions.settingsButtonBox, mouse.x, mouse.y))

@@ -26,7 +26,7 @@ Open Settings with `,` (`tui.shell.openSettings`), the status-bar `Settings` but
 
 - `Tab` / `Shift+Tab` switches pages; `Escape` closes Settings (confirming if a failed save is pending) or cancels an unconfirmed language/chord capture.
 - Preference rows use `Left` / `Right` or `Enter`; Language uses a chooser confirmed with `Enter`.
-- Keyboard uses `Left` / `Right` to select a chord, `a` or `Insert` to add, `Enter` to replace, `Delete` to remove, and `r` to restore defaults.
+- Keyboard uses `Left` / `Right` to select a chord, `a` or `Insert` to add, `Enter` to replace, `Delete` to remove, and `r` to restore defaults. Adding or replacing a chord checks only the new chord, so a warning about another saved binding on the same row does not block the edit. Restoring defaults checks all default chords for that action.
 - Failed preference or shortcut saves offer `Ctrl+R` (retry) and `Ctrl+G` (discard).
 
 ## Commands
@@ -82,6 +82,7 @@ Enter commands in the Command Palette (`:` by default). Input is ASCII case-inse
 | `play`                                   | Start playback from the focused track, even if another track is paused                         |
 | `pause`, `toggle`, `space`               | Invoke [primary Play/Pause](../../system/playback/application-commit.md) (not pause-only)      |
 | `stop`                                   | Stop playback                                                                                  |
+| `mute`                                   | Toggle mute without changing the volume level                                                  |
 | `previous`, `next`                       | Play the previous/next track in the playback sequence                                          |
 | `shuffle`                                | Toggle shuffle                                                                                 |
 | `repeat`                                 | Cycle repeat `Off` → `All` → `One` → `Off`                                                     |
@@ -111,6 +112,7 @@ Rows not marked **fixed protocol** are configurable via their stable action ids 
 | `Left` / `Right`, `[` / `]`           | Seek backward/forward by the configured step (default: 5 s)                                                  | Configurable                                          |
 | `{` / `}`                             | Previous/next presentation group                                                                             | Configurable                                          |
 | `-` / `+` / `=`                       | Lower/raise volume by the configured step (default: 5 percentage points)                                     | Configurable                                          |
+| `M` (`Shift+M`)                       | Toggle mute without changing the volume level                                                                | Configurable                                          |
 | `l` / `L` (`Shift+L`)                 | Focus docked Lists or toggle chooser (`l`); toggle pinned Lists sidebar (`L`)                                | Configurable                                          |
 | `d` / `D` (`Shift+D`)                 | Toggle Detail sidebar (`d`); show and focus Detail (`D`)                                                     | Configurable                                          |
 | `Ctrl+K`, `1`–`9` (in Detail)         | Open Credits editor for all kinds (`Ctrl+K`) or one of the first nine kinds (`Conductor` through `Engineer`) | Fixed protocol inside Detail                          |
@@ -212,6 +214,7 @@ Left-clicking outside a floating menu or centered Help dismisses it and consumes
 | Seek rail press/drag/release          | Preview and commit seek (inert when duration is zero)                                                       |
 | Playback mode button hover / click    | Show localized mode summary in status bar / advance the [playback-mode cycle](../../system/frontend/tui.md) |
 | Soul button click / hover             | Toggle playback / show quality hover panel                                                                  |
+| Volume indicator click                | Toggle mute without changing the volume level                                                               |
 | Playback title / artist / album click | Reveal current track / filter All Tracks by exact artist / open All Tracks `albums` and reveal track        |
 | Shell indicators and picker rows      | Open corresponding panel; select or activate picker row                                                     |
 

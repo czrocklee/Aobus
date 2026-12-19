@@ -1321,6 +1321,7 @@ namespace ao::tui::test
       {"tui.shell.toggleOutputDevices", {"F6"}},
       {"tui.shell.togglePresentationChooser", {"F7"}},
       {"tui.shell.toggleNotifications", {"F8"}},
+      {"tui.playback.toggleMute", {"F9"}},
       {"tui.library.openQuickFilter", {"F3"}},
       {"tui.shell.openCommandPalette", {"F4"}},
     });
@@ -1366,6 +1367,9 @@ namespace ao::tui::test
     CHECK(help.contains("quick filter"));
     CHECK(lineIndexContaining(help, "F2") == lineIndexContaining(help, "choose list"));
     CHECK(lineIndexContaining(help, "F3") == lineIndexContaining(help, "quick filter"));
+    REQUIRE(help.contains("F9"));
+    CHECK(lineIndexContaining(help, "F9") ==
+          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::PlaybackActionToggleMute)));
     CHECK_FALSE(help.contains("l  :lists"));
     CHECK_FALSE(help.contains("d  :detail"));
     CHECK_FALSE(help.contains("Enter run"));
@@ -1386,6 +1390,25 @@ namespace ao::tui::test
     CHECK(notification.contains("Esc close"));
     CHECK_FALSE(notification.contains("x hide"));
     CHECK_FALSE(notification.contains("j/k"));
+  }
+
+  TEST_CASE("Render - Help and the palette show the mute command when another action owns Shift+M")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    model.applyOverrides({{"track.orderMoveToBottom", {"Shift+M"}}});
+    auto const plan = KeymapPlan{model};
+    auto const label = i18n::requiredText(catalog, i18n::MessageId::PlaybackActionToggleMute);
+    auto const help = renderElement(helpPane(catalog, plan, 120), 120, 80).text;
+    REQUIRE(help.contains(":mute"));
+    CHECK(lineIndexContaining(help, ":mute") == lineIndexContaining(help, label));
+
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, "mu");
+    shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+    auto const palette = renderElement(commandPalettePanel(catalog, shell, plan, 72), 72, 9).text;
+    REQUIRE(palette.contains(":mute"));
+    CHECK(lineIndexContaining(palette, ":mute") == lineIndexContaining(palette, label));
   }
 
   TEST_CASE("Render - combined help rows omit ambiguous partial shortcut sets")

@@ -122,6 +122,7 @@ namespace ao::tui::test
       {KeyAction::OrderMoveDown, "track.orderMoveDown"},
       {KeyAction::OrderMoveToTop, "track.orderMoveToTop"},
       {KeyAction::OrderMoveToBottom, "track.orderMoveToBottom"},
+      {KeyAction::ToggleMute, "tui.playback.toggleMute"},
     });
     auto ids = std::set<std::string_view>{};
     auto actions = std::set<KeyAction>{};
@@ -168,6 +169,16 @@ namespace ao::tui::test
     CHECK(tuiDefaults.at("track.orderMoveToBottom") == sharedBefore.at("track.orderMoveToBottom"));
   }
 
+  TEST_CASE("Keymap - an existing Shift+M override takes precedence over the mute default")
+  {
+    auto keymap = uimodel::KeymapModel{defaultKeymap()};
+    keymap.applyOverrides({{"track.orderMoveToBottom", {"Shift+M"}}});
+    auto const plan = KeymapPlan{keymap};
+
+    CHECK(plan.actionFor(ftxui::Event::Character("M")) == KeyAction::OrderMoveToBottom);
+    CHECK(plan.shortcutFor(KeyAction::ToggleMute).empty());
+  }
+
   TEST_CASE("Keymap - an explicit quit override preserves the lowercase chord")
   {
     auto keymap = uimodel::KeymapModel{defaultKeymap()};
@@ -199,6 +210,7 @@ namespace ao::tui::test
     CHECK(plan.shortcutFor(KeyAction::Quit) == "Q");
     CHECK(plan.actionFor(ftxui::Event::Character("l")) == KeyAction::ToggleLists);
     CHECK(plan.actionFor(ftxui::Event::Character("m")) == KeyAction::SelectToggle);
+    CHECK(plan.actionFor(ftxui::Event::Character("M")) == KeyAction::ToggleMute);
     CHECK(plan.actionFor(ftxui::Event::Character("A")) == KeyAction::SelectAll);
     CHECK(plan.actionFor(ftxui::Event::Character("a")) == KeyAction::ToggleAudioPipeline);
     CHECK_FALSE(plan.actionFor(ftxui::Event::Character("V")));

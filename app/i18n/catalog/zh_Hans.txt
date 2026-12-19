@@ -377,6 +377,7 @@ zh_Hans:table {
     playback_action_previous { "上一首" }
     playback_action_toggle_shuffle { "切换随机播放" }
     playback_action_cycle_repeat { "切换循环模式" }
+    playback_action_toggle_mute { "切换静音" }
     playback_volume_tooltip { "音量：{percent}%{state, select, muted { (已静音)} hardware { (硬件)} other {}}" }
     shell_menu_file { "文件" }
     shell_scan_library { "扫描音乐库" }
@@ -393,7 +394,6 @@ zh_Hans:table {
     gtk_shell_about { "关于" }
     gtk_shell_application_menu { "应用程序菜单" }
     gtk_playback_reveal_playing_track { "定位正在播放的曲目" }
-    gtk_playback_toggle_mute { "切换静音" }
     gtk_playback_show_current_album { "显示当前专辑" }
     gtk_playback_now_playing_cover_art { "当前播放曲目的封面" }
     playback_position { "播放位置" }

@@ -5346,6 +5346,28 @@ namespace ao::tui::test
     }
   }
 
+  TEST_CASE("EventController - the mute command and shortcut preserve the volume level")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    fixture.addReadyAudioProvider();
+    auto controller = fixture.makeEvents(library);
+    auto& playback = fixture.runtime.playback();
+    auto const level = GENERATE(0.5F, 1.0F);
+    playback.commands().setVolume(level);
+    REQUIRE_FALSE(playback.snapshot().transport.volume.muted);
+
+    enterCommand(controller, "mute");
+    CHECK(playback.snapshot().transport.volume.muted);
+    CHECK(playback.snapshot().transport.volume.level == level);
+
+    fixture.shell.openOverlay(Overlay::Help);
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("M")));
+    CHECK(fixture.shell.overlay() == Overlay::Help);
+    CHECK_FALSE(playback.snapshot().transport.volume.muted);
+    CHECK(playback.snapshot().transport.volume.level == level);
+  }
+
   TEST_CASE("EventController - wheel and keyboard share the configured volume step across mute")
   {
     auto fixture = EventControllerFixture{};

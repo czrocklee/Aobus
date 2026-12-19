@@ -376,6 +376,7 @@ ja:table {
     playback_action_previous { "前へ" }
     playback_action_toggle_shuffle { "シャッフルのオン/オフ" }
     playback_action_cycle_repeat { "リピートモードを切り替え" }
+    playback_action_toggle_mute { "ミュートのオン/オフ" }
     playback_volume_tooltip { "音量: {percent}%{state, select, muted { (ミュート)} hardware { (ハードウェア)} other {}}" }
     shell_menu_file { "ファイル" }
     shell_scan_library { "ライブラリをスキャン" }
@@ -392,7 +393,6 @@ ja:table {
     gtk_shell_about { "情報" }
     gtk_shell_application_menu { "アプリケーションメニュー" }
     gtk_playback_reveal_playing_track { "再生中の曲を表示" }
-    gtk_playback_toggle_mute { "ミュートのオン/オフ" }
     gtk_playback_show_current_album { "現在のアルバムを表示" }
     gtk_playback_now_playing_cover_art { "再生中のカバーアート" }
     playback_position { "再生位置" }

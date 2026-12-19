@@ -15,7 +15,8 @@ Opening a folder without an Aobus database creates an empty database without aut
 2. Navigate rows with `Up`/`Down` (or `j`/`k`), `PageUp`/`PageDown`, `Home`/`End`, and `{`/`}` for previous/next group.
 3. Press `Enter` to start playback from the focused track (group headings are skipped as playback follows the flat sort order).
    - `Space` pauses or resumes active playback regardless of table focus; when nothing is restorable, `Space` starts the focused track.
-   - `s` stops playback; `<` and `>` (`Ctrl+Left` / `Ctrl+Right`) jump to previous or next; `Left`/`Right` or `[`/`]` seeks backward or forward (five seconds by default, configurable under **Settings → Interaction → Keyboard seek step**; disabled when duration is `--:--`); `-` and `+`/`=` adjust volume.
+   - `s` stops playback; `<` and `>` (`Ctrl+Left` / `Ctrl+Right`) jump to previous or next; `Left`/`Right` or `[`/`]` seeks backward or forward (five seconds by default, configurable under **Settings → Interaction → Keyboard seek step**; disabled when duration is `--:--`).
+   - Adjust volume with `-` and `+`/`=`. Press `Shift+M` or run `:mute` to mute or unmute without changing the level.
    - `Shift+S` toggles shuffle and `r` cycles repeat (clicking the four-character mode badge cycles presets; see [TUI command reference](../reference/tui/command.md)).
 4. Press `l` for the **Lists** chooser, `Shift+L` to pin or unpin the Lists sidebar, `p` for **Views** (presentations), and `?` or `F1` for **Help** (which reflects your active shortcut bindings).
 
