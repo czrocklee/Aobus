@@ -248,6 +248,7 @@ cc_library(
         "//app/include:i18n_headers",
         "//app/runtime",
         "//app/uimodel",
+        "//app/uimodel:layout",
     ],
 )
 

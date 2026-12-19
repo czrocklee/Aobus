@@ -55,7 +55,10 @@ cc_library(
 
 cc_library(
     name = "uimodel_headers",
-    hdrs = glob(["ao/uimodel/**/*.h"]),
+    hdrs = glob(
+        ["ao/uimodel/**/*.h"],
+        exclude = ["ao/uimodel/layout/**/*.h"],
+    ),
     includes = ["."],
     visibility = [
         "//app:__subpackages__",
@@ -64,6 +67,18 @@ cc_library(
     deps = [
         ":i18n_headers",
         ":runtime_headers",
+    ],
+)
+
+cc_library(
+    name = "layout_headers",
+    hdrs = glob(["ao/uimodel/layout/**/*.h"]),
+    includes = ["."],
+    visibility = ["//app/uimodel:__pkg__"],
+    deps = [
+        "//include:utility_headers",
+        "@aobus_native_deps//:boost",
+        "@aobus_native_deps//:rapidyaml",
     ],
 )
 

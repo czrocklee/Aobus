@@ -738,6 +738,7 @@ cc_test(
         "//app/i18n:ordering",
         "//app/runtime:test_headers",
         "//app/uimodel",
+        "//app/uimodel:layout",
         "//app/uimodel:test_headers",
         "//lib/audio",
         "//lib/audio:test_headers",
