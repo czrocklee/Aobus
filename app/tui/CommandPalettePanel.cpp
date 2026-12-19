@@ -181,7 +181,7 @@ namespace ao::tui
         *hitRegions = CompletionHitRegions{.draft = shell.inputDraft(), .cursor = shell.inputField().cursor()};
       }
 
-      if (auto const& optCompletion = shell.commandCompletion(); optCompletion && !optCompletion->items.empty())
+      if (auto const& optCompletion = shell.commandCompletion(); optCompletion)
       {
         return style::scrollablePanelBody(selectableList(
           commandCompletionRows(
@@ -248,9 +248,8 @@ namespace ao::tui
                                     QuickFilterPanelState const state,
                                     std::int32_t const terminalRows)
   {
-    auto const completionRows = shell.commandCompletion() && !shell.commandCompletion()->items.empty()
-                                  ? static_cast<std::int32_t>(shell.commandCompletion()->items.size())
-                                  : 2;
+    auto const& optCompletion = shell.commandCompletion();
+    auto const completionRows = optCompletion ? static_cast<std::int32_t>(optCompletion->items.size()) : 2;
     auto const desiredRows = completionRows + kQuickFilterPanelChromeRows +
                              (state.canSubmit ? kQuickFilterActionRows : 0) +
                              (state.hasVisibleError() ? kQuickFilterErrorRows : 0);
@@ -329,11 +328,16 @@ namespace ao::tui
       rows.push_back(style::panelBody(separator()));
       auto footer = i18n::MessageId::TuiQuickFilterLiteralFooter;
 
-      if (shell.inputDraft().empty())
+      if (!shell.shouldApplyFilterOnEnter())
       {
-        footer = i18n::MessageId::TuiQuickFilterEmptyFooter;
+        footer = i18n::MessageId::TuiQuickFilterUnchangedFooter;
       }
-      else if (shell.commandCompletion() && !shell.commandCompletion()->items.empty())
+      else if (shell.inputDraft().empty())
+      {
+        footer = shell.isInputTouched() ? i18n::MessageId::TuiQuickFilterClearedFooter
+                                        : i18n::MessageId::TuiQuickFilterEmptyFooter;
+      }
+      else if (shell.commandCompletion())
       {
         footer = i18n::MessageId::TuiShellQuickFilterFooter;
       }

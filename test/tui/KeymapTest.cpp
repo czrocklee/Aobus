@@ -123,6 +123,7 @@ namespace ao::tui::test
       {KeyAction::OrderMoveToTop, "track.orderMoveToTop"},
       {KeyAction::OrderMoveToBottom, "track.orderMoveToBottom"},
       {KeyAction::ToggleMute, "tui.playback.toggleMute"},
+      {KeyAction::EditQuickFilter, "tui.library.editQuickFilter"},
     });
     auto ids = std::set<std::string_view>{};
     auto actions = std::set<KeyAction>{};
@@ -179,6 +180,16 @@ namespace ao::tui::test
     CHECK(plan.shortcutFor(KeyAction::ToggleMute).empty());
   }
 
+  TEST_CASE("Keymap - an existing Shift+F override takes precedence over editing the filter")
+  {
+    auto keymap = uimodel::KeymapModel{defaultKeymap()};
+    keymap.applyOverrides({{"tui.playback.toggleMute", {"Shift+F"}}});
+    auto const plan = KeymapPlan{keymap};
+
+    CHECK(plan.actionFor(ftxui::Event::Character("F")) == KeyAction::ToggleMute);
+    CHECK(plan.shortcutFor(KeyAction::EditQuickFilter).empty());
+  }
+
   TEST_CASE("Keymap - an explicit quit override preserves the lowercase chord")
   {
     auto keymap = uimodel::KeymapModel{defaultKeymap()};
@@ -211,6 +222,9 @@ namespace ao::tui::test
     CHECK(plan.actionFor(ftxui::Event::Character("l")) == KeyAction::ToggleLists);
     CHECK(plan.actionFor(ftxui::Event::Character("m")) == KeyAction::SelectToggle);
     CHECK(plan.actionFor(ftxui::Event::Character("M")) == KeyAction::ToggleMute);
+    CHECK(plan.actionFor(ftxui::Event::Character("/")) == KeyAction::OpenQuickFilter);
+    CHECK(plan.actionFor(ftxui::Event::Character("F")) == KeyAction::EditQuickFilter);
+    CHECK(plan.shortcutFor(KeyAction::EditQuickFilter) == "F");
     CHECK(plan.actionFor(ftxui::Event::Character("A")) == KeyAction::SelectAll);
     CHECK(plan.actionFor(ftxui::Event::Character("a")) == KeyAction::ToggleAudioPipeline);
     CHECK_FALSE(plan.actionFor(ftxui::Event::Character("V")));

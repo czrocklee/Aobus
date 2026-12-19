@@ -136,6 +136,8 @@ namespace ao::tui
           return;
         }
 
+        auto usage = spec.action == CommandAction::QuickFilter ? std::string{kQuickFilterUsage}
+                                                               : ":" + std::string{utility::trim(spelling)};
         candidates.push_back(Candidate{
           .action = spec.action,
           .item =
@@ -144,7 +146,7 @@ namespace ao::tui
                 {
                   .displayText = name,
                   .insertText = std::string{spelling},
-                  .detail = rt::CompletionDetail::makeResolvedText(":" + std::string{utility::trim(spelling)}),
+                  .detail = rt::CompletionDetail::makeResolvedText(std::move(usage)),
                 },
               .command = std::cref(spec),
             },

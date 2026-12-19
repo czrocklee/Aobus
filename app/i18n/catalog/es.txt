@@ -592,6 +592,7 @@ es:table {
     tui_shell_category_playback { "reproducción" }
     tui_shell_category_app { "aplicación" }
     tui_shell_detail_quick_filter { "filtro rápido" }
+    tui_shell_detail_edit_quick_filter { "editar el filtro actual" }
     tui_shell_detail_track_view { "vista de pista" }
     tui_shell_detail_choose_list { "elegir lista" }
     tui_shell_detail_track_detail { "detalle de pista" }
@@ -655,6 +656,8 @@ es:table {
     tui_quick_filter_no_suggestions { "Sin sugerencias. Puedes usar el texto escrito." }
     tui_quick_filter_literal_footer { "{acceptKey} aplicar texto  {keepKey} conservar texto" }
     tui_quick_filter_empty_footer { "{acceptKey} borrar filtro  {keepKey} conservar filtro" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} borrar filtro" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} cerrar sin cambios" }
     tui_status_keep_marks { "conservar" }
     tui_status_cancel_range { "cancelar rango" }
     tui_status_play { "reproducir" }

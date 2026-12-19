@@ -201,6 +201,12 @@ namespace ao::tui
         .category = i18n::MessageId::TuiShellCategoryPlayback,
       },
       {
+        .alias = "filter",
+        .action = CommandAction::EditQuickFilter,
+        .detail = i18n::MessageId::TuiShellDetailEditQuickFilter,
+        .category = i18n::MessageId::TuiShellCategoryLibrary,
+      },
+      {
         .alias = "clear",
         .action = CommandAction::ClearFilter,
         .detail = i18n::MessageId::TuiShellDetailClearFilter,
@@ -441,6 +447,7 @@ namespace ao::tui
       {.command = CommandAction::Back, .key = KeyAction::WorkspaceBack},
       {.command = CommandAction::Forward, .key = KeyAction::WorkspaceForward},
       {.command = CommandAction::RevealCurrentTrack, .key = KeyAction::RevealCurrentTrack},
+      {.command = CommandAction::EditQuickFilter, .key = KeyAction::EditQuickFilter},
       {.command = CommandAction::ClearFilter, .key = KeyAction::ClearFilter},
       {.command = CommandAction::Reload, .key = KeyAction::Reload},
       {.command = CommandAction::Scan, .key = KeyAction::Scan},

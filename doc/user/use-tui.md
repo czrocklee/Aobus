@@ -24,11 +24,11 @@ In saved Lists using **Manual Order**, rearrange tracks with `Alt+Up`, `Alt+Down
 
 ## Filter and run commands
 
-Press `/` to open **Quick Filter** in the status bar ([Understand filtering and suggestions](manage-library.md#understand-filtering-and-suggestions)):
+Press `/` to start a new **Quick Filter** in the status bar. To refine the current filter, press `Shift+F`, run `:filter` without text, or click the active filter. For example, after `:filter Bach`, press `Shift+F` and append ` cello` to narrow the results. [Understand filtering and suggestions](manage-library.md#understand-filtering-and-suggestions).
 
 - `Up`/`Down` highlights suggestions and `Tab` inserts a suggestion without closing.
-- `Enter` accepts the highlighted suggestion and closes (`Enter` on an untouched empty filter clears the active filter).
-- `Escape` closes while keeping the literal text you typed (or keeps the existing filter when untouched).
+- After editing, `Enter` accepts the highlighted suggestion and closes. `Escape` closes with exactly the text you typed.
+- If you just opened the current filter, `Enter` and `Escape` leave it unchanged unless you explicitly accept a suggestion. With `/`, pressing `Enter` on the empty draft clears the filter.
 - `Shift+C` clears the active filter immediately.
 
 Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/command.md)). Leading colons are optional and command names are case-insensitive:

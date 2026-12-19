@@ -592,6 +592,7 @@ fr:table {
     tui_shell_category_playback { "lecture" }
     tui_shell_category_app { "application" }
     tui_shell_detail_quick_filter { "filtre rapide" }
+    tui_shell_detail_edit_quick_filter { "modifier le filtre actuel" }
     tui_shell_detail_track_view { "vue de morceau" }
     tui_shell_detail_choose_list { "choisir la liste" }
     tui_shell_detail_track_detail { "détail du morceau" }
@@ -655,6 +656,8 @@ fr:table {
     tui_quick_filter_no_suggestions { "Aucune suggestion. Le texte saisi reste utilisable." }
     tui_quick_filter_literal_footer { "{acceptKey} appliquer texte  {keepKey} garder texte" }
     tui_quick_filter_empty_footer { "{acceptKey} effacer filtre  {keepKey} garder filtre" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} effacer le filtre" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} fermer sans modification" }
     tui_status_keep_marks { "garder" }
     tui_status_cancel_range { "annuler plage" }
     tui_status_play { "lire" }

@@ -594,6 +594,7 @@ root:table {
     tui_shell_category_playback { "playback" }
     tui_shell_category_app { "app" }
     tui_shell_detail_quick_filter { "quick filter" }
+    tui_shell_detail_edit_quick_filter { "edit current filter" }
     tui_shell_detail_track_view { "track view" }
     tui_shell_detail_choose_list { "choose list" }
     tui_shell_detail_track_detail { "track detail" }
@@ -657,6 +658,8 @@ root:table {
     tui_quick_filter_no_suggestions { "No suggestions. You can still use your text." }
     tui_quick_filter_literal_footer { "{acceptKey} apply text  {keepKey} keep text" }
     tui_quick_filter_empty_footer { "{acceptKey} clear filter  {keepKey} keep filter" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} clear filter" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} close without changes" }
     tui_status_keep_marks { "keep marks" }
     tui_status_cancel_range { "cancel range" }
     tui_status_play { "play" }

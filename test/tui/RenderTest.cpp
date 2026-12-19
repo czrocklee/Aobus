@@ -45,12 +45,14 @@
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -1079,7 +1081,7 @@ namespace ao::tui::test
     auto const shell = ShellInteractionModel{};
     auto const rendered = renderText(statusBar(StatusBarViewState{.filterDraft = "Aimer", .shell = &shell}), 140);
 
-    CHECK(rendered.contains("/ Aimer"));
+    CHECK(rendered.contains("F Aimer"));
     CHECK(rendered.contains("C clear filter"));
     CHECK_FALSE(rendered.contains("/ Filter"));
     CHECK_FALSE(rendered.contains("Filter:"));
@@ -1088,13 +1090,13 @@ namespace ao::tui::test
   TEST_CASE("Render - an applied filter remains visible when its entry shortcut is unbound")
   {
     auto model = uimodel::KeymapModel{defaultKeymap()};
-    model.applyOverrides({{"tui.library.openQuickFilter", {}}});
+    model.applyOverrides({{"tui.library.editQuickFilter", {}}});
     auto const plan = KeymapPlan{model};
     auto const shell = ShellInteractionModel{};
     auto const rendered = renderText(statusBar(StatusBarViewState{.filterDraft = "Aimer", .shell = &shell}, plan), 140);
 
     CHECK(rendered.contains("Filter Aimer"));
-    CHECK_FALSE(rendered.contains("/ Aimer"));
+    CHECK_FALSE(rendered.contains("F Aimer"));
   }
 
   TEST_CASE("Render - overlay status retains activity without repeating panel chrome")
@@ -1323,6 +1325,7 @@ namespace ao::tui::test
       {"tui.shell.toggleNotifications", {"F8"}},
       {"tui.playback.toggleMute", {"F9"}},
       {"tui.library.openQuickFilter", {"F3"}},
+      {"tui.library.editQuickFilter", {"F10"}},
       {"tui.shell.openCommandPalette", {"F4"}},
     });
     auto const keymapPlan = KeymapPlan{model};
@@ -1367,6 +1370,9 @@ namespace ao::tui::test
     CHECK(help.contains("quick filter"));
     CHECK(lineIndexContaining(help, "F2") == lineIndexContaining(help, "choose list"));
     CHECK(lineIndexContaining(help, "F3") == lineIndexContaining(help, "quick filter"));
+    REQUIRE(help.contains("F10"));
+    CHECK(lineIndexContaining(help, "F10") ==
+          lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::TuiShellDetailEditQuickFilter)));
     REQUIRE(help.contains("F9"));
     CHECK(lineIndexContaining(help, "F9") ==
           lineIndexContaining(help, i18n::requiredText(textCatalog, i18n::MessageId::PlaybackActionToggleMute)));
@@ -1390,6 +1396,35 @@ namespace ao::tui::test
     CHECK(notification.contains("Esc close"));
     CHECK_FALSE(notification.contains("x hide"));
     CHECK_FALSE(notification.contains("j/k"));
+  }
+
+  TEST_CASE("Render - Help and palette distinguish filter actions when shortcuts are unavailable")
+  {
+    auto model = uimodel::KeymapModel{defaultKeymap()};
+    model.applyOverrides({{"tui.library.openQuickFilter", {}}, {"tui.playback.toggleMute", {"Shift+F"}}});
+    auto const plan = KeymapPlan{model};
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const checkCommands = [&](std::string_view rendered, i18n::MessageId quickFilter)
+    {
+      auto const edit = i18n::requiredText(catalog, i18n::MessageId::TuiShellDetailEditQuickFilter);
+      REQUIRE(rendered.contains(":filter <text>"));
+      CHECK(lineIndexContaining(rendered, ":filter <text>") ==
+            lineIndexContaining(rendered, i18n::requiredText(catalog, quickFilter)));
+      CHECK(std::ranges::any_of(std::views::split(rendered, '\n'),
+                                [&](auto row)
+                                {
+                                  auto const line = std::string_view{row};
+                                  return line.contains(edit) && line.contains(":filter") && !line.contains("<text>");
+                                }));
+    };
+    auto const help = renderElement(helpPane(catalog, plan, 120), 120, 80).text;
+    checkCommands(help, i18n::MessageId::TuiShellHelpQuickFilter);
+
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, "fil");
+    shell.updateCommandCompletion(completeCommandDraft(catalog, shell.inputDraft(), shell.inputField().cursor(), {}));
+    auto const palette = renderElement(commandPalettePanel(catalog, shell, plan, 72), 72, 12).text;
+    checkCommands(palette, i18n::MessageId::TuiShellDetailQuickFilter);
   }
 
   TEST_CASE("Render - Help and the palette show the mute command when another action owns Shift+M")
@@ -1976,7 +2011,8 @@ namespace ao::tui::test
   TEST_CASE("Render - Quick Filter moves input to the status bar and keeps completions in its popup")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::QuickFilter, "A");
+    shell.beginInput(ShellInputMode::QuickFilter);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("A")));
     auto result = CommandCompletionResult{.replaceEnd = 1};
     result.items.push_back({
       .completion =
@@ -2015,7 +2051,8 @@ namespace ao::tui::test
       response.status = rt::CompletionStatus::aliasFailed(Error::Code::InitFailed);
     }
 
-    shell.beginInput(ShellInputMode::QuickFilter, "zhou");
+    shell.beginInput(ShellInputMode::QuickFilter);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("zhou")));
     shell.updateCommandCompletion(response);
     auto const popup = renderText(quickFilterCompletionPanel(shell));
     CHECK_FALSE(popup.contains("No suggestions"));
@@ -2031,7 +2068,8 @@ namespace ao::tui::test
   TEST_CASE("Render - Quick Filter popup shows the current expression error")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::QuickFilter, "$artist =");
+    shell.beginInput(ShellInputMode::QuickFilter);
+    REQUIRE(shell.tryEditInput(ftxui::Event::Character("$artist =")));
 
     auto const rendered = renderText(quickFilterCompletionPanel(shell, 56, "Filter error: expected value"));
 
