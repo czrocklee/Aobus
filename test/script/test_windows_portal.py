@@ -436,7 +436,8 @@ class WindowsLaunchBoundaryTest(unittest.TestCase):
         inherited = {
             key: value
             for key, value in os.environ.items()
-            if key.upper() not in {"PSMODULEPATH", "PSEXECUTIONPOLICYPREFERENCE"}
+            if key.upper()
+            not in {"PSMODULEPATH", "PSEXECUTIONPOLICYPREFERENCE", "PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}
         }
         environment = {
             **inherited,
@@ -446,7 +447,6 @@ class WindowsLaunchBoundaryTest(unittest.TestCase):
             "AOBUS_FIXTURE_EXIT_CODE": str(exit_code),
             "AOBUS_FIXTURE_PERCENT": self.percent_value,
             "AOBUS_FIXTURE_SECOND": self.second_value,
-            "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONIOENCODING": "utf-8",
             "PYTHONUTF8": "1",
         }
@@ -515,6 +515,7 @@ class WindowsLaunchBoundaryTest(unittest.TestCase):
     def _run_direct(self, tail, *, exit_code=0):
         environment = self._environment(explicit=True, exit_code=exit_code)
         environment["PYTHONPATH"] = str(self.checkout / "script")
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
         completed = self._run_cmd(self._direct_command(tail), environment=environment, label=f"direct {tail!a}")
         return self._record(completed, exit_code)
 
@@ -574,6 +575,7 @@ class WindowsLaunchBoundaryTest(unittest.TestCase):
         self.assertEqual(Path(record["executable"]).resolve(), expected_python.resolve())
         self.assertFalse(self.missing_vcpkg.exists())
         self.assertFalse((self.state / "tools").exists())
+        self.assertEqual(list(self.package.rglob("__pycache__")), [])
 
     def test_native_launch_boundary_preserves_argument_tails(self):
         for name, tail in _ARGUMENT_CORPUS:

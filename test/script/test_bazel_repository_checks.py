@@ -38,13 +38,15 @@ class RepositoryChecksTests(unittest.TestCase):
 
     def test_live_entry_overrides_the_snapshot_root_and_returns_the_child_failure(self):
         anchor = self.write("VERSION.txt", "1.2.3\n")
+        self.write("script/checkout_probe.py", "STATUS = 17\n")
         entry = self.write(
             "script/ao/portal/bazel_repository_checks.py",
             "import os, sys\n"
             "from pathlib import Path\n"
             "assert Path.cwd() == Path(os.environ['AOBUS_BAZEL_TEST_PROJECT_ROOT'])\n"
             "assert sys.argv[1:] == ['docs']\n"
-            "raise SystemExit(17)\n",
+            "from checkout_probe import STATUS\n"
+            "raise SystemExit(STATUS)\n",
         )
         # The parent may already be executing a symlink to the live entry.
         # Comparing its resolved path to the child is not a reason to skip.
@@ -52,7 +54,26 @@ class RepositoryChecksTests(unittest.TestCase):
             mock.patch.dict(os.environ, {"AOBUS_BAZEL_TEST_PROJECT_ROOT": str(self.root / "snapshot")}),
             mock.patch.object(checks, "__file__", str(entry)),
         ):
+            os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
+            os.environ.pop("PYTHONPYCACHEPREFIX", None)
             self.assertEqual(checks.main(["--live-checkout", str(anchor), "docs"]), 17)
+        self.assertFalse((self.root / "script/__pycache__").exists())
+
+    def test_prepared_runtime_enables_bytecode_only_in_the_private_test_cache(self):
+        self.write("checkout_probe.py")
+        with (
+            mock.patch.dict(
+                os.environ, TEST_TMPDIR=str(self.root / "tmp"), PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(self.root)
+            ),
+            mock.patch.object(sys, "dont_write_bytecode", True),
+            mock.patch.object(sys, "pycache_prefix", None),
+        ):
+            temporary = checks._prepare_runtime()
+            self.assertFalse(sys.dont_write_bytecode)
+            self.assertEqual(Path(sys.pycache_prefix), temporary / "pycache")
+            subprocess.run([sys.executable, "-S", "-c", "import checkout_probe"], cwd=self.root, check=True)
+            self.assertTrue(any((temporary / "pycache").rglob("checkout_probe.*.pyc")))
+        self.assertFalse((self.root / "__pycache__").exists())
 
     def test_tree_mismatch_cannot_pass_by_checking_the_current_checkout(self):
         with contextlib.redirect_stderr(io.StringIO()):
@@ -278,6 +299,7 @@ class RepositoryChecksTests(unittest.TestCase):
         python = self.root / "selected-python"
         temporary = self.root / "tmp"
         self.addCleanup(setattr, sys, "pycache_prefix", sys.pycache_prefix)
+        self.addCleanup(setattr, sys, "dont_write_bytecode", sys.dont_write_bytecode)
 
         def run(argv, *, cwd):
             self.assertEqual(argv[:5], (str(python), "-I", "-B", "-m", "mypy"))

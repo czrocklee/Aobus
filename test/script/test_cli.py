@@ -64,7 +64,7 @@ class NativePortalTest(unittest.TestCase):
             self.assertEqual(result.stdout, "#  if 0\n" * 5)
 
     @unittest.skipUnless(sys.platform == "linux", "Linux portal fixture")
-    def test_portal_help_preserves_existing_hook_configuration(self):
+    def test_portal_help_preserves_hooks_and_leaves_no_python_cache_in_the_checkout(self):
         with tempfile.TemporaryDirectory() as temporary:
             fixture = Path(temporary)
             shutil.copy2(PROJECT_ROOT / "ao", fixture / "ao")
@@ -80,6 +80,9 @@ class NativePortalTest(unittest.TestCase):
             (package / "macos-vcpkg-bootstrap.sh").write_text(
                 f"aobus_macos_prepare_python() {{ AOBUS_PYTHON={shlex.quote(sys.executable)}; }}\n", encoding="utf-8"
             )
+            environment = dict(os.environ)
+            environment.pop("PYTHONDONTWRITEBYTECODE", None)
+            environment.pop("PYTHONPYCACHEPREFIX", None)
             for platform in ("Linux", "Darwin"):
                 with self.subTest(platform=platform):
                     temp_state = fixture / f"temporary-{platform}"
@@ -92,12 +95,14 @@ class NativePortalTest(unittest.TestCase):
                             "fixture",
                             str(fixture / "ao"),
                         ],
-                        env={**os.environ, "AO_IN_NIX_PORTAL": "1", "TMPDIR": str(temp_state)},
+                        env={**environment, "AO_IN_NIX_PORTAL": "1", "TMPDIR": str(temp_state)},
                         capture_output=True,
                         text=True,
                         timeout=15,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), "help fixture")
+                    self.assertEqual(list(package.rglob("__pycache__")), [])
                     self.assertEqual(list(temp_state.iterdir()), [])
                     configured = subprocess.check_output(
                         ["git", "-C", str(fixture), "config", "--get", "core.hooksPath"], text=True

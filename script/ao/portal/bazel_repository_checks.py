@@ -85,6 +85,8 @@ def _prepare_runtime(environ: MutableMapping[str, str] | None = None) -> Path | 
     bytecode = temporary / "pycache"
     sys.pycache_prefix = str(bytecode)
     environment["PYTHONPYCACHEPREFIX"] = str(bytecode)
+    sys.dont_write_bytecode = False
+    environment.pop("PYTHONDONTWRITEBYTECODE", None)
     # Ruff and mypy honor these when no explicit cache option is passed.
     environment["RUFF_CACHE_DIR"] = str(temporary / "ruff-cache")
     environment["MYPY_CACHE_DIR"] = str(temporary / "mypy-cache")
@@ -359,6 +361,7 @@ def _live_reexec(arguments: Sequence[str]) -> tuple[int | None, list[str]]:
     # absent flag is the only loop guard.
     environment = dict(os.environ)
     environment[PROJECT_ROOT_ENV] = str(root)
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
     for index, value in enumerate(remaining[:-1]):
         if value in (_TOOL_MANIFEST_FLAG, "--ruff", "--mypy"):
             location = remaining[index + 1]

@@ -92,6 +92,7 @@ class NativePythonEnvironmentTest(unittest.TestCase):
                     [
                         sys.executable,
                         "-I",
+                        "-B",
                         "-c",
                         program,
                         str(PROJECT_ROOT / "script"),

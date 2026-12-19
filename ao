@@ -16,6 +16,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Resolve repository-relative portal and policy paths consistently.
 cd "$ROOT"
 
+# Bazel watches Python package directories for changes to import resolution.
+export PYTHONDONTWRITEBYTECODE=1
+
 if [[ "$(uname -s)" == "Darwin" ]]; then
     # Do not let Python modules from an ambient virtual environment shadow the
     # portal package. The Homebrew interpreter is selected by the macOS lock.

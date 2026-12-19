@@ -993,18 +993,22 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             self.assertEqual(self.run_quiet(explicit_scope("lib/sample/Sample.cpp"), report_only=True), 2)
         prepare.assert_called_once()
 
-    def test_lint_queries_select_the_windows_shell_without_admitting_ambient_rcs(self):
+    def test_lint_queries_use_the_prepared_state_root_and_windows_shell_without_ambient_overrides(self):
         owner = "@@//lib/sample:sample"
         self.inventories = (self.owner_inventory(owner, self.report(owner, "lib/sample/Sample.cpp")),)
         ambient = self.root / "ambient.bazelrc"
         ambient.write_text("build --aspects_parameters=aobus_lint_consumers=ambient\n", encoding="utf-8")
         child = (
             "import json,os; print(json.dumps({k: v for k, v in os.environ.items() "
-            "if k.upper() in {'BAZELRC', 'BAZEL_SH', 'AOBUS_BAZEL_LINT_CONFIGURATION'}}))"
+            "if k.upper() in {'BAZELRC', 'BAZEL_SH', 'AOBUS_STATE_ROOT', 'AOBUS_BAZEL_LINT_CONFIGURATION'}}))"
         )
         shell = self.root / "Git for Windows/usr/bin/bash.exe"
-        environment = {key: value for key, value in os.environ.items() if key.upper() != "BAZEL_SH"}
-        environment.update(BAZELRC=str(ambient), AOBUS_BAZEL_LINT_CONFIGURATION="lint-selection")
+        environment = {
+            key: value for key, value in os.environ.items() if key.upper() not in {"BAZEL_SH", "AOBUS_STATE_ROOT"}
+        }
+        environment.update(
+            BAZELRC=str(ambient), AOBUS_BAZEL_LINT_CONFIGURATION="lint-selection", LOCALAPPDATA=str(self.root)
+        )
         with (
             patch.dict(os.environ, environment, clear=True),
             patch.object(native, "native_platform", return_value="windows"),
@@ -1015,7 +1019,7 @@ class RunOrchestrationTest(_OrchestrationHarness, unittest.TestCase):
             self.assertEqual(self.real_run_process([sys.executable, "-c", child], stdout, stderr), 0)
         self.assertEqual(
             json.loads(stdout.read_text(encoding="utf-8")),
-            {"AOBUS_BAZEL_LINT_CONFIGURATION": "lint-selection", "BAZEL_SH": str(shell)},
+            {"AOBUS_STATE_ROOT": str(self.root / "Aobus"), "BAZEL_SH": str(shell)},
         )
         for command in self.commands:
             self.assertEqual(command[1:4], ["--nosystem_rc", "--nohome_rc", "--noworkspace_rc"])

@@ -434,13 +434,12 @@ def _new_run_dir(tree: Path, kind: str = "lint") -> Path:
 
 
 def _run_process(argv: Sequence[str], stdout: Path, stderr: Path) -> int:
-    # Queries share the governed rc isolation: ambient rc selection never
-    # reaches the Bazel client the lint portal launches.
+    # Changing AOBUS_STATE_ROOT between queries and builds makes Bazel resolve native dependencies again.
     with stdout.open("wb") as out, stderr.open("wb") as err:
         result = subprocess.run(
             list(argv),
             cwd=PROJECT_ROOT,
-            env=bazel_workspace.client_environment(isolate_rc=True),
+            env=bazel_workspace.launch_environment(isolate_rc=True),
             stdout=out,
             stderr=err,
             check=False,
