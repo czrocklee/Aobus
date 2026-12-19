@@ -359,6 +359,7 @@ def _live_reexec(arguments: Sequence[str]) -> tuple[int | None, list[str]]:
     # absent flag is the only loop guard.
     environment = dict(os.environ)
     environment[PROJECT_ROOT_ENV] = str(root)
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
     for index, value in enumerate(remaining[:-1]):
         if value in (_TOOL_MANIFEST_FLAG, "--ruff", "--mypy"):
             location = remaining[index + 1]

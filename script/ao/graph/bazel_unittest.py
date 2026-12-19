@@ -68,6 +68,7 @@ def _prepare_test_root() -> None:
     if temporary:
         # Keep bytecode out of the shared source tree, in or out of runfiles.
         sys.pycache_prefix = os.path.join(temporary, "pycache")
+        os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
 def _live_reexec(arguments: list[str]) -> int | None:

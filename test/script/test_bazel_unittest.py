@@ -28,7 +28,9 @@ class UnittestEntryTests(unittest.TestCase):
         _write(self.runfiles, _ENTRY, self.entry_source)
 
     def run_entry(self, *arguments, search=()):
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        env = dict(os.environ, TEST_TMPDIR=str(self.runfiles.parent))
+        env.pop("PYTHONDONTWRITEBYTECODE", None)
+        env.pop("PYTHONPYCACHEPREFIX", None)
         env["PYTHONPATH"] = os.pathsep.join(str(path) for path in (self.runfiles / "test/script", *search))
         env.pop("PYTHONHOME", None)
         env.pop("RUNFILES_DIR", None)
@@ -77,6 +79,7 @@ class UnittestEntryTests(unittest.TestCase):
         )
         result = self.run_entry()
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.runfiles / "script/__pycache__").exists())
 
     def test_live_target_runs_the_physical_module_not_a_passing_runfiles_copy(self):
         checkout = self.runfiles.parent / "checkout"
