@@ -2392,6 +2392,43 @@ namespace ao::tui::test
       fixture.runtime.views().trackListState(library.activeViewId()).presentation.isPreset(rt::BuiltinPreset::Albums));
   }
 
+  TEST_CASE("EventController - a custom view named Auto requires accepting its key")
+  {
+    auto fixture = EventControllerFixture{};
+    auto& workspace = fixture.runtime.workspace();
+    auto const id = rt::CustomPresetId{0xab};
+    REQUIRE(workspace.addCustomPreset({.label = "Auto", .spec = {.presetId = id}}));
+    auto library = fixture.makeLibrary();
+    auto const complete = [&library, &workspace](std::string_view draft, std::size_t cursor, bool /*deferQuick*/)
+    {
+      return completeCommandDraft(
+        library.textCatalog(), draft, cursor, {.customPresentations = workspace.customPresets()});
+    };
+    auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
+    auto const pin = rt::TrackPresetId{rt::BuiltinPreset::Songs};
+    fixture.listPresentations.setPresentationIdForList(rt::kAllTracksListId, pin);
+    typeCommand(controller, "view auto");
+    REQUIRE(fixture.shell.commandCompletion());
+
+    SECTION("Return alone does not interpret the label as a preset key")
+    {
+      auto const before = library.activePresentation().presetId;
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.activePresentation().isPreset(before));
+      CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) == pin);
+      CHECK(lastNotification(fixture) == "Unknown view auto");
+    }
+
+    SECTION("Tab inserts the canonical key before Return pins the preset")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Tab));
+      CHECK(fixture.shell.inputDraft() == "view 00000000000000ab");
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.activePresentation().isPreset(id));
+      CHECK(fixture.listPresentations.presentationIdForList(rt::kAllTracksListId) == rt::TrackPresetId{id});
+    }
+  }
+
   TEST_CASE("EventController - rejected presentation choices preserve the All Tracks view and pin")
   {
     auto fixture = EventControllerFixture{};

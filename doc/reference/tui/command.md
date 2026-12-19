@@ -33,7 +33,7 @@ Open Settings with `,` (`tui.shell.openSettings`), the status-bar `Settings` but
 
 ### Command prefixes
 
-Enter commands in the Command Palette (`:` by default). Input is ASCII case-insensitive after trimming, with or without a leading `:`; `/` is reserved for Quick Filter. The palette also searches localized action names and aliases (one row per action); `Enter` runs a complete typed command or activates the highlighted search result, while an unmatched draft warns without changing the active filter.
+Enter commands in the Command Palette (`:` by default). Command names are ASCII case-insensitive after trimming, with or without a leading `:`; `/` is reserved for Quick Filter. The palette also searches localized action names and aliases (one row per action); `Enter` runs a complete typed command or activates the highlighted search result, while an unmatched draft warns without changing the active filter.
 
 | Prefix              | Action                 |
 | ------------------- | ---------------------- |
@@ -43,7 +43,9 @@ Enter commands in the Command Palette (`:` by default). Input is ASCII case-inse
 | `view <id>`         | Set track presentation |
 | `sort <column-id>`  | Sort the active view   |
 
-- **Presentation commands (`presentation`, `preset`, `view`):** Accept exact [preset keys](../presentation/track-preset.md) (a built-in slug or 16 lowercase hex digits for a custom preset). Invalid or unknown custom keys leave the view, history, and saved preference unchanged. `list-order` (`Manual Order`) is listed in completion on All Tracks, but activating it on All Tracks warns and leaves the view, history, and preference unchanged.
+- **Presentation commands (`presentation`, `preset`, `view`):** Completion matches prefixes of [preset keys](../presentation/track-preset.md) (ASCII case-insensitive) and localized or custom names (Unicode case folding). Matching ignores leading ASCII whitespace in the argument and the name. Each row shows the key and original name. An exact key comes first, then full name matches, then other prefix matches. `Tab` replaces the argument with the highlighted key.
+  - `Enter` on the command alone opens view choices. After a space, `Enter` applies the highlighted view if the argument is empty or you moved the highlight. Otherwise it requires an exact key (a built-in slug or 16 lowercase hex digits for a custom preset), not a name.
+  - The TUI reports invalid, unknown, or unavailable keys without changing the view, workspace history, or saved preference. On All Tracks, `list-order` (`Manual Order`) appears in completion but is unavailable.
 - **Sort command (`sort`):** Accepts a visible sortable [track-field id](../library/model/track-field.md) (such as `title` or `display-track-number`, not localized labels or sort-field ids; `display-track-number` and `track-number` record their own column and direction arrow). The parser ASCII-lowercases `sort` arguments without Unicode case folding; completion matches ASCII-insensitive id prefixes or Unicode-caseless header prefixes and inserts the stable id. `Enter` on bare `:sort` opens column choices without sorting. When choosing a column, `Enter` uses a typed eligible id unless `Up`, `Down`, `PageUp`, `PageDown`, or a click moved the highlight; `Tab` inserts the highlighted completion and keeps the palette open. Repeating the active column id reverses sort direction; unknown/hidden ids warn without sorting.
 
 ### Command aliases

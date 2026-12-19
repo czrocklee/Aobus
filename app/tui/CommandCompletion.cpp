@@ -16,6 +16,7 @@
 #include <ao/rt/completion/CompletionText.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
+#include <ao/utility/String.h>
 #include <ao/utility/UnicodeText.h>
 
 #include <algorithm>
@@ -34,37 +35,18 @@ namespace ao::tui
 {
   namespace
   {
-    std::string_view commandDisplayText(std::string_view prefix)
+    CommandCompletionItem argumentItem(std::string_view const displayText,
+                                       std::string_view const insertText,
+                                       std::string_view const detail)
     {
-      if (!prefix.empty() && prefix.back() == ' ')
-      {
-        prefix.remove_suffix(1);
-      }
-
-      return prefix;
-    }
-
-    bool tryAppendItem(std::vector<CommandCompletionItem>& items,
-                       std::size_t const limit,
-                       std::string displayText,
-                       std::string insertText,
-                       std::string detail)
-    {
-      if (items.size() >= limit)
-      {
-        return false;
-      }
-
-      items.push_back(CommandCompletionItem{
+      return CommandCompletionItem{
         .completion =
           {
-            .displayText = std::move(displayText),
-            .insertText = std::move(insertText),
-            .detail = rt::CompletionDetail::makeResolvedText(std::move(detail)),
-            .rank = static_cast<std::uint32_t>(items.size()),
+            .displayText = std::string{displayText},
+            .insertText = std::string{insertText},
+            .detail = rt::CompletionDetail::makeResolvedText(std::string{detail}),
           },
-      });
-      return true;
+      };
     }
 
     enum class MatchRank : std::uint8_t
@@ -162,7 +144,7 @@ namespace ao::tui
                 {
                   .displayText = name,
                   .insertText = std::string{spelling},
-                  .detail = rt::CompletionDetail::makeResolvedText(":" + std::string{commandDisplayText(spelling)}),
+                  .detail = rt::CompletionDetail::makeResolvedText(":" + std::string{utility::trim(spelling)}),
                 },
               .command = std::cref(spec),
             },
@@ -192,52 +174,95 @@ namespace ao::tui
           break;
         }
 
-        candidate.item.completion.rank = static_cast<std::uint32_t>(items.size());
         items.push_back(std::move(candidate.item));
       }
     }
 
+    std::string_view skipLeadingWhitespace(std::string_view text) noexcept
+    {
+      while (!text.empty() && utility::isAsciiWhitespace(text.front()))
+      {
+        text.remove_prefix(1);
+      }
+
+      return text;
+    }
+
     void appendPresentationItems(std::vector<CommandCompletionItem>& items,
                                  i18n::MessageCatalog const& textCatalog,
-                                 CommandCompletionContext const& context,
-                                 std::string_view const prefix,
+                                 std::span<rt::CustomTrackPresentationPreset const> const customPresets,
+                                 std::string_view const argument,
                                  std::size_t const limit)
     {
-      for (auto const& preset : context.builtinPresentations)
+      auto const prefix = skipLeadingWhitespace(argument);
+      auto const typedKey = utility::trim(prefix);
+      auto const labelPrefix = commandSearchKey(prefix);
+      std::size_t exactMatches = 0;
+
+      auto const offer = [&](std::string_view key, std::string_view label, std::string_view labelKey)
       {
-        if (items.size() >= limit)
+        auto position = items.size();
+
+        if (key == typedKey)
+        {
+          if (!items.empty() && items.front().completion.insertText == key)
+          {
+            return;
+          }
+
+          position = 0;
+          ++exactMatches;
+        }
+        else if (!prefix.empty() && labelKey == labelPrefix)
+        {
+          position = exactMatches++;
+        }
+        else if (!labelKey.starts_with(labelPrefix) && !rt::startsWithCompletionPrefixInsensitive(key, prefix))
+        {
+          return;
+        }
+
+        if (position >= limit)
+        {
+          return;
+        }
+
+        if (items.size() == limit)
+        {
+          items.pop_back();
+        }
+
+        items.insert(items.begin() + static_cast<std::ptrdiff_t>(position), argumentItem(key, key, label));
+      };
+
+      for (auto const& preset : rt::builtinTrackPresentationPresets())
+      {
+        if (prefix.empty() && items.size() == limit)
         {
           return;
         }
 
         auto const id = preset.presetId();
-
-        if (auto const key = std::string{rt::builtinPresetKey(id)};
-            rt::startsWithCompletionPrefixInsensitive(key, prefix))
-        {
-          auto const text = uimodel::builtinTrackPresentation(textCatalog, id);
-
-          if (!tryAppendItem(items, limit, key, key, std::string{text.label}))
-          {
-            return;
-          }
-        }
+        auto const label = uimodel::builtinTrackPresentation(textCatalog, id).label;
+        offer(rt::builtinPresetKey(id), label, commandSearchKey(skipLeadingWhitespace(label)));
       }
 
-      for (auto const& preset : context.customPresentations)
+      for (auto const& preset : customPresets)
       {
-        if (items.size() >= limit)
+        if (prefix.empty() && items.size() == limit)
         {
           return;
         }
 
-        if (auto const key = rt::trackPresetKey(preset.presetId());
-            rt::startsWithCompletionPrefixInsensitive(key, prefix))
+        auto const key = rt::trackPresetKey(preset.presetId());
+
+        if (auto const labelKeyRes = utility::makeUtf8CaselessKey(skipLeadingWhitespace(preset.label)); labelKeyRes)
         {
-          if (!tryAppendItem(items, limit, key, key, preset.label))
-          {
-            return;
-          }
+          offer(key, preset.label, *labelKeyRes);
+        }
+        else
+        {
+          offer(key, {}, {});
         }
       }
     }
@@ -252,15 +277,17 @@ namespace ao::tui
 
       for (auto const column : columns)
       {
+        if (items.size() >= limit)
+        {
+          return;
+        }
+
         auto const id = rt::trackFieldId(column);
         auto const label = uimodel::trackFieldLabel(textCatalog, column);
 
         if (rt::startsWithCompletionPrefixInsensitive(id, prefix) || commandSearchKey(label).starts_with(key))
         {
-          if (!tryAppendItem(items, limit, std::string{label}, std::string{id}, std::string{id}))
-          {
-            break;
-          }
+          items.push_back(argumentItem(label, id, id));
         }
       }
     }
@@ -272,6 +299,11 @@ namespace ao::tui
       if (items.empty())
       {
         return {};
+      }
+
+      for (std::size_t index = 0; index < items.size(); ++index)
+      {
+        items[index].completion.rank = static_cast<std::uint32_t>(index);
       }
 
       return {
@@ -369,7 +401,23 @@ namespace ao::tui
     }
     else if (spec->action == CommandAction::SetPresentation)
     {
-      appendPresentationItems(items, textCatalog, context, beforeCaret.substr(replaceBegin), limit);
+      appendPresentationItems(items, textCatalog, context.customPresentations, beforeCaret.substr(replaceBegin), limit);
+
+      if (items.empty())
+      {
+        return {};
+      }
+
+      // A leading combining mark can join the separator. Replace that whole grapheme, not just the mark.
+      if (auto const boundaryRes = utility::isUtf8GraphemeBoundary(draft, replaceBegin); boundaryRes && !*boundaryRes)
+      {
+        for (auto& item : items)
+        {
+          item.completion.insertText.insert(0, 1, ' ');
+        }
+
+        return buildResponse(replaceBegin - 1, draft.size(), std::move(items));
+      }
     }
     else if (spec->action == CommandAction::SortColumn)
     {

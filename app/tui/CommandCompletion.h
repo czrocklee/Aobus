@@ -23,7 +23,6 @@ namespace ao::tui
 
   struct CommandCompletionContext final
   {
-    std::span<rt::TrackPresentationPreset const> builtinPresentations{};
     std::span<rt::CustomTrackPresentationPreset const> customPresentations{};
     std::span<rt::TrackField const> sortableColumns{};
     FilterQuery filterCompleter{};

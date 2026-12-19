@@ -24,6 +24,7 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -35,10 +36,15 @@ namespace ao::tui::test
   {
     std::optional<CommandCompletionResult> completeDraft(i18n::MessageCatalog const& catalog,
                                                          std::string_view draft,
-                                                         CommandCompletionContext const& context,
+                                                         CommandCompletionContext const& context = {},
                                                          std::size_t limit = kInputCompletionResultLimit)
     {
       return completeCommandDraft(catalog, draft, draft.size(), context, limit).optResult;
+    }
+
+    rt::CustomTrackPresentationPreset customView(std::uint64_t id, std::string_view label)
+    {
+      return {.label = std::string{label}, .spec = {.presetId = rt::CustomPresetId{id}}};
     }
 
     std::vector<std::string> insertTexts(CommandCompletionResult const& result)
@@ -122,24 +128,17 @@ namespace ao::tui::test
 
   TEST_CASE("CommandCompletion - completes presentation ids after view commands")
   {
-    auto const optResult =
-      completeDraft(ao::test::englishMessageCatalog(),
-                    "view al",
-                    CommandCompletionContext{.builtinPresentations = rt::builtinTrackPresentationPresets()});
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const optResult = completeDraft(catalog, "view al");
 
     REQUIRE(optResult);
     CHECK(optResult->replaceBegin == 5);
     CHECK(optResult->replaceEnd == 7);
-    CHECK(optResult->items[0].completion.insertText == "albums");
-    CHECK(uimodel::completionDetail(ao::test::englishMessageCatalog(), optResult->items[0].completion.detail) ==
-          "Albums");
+    REQUIRE(insertTexts(*optResult) == std::vector<std::string>{"albums"});
+    CHECK(uimodel::completionDetail(catalog, optResult->items.front().completion.detail) == "Albums");
 
     // The current preset id is one complete token even with the caret inside it.
-    auto const interior =
-      completeCommandDraft(ao::test::englishMessageCatalog(),
-                           "view artists",
-                           7,
-                           CommandCompletionContext{.builtinPresentations = rt::builtinTrackPresentationPresets()});
+    auto const interior = completeCommandDraft(catalog, "view artists", 7, {});
     auto const& optInterior = interior.optResult;
     REQUIRE(optInterior);
     CHECK(optInterior->replaceBegin == 5);
@@ -156,6 +155,168 @@ namespace ao::tui::test
     CHECK(shell.inputField().cursor() == 12);
   }
 
+  TEST_CASE("CommandCompletion - a localized view prefix offers matching built-in keys")
+  {
+    constexpr auto kDraft = std::string_view{"PrEsEt 古典：作"};
+    auto const catalog = ao::test::messageCatalog("zh-Hans");
+    auto const optResult = completeDraft(catalog, kDraft);
+
+    REQUIRE(optResult);
+    CHECK(optResult->replaceBegin == 7);
+    CHECK(optResult->replaceEnd == kDraft.size());
+    REQUIRE(insertTexts(*optResult) == std::vector<std::string>{"classical-composers", "classical-works"});
+    CHECK(optResult->items.front().completion.displayText == "classical-composers");
+    CHECK(uimodel::completionDetail(catalog, optResult->items.front().completion.detail) == "古典：作曲家");
+  }
+
+  TEST_CASE("CommandCompletion - duplicate custom view labels keep distinct keys after Unicode case folding")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const custom = std::array{customView(0xab, "Straße Live"), customView(0xac, "Straße Live")};
+    auto const optResult = completeDraft(catalog, "presentation STRASSE L", {.customPresentations = custom});
+
+    REQUIRE(optResult);
+    REQUIRE(insertTexts(*optResult) == std::vector<std::string>{"00000000000000ab", "00000000000000ac"});
+    CHECK(optResult->items.front().completion.displayText == "00000000000000ab");
+    CHECK(optResult->items.back().completion.displayText == "00000000000000ac");
+    CHECK(uimodel::completionDetail(catalog, optResult->items.back().completion.detail) == "Straße Live");
+  }
+
+  TEST_CASE("CommandCompletion - complete view names displace only the last prefix matches")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const custom = std::array{
+      customView(1, "Live 01"),
+      customView(2, "Live 02"),
+      customView(3, "Live 03"),
+      customView(4, "Live"),
+      customView(5, "LIVE"),
+    };
+    auto const optResult = completeDraft(catalog, "view live", {.customPresentations = custom}, 3);
+    REQUIRE(optResult);
+    CHECK(insertTexts(*optResult) ==
+          std::vector<std::string>{"0000000000000004", "0000000000000005", "0000000000000001"});
+  }
+
+  TEST_CASE("CommandCompletion - view matching ignores only leading ASCII whitespace and preserves the name")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const custom = std::array{
+      customView(1, "Live  Set"),
+      customView(2, " Live"),
+      customView(3, "\tLive Show"),
+      customView(4, "\u00a0Live"),
+    };
+    auto const context = CommandCompletionContext{.customPresentations = custom};
+    auto const optResult = completeDraft(catalog, "view   Live", context);
+    REQUIRE(optResult);
+    REQUIRE(insertTexts(*optResult) ==
+            std::vector<std::string>{"0000000000000002", "0000000000000001", "0000000000000003"});
+    CHECK(uimodel::completionDetail(catalog, optResult->items.front().completion.detail) == " Live");
+
+    auto const optTrailing = completeDraft(catalog, "preset Live ", context);
+    REQUIRE(optTrailing);
+    CHECK(insertTexts(*optTrailing) == std::vector<std::string>{"0000000000000001", "0000000000000003"});
+    auto const optMultiword = completeDraft(catalog, "presentation Live S", context);
+    REQUIRE(optMultiword);
+    CHECK(insertTexts(*optMultiword) == std::vector<std::string>{"0000000000000003"});
+  }
+
+  TEST_CASE("CommandCompletion - a combining mark on the view separator does not prevent accepting the key")
+  {
+    auto const custom = std::array{customView(1, "\u0301Solo")};
+    auto shell = ShellInteractionModel{};
+    shell.beginInput(ShellInputMode::Command, "view \u0301So");
+    shell.updateCommandCompletion(completeCommandDraft(ao::test::englishMessageCatalog(),
+                                                       shell.inputDraft(),
+                                                       shell.inputField().cursor(),
+                                                       {.customPresentations = custom}));
+    REQUIRE(shell.commandCompletion());
+    REQUIRE(shell.tryApplyCommandCompletion());
+    CHECK(shell.inputDraft() == "view 0000000000000001");
+    CHECK(shell.inputField().cursor() == shell.inputDraft().size());
+  }
+
+  TEST_CASE("CommandCompletion - an exact view key precedes matching names even beyond the result limit")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const custom = std::array{
+      customView(2, "00000000000000ab live"),
+      customView(1, "00000000000000ab"),
+      customView(0xab, "By artist"),
+    };
+    auto const context = CommandCompletionContext{.customPresentations = custom};
+    auto const optResult = completeDraft(catalog, "view 00000000000000ab", context);
+    REQUIRE(optResult);
+    REQUIRE(insertTexts(*optResult) ==
+            std::vector<std::string>{"00000000000000ab", "0000000000000001", "0000000000000002"});
+    CHECK(uimodel::completionDetail(catalog, optResult->items.front().completion.detail) == "By artist");
+
+    auto const optLimited = completeDraft(catalog, "view 00000000000000ab", context, 2);
+    REQUIRE(optLimited);
+    CHECK(insertTexts(*optLimited) == std::vector<std::string>{"00000000000000ab", "0000000000000001"});
+
+    auto const optSingle = completeDraft(catalog, "view 00000000000000ab", context, 1);
+    REQUIRE(optSingle);
+    CHECK(insertTexts(*optSingle) == std::vector<std::string>{"00000000000000ab"});
+  }
+
+  TEST_CASE("CommandCompletion - an exact view key uses only the first definition of a repeated ID")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const custom = std::array{customView(0xab, "By artist"), customView(0xab, "By album")};
+    auto const limit = GENERATE(std::size_t{1}, kInputCompletionResultLimit);
+    auto const optResult = completeDraft(catalog, "view 00000000000000ab", {.customPresentations = custom}, limit);
+
+    REQUIRE(optResult);
+    REQUIRE(insertTexts(*optResult) == std::vector<std::string>{"00000000000000ab"});
+    CHECK(uimodel::completionDetail(catalog, optResult->items.front().completion.detail) == "By artist");
+  }
+
+  TEST_CASE("CommandCompletion - built-in and custom views share one ordered list")
+  {
+    auto const catalog = ao::test::messageCatalog("zh-Hans");
+    auto const custom = std::array{customView(1, "Albums by date"), customView(2, "Albums by title")};
+    auto const context = CommandCompletionContext{.customPresentations = custom};
+
+    SECTION("built-in matches can fill the result limit")
+    {
+      auto const optResult = completeDraft(catalog, "view   ", context, 2);
+      REQUIRE(optResult);
+      CHECK(insertTexts(*optResult) == std::vector<std::string>{"library", "list-order"});
+    }
+
+    SECTION("custom matches fill the remaining slots in workspace order")
+    {
+      auto const optResult = completeDraft(catalog, "view  AL", context, 2);
+      REQUIRE(optResult);
+      CHECK(insertTexts(*optResult) == std::vector<std::string>{"albums", "0000000000000001"});
+    }
+
+    SECTION("a padded key precedes matching custom names")
+    {
+      auto const optResult = completeDraft(catalog, "preset albums ", context);
+      REQUIRE(optResult);
+      CHECK(insertTexts(*optResult) == std::vector<std::string>{"albums", "0000000000000001", "0000000000000002"});
+    }
+  }
+
+  TEST_CASE("CommandCompletion - a malformed custom name leaves its key and other names searchable")
+  {
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const custom = std::array{customView(0xab, "Live\xff"), customView(2, "Live set")};
+    auto const context = CommandCompletionContext{.customPresentations = custom};
+    auto const optByName = completeDraft(catalog, "view Live", context);
+    REQUIRE(optByName);
+    CHECK(insertTexts(*optByName) == std::vector<std::string>{"0000000000000002"});
+
+    auto const* const draft = GENERATE("view 00000000000000a", "view 00000000000000ab");
+    auto const optByKey = completeDraft(catalog, draft, context);
+    REQUIRE(optByKey);
+    REQUIRE(insertTexts(*optByKey) == std::vector<std::string>{"00000000000000ab"});
+    CHECK(uimodel::completionDetail(catalog, optByKey->items.front().completion.detail).empty());
+  }
+
   TEST_CASE("CommandCompletion - returns no filter result without a filter completion provider")
   {
     constexpr auto kDraft = std::string_view{"filter Road Trips"};
@@ -168,14 +329,14 @@ namespace ao::tui::test
 
   TEST_CASE("CommandCompletion - returns no result for unmatched command and presentation prefixes")
   {
-    auto const miss = completeCommandDraft(ao::test::englishMessageCatalog(), "zzz", 3, {});
+    auto const& catalog = ao::test::englishMessageCatalog();
+    auto const miss = completeCommandDraft(catalog, "zzz", 3, {});
     CHECK(miss.source == CommandCompletionSource::Command);
     CHECK(miss.status.isDefinitive());
     CHECK_FALSE(miss.optResult);
-    CHECK_FALSE(completeDraft(ao::test::englishMessageCatalog(), "zzzzzz", CommandCompletionContext{}));
-    CHECK_FALSE(completeDraft(ao::test::englishMessageCatalog(),
-                              "view zzz",
-                              CommandCompletionContext{.builtinPresentations = rt::builtinTrackPresentationPresets()}));
+    CHECK_FALSE(completeDraft(catalog, "zzzzzz"));
+    CHECK_FALSE(completeDraft(catalog, "view zzz"));
+    CHECK_FALSE(completeDraft(catalog, "view 00000000000000ab"));
   }
 
   TEST_CASE("CommandCompletion - offers multi-word exact aliases from a prefix")
@@ -404,14 +565,12 @@ namespace ao::tui::test
 
   TEST_CASE("CommandCompletion - custom presentation uses its id and label")
   {
-    auto const custom = std::vector<rt::CustomTrackPresentationPreset>{
-      {.label = "My listening view", .spec = {.presetId = rt::CustomPresetId{0xabcdef}}},
-    };
-    auto const optResult = completeDraft(
-      ao::test::englishMessageCatalog(), "view 0000", CommandCompletionContext{.customPresentations = custom});
+    auto const custom = std::array{customView(0xabcdef, "My listening view")};
+    auto const optResult =
+      completeDraft(ao::test::englishMessageCatalog(), "view 0000000000AB", {.customPresentations = custom});
     REQUIRE(optResult);
     CHECK(optResult->replaceBegin == 5);
-    CHECK(optResult->replaceEnd == 9);
+    CHECK(optResult->replaceEnd == 17);
     REQUIRE(optResult->items.size() == 1);
     CHECK(optResult->items.front().completion.displayText == "0000000000abcdef");
     CHECK(optResult->items.front().completion.insertText == "0000000000abcdef");
@@ -423,7 +582,6 @@ namespace ao::tui::test
   {
     std::size_t calls = 0;
     auto const context = CommandCompletionContext{
-      .builtinPresentations = rt::builtinTrackPresentationPresets(),
       .filterCompleter =
         [&calls](std::string_view, std::size_t, std::size_t)
       {
