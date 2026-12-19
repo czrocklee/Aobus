@@ -401,6 +401,11 @@ namespace ao::tui
     return 0;
   }
 
+  std::string flattenCellText(std::string_view const value)
+  {
+    return normalizeLineBreaks(value, CellLineBreaks::Flatten);
+  }
+
   std::int32_t cellWidth(std::string_view const value)
   {
     return static_cast<std::int32_t>(ftxui::string_width(value));

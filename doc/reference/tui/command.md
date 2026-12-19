@@ -182,7 +182,8 @@ Overlay-specific controls:
 
 - **Detail sidebar (`d` or divider arrow):** Stays open across `Escape`, temporary popovers, and workspace table gestures.
 - **Output (`o`):** Opens on the confirmed device/profile when listed, leaving focus clear during a pending request or missing named PipeWire route (`Enter` is a no-op until a row is focused). `Enter` on a device/profile selects it and closes; `Enter` on `Let system use other outputs` toggles route permission and keeps the popover open.
-- **Views (`p`), Pipeline (`a`), Notifications (`n`), Help (`?` / `F1`):** `Escape` closes; `Enter` activates in Views; `x` hides eligible entries in Notifications; navigation keys scroll Help.
+- **Notifications (`n`):** Focus starts on the dismissible compact status or the first clearable detail. `Up`/`Down` or `k`/`j` move between dismissible rows, skipping pinned details and running tasks. At either end they scroll one line instead. `PageUp`/`PageDown`, `Home`/`End`, and the wheel scroll without moving focus. `x` hides the focused row only while it is visible. Clicking a dismissible row hides it directly. Hiding the compact status leaves the details available. `Escape` closes the panel.
+- **Views (`p`), Pipeline (`a`), Help (`?` / `F1`):** `Escape` closes; `Enter` activates in Views; navigation keys scroll Help.
 
 ### Playback mode codes
 

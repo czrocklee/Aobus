@@ -40,18 +40,13 @@ namespace ao::uimodel
       double fraction = 0.0;
     };
 
-    void handleFeedChanged(rt::NotificationFeedState const& feed);
-    void handleNotificationPosted(rt::NotificationFeedState const& feed, rt::NotificationId id);
-    bool shouldRefreshVisibleTransient(rt::NotificationFeedUpdate const& update) const;
+    rt::NotificationEntry const* visibleInfoSource(rt::NotificationFeedState const& feed) const;
     bool isLibraryTaskActive() const noexcept;
     void projectLibraryProgress(LibraryProgressState const& progress);
     void projectDetail(rt::NotificationFeedState const& feed);
-    void projectPersistentCompact(rt::NotificationFeedState const& feed);
+    void projectPersistentCompact(rt::NotificationFeedState const& feed, bool keepInfoIfEmpty = false);
     void projectNotificationCompact(rt::NotificationEntry const& entry);
     void setCompact(ActivityCompactState compact, std::vector<rt::NotificationId> sourceIds = {});
-    bool hasPresentedCompactSource(std::vector<rt::NotificationId> const& sourceIds,
-                                   rt::NotificationFeedState const& feed) const;
-    bool hasOnlyHiddenCompactSources(std::vector<rt::NotificationId> const& sourceIds) const;
     bool isCompactSourceHidden(rt::NotificationId id) const;
     void rememberHiddenCompactSources();
     void pruneHiddenSources(rt::NotificationFeedState const& feed);

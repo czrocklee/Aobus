@@ -57,6 +57,8 @@ namespace ao::uimodel
   {
     ActivityCompactState compact{};
     ActivityDetailState detail{};
+    // A compact dismissal can hide multiple sources, even when replacement text is identical.
+    std::uint64_t compactRevision = 0;
   };
 
   inline constexpr std::chrono::milliseconds kActivityStatusDefaultAutoDismissTimeout{5000};

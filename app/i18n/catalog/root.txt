@@ -641,7 +641,7 @@ root:table {
     tui_shell_help_playback { "playback" }
     tui_shell_help_quit { "exit" }
     tui_shell_help_footer { "{closeKey} close" }
-    tui_shell_notification_footer { "{toggleState, select, bound {{toggleKey} toggle  } other {}}{hideKey} hide compact  click clearable row  {closeKey} close" }
+    tui_shell_notification_footer { "{target, select, compact {↑↓ or j/k move  {hideKey} hide summary  } detail {↑↓ or j/k move  {hideKey} hide row  } offscreen {↑↓ or j/k move  } other {}}{closeKey} close" }
     tui_library_detail { "library" }
     tui_library_no_sections { "No sections in this view" }
     tui_library_no_section_selected { "No section selected" }

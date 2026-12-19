@@ -152,6 +152,40 @@ namespace ao::i18n::test
     }
   }
 
+  TEST_CASE("MessageCatalog - notification navigation names the movement action even with focus offscreen")
+  {
+    struct MovementHint final
+    {
+      std::string_view locale;
+      std::string_view hint;
+    };
+
+    for (auto const& [locale, hint] : std::array{
+           MovementHint{"en", "↑↓ or j/k move"},
+           MovementHint{"de", "↑↓ oder j/k bewegen"},
+           MovementHint{"es", "↑↓ o j/k mover"},
+           MovementHint{"fr", "↑↓ ou j/k déplacer"},
+           MovementHint{"ja", "↑↓ または j/k 移動"},
+           MovementHint{"zh-Hans", "↑↓ 或 j/k 移动"},
+           MovementHint{"zh-Hant", "↑↓ 或 j/k 移動"},
+         })
+    {
+      auto const catalogRes = MessageCatalog::create(locale);
+      REQUIRE(catalogRes);
+
+      for (auto const* target : {"compact", "detail", "offscreen"})
+      {
+        CAPTURE(locale, target);
+        auto const footer = requiredFormat(*catalogRes,
+                                           MessageId::TuiShellNotificationFooter,
+                                           {{"target", target}, {"hideKey", "<hide>"}, {"closeKey", "Esc"}});
+        CHECK(footer.contains(hint));
+        CHECK(footer.contains("<hide>") == (std::string_view{target} != "offscreen"));
+        CHECK(footer.contains("Esc"));
+      }
+    }
+  }
+
   TEST_CASE("MessageCatalog - Settings steps use singular and plural forms")
   {
     struct Forms final

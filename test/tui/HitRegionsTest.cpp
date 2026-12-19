@@ -3,7 +3,6 @@
 
 #include "tui/HitRegions.h"
 
-#include "tui/NotificationCenterPanel.h"
 #include "tui/OutputDevicePanel.h"
 #include "tui/PresentationPanel.h"
 #include "tui/TrackTable.h"
@@ -59,7 +58,6 @@ namespace ao::tui::test
     regions.playbackModeBox = {.x_min = 20, .x_max = 23, .y_min = 0, .y_max = 0};
     regions.outputDeviceRows.push_back(OutputDeviceRowHitRegion{.rowIndex = 1});
     regions.presentationRows.push_back(PresentationRowHitRegion{.rowIndex = 2});
-    regions.notificationDetailRows.push_back(NotificationDetailRowHitRegion{.dismissible = true});
     regions.trackColumnResizeHandles.push_back(TrackColumnResizeHandle{});
     regions.trackSectionRows.push_back(TrackSectionRowHitRegion{.sectionIndex = 3});
 
@@ -68,7 +66,6 @@ namespace ao::tui::test
     CHECK(regions.playbackModeBox.IsEmpty());
     CHECK(regions.outputDeviceRows.empty());
     CHECK(regions.presentationRows.empty());
-    CHECK(regions.notificationDetailRows.empty());
     CHECK(regions.trackColumnResizeHandles.empty());
     CHECK(regions.trackSectionRows.empty());
     CHECK(regions.presentationButtonBox.IsEmpty());

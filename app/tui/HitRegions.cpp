@@ -61,7 +61,6 @@ namespace ao::tui
     trackRows.clear();
     outputDeviceRows.clear();
     presentationRows.clear();
-    notificationDetailRows.clear();
     trackColumnResizeHandles.clear();
     trackSectionRows.clear();
   }

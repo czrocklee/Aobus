@@ -501,6 +501,7 @@ namespace ao::tui
       return;
     }
 
+    _notificationCenter = {};
     openOverlay(Overlay::Notifications);
   }
 
@@ -1453,9 +1454,9 @@ namespace ao::tui
         case Overlay::ListChooser:
         case Overlay::PresentationPanel: tryMoveOverlaySelection(wheel); break;
         case Overlay::OutputDevices: _outputDevices.tryMoveSelection(wheel); break;
+        case Overlay::Notifications: _notificationCenter.scroll(wheel * _preferences.wheelStep); break;
         case Overlay::QualityPanel:
         case Overlay::Help:
-        case Overlay::Notifications:
           _shell.scrollOverlay(wheel * _preferences.wheelStep,
                                _hitRegions.overlayPanel.contentBox.y_max - _hitRegions.overlayPanel.contentBox.y_min);
           break;
@@ -1903,22 +1904,8 @@ namespace ao::tui
 
     if (_shell.overlay() == Overlay::Notifications)
     {
-      auto const hitRegionIt = std::ranges::find_if(_hitRegions.notificationDetailRows,
-                                                    [&](NotificationDetailRowHitRegion const& hitRegion)
-                                                    { return contains(hitRegion.box, mouse.x, mouse.y); });
-
-      if (hitRegionIt != _hitRegions.notificationDetailRows.end())
-      {
-        if (hitRegionIt->dismissible)
-        {
-          _activityStatusViewModel.hideDetailNotification(hitRegionIt->id);
-          return true;
-        }
-
-        return true;
-      }
-
-      return false;
+      _notificationCenter.dismissAt(_activityStatusViewModel, mouse.x, mouse.y);
+      return true;
     }
 
     auto const& viewportBox = _hitRegions.overlayPanel.navigationBox;
@@ -2153,7 +2140,11 @@ namespace ao::tui
     auto pageRows = navigationPageRows(picker || overlay == Overlay::Help ? _hitRegions.overlayPanel.navigationBox
                                                                           : _hitRegions.overlayPanel.box);
 
-    if (overlay == Overlay::OutputDevices)
+    if (overlay == Overlay::Notifications)
+    {
+      pageRows = navigationPageRows(_notificationCenter.viewport());
+    }
+    else if (overlay == Overlay::OutputDevices)
     {
       auto const visibleRows = std::ranges::count_if(
         _hitRegions.outputDeviceRows, [](OutputDeviceRowHitRegion const& row) { return !row.box.IsEmpty(); });
@@ -2176,9 +2167,20 @@ namespace ao::tui
       case Overlay::ListChooser:
       case Overlay::PresentationPanel: tryMoveOverlaySelection(*optDelta); break;
       case Overlay::OutputDevices: _outputDevices.tryMoveSelection(*optDelta); break;
+      case Overlay::Notifications:
+        if (event == ftxui::Event::PageUp || event == ftxui::Event::PageDown || event == ftxui::Event::Home ||
+            event == ftxui::Event::End)
+        {
+          _notificationCenter.scroll(*optDelta);
+        }
+        else
+        {
+          _notificationCenter.moveFocus(*optDelta);
+        }
+
+        break;
       case Overlay::Help:
       case Overlay::QualityPanel:
-      case Overlay::Notifications:
         _shell.scrollOverlay(
           *optDelta, _hitRegions.overlayPanel.contentBox.y_max - _hitRegions.overlayPanel.contentBox.y_min);
         break;
@@ -2216,11 +2218,7 @@ namespace ao::tui
 
     if (_shell.overlay() == Overlay::Notifications && event == ftxui::Event::Character("x"))
     {
-      if (_activityStatusViewModel.viewState().compact.dismissible)
-      {
-        _activityStatusViewModel.dismissCompact();
-      }
-
+      _notificationCenter.dismissFocused(_activityStatusViewModel);
       return true;
     }
 

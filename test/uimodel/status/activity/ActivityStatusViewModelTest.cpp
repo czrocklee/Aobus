@@ -141,12 +141,14 @@ namespace ao::uimodel::test
 
       REQUIRE(latest.compact.text == "Saved playlist");
       REQUIRE(latest.compact.optAutoDismissTimeout);
+      auto const revision = latest.compactRevision;
 
       now += kActivityStatusDefaultAutoDismissTimeout - std::chrono::milliseconds{1};
       request.message = "Background task advanced";
       notifications.createOrUpdate(reportKey, request);
 
       CHECK(latest.compact.text == "Saved playlist");
+      CHECK(latest.compactRevision == revision);
 
       now += std::chrono::milliseconds{1};
       CHECK(viewModel.tryAutoDismissCompactIfDue());
@@ -212,6 +214,13 @@ namespace ao::uimodel::test
     CHECK(latest.compact.text == "Second warning");
     REQUIRE(notifications.feed().entries.size() == 1);
     CHECK(notifications.feed().entries.front().id == secondId);
+
+    auto const revision = latest.compactRevision;
+    notifications.post(rt::NotificationSeverity::Warning, "Second warning", rt::NotificationLifetime::history());
+    REQUIRE(latest.detail.items.size() == 1);
+    CHECK(latest.detail.items.front().id != secondId);
+    CHECK(latest.compact.text == "Second warning");
+    CHECK(latest.compactRevision != revision);
   }
 
   TEST_CASE("ActivityStatusViewModel - projects events from LibraryJobs")
