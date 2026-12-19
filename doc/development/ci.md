@@ -105,4 +105,7 @@ Manual **CI** dispatch with `r2=true` writes to an isolated
 `bazel-ci-validation/` prefix and requires a live proxy URL and a clean upload
 drain on shutdown. Because `bazel-remote` ships no native Windows binary, the
 Windows job runs the verified Linux binary inside a throwaway WSL2 distribution
-at `grpc://127.0.0.1:9092` using the Git for Windows CA bundle.
+using the Git for Windows CA bundle. Bazel there reaches it at
+`http://127.0.0.1:9090` rather than gRPC: Bazel 9's gRPC client waits without
+a bound for channel termination after a finished command, which hung Windows
+jobs.

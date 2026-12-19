@@ -853,8 +853,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # bazel-remote has no Windows build: the helper hosts the pinned Linux
-      # binary in WSL2. Same-repository PRs consume main's cache without uploaders;
-      # fork PRs receive no binding. Manual runs retain isolated writer prefixes.
+      # binary in WSL2 and publishes its HTTP endpoint. Same-repository PRs
+      # consume main's cache without uploaders; fork PRs receive no binding.
+      # Manual runs retain isolated writer prefixes.
       - name: Start Bazel remote cache
         id: bazel-remote
         if: >-
