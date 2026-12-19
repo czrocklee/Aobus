@@ -368,7 +368,7 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    library.setFilterDraft("unchanged track filter");
+    library.setFilterDraft({.text = "unchanged track filter"});
     auto keymap = uimodel::KeymapModel{defaultKeymap()};
     keymap.applyOverrides({{"tui.library.openQuickFilter", {"F4"}}});
     auto const plan = KeymapPlan{keymap};
@@ -420,6 +420,49 @@ namespace ao::tui::test
     fixture.shell.openOverlay(Overlay::Help);
     renderStatus();
     CHECK(fixture.hitRegions.navigationSearchBox.IsEmpty());
+  }
+
+  TEST_CASE("PinnedNavigation - Quick Filter shortcut respects navigation search")
+  {
+    using ftxui::Event;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    updateGeometry(fixture);
+    REQUIRE(fixture.hitRegions.navigationLayout.docked);
+    REQUIRE(events.tryHandleEvent(Event::Character(':')));
+    REQUIRE(events.tryHandleEvent(Event::Character("filter Fi")));
+    REQUIRE(events.tryHandleEvent(Event::Return));
+    REQUIRE(library.filterDraft() == "Fi");
+    REQUIRE(events.tryHandleEvent(Event::Character('m')));
+    auto const marked = library.markedIds();
+    REQUIRE(marked.size() == 1);
+    REQUIRE(events.tryHandleEvent(Event::Character('l')));
+    REQUIRE(fixture.shell.isNavigationFocused());
+
+    SECTION("F opens the current filter and Escape preserves it")
+    {
+      REQUIRE(events.tryHandleEvent(Event::Character('F')));
+      REQUIRE(fixture.shell.inputMode() == ShellInputMode::QuickFilter);
+      CHECK(fixture.shell.isTracksFocused());
+      CHECK(fixture.shell.inputDraft() == "Fi");
+      CHECK_FALSE(fixture.shell.isInputTouched());
+      REQUIRE(events.tryHandleEvent(Event::Escape));
+      CHECK_FALSE(fixture.shell.isInputActive());
+    }
+
+    SECTION("F is text in navigation search")
+    {
+      REQUIRE(events.tryHandleEvent(Event::Character('/')));
+      REQUIRE(library.navigation().search().isActive());
+      REQUIRE(events.tryHandleEvent(Event::Character('F')));
+      CHECK(library.navigation().search().query() == "F");
+      CHECK(fixture.shell.isNavigationFocused());
+      CHECK_FALSE(fixture.shell.isInputActive());
+    }
+
+    CHECK(library.filterDraft() == "Fi");
+    CHECK(library.markedIds() == marked);
   }
 
   TEST_CASE("PinnedNavigation - sidebar arrow hover follows the clickable target")

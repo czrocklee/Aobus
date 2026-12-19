@@ -5,8 +5,11 @@
 
 #include "CommandCompletionResult.h"
 #include "Keymap.h"
+#include "ShellInputDraft.h"
 #include "ShellText.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
+#include <ao/utility/String.h>
 
 #include <ftxui/component/event.hpp>
 
@@ -14,10 +17,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 namespace ao::tui
 {
@@ -179,9 +184,9 @@ namespace ao::tui
     return _inputMode;
   }
 
-  std::string const& ShellInteractionModel::inputDraft() const noexcept
+  ShellInputDraft ShellInteractionModel::inputSnapshot() const
   {
-    return _input.value();
+    return {.text = _input.value(), .syntax = _filterSyntax};
   }
 
   bool ShellInteractionModel::tryEditInput(ftxui::Event const& event)
@@ -196,11 +201,29 @@ namespace ao::tui
 
     if (edited)
     {
-      _inputTouched = true;
-      _optHistoryIndex.reset();
+      markInputEdited();
     }
 
     return edited;
+  }
+
+  void ShellInteractionModel::loadInput(ShellInputDraft draft, InputState const state)
+  {
+    _input.reset(std::move(draft.text));
+    _filterSyntax = draft.syntax;
+    _inputState = state;
+    clearCommandCompletion();
+  }
+
+  void ShellInteractionModel::markInputEdited()
+  {
+    if (_filterSyntax == uimodel::TrackFilterSyntax::Expression && utility::trim(_input.value()).empty())
+    {
+      _filterSyntax = uimodel::TrackFilterSyntax::Auto;
+    }
+
+    _inputState = InputState::Edited;
+    _optHistoryIndex.reset();
   }
 
   bool ShellInteractionModel::tryMoveInputCursor(std::int32_t const column)
@@ -223,8 +246,9 @@ namespace ao::tui
 
     constexpr std::size_t kHistoryLimit = 50;
     auto& entries = _inputMode == ShellInputMode::Command ? _commandHistory : _filterHistory;
-    std::erase(entries, _input.value());
-    entries.push_back(_input.value());
+    auto draft = inputSnapshot();
+    std::erase(entries, draft);
+    entries.push_back(std::move(draft));
 
     if (entries.size() > kHistoryLimit)
     {
@@ -243,7 +267,7 @@ namespace ao::tui
 
     if (!_optHistoryIndex)
     {
-      _historyDraft = _input.value();
+      _historyDraft = inputSnapshot();
       _optHistoryIndex = entries.size();
     }
 
@@ -256,20 +280,25 @@ namespace ao::tui
     }
 
     _optHistoryIndex = static_cast<std::size_t>(next);
-    _input.reset(*_optHistoryIndex == entries.size() ? _historyDraft : entries[*_optHistoryIndex]);
-    _inputTouched = true;
-    clearCommandCompletion();
+    loadInput(*_optHistoryIndex == entries.size() ? _historyDraft : entries[*_optHistoryIndex], InputState::Edited);
     return true;
   }
 
-  bool ShellInteractionModel::isInputTouched() const noexcept
+  bool ShellInteractionModel::shouldApplyFilterOnEnter() const noexcept
   {
-    return _inputTouched;
+    return _inputState != InputState::Prefilled || isCompletionNavigated();
   }
 
   std::optional<CommandCompletionResult> const& ShellInteractionModel::commandCompletion() const noexcept
   {
     return _completion.result();
+  }
+
+  bool ShellInteractionModel::isCommandPrefixSelected() const noexcept
+  {
+    auto const& result = commandCompletion();
+    return result && std::holds_alternative<std::reference_wrapper<CommandPrefixSpec const>>(
+                       result->items[static_cast<std::size_t>(commandCompletionSelection())].command);
   }
 
   std::int32_t ShellInteractionModel::commandCompletionSelection() const noexcept
@@ -322,7 +351,7 @@ namespace ao::tui
       static_cast<std::int32_t>(std::clamp<std::int64_t>(static_cast<std::int64_t>(currentRow) + delta, 0, maxRow));
   }
 
-  void ShellInteractionModel::beginInput(ShellInputMode const mode, std::string draft)
+  void ShellInteractionModel::beginInput(ShellInputMode const mode, std::optional<ShellInputDraft> optDraft)
   {
     if (_overlay == Overlay::GoTo)
     {
@@ -330,19 +359,16 @@ namespace ao::tui
     }
 
     _inputMode = mode;
-    _input.reset(std::move(draft));
     _optHistoryIndex.reset();
-    _historyDraft.clear();
-    _inputTouched = !_input.empty();
-    clearCommandCompletion();
+    _historyDraft = {};
+    auto const state = optDraft ? InputState::Prefilled : InputState::Fresh;
+    loadInput(std::move(optDraft).value_or(ShellInputDraft{}), state);
   }
 
   void ShellInteractionModel::closeInput()
   {
     _inputMode = ShellInputMode::None;
-    _input.reset("");
-    _inputTouched = false;
-    clearCommandCompletion();
+    loadInput({}, InputState::Fresh);
   }
 
   void ShellInteractionModel::updateCommandCompletion(CommandCompletionResponse response)
@@ -367,8 +393,7 @@ namespace ao::tui
       return false;
     }
 
-    _inputTouched = true;
-    _optHistoryIndex.reset();
+    markInputEdited();
     return true;
   }
 

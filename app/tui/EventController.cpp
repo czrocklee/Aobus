@@ -4,7 +4,9 @@
 #include "EventController.h"
 
 #include "Command.h"
+#include "CommandCompletion.h"
 #include "CommandCompletionResult.h"
+#include "CommandPalettePanel.h"
 #include "GoToMenu.h"
 #include "HitRegions.h"
 #include "Keymap.h"
@@ -22,7 +24,9 @@
 #include "PresentationPanel.h"
 #include "SelectionNavigation.h"
 #include "SettingsEditor.h"
+#include "ShellInputDraft.h"
 #include "ShellInteractionModel.h"
+#include "StatusBar.h"
 #include "TerminalTrackColumnLayout.h"
 #include "TrackEditController.h"
 #include "TrackPropertiesEditor.h"
@@ -406,8 +410,10 @@ namespace ao::tui
     _hoveredButton = HoveredButton::None;
   }
 
-  void EventController::applyFilter(bool const reportError)
+  void EventController::applyFilter(ShellInputDraft draft, bool const reportError)
   {
+    _library.setFilterDraft(std::move(draft));
+
     if (auto res = _library.applyFilter(); !res)
     {
       APP_LOG_ERROR("Failed to apply TUI filter: {}", res.error().message);
@@ -757,20 +763,8 @@ namespace ao::tui
         cancelTransientInteractions();
         _shell.focusDetail();
         break;
-      case OpenCommandPalette:
-      case OpenQuickFilter:
-        if (action == OpenQuickFilter)
-        {
-          leaveNavigation();
-          _filterFocusGeneration = _library.focusGeneration();
-        }
-
-        _quickRefreshDue = false;
-        cancelWorkspaceGestures();
-        _hoveredButton = HoveredButton::None;
-        _shell.beginInput(action == OpenQuickFilter ? ShellInputMode::QuickFilter : ShellInputMode::Command);
-        refreshCommandCompletion();
-        break;
+      case OpenCommandPalette: openInput(ShellInputMode::Command); break;
+      case OpenQuickFilter: openInput(ShellInputMode::QuickFilter); break;
       case PreviousRow: _library.moveTrackSelection(-1); break;
       case NextRow: _library.moveTrackSelection(1); break;
       case PreviousSection: _library.jumpToAdjacentSection(-1); break;
@@ -799,6 +793,7 @@ namespace ao::tui
       case WorkspaceBack:
       case WorkspaceForward:
       case RevealCurrentTrack:
+      case EditQuickFilter:
       case ClearFilter:
       case Reload:
       case Scan:
@@ -830,10 +825,20 @@ namespace ao::tui
   {
     switch (command.action)
     {
+      case CommandAction::EditQuickFilter:
+        if (auto draftRes = _library.beginFilterEdit(); draftRes)
+        {
+          openInput(ShellInputMode::QuickFilter, std::move(*draftRes));
+        }
+        else
+        {
+          postActivityNotification(rt::NotificationSeverity::Warning, draftRes.error().message);
+        }
+
+        break;
       case CommandAction::QuickFilter:
         leaveNavigation();
-        _library.setFilterDraft(command.argument);
-        applyFilter();
+        applyFilter({.text = command.argument});
         break;
       case CommandAction::TogglePinnedLists: togglePinnedLists(); break;
       case CommandAction::OpenLists: toggleLists(); break;
@@ -861,10 +866,7 @@ namespace ao::tui
         finishPresentationSelection(_library.setPresentationKey(command.argument));
         break;
       case CommandAction::SortColumn: applyColumnSort(command.argument); break;
-      case CommandAction::ClearFilter:
-        _library.clearFilterDraft();
-        applyFilter();
-        break;
+      case CommandAction::ClearFilter: applyFilter(ShellInputDraft{}); break;
       case CommandAction::Reload: _library.reloadActiveList(); break;
       case CommandAction::Scan: _libraryScan.start(); break;
       case CommandAction::ScanCancel: _libraryScan.cancel(); break;
@@ -922,6 +924,21 @@ namespace ao::tui
       rt::NotificationRequest{.severity = severity, .message = std::move(message), .lifetime = lifetime});
   }
 
+  void EventController::openInput(ShellInputMode const mode, std::optional<ShellInputDraft> optDraft)
+  {
+    if (mode == ShellInputMode::QuickFilter)
+    {
+      leaveNavigation();
+      _filterFocusGeneration = _library.focusGeneration();
+    }
+
+    _quickRefreshDue = false;
+    cancelWorkspaceGestures();
+    _hoveredButton = HoveredButton::None;
+    _shell.beginInput(mode, std::move(optDraft));
+    refreshCommandCompletion();
+  }
+
   void EventController::inputEdited()
   {
     if (_shell.inputMode() == ShellInputMode::QuickFilter)
@@ -944,19 +961,40 @@ namespace ao::tui
     return _filterFocusGeneration == _library.focusGeneration();
   }
 
+  QuickFilterPanelState EventController::quickFilterPanelState() const
+  {
+    auto state =
+      QuickFilterPanelState{.canSubmit = _shell.inputMode() == ShellInputMode::QuickFilter && isFilterFocusCurrent()};
+
+    if (state.canSubmit && !_shell.isInputFresh())
+    {
+      state.filterError = _library.filterErrorFor(_shell.inputDraft(), _shell.filterSyntax());
+    }
+
+    return state;
+  }
+
   void EventController::refreshCommandCompletion()
   {
     auto const mode = _shell.inputMode();
     bool const slash = mode == ShellInputMode::QuickFilter;
-    auto const& callback = slash ? _filterCompletionCallback : _commandCompletionCallback;
+    auto const canComplete = slash ? _filterCompletionCallback && isFilterFocusCurrent()
+                                   : mode == ShellInputMode::Command && _commandCompletionCallback;
 
-    if (mode == ShellInputMode::None || !callback || (slash && !isFilterFocusCurrent()))
+    if (!canComplete)
     {
       dismissCompletion();
       return;
     }
 
-    auto response = callback(_shell.inputDraft(), _shell.inputField().cursor(), _quickRefreshDue);
+    auto const cursor = _shell.inputField().cursor();
+    auto response = slash ? queryFilterDraft(_shell.inputDraft(),
+                                             cursor,
+                                             _filterCompletionCallback,
+                                             kInputCompletionResultLimit,
+                                             _quickRefreshDue,
+                                             _shell.filterSyntax())
+                          : _commandCompletionCallback(_shell.inputDraft(), cursor, _quickRefreshDue);
 
     if (!slash && isFilterCompletion(response.source))
     {
@@ -1040,8 +1078,7 @@ namespace ao::tui
       return;
     }
 
-    _library.setFilterDraft(_shell.inputDraft());
-    applyFilter(false);
+    applyFilter(_shell.inputSnapshot(), false);
     // Unlike input events, executor callbacks do not invalidate FTXUI's frame.
     _requestRefresh();
   }
@@ -1050,7 +1087,9 @@ namespace ao::tui
   {
     cancelFilterDebounce();
 
-    if (!isFilterFocusCurrent() || (!acceptCompletion && !_shell.isInputTouched()))
+    auto const applyDraft = acceptCompletion ? _shell.shouldApplyFilterOnEnter() : _shell.isInputTouched();
+
+    if (!isFilterFocusCurrent() || !applyDraft)
     {
       _shell.closeInput();
       return;
@@ -1061,8 +1100,7 @@ namespace ao::tui
       _shell.tryApplyCommandCompletion();
     }
 
-    _library.setFilterDraft(_shell.inputDraft());
-    applyFilter();
+    applyFilter(_shell.inputSnapshot());
     _shell.rememberInput();
     _shell.closeInput();
   }
@@ -1252,14 +1290,8 @@ namespace ao::tui
     }
 
     _shell.tryMoveCommandCompletion(static_cast<std::int32_t>(*optRow) - _shell.commandCompletionSelection());
-    tryHandleCommandEvent(ftxui::Event::Tab);
-
-    if (_shell.inputMode() == ShellInputMode::Command && parseCommand(_shell.inputDraft()))
-    {
-      tryHandleCommandEvent(ftxui::Event::Return);
-    }
-
-    return true;
+    return tryHandleCommandEvent(_shell.inputMode() == ShellInputMode::Command ? ftxui::Event::Return
+                                                                               : ftxui::Event::Tab);
   }
 
   bool EventController::tryHandleTrackPress(ftxui::Mouse const& mouse)
@@ -1709,13 +1741,20 @@ namespace ao::tui
         return true;
       }
 
-      for (auto const& hit : _hitRegions.statusActions)
+      auto const hit =
+        std::ranges::find_if(_hitRegions.statusActions,
+                             [&](StatusActionHitRegion const& region) { return containsMouse(region.box, mouse); });
+
+      if (hit != _hitRegions.statusActions.end())
       {
-        if (containsMouse(hit.box, mouse))
+        auto const filterAction = hit->action == KeyAction::EditQuickFilter || hit->action == KeyAction::ClearFilter;
+
+        if (!filterAction || _library.isFilterTargetCurrent(_hitRegions.statusFilterProjectionPtr))
         {
-          executeKeyAction(hit.action);
-          return true;
+          executeKeyAction(hit->action);
         }
+
+        return true;
       }
 
       if (contains(_hitRegions.volumeBox, mouse.x, mouse.y))
@@ -1966,9 +2005,11 @@ namespace ao::tui
       acceptCompletion = !optColumn || !std::ranges::contains(_library.sortableTrackColumns(), *optColumn);
     }
 
+    auto const prefixSelected = acceptCompletion && _shell.isCommandPrefixSelected();
+
     if (acceptCompletion && _shell.tryApplyCommandCompletion())
     {
-      optCommand = parseCommand(_shell.inputDraft());
+      optCommand = prefixSelected ? std::nullopt : parseCommand(_shell.inputDraft());
 
       if (!optCommand)
       {

@@ -561,6 +561,7 @@ es:table {
     tui_list_expression_placeholder { "escribe $, @, # o %" }
     tui_shell_command_palette_footer { "{completeKey} autocompletar  {runKey} ejecutar  {cancelKey} cancelar" }
     tui_shell_quick_filter_title { "Filtro rápido" }
+    tui_shell_quick_filter_expression_title { "Filtro rápido · Expresión" }
     tui_shell_quick_filter_footer { "{acceptKey} aceptar  {completeKey} autocompletar  {keepKey} conservar texto" }
     tui_shell_workspace_list { "lista" }
     tui_shell_workspace_view { "vista" }
@@ -592,6 +593,7 @@ es:table {
     tui_shell_category_playback { "reproducción" }
     tui_shell_category_app { "aplicación" }
     tui_shell_detail_quick_filter { "filtro rápido" }
+    tui_shell_detail_edit_quick_filter { "editar el filtro actual" }
     tui_shell_detail_track_view { "vista de pista" }
     tui_shell_detail_choose_list { "elegir lista" }
     tui_shell_detail_track_detail { "detalle de pista" }
@@ -655,6 +657,8 @@ es:table {
     tui_quick_filter_no_suggestions { "Sin sugerencias. Puedes usar el texto escrito." }
     tui_quick_filter_literal_footer { "{acceptKey} aplicar texto  {keepKey} conservar texto" }
     tui_quick_filter_empty_footer { "{acceptKey} borrar filtro  {keepKey} conservar filtro" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} borrar filtro" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} cerrar sin cambios" }
     tui_status_keep_marks { "conservar" }
     tui_status_cancel_range { "cancelar rango" }
     tui_status_play { "reproducir" }

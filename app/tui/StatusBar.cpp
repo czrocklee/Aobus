@@ -133,12 +133,11 @@ namespace ao::tui
       auto const focusColumns = focusKey.empty() ? 0 : cellWidth(focusKey) + 1 + cellWidth(focusLabel) + 3;
 
       auto const filterLabel = i18n::requiredText(textCatalog, i18n::MessageId::TuiShellFilterLabel);
-      auto const filterShortcut = keymapPlan.shortcutFor(KeyAction::OpenQuickFilter);
 
       if (state.filterDraft.empty())
       {
         appendActionChip(KeyAction::PlaySelection, i18n::requiredText(textCatalog, i18n::MessageId::TuiStatusPlay));
-        appendChip(KeyAction::OpenQuickFilter, filterShortcut, filterLabel);
+        appendActionChip(KeyAction::OpenQuickFilter, filterLabel);
       }
       else
       {
@@ -149,10 +148,11 @@ namespace ao::tui
                                                      ? i18n::MessageId::TuiStatusClear
                                                      : i18n::MessageId::TuiShellStatusClearFilter);
         auto const clearColumns = clearKey.empty() ? 0 : cellWidth(clearKey) + 1 + cellWidth(clearLabel) + 3;
+        auto const filterShortcut = keymapPlan.shortcutFor(KeyAction::EditQuickFilter);
         auto const filterKey = filterShortcut.empty() ? filterLabel : filterShortcut;
         auto const valueColumns = std::max(1, availableColumns - clearColumns - cellWidth(filterKey) - 1);
         auto const value = state.filterInvalid ? "! " + state.filterDraft : state.filterDraft;
-        appendChip(KeyAction::OpenQuickFilter, filterKey, ellipsizeToCellWidth(value, valueColumns));
+        appendChip(KeyAction::EditQuickFilter, filterKey, ellipsizeToCellWidth(value, valueColumns));
         appendChip(KeyAction::ClearFilter, clearKey, clearLabel);
 
         if (availableColumns > 0)

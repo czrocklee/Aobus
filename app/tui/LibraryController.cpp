@@ -6,6 +6,7 @@
 #include "LibraryNavigation.h"
 #include "LibraryTrackRows.h"
 #include "SelectionNavigation.h"
+#include "ShellInputDraft.h"
 #include "ShellText.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackSection.h"
@@ -36,12 +37,14 @@
 #include <ao/uimodel/library/presentation/TrackGroupHeadingPresentation.h>
 #include <ao/uimodel/library/presentation/TrackPresentationPickerViewModel.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
+#include <ao/utility/StrongTypeFormatter.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <iterator>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -181,6 +184,8 @@ namespace ao::tui
 
     publishSelection();
     refreshNavigationTree();
+    _viewDestroyedSub = _views.onViewDestroyed([this](rt::ViewService::ViewDestroyed const& destroyed)
+                                               { _filterInputs.erase(destroyed.viewId); });
     _customPresetsSub = _workspace.onChanged(
       [this](rt::WorkspaceChanged const& changed)
       {
@@ -386,14 +391,68 @@ namespace ao::tui
     publishSelection();
   }
 
-  void LibraryController::setFilterDraft(std::string value)
+  std::string_view LibraryController::filterErrorFor(std::string_view const text,
+                                                     uimodel::TrackFilterSyntax const syntax) const
   {
-    _filterDraft = std::move(value);
+    if (_filterError.empty() || text != _filterDraft.text ||
+        uimodel::classifyTrackFilter(text, syntax) != uimodel::classifyTrackFilter(text, _filterDraft.syntax))
+    {
+      return {};
+    }
+
+    return _filterError;
   }
 
-  void LibraryController::clearFilterDraft()
+  bool LibraryController::isFilterTargetCurrent(std::weak_ptr<rt::TrackListProjection const> const& targetPtr) const
   {
-    _filterDraft.clear();
+    auto const projectionPtr = targetPtr.lock();
+    return projectionPtr && _workspace.snapshot().activeViewId == _activeViewId &&
+           _views.findTrackListProjection(_activeViewId) == projectionPtr;
+  }
+
+  Result<ShellInputDraft> LibraryController::beginFilterEdit()
+  {
+    auto const workspace = _workspace.snapshot();
+    auto const projectionRes = _views.findTrackListProjection(_activeViewId);
+
+    if (!projectionRes || workspace.activeViewId != _activeViewId)
+    {
+      auto const message = workspace.activeViewId == rt::kInvalidViewId ? i18n::MessageId::TuiLibraryNoActiveTrackView
+                                                                        : i18n::MessageId::TuiEditorOpenUnavailable;
+      return makeError(Error::Code::InvalidState, chromeText(_textCatalog, message));
+    }
+
+    if (_loadedProjectionPtr.lock() != *projectionRes)
+    {
+      if (auto const res = attachView(_activeViewId); !res)
+      {
+        return std::unexpected{res.error()};
+      }
+
+      publishSelection();
+
+      // Selection observers can synchronously replace the filter or close the view.
+      if (workspace.focusGeneration != focusGeneration() ||
+          _views.findTrackListProjection(_activeViewId) != *projectionRes)
+      {
+        return makeError(
+          Error::Code::InvalidState, chromeText(_textCatalog, i18n::MessageId::TuiEditorOpenUnavailable));
+      }
+    }
+    else if (_filterDraftPending)
+    {
+      _filterDraftPending = false;
+      syncFilter(_views.trackListState(_activeViewId), **projectionRes);
+    }
+
+    return _filterDraft;
+  }
+
+  void LibraryController::setFilterDraft(ShellInputDraft draft)
+  {
+    _filterDraft = std::move(draft);
+    _filterDraftPending = true;
+    _filterError.clear();
   }
 
   void LibraryController::moveTrackSelection(std::int32_t const delta)
@@ -1088,27 +1147,12 @@ namespace ao::tui
       }};
     }
 
-    auto snapshotRes = materializeView(_activeViewId);
-
-    if (!snapshotRes)
-    {
-      // A successful presentation mutation guarantees that this view still
-      // owns a projection; losing it here violates the ViewService contract.
-      AO_FATAL("TUI could not materialize a view after changing its presentation: {}", snapshotRes.error().message);
-    }
-
-    installRows(std::move(*snapshotRes));
+    auto const state = _views.trackListState(_activeViewId);
+    installRows(state, materializeUpdatedView(state));
     syncSelectedPresentation();
     _listPresentations.setPresentationIdForList(_currentListId, id);
 
-    if (!trySetSelectedTrackById(previousTrackId))
-    {
-      _selectedTrack = moveSelection(_selectedTrack, 0, _trackRows.size());
-    }
-
-    // Marks are reconciled against the final focus, because a running visual
-    // range is derived from the anchor and the focused row.
-    reconcileMarks();
+    restoreSelection(previousTrackId);
     publishSelection();
     return libraryView(_textCatalog, rt::trackPresetKey(id));
   }
@@ -1184,16 +1228,10 @@ namespace ao::tui
       return {};
     }
 
-    auto snapshotRes = materializeView(viewId);
-
-    if (!snapshotRes)
-    {
-      AO_FATAL("TUI could not materialize a view after sorting its tracks: {}", snapshotRes.error().message);
-    }
-
+    auto const state = _views.trackListState(viewId);
     // Keep the marked identities; the old range's bounds have no meaning in the new order.
     endVisualSelection();
-    installRows(std::move(*snapshotRes));
+    installRows(state, materializeUpdatedView(state));
     restoreSelection(previousTrackId);
     publishSelection();
     return {};
@@ -1285,7 +1323,8 @@ namespace ao::tui
       clearMarkState();
       _activeViewId = rt::kInvalidViewId;
       _currentListId = kInvalidListId;
-      _filterDraft.clear();
+      _filterDraft = {};
+      _filterDraftPending = false;
       _filterError.clear();
       _viewSyncError = i18n::requiredFormat(
         _textCatalog, i18n::MessageId::TuiNavigationSyncFailed, {{"detail", fallbackRes.error().message}});
@@ -1343,17 +1382,10 @@ namespace ao::tui
         Error::Code::InvalidState, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoActiveTrackView));
     }
 
-    auto previousExpression = std::string{};
-
-    if (auto const stateRes = _views.findTrackListState(_activeViewId); stateRes)
-    {
-      previousExpression = stateRes->filterExpression;
-    }
-
+    auto const previousProjectionRes = _views.findTrackListProjection(_activeViewId);
     auto const previousTrackId = focusedTrackId();
-    auto const previousSelectedTrack = _selectedTrack;
-    auto const resolved = uimodel::resolveTrackFilter(_filterDraft);
-    auto filterRes = _views.setFilter(_activeViewId, resolved.expression);
+    auto resolved = uimodel::resolveTrackFilter(_filterDraft.text, _filterDraft.syntax);
+    auto const filterRes = _views.setFilter(_activeViewId, std::move(resolved.expression));
 
     if (!filterRes)
     {
@@ -1362,29 +1394,32 @@ namespace ao::tui
       return std::unexpected{filterRes.error()};
     }
 
-    refreshFilterError();
-    auto snapshotRes = materializeView(_activeViewId);
+    auto const state = _views.trackListState(_activeViewId);
+    auto snapshot = materializeUpdatedView(state);
+    auto const sameFilter = previousProjectionRes == snapshot.projectionPtr;
+    _filterDraftPending = false;
 
-    if (!snapshotRes)
+    if (state.filterExpression.empty() || _filterDraft.text == state.filterExpression)
     {
-      // A successful filter mutation guarantees that this view still owns a
-      // projection; losing it here violates the ViewService contract.
-      AO_FATAL("TUI could not materialize a view after applying its filter: {}", snapshotRes.error().message);
+      _filterInputs.erase(_activeViewId);
     }
-
-    installRows(std::move(*snapshotRes));
-
-    if (resolved.expression == previousExpression)
+    else
     {
-      // Re-materializing a no-op filter can still drop rows, so the kept focus
-      // follows its track the way every other rematerialize path does, and marks
-      // are reconciled only once that focus is settled.
-      if (!trySetSelectedTrackById(previousTrackId))
+      if (resolved.mode == uimodel::TrackFilterMode::Expression)
       {
-        _selectedTrack = moveSelection(previousSelectedTrack, 0, _trackRows.size());
+        _filterDraft.syntax = uimodel::TrackFilterSyntax::Expression;
       }
 
-      reconcileMarks();
+      _filterInputs.insert_or_assign(
+        _activeViewId, FilterInput{.draft = _filterDraft, .projectionPtr = snapshot.projectionPtr});
+    }
+
+    installRows(state, std::move(snapshot));
+
+    if (sameFilter)
+    {
+      // Even a no-op filter can drop rows deleted before library publication.
+      restoreSelection(previousTrackId);
     }
     else
     {
@@ -1419,34 +1454,47 @@ namespace ao::tui
     syncSelectedPresentation();
   }
 
-  void LibraryController::refreshFilterError()
+  void LibraryController::syncFilter(rt::TrackListViewState const& state, rt::TrackListProjection const& projection)
   {
-    _filterError.clear();
-
-    if (_activeViewId == rt::kInvalidViewId)
+    if (_filterDraftPending)
     {
       return;
     }
 
-    auto const stateRes = _views.findTrackListState(_activeViewId);
+    _filterError.clear();
 
-    if (stateRes && stateRes->optFilterError)
+    if (state.optFilterError)
     {
       _filterError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", stateRes->optFilterError->message}});
+        _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", state.optFilterError->message}});
     }
+
+    if (auto const it = _filterInputs.find(state.id); it != _filterInputs.end())
+    {
+      // setFilter replaces the projection on every expression change, even a change back.
+      if (it->second.projectionPtr.lock().get() == &projection)
+      {
+        _filterDraft = it->second.draft;
+        return;
+      }
+
+      _filterInputs.erase(it);
+    }
+
+    _filterDraft = {
+      .text = state.filterExpression,
+      .syntax =
+        state.filterExpression.empty() ? uimodel::TrackFilterSyntax::Auto : uimodel::TrackFilterSyntax::Expression,
+    };
   }
 
-  Result<LibraryController::TrackItemsSnapshot> LibraryController::materializeView(rt::ViewId const viewId)
+  LibraryController::TrackItemsSnapshot LibraryController::materializeUpdatedView(rt::TrackListViewState const& state)
   {
-    auto const stateRes = _views.findTrackListState(viewId);
+    auto snapshotRes = materializeView(state);
 
-    if (!stateRes)
-    {
-      return std::unexpected{stateRes.error()};
-    }
-
-    return materializeView(*stateRes);
+    // A successful ViewService mutation guarantees that the view still owns a projection.
+    AO_INVARIANT(snapshotRes, "TUI could not materialize updated view {}: {}", state.id, snapshotRes.error().message);
+    return std::move(*snapshotRes);
   }
 
   Result<LibraryController::TrackItemsSnapshot> LibraryController::materializeView(rt::TrackListViewState const& state)
@@ -1520,8 +1568,10 @@ namespace ao::tui
     return snapshot;
   }
 
-  void LibraryController::installRows(TrackItemsSnapshot snapshot)
+  void LibraryController::installRows(rt::TrackListViewState const& state, TrackItemsSnapshot snapshot)
   {
+    syncFilter(state, *snapshot.projectionPtr);
+
     if (_loadedProjectionPtr.lock() != snapshot.projectionPtr)
     {
       _loadedProjectionPtr = snapshot.projectionPtr;
@@ -1558,16 +1608,7 @@ namespace ao::tui
       return std::unexpected{snapshotRes.error()};
     }
 
-    auto filterError = std::string{};
-
-    if (stateRes->optFilterError)
-    {
-      filterError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", stateRes->optFilterError->message}});
-    }
-
-    _filterError = std::move(filterError);
-    installRows(std::move(*snapshotRes));
+    installRows(*stateRes, std::move(*snapshotRes));
 
     // Marks stay for the caller to reconcile: a running visual range is derived
     // from the focused row, and the focus this view keeps is only restored once
@@ -1596,40 +1637,25 @@ namespace ao::tui
       return makeError(Error::Code::NotFound, "TUI track view refers to an unavailable library list");
     }
 
-    auto filterError = std::string{};
-
-    if (stateRes->optFilterError)
-    {
-      filterError = i18n::requiredFormat(
-        _textCatalog, i18n::MessageId::TrackFilterError, {{"diagnostic", stateRes->optFilterError->message}});
-    }
-
     auto const sameView = viewId == _activeViewId;
     auto const previousTrackId = sameView ? focusedTrackId() : kInvalidTrackId;
-    auto const previousSelectedTrack = _selectedTrack;
     _viewSyncError.clear();
     _activeViewId = viewId;
     _currentListId = stateRes->listId;
     refreshPresentationNavigation();
-    _selectedTrack = 0;
-    _filterDraft = stateRes->filterExpression;
-    _filterError = std::move(filterError);
-    installRows(std::move(*snapshotRes));
+    _filterDraftPending = false;
+    installRows(*stateRes, std::move(*snapshotRes));
 
-    if (!sameView)
+    if (sameView)
     {
+      restoreSelection(previousTrackId);
+    }
+    else
+    {
+      _selectedTrack = 0;
       clearMarkState();
-      return {};
     }
 
-    // Reattaching the open view reconciles focus alongside marks; only a
-    // different view starts at the top.
-    if (!trySetSelectedTrackById(previousTrackId))
-    {
-      _selectedTrack = moveSelection(previousSelectedTrack, 0, _trackRows.size());
-    }
-
-    reconcileMarks();
     return {};
   }
 

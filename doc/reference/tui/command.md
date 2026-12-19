@@ -65,6 +65,7 @@ Enter commands in the Command Palette (`:` by default). Command names are ASCII 
 | `current`, `now`, `reveal`               | Reveal the playing track in its [playback source](../../system/workspace.md)                   |
 | `artist`                                 | Open All Tracks filtered by the playing track's exact artist metadata                          |
 | `album`                                  | Open All Tracks with the `albums` presentation and reveal the playing track                    |
+| `filter`                                 | Edit the current Quick Filter                                                                  |
 | `clear`                                  | Clear Quick Filter                                                                             |
 | `reload`, `refresh`                      | Reload the active List                                                                         |
 | `scan`, `rescan`                         | Start an eager library scan                                                                    |
@@ -132,6 +133,7 @@ Rows not marked **fixed protocol** are configurable via their stable action ids 
 | `Alt+Home` / `Alt+End`                | Move selection to top/bottom in manual order                                                                 | Configurable                                          |
 | `e` / `t`                             | Open `Track Properties` editor (`e`) or quick tag popover (`t`)                                              | Configurable                                          |
 | `/` / `:`                             | Open empty live Quick Filter (`/`) or Command Palette (`:`)                                                  | Configurable                                          |
+| `F` (`Shift+F`)                       | Edit the current Quick Filter                                                                                | Configurable                                          |
 | `Q` (`Shift+Q`)                       | Request normal exit                                                                                          | Configurable                                          |
 | `Ctrl+C`                              | Request graceful exit through the App exit gate                                                              | Fixed protocol                                        |
 | `Escape`                              | Close overlay, cancel active input, or cancel running visual selection                                       | Fixed protocol                                        |
@@ -144,8 +146,11 @@ Both single-line shell inputs share grapheme editing (`Backspace`, `Delete`, `Le
 
 They differ on confirmation and cancellation:
 
-- **Quick Filter** opens empty in the bottom status bar without copying or clearing the current filter, and applies edited text live after a 200 ms quiet interval. `Enter` accepts any selected completion, applies immediately, and closes (clearing the filter if the empty draft was untouched). `Escape` ignores completion selection, applies the literal edited draft, and closes (leaving the existing filter unchanged if the draft was untouched).
-  If the active workspace view changes while `/` is open, the pending live update cannot apply the draft, even if you switch back. Until you edit the text again, `Enter`, `Escape`, and an outside left-click close Quick Filter without applying the draft. Editing the text binds the draft to the active view; moving the caret does not count as an edit.
+- **Quick Filter** opens in the bottom status bar. `/` starts empty without clearing the current filter. `Shift+F`, bare `:filter`, or a click on the active filter opens it for editing with the caret at the end. The editor shows your original text when available, otherwise the view's expression (for example, after a restart).
+  - Before you edit, `Escape` preserves the filter. `Enter` clears it after `/`. On a prefilled draft, `Enter` leaves the filter unchanged unless you explicitly select a suggestion.
+  - The panel title shows **Quick Filter · Expression** when the draft is interpreted as an expression. A prefilled expression keeps its syntax through edits, completion, and live updates. `Ctrl+P`/`Ctrl+N` restore each draft's text and syntax together. Clearing the field to blank restores automatic detection. `/` and `:filter <text>` also use automatic detection: `true` searches for the word rather than acting as a Boolean constant.
+  - Edits apply after 200 ms without further changes. `Enter` accepts the highlighted suggestion, if any, then applies the draft immediately and closes. `Escape` ignores suggestions, applies the literal draft, and closes. Erasing all text clears the filter with either key. Quick searches with no terms (such as whitespace or empty quotes) also clear the filter, even if the text appears in session history.
+  - If the active workspace view changes while the editor is open, the pending live update cannot apply the draft, even if you switch back. Until you edit the text again, `Enter`, `Escape`, and an outside left-click close Quick Filter without applying the draft. Editing the text binds the draft to the active view; moving the caret does not count as an edit.
 - **Command Palette** opens centered with no live effect. `Enter` executes a complete typed command or activates the highlighted candidate (leaving argument prefixes open); `Escape` discards the draft and closes.
 
 ### Quick tag popover and Track Properties editor keys
@@ -218,12 +223,13 @@ Left-clicking outside a floating menu or centered Help dismisses it and consumes
 | Soul button click / hover             | Toggle playback / show quality hover panel                                                                  |
 | Volume indicator click                | Toggle mute without changing the volume level                                                               |
 | Playback title / artist / album click | Reveal current track / filter All Tracks by exact artist / open All Tracks `albums` and reveal track        |
+| Active filter in the status bar       | Edit the current Quick Filter                                                                               |
 | Shell indicators and picker rows      | Open corresponding panel; select or activate picker row                                                     |
 
 ## Validation rules
 
 - Command prefixes match before aliases. Multi-word aliases (such as `scan cancel`) require exact single-space spelling after trimming; bare `select` is not a command. Non-`sort` prefix arguments preserve internal whitespace byte-for-byte.
-- Quick Filter and `:filter` use the shared track-filter completer: a leading query variable completes structured query syntax, while plain terms suggest frequency-ranked values from live titles, artists, albums, album artists, genres, composers, works, and tags (excluding List names and other fields).
+- Quick Filter and `:filter <text>` share a completer. Expressions get structured query completions; plain search terms get frequency-ranked suggestions from live titles, artists, albums, album artists, genres, composers, works, and tags (excluding List names and other fields).
 - Opening `Track Properties` or the quick tag popover is refused with a warning when the selection is empty, the library is busy/unavailable, or any captured target no longer exists.
 - Opening or closing an overlay, entering text input, switching Lists, pressing another mouse button, or shutting down cancels an in-progress column-width drag without saving.
 - Fixed protocol keys take precedence in their active scopes so custom root bindings (`Enter`, `Escape`, arrows, text-editing chords) cannot trap an overlay or input. Empty shortcut sequences unbind both root dispatch and hints; unsupported terminal chords and later projected collisions omit only those entries.

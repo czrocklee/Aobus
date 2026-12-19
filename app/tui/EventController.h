@@ -4,7 +4,9 @@
 #pragma once
 
 #include "Command.h"
+#include "CommandCompletion.h"
 #include "CommandCompletionResult.h"
+#include "CommandPalettePanel.h"
 #include "GoToMenu.h"
 #include "HitRegions.h"
 #include "Keymap.h"
@@ -17,6 +19,7 @@
 #include "PanelResize.h"
 #include "PanelWidths.h"
 #include "Preferences.h"
+#include "ShellInputDraft.h"
 #include "ShellInteractionModel.h"
 #include <ao/CoreIds.h>
 #include <ao/async/Runtime.h>
@@ -106,7 +109,7 @@ namespace ao::tui
     /// Whether the shell is holding input while a submitted write settles.
     std::function<bool()> isExitWaiting{};
     InputCompletionCallback commandCompletionCallback;
-    InputCompletionCallback filterCompletionCallback;
+    FilterQuery filterCompletionCallback;
     std::function<void()> requestLayoutCheckpoint{};
   };
 
@@ -128,7 +131,7 @@ namespace ao::tui
     GoToMenuState goToMenuState() const;
     NotificationCenterPanel& notificationCenter() noexcept { return _notificationCenter; }
     bool tryHandleEvent(ftxui::Event const& event);
-    bool isFilterFocusCurrent() const;
+    QuickFilterPanelState quickFilterPanelState() const;
     bool tryMarkCompletionReady() noexcept;
     void prepareCompletionFrame();
     bool tryInvalidateCompletion();
@@ -152,7 +155,7 @@ namespace ao::tui
     void switchWorkspaceFocus();
     void reportNavigationPinChange(bool previous);
     void selectNavigationFromScrollbar(std::int32_t row);
-    void applyFilter(bool reportError = true);
+    void applyFilter(ShellInputDraft draft, bool reportError = true);
     void toggleLists();
     void togglePinnedLists();
     void toggleDetailPanel();
@@ -181,7 +184,9 @@ namespace ao::tui
     void executeKeyAction(KeyAction action);
     void runCommand(Command const& command);
     void postActivityNotification(rt::NotificationSeverity severity, std::string message);
+    void openInput(ShellInputMode mode, std::optional<ShellInputDraft> optDraft = std::nullopt);
     void inputEdited();
+    bool isFilterFocusCurrent() const;
     void refreshCommandCompletion();
     void dismissCompletion();
     void dismissStaleCompletion();
@@ -303,7 +308,7 @@ namespace ao::tui
     std::function<void()> _requestExit;
     std::function<bool()> _isExitWaiting;
     InputCompletionCallback _commandCompletionCallback;
-    InputCompletionCallback _filterCompletionCallback;
+    FilterQuery _filterCompletionCallback;
     std::uint64_t _filterFocusGeneration = 0;
     bool _quickRefreshDue = false;
     std::function<void()> _requestLayoutCheckpoint;

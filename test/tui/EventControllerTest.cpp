@@ -34,10 +34,12 @@
 #include "tui/PresentationPanel.h"
 #include "tui/QualityPanel.h"
 #include "tui/SettingsEditor.h"
+#include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/SmartListEditor.h"
 #include "tui/StatusBar.h"
 #include "tui/TerminalTrackColumnLayout.h"
+#include "tui/TextCell.h"
 #include "tui/TrackEditController.h"
 #include "tui/TrackPresentationNavigation.h"
 #include "tui/TrackPropertiesEditor.h"
@@ -226,6 +228,28 @@ namespace ao::tui::test
       REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(draft)));
     }
 
+    std::string renderQuickFilter(EventController& controller,
+                                  ShellInteractionModel const& shell,
+                                  LibraryController const& library,
+                                  std::int32_t columns = 48)
+    {
+      controller.prepareCompletionFrame();
+      return renderText(
+        quickFilterCompletionPanel(
+          library.textCatalog(), shell, defaultKeymapPlan(), controller.quickFilterPanelState(), columns),
+        columns);
+    }
+
+    RenderedElement renderPalette(EventControllerFixture& fixture, LibraryController const& library)
+    {
+      auto& hit = fixture.hitRegions;
+      return renderElement(
+        mousePanel(commandPalettePanel(library.textCatalog(), fixture.shell, defaultKeymapPlan(), 60, &hit.completion),
+                   hit.inputPanel),
+        60,
+        15);
+    }
+
     void prepareReadyCompletion(EventController& controller)
     {
       REQUIRE(controller.tryMarkCompletionReady());
@@ -245,7 +269,10 @@ namespace ao::tui::test
       std::string lastText{};
       std::size_t lastCursor = 0;
 
-      rt::CompletionResponse operator()(std::string_view text, std::size_t cursor, std::size_t /*unused*/)
+      rt::CompletionResponse operator()(std::string_view text,
+                                        std::size_t cursor,
+                                        std::size_t /*limit*/,
+                                        uimodel::TrackFilterSyntax /*syntax*/)
       {
         ++calls;
 
@@ -267,21 +294,17 @@ namespace ao::tui::test
       }
     };
 
-    CommandCompletionResponse completeYuduo(std::string_view const draft, std::size_t /*cursor*/, bool /*deferQuick*/)
+    rt::CompletionResponse completeYuduo(std::string_view const draft,
+                                         std::size_t /*cursor*/,
+                                         std::size_t /*limit*/,
+                                         uimodel::TrackFilterSyntax /*syntax*/)
     {
       if (draft != "yuduo")
       {
-        return {.source = CommandCompletionSource::Quick};
+        return {};
       }
 
-      return {
-        .optResult =
-          CommandCompletionResult{
-            .replaceEnd = draft.size(),
-            .items = {{.completion = quickSuggestion("宇多田光")}},
-          },
-        .source = CommandCompletionSource::Quick,
-      };
+      return {.optResult = rt::CompletionResult{.replaceEnd = draft.size(), .items = {quickSuggestion("宇多田光")}}};
     }
 
     std::string lastNotification(EventControllerFixture const& fixture)
@@ -939,43 +962,307 @@ namespace ao::tui::test
     CHECK(message.contains("select"));
   }
 
-  TEST_CASE("EventController - cancelling untouched Quick Filter preserves the active filter")
+  TEST_CASE("EventController - only Return clears an active filter from an untouched fresh draft")
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    library.setFilterDraft("First");
-    REQUIRE(library.applyFilter());
-    REQUIRE(library.tracks().size() == 1);
     auto controller = fixture.makeEvents(library);
-
-    CHECK(controller.tryHandleEvent(ftxui::Event::Character("/")));
-    CHECK(fixture.shell.inputMode() == ShellInputMode::QuickFilter);
+    enterCommand(controller, "filter First");
+    REQUIRE(trackTitles(library) == std::vector<std::string>{"First"});
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("/")));
+    REQUIRE(fixture.shell.inputMode() == ShellInputMode::QuickFilter);
     CHECK(fixture.shell.inputDraft().empty());
     CHECK_FALSE(fixture.shell.isInputTouched());
     CHECK(library.filterDraft() == "First");
 
-    CHECK(controller.tryHandleEvent(ftxui::Event::Escape));
+    SECTION("Escape preserves the filter")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      CHECK(library.filterDraft() == "First");
+      CHECK(trackTitles(library) == std::vector<std::string>{"First"});
+    }
+
+    SECTION("Return clears the filter")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.filterDraft().empty());
+      CHECK(library.tracks().size() == 2);
+    }
+
     CHECK_FALSE(fixture.shell.isInputActive());
-    CHECK(library.filterDraft() == "First");
-    CHECK(library.tracks().size() == 1);
   }
 
-  TEST_CASE("EventController - confirming untouched Quick Filter clears the active filter")
+  TEST_CASE("EventController - an empty prefill is not a fresh Quick Filter")
   {
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
-    library.setFilterDraft("First");
-    REQUIRE(library.applyFilter());
-    REQUIRE(library.tracks().size() == 1);
     auto controller = fixture.makeEvents(library);
-
-    CHECK(controller.tryHandleEvent(ftxui::Event::Character("/")));
-    CHECK_FALSE(fixture.shell.isInputTouched());
-    CHECK(controller.tryHandleEvent(ftxui::Event::Return));
-
+    auto const revision = library.trackRowsRevision();
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("F")));
+    REQUIRE(fixture.shell.inputMode() == ShellInputMode::QuickFilter);
+    CHECK(fixture.shell.inputDraft().empty());
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
     CHECK_FALSE(fixture.shell.isInputActive());
-    CHECK(library.filterDraft().empty());
+    CHECK(library.trackRowsRevision() == revision);
+  }
+
+  TEST_CASE("EventController - editing the current filter leaves an untouched prefill and its marks alone")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{.items = {quickSuggestion("First")}, .status = {}};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    enterCommand(controller, "filter Fi");
+    REQUIRE(trackTitles(library) == std::vector<std::string>{"First"});
+    library.toggleFocusedMark();
+    auto const revision = library.trackRowsRevision();
+
+    SECTION("the shortcut opens with the caret at the end")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("F")));
+      REQUIRE(fixture.shell.inputField().cursor() == 2);
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
+    }
+
+    SECTION("bare filter opens the same editor")
+    {
+      enterCommand(controller, "filter");
+    }
+
+    SECTION("clicking the alias completes the command and opens the editor")
+    {
+      typeCommand(controller, "fil");
+      auto const palette = renderPalette(fixture, library);
+      auto const optEdit = findTextCells(
+        palette.screen, i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiShellDetailEditQuickFilter));
+      REQUIRE(optEdit);
+      REQUIRE(controller.tryHandleEvent(clickBox(*optEdit)));
+    }
+
+    REQUIRE(fixture.shell.inputMode() == ShellInputMode::QuickFilter);
+    CHECK(fixture.shell.inputDraft() == "Fi");
+    CHECK_FALSE(fixture.shell.isInputTouched());
+    REQUIRE(fixture.shell.commandCompletion());
+    auto const footer = i18n::requiredFormat(library.textCatalog(),
+                                             i18n::MessageId::TuiQuickFilterUnchangedFooter,
+                                             {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
+    CHECK(renderQuickFilter(controller, fixture.shell, library).contains(footer));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK_FALSE(fixture.shell.isInputActive());
+    CHECK(library.filterDraft() == "Fi");
+    CHECK(library.trackRowsRevision() == revision);
+    CHECK(library.markedIds().size() == 1);
+  }
+
+  TEST_CASE("EventController - editing a prefilled Quick Filter distinguishes literal text and chosen suggestions")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto query = StagedFilterQuery{.items = {quickSuggestion("First"), quickSuggestion("Second")}, .status = {}};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    enterCommand(controller, "filter F");
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("F")));
+    REQUIRE(fixture.shell.inputDraft() == "F");
+
+    SECTION("Escape keeps the literal edit")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("i")));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      CHECK(library.filterDraft() == "Fi");
+    }
+
+    SECTION("erasing the prefill makes Escape clear the filter")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::CtrlU));
+      auto const footer = i18n::requiredFormat(library.textCatalog(),
+                                               i18n::MessageId::TuiQuickFilterClearedFooter,
+                                               {{"acceptKey", "Enter"}, {"keepKey", "Esc"}});
+      CHECK(renderQuickFilter(controller, fixture.shell, library).contains(footer));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      CHECK(library.filterDraft().empty());
+      CHECK(library.tracks().size() == 2);
+    }
+
+    SECTION("Return accepts an explicit choice even without typing")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+      CHECK(library.filterDraft() == "\"Second\"");
+      CHECK(trackTitles(library) == std::vector<std::string>{"Second"});
+    }
+
+    SECTION("a later external change survives closing the untouched editor")
+    {
+      auto& views = fixture.runtime.views();
+      REQUIRE(views.setFilter(library.activeViewId(), "$artist ="));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Escape));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("F")));
+      CHECK(fixture.shell.inputDraft() == "$artist =");
+      CHECK(library.filterDraft() == "$artist =");
+      auto const optError = views.trackListState(library.activeViewId()).optFilterError;
+      REQUIRE(optError);
+      auto const error = i18n::requiredFormat(
+        library.textCatalog(), i18n::MessageId::TrackFilterError, {{"diagnostic", optError->message}});
+      CHECK(renderQuickFilter(controller, fixture.shell, library, 120).contains(error));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Backspace));
+      CHECK_FALSE(renderQuickFilter(controller, fixture.shell, library, 120).contains(error));
+    }
+  }
+
+  TEST_CASE("EventController - editing a restored predicate preserves its syntax through completion and history")
+  {
+    using ftxui::Event;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto& views = fixture.runtime.views();
+    auto const viewId = library.activeViewId();
+    REQUIRE(views.setFilter(viewId, R"(true and $title = "First")"));
+    library.reloadActiveList();
+    REQUIRE(trackTitles(library) == std::vector<std::string>{"First"});
+    auto completer = uimodel::TrackFilterCompleter{fixture.runtime.completion()};
+    auto controller =
+      fixture.makeFilterEvents(library, std::bind_front(&uimodel::TrackFilterCompleter::query, &completer));
+    REQUIRE(controller.tryHandleEvent(Event::Character("F")));
+    REQUIRE(fixture.shell.commandCompletionSource() == CommandCompletionSource::Expression);
+    REQUIRE(fixture.shell.tryMoveInputCursor(cellWidth("true and $ti")));
+    REQUIRE(controller.tryHandleEvent(Event::CtrlK));
+    REQUIRE(controller.tryHandleEvent(Event::Tab));
+    REQUIRE(fixture.shell.inputDraft() == "true and $title");
+    REQUIRE(controller.tryHandleEvent(Event::Character(R"( = "Second")")));
+    REQUIRE(controller.tryHandleEvent(Event::Escape));
+    CHECK(views.trackListState(viewId).filterExpression == R"(true and $title = "Second")");
+    CHECK(trackTitles(library) == std::vector<std::string>{"Second"});
+
+    enterCommand(controller, "filter true");
+    CHECK(library.tracks().empty());
+    REQUIRE(controller.tryHandleEvent(Event::Character("/")));
+    REQUIRE(controller.tryHandleEvent(Event::Character("First")));
+    REQUIRE(controller.tryHandleEvent(Event::CtrlP));
+    CHECK(fixture.shell.commandCompletionSource() == CommandCompletionSource::Expression);
+    REQUIRE(controller.tryHandleEvent(Event::CtrlN));
+    CHECK(fixture.shell.commandCompletionSource() == CommandCompletionSource::Quick);
+    CHECK(fixture.shell.inputDraft() == "First");
+    REQUIRE(controller.tryHandleEvent(Event::CtrlP));
+    REQUIRE(controller.tryHandleEvent(Event::Escape));
+    CHECK(views.trackListState(viewId).filterExpression == R"(true and $title = "Second")");
+    CHECK(trackTitles(library) == std::vector<std::string>{"Second"});
+
+    enterCommand(controller, "filter");
+    REQUIRE(controller.tryHandleEvent(Event::CtrlU));
+    REQUIRE(controller.tryHandleEvent(Event::Character("First")));
+    REQUIRE(controller.tryHandleEvent(Event::Escape));
+    CHECK(trackTitles(library) == std::vector<std::string>{"First"});
+  }
+
+  TEST_CASE("EventController - identical filter history text can be an expression or a keyword")
+  {
+    using ftxui::Event;
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    REQUIRE(fixture.runtime.views().setFilter(library.activeViewId(), "true "));
+    REQUIRE(controller.tryHandleEvent(Event::Character("F")));
+    REQUIRE(controller.tryHandleEvent(Event::Backspace));
+    REQUIRE(controller.tryHandleEvent(Event::Escape));
+    REQUIRE(library.filterDraft() == "true");
+    REQUIRE(library.tracks().size() == 2);
+    enterQuickFilter(controller, "true");
+    REQUIRE(library.tracks().empty());
+    auto const expressionTitle =
+      i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiShellQuickFilterExpressionTitle);
+    REQUIRE(controller.tryHandleEvent(Event::Character("/")));
+    REQUIRE(controller.tryHandleEvent(Event::CtrlP));
+    REQUIRE(fixture.shell.inputDraft() == "true");
+    CHECK_FALSE(renderQuickFilter(controller, fixture.shell, library).contains(expressionTitle));
+    REQUIRE(controller.tryHandleEvent(Event::CtrlP));
+    REQUIRE(fixture.shell.inputDraft() == "true");
+    CHECK(renderQuickFilter(controller, fixture.shell, library).contains(expressionTitle));
+    REQUIRE(controller.tryHandleEvent(Event::Escape));
+    CHECK(library.filterDraft() == "true");
     CHECK(library.tracks().size() == 2);
+
+    REQUIRE(controller.tryHandleEvent(Event::Character("F")));
+    REQUIRE(controller.tryHandleEvent(Event::Character(" and false")));
+    REQUIRE(controller.tryHandleEvent(Event::CtrlP));
+    REQUIRE(controller.tryHandleEvent(Event::CtrlN));
+    REQUIRE(controller.tryHandleEvent(Event::Escape));
+    CHECK(fixture.runtime.views().trackListState(library.activeViewId()).filterExpression == "true and false");
+  }
+
+  TEST_CASE("EventController - debounce preserves an expression when its first token changes", "[concurrency]")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    enterCommand(controller, R"(filter $title = "First")");
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("F")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Home));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("true and ")));
+    REQUIRE(fixture.sleeperPtr->tryFireNext());
+    REQUIRE(fixture.executor->tryDrainUntil([&] { return library.filterDraft() == R"(true and $title = "First")"; }));
+    CHECK(fixture.runtime.views().trackListState(library.activeViewId()).filterExpression ==
+          R"(true and $title = "First")");
+    CHECK(trackTitles(library) == std::vector<std::string>{"First"});
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK(trackTitles(library) == std::vector<std::string>{"First"});
+  }
+
+  TEST_CASE("EventController - choosing the filter argument prefix keeps the palette open for text")
+  {
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeFilterEvents(library, {});
+    typeCommand(controller, "filter");
+    REQUIRE(fixture.shell.commandCompletion());
+    auto const& items = fixture.shell.commandCompletion()->items;
+    REQUIRE(items.size() >= 2);
+    REQUIRE(items[0].completion.insertText == "filter");
+    REQUIRE(items[1].completion.insertText == "filter ");
+
+    SECTION("keyboard selection")
+    {
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowDown));
+      REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    }
+
+    SECTION("clicking the prefix row")
+    {
+      std::ignore = renderPalette(fixture, library);
+      auto const& rows = fixture.hitRegions.completion.rows;
+      REQUIRE(rows.size() >= 2);
+      REQUIRE(controller.tryHandleEvent(clickBox(rows[1])));
+    }
+
+    CHECK(fixture.shell.inputMode() == ShellInputMode::Command);
+    REQUIRE(fixture.shell.inputDraft() == "filter ");
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("Second")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK(trackTitles(library) == std::vector<std::string>{"Second"});
+  }
+
+  TEST_CASE("EventController - returning to the original view cannot revive an edited filter", "[concurrency]")
+  {
+    auto fixture = EventControllerFixture{true};
+    auto const other = fixture.addList("Other");
+    auto library = fixture.makeLibrary();
+    auto controller = fixture.makeEvents(library);
+    enterCommand(controller, "filter First");
+    auto const original = library.activeViewId();
+    fixture.executor->drain();
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("F")));
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character(" draft")));
+    REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(1));
+    REQUIRE(fixture.executor->queuedCount() == 0);
+    REQUIRE(fixture.sleeperPtr->tryFire(0));
+    REQUIRE(fixture.executor->tryWaitUntilQueued());
+    openList(library, other);
+    REQUIRE(library.navigateHistory(false));
+    REQUIRE(library.activeViewId() == original);
+    fixture.executor->drain();
+    CHECK(library.filterDraft() == "First");
+    REQUIRE(controller.tryHandleEvent(ftxui::Event::Return));
+    CHECK_FALSE(fixture.shell.isInputActive());
+    CHECK(trackTitles(library) == std::vector<std::string>{"First"});
   }
 
   TEST_CASE("EventController - Quick Filter applies edited text after the debounce interval", "[concurrency]")
@@ -1036,7 +1323,7 @@ namespace ao::tui::test
     typeFilter(controller, ShellInputMode::QuickFilter, "Fi");
     REQUIRE(fixture.shell.isCommandCompletionPending());
     openList(library, rt::kAllTracksListId);
-    library.setFilterDraft("Second");
+    library.setFilterDraft({.text = "Second"});
     REQUIRE(library.applyFilter());
     REQUIRE(trackTitles(library) == std::vector<std::string>{"Second"});
     auto expectedDraft = std::string_view{"Second"};
@@ -1078,15 +1365,7 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
     auto const render = [&](std::int32_t columns = 48)
-    {
-      controller.prepareCompletionFrame();
-      auto const state = QuickFilterPanelState{
-        .canSubmit = controller.isFilterFocusCurrent(),
-        .filterError = library.filterError(),
-      };
-      return renderText(
-        quickFilterCompletionPanel(library.textCatalog(), fixture.shell, defaultKeymapPlan(), state, columns), columns);
-    };
+    { return renderQuickFilter(controller, fixture.shell, library, columns); };
     auto const checkStalePanel = [&]
     {
       auto const panel = render();
@@ -1100,7 +1379,7 @@ namespace ao::tui::test
       openList(library, other);
       REQUIRE(library.navigateHistory(false));
       REQUIRE(library.activeViewId() == originalView);
-      library.setFilterDraft(std::move(filter));
+      library.setFilterDraft({.text = std::move(filter)});
       REQUIRE(library.applyFilter());
     };
 
@@ -1601,9 +1880,8 @@ namespace ao::tui::test
     service.enableQuickPreparation(std::unique_ptr<rt::CompletionAliasPolicy>{});
     auto completer = uimodel::TrackFilterCompleter{service};
     auto library = fixture.makeLibrary();
-    auto const query = [&completer](std::string_view text, std::size_t cursor, std::size_t limit)
-    { return completer.query(text, cursor, limit); };
-    auto controller = fixture.makeFilterEvents(library, query);
+    auto controller =
+      fixture.makeFilterEvents(library, std::bind_front(&uimodel::TrackFilterCompleter::query, &completer));
     bool frameRequested = false;
     auto const readySub = service.onQuickReady(
       [&]
@@ -3171,7 +3449,7 @@ namespace ao::tui::test
 
     auto& actions = controller.playbackActions();
     REQUIRE(actions.isEnabled(uimodel::PlaybackCommand::PlayPause));
-    library.setFilterDraft("No such track");
+    library.setFilterDraft({.text = "No such track"});
     REQUIRE(library.applyFilter());
     REQUIRE(library.tracks().empty());
     CHECK_FALSE(actions.isEnabled(uimodel::PlaybackCommand::PlayPause));
@@ -3186,7 +3464,7 @@ namespace ao::tui::test
     CHECK(notificationCount(fixture) == notificationsBeforePlay + 1);
     CHECK(lastNotification(fixture) == "Playback control unavailable");
 
-    library.clearFilterDraft();
+    library.setFilterDraft({});
     REQUIRE(library.applyFilter());
     REQUIRE(actions.isEnabled(uimodel::PlaybackCommand::PlayPause));
     auto const* selectedTrack = library.selectedTrackRow();
@@ -4096,7 +4374,7 @@ namespace ao::tui::test
       ftxui::Event::Mouse("", {.button = Mouse::Left, .motion = Mouse::Moved, .x = 25, .y = 2})));
     REQUIRE(displayedLayout() != original);
 
-    library.setFilterDraft("First");
+    library.setFilterDraft({.text = "First"});
     REQUIRE(library.applyFilter());
     REQUIRE(library.currentListId() == listId);
     REQUIRE(library.trackRowsRevision() != rowsRevision);
@@ -5121,19 +5399,10 @@ namespace ao::tui::test
     { return completeCommandDraft(textCatalog, draft, cursor, {}, 1); };
     auto controller = fixture.makeEvents(library, defaultKeymapPlan(), complete);
     typeCommand(controller, "set");
-    auto const rendered = renderElement(
-      mousePanel(
-        commandPalettePanel(textCatalog, fixture.shell, defaultKeymapPlan(), 60, &fixture.hitRegions.completion),
-        fixture.hitRegions.inputPanel),
-      60,
-      15);
+    auto const rendered = renderPalette(fixture, library);
     REQUIRE(fixture.hitRegions.completion.rows.size() == 1);
-    auto const box = fixture.hitRegions.completion.rows.front();
-    CHECK_FALSE(box.IsEmpty());
     CHECK(rendered.text.contains(i18n::requiredText(textCatalog, i18n::MessageId::SettingsTitle)));
-    auto const click = ftxui::Event::Mouse(
-      "", ftxui::Mouse{.button = ftxui::Mouse::Left, .motion = ftxui::Mouse::Pressed, .x = box.x_min, .y = box.y_min});
-    REQUIRE(controller.tryHandleEvent(click));
+    REQUIRE(controller.tryHandleEvent(clickBox(fixture.hitRegions.completion.rows.front())));
     CHECK_FALSE(fixture.shell.isInputActive());
     CHECK(fixture.settingsPtr->isActive());
   }
@@ -5147,16 +5416,15 @@ namespace ao::tui::test
     auto controller = fixture.makeFilterEvents(library, std::ref(query));
     typeFilter(controller, ShellInputMode::QuickFilter, "old");
     REQUIRE(fixture.shell.isCommandCompletionPending());
-    auto const rendered =
-      renderElement(mousePanel(quickFilterCompletionPanel(ao::test::englishMessageCatalog(),
-                                                          fixture.shell,
-                                                          defaultKeymapPlan(),
-                                                          {.canSubmit = controller.isFilterFocusCurrent()},
-                                                          60,
-                                                          &fixture.hitRegions.completion),
-                               fixture.hitRegions.inputPanel),
-                    60,
-                    15);
+    auto const rendered = renderElement(mousePanel(quickFilterCompletionPanel(ao::test::englishMessageCatalog(),
+                                                                              fixture.shell,
+                                                                              defaultKeymapPlan(),
+                                                                              controller.quickFilterPanelState(),
+                                                                              60,
+                                                                              &fixture.hitRegions.completion),
+                                                   fixture.hitRegions.inputPanel),
+                                        60,
+                                        15);
     auto const optBox = findTextCells(rendered.screen, "older");
     REQUIRE(optBox);
 
@@ -5575,20 +5843,12 @@ namespace ao::tui::test
   {
     auto fixture = EventControllerFixture{true};
     auto library = fixture.makeLibrary();
-    std::size_t seenCursor = 0;
-    auto controller = fixture.makeEvents(library,
-                                         defaultKeymapPlan(),
-                                         {},
-                                         [&](std::string_view, std::size_t cursor, bool) -> CommandCompletionResponse
-                                         {
-                                           seenCursor = cursor;
-                                           return {.source = CommandCompletionSource::Quick};
-                                         });
-    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("/")));
-    REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("First")));
+    auto query = StagedFilterQuery{.status = {}};
+    auto controller = fixture.makeFilterEvents(library, std::ref(query));
+    typeFilter(controller, ShellInputMode::QuickFilter, "First");
     REQUIRE(fixture.sleeperPtr->tryWaitForCallCount(1));
     REQUIRE(controller.tryHandleEvent(ftxui::Event::ArrowLeft));
-    CHECK(seenCursor == 4);
+    CHECK(query.lastCursor == 4);
     CHECK(fixture.sleeperPtr->callCount() == 1);
     REQUIRE(fixture.sleeperPtr->tryFire(0));
     REQUIRE(fixture.executor->tryDrainUntil([&] { return library.filterDraft() == "First"; }));
@@ -5665,7 +5925,7 @@ namespace ao::tui::test
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
     fixture.shell.toggleDetail();
-    fixture.shell.beginInput(ShellInputMode::Command, "settings");
+    fixture.shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "settings"});
     fixture.hitRegions.inputPanel.box = {.x_min = 20, .x_max = 60, .y_min = 5, .y_max = 15};
     fixture.hitRegions.settingsButtonBox = {.x_min = 0, .x_max = 10, .y_min = 0, .y_max = 0};
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Mouse(
@@ -5703,7 +5963,7 @@ namespace ao::tui::test
     auto fixture = EventControllerFixture{};
     auto library = fixture.makeLibrary();
     auto controller = fixture.makeEvents(library);
-    library.setFilterDraft("First");
+    library.setFilterDraft({.text = "First"});
     REQUIRE(library.applyFilter());
     REQUIRE(controller.tryHandleEvent(ftxui::Event::Character("/")));
     fixture.hitRegions.inputPanel.box = {.x_min = 20, .x_max = 60, .y_min = 5, .y_max = 15};

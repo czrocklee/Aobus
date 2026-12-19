@@ -8,6 +8,7 @@
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/completion/CompletionResult.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <cstddef>
 #include <functional>
@@ -18,8 +19,10 @@ namespace ao::tui
 {
   inline constexpr std::size_t kInputCompletionResultLimit = 8;
 
-  using FilterQuery =
-    std::function<rt::CompletionResponse(std::string_view text, std::size_t cursor, std::size_t limit)>;
+  using FilterQuery = std::function<rt::CompletionResponse(std::string_view text,
+                                                           std::size_t cursor,
+                                                           std::size_t limit,
+                                                           uimodel::TrackFilterSyntax syntax)>;
 
   struct CommandCompletionContext final
   {
@@ -33,7 +36,8 @@ namespace ao::tui
                                              std::size_t cursor,
                                              FilterQuery const& filterCompleter,
                                              std::size_t limit = kInputCompletionResultLimit,
-                                             bool deferQuick = false);
+                                             bool deferQuick = false,
+                                             uimodel::TrackFilterSyntax syntax = uimodel::TrackFilterSyntax::Auto);
   CommandCompletionResponse completeCommandDraft(i18n::MessageCatalog const& textCatalog,
                                                  std::string_view draft,
                                                  std::size_t cursor,

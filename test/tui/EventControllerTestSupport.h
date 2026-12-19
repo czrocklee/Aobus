@@ -95,7 +95,7 @@ namespace ao::tui::test
     EventController makeEvents(LibraryController& library,
                                KeymapPlan const& keymapPlan = defaultKeymapPlan(),
                                InputCompletionCallback commandCompletion = {},
-                               InputCompletionCallback filterCompletion = {});
+                               FilterQuery filterCompletion = {});
     EventController makeFilterEvents(LibraryController& library, FilterQuery const& query);
 
     TrackId addTrack(library::test::TrackSpec const& spec) const;

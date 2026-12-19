@@ -20,7 +20,13 @@
 #include <array>
 #include <cstdint>
 #include <list>
+#include <memory>
 #include <vector>
+
+namespace ao::rt
+{
+  class TrackListProjection;
+}
 
 namespace ao::tui
 {
@@ -92,6 +98,7 @@ namespace ao::tui
     /// Materialized rows that supplied the painted section and resize targets.
     std::uint64_t trackTableRevision = 0;
 
+    std::weak_ptr<rt::TrackListProjection const> statusFilterProjectionPtr;
     std::list<StatusActionHitRegion> statusActions{};
     std::vector<TrackRowHitRegion> trackRows{};
     std::vector<OutputDeviceRowHitRegion> outputDeviceRows{};

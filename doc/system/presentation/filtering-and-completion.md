@@ -1,12 +1,12 @@
 # Filtering and completion
 
-Interactive track filtering and field completion share one mode boundary (`resolveTrackFilter` and `TrackFilterCompleter` in UIModel) over live runtime vocabularies (`CompletionService` and `MetadataValueCompleter` under `app/include/ao/rt/completion/`). Query grammar and expression evaluation belong to the [predicate language](../../reference/query/predicate-language.md) and [query evaluation](../query-evaluation.md); field capability flags belong to [track fields](../../reference/library/model/track-field.md).
+`classifyTrackFilter` in UIModel determines the input mode for filter resolution, completion, and the TUI's filter hints. Completion uses live runtime vocabularies (`CompletionService` and `MetadataValueCompleter` under `app/include/ao/rt/completion/`). Query grammar and expression evaluation belong to the [predicate language](../../reference/query/predicate-language.md) and [query evaluation](../query-evaluation.md); field capability flags belong to [track fields](../../reference/library/model/track-field.md).
 
 ## Filter input classification and Quick expansion
 
-`resolveTrackFilter` trims leading and trailing whitespace first:
+`resolveTrackFilter` trims leading and trailing whitespace. For known expressions, `TrackFilterSyntax::Expression` treats any nonblank draft as an expression for both resolution and completion, even if it starts with a constant. The default (`TrackFilterSyntax::Auto`) classifies input as follows:
 
-- **`None`:** empty trimmed input resolves to an empty expression and restores the view's base List source.
+- **`None`:** blank input or a Quick search with only empty terms resolves to an empty expression and restores the view's base List source.
 - **`Expression`:** input whose first meaningful token (after optional whitespace, `(`, `not`, or `!`) starts with `$`, `@`, `#`, or `%` passes through verbatim to `ViewService`. Punctuation later in plain text (`P!nk`, `Live (1999)`, `A+B`) does not trigger `Expression` mode.
 - **`Quick`:** all other input splits on whitespace outside single or double quotes, tolerates unmatched trailing quotes, ignores empty terms, and decodes quoted string escapes (`\xHH` two-digit ASCII hex → `U+00HH`, `\\` → `\`, while unquoted backslashes and unknown or incomplete escapes stay literal). Each term expands to a parenthesized disjunction joined across terms with `and`:
 
@@ -89,12 +89,14 @@ Clients unsubscribe independently. `stopQuickPreparation()` prevents later opt-i
 
 ### TUI filter inputs
 
-The TUI queries the `/` draft or the argument of `:filter`. For `:filter`, it subtracts the UTF-8 byte length of the command prefix (`filter` plus a space) from the caret offset and adds it back to both replacement bounds. The `:` prompt is not part of the draft. Metadata and non-filter command completion are synchronous.
+The TUI passes the [Quick Filter draft](../frontend/tui.md#input-hierarchy-workspace-navigation-and-selection)'s current `TrackFilterSyntax` to the completer, but always uses `TrackFilterSyntax::Auto` for `:filter <text>`. See [Quick Filter and Command Palette keys](../../reference/tui/command.md#quick-filter-and-command-palette-keys) for how editing and history affect syntax.
 
-- **Readiness:** Edits and caret moves normally query completion immediately. When readiness arrives for a pending Quick request, the owner thread schedules a redraw. While that redraw is pending, queued edits and caret moves in both `/` and `:filter` skip the Quick provider. The TUI re-queries the current draft and caret at paint time so queued input cannot accept newly ready suggestions before they appear.
+For `:filter <text>`, the TUI subtracts the UTF-8 byte length of the command prefix (`filter` plus a space) from the caret offset and adds it back to both replacement bounds. The `:` prompt is not part of the draft. Metadata and non-filter command completion are synchronous.
+
+- **Readiness:** Edits and caret moves normally query completion immediately. When readiness arrives for a pending Quick request, the owner thread schedules a redraw. While that redraw is pending, queued edits and caret moves in both inputs skip the Quick provider. The TUI re-queries the current draft and caret at paint time so queued input cannot accept newly ready suggestions before they appear.
 - **Invalidation and dismissal:** Track changes and resets refresh active Quick requests, even final ones, and dismiss Expression suggestions. Closing the input or changing workspace focus retires the request. Late readiness cannot reopen it or submit the draft.
 - **Results:** Users can accept suggestions while preparation continues. With no rows, the TUI shows a no-match message only for a final response without an alias error.
-- **Selection:** The TUI restores an explicit choice by insertion text and replacement span, even across a temporary literal-only result, unless the user chooses another row. A default highlight does not override a complete typed `:filter` command on `Return`.
+- **Selection:** The TUI restores an explicit choice by insertion text and replacement span, even across a temporary literal-only result, unless the user chooses another row. A default highlight does not override a complete typed `:filter <text>` command on `Return`.
 
 ## Quick Filter index lifetime and fallback
 

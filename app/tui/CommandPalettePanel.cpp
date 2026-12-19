@@ -15,6 +15,7 @@
 #include "TextField.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/presentation/TrackPresentationText.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <ftxui/dom/elements.hpp>
 
@@ -181,7 +182,7 @@ namespace ao::tui
         *hitRegions = CompletionHitRegions{.draft = shell.inputDraft(), .cursor = shell.inputField().cursor()};
       }
 
-      if (auto const& optCompletion = shell.commandCompletion(); optCompletion && !optCompletion->items.empty())
+      if (auto const& optCompletion = shell.commandCompletion(); optCompletion)
       {
         return style::scrollablePanelBody(selectableList(
           commandCompletionRows(
@@ -248,9 +249,8 @@ namespace ao::tui
                                     QuickFilterPanelState const state,
                                     std::int32_t const terminalRows)
   {
-    auto const completionRows = shell.commandCompletion() && !shell.commandCompletion()->items.empty()
-                                  ? static_cast<std::int32_t>(shell.commandCompletion()->items.size())
-                                  : 2;
+    auto const& optCompletion = shell.commandCompletion();
+    auto const completionRows = optCompletion ? static_cast<std::int32_t>(optCompletion->items.size()) : 2;
     auto const desiredRows = completionRows + kQuickFilterPanelChromeRows +
                              (state.canSubmit ? kQuickFilterActionRows : 0) +
                              (state.hasVisibleError() ? kQuickFilterErrorRows : 0);
@@ -315,6 +315,7 @@ namespace ao::tui
 
     auto rows = Elements{};
     auto const contentColumns = style::popupPanelBodyColumns(columns);
+    auto const mode = uimodel::classifyTrackFilter(shell.inputDraft(), shell.filterSyntax());
 
     if (state.hasVisibleError())
     {
@@ -329,11 +330,16 @@ namespace ao::tui
       rows.push_back(style::panelBody(separator()));
       auto footer = i18n::MessageId::TuiQuickFilterLiteralFooter;
 
-      if (shell.inputDraft().empty())
+      if (!shell.shouldApplyFilterOnEnter())
       {
-        footer = i18n::MessageId::TuiQuickFilterEmptyFooter;
+        footer = i18n::MessageId::TuiQuickFilterUnchangedFooter;
       }
-      else if (shell.commandCompletion() && !shell.commandCompletion()->items.empty())
+      else if (mode == uimodel::TrackFilterMode::None)
+      {
+        footer = shell.isInputTouched() ? i18n::MessageId::TuiQuickFilterClearedFooter
+                                        : i18n::MessageId::TuiQuickFilterEmptyFooter;
+      }
+      else if (shell.commandCompletion())
       {
         footer = i18n::MessageId::TuiShellQuickFilterFooter;
       }
@@ -349,8 +355,9 @@ namespace ao::tui
         style::panelBody(style::panelFooterHint(chromeText(textCatalog, i18n::MessageId::TuiInputHistoryHint))));
     }
 
-    return style::titledPanel(
-             chromeText(textCatalog, i18n::MessageId::TuiShellQuickFilterTitle), vbox(std::move(rows))) |
-           size(WIDTH, EQUAL, columns);
+    auto const title = mode == uimodel::TrackFilterMode::Expression
+                         ? i18n::MessageId::TuiShellQuickFilterExpressionTitle
+                         : i18n::MessageId::TuiShellQuickFilterTitle;
+    return style::titledPanel(chromeText(textCatalog, title), vbox(std::move(rows))) | size(WIDTH, EQUAL, columns);
   }
 } // namespace ao::tui

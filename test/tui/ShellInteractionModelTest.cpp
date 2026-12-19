@@ -7,6 +7,7 @@
 #include "test/tui/KeymapTestSupport.h"
 #include "tui/CommandCompletionResult.h"
 #include "tui/Keymap.h"
+#include "tui/ShellInputDraft.h"
 #include <ao/rt/completion/CompletionStatus.h>
 #include <ao/uimodel/input/KeymapModel.h>
 
@@ -47,7 +48,7 @@ namespace ao::tui::test
   {
     auto model = ShellInteractionModel{};
 
-    model.beginInput(ShellInputMode::Command, "help");
+    model.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "help"});
     model.closeInput();
 
     CHECK_FALSE(model.isInputActive());
@@ -181,13 +182,13 @@ namespace ao::tui::test
   TEST_CASE("ShellInteractionModel - history is mode-local and restores the unfinished draft")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "detail");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "detail"});
     shell.rememberInput();
-    shell.beginInput(ShellInputMode::Command, "settings");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "settings"});
     shell.rememberInput();
-    shell.beginInput(ShellInputMode::QuickFilter, "artist");
+    shell.beginInput(ShellInputMode::QuickFilter, ShellInputDraft{.text = "artist"});
     shell.rememberInput();
-    shell.beginInput(ShellInputMode::Command, "unsent");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "unsent"});
     REQUIRE(shell.tryMoveInputHistory(-1));
     CHECK(shell.inputDraft() == "settings");
     REQUIRE(shell.tryMoveInputHistory(-1));
@@ -210,13 +211,13 @@ namespace ao::tui::test
 
     for (std::size_t index = 0; index < 51; ++index)
     {
-      shell.beginInput(ShellInputMode::Command, "entry " + std::to_string(index));
+      shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "entry " + std::to_string(index)});
       shell.rememberInput();
     }
 
-    shell.beginInput(ShellInputMode::Command, "entry 12");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "entry 12"});
     shell.rememberInput();
-    shell.beginInput(ShellInputMode::Command, "draft");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "draft"});
     REQUIRE(shell.tryMoveInputHistory(-1));
     CHECK(shell.inputDraft() == "entry 12");
     REQUIRE(shell.tryMoveInputHistory(-1));
@@ -236,7 +237,7 @@ namespace ao::tui::test
   TEST_CASE("ShellInteractionModel - editing a history entry creates a new scratch draft")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "filter A");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "filter A"});
     shell.rememberInput();
     shell.beginInput(ShellInputMode::Command);
     REQUIRE(shell.tryMoveInputHistory(-1));
@@ -251,7 +252,7 @@ namespace ao::tui::test
   TEST_CASE("ShellInteractionModel - navigation before the first rows arrive cannot override a typed command")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "filter zhou");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "filter zhou"});
     shell.updateCommandCompletion(
       {.status = rt::CompletionStatus::pending(), .source = CommandCompletionSource::Quick});
     CHECK(shell.isCommandCompletionPending());
@@ -305,7 +306,7 @@ namespace ao::tui::test
   TEST_CASE("ShellInteractionModel - completion applies only its interior range and retires the result")
   {
     auto shell = ShellInteractionModel{};
-    shell.beginInput(ShellInputMode::Command, "filter $ar = Aimer");
+    shell.beginInput(ShellInputMode::Command, ShellInputDraft{.text = "filter $ar = Aimer"});
     auto const result = CommandCompletionResult{
       .replaceBegin = 7,
       .replaceEnd = 10,

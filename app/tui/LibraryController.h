@@ -6,6 +6,7 @@
 #include "LibraryNavigation.h"
 #include "LibraryTrackRows.h"
 #include "ListNavigationModel.h"
+#include "ShellInputDraft.h"
 #include "TrackPresentationNavigation.h"
 #include "TrackSection.h"
 #include <ao/CoreIds.h>
@@ -21,6 +22,7 @@
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -29,6 +31,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -83,8 +86,11 @@ namespace ao::tui
     // Marked ids in the current display order, or the focused track when none
     // are marked.
     std::vector<TrackId> selectedTrackIds() const;
-    std::string const& filterDraft() const noexcept { return _filterDraft; }
+    std::string const& filterDraft() const noexcept { return _filterDraft.text; }
     std::string const& filterError() const noexcept { return _filterError; }
+    std::string_view filterErrorFor(std::string_view text, uimodel::TrackFilterSyntax syntax) const;
+    std::weak_ptr<rt::TrackListProjection const> filterProjectionPtr() const noexcept { return _loadedProjectionPtr; }
+    bool isFilterTargetCurrent(std::weak_ptr<rt::TrackListProjection const> const& targetPtr) const;
     i18n::MessageCatalog const& textCatalog() const noexcept { return _textCatalog; }
 
     std::string emptyStateText() const;
@@ -109,8 +115,8 @@ namespace ao::tui
     uimodel::TrackCreditSections const& focusedCredits() const;
 
     void setTextCatalog(i18n::MessageCatalog textCatalog);
-    void setFilterDraft(std::string value);
-    void clearFilterDraft();
+    Result<ShellInputDraft> beginFilterEdit();
+    void setFilterDraft(ShellInputDraft draft);
     void moveTrackSelection(std::int32_t delta);
     void movePresentationSelection(std::int32_t delta);
     bool trySetSelectedPresentation(std::int32_t index);
@@ -172,7 +178,7 @@ namespace ao::tui
     void focusActiveView();
     void syncSelectedPresentation();
     void refreshPresentationNavigation();
-    void refreshFilterError();
+    void syncFilter(rt::TrackListViewState const& state, rt::TrackListProjection const& projection);
     void refreshNavigationTree();
     // The display order and sections of a view; row data is not read here.
     struct TrackItemsSnapshot final
@@ -185,9 +191,9 @@ namespace ao::tui
       bool matchesProjection = true;
     };
 
-    Result<TrackItemsSnapshot> materializeView(rt::ViewId viewId);
     Result<TrackItemsSnapshot> materializeView(rt::TrackListViewState const& state);
-    void installRows(TrackItemsSnapshot snapshot);
+    TrackItemsSnapshot materializeUpdatedView(rt::TrackListViewState const& state);
+    void installRows(rt::TrackListViewState const& state, TrackItemsSnapshot snapshot);
     Result<> refreshActiveView();
     Result<> refreshKeepingSelection();
     void refreshActiveList();
@@ -230,7 +236,14 @@ namespace ao::tui
     // selection started from so cancelling can restore it exactly.
     std::optional<TrackId> _optVisualAnchor{};
     std::unordered_set<TrackId> _visualBaseIds{};
-    std::string _filterDraft{};
+    struct FilterInput final
+    {
+      ShellInputDraft draft;
+      std::weak_ptr<rt::TrackListProjection const> projectionPtr;
+    };
+    std::unordered_map<rt::ViewId, FilterInput> _filterInputs{};
+    ShellInputDraft _filterDraft{};
+    bool _filterDraftPending = false;
     std::string _filterError{};
     // One focused track. Hits compare that id with the library revision last
     // observed from a committed change or from the snapshot that filled the
@@ -241,6 +254,7 @@ namespace ao::tui
     mutable std::uint64_t _observedLibraryRevision = 0;
     mutable bool _focusedCreditsPopulated = false;
     mutable uimodel::TrackCreditSections _focusedCredits{};
+    async::Subscription _viewDestroyedSub;
     async::Subscription _loadedProjectionSub;
     async::Subscription _customPresetsSub;
     async::Subscription _libraryChangesSub;

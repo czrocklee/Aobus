@@ -9,6 +9,7 @@
 #include "tui/MouseBindings.h"
 #include "tui/PanelResize.h"
 #include "tui/PlaybackPanel.h"
+#include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
 #include <ao/audio/Transport.h>
@@ -459,7 +460,7 @@ namespace ao::tui::test
     CHECK(render().contains("In order · Click for Repeat all"));
     shell.focusDetail();
     CHECK(render().contains("In order · Click for Repeat all"));
-    shell.beginInput(ShellInputMode::QuickFilter, "artist");
+    shell.beginInput(ShellInputMode::QuickFilter, ShellInputDraft{.text = "artist"});
     CHECK_FALSE(render().contains("Click for"));
     shell.closeInput();
     CHECK(render().contains("Click for"));

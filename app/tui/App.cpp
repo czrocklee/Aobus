@@ -859,6 +859,7 @@ namespace ao::tui
                                      GoToMenuState const& goToState)
       {
         using namespace ftxui;
+        hitRegions.statusFilterProjectionPtr = library.filterProjectionPtr();
         return exitController.isWaitingForSubmittedWrite()
                  ? text(i18n::requiredText(textCatalog, i18n::MessageId::TuiEditorExitWaiting)) | bold |
                      style::warning()
@@ -1113,18 +1114,14 @@ namespace ao::tui
           return composedPtr;
         }
 
-        auto const slash = shell.inputMode() == ShellInputMode::QuickFilter;
-        auto filterPanel = QuickFilterPanelState{.canSubmit = slash && events.isFilterFocusCurrent()};
-
-        if (slash && shell.isInputTouched() && shell.inputDraft() == library.filterDraft())
-        {
-          filterPanel.filterError = library.filterError();
-        }
-
-        if (auto composedPtr =
-              composeOverlay(rootPtr,
-                             quickFilterPopover(
-                               textCatalog, shell, keymapPlan, filterPanel, terminalColumns, terminalRows, hitRegions));
+        if (auto composedPtr = composeOverlay(rootPtr,
+                                              quickFilterPopover(textCatalog,
+                                                                 shell,
+                                                                 keymapPlan,
+                                                                 events.quickFilterPanelState(),
+                                                                 terminalColumns,
+                                                                 terminalRows,
+                                                                 hitRegions));
             composedPtr != nullptr)
         {
           return composedPtr;
@@ -1530,9 +1527,7 @@ namespace ao::tui
     auto outputDevices =
       OutputDeviceController{playback, textCatalog, makeOutputDeviceIntent(*appConfigStorePtr), requestRefresh};
     auto filterCompleter = uimodel::TrackFilterCompleter{completion};
-    auto const queryFilter =
-      FilterQuery{[&filterCompleter](std::string_view const text, std::size_t const cursor, std::size_t const limit)
-                  { return filterCompleter.query(text, cursor, limit); }};
+    auto const queryFilter = FilterQuery{std::bind_front(&uimodel::TrackFilterCompleter::query, &filterCompleter)};
     auto const completeCommand = [&presentationCatalog, &queryFilter, &library](
                                    std::string_view const draft, std::size_t const cursor, bool const deferQuick)
     {
@@ -1655,34 +1650,32 @@ namespace ao::tui
     }};
     activeExit = &exitController;
     auto const requestGracefulExit = [&exitController] { exitController.requestExit(); };
-    auto events = EventController{
-      shell,
-      library,
-      runtime.async(),
-      runtime.playback(),
-      keymapPlan,
-      EventControllerBindings{
-        .outputDevices = outputDevices,
-        .hitRegions = hitRegions,
-        .trackColumnLayouts = trackColumnLayouts,
-        .trackColumnResizePreview = trackColumnResizePreview,
-        .activityStatusViewModel = activityStatusViewModel,
-        .notifications = runtime.notifications(),
-        .libraryScan = libraryScan,
-        .listOrder = listOrder,
-        .trackEdit = trackEdit,
-        .listAuthoring = listAuthoring,
-        .settings = settings,
-        .preferences = preferences,
-        .requestRefresh = requestRefresh,
-        .requestExit = requestGracefulExit,
-        .isExitWaiting = [&exitController] { return exitController.isWaitingForSubmittedWrite(); },
-        .commandCompletionCallback = completeCommand,
-        .filterCompletionCallback = [&queryFilter](
-                                      std::string_view const draft, std::size_t const cursor, bool const deferQuick)
-        { return queryFilterDraft(draft, cursor, queryFilter, kInputCompletionResultLimit, deferQuick); },
-        .requestLayoutCheckpoint = requestLayoutCheckpoint,
-      }};
+    auto events =
+      EventController{shell,
+                      library,
+                      runtime.async(),
+                      runtime.playback(),
+                      keymapPlan,
+                      EventControllerBindings{
+                        .outputDevices = outputDevices,
+                        .hitRegions = hitRegions,
+                        .trackColumnLayouts = trackColumnLayouts,
+                        .trackColumnResizePreview = trackColumnResizePreview,
+                        .activityStatusViewModel = activityStatusViewModel,
+                        .notifications = runtime.notifications(),
+                        .libraryScan = libraryScan,
+                        .listOrder = listOrder,
+                        .trackEdit = trackEdit,
+                        .listAuthoring = listAuthoring,
+                        .settings = settings,
+                        .preferences = preferences,
+                        .requestRefresh = requestRefresh,
+                        .requestExit = requestGracefulExit,
+                        .isExitWaiting = [&exitController] { return exitController.isWaitingForSubmittedWrite(); },
+                        .commandCompletionCallback = completeCommand,
+                        .filterCompletionCallback = queryFilter,
+                        .requestLayoutCheckpoint = requestLayoutCheckpoint,
+                      }};
     activeEvents = &events;
     auto [quickReadySub, quickInvalidatedSub] = subscribeQuickCompletion(completion, events, requestRefresh);
 

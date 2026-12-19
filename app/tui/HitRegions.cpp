@@ -51,6 +51,7 @@ namespace ao::tui
     overlayPanel = {};
     inputPanel = {};
     completion = {};
+    statusFilterProjectionPtr.reset();
     statusActions.clear();
     cancelSelectionBox = kEmptyMouseBox;
     playbackModeBox = kEmptyMouseBox;

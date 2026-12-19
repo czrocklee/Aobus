@@ -136,6 +136,8 @@ namespace ao::tui
           return;
         }
 
+        auto usage = spec.action == CommandAction::QuickFilter ? std::string{kQuickFilterUsage}
+                                                               : ":" + std::string{utility::trim(spelling)};
         candidates.push_back(Candidate{
           .action = spec.action,
           .item =
@@ -144,7 +146,7 @@ namespace ao::tui
                 {
                   .displayText = name,
                   .insertText = std::string{spelling},
-                  .detail = rt::CompletionDetail::makeResolvedText(":" + std::string{utility::trim(spelling)}),
+                  .detail = rt::CompletionDetail::makeResolvedText(std::move(usage)),
                 },
               .command = std::cref(spec),
             },
@@ -340,10 +342,12 @@ namespace ao::tui
                                              std::size_t cursor,
                                              FilterQuery const& filterCompleter,
                                              std::size_t limit,
-                                             bool deferQuick)
+                                             bool deferQuick,
+                                             uimodel::TrackFilterSyntax const syntax)
   {
-    auto const source = !uimodel::isExplicitTrackFilterExpression(text) ? CommandCompletionSource::Quick
-                                                                        : CommandCompletionSource::Expression;
+    auto const source = uimodel::classifyTrackFilter(text, syntax) == uimodel::TrackFilterMode::Expression
+                          ? CommandCompletionSource::Expression
+                          : CommandCompletionSource::Quick;
 
     if (!filterCompleter || cursor > text.size() || limit == 0)
     {
@@ -355,7 +359,7 @@ namespace ao::tui
       return {.status = rt::CompletionStatus::pending(), .source = source};
     }
 
-    auto response = filterCompleter(text, cursor, limit);
+    auto response = filterCompleter(text, cursor, limit, syntax);
     return {
       .optResult = toCommandCompletion(std::move(response.optResult)),
       .status = response.status,

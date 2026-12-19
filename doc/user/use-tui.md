@@ -24,12 +24,13 @@ In saved Lists using **Manual Order**, rearrange tracks with `Alt+Up`, `Alt+Down
 
 ## Filter and run commands
 
-Press `/` to open **Quick Filter** in the status bar ([Understand filtering and suggestions](manage-library.md#understand-filtering-and-suggestions)):
+Press `/` to start a new **Quick Filter** in the status bar. To refine the current filter, press `Shift+F`, run `:filter` without text, or click the active filter. For example, after `:filter Bach`, press `Shift+F` and append ` cello` to narrow the results. [Understand filtering and suggestions](manage-library.md#understand-filtering-and-suggestions).
 
 - `Up`/`Down` highlights suggestions and `Tab` inserts a suggestion without closing.
-- `Enter` accepts the highlighted suggestion and closes (`Enter` on an untouched empty filter clears the active filter).
-- `Escape` closes while keeping the literal text you typed (or keeps the existing filter when untouched).
-- `Shift+C` clears the active filter immediately.
+- After editing, press `Enter` to accept the highlighted suggestion or `Escape` to use exactly what you typed. Both close the editor.
+- Before editing, `Escape` keeps the current filter. `Enter` clears it if you opened with `/`. If you opened the current filter instead, `Enter` leaves it unchanged unless you chose a suggestion.
+- The **Quick Filter · Expression** title means Aobus reads the text as an expression. A prefilled expression stays in this mode as you edit. For example, shortening it to the Boolean constant `true` matches every track. Clear the field to return to automatic detection, or start a new search with `/` or `:filter <text>`. With `:filter true`, Aobus searches for the word `true` instead.
+- With focus on the track table, press `Shift+C` to clear the filter. In the editor, erase the text instead (`End`, then `Ctrl+U`).
 
 Press `:` to open **Command Palette** ([TUI command reference](../reference/tui/command.md)). Leading colons are optional and command names are case-insensitive:
 

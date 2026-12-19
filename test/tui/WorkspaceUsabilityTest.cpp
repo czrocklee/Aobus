@@ -2,25 +2,32 @@
 // Copyright (c) 2026 Aobus Contributors
 
 #include "test/MessageCatalogTestSupport.h"
+#include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
 #include "tui/CommandCompletionResult.h"
 #include "tui/CommandPalettePanel.h"
+#include "tui/EventController.h"
+#include "tui/HitRegions.h"
 #include "tui/Keymap.h"
+#include "tui/LibraryController.h"
 #include "tui/PlaybackPanel.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
 #include "tui/TrackTable.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/PlaybackState.h>
 #include <ao/rt/TrackPresentation.h>
 #include <ao/rt/TrackRow.h>
+#include <ao/rt/ViewService.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
 
@@ -28,6 +35,7 @@
 #include <list>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace ao::tui::test
 {
@@ -53,7 +61,8 @@ namespace ao::tui::test
                                                     defaultKeymapPlan()),
                                           48,
                                           1);
-      CHECK(rendered.text.contains("/ Alpha"));
+      CHECK(rendered.text.contains("F Alpha"));
+      CHECK(std::ranges::contains(actions, KeyAction::EditQuickFilter, &StatusActionHitRegion::action));
       CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::TuiStatusClear)));
       CHECK(rendered.text.contains(i18n::requiredText(catalog, i18n::MessageId::SettingsTitle)));
       CHECK(activityBox.IsEmpty());
@@ -64,6 +73,108 @@ namespace ao::tui::test
         CHECK(action.box.x_min >= 0);
         CHECK(action.box.x_max < 48);
       }
+    }
+  }
+
+  TEST_CASE("StatusBar - edit and clear cannot target a replacement filter before repaint")
+  {
+    auto const edit = GENERATE(false, true);
+    CAPTURE(edit);
+    auto fixture = EventControllerFixture{};
+    auto library = fixture.makeLibrary();
+    auto events = fixture.makeEvents(library);
+    library.setFilterDraft({.text = "Second"});
+    REQUIRE(library.applyFilter());
+    REQUIRE(library.navigateToArtist("Missing"));
+
+    auto const paintClick = [&]
+    {
+      fixture.hitRegions.statusFilterProjectionPtr = library.filterProjectionPtr();
+      auto const rendered = renderElement(statusBar(library.textCatalog(),
+                                                    StatusBarViewState{
+                                                      .terminalColumns = 80,
+                                                      .filterDraft = library.filterDraft(),
+                                                      .shell = &fixture.shell,
+                                                      .actionHitRegions = &fixture.hitRegions.statusActions,
+                                                    },
+                                                    defaultKeymapPlan()),
+                                          80,
+                                          1);
+      auto const clearLabel = i18n::requiredText(library.textCatalog(), i18n::MessageId::TuiStatusClear);
+      auto const optBox =
+        findTextCells(rendered.screen, edit ? "F " + library.filterDraft() : "C " + std::string{clearLabel});
+      REQUIRE(optBox);
+      return clickBox(*optBox);
+    };
+    auto const checkActiveClick = [&](ftxui::Event const& click, std::string_view const expected)
+    {
+      REQUIRE(events.tryHandleEvent(click));
+
+      if (edit)
+      {
+        CHECK(fixture.shell.inputMode() == ShellInputMode::QuickFilter);
+        CHECK(fixture.shell.inputDraft() == expected);
+      }
+      else
+      {
+        CHECK(library.filterDraft().empty());
+        CHECK(library.tracks().size() == 2);
+      }
+    };
+
+    auto const checkClicks = [&](ftxui::Event const& staleClick, std::string_view const expected)
+    {
+      REQUIRE(library.filterDraft() == expected);
+      REQUIRE(events.tryHandleEvent(staleClick));
+      REQUIRE_FALSE(fixture.shell.isInputActive());
+      REQUIRE(library.filterDraft() == expected);
+      checkActiveClick(paintClick(), expected);
+    };
+
+    SECTION("Back or Forward changes the active view")
+    {
+      auto const forward = GENERATE(false, true);
+      CAPTURE(forward);
+
+      if (forward)
+      {
+        REQUIRE(library.navigateHistory(false));
+      }
+
+      auto const previous = library.activeViewId();
+      auto const staleClick = paintClick();
+      REQUIRE(events.tryHandleEvent(ftxui::Event::Character('g')));
+      REQUIRE(events.tryHandleEvent(ftxui::Event::Character(forward ? ']' : '[')));
+      REQUIRE(library.activeViewId() != previous);
+      checkClicks(staleClick, forward ? "$artist = \"Missing\"" : "Second");
+    }
+
+    SECTION("the filter changes on the same view")
+    {
+      auto const previous = library.activeViewId();
+      auto const staleClick = paintClick();
+      library.setFilterDraft({.text = "Second"});
+      REQUIRE(library.applyFilter());
+      REQUIRE(library.activeViewId() == previous);
+      checkClicks(staleClick, "Second");
+    }
+
+    SECTION("the projection changes before the controller has reattached")
+    {
+      auto& views = fixture.runtime.views();
+      auto const viewId = library.activeViewId();
+      auto const staleClick = paintClick();
+      REQUIRE(views.setFilter(viewId, R"($title = "Second")"));
+      REQUIRE(events.tryHandleEvent(staleClick));
+      CHECK_FALSE(fixture.shell.isInputActive());
+      CHECK(views.trackListState(viewId).filterExpression == R"($title = "Second")");
+    }
+
+    SECTION("refreshing rows without changing the filter keeps its buttons active")
+    {
+      auto const click = paintClick();
+      library.reloadActiveList();
+      checkActiveClick(click, R"($artist = "Missing")");
     }
   }
 
@@ -98,7 +209,7 @@ namespace ao::tui::test
                            {.terminalColumns = 80, .filterDraft = "$artist =", .filterInvalid = true},
                            defaultKeymapPlan()),
                  80);
-    CHECK(rendered.contains("/ ! $artist ="));
+    CHECK(rendered.contains("F ! $artist ="));
     CHECK(rendered.contains("C clear"));
   }
 

@@ -17,6 +17,7 @@ namespace ao::tui
   enum class CommandAction : std::uint8_t
   {
     QuickFilter,
+    EditQuickFilter,
     OpenLists,
     TogglePinnedLists,
     OpenDetail,
@@ -69,6 +70,8 @@ namespace ao::tui
     CommandAction action = CommandAction::QuickFilter;
     std::string argument{};
   };
+
+  inline constexpr std::string_view kQuickFilterUsage = ":filter <text>";
 
   struct CommandPrefixSpec final
   {

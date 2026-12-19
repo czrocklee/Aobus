@@ -123,6 +123,7 @@ namespace ao::tui::test
       {CommandAction::OpenNotifications, KeyAction::ToggleNotifications},
       {CommandAction::ShowHelp, KeyAction::ShowHelp},
       {CommandAction::RevealCurrentTrack, KeyAction::RevealCurrentTrack},
+      {CommandAction::EditQuickFilter, KeyAction::EditQuickFilter},
       {CommandAction::ClearFilter, KeyAction::ClearFilter},
       {CommandAction::Reload, KeyAction::Reload},
       {CommandAction::Scan, KeyAction::Scan},
@@ -179,6 +180,9 @@ namespace ao::tui::test
     CHECK_FALSE(parseCommand("order sideways"));
     CHECK_FALSE(parseCommand("order"));
     CHECK_FALSE(parseCommand("  "));
+
+    CHECK(requiredCommand(" :FiLtEr  ").action == CommandAction::EditQuickFilter);
+    CHECK_FALSE(parseCommand("filtering"));
 
     auto command = requiredCommand(":filter live acoustic");
     CHECK(command.action == CommandAction::QuickFilter);

@@ -561,6 +561,7 @@ ja:table {
     tui_list_expression_placeholder { "$、@、#、% を入力" }
     tui_shell_command_palette_footer { "{completeKey} 補完  {runKey} 実行  {cancelKey} キャンセル" }
     tui_shell_quick_filter_title { "クイックフィルター" }
+    tui_shell_quick_filter_expression_title { "クイックフィルター · 条件式" }
     tui_shell_quick_filter_footer { "{acceptKey} 確定  {completeKey} 補完  {keepKey} 入力を保持" }
     tui_shell_workspace_list { "リスト" }
     tui_shell_workspace_view { "表示" }
@@ -592,6 +593,7 @@ ja:table {
     tui_shell_category_playback { "再生" }
     tui_shell_category_app { "アプリ" }
     tui_shell_detail_quick_filter { "クイックフィルター" }
+    tui_shell_detail_edit_quick_filter { "現在のフィルターを編集" }
     tui_shell_detail_track_view { "曲表示" }
     tui_shell_detail_choose_list { "リストを選択" }
     tui_shell_detail_track_detail { "曲詳細" }
@@ -655,6 +657,8 @@ ja:table {
     tui_quick_filter_no_suggestions { "候補はありません。入力した文字はそのまま使えます。" }
     tui_quick_filter_literal_footer { "{acceptKey} 文字を適用  {keepKey} 文字を保持" }
     tui_quick_filter_empty_footer { "{acceptKey} 絞り込み解除  {keepKey} 絞り込み保持" }
+    tui_quick_filter_cleared_footer { "{acceptKey}/{keepKey} 絞り込み解除" }
+    tui_quick_filter_unchanged_footer { "{acceptKey}/{keepKey} 変更せずに閉じる" }
     tui_status_keep_marks { "マーク保持" }
     tui_status_cancel_range { "範囲取消" }
     tui_status_play { "再生" }
