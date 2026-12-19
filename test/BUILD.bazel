@@ -1435,7 +1435,7 @@ cc_binary(
     ],
     deps = [
         ":fatal_probe_support",
-        "//app/tui",
+        "//app/tui:signal_exit_watcher",
     ],
 )
 
@@ -1529,6 +1529,7 @@ cc_test(
         ":fatal_probe_support",
         ":tui_test_support",
         "//app/i18n:ordering",
+        "//app/tui:signal_exit_watcher",
         "//app/tui:system_media_none",
         "//lib/utility:unicode_text",
         "@aobus_test_deps//:catch2",
@@ -1607,7 +1608,7 @@ cc_binary(
     ],
     deps = [
         ":fatal_probe_support",
-        "//lib/utility",
+        "//lib/utility:fatal",
     ],
 )
 

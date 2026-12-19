@@ -25,6 +25,24 @@ cc_library(
     }),
 )
 
+cc_library(
+    name = "signal_exit_watcher",
+    srcs = select({
+        "@platforms//os:windows": ["SignalExitWatcherWindows.cpp"],
+        "//conditions:default": ["SignalExitWatcherPosix.cpp"],
+    }),
+    hdrs = ["SignalExitWatcher.h"],
+    implementation_deps = ["//lib/utility:fatal"] + select({
+        "@platforms//os:windows": ["//include:runtime_compat_headers"],
+        "//conditions:default": [],
+    }),
+    include_prefix = "tui",
+    linkstatic = True,
+    strip_include_prefix = ".",
+    visibility = ["//test:__pkg__"],
+    deps = ["//include:utility_headers"],
+)
+
 # The TUI main thread's platform wait between FTXUI turns.
 cc_library(
     name = "main_loop_wait",
@@ -213,14 +231,8 @@ cc_library(
         "TrackTable.cpp",
         "TrackTagEditor.cpp",
     ] + select({
-        "@platforms//os:windows": [
-            "SignalExitWatcherWindows.cpp",
-            "TerminalCellMetricsWindows.cpp",
-        ],
-        "//conditions:default": [
-            "SignalExitWatcherPosix.cpp",
-            "TerminalCellMetricsPosix.cpp",
-        ],
+        "@platforms//os:windows": ["TerminalCellMetricsWindows.cpp"],
+        "//conditions:default": ["TerminalCellMetricsPosix.cpp"],
     }),
     # Relative sibling includes and public tui/ includes share one header tree.
     hdrs = glob(
@@ -228,6 +240,7 @@ cc_library(
         exclude = [
             "App.h",
             "MainLoopWait*.h",
+            "SignalExitWatcher.h",
             "SystemMedia*.h",
         ],
     ),
@@ -252,9 +265,12 @@ cc_library(
 )
 
 frontend_query_headers(
-    name = "cover_art_query_header_check",
+    name = "leaf_query_header_check",
     testonly = True,
-    owners = [":cover_art"],
+    owners = [
+        ":cover_art",
+        ":signal_exit_watcher",
+    ],
     visibility = ["//:__pkg__"],
 )
 
@@ -283,6 +299,7 @@ cc_binary(
     # Keep allocator initialization first, including after dependency-list sorting.
     deps = ["//bazel:frontend_allocator"] + [
         ":main_loop_wait",
+        ":signal_exit_watcher",
         ":system_media",
         ":tui",
         "//app/i18n",

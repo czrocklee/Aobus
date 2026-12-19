@@ -30,8 +30,18 @@ cc_library(
     deps = ["//include:utility_headers"],
 )
 
-# Path has a separate real catalog-tool consumer; all other utility sources
-# belong to this ordinary implementation.
+# The TUI signal and fatal probes need fatal handling without the full utility runtime closure.
+cc_library(
+    name = "fatal",
+    srcs = ["Fatal.cpp"],
+    linkstatic = True,
+    visibility = [
+        "//app/tui:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = ["//include:utility_headers"],
+)
+
 cc_library(
     name = "utility",
     srcs = glob(["*.h"]) + [
@@ -39,7 +49,6 @@ cc_library(
         "Base64.cpp",
         "ByteView.cpp",
         "CallbackStackScope.cpp",
-        "Fatal.cpp",
         "FileAccessPath.cpp",
         "FromChars.cpp",
         "Hash128.cpp",
@@ -76,6 +85,7 @@ cc_library(
     }),
     linkstatic = True,
     deps = [
+        ":fatal",
         ":path",
         "//include:utility_headers",
         "//include:yaml_headers",
