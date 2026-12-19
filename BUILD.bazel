@@ -273,7 +273,10 @@ test_suite(
 
 test_suite(
     name = "tui_tests",
-    tests = ["//test:tui_test"],
+    tests = [
+        "//test:tui_help_smoke",
+        "//test:tui_test",
+    ],
 )
 
 test_suite(
