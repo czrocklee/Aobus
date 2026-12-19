@@ -301,7 +301,7 @@ namespace ao::tui
     auto const mutedVolume = i18n::requiredText(textCatalog, i18n::MessageId::AudioFindingMuted);
     auto const levelVolume =
       playbackVolume(textCatalog, static_cast<std::int32_t>(std::round(state.volume.level * kMaximumVolumePercent)));
-    auto const volume = state.volume.muted ? std::string{mutedVolume} : levelVolume;
+    auto const volume = state.volume.muted ? mutedVolume : std::string_view{levelVolume};
     auto const durationColumns = cellWidth(duration);
     auto const minimumVolumeColumns =
       std::max(cellWidth(levelVolume), cellWidth(playbackVolume(textCatalog, kMaximumVolumePercent)));

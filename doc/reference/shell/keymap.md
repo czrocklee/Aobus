@@ -106,6 +106,7 @@ TUI defines an independent terminal keymap (where canonical `C` means unmodified
 | `tui.playback.seekForward`            | `Right`, `]`       |
 | `tui.playback.volumeDown`             | `-`                |
 | `tui.playback.volumeUp`               | `+`, `=`           |
+| `tui.playback.toggleMute`             | `Shift+M`          |
 | `playback.playPause`                  | `Space`            |
 | `playback.stop`                       | `S`                |
 | `playback.previous`                   | `<`, `Ctrl+Left`   |

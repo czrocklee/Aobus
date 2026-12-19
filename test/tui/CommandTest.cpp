@@ -95,6 +95,7 @@ namespace ao::tui::test
     CHECK(requiredCommand(":next").action == CommandAction::Next);
     CHECK(requiredCommand(":shuffle").action == CommandAction::Shuffle);
     CHECK(requiredCommand(":repeat").action == CommandAction::Repeat);
+    CHECK(requiredCommand(":mute").action == CommandAction::ToggleMute);
     CHECK(requiredCommand(":back").action == CommandAction::Back);
     CHECK(requiredCommand(":forward").action == CommandAction::Forward);
     CHECK_FALSE(parseCommand(":c"));
@@ -143,6 +144,7 @@ namespace ao::tui::test
       {CommandAction::Next, KeyAction::PlaybackNext},
       {CommandAction::Shuffle, KeyAction::PlaybackShuffle},
       {CommandAction::Repeat, KeyAction::PlaybackRepeat},
+      {CommandAction::ToggleMute, KeyAction::ToggleMute},
       {CommandAction::Stop, KeyAction::PlaybackStop},
       {CommandAction::Quit, KeyAction::Quit},
     });

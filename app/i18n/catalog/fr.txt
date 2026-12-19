@@ -376,6 +376,7 @@ fr:table {
     playback_action_previous { "Précédent" }
     playback_action_toggle_shuffle { "Activer/désactiver la lecture aléatoire" }
     playback_action_cycle_repeat { "Changer le mode de répétition" }
+    playback_action_toggle_mute { "Activer/désactiver le mode muet" }
     playback_volume_tooltip { "Volume : {percent}%{state, select, muted { (Muet)} hardware { (Matériel)} other {}}" }
     shell_menu_file { "Fichier" }
     shell_scan_library { "Analyser la bibliothèque" }
@@ -392,7 +393,6 @@ fr:table {
     gtk_shell_about { "À propos" }
     gtk_shell_application_menu { "Menu de l''application" }
     gtk_playback_reveal_playing_track { "Afficher le morceau en cours" }
-    gtk_playback_toggle_mute { "Activer/désactiver le mode muet" }
     gtk_playback_show_current_album { "Afficher l''album actuel" }
     gtk_playback_now_playing_cover_art { "Pochette du morceau en cours" }
     playback_position { "Position de lecture" }

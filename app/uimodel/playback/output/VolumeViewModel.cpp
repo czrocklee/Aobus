@@ -18,7 +18,7 @@
 namespace ao::uimodel
 {
   VolumeViewModel::VolumeViewModel(rt::PlaybackService& playback)
-    : _playback{playback}, _commands{playback.commands()}, _lastVolume{playback.snapshot().transport.volume}
+    : _playback{playback}, _commands{playback.commands()}
   {
   }
 
@@ -30,9 +30,15 @@ namespace ao::uimodel
     AO_EXPECTS(onRender, "A presenting VolumeViewModel requires a render callback");
     _optTextCatalog = textCatalog;
     _onRender = std::move(onRender);
-    _snapshotSub =
-      _playback.events().onSnapshot([this](rt::PlaybackSnapshot const& snapshot) { handleSnapshot(snapshot); });
-    refresh();
+    _snapshotSub = _playback.events().onSnapshot(
+      [this](rt::PlaybackSnapshot const& snapshot)
+      {
+        if (snapshot.transport.volume != _lastVolume)
+        {
+          render(snapshot.transport.volume);
+        }
+      });
+    render(_playback.snapshot().transport.volume);
   }
 
   void VolumeViewModel::handleVolumeChanged(float volume)
@@ -50,23 +56,12 @@ namespace ao::uimodel
     _commands.setMuted(!_playback.snapshot().transport.volume.muted);
   }
 
-  void VolumeViewModel::handleScroll(double scrollDy)
-  {
-    auto const& volume = _playback.snapshot().transport.volume;
-    applyVolumeTarget(volume.level, volume.muted, resolveVolumeScroll(volume.level, scrollDy));
-  }
-
   void VolumeViewModel::adjustVolume(float const delta)
   {
-    auto const& volume = _playback.snapshot().transport.volume;
-    applyVolumeTarget(volume.level, volume.muted, volume.level + delta);
-  }
+    auto const volume = _playback.snapshot().transport.volume;
+    auto const newVolume = std::clamp(volume.level + delta, 0.0F, 1.0F);
 
-  void VolumeViewModel::applyVolumeTarget(float const currentVolume, bool const muted, float const targetVolume)
-  {
-    auto const newVolume = std::clamp(targetVolume, 0.0F, 1.0F);
-
-    if (muted && newVolume > currentVolume)
+    if (volume.muted && newVolume > volume.level)
     {
       _commands.setMuted(false);
     }
@@ -74,32 +69,10 @@ namespace ao::uimodel
     _commands.setVolume(newVolume);
   }
 
-  void VolumeViewModel::refresh()
-  {
-    auto const& volume = _playback.snapshot().transport.volume;
-    _lastVolume = volume;
-    render(volume);
-  }
-
-  void VolumeViewModel::handleSnapshot(rt::PlaybackSnapshot const& snapshot)
-  {
-    if (snapshot.transport.volume == _lastVolume)
-    {
-      return;
-    }
-
-    _lastVolume = snapshot.transport.volume;
-    render(snapshot.transport.volume);
-  }
-
   void VolumeViewModel::render(rt::VolumeState const& volume)
   {
-    if (!_onRender)
-    {
-      return;
-    }
-
-    AO_INVARIANT(_optTextCatalog, "Volume presentation requires a text catalog");
+    AO_INVARIANT(_optTextCatalog && _onRender, "Volume presentation requires a text catalog and render callback");
+    _lastVolume = volume;
 
     auto const view = VolumeViewState{
       .visible = volume.available,
@@ -114,13 +87,6 @@ namespace ao::uimodel
     };
 
     _onRender(view);
-  }
-
-  float VolumeViewModel::resolveVolumeScroll(float currentVolume, double scrollDy)
-  {
-    constexpr float kScrollStep = 0.02F;
-    float const delta = (scrollDy > 0) ? -kScrollStep : kScrollStep;
-    return std::clamp(currentVolume + delta, 0.0F, 1.0F);
   }
 
   VolumeIndicatorKind VolumeViewModel::resolveIndicatorKind(float const volume, bool const muted) noexcept

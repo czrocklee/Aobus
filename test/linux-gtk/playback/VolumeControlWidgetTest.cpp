@@ -10,8 +10,11 @@
 #include "test/runtime/AppRuntimeTestSupport.h"
 #include <ao/rt/playback/PlaybackService.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <glib-object.h>
 #include <gtkmm/button.h>
+#include <gtkmm/eventcontrollerscroll.h>
 #include <gtkmm/image.h>
 #include <gtkmm/window.h>
 
@@ -66,6 +69,36 @@ namespace ao::gtk::test
     CHECK(icon->get_icon_name() == "audio-volume-high-symbolic");
     CHECK(btn->get_tooltip_text() == "Volume: 100%");
     CHECK(hasAccessibleLabel(*btn, "Volume: 100%"));
+  }
+
+  TEST_CASE("VolumeControlWidget - vertical scroll adjusts volume by one scale step")
+  {
+    [[maybe_unused]] auto const appPtr = ensureGtkApplication();
+    auto fixture = GtkRuntimeFixture{};
+    auto& playback = fixture.runtime().playback();
+    rt::test::addReadyAudioProvider(fixture.runtime());
+    playback.commands().setVolume(0.5F);
+
+    auto control = VolumeControlWidget{playback, ao::test::englishMessageCatalog()};
+    auto window = Gtk::Window{};
+    window.set_child(control.widget());
+    window.present();
+    drainGtkEvents();
+
+    auto const scrollPtr = findController<Gtk::EventControllerScroll>(control.widget());
+    REQUIRE(scrollPtr != nullptr);
+    gboolean handled = FALSE;
+    ::g_signal_emit_by_name(scrollPtr->gobj(), "scroll", 0.0, 2.0, &handled);
+    CHECK(handled);
+    CHECK(playback.snapshot().transport.volume.level == Catch::Approx{0.48F});
+
+    playback.commands().setMuted(true);
+    ::g_signal_emit_by_name(scrollPtr->gobj(), "scroll", 0.0, -0.5, &handled);
+    CHECK(playback.snapshot().transport.volume.level == Catch::Approx{0.50F});
+    CHECK_FALSE(playback.snapshot().transport.volume.muted);
+
+    ::g_signal_emit_by_name(scrollPtr->gobj(), "scroll", 0.0, 0.0, &handled);
+    CHECK(playback.snapshot().transport.volume.level == Catch::Approx{0.52F});
   }
 
   TEST_CASE("VolumeControlWidget - exposes localized volume state")

@@ -656,56 +656,49 @@ namespace ao::tui
     }
 
     auto const& action = actionDescriptors()[_row];
+    auto const eventRes = validateActionBinding(_keymap, action.actionId, *optChord);
+
+    if (!eventRes)
+    {
+      reportBindingError(eventRes.error());
+      return;
+    }
+
     auto const chords = _keymap.chordsFor(action.actionId);
     auto candidate = _keymap;
 
-    if (!_addingChord && !chords.empty())
-    {
-      std::ignore = candidate.tryUnbind(action.actionId, chords[_chord]);
-    }
-
     // Terminal aliases for one action represent a single physical binding.
-    auto const optEvent = eventForChord(*optChord);
-
-    for (auto const& existing : candidate.chordsFor(action.actionId))
+    for (std::size_t index = 0; index < chords.size(); ++index)
     {
-      if (optEvent && eventForChord(existing) == optEvent)
+      if ((!_addingChord && index == _chord) || eventForChord(chords[index]) == *eventRes)
       {
-        std::ignore = candidate.tryUnbind(action.actionId, existing);
+        std::ignore = candidate.tryUnbind(action.actionId, chords[index]);
       }
     }
 
     std::ignore = candidate.tryBind(action.actionId, *optChord);
-    submitKeymap(std::move(candidate));
-  }
-
-  void SettingsEditor::submitKeymap(uimodel::KeymapModel candidate)
-  {
-    auto const& action = actionDescriptors()[_row];
-
-    if (auto const res = validateActionBindings(candidate, action.actionId); !res)
-    {
-      auto const message =
-        res.error().code == Error::Code::Conflict ? MessageId::TuiSettingsConflict : MessageId::TuiSettingsUnsupported;
-      auto detail = res.error().message;
-
-      if (res.error().code == Error::Code::Conflict)
-      {
-        auto const descriptors = actionDescriptors();
-        auto const it = std::ranges::find(descriptors, detail, &ActionDescriptor::actionId);
-
-        if (it != descriptors.end())
-        {
-          detail = actionLabel(static_cast<std::size_t>(it - descriptors.begin()));
-        }
-      }
-
-      _diagnostic = i18n::requiredFormat(_textCatalog, message, {{"detail", detail}});
-      return;
-    }
-
     _editingChord = false;
     applyKeymap(std::move(candidate));
+  }
+
+  void SettingsEditor::reportBindingError(Error const& error)
+  {
+    auto const conflict = error.code == Error::Code::Conflict;
+    auto const message = conflict ? MessageId::TuiSettingsConflict : MessageId::TuiSettingsUnsupported;
+    auto detail = error.message;
+
+    if (conflict)
+    {
+      auto const descriptors = actionDescriptors();
+      auto const it = std::ranges::find(descriptors, detail, &ActionDescriptor::actionId);
+
+      if (it != descriptors.end())
+      {
+        detail = actionLabel(static_cast<std::size_t>(it - descriptors.begin()));
+      }
+    }
+
+    _diagnostic = i18n::requiredFormat(_textCatalog, message, {{"detail", detail}});
   }
 
   void SettingsEditor::handleKeyboard(ftxui::Event const& event)
@@ -742,7 +735,14 @@ namespace ao::tui
     {
       auto candidate = _keymap;
       candidate.resetToDefault(action.actionId);
-      submitKeymap(std::move(candidate));
+
+      if (auto const res = validateActionBindings(candidate, action.actionId); !res)
+      {
+        reportBindingError(res.error());
+        return;
+      }
+
+      applyKeymap(std::move(candidate));
     }
   }
 

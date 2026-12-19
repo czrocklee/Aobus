@@ -58,6 +58,7 @@ namespace ao::tui
     Next,
     Shuffle,
     Repeat,
+    ToggleMute,
     Back,
     Forward,
     Quit,

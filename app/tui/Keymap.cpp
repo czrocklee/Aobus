@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
@@ -67,6 +68,7 @@ namespace ao::tui
     constexpr auto kSeekForwardDefaults = std::to_array<std::string_view>({"Right", "]"});
     constexpr auto kVolumeDownDefaults = std::to_array<std::string_view>({"-"});
     constexpr auto kVolumeUpDefaults = std::to_array<std::string_view>({"+", "="});
+    constexpr auto kToggleMuteDefaults = std::to_array<std::string_view>({"Shift+M"});
     constexpr auto kPlayPauseDefaults = std::to_array<std::string_view>({"Space"});
     constexpr auto kStopDefaults = std::to_array<std::string_view>({"S"});
 
@@ -270,6 +272,8 @@ namespace ao::tui
           .action = KeyAction::OrderMoveToBottom,
           .defaultChords = kOrderMoveToBottomDefaults,
         },
+        // Register mute last so existing Shift+M overrides retain precedence.
+        {.actionId = "tui.playback.toggleMute", .action = KeyAction::ToggleMute, .defaultChords = kToggleMuteDefaults},
       };
     }
 
@@ -586,36 +590,48 @@ namespace ao::tui
     return found == _entries.end() ? std::string_view{} : std::string_view{found->shortcut};
   }
 
+  Result<ftxui::Event> validateActionBinding(uimodel::KeymapModel const& keymap,
+                                             std::string_view const actionId,
+                                             uimodel::KeyChord const& chord)
+  {
+    auto optEvent = eventForChord(chord);
+
+    if (!optEvent)
+    {
+      return makeError(Error::Code::NotSupported, chord.toString());
+    }
+
+    if (isReservedRootEvent(*optEvent))
+    {
+      return makeError(Error::Code::InvalidInput, chord.toString());
+    }
+
+    for (auto const& descriptor : actionDescriptors())
+    {
+      if (descriptor.actionId == actionId)
+      {
+        continue;
+      }
+
+      for (auto const& other : keymap.chordsFor(descriptor.actionId))
+      {
+        if (eventForChord(other) == *optEvent)
+        {
+          return makeError(Error::Code::Conflict, descriptor.actionId);
+        }
+      }
+    }
+
+    return std::move(*optEvent);
+  }
+
   Result<> validateActionBindings(uimodel::KeymapModel const& candidate, std::string_view const actionId)
   {
     for (auto const& chord : candidate.chordsFor(actionId))
     {
-      auto const optEvent = eventForChord(chord);
-
-      if (!optEvent)
+      if (auto const res = validateActionBinding(candidate, actionId, chord); !res)
       {
-        return makeError(Error::Code::NotSupported, chord.toString());
-      }
-
-      if (isReservedRootEvent(*optEvent))
-      {
-        return makeError(Error::Code::InvalidInput, chord.toString());
-      }
-
-      for (auto const& descriptor : actionDescriptors())
-      {
-        if (descriptor.actionId == actionId)
-        {
-          continue;
-        }
-
-        for (auto const& other : candidate.chordsFor(descriptor.actionId))
-        {
-          if (auto const optOther = eventForChord(other); optOther && *optOther == *optEvent)
-          {
-            return makeError(Error::Code::Conflict, descriptor.actionId);
-          }
-        }
+        return std::unexpected{res.error()};
       }
     }
 
@@ -635,7 +651,8 @@ namespace ao::tui
       case KeyAction::SeekBackward:
       case KeyAction::SeekForward:
       case KeyAction::VolumeDown:
-      case KeyAction::VolumeUp: return true;
+      case KeyAction::VolumeUp:
+      case KeyAction::ToggleMute: return true;
       default: return false;
     }
   }

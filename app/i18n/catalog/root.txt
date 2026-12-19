@@ -378,6 +378,7 @@ root:table {
     playback_action_previous { "Previous" }
     playback_action_toggle_shuffle { "Toggle Shuffle" }
     playback_action_cycle_repeat { "Cycle Repeat" }
+    playback_action_toggle_mute { "Toggle Mute" }
     playback_volume_tooltip { "Volume: {percent}%{state, select, muted { (Muted)} hardware { (Hardware)} other {}}" }
     shell_menu_file { "File" }
     shell_scan_library { "Scan Library" }
@@ -394,7 +395,6 @@ root:table {
     gtk_shell_about { "About" }
     gtk_shell_application_menu { "Application menu" }
     gtk_playback_reveal_playing_track { "Show the currently playing track" }
-    gtk_playback_toggle_mute { "Toggle Mute" }
     gtk_playback_show_current_album { "Show current album" }
     gtk_playback_now_playing_cover_art { "Now playing cover art" }
     playback_position { "Playback position" }

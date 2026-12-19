@@ -16,7 +16,6 @@
 namespace ao::rt
 {
   class PlaybackService;
-  struct PlaybackSnapshot;
 }
 
 namespace ao::uimodel
@@ -67,15 +66,10 @@ namespace ao::uimodel
     void handleVolumeChanged(float volume);
     void handleMutedChanged(bool muted);
     void toggleMuted();
-    void handleScroll(double scrollDy);
     void adjustVolume(float delta);
 
   private:
-    static float resolveVolumeScroll(float currentVolume, double scrollDy);
     static VolumeIndicatorKind resolveIndicatorKind(float volume, bool muted) noexcept;
-    void applyVolumeTarget(float currentVolume, bool muted, float targetVolume);
-    void refresh();
-    void handleSnapshot(rt::PlaybackSnapshot const& snapshot);
     void render(rt::VolumeState const& volume);
 
     rt::PlaybackService& _playback;

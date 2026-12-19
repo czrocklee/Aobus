@@ -376,6 +376,7 @@ zh_Hant:table {
     playback_action_previous { "上一首" }
     playback_action_toggle_shuffle { "切換隨機播放" }
     playback_action_cycle_repeat { "切換循環模式" }
+    playback_action_toggle_mute { "切換靜音" }
     playback_volume_tooltip { "音量：{percent}%{state, select, muted { (已靜音)} hardware { (硬體)} other {}}" }
     shell_menu_file { "檔案" }
     shell_scan_library { "掃描音樂庫" }
@@ -392,7 +393,6 @@ zh_Hant:table {
     gtk_shell_about { "關於" }
     gtk_shell_application_menu { "應用程式選單" }
     gtk_playback_reveal_playing_track { "定位目前播放的曲目" }
-    gtk_playback_toggle_mute { "切換靜音" }
     gtk_playback_show_current_album { "顯示目前專輯" }
     gtk_playback_now_playing_cover_art { "目前播放曲目的封面" }
     playback_position { "播放位置" }

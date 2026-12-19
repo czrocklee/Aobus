@@ -394,6 +394,12 @@ namespace ao::tui
         .category = i18n::MessageId::TuiShellCategoryPlayback,
       },
       {
+        .alias = "mute",
+        .action = CommandAction::ToggleMute,
+        .detail = i18n::MessageId::PlaybackActionToggleMute,
+        .category = i18n::MessageId::TuiShellCategoryPlayback,
+      },
+      {
         .alias = "back",
         .goToKey = "[",
         .action = CommandAction::Back,
@@ -458,6 +464,7 @@ namespace ao::tui
       {.command = CommandAction::Next, .key = KeyAction::PlaybackNext},
       {.command = CommandAction::Shuffle, .key = KeyAction::PlaybackShuffle},
       {.command = CommandAction::Repeat, .key = KeyAction::PlaybackRepeat},
+      {.command = CommandAction::ToggleMute, .key = KeyAction::ToggleMute},
       {.command = CommandAction::Quit, .key = KeyAction::Quit},
     });
 

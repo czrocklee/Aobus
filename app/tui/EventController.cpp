@@ -777,8 +777,13 @@ namespace ao::tui
       case NextSection: _library.jumpToAdjacentSection(1); break;
       case SeekBackward: _seekViewModel.seekBy(-std::chrono::seconds{_preferences.seekSeconds}); break;
       case SeekForward: _seekViewModel.seekBy(std::chrono::seconds{_preferences.seekSeconds}); break;
-      case VolumeDown: _volumeViewModel.adjustVolume(-static_cast<float>(_preferences.volumePercent) / 100.0F); break;
-      case VolumeUp: _volumeViewModel.adjustVolume(static_cast<float>(_preferences.volumePercent) / 100.0F); break;
+      case VolumeDown:
+      case VolumeUp:
+      {
+        auto const step = static_cast<float>(_preferences.volumePercent) / 100.0F;
+        _volumeViewModel.adjustVolume(action == VolumeUp ? step : -step);
+        break;
+      }
       case Quit:
       case TogglePinnedLists:
       case ToggleLists:
@@ -810,6 +815,7 @@ namespace ao::tui
       case EditProperties:
       case OpenSettings:
       case PlaySelection:
+      case ToggleMute:
       case PlaybackPlayPause:
       case PlaybackPrevious:
       case PlaybackNext:
@@ -889,6 +895,7 @@ namespace ao::tui
       case CommandAction::Next: executePlaybackCommand(uimodel::PlaybackCommand::Next); break;
       case CommandAction::Shuffle: executePlaybackCommand(uimodel::PlaybackCommand::ToggleShuffle); break;
       case CommandAction::Repeat: executePlaybackCommand(uimodel::PlaybackCommand::CycleRepeat); break;
+      case CommandAction::ToggleMute: _volumeViewModel.toggleMuted(); break;
       case CommandAction::Back:
       case CommandAction::Forward:
         if (!_library.navigateHistory(command.action == CommandAction::Forward))
@@ -1108,9 +1115,9 @@ namespace ao::tui
       return *optHandled;
     }
 
-    if (auto const optHandled = handleMouseWheel(mouse); optHandled)
+    if (auto const wheel = mouseWheelDirection(mouse); wheel != 0)
     {
-      return *optHandled;
+      return tryHandleMouseWheel(mouse, wheel);
     }
 
     if (mouse.motion == ftxui::Mouse::Moved)
@@ -1437,16 +1444,11 @@ namespace ao::tui
     return true;
   }
 
-  std::optional<bool> EventController::handleMouseWheel(ftxui::Mouse const& mouse)
+  bool EventController::tryHandleMouseWheel(ftxui::Mouse const& mouse, std::int32_t const wheel)
   {
-    auto const wheel = mouseWheelDirection(mouse);
+    _lastClickedTrack = kInvalidTrackId;
 
-    if (wheel != 0)
-    {
-      _lastClickedTrack = kInvalidTrackId;
-    }
-
-    if (wheel != 0 && containsMouse(_hitRegions.overlayPanel.box, mouse))
+    if (containsMouse(_hitRegions.overlayPanel.box, mouse))
     {
       switch (_shell.overlay())
       {
@@ -1466,26 +1468,24 @@ namespace ao::tui
       return true;
     }
 
-    if (wheel != 0 && !isModalOverlay(_shell.overlay()) && contains(_hitRegions.volumeBox, mouse.x, mouse.y))
+    if (isModalOverlay(_shell.overlay()))
     {
-      _volumeViewModel.adjustVolume(-static_cast<float>(wheel * _preferences.volumePercent) / 100.0F);
-      return true;
-    }
-
-    if ((mouse.button == ftxui::Mouse::WheelUp || mouse.button == ftxui::Mouse::WheelDown) &&
-        mouse.motion == ftxui::Mouse::Pressed)
-    {
-      if (!isModalOverlay(_shell.overlay()) && contains(_hitRegions.trackTableBox, mouse.x, mouse.y))
-      {
-        auto const delta = mouse.button == ftxui::Mouse::WheelUp ? -_preferences.wheelStep : _preferences.wheelStep;
-        _library.moveTrackSelection(delta);
-        return true;
-      }
-
       return false;
     }
 
-    return std::nullopt;
+    if (contains(_hitRegions.volumeBox, mouse.x, mouse.y))
+    {
+      executeKeyAction(wheel < 0 ? KeyAction::VolumeUp : KeyAction::VolumeDown);
+      return true;
+    }
+
+    if (contains(_hitRegions.trackTableBox, mouse.x, mouse.y))
+    {
+      _library.moveTrackSelection(wheel * _preferences.wheelStep);
+      return true;
+    }
+
+    return false;
   }
 
   bool EventController::tryHandleMouseMove(ftxui::Mouse const& mouse)
@@ -1717,12 +1717,12 @@ namespace ao::tui
           return true;
         }
       }
-    }
 
-    if (!isModalOverlay(_shell.overlay()) && contains(_hitRegions.volumeBox, mouse.x, mouse.y))
-    {
-      _volumeViewModel.toggleMuted();
-      return true;
+      if (contains(_hitRegions.volumeBox, mouse.x, mouse.y))
+      {
+        runCommand(Command{.action = CommandAction::ToggleMute});
+        return true;
+      }
     }
 
     if (contains(_hitRegions.settingsButtonBox, mouse.x, mouse.y))
