@@ -10,27 +10,69 @@ from unittest import mock
 from ao.portal import build_dir
 
 
-class LinuxBuildRootTest(unittest.TestCase):
-    def test_linux_build_root_is_project_specific_and_host_overridable(self):
-        project_root = Path("/home/alice/src/renamed-aobus")
-        self.assertEqual(
-            build_dir.linux_build_root(environ={}, project_root=project_root),
-            Path("/tmp/build/renamed-aobus"),
-        )
+class PosixBuildRootTest(unittest.TestCase):
+    def test_same_named_checkouts_have_distinct_stable_roots_without_git_metadata(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            first = Path(temp_dir) / "first/src/Aobus"
+            second = Path(temp_dir) / "second/src/Aobus"
+            first.mkdir(parents=True)
+            second.mkdir(parents=True)
+
+            root = build_dir.linux_build_root(environ={}, project_root=first)
+            other = build_dir.linux_build_root(environ={}, project_root=second)
+
+            self.assertNotEqual(root, other)
+            self.assertEqual(root, build_dir.linux_build_root(environ={}, project_root=first))
+            self.assertEqual(list(first.iterdir()), [])
+
+    def test_sanitized_checkout_labels_do_not_merge_distinct_paths(self):
+        parent = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        spaced = build_dir.linux_build_root(environ={}, project_root=parent / "My Aobus")
+        dashed = build_dir.linux_build_root(environ={}, project_root=parent / "My-Aobus")
+
+        self.assertRegex(spaced.name, r"^My-Aobus-[0-9a-f]{12}$")
+        self.assertNotEqual(spaced, dashed)
+
+    @unittest.skipIf(os.name == "nt", "POSIX directory component limits")
+    def test_long_checkout_names_leave_room_for_the_digest(self):
+        parent = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        environment = {"AOBUS_BUILD_ROOT": str(parent / "build")}
+        for name, label in (("x" * 242, "x" * 242), ("x" * 243, "aobus"), ("库" * 85, "aobus")):
+            with self.subTest(name=name):
+                source = parent / name
+                source.mkdir()
+                root = build_dir.linux_build_root(environ=environment, project_root=source)
+                root.mkdir(parents=True)
+                self.assertEqual(root.name.rsplit("-", 1)[0], label)
+
+    @unittest.skipIf(os.name == "nt", "POSIX source symlinks")
+    def test_differently_named_symlink_reuses_the_checkout_root(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "Aobus"
+            source.mkdir()
+            alias = Path(temp_dir) / "alias"
+            alias.symlink_to(source, target_is_directory=True)
+
+            self.assertEqual(
+                build_dir.linux_build_root(environ={}, project_root=alias),
+                build_dir.linux_build_root(environ={}, project_root=source),
+            )
+
+    def test_build_root_override_replaces_only_the_base(self):
+        project_root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "renamed-aobus"
+        git_dir = project_root / ".git"
+        git_dir.mkdir(parents=True)
+        default = build_dir.linux_build_root(environ={}, project_root=project_root)
+        self.assertEqual(default.parent, Path("/tmp/build"))
+        self.assertRegex(default.name, r"^renamed-aobus-[0-9a-f]{12}$")
         self.assertEqual(
             build_dir.linux_build_root(environ={"AOBUS_BUILD_ROOT": "/var/cache/aobus"}, project_root=project_root),
-            Path("/var/cache/aobus/renamed-aobus"),
+            Path("/var/cache/aobus") / default.name,
         )
         self.assertEqual(
-            build_dir.linux_build_root(environ={"AOBUS_BUILD_ROOT": ""}, project_root=project_root),
-            Path("/tmp/build/renamed-aobus"),
+            build_dir.linux_build_root(environ={"AOBUS_BUILD_ROOT": ""}, project_root=project_root), default
         )
-
-    def test_linux_profile_build_root_follows_the_environment_override(self):
-        environment = {"AOBUS_BUILD_ROOT": "/var/cache/aobus"}
-        with mock.patch.dict("os.environ", environment, clear=False):
-            root = Path("/var/cache/aobus") / build_dir.PROJECT_ROOT.name
-            self.assertEqual(build_dir.platform_profile("posix").build_root, root)
+        self.assertEqual(list(git_dir.iterdir()), [])
 
 
 class StateRootTest(unittest.TestCase):
@@ -221,11 +263,13 @@ class PlatformProfileTest(unittest.TestCase):
             profile = build_dir.platform_profile("posix")
         self.assertEqual(profile.name, "linux")
         with mock.patch.dict(os.environ, {"AOBUS_BUILD_ROOT": "/tmp/native-checks"}, clear=True):
-            self.assertEqual(profile.build_root, Path("/tmp/native-checks") / build_dir.PROJECT_ROOT.name)
+            self.assertEqual(
+                profile.build_root, Path("/tmp/native-checks") / build_dir.linux_build_root(environ={}).name
+            )
 
     def test_macos_is_a_native_posix_profile_distinct_from_linux(self):
         # os.name is "posix" on macOS too, so only sys.platform separates them.
-        host_os = mock.Mock(environ=os.environ)
+        host_os = mock.Mock(wraps=os, environ=os.environ)
         host_os.name = "posix"
         with (
             mock.patch.dict(os.environ, {"AOBUS_BUILD_ROOT": "/tmp/earlier"}, clear=True),
@@ -236,7 +280,9 @@ class PlatformProfileTest(unittest.TestCase):
             self.assertEqual(profile.name, "macos")
             self.assertEqual(build_dir.platform_profile("posix").name, "linux")
             with mock.patch.dict(os.environ, {"AOBUS_BUILD_ROOT": "/tmp/mac-builds"}, clear=True):
-                self.assertEqual(profile.build_root, Path("/tmp/mac-builds") / build_dir.PROJECT_ROOT.name)
+                self.assertEqual(
+                    profile.build_root, Path("/tmp/mac-builds") / build_dir.linux_build_root(environ={}).name
+                )
 
     def test_windows_profile_selects_checkout_isolated_host_storage(self):
         environment = {"AOBUS_CHECKOUT_ID": "checkout-a", "LOCALAPPDATA": "C:/Users/Alice/AppData/Local"}

@@ -136,17 +136,31 @@ with [performance review](test/performance.md):
 ## Managed build trees
 
 Portal commands (`check`, `check lint`, `check contracts`, `measure`) place
-managed Bazel trees outside the checkout: `/tmp/build/<checkout-name>/bazel-<config>`
+managed Bazel trees outside the checkout: `/tmp/build/<checkout-key>/bazel-<config>`
 on Linux/macOS and `%LOCALAPPDATA%\Aobus\build\<checkout-key>\bazel-<config>` on
 Windows.
+
+On Linux and macOS, the key is `<label>-<hash>`. The portal sanitizes the
+checkout directory name for the label and uses `aobus` if the label is empty
+or the key would exceed 255 bytes. It hashes the full resolved source path,
+not the label or Git metadata. Same-named checkouts get separate trees;
+symlinks and a fresh clone at the same path reuse the same tree.
+
+The portal leaves older, unhashed trees in place. Remove one only after
+confirming that no checkout, running build or SDK consumer still uses it.
+On macOS, the new tree does not discover an SDK installed in the old tree.
+Run `./ao setup deps` with the same configuration before the first check,
+or pass `--vcpkg-prefix <installed/triplet>` to `./ao check` to use an
+existing compatible SDK.
 
 Selection precedence:
 
 1. `-p <dir>` / `--path <dir>`, then `BUILD_DIR`, selects one exact mode-neutral
    tree outside the checkout (profile selection is per invocation, so one
-   explicit tree can host both Debug and Release runs).
+   explicit tree can host both Debug and Release runs). Use a distinct tree per
+   checkout when overriding the path.
 2. `AOBUS_BUILD_ROOT` replaces the `/tmp/build` or `%LOCALAPPDATA%\Aobus\build`
-   base while keeping `<checkout>/bazel-<config>`.
+   base while keeping `<checkout-key>/bazel-<config>`.
 3. Bare Bazel uses its own default output base unless given
    `--bazelrc=<tree>/configuration/aobus.bazelrc` from the same checkout.
 
