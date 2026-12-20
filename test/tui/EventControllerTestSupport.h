@@ -3,37 +3,27 @@
 
 #pragma once
 
-#include "test/MessageCatalogTestSupport.h"
 #include "test/TestFixtureSupport.h"
-#include "test/runtime/AsyncTestSupport.h"
-#include "test/runtime/ExecutorTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "tui/CommandCompletion.h"
 #include "tui/EventController.h"
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
-#include "tui/LibraryController.h"
-#include "tui/LibraryScanController.h"
-#include "tui/ListAuthoringController.h"
-#include "tui/ListOrderController.h"
 #include "tui/OutputDeviceController.h"
 #include "tui/Preferences.h"
-#include "tui/SettingsEditor.h"
 #include "tui/ShellInteractionModel.h"
-#include "tui/TrackEditController.h"
+#include "tui/TrackTable.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/BackendProvider.h>
 #include <ao/audio/OutputDeviceSelection.h>
-#include <ao/rt/AppRuntime.h>
-#include <ao/rt/library/Library.h>
+#include <ao/rt/TrackField.h>
+#include <ao/rt/TrackPresentation.h>
 #include <ao/rt/playback/PlaybackSnapshot.h>
 #include <ao/uimodel/input/KeymapModel.h>
 #include <ao/uimodel/library/presentation/ListPresentations.h>
 #include <ao/uimodel/library/presentation/TrackColumnLayouts.h>
 #include <ao/uimodel/library/presentation/TrackPresentationCatalog.h>
-#include <ao/uimodel/playback/output/OutputDeviceIntent.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
-#include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/screen/box.hpp>
@@ -42,6 +32,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ao::library::test
@@ -49,8 +40,39 @@ namespace ao::library::test
   struct TrackSpec;
 }
 
+namespace ao::rt
+{
+  class AppRuntime;
+  class AppRuntimeOwner;
+}
+
+namespace ao::rt::test
+{
+  class ControlledSleeper;
+  class QueuedExecutor;
+}
+
+namespace ao::tui
+{
+  class LibraryController;
+  class LibraryScanController;
+  class ListAuthoringController;
+  class ListOrderController;
+  class SettingsEditor;
+  class TrackEditController;
+} // namespace ao::tui
+
 namespace ao::tui::test
 {
+  struct RenderedElement;
+
+  inline constexpr auto kTitleResizeHandle = TrackColumnResizeHandle{
+    .field = rt::TrackField::Title,
+    .box = ftxui::Box{.x_min = 8, .x_max = 20, .y_min = 2, .y_max = 2},
+    .columns = 20,
+    .availableColumns = 100,
+  };
+
   ftxui::Event clickBox(ftxui::Box const& box);
 
   struct EventControllerFixture final
@@ -59,23 +81,17 @@ namespace ao::tui::test
     std::unique_ptr<rt::test::ControlledSleeper> sleeperPtr{};
     rt::test::QueuedExecutor* executor = nullptr;
     std::unique_ptr<rt::AppRuntimeOwner> runtimeOwnerPtr;
-    rt::AppRuntime& runtime = runtimeOwnerPtr->runtime();
-    uimodel::TrackPresentationCatalog presentationCatalog{runtime.workspace(), ao::test::englishMessageCatalog()};
-    uimodel::ListPresentations listPresentations{presentationCatalog, runtime.library().changes()};
+    rt::AppRuntime& runtime;
+    uimodel::TrackPresentationCatalog presentationCatalog;
+    uimodel::ListPresentations listPresentations;
     ShellInteractionModel shell{};
     HitRegions hitRegions{};
     std::int32_t layoutCheckpointCount = 0;
-    uimodel::TrackColumnLayouts trackColumnLayouts{runtime.library().changes()};
+    uimodel::TrackColumnLayouts trackColumnLayouts;
     TrackColumnResizePreview trackColumnResizePreview{};
     std::vector<audio::OutputDeviceSelection> recordedOutputSelections{};
-    OutputDeviceController outputDevices{
-      runtime.playback(),
-      ao::test::englishMessageCatalog(),
-      uimodel::OutputDeviceIntent::recordedBy([this](audio::OutputDeviceSelection const& selection)
-                                              { recordedOutputSelections.push_back(selection); })};
-    uimodel::ActivityStatusViewModel activityStatusViewModel{runtime.notifications(),
-                                                             ao::test::englishMessageCatalog(),
-                                                             [](uimodel::ActivityStatusViewState const&) {}};
+    OutputDeviceController outputDevices;
+    uimodel::ActivityStatusViewModel activityStatusViewModel;
     std::unique_ptr<LibraryScanController> libraryScanPtr{};
     std::unique_ptr<ListOrderController> listOrderPtr{};
     std::unique_ptr<TrackEditController> trackEditPtr{};
@@ -88,6 +104,12 @@ namespace ao::tui::test
     bool exitWaiting = false;
 
     explicit EventControllerFixture(bool useControlledSleeper = false);
+    ~EventControllerFixture();
+
+    EventControllerFixture(EventControllerFixture const&) = delete;
+    EventControllerFixture& operator=(EventControllerFixture const&) = delete;
+    EventControllerFixture(EventControllerFixture&&) = delete;
+    EventControllerFixture& operator=(EventControllerFixture&&) = delete;
 
     LibraryController makeLibrary();
 
@@ -110,4 +132,18 @@ namespace ao::tui::test
 
     rt::PlaybackPositionRevision observedPositionRevision{};
   };
+
+  void typeCommand(EventController& controller, std::string_view text);
+  void enterCommand(EventController& controller, std::string_view text);
+  void enterQuickFilter(EventController& controller, std::string_view text);
+  RenderedElement renderPalette(EventControllerFixture& fixture, LibraryController const& library);
+
+  void openList(LibraryController& library, ListId listId);
+  std::vector<std::string> trackTitles(LibraryController const& library);
+  std::int32_t presentationIndex(LibraryController const& library, rt::TrackPresetId const& presentationId);
+
+  rt::PlaybackSnapshot currentPlayback(EventControllerFixture& fixture);
+  void prepareSeekablePlayback(EventControllerFixture& fixture, LibraryController const& library);
+  std::string lastNotification(EventControllerFixture const& fixture);
+  std::size_t notificationCount(EventControllerFixture const& fixture);
 } // namespace ao::tui::test

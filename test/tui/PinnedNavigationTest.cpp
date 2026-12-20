@@ -20,6 +20,7 @@
 #include "tui/StatusBar.h"
 #include "tui/Style.h"
 #include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/uimodel/input/KeymapModel.h>

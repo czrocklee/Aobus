@@ -16,6 +16,7 @@
 #include <ao/AudioCodec.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/library/Credits.h>
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackRow.h>

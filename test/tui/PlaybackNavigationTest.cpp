@@ -4,6 +4,7 @@
 #include "test/MessageCatalogTestSupport.h"
 #include "test/library/TrackTestSupport.h"
 #include "test/runtime/AppRuntimeTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/runtime/RuntimeLibraryTestSupport.h"
 #include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
@@ -13,8 +14,10 @@
 #include "tui/PlaybackPanel.h"
 #include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
+#include "tui/TrackEditController.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
+#include <ao/rt/AppRuntime.h>
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/TrackMutation.h>
@@ -23,6 +26,7 @@
 #include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
 #include <ao/rt/WorkspaceService.h>
+#include <ao/rt/library/Library.h>
 #include <ao/rt/library/LibraryCommands.h>
 #include <ao/rt/library/LibrarySnapshot.h>
 #include <ao/rt/playback/PlaybackCommands.h>

@@ -4,6 +4,7 @@
 #include "tui/GoToMenu.h"
 
 #include "test/MessageCatalogTestSupport.h"
+#include "test/runtime/ExecutorTestSupport.h"
 #include "test/tui/EventControllerTestSupport.h"
 #include "test/tui/KeymapTestSupport.h"
 #include "test/tui/RenderTestSupport.h"
