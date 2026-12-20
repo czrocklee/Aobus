@@ -27,7 +27,7 @@
 #include "ShellInputDraft.h"
 #include "ShellInteractionModel.h"
 #include "StatusBar.h"
-#include "TerminalTrackColumnLayout.h"
+#include "TerminalTrackColumnProjection.h"
 #include "TrackEditController.h"
 #include "TrackPropertiesEditor.h"
 #include "TrackSection.h"

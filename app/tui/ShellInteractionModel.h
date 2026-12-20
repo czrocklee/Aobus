@@ -5,12 +5,12 @@
 
 #include "CommandCompletionResult.h"
 #include "CommandCompletionState.h"
+#include "DetailSectionState.h"
 #include "Keymap.h"
 #include "ListSearch.h"
 #include "PanelWidths.h"
 #include "ShellInputDraft.h"
 #include "TextFieldModel.h"
-#include "TrackDetailLines.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/track/TrackFilter.h>
 

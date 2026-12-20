@@ -45,14 +45,14 @@ cc_library(
     deps = ["//bazel:compile_contract"],
 )
 
-# Runtime logging owns this optional compatibility adapter; the ordinary
-# utility interface does not acquire it.
+# Keep AtomicSharedPtr out of the ordinary utility interface.
 cc_library(
     name = "runtime_compat_headers",
     hdrs = ["ao/compat/AtomicSharedPtr.h"],
     includes = ["."],
     visibility = [
         "//app/include:__pkg__",
+        "//app/tui:__pkg__",
         "//test:__pkg__",
     ],
     deps = [":utility_headers"],

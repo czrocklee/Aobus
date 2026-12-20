@@ -127,6 +127,7 @@ windows_utf8_manifest_checks(
         ":uimodel_test",
         ":cli_test",
         ":tui_test",
+        "//app/tui:aobus-tui",
     ] + select({
         "//bazel:unsanitized": [":ao_tui_bench"],
         "//conditions:default": [],
@@ -737,6 +738,7 @@ cc_test(
         "//app/i18n:ordering",
         "//app/runtime:test_headers",
         "//app/uimodel",
+        "//app/uimodel:layout",
         "//app/uimodel:test_headers",
         "//lib/audio",
         "//lib/audio:test_headers",
@@ -893,12 +895,29 @@ cc_library(
 )
 
 cc_library(
+    name = "audio_backend_test_support",
+    testonly = True,
+    srcs = ["audio/BackendTestSupport.cpp"],
+    hdrs = ["audio/BackendTestSupport.h"],
+    copts = AUDIO_TEST_COPTS,
+    include_prefix = "test",
+    linkstatic = True,
+    strip_include_prefix = ".",
+    visibility = ["//test:__pkg__"],
+    deps = [
+        "//lib/audio",
+        "//lib/audio:test_headers",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ],
+)
+
+cc_library(
     name = "audio_test_support",
     testonly = True,
     srcs = [
         "audio/AlacBitstreamTestSupport.cpp",
         "audio/AlacFrameTestSupport.cpp",
-        "audio/BackendTestSupport.cpp",
         "audio/DecoderTestSupport.cpp",
         "audio/EngineFailureTestSupport.cpp",
         "audio/FlacFrameTestSupport.cpp",
@@ -906,7 +925,6 @@ cc_library(
     hdrs = [
         "audio/AlacBitstreamTestSupport.h",
         "audio/AlacFrameTestSupport.h",
-        "audio/BackendTestSupport.h",
         "audio/DecoderTestSupport.h",
         "audio/EngineFailureTestSupport.h",
         "audio/FlacFrameTestSupport.h",
@@ -917,6 +935,7 @@ cc_library(
     strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
     deps = [
+        ":audio_backend_test_support",
         ":audio_engine_test_support",
         ":audio_fixture_support",
         ":common_test_support",
@@ -1343,21 +1362,51 @@ cc_library(
     ],
 )
 
-# One shared runtime fixture owner for runtime, UIModel and frontends; async
-# objects remain singly owned by the lower-layer support above.
+APP_RUNTIME_TEST_HEADERS = [
+    "runtime/AppRuntimeTestSupport.h",
+    "runtime/PlaybackTestSupport.h",
+    "runtime/PlaybackTransportTestSupport.h",
+    "runtime/RuntimeLibraryTestSupport.h",
+    "runtime/library/LibraryWriteLaneTestSupport.h",
+]
+
+cc_library(
+    name = "app_runtime_test_support",
+    testonly = True,
+    srcs = [
+        "runtime/AppRuntimeTestSupport.cpp",
+        "runtime/PlaybackTestSupport.cpp",
+        "runtime/PlaybackTransportTestSupport.cpp",
+        "runtime/RuntimeLibraryTestSupport.cpp",
+    ],
+    hdrs = APP_RUNTIME_TEST_HEADERS,
+    copts = AUDIO_TEST_COPTS,
+    include_prefix = "test",
+    strip_include_prefix = ".",
+    visibility = ["//test:__pkg__"],
+    deps = [
+        ":async_test_support",
+        ":audio_backend_test_support",
+        ":audio_fixture_support",
+        ":common_test_support",
+        ":library_test_support",
+        "//app/runtime",
+        "//app/runtime:test_headers",
+        "//lib/audio:test_headers",
+        "@aobus_test_deps//:catch2",
+        "@aobus_test_deps//:fakeit",
+    ],
+)
+
 cc_library(
     name = "runtime_test_support",
     testonly = True,
     srcs = [
-        "runtime/AppRuntimeTestSupport.cpp",
         "runtime/CueYamlTestSupport.cpp",
         "runtime/PlaybackSuccessionBaseTestSupport.cpp",
         "runtime/PlaybackSuccessionSeekTestSupport.cpp",
         "runtime/PlaybackSuccessionTransportTestSupport.cpp",
-        "runtime/PlaybackTestSupport.cpp",
-        "runtime/PlaybackTransportTestSupport.cpp",
         "runtime/PlaybackUiTestSupport.cpp",
-        "runtime/RuntimeLibraryTestSupport.cpp",
         "runtime/ViewServiceTestSupport.cpp",
         "runtime/WorkspaceTestSupport.cpp",
         "runtime/completion/CompletionTestSupport.cpp",
@@ -1370,7 +1419,7 @@ cc_library(
     ],
     hdrs = glob(
         ["runtime/**/*.h"],
-        exclude = [
+        exclude = APP_RUNTIME_TEST_HEADERS + [
             "runtime/AsyncTestSupport.h",
             "runtime/ExecutorTestSupport.h",
         ],
@@ -1379,18 +1428,14 @@ cc_library(
     include_prefix = "test",
     strip_include_prefix = ".",
     deps = [
+        ":app_runtime_test_support",
         ":async_test_support",
         ":audio_engine_test_support",
         ":audio_fixture_support",
-        ":audio_test_support",
-        ":common_test_support",
         ":library_test_support",
-        "//app/runtime",
         "//app/runtime:test_headers",
-        "//lib/audio:test_headers",
         "//lib/utility",
         "@aobus_test_deps//:catch2",
-        "@aobus_test_deps//:fakeit",
     ],
 )
 
@@ -1417,8 +1462,8 @@ cc_library(
     include_prefix = "test",
     strip_include_prefix = ".",
     deps = [
+        ":app_runtime_test_support",
         ":message_catalog_test_support",
-        ":runtime_test_support",
         "//app/tui",
         "//app/tui:main_loop_wait",
         "@aobus_test_deps//:fakeit",
@@ -1435,7 +1480,7 @@ cc_binary(
     ],
     deps = [
         ":fatal_probe_support",
-        "//app/tui",
+        "//app/tui:signal_exit_watcher",
     ],
 )
 
@@ -1493,7 +1538,7 @@ cc_test(
         "tui/SoulButtonTest.cpp",
         "tui/SystemMediaNoneTest.cpp",
         "tui/TerminalTitleTest.cpp",
-        "tui/TerminalTrackColumnLayoutTest.cpp",
+        "tui/TerminalTrackColumnProjectionTest.cpp",
         "tui/TextCellTest.cpp",
         "tui/TextFieldModelTest.cpp",
         "tui/TrackCreditsEditorTest.cpp",
@@ -1522,13 +1567,14 @@ cc_test(
     copts = AUDIO_TEST_COPTS,
     data = [
         ":ao_tui_signal_probe",
-        "//app/tui:aobus-tui",
-        "//test/data/audio:audio_fixtures",
+        "//test/data/audio:tui_fixtures",
     ],
     deps = [
         ":fatal_probe_support",
+        ":media_test_support",
         ":tui_test_support",
         "//app/i18n:ordering",
+        "//app/tui:signal_exit_watcher",
         "//app/tui:system_media_none",
         "//lib/utility:unicode_text",
         "@aobus_test_deps//:catch2",
@@ -1607,7 +1653,7 @@ cc_binary(
     ],
     deps = [
         ":fatal_probe_support",
-        "//lib/utility",
+        "//lib/utility:fatal",
     ],
 )
 
@@ -1699,6 +1745,7 @@ cc_test(
         ":audio_platform_test_support",
         ":common_test_support",
         ":fatal_probe_support",
+        ":media_test_support",
         ":message_catalog_test_support",
         ":performance_report_support",
         ":runtime_test_support",

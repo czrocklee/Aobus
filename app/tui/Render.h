@@ -4,8 +4,8 @@
 #pragma once
 
 #include "CoverArt.h"
+#include "DetailSectionState.h"
 #include "Style.h"
-#include "TrackDetailLines.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>

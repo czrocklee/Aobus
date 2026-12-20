@@ -186,6 +186,7 @@ cc_library(
         ":admission_headers",
         ":window_placement",
         "//app/uimodel",
+        "//app/uimodel:layout",
         "@aobus_native_deps//:rapidyaml",
     ],
 )

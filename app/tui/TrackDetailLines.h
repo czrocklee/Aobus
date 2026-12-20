@@ -8,7 +8,6 @@
 #include <ao/rt/TrackField.h>
 #include <ao/uimodel/library/detail/TrackCredits.h>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -22,13 +21,6 @@ namespace ao::rt
 
 namespace ao::tui
 {
-  struct DetailSectionState final
-  {
-    std::array<bool, 2> expanded{true, false};
-    std::size_t selected = 0;
-    bool revealSelected = false;
-  };
-
   struct TrackDetailLine final
   {
     enum class Kind : std::uint8_t

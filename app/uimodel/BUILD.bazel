@@ -16,16 +16,9 @@ cc_library(
     deps = [":uimodel"],
 )
 
-# Shared UI presentation model implementation with a single owner for every source.
 cc_library(
-    name = "uimodel",
-    srcs = glob(["**/*.h"]) + [
-        "field/TrackFieldFormatter.cpp",
-        "field/TrackRowField.cpp",
-        "input/KeyChord.cpp",
-        "input/KeyRepeatGuard.cpp",
-        "input/KeymapModel.cpp",
-        "input/KeymapStore.cpp",
+    name = "layout",
+    srcs = [
         "layout/component/AbsoluteCanvasGeometry.cpp",
         "layout/component/LayoutComponentState.cpp",
         "layout/component/LayoutSchema.cpp",
@@ -39,6 +32,29 @@ cc_library(
         "layout/document/LayoutValue.cpp",
         "layout/shell/LayoutSession.cpp",
         "layout/shell/ShellGenerationSequence.cpp",
+    ],
+    implementation_deps = [":uimodel"],
+    linkstatic = True,
+    visibility = [
+        "//app/linux-gtk:__pkg__",
+        "//app/windows-winui:__pkg__",
+        "//test:__pkg__",
+    ],
+    deps = ["//app/include:layout_headers"],
+)
+
+cc_library(
+    name = "uimodel",
+    srcs = glob(
+        ["**/*.h"],
+        exclude = ["layout/**"],
+    ) + [
+        "field/TrackFieldFormatter.cpp",
+        "field/TrackRowField.cpp",
+        "input/KeyChord.cpp",
+        "input/KeyRepeatGuard.cpp",
+        "input/KeymapModel.cpp",
+        "input/KeymapStore.cpp",
         "library/LibraryEditing.cpp",
         "library/detail/TrackCredits.cpp",
         "library/detail/TrackCustomMetadata.cpp",
