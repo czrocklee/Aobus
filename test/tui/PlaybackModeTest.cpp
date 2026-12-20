@@ -11,6 +11,7 @@
 #include "tui/PlaybackPanel.h"
 #include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
+#include "tui/StatusActionHitRegion.h"
 #include "tui/StatusBar.h"
 #include <ao/audio/Transport.h>
 #include <ao/rt/PlaybackState.h>

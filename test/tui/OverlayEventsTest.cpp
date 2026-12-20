@@ -18,7 +18,7 @@
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"
 #include "tui/TrackEditController.h"
-#include "tui/TrackTable.h"
+#include "tui/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Quality.h>
 #include <ao/audio/QualityAnalyzer.h>

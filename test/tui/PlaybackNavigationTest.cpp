@@ -11,6 +11,7 @@
 #include "tui/EventController.h"
 #include "tui/HitRegions.h"
 #include "tui/LibraryController.h"
+#include "tui/PlaybackMetadataHitRegions.h"
 #include "tui/PlaybackPanel.h"
 #include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"

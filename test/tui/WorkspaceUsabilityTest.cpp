@@ -13,6 +13,7 @@
 #include "tui/LibraryController.h"
 #include "tui/PlaybackPanel.h"
 #include "tui/ShellInteractionModel.h"
+#include "tui/StatusActionHitRegion.h"
 #include "tui/StatusBar.h"
 #include "tui/TrackTable.h"
 #include <ao/CoreIds.h>

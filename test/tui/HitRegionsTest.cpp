@@ -3,9 +3,9 @@
 
 #include "tui/HitRegions.h"
 
-#include "tui/OutputDevicePanel.h"
-#include "tui/PresentationPanel.h"
-#include "tui/TrackTable.h"
+#include "tui/OutputDeviceRowHitRegion.h"
+#include "tui/PresentationRowHitRegion.h"
+#include "tui/TrackTableHitRegions.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <ftxui/screen/box.hpp>

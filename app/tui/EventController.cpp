@@ -15,9 +15,8 @@
 #include "SettingsEditor.h"
 #include "ShellInteractionModel.h"
 #include "TrackEditController.h"
-#include "TrackTable.h"
+#include "TrackSection.h"
 #include <ao/CoreIds.h>
-#include <ao/async/Runtime.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/playback/PlaybackEvents.h>
 #include <ao/rt/playback/PlaybackService.h>

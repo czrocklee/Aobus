@@ -8,7 +8,7 @@
 #include "tui/EventController.h"
 #include "tui/HitRegions.h"
 #include "tui/LibraryController.h"
-#include "tui/NavigationPanel.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/Preferences.h"
 #include "tui/ShellInteractionModel.h"
 #include <ao/audio/Transport.h>

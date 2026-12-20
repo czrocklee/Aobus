@@ -14,7 +14,7 @@
 #include "ShellInputDraft.h"
 #include "ShellInteractionModel.h"
 #include "SmartListEditor.h"
-#include "StatusBar.h"
+#include "StatusActionHitRegion.h"
 #include "TrackEditController.h"
 #include "TrackPropertiesEditor.h"
 #include <ao/Contract.h>
@@ -23,6 +23,7 @@
 #include <ao/rt/NotificationService.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/playback/command/PlaybackCommand.h>
+#include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <ftxui/component/mouse.hpp>

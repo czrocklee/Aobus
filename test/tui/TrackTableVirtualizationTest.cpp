@@ -7,6 +7,8 @@
 #include "tui/ShellText.h"
 #include "tui/TrackSection.h"
 #include "tui/TrackTable.h"
+#include "tui/TrackTableHitRegions.h"
+#include "tui/TrackTableRows.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>

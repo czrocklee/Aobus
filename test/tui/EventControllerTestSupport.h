@@ -12,9 +12,9 @@
 #include "tui/OutputDeviceController.h"
 #include "tui/Preferences.h"
 #include "tui/ShellInteractionModel.h"
-#include "tui/TrackTable.h"
+#include "tui/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
-#include <ao/audio/BackendProvider.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>
@@ -126,7 +126,7 @@ namespace ao::tui::test
 
     void addReadyAudioProvider() const;
 
-    void addReadyAudioProvider(audio::BackendProvider::Status status) const;
+    void addReadyAudioProvider(audio::OutputCatalogEntry status) const;
 
     bool tryWaitForPlayback(TrackId trackId);
 

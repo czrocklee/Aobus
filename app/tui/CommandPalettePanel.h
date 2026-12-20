@@ -4,18 +4,12 @@
 #pragma once
 
 #include "Keymap.h"
-#include "MouseBindings.h"
 #include "ShellInteractionModel.h"
 #include <ao/i18n/MessageCatalog.h>
 
-#include <ftxui/screen/box.hpp>
-
-#include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <string>
 #include <string_view>
-#include <vector>
 
 namespace ftxui
 {
@@ -25,18 +19,7 @@ namespace ftxui
 
 namespace ao::tui
 {
-  struct CompletionHitRegions final
-  {
-    std::string draft{};
-    std::size_t cursor = 0;
-    ftxui::Box listBox = kEmptyMouseBox;
-    ftxui::Box inputBox = kEmptyMouseBox;
-    ftxui::Box inputOrigin = kEmptyMouseBox;
-    std::size_t replaceBegin = 0;
-    std::size_t replaceEnd = 0;
-    std::vector<std::string> insertions{};
-    std::vector<ftxui::Box> rows{};
-  };
+  struct CompletionHitRegions;
 
   struct QuickFilterPanelState final
   {

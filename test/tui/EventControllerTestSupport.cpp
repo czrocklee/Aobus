@@ -30,7 +30,7 @@
 #include "tui/TrackPresentationNavigation.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
-#include <ao/audio/BackendProvider.h>
+#include <ao/audio/OutputCatalog.h>
 #include <ao/audio/OutputDeviceSelection.h>
 #include <ao/rt/AppRuntime.h>
 #include <ao/rt/ListMutation.h>
@@ -245,7 +245,7 @@ namespace ao::tui::test
     executor->drain();
   }
 
-  void EventControllerFixture::addReadyAudioProvider(audio::BackendProvider::Status status) const
+  void EventControllerFixture::addReadyAudioProvider(audio::OutputCatalogEntry status) const
   {
     rt::test::addReadyAudioProvider(runtime, std::move(status));
     executor->drain();

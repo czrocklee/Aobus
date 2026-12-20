@@ -5,10 +5,11 @@
 
 #include "test/tui/RenderTestSupport.h"
 #include "test/tui/TrackTableTestSupport.h"
-#include "tui/NavigationPanel.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/Style.h"
 #include "tui/TerminalTrackColumnLayout.h"
 #include "tui/TrackSection.h"
+#include "tui/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/rt/TrackField.h>
 #include <ao/rt/TrackPresentation.h>

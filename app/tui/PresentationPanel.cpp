@@ -4,6 +4,7 @@
 #include "PresentationPanel.h"
 
 #include "ListSearch.h"
+#include "PresentationRowHitRegion.h"
 #include "SelectableList.h"
 #include "ShellInteractionModel.h"
 #include "ShellText.h"

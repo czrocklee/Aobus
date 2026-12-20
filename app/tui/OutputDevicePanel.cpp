@@ -4,6 +4,7 @@
 #include "OutputDevicePanel.h"
 
 #include "AnchoredOverlay.h"
+#include "OutputDeviceRowHitRegion.h"
 #include "SelectableList.h"
 #include "ShellInteractionModel.h"
 #include "Style.h"

@@ -4,7 +4,7 @@
 #include "AppFrameRenderer.h"
 #include "EventController.h"
 #include "ExitController.h"
-#include "GoToMenu.h"
+#include "GoToMenuHitRegions.h"
 #include "HitRegions.h"
 #include "LibraryController.h"
 #include "ListAuthoringController.h"

@@ -5,6 +5,7 @@
 
 #include "Keymap.h"
 #include "LibraryNavigation.h"
+#include "LibraryRowHitRegion.h"
 #include "ListSearch.h"
 #include "SelectableList.h"
 #include "ShellInteractionModel.h"

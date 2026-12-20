@@ -3,16 +3,17 @@
 
 #pragma once
 
-#include "CommandPalettePanel.h"
-#include "GoToMenu.h"
-#include "LibraryChooser.h"
+#include "CompletionHitRegions.h"
+#include "GoToMenuHitRegions.h"
+#include "LibraryRowHitRegion.h"
 #include "MouseBindings.h"
-#include "NavigationPanel.h"
-#include "OutputDevicePanel.h"
-#include "PlaybackPanel.h"
-#include "PresentationPanel.h"
-#include "StatusBar.h"
-#include "TrackTable.h"
+#include "NavigationGeometry.h"
+#include "NavigationHitRegions.h"
+#include "OutputDeviceRowHitRegion.h"
+#include "PlaybackMetadataHitRegions.h"
+#include "PresentationRowHitRegion.h"
+#include "StatusActionHitRegion.h"
+#include "TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 
 #include <ftxui/screen/box.hpp>

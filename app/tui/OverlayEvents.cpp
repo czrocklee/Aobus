@@ -4,15 +4,16 @@
 #include "Command.h"
 #include "EventController.h"
 #include "GoToMenu.h"
+#include "GoToMenuHitRegions.h"
 #include "HitRegions.h"
 #include "Keymap.h"
-#include "LibraryChooser.h"
 #include "LibraryController.h"
 #include "LibraryNavigation.h"
+#include "LibraryRowHitRegion.h"
 #include "MouseBindings.h"
 #include "OutputDeviceController.h"
-#include "OutputDevicePanel.h"
-#include "PresentationPanel.h"
+#include "OutputDeviceRowHitRegion.h"
+#include "PresentationRowHitRegion.h"
 #include "SelectionNavigation.h"
 #include "ShellInteractionModel.h"
 #include <ao/CoreIds.h>
@@ -20,6 +21,7 @@
 #include <ao/rt/NotificationState.h>
 #include <ao/rt/playback/PlaybackService.h>
 #include <ao/uimodel/playback/output/OutputDeviceViewModel.h>
+#include <ao/uimodel/status/activity/ActivityStatusViewModel.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
 
 #include <ftxui/component/event.hpp>

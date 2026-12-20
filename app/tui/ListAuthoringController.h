@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "SmartListEditor.h"
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
 #include <ao/async/Task.h>
@@ -47,6 +46,8 @@ namespace ao::rt
 
 namespace ao::tui
 {
+  class SmartListEditor;
+
   struct ListDeleteConfirmation final
   {
     ListId listId = kInvalidListId;

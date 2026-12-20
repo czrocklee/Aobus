@@ -8,7 +8,7 @@
 #include "ShellInteractionModel.h"
 #include "TerminalTrackColumnProjection.h"
 #include "TrackSection.h"
-#include "TrackTable.h"
+#include "TrackTableHitRegions.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>

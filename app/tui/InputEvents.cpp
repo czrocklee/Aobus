@@ -35,6 +35,15 @@ namespace ao::tui
   {
     constexpr auto kFilterDebounceInterval = std::chrono::milliseconds{200};
 
+    async::Task<void> waitForFilterDebounceAsync(async::Runtime* const runtime,
+                                                 auto const apply,
+                                                 std::stop_token const stopToken)
+    {
+      co_await runtime->sleepForAsync(kFilterDebounceInterval, stopToken);
+      co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
+      apply();
+    }
+
     bool isFilterCompletion(CommandCompletionSource const source) noexcept
     {
       return source == CommandCompletionSource::Quick || source == CommandCompletionSource::Expression;
@@ -146,11 +155,11 @@ namespace ao::tui
       // Only an edit, not a caret move or completion refresh, can rebind a draft after a focus change.
       cancelFilterDebounce();
       _filterFocusGeneration = _library.focusGeneration();
-      auto const generation = _filterDebounceGeneration;
-      _filterDebounceTask = _asyncRuntime.spawnCancellable(
-        [runtime = &_asyncRuntime, owner = this, generation](std::stop_token const stopToken)
-        { return waitForFilterDebounceAsync(runtime, owner, generation, stopToken); },
-        "TUI Quick-filter debounce");
+      auto const apply = [this, generation = _filterDebounceGeneration] { applyPendingFilter(generation); };
+      _filterDebounceTask =
+        _asyncRuntime.spawnCancellable([runtime = &_asyncRuntime, apply](std::stop_token const stopToken)
+                                       { return waitForFilterDebounceAsync(runtime, apply, stopToken); },
+                                       "TUI Quick-filter debounce");
     }
 
     refreshCommandCompletion();
@@ -245,16 +254,6 @@ namespace ao::tui
     applyFilter(_shell.inputSnapshot());
     _shell.rememberInput();
     _shell.closeInput();
-  }
-
-  async::Task<void> EventController::waitForFilterDebounceAsync(async::Runtime* const runtime,
-                                                                EventController* const owner,
-                                                                std::uint64_t const generation,
-                                                                std::stop_token const stopToken)
-  {
-    co_await runtime->sleepForAsync(kFilterDebounceInterval, stopToken);
-    co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
-    owner->applyPendingFilter(generation);
   }
 
   bool EventController::tryHandleInputMouse(ftxui::Mouse const& mouse)

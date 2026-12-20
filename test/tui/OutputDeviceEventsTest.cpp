@@ -11,6 +11,7 @@
 #include "tui/HitRegions.h"
 #include "tui/OutputDeviceController.h"
 #include "tui/OutputDevicePanel.h"
+#include "tui/OutputDeviceRowHitRegion.h"
 #include "tui/ShellInteractionModel.h"
 #include <ao/audio/BackendIds.h>
 #include <ao/audio/BackendProvider.h>

@@ -12,6 +12,7 @@
 #include "tui/ShellInteractionModel.h"
 #include "tui/TrackSection.h"
 #include "tui/TrackTable.h"
+#include "tui/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/audio/Transport.h>
 #include <ao/rt/AppRuntime.h>

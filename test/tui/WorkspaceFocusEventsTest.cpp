@@ -11,6 +11,7 @@
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/NavigationPanel.h"
 #include "tui/Preferences.h"
 #include "tui/ShellInteractionModel.h"

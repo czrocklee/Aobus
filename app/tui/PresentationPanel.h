@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "PresentationRowHitRegion.h"
 #include "TrackPresentationNavigation.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/TrackPresentation.h>
@@ -28,13 +29,6 @@ namespace ao::tui
   inline constexpr std::int32_t kPresentationPanelListRows = 10;
   inline constexpr std::int32_t kPresentationPanelChromeRows = 6;
   inline constexpr std::int32_t kPresentationPanelRows = kPresentationPanelListRows + kPresentationPanelChromeRows;
-
-  struct PresentationRowHitRegion final
-  {
-    std::int32_t rowIndex = -1;
-    ftxui::Box box{};
-    rt::TrackPresetId presentationId = rt::BuiltinPreset::Library;
-  };
 
   std::int32_t presentationPanelColumns(i18n::MessageCatalog const& textCatalog,
                                         std::vector<TrackPresentationNavEntry> const& items,

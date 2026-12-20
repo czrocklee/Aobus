@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "GoToMenu.h"
+#include "GoToMenuHitRegions.h"
 #include "Keymap.h"
-#include "MouseBindings.h"
 #include "PanelResize.h"
 #include "ShellInteractionModel.h"
+#include "StatusActionHitRegion.h"
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/NotificationState.h>
 #include <ao/uimodel/status/activity/ActivityStatusViewState.h>
@@ -30,12 +30,6 @@ namespace ao::tui
 {
   inline constexpr std::int32_t kDefaultStatusBarColumns = 140;
   inline constexpr std::int32_t kStatusBarRows = 1;
-
-  struct StatusActionHitRegion final
-  {
-    KeyAction action = KeyAction::ShowHelp;
-    ftxui::Box box = kEmptyMouseBox;
-  };
 
   struct CompletionHitRegions;
 

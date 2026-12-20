@@ -7,7 +7,7 @@
 #include "LibraryController.h"
 #include "ListNavigationModel.h"
 #include "MouseBindings.h"
-#include "NavigationPanel.h"
+#include "NavigationGeometry.h"
 #include "PanelResize.h"
 #include "PanelWidths.h"
 #include "Preferences.h"

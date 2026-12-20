@@ -16,6 +16,7 @@
 #include "tui/TerminalTrackColumnLayout.h"
 #include "tui/TerminalTrackColumnProjection.h"
 #include "tui/TrackTable.h"
+#include "tui/TrackTableHitRegions.h"
 #include <ao/CoreIds.h>
 #include <ao/i18n/MessageCatalog.h>
 #include <ao/rt/AppRuntime.h>

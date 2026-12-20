@@ -3,13 +3,14 @@
 
 #include "StatusBar.h"
 
-#include "CommandPalettePanel.h"
+#include "CompletionHitRegions.h"
 #include "GoToMenu.h"
 #include "Keymap.h"
 #include "MouseBindings.h"
 #include "PanelResize.h"
 #include "PlaybackPanel.h"
 #include "ShellInteractionModel.h"
+#include "StatusActionHitRegion.h"
 #include "Style.h"
 #include "TextCell.h"
 #include "TextField.h"

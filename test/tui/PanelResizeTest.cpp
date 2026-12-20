@@ -11,7 +11,7 @@
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"
 #include "tui/ListNavigationModel.h"
-#include "tui/NavigationPanel.h"
+#include "tui/NavigationGeometry.h"
 #include "tui/PanelWidths.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/StatusBar.h"

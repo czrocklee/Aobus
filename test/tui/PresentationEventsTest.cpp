@@ -13,6 +13,7 @@
 #include "tui/LibraryController.h"
 #include "tui/MouseBindings.h"
 #include "tui/PresentationPanel.h"
+#include "tui/PresentationRowHitRegion.h"
 #include "tui/ShellInteractionModel.h"
 #include "tui/TrackPresentationNavigation.h"
 #include <ao/i18n/MessageCatalog.h>

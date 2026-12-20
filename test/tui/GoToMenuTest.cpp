@@ -10,6 +10,7 @@
 #include "test/tui/RenderTestSupport.h"
 #include "tui/Command.h"
 #include "tui/EventController.h"
+#include "tui/GoToMenuHitRegions.h"
 #include "tui/HitRegions.h"
 #include "tui/Keymap.h"
 #include "tui/LibraryController.h"

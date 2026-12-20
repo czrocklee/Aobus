@@ -14,6 +14,7 @@
 #include "tui/NotificationCenterPanel.h"
 #include "tui/OutputDevicePanel.h"
 #include "tui/PresentationPanel.h"
+#include "tui/PresentationRowHitRegion.h"
 #include "tui/QualityPanel.h"
 #include "tui/ShellInputDraft.h"
 #include "tui/ShellInteractionModel.h"
