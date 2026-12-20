@@ -147,6 +147,8 @@ namespace ao::tui
     static constexpr std::int32_t kTagPopoverColumns = 66;
     static constexpr std::int32_t kTagPopoverRows = 20;
     static constexpr std::int32_t kTagPopoverNavigationRows = 12;
+    /// Terminal lines one target occupies: its title, then its path.
+    static constexpr std::int32_t kTargetRowLines = 2;
 
     bool tryHandleTagPopoverEvent(ftxui::Event const& event);
     void handleTagPopoverMouse(ftxui::Mouse const& mouse);

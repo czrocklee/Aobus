@@ -3,11 +3,8 @@
 
 #include "ListAuthoringController.h"
 
-#include "MouseBindings.h"
-#include "Render.h"
+#include "ListAuthoringState.h"
 #include "SmartListEditor.h"
-#include "Style.h"
-#include "TextCell.h"
 #include <ao/Contract.h>
 #include <ao/CoreIds.h>
 #include <ao/Error.h>
@@ -24,7 +21,6 @@
 #include <ao/rt/TrackRow.h>
 #include <ao/rt/ViewService.h>
 #include <ao/rt/VirtualListIds.h>
-#include <ao/rt/WorkspaceService.h>
 #include <ao/rt/completion/CompletionService.h>
 #include <ao/rt/completion/QueryExpressionCompleter.h>
 #include <ao/rt/library/Library.h>
@@ -44,11 +40,11 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
-#include <optional>
 #include <source_location>
 #include <stop_token>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -59,38 +55,12 @@ namespace ao::tui
     using i18n::MessageId;
 
     constexpr auto kPreviewDebounceInterval = std::chrono::milliseconds{200};
-    /// Removed Lists a delete confirmation names before counting the rest.
-    constexpr std::size_t kDeleteEntryRowLimit = 6;
-    /// Referencing Lists the tag warning names before counting the rest.
-    constexpr std::size_t kReferenceNameLimit = 2;
-    /// Column budget for one referenced List name inside the tag warning.
-    constexpr std::int32_t kReferenceNameColumns = 24;
 
     struct ListPreview final
     {
       uimodel::SmartListEditorViewState viewState{};
       std::vector<std::string> tracks{};
     };
-
-    bool hasListChildren(rt::LibrarySnapshot const& snapshot, ListId const listId)
-    {
-      return std::ranges::any_of(
-        snapshot.lists(), [listId](rt::ListNode const& node) { return node.parentId == listId; });
-    }
-
-    /// Appends @p value wrapped to @p columns, one element per row, keeping
-    /// the shared text's own line breaks and blank lines, so the modal can
-    /// count exactly the rows it lays out.
-    void appendWrappedRows(ftxui::Elements& body,
-                           std::string_view const value,
-                           std::int32_t const columns,
-                           ftxui::Decorator const& decorator = ftxui::nothing)
-    {
-      for (auto const& row : wrapCellText(value, std::max(1, columns)))
-      {
-        body.push_back(ftxui::text(row) | decorator);
-      }
-    }
 
     /**
      * @brief Recomputes one editor preview from a live source.
@@ -157,314 +127,183 @@ namespace ao::tui
     }
   } // namespace
 
-  struct ListAuthoringController::State final
+  ListAuthoringController::State::State(async::Runtime& runtimeIn,
+                                        uimodel::LibraryEditing editingIn,
+                                        rt::ViewService& viewsIn,
+                                        rt::TrackSourceCache& sourcesIn,
+                                        rt::CompletionService& completionIn,
+                                        rt::NotificationService& notificationsIn,
+                                        i18n::MessageCatalog const& textCatalogIn,
+                                        Outputs outputsIn)
+    : runtime{runtimeIn}
+    , editing{editingIn}
+    , views{viewsIn}
+    , sources{sourcesIn}
+    , completion{completionIn}
+    , notifications{notificationsIn}
+    , textCatalog{textCatalogIn}
+    , outputs{std::move(outputsIn)}
   {
-    State(async::Runtime& runtimeIn,
-          uimodel::LibraryEditing editingIn,
-          rt::ViewService& viewsIn,
-          rt::TrackSourceCache& sourcesIn,
-          rt::CompletionService& completionIn,
-          rt::NotificationService& notificationsIn,
-          i18n::MessageCatalog const& textCatalogIn,
-          Outputs outputsIn)
-      : runtime{runtimeIn}
-      , editing{editingIn}
-      , views{viewsIn}
-      , sources{sourcesIn}
-      , completion{completionIn}
-      , notifications{notificationsIn}
-      , textCatalog{textCatalogIn}
-      , outputs{std::move(outputsIn)}
+  }
+
+  void ListAuthoringController::State::expectCallbackExecutor(std::source_location const location) const
+  {
+    AO_EXPECTS_AT(location,
+                  runtime.callbackExecutor().isCurrent(),
+                  "TUI List authoring bookkeeping must run on the callback executor");
+  }
+
+  void ListAuthoringController::State::post(rt::NotificationSeverity const severity, std::string message)
+  {
+    notifications.post(severity, std::move(message), rt::NotificationLifetime::transient());
+  }
+
+  void ListAuthoringController::State::postText(rt::NotificationSeverity const severity, MessageId const id)
+  {
+    post(severity, std::string{i18n::requiredText(textCatalog, id)});
+  }
+
+  void ListAuthoringController::State::requestRefresh() const
+  {
+    if (outputs.requestRefresh)
     {
+      outputs.requestRefresh();
+    }
+  }
+
+  void ListAuthoringController::State::refreshPreviewFor(SmartListEditor& editor)
+  {
+    auto const draft = editor.draft();
+    auto preview = computeListPreview(
+      editing.library(), views, sources, textCatalog, editor.parentListId(), draft.name, draft.expression);
+    editor.applyPreview(std::move(preview.viewState), std::move(preview.tracks));
+  }
+
+  void ListAuthoringController::State::closeEditor()
+  {
+    previewTask.reset();
+    ++previewGeneration;
+    optEditor.reset();
+    requestRefresh();
+  }
+
+  void ListAuthoringController::State::settleSubmission()
+  {
+    submissionPending = false;
+
+    if (outputs.notifySubmittedWriteSettled)
+    {
+      outputs.notifySubmittedWriteSettled();
+    }
+  }
+
+  void ListAuthoringController::State::installEditor(ListEditorMode const mode, rt::ListDraft baseline)
+  {
+    auto completionProvider = SmartListEditor::CompletionProvider{
+      [completion = &completion](std::string_view const text, std::size_t const cursor)
+      { return rt::QueryExpressionCompleter{*completion}.complete(text, cursor); }};
+
+    // The inherited expression is read through the same coherent snapshot
+    // the preview will use, so both halves of the effective filter agree.
+    auto parentExpression = std::string{};
+
+    if (auto const optParent = editing.library().snapshot().listNode(baseline.parentId); optParent)
+    {
+      parentExpression = optParent->expression;
     }
 
-    void expectCallbackExecutor(std::source_location const location = std::source_location::current()) const
+    auto editor = SmartListEditor{
+      textCatalog, mode, std::move(baseline), std::move(parentExpression), std::move(completionProvider)};
+    refreshPreviewFor(editor);
+    optEditor.emplace(std::move(editor));
+    requestRefresh();
+  }
+
+  void ListAuthoringController::State::completeSave(bool const cancelled,
+                                                    Result<ListId> saveRes,
+                                                    std::exception_ptr unexpected)
+  {
+    expectCallbackExecutor();
+
+    // Bookkeeping clears before anything that can throw, so a failing
+    // presentation cannot leave exit waiting for a write that already landed.
+    settleSubmission();
+
+    if (unexpected)
     {
-      AO_EXPECTS_AT(location,
-                    runtime.callbackExecutor().isCurrent(),
-                    "TUI List authoring bookkeeping must run on the callback executor");
+      AO_FATAL_EXCEPTION(std::move(unexpected), "TUI List authoring save");
     }
 
-    void post(rt::NotificationSeverity const severity, std::string message)
+    if (retired)
     {
-      notifications.post(severity, std::move(message), rt::NotificationLifetime::transient());
+      return;
     }
 
-    void postText(rt::NotificationSeverity const severity, MessageId const id)
+    if (cancelled)
     {
-      post(severity, std::string{i18n::requiredText(textCatalog, id)});
+      presentSaveCancelled();
+      return;
     }
 
-    void requestRefresh() const
+    if (!saveRes)
     {
-      if (outputs.requestRefresh)
-      {
-        outputs.requestRefresh();
-      }
+      presentFailure(saveRes.error().message);
+      return;
     }
 
-    void refreshPreviewFor(SmartListEditor& editor)
-    {
-      auto const draft = editor.draft();
-      auto preview = computeListPreview(
-        editing.library(), views, sources, textCatalog, editor.parentListId(), draft.name, draft.expression);
-      editor.applyPreview(std::move(preview.viewState), std::move(preview.tracks));
-    }
+    presentSaved(*saveRes);
+  }
 
-    /// Takes the editor away, keeping a submitted write's settlement path intact.
-    void closeEditor()
+  void ListAuthoringController::State::presentSaveCancelled()
+  {
+    if (optEditor)
     {
-      previewTask.reset();
-      ++previewGeneration;
-      optEditor.reset();
+      // The write never landed, so the draft stays exactly as it was and a
+      // retry needs nothing more than the ordinary Save key.
+      optEditor->setStatus(
+        ListEditorStatus::Ready, std::string{i18n::requiredText(textCatalog, MessageId::TuiEditorOpenUnavailable)});
       requestRefresh();
+      return;
     }
 
-    void settleSubmission()
+    postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenUnavailable);
+  }
+
+  void ListAuthoringController::State::presentFailure(std::string diagnostic)
+  {
+    if (optEditor)
     {
-      submissionPending = false;
-
-      if (outputs.notifySubmittedWriteSettled)
-      {
-        outputs.notifySubmittedWriteSettled();
-      }
-    }
-
-    void installEditor(ListEditorMode const mode, rt::ListDraft baseline)
-    {
-      auto completionProvider = SmartListEditor::CompletionProvider{
-        [completion = &completion](std::string_view const text, std::size_t const cursor)
-        { return rt::QueryExpressionCompleter{*completion}.complete(text, cursor); }};
-
-      // The inherited expression is read through the same coherent snapshot
-      // the preview will use, so both halves of the effective filter agree.
-      auto parentExpression = std::string{};
-
-      if (auto const optParent = editing.library().snapshot().listNode(baseline.parentId); optParent)
-      {
-        parentExpression = optParent->expression;
-      }
-
-      auto editor = SmartListEditor{
-        textCatalog, mode, std::move(baseline), std::move(parentExpression), std::move(completionProvider)};
-      refreshPreviewFor(editor);
-      optEditor.emplace(std::move(editor));
+      // A failed save leaves the draft intact and a retry available, unlike
+      // a track session, whose binding must be reloaded first.
+      optEditor->setStatus(ListEditorStatus::Ready, std::move(diagnostic));
       requestRefresh();
+      return;
     }
 
-    /// Reports the terminal result of one submitted save, on the callback executor.
-    void completeSave(bool const cancelled, Result<ListId> saveRes, std::exception_ptr unexpected)
+    post(rt::NotificationSeverity::Error, std::move(diagnostic));
+  }
+
+  void ListAuthoringController::State::presentSaved(ListId const listId)
+  {
+    // The TUI editor has no presentation picker, so a save never rewrites
+    // the preference map: a new List stays Auto (no map entry) and an edit
+    // keeps whatever preference the List already has, including absence
+    // or a dangling opaque id. The recommendation for a saved Auto List
+    // happens when the view is opened, not in the save path.
+    auto const isNew = optEditor && optEditor->mode() == ListEditorMode::New;
+
+    closeEditor();
+
+    // A new List is shown at once, as the GTK sidebar selects it: the
+    // created List on screen is the save's confirmation. An edit keeps the
+    // workspace where the user was maintaining it.
+    if (isNew && outputs.openCreatedList)
     {
-      expectCallbackExecutor();
-
-      // Bookkeeping clears before anything that can throw, so a failing
-      // presentation cannot leave exit waiting for a write that already landed.
-      settleSubmission();
-
-      if (unexpected)
-      {
-        AO_FATAL_EXCEPTION(std::move(unexpected), "TUI List authoring save");
-      }
-
-      if (retired)
-      {
-        return;
-      }
-
-      if (cancelled)
-      {
-        presentSaveCancelled();
-        return;
-      }
-
-      if (!saveRes)
-      {
-        presentFailure(saveRes.error().message);
-        return;
-      }
-
-      presentSaved(*saveRes);
+      outputs.openCreatedList(listId);
     }
 
-    void presentSaveCancelled()
-    {
-      if (optEditor)
-      {
-        // The write never landed, so the draft stays exactly as it was and a
-        // retry needs nothing more than the ordinary Save key.
-        optEditor->setStatus(
-          ListEditorStatus::Ready, std::string{i18n::requiredText(textCatalog, MessageId::TuiEditorOpenUnavailable)});
-        requestRefresh();
-        return;
-      }
-
-      postText(rt::NotificationSeverity::Warning, MessageId::TuiEditorOpenUnavailable);
-    }
-
-    void presentFailure(std::string diagnostic)
-    {
-      if (optEditor)
-      {
-        // A failed save leaves the draft intact and a retry available, unlike
-        // a track session, whose binding must be reloaded first.
-        optEditor->setStatus(ListEditorStatus::Ready, std::move(diagnostic));
-        requestRefresh();
-        return;
-      }
-
-      post(rt::NotificationSeverity::Error, std::move(diagnostic));
-    }
-
-    void presentSaved(ListId const listId)
-    {
-      // The TUI editor has no presentation picker, so a save never rewrites
-      // the preference map: a new List stays Auto (no map entry) and an edit
-      // keeps whatever preference the List already has, including absence
-      // or a dangling opaque id. The recommendation for a saved Auto List
-      // happens when the view is opened, not in the save path.
-      auto const isNew = optEditor && optEditor->mode() == ListEditorMode::New;
-
-      closeEditor();
-
-      // A new List is shown at once, as the GTK sidebar selects it: the
-      // created List on screen is the save's confirmation. An edit keeps the
-      // workspace where the user was maintaining it.
-      if (isNew && outputs.openCreatedList)
-      {
-        outputs.openCreatedList(listId);
-      }
-
-      requestRefresh();
-    }
-
-    void presentDeletePreview(Result<rt::DeleteListSubtreeReply> previewRes)
-    {
-      expectCallbackExecutor();
-      AO_INVARIANT(optDeleteConfirmation, "A landing List deletion preview must have its confirmation");
-      AO_INVARIANT(!previewRes->deletedLists.empty(), "A successful List deletion preview must contain its root List");
-
-      auto const& preview = previewRes->deletedLists.front();
-      auto& confirmation = *optDeleteConfirmation;
-
-      if (confirmation.includeDescendants)
-      {
-        confirmation.deletedListNames.reserve(previewRes->deletedLists.size());
-
-        for (auto const& list : previewRes->deletedLists)
-        {
-          confirmation.deletedListNames.push_back(list.name);
-        }
-      }
-      else
-      {
-        confirmation.question = uimodel::formatListDeletionQuestion(textCatalog, preview);
-      }
-
-      if (auto const& optImpact = preview.optTagImpact; optImpact)
-      {
-        // The warning names a bounded window of references and counts the
-        // rest; the renderer then wraps it and counts the rows it takes.
-        auto references = std::string{};
-        auto const referenceCount = optImpact->otherListReferences.size();
-
-        for (std::size_t index = 0; index < referenceCount; ++index)
-        {
-          if (!references.empty())
-          {
-            references.append(", ");
-          }
-
-          if (index >= kReferenceNameLimit)
-          {
-            references.append(i18n::requiredFormat(
-              textCatalog, MessageId::TuiListDeleteMore, {{"count", referenceCount - kReferenceNameLimit}}));
-            break;
-          }
-
-          references.append(ellipsizeToCellWidth(optImpact->otherListReferences[index].name, kReferenceNameColumns));
-        }
-
-        auto cleanup = uimodel::describeListDeletionCleanup(textCatalog, *optImpact, references);
-        confirmation.tagImpactQuestion = std::move(cleanup.question);
-        confirmation.tagReferencesWarning = std::move(cleanup.referencesWarning);
-      }
-
-      // The question can be answered only once this filled state has been
-      // drawn; the renderer arms the keys.
-      confirmation.previewReady = true;
-      confirmationKeysReady = false;
-      requestRefresh();
-    }
-
-    /// Reports the terminal result of one submitted deletion, on the callback executor.
-    void completeDeletion(bool const cancelled,
-                          Result<rt::DeleteListSubtreeReply> deleteRes,
-                          std::exception_ptr unexpected)
-    {
-      expectCallbackExecutor();
-
-      settleSubmission();
-
-      if (unexpected)
-      {
-        AO_FATAL_EXCEPTION(std::move(unexpected), "TUI List deletion");
-      }
-
-      if (retired)
-      {
-        return;
-      }
-
-      if (cancelled)
-      {
-        if (optDeleteConfirmation)
-        {
-          // The deletion never landed, so the question returns to its
-          // answerable state rather than claiming anything was removed.
-          optDeleteConfirmation->deleting = false;
-          postText(rt::NotificationSeverity::Warning, MessageId::TuiListDeleteCancelled);
-          requestRefresh();
-        }
-
-        return;
-      }
-
-      optDeleteConfirmation.reset();
-
-      if (!deleteRes)
-      {
-        post(rt::NotificationSeverity::Error, deleteRes.error().message);
-        requestRefresh();
-        return;
-      }
-
-      // The published change set retires the deleted List's presentation
-      // entry and rebuilds navigation; nothing else is claimed here.
-      requestRefresh();
-    }
-
-    async::Runtime& runtime;
-    uimodel::LibraryEditing editing;
-    rt::ViewService& views;
-    rt::TrackSourceCache& sources;
-    rt::CompletionService& completion;
-    rt::NotificationService& notifications;
-    i18n::MessageCatalog const& textCatalog;
-    Outputs outputs;
-    std::optional<SmartListEditor> optEditor{};
-    std::optional<ListDeleteConfirmation> optDeleteConfirmation{};
-    bool submissionPending = false;
-    std::uint64_t previewGeneration = 0;
-    /// Names the deletion preview the open confirmation waits for; a
-    /// cancelled or replaced confirmation leaves its late preview unmatched.
-    std::uint64_t deleteGeneration = 0;
-    async::TaskHandle previewTask{};
-    mutable MouseBindings confirmationMouseBindings;
-    mutable bool confirmationMouseReady = false;
-    /// Set once the filled question has been rendered, so a key typed before it was visible cannot confirm it.
-    mutable bool confirmationKeysReady = false;
-    bool retired = false;
-  };
+    requestRefresh();
+  }
 
   ListAuthoringController::ListAuthoringController(async::Runtime& runtime,
                                                    uimodel::LibraryEditing editing,
@@ -549,50 +388,6 @@ namespace ao::tui
     return false;
   }
 
-  bool ListAuthoringController::tryDelete(ListId const targetListId)
-  {
-    auto& state = *_statePtr;
-    state.expectCallbackExecutor();
-
-    if (state.retired || state.optEditor || state.optDeleteConfirmation || state.submissionPending)
-    {
-      return false;
-    }
-
-    auto const snapshot = state.editing.library().snapshot();
-    auto const actions = uimodel::describeListActions(targetListId, hasListChildren(snapshot, targetListId));
-
-    if (!actions.canDelete && !actions.canDeleteSubtree)
-    {
-      state.postText(rt::NotificationSeverity::Warning, MessageId::TuiListVirtualTarget);
-      return false;
-    }
-
-    // A List with descendants is deleted as its subtree; the preview and the
-    // confirmation both describe exactly that scope.
-    auto const includeDescendants = actions.canDeleteSubtree;
-    auto previewTask = uimodel::previewListDeletionAsync(state.editing, targetListId, includeDescendants);
-
-    // The confirmation owns input from this moment, not from the preview's
-    // arrival: a key typed while the runtime is still answering can neither
-    // reach the workspace behind it nor confirm a question nobody has seen.
-    auto confirmation = ListDeleteConfirmation{};
-    confirmation.listId = targetListId;
-    confirmation.includeDescendants = includeDescendants;
-    confirmation.title = i18n::requiredText(state.textCatalog, uimodel::listDeletionLabels(includeDescendants).title);
-    state.optDeleteConfirmation.emplace(std::move(confirmation));
-    // A new question starts unarmed for keys and pointer alike: nothing
-    // drawn for an earlier question can answer this one.
-    state.confirmationKeysReady = false;
-    state.confirmationMouseReady = false;
-    state.confirmationMouseBindings.clear();
-    auto const generation = ++state.deleteGeneration;
-    state.runtime.spawnLogged(
-      runDeletePreviewAsync(_statePtr, generation, std::move(previewTask)), "TUI List deletion preview");
-    state.requestRefresh();
-    return true;
-  }
-
   SmartListEditor const* ListAuthoringController::activeEditor() const noexcept
   {
     return _statePtr->optEditor ? &*_statePtr->optEditor : nullptr;
@@ -601,6 +396,22 @@ namespace ao::tui
   ListDeleteConfirmation const* ListAuthoringController::activeDeleteConfirmation() const noexcept
   {
     return _statePtr->optDeleteConfirmation ? &*_statePtr->optDeleteConfirmation : nullptr;
+  }
+
+  ftxui::Element ListAuthoringController::activeModal(std::int32_t const terminalColumns,
+                                                      std::int32_t const terminalRows) const
+  {
+    if (auto const* const editor = activeEditor(); editor != nullptr)
+    {
+      return editor->renderModal(terminalColumns, terminalRows);
+    }
+
+    if (auto const* const confirmation = activeDeleteConfirmation(); confirmation != nullptr)
+    {
+      return renderDeleteConfirmation(*confirmation, terminalColumns, terminalRows);
+    }
+
+    return nullptr;
   }
 
   bool ListAuthoringController::isActive() const noexcept
@@ -652,6 +463,58 @@ namespace ao::tui
     ++state.deleteGeneration;
     state.previewTask.reset();
     ++state.previewGeneration;
+  }
+
+  async::Task<void> ListAuthoringController::runSaveAsync(std::shared_ptr<State> const statePtr,
+                                                          async::Task<Result<ListId>> submission)
+  {
+    auto saveRes = Result<ListId>{};
+    auto unexpected = std::exception_ptr{};
+    bool cancelled = false;
+
+    try
+    {
+      // State shares the event thread with TUI dispatch.
+      co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
+      saveRes = co_await std::move(submission);
+    }
+    catch (std::exception const& error)
+    {
+      if (async::isOperationCancelled(error))
+      {
+        cancelled = true;
+      }
+      else
+      {
+        unexpected = std::current_exception();
+      }
+    }
+    catch (...)
+    {
+      unexpected = std::current_exception();
+    }
+
+    co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
+    statePtr->completeSave(cancelled, std::move(saveRes), unexpected);
+  }
+
+  async::Task<void> ListAuthoringController::runPreviewDebounceAsync(async::Runtime* const runtime,
+                                                                     std::shared_ptr<State> const statePtr,
+                                                                     std::uint64_t const generation,
+                                                                     std::stop_token const stopToken)
+  {
+    co_await runtime->sleepForAsync(kPreviewDebounceInterval, stopToken);
+    co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
+
+    // A newer edit, a submission, or a closure already replaced this
+    // generation, so its preview describes a draft nobody is looking at.
+    if (generation != statePtr->previewGeneration || !statePtr->optEditor || statePtr->retired)
+    {
+      co_return;
+    }
+
+    statePtr->refreshPreviewFor(*statePtr->optEditor);
+    statePtr->requestRefresh();
   }
 
   void ListAuthoringController::serviceRequest()
@@ -724,439 +587,5 @@ namespace ao::tui
     auto& state = *_statePtr;
     state.previewTask.reset();
     ++state.previewGeneration;
-  }
-
-  void ListAuthoringController::handleDeleteConfirmationEvent(ftxui::Event const& event)
-  {
-    auto& state = *_statePtr;
-
-    // The caller routes here only while a confirmation exists, but the flow
-    // owns its own guard so a raced reset cannot dereference absence.
-    if (!state.optDeleteConfirmation)
-    {
-      return;
-    }
-
-    auto& confirmation = *state.optDeleteConfirmation;
-
-    // A deletion in flight cannot be confirmed twice or cancelled, so the
-    // question stays visible and inert until its result arrives.
-    if (confirmation.deleting)
-    {
-      return;
-    }
-
-    if (event.is_mouse())
-    {
-      auto mouseEvent = event;
-      auto const& mouse = mouseEvent.mouse();
-
-      if (!isLeftPress(mouse) || !std::exchange(state.confirmationMouseReady, false))
-      {
-        return;
-      }
-
-      if (auto const optEvent = state.confirmationMouseBindings.eventAt(mouse); optEvent)
-      {
-        state.confirmationMouseBindings.clear();
-        handleDeleteConfirmationEvent(*optEvent);
-      }
-
-      return;
-    }
-
-    state.confirmationMouseReady = false;
-
-    if (event == ftxui::Event::Escape)
-    {
-      // Cancelling while the preview runs leaves its late answer unmatched.
-      state.optDeleteConfirmation.reset();
-      ++state.deleteGeneration;
-      state.requestRefresh();
-      return;
-    }
-
-    // Only Escape answers a question that is still being prepared, and only a
-    // question already drawn in full can be confirmed or toggled.
-    if (!confirmation.previewReady || !state.confirmationKeysReady)
-    {
-      return;
-    }
-
-    if (event == ftxui::Event::Return)
-    {
-      auto const listId = confirmation.listId;
-      auto const includeDescendants = confirmation.includeDescendants;
-      auto options = rt::DeleteListOptions{};
-      options.removeWritableTagFromTracks = confirmation.removeWritableTag;
-
-      // The task is built before the in-flight flag is armed, so a refused
-      // spawn can never leave a pending write nobody settles.
-      auto deletion = uimodel::deleteListAsync(state.editing, listId, includeDescendants, options);
-      confirmation.deleting = true;
-      state.submissionPending = true;
-      state.requestRefresh();
-      state.runtime.spawnLogged(runDeleteAsync(_statePtr, std::move(deletion)), "TUI List deletion");
-      return;
-    }
-
-    if (event == ftxui::Event::Character(" "))
-    {
-      if (!confirmation.tagImpactQuestion.empty())
-      {
-        confirmation.removeWritableTag = !confirmation.removeWritableTag;
-        state.requestRefresh();
-      }
-
-      return;
-    }
-  }
-
-  async::Task<void> ListAuthoringController::runSaveAsync(std::shared_ptr<State> const statePtr,
-                                                          async::Task<Result<ListId>> submission)
-  {
-    auto saveRes = Result<ListId>{};
-    auto unexpected = std::exception_ptr{};
-    bool cancelled = false;
-
-    try
-    {
-      // State shares the event thread with TUI dispatch.
-      co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-      saveRes = co_await std::move(submission);
-    }
-    catch (std::exception const& error)
-    {
-      if (async::isOperationCancelled(error))
-      {
-        cancelled = true;
-      }
-      else
-      {
-        unexpected = std::current_exception();
-      }
-    }
-    catch (...)
-    {
-      unexpected = std::current_exception();
-    }
-
-    co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-    statePtr->completeSave(cancelled, std::move(saveRes), unexpected);
-  }
-
-  async::Task<void> ListAuthoringController::runDeletePreviewAsync(
-    std::shared_ptr<State> const statePtr,
-    std::uint64_t const generation,
-    async::Task<Result<rt::DeleteListSubtreeReply>> preview)
-  {
-    auto previewRes = Result<rt::DeleteListSubtreeReply>{};
-    auto unexpected = std::exception_ptr{};
-    bool cancelled = false;
-
-    try
-    {
-      co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-      previewRes = co_await std::move(preview);
-    }
-    catch (std::exception const& error)
-    {
-      if (async::isOperationCancelled(error))
-      {
-        cancelled = true;
-      }
-      else
-      {
-        unexpected = std::current_exception();
-      }
-    }
-    catch (...)
-    {
-      unexpected = std::current_exception();
-    }
-
-    co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-
-    if (unexpected)
-    {
-      AO_FATAL_EXCEPTION(std::move(unexpected), "TUI List deletion preview");
-    }
-
-    // A retired controller, a cancelled or replaced confirmation, and a
-    // cancelled preview all leave nothing waiting for this answer.
-    if (statePtr->retired || generation != statePtr->deleteGeneration || !statePtr->optDeleteConfirmation)
-    {
-      co_return;
-    }
-
-    if (cancelled || !previewRes)
-    {
-      // Nothing can be asked without a preview, so the waiting question
-      // closes; a runtime failure reports its own wording.
-      statePtr->optDeleteConfirmation.reset();
-
-      if (!cancelled)
-      {
-        statePtr->post(rt::NotificationSeverity::Error, previewRes.error().message);
-      }
-
-      statePtr->requestRefresh();
-      co_return;
-    }
-
-    statePtr->presentDeletePreview(std::move(previewRes));
-  }
-
-  async::Task<void> ListAuthoringController::runDeleteAsync(std::shared_ptr<State> const statePtr,
-                                                            async::Task<Result<rt::DeleteListSubtreeReply>> deletion)
-  {
-    auto deleteRes = Result<rt::DeleteListSubtreeReply>{};
-    auto unexpected = std::exception_ptr{};
-    bool cancelled = false;
-
-    try
-    {
-      co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-      deleteRes = co_await std::move(deletion);
-    }
-    catch (std::exception const& error)
-    {
-      if (async::isOperationCancelled(error))
-      {
-        cancelled = true;
-      }
-      else
-      {
-        unexpected = std::current_exception();
-      }
-    }
-    catch (...)
-    {
-      unexpected = std::current_exception();
-    }
-
-    co_await statePtr->runtime.resumeOnCallbackExecutorAsync();
-    statePtr->completeDeletion(cancelled, std::move(deleteRes), unexpected);
-  }
-
-  async::Task<void> ListAuthoringController::runPreviewDebounceAsync(async::Runtime* const runtime,
-                                                                     std::shared_ptr<State> const statePtr,
-                                                                     std::uint64_t const generation,
-                                                                     std::stop_token const stopToken)
-  {
-    co_await runtime->sleepForAsync(kPreviewDebounceInterval, stopToken);
-    co_await runtime->resumeOnCallbackExecutorAsync(stopToken);
-
-    // A newer edit, a submission, or a closure already replaced this
-    // generation, so its preview describes a draft nobody is looking at.
-    if (generation != statePtr->previewGeneration || !statePtr->optEditor || statePtr->retired)
-    {
-      co_return;
-    }
-
-    statePtr->refreshPreviewFor(*statePtr->optEditor);
-    statePtr->requestRefresh();
-  }
-
-  ftxui::Element ListAuthoringController::activeModal(std::int32_t const terminalColumns,
-                                                      std::int32_t const terminalRows) const
-  {
-    if (auto const* const editor = activeEditor(); editor != nullptr)
-    {
-      return editor->renderModal(terminalColumns, terminalRows);
-    }
-
-    if (auto const* const confirmation = activeDeleteConfirmation(); confirmation != nullptr)
-    {
-      return renderDeleteConfirmation(*confirmation, terminalColumns, terminalRows);
-    }
-
-    return nullptr;
-  }
-
-  std::string ListAuthoringController::buildSubtreeEntries(ListDeleteConfirmation const& confirmation,
-                                                           std::ptrdiff_t const entryBudget,
-                                                           std::int32_t const entryColumns) const
-  {
-    using i18n::MessageId;
-
-    auto const& state = *_statePtr;
-
-    // The subtree question names its entries inside the shared pattern, so
-    // the modal owns how many fit: a bounded leading window, one localized
-    // count line for the rest, and never more rows than the terminal can
-    // hold together with the question and its footer.
-    auto const budget = static_cast<std::size_t>(std::max<std::ptrdiff_t>(1, entryBudget));
-    auto visible = std::min(confirmation.deletedListNames.size(), kDeleteEntryRowLimit);
-    auto hidden = confirmation.deletedListNames.size() - visible;
-
-    if (auto const entryRows = visible + (hidden > 0 ? 1 : 0); entryRows > budget)
-    {
-      auto const excess = entryRows - budget;
-      visible = visible > excess ? visible - excess : 0;
-      hidden = confirmation.deletedListNames.size() - visible;
-    }
-
-    auto entries = std::string{};
-
-    for (std::size_t index = 0; index < visible; ++index)
-    {
-      if (!entries.empty())
-      {
-        entries.append("\n");
-      }
-
-      entries.append("• ").append(ellipsizeToCellWidth(confirmation.deletedListNames[index], entryColumns));
-    }
-
-    if (hidden > 0)
-    {
-      if (!entries.empty())
-      {
-        entries.append("\n");
-      }
-
-      entries.append(i18n::requiredFormat(state.textCatalog, MessageId::TuiListDeleteMore, {{"count", hidden}}));
-    }
-
-    return entries;
-  }
-
-  ftxui::Elements ListAuthoringController::renderDeleteQuestion(ListDeleteConfirmation const& confirmation,
-                                                                std::int32_t const columns,
-                                                                std::int32_t const rowBudget) const
-  {
-    using namespace ftxui;
-
-    auto& state = *_statePtr;
-    auto rows = Elements{};
-
-    if (!confirmation.previewReady)
-    {
-      // The runtime is still answering, and the question has nothing
-      // truthful to say about the scope yet.
-      rows.push_back(text(kCellEllipsis) | style::muted());
-      return rows;
-    }
-
-    // The tag offer and the reference warning are laid out first, because the
-    // subtree entries are the part a short terminal can afford to shorten.
-    auto tagRows = Elements{};
-
-    if (!confirmation.tagImpactQuestion.empty())
-    {
-      auto const marker = std::string{confirmation.removeWritableTag ? "[x] " : "[ ] "};
-      auto const markerColumns = cellWidth(marker);
-      auto const lines = wrapCellText(confirmation.tagImpactQuestion, std::max(1, columns - markerColumns));
-      tagRows.push_back(text(""));
-
-      for (std::size_t index = 0; index < lines.size(); ++index)
-      {
-        tagRows.push_back(hbox({
-          text(index == 0 ? marker : std::string(static_cast<std::size_t>(markerColumns), ' ')) | bold,
-          text(lines[index]),
-        }));
-      }
-    }
-
-    if (!confirmation.tagReferencesWarning.empty())
-    {
-      tagRows.push_back(text(""));
-      appendWrappedRows(tagRows, confirmation.tagReferencesWarning, columns, style::warning());
-    }
-
-    if (confirmation.includeDescendants)
-    {
-      auto const questionFor = [&](std::string const& entries)
-      {
-        return uimodel::formatListSubtreeDeletionQuestion(
-          state.textCatalog, confirmation.deletedListNames.size(), entries);
-      };
-
-      // The shared pattern's own lines around its entries, measured with one
-      // empty entry row standing in for the list.
-      auto const surroundingRows = static_cast<std::int32_t>(wrapCellText(questionFor({}), columns).size()) - 1;
-      auto const entryBudget = rowBudget - surroundingRows - static_cast<std::int32_t>(tagRows.size());
-      appendWrappedRows(rows, questionFor(buildSubtreeEntries(confirmation, entryBudget, columns - 2)), columns);
-    }
-    else
-    {
-      appendWrappedRows(rows, confirmation.question, columns);
-    }
-
-    for (auto& rowPtr : tagRows)
-    {
-      rows.push_back(std::move(rowPtr));
-    }
-
-    return rows;
-  }
-
-  ftxui::Element ListAuthoringController::renderDeleteConfirmation(ListDeleteConfirmation const& confirmation,
-                                                                   std::int32_t const terminalColumns,
-                                                                   std::int32_t const terminalRows) const
-  {
-    using namespace ftxui;
-
-    auto& state = *_statePtr;
-    state.confirmationMouseBindings.clear();
-    state.confirmationMouseReady = true;
-    // Drawing the filled question is what makes it answerable by key.
-    state.confirmationKeysReady = confirmation.previewReady;
-
-    // The popover keeps one cleared cell around itself, the same halo the
-    // command palette uses, so the workspace's borders never join its own.
-    auto const panelColumns = std::max(1, std::min(terminalColumns - 2, std::clamp(terminalColumns - 4, 60, 80)));
-    auto const bodyColumns = std::max(1, style::popupPanelBodyColumns(panelColumns));
-    auto const availableRows = std::max(1, terminalRows - 2);
-    // Border, the spacer above the footer, and the footer itself.
-    constexpr std::int32_t kChromeRows = 4;
-
-    auto questionRows = renderDeleteQuestion(confirmation, bodyColumns, availableRows - kChromeRows);
-    auto footer = Elements{};
-
-    if (confirmation.deleting)
-    {
-      footer.push_back(text(i18n::requiredText(state.textCatalog, MessageId::TuiListStatusDeleting)) | bold);
-    }
-    else
-    {
-      if (confirmation.previewReady)
-      {
-        // The destructive answer carries the danger color, and Escape is named
-        // for what it does: nothing is deleted.
-        footer.push_back(state.confirmationMouseBindings.bind(
-          style::shortcutChip("Enter",
-                              i18n::requiredText(state.textCatalog,
-                                                 uimodel::listDeletionLabels(confirmation.includeDescendants).action)) |
-            style::danger(),
-          Event::Return));
-        footer.push_back(style::mutedSeparator());
-
-        if (!confirmation.tagImpactQuestion.empty())
-        {
-          footer.push_back(state.confirmationMouseBindings.bind(
-            style::shortcutChip("Space", i18n::requiredText(state.textCatalog, MessageId::TuiEditorHintToggle)),
-            Event::Character(" ")));
-          footer.push_back(style::mutedSeparator());
-        }
-      }
-
-      footer.push_back(state.confirmationMouseBindings.bind(
-        style::shortcutChip("Esc", i18n::requiredText(state.textCatalog, MessageId::TuiEditorHintCancel)),
-        Event::Escape));
-    }
-
-    // The question shrinks before the footer does, so the answer keys stay
-    // on screen even when a tiny terminal cannot show the whole question.
-    auto panelPtr = style::popupPanel(confirmation.title,
-                                      vbox({
-                                        vbox(std::move(questionRows)) | yframe | yflex_shrink,
-                                        text(""),
-                                        hbox(std::move(footer)),
-                                      })) |
-                    size(WIDTH, EQUAL, panelColumns) | size(HEIGHT, LESS_THAN, availableRows);
-
-    return centerPopover(std::move(panelPtr));
   }
 } // namespace ao::tui
