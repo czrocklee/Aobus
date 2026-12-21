@@ -30,6 +30,7 @@
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listitem.h>
+#include <gtkmm/listview.h>
 #include <gtkmm/object.h>
 #include <gtkmm/popover.h>
 #include <gtkmm/scrolledwindow.h>
@@ -154,9 +155,59 @@ namespace ao::gtk
     sigc::scoped_connection cursorChanged;
     sigc::scoped_connection selectionChanged;
     sigc::scoped_connection rowChanged;
-    sigc::scoped_connection scrollAfterLayout;
     sigc::scoped_connection unmapped;
   };
+
+  void EntryCompletionController::SuggestionList::reveal(std::uint32_t position)
+  {
+    if (_scrollAfterLayout.connected())
+    {
+      _optScrollPosition = position;
+      return;
+    }
+
+    scroll_to(position);
+  }
+
+  void EntryCompletionController::SuggestionList::deferScrollingUntilLayout(Gtk::Popover& popover)
+  {
+    auto const surfacePtr = popover.get_surface();
+
+    if (!surfacePtr || _scrollAfterLayout.connected())
+    {
+      return;
+    }
+
+    _manualScroll = get_vadjustment()->signal_value_changed().connect([this] { _optScrollPosition.reset(); });
+    _scrollAfterLayout = surfacePtr->signal_layout().connect(
+      [this](auto, auto)
+      {
+        auto const optPosition = _optScrollPosition;
+        cancelLayoutScroll();
+
+        if (optPosition && get_model()->is_selected(*optPosition))
+        {
+          scroll_to(*optPosition);
+        }
+      },
+      true);
+    surfacePtr->request_layout();
+  }
+
+  void EntryCompletionController::SuggestionList::cancelLayoutScroll()
+  {
+    _scrollAfterLayout.disconnect();
+    _manualScroll.disconnect();
+    _optScrollPosition.reset();
+  }
+
+  void EntryCompletionController::SuggestionList::size_allocate_vfunc(int width, int height, int baseline)
+  {
+    // GTK clamps the scroll offset when the list shrinks. That is not a manual scroll.
+    _manualScroll.block();
+    Gtk::ListView::size_allocate_vfunc(width, height, baseline);
+    _manualScroll.unblock();
+  }
 
   EntryCompletionController::EntryCompletionController(Gtk::Entry& entry,
                                                        i18n::MessageCatalog textCatalog,
@@ -381,6 +432,7 @@ namespace ao::gtk
   {
     _changedConnection.disconnect();
     _closeConnection.disconnect();
+    _listView.cancelLayoutScroll();
     _stagedPtr.reset();
 
     if (_keyControllerPtr)
@@ -503,7 +555,7 @@ namespace ao::gtk
 
     if (hasRows())
     {
-      _listView.scroll_to(0);
+      _listView.reveal(0);
     }
   }
 
@@ -542,7 +594,7 @@ namespace ao::gtk
 
     if (auto const selected = _selectionPtr->get_selected(); selected != kInvalidListPosition && selected != previous)
     {
-      _listView.scroll_to(selected);
+      _listView.reveal(selected);
     }
   }
 
@@ -633,7 +685,7 @@ namespace ao::gtk
     auto const next = wrapSelection(current, delta, itemCount);
 
     _selectionPtr->set_selected(static_cast<guint>(next));
-    _listView.scroll_to(static_cast<guint>(next));
+    _listView.reveal(static_cast<guint>(next));
     return true;
   }
 
@@ -663,7 +715,7 @@ namespace ao::gtk
     auto const next = static_cast<std::int32_t>(std::clamp<std::int64_t>(
       static_cast<std::int64_t>(current) + (static_cast<std::int64_t>(direction) * pageItems), 0, itemCount - 1));
     _selectionPtr->set_selected(static_cast<guint>(next));
-    _listView.scroll_to(static_cast<guint>(next));
+    _listView.reveal(static_cast<guint>(next));
     return true;
   }
 
@@ -794,7 +846,6 @@ namespace ao::gtk
   {
     _replaceBegin = result.replaceBegin;
     _replaceEnd = result.replaceEnd;
-    auto const previous = _selectionPtr->get_selected();
     auto const oldSize = _itemsPtr->get_n_items();
     guint keep = 0;
 
@@ -834,29 +885,14 @@ namespace ao::gtk
 
     if (!_stagedPtr)
     {
-      _listView.scroll_to(selected);
+      _listView.reveal(selected);
     }
     else if (rowsChanged && _popover.get_visible())
     {
       _popover.present();
 
-      // Before layout, GTK can anchor a zero-height row just below the viewport. Only retry
-      // a changed selection so an append does not undo manual scrolling.
-      if (auto const surfacePtr = _popover.get_surface(); surfacePtr && !_stagedPtr->scrollAfterLayout.connected())
-      {
-        _stagedPtr->scrollAfterLayout = surfacePtr->signal_layout().connect(
-          [this, previous](auto, auto)
-          {
-            _stagedPtr->scrollAfterLayout.disconnect();
-
-            if (auto const current = _selectionPtr->get_selected();
-                current != kInvalidListPosition && current != previous)
-            {
-              _listView.scroll_to(current);
-            }
-          },
-          true);
-      }
+      // Before layout, GTK can anchor a zero-height row just below the viewport.
+      _listView.deferScrollingUntilLayout(_popover);
     }
   }
 
@@ -867,10 +903,7 @@ namespace ao::gtk
 
   void EntryCompletionController::clearRows()
   {
-    if (_stagedPtr)
-    {
-      _stagedPtr->scrollAfterLayout.disconnect();
-    }
+    _listView.cancelLayoutScroll();
 
     if (hasRows())
     {
