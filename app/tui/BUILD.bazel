@@ -8,30 +8,31 @@ package(default_visibility = ["//visibility:private"])
 # The stb implementations and their configuration belong to this one source.
 cc_library(
     name = "cover_art",
-    srcs = [
-        "CoverArt.cpp",
-        "CoverArt.h",
-    ],
+    srcs = ["image/CoverArt.cpp"],
+    hdrs = ["image/CoverArt.h"],
     implementation_deps = [
         "//lib/utility",
         "@aobus_native_deps//:ftxui",
         "@aobus_native_deps//:stb",
     ],
+    include_prefix = "tui",
     linkstatic = True,
     local_defines = ["STBI_MAX_DIMENSIONS=::ao::tui::kMaximumCoverArtDimension"] + select({
         # The SIMD implementation deliberately rebases pointers before buffers.
         "//bazel:asan": ["STBIR_NO_SIMD"],
         "//conditions:default": [],
     }),
+    strip_include_prefix = ".",
+    deps = ["//bazel:compile_contract"],
 )
 
 cc_library(
     name = "signal_exit_watcher",
     srcs = select({
-        "@platforms//os:windows": ["SignalExitWatcherWindows.cpp"],
-        "//conditions:default": ["SignalExitWatcherPosix.cpp"],
+        "@platforms//os:windows": ["platform/SignalExitWatcherWindows.cpp"],
+        "//conditions:default": ["platform/SignalExitWatcherPosix.cpp"],
     }),
-    hdrs = ["SignalExitWatcher.h"],
+    hdrs = ["platform/SignalExitWatcher.h"],
     implementation_deps = ["//lib/utility:fatal"] + select({
         "@platforms//os:windows": ["//include:runtime_compat_headers"],
         "//conditions:default": [],
@@ -47,12 +48,12 @@ cc_library(
 cc_library(
     name = "main_loop_wait",
     srcs = select({
-        "@platforms//os:windows": ["MainLoopWaitWindows.cpp"],
-        "//conditions:default": ["MainLoopWaitPosix.cpp"],
+        "@platforms//os:windows": ["platform/MainLoopWaitWindows.cpp"],
+        "//conditions:default": ["platform/MainLoopWaitPosix.cpp"],
     }),
-    hdrs = ["MainLoopWait.h"] + select({
-        "@platforms//os:windows": ["MainLoopWaitWindows.h"],
-        "//conditions:default": ["MainLoopWaitPosix.h"],
+    hdrs = ["platform/MainLoopWait.h"] + select({
+        "@platforms//os:windows": ["platform/MainLoopWaitWindows.h"],
+        "//conditions:default": ["platform/MainLoopWaitPosix.h"],
     }),
     implementation_deps = [
         "//app/runtime",
@@ -68,11 +69,19 @@ cc_library(
     visibility = ["//test:__pkg__"],
 )
 
+cc_library(
+    name = "main_loop_wait_macos_header",
+    hdrs = ["platform/MainLoopWaitMacos.h"],
+    include_prefix = "tui",
+    strip_include_prefix = ".",
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [":main_loop_wait"],
+)
+
 # Services the macOS main run loop between turns for native work queued there.
 objc_library(
     name = "main_loop_wait_macos",
-    srcs = ["MainLoopWaitMacos.mm"],
-    hdrs = ["MainLoopWaitMacos.h"],
+    srcs = ["platform/MainLoopWaitMacos.mm"],
     linkopts = [
         "-framework",
         "CoreFoundation",
@@ -81,6 +90,7 @@ objc_library(
     visibility = ["//test:__pkg__"],
     deps = [
         ":main_loop_wait",
+        ":main_loop_wait_macos_header",
         "//bazel:compile_contract",
         "//lib/utility",
     ],
@@ -89,7 +99,7 @@ objc_library(
 # The interface App.cpp starts; the binary links exactly one implementation.
 cc_library(
     name = "system_media",
-    hdrs = ["SystemMedia.h"],
+    hdrs = ["platform/SystemMedia.h"],
     include_prefix = "tui",
     linkstatic = True,
     strip_include_prefix = ".",
@@ -99,7 +109,7 @@ cc_library(
 
 cc_library(
     name = "system_media_none",
-    srcs = ["SystemMediaNone.cpp"],
+    srcs = ["platform/SystemMediaNone.cpp"],
     implementation_deps = [":main_loop_wait"],
     linkstatic = True,
     visibility = ["//test:__pkg__"],
@@ -108,7 +118,7 @@ cc_library(
 
 cc_library(
     name = "system_media_linux",
-    srcs = ["SystemMediaLinux.cpp"],
+    srcs = ["platform/SystemMediaLinux.cpp"],
     implementation_deps = [
         ":main_loop_wait",
         "//app/systemmedia:linux",
@@ -122,8 +132,8 @@ cc_library(
 
 cc_library(
     name = "system_media_host_windows",
-    srcs = ["SystemMediaHostWindows.cpp"],
-    hdrs = ["SystemMediaHostWindows.h"],
+    srcs = ["platform/SystemMediaHostWindows.cpp"],
+    hdrs = ["platform/SystemMediaHostWindows.h"],
     implementation_deps = ["//app/runtime"],
     include_prefix = "tui",
     linkopts = ["user32.lib"],
@@ -135,7 +145,7 @@ cc_library(
 
 cc_library(
     name = "system_media_windows",
-    srcs = ["SystemMediaWindows.cpp"],
+    srcs = ["platform/SystemMediaWindows.cpp"],
     implementation_deps = [
         ":main_loop_wait",
         ":system_media_host_windows",
@@ -152,7 +162,7 @@ cc_library(
 
 objc_library(
     name = "system_media_macos",
-    srcs = ["SystemMediaMacos.mm"],
+    srcs = ["platform/SystemMediaMacos.mm"],
     target_compatible_with = ["@platforms//os:macos"],
     deps = [
         ":main_loop_wait",
@@ -162,116 +172,141 @@ objc_library(
     ],
 )
 
-TUI_PRIVATE_HEADERS = [
-    "ListAuthoringState.h",
-    "SelectableList.h",
-    "TextField.h",
+TUI_APP_HEADERS = [
+    "app/App.h",
+    "app/AppConfiguration.h",
+    "app/AppFrameRenderer.h",
 ]
+
+TUI_PRIVATE_HEADERS = [
+    "common/SelectableList.h",
+    "common/TextField.h",
+    "list/ListAuthoringState.h",
+]
+
+TUI_HEADER_DEPS = [
+    "//app/include:catalog_headers",
+    "//app/include:runtime_headers",
+    "//app/include:uimodel_headers",
+    "//include:async_headers",
+    "//include:utility_headers",
+    "@aobus_native_deps//:ftxui",
+]
+
+# The private list state needs the controller and editor interfaces, not the archive that implements them.
+cc_library(
+    name = "tui_headers",
+    hdrs = glob(
+        ["**/*.h"],
+        exclude = TUI_APP_HEADERS + TUI_PRIVATE_HEADERS + [
+            "image/CoverArt.h",
+            "platform/**",
+        ],
+    ),
+    include_prefix = "tui",
+    strip_include_prefix = ".",
+    deps = [
+        ":cover_art",
+        "//include:library_headers",
+        "//include:scalar_format_headers",
+    ] + TUI_HEADER_DEPS,
+)
 
 # Headers in srcs still reach downstream lint actions as declared inputs.
 cc_library(
     name = "private_headers",
     hdrs = TUI_PRIVATE_HEADERS,
-    deps = ["@aobus_native_deps//:ftxui"],
+    include_prefix = "tui",
+    strip_include_prefix = ".",
+    deps = [":tui_headers"] + TUI_HEADER_DEPS,
 )
 
 cc_library(
     name = "tui",
     srcs = [
-        "AnchoredOverlay.cpp",
-        "Command.cpp",
-        "CommandCompletion.cpp",
-        "CommandCompletionState.cpp",
-        "CommandEvents.cpp",
-        "CommandPalettePanel.cpp",
-        "CompletionPopup.cpp",
-        "CoverArtLoader.cpp",
-        "EventController.cpp",
-        "Executor.cpp",
-        "ExitController.cpp",
-        "FrameTimer.cpp",
-        "GoToMenu.cpp",
-        "HelpPane.cpp",
-        "HitRegions.cpp",
-        "InputEvents.cpp",
-        "Keymap.cpp",
-        "LayoutStateStore.cpp",
-        "LibraryChooser.cpp",
-        "LibraryController.cpp",
-        "LibraryControllerFilter.cpp",
-        "LibraryControllerNavigation.cpp",
-        "LibraryControllerPresentation.cpp",
-        "LibraryControllerSelection.cpp",
-        "LibraryNavigation.cpp",
-        "LibraryScanController.cpp",
-        "LibraryTrackRows.cpp",
-        "ListAuthoringController.cpp",
-        "ListAuthoringDeletion.cpp",
-        "ListNavigationModel.cpp",
-        "ListOrderController.cpp",
-        "ListSearch.cpp",
-        "MouseBindings.cpp",
-        "NavigationEvents.cpp",
-        "NavigationPanel.cpp",
-        "NotificationCenterPanel.cpp",
-        "OutputDeviceController.cpp",
-        "OutputDevicePanel.cpp",
-        "OverlayEvents.cpp",
-        "PanelResize.cpp",
-        "PanelResizeEvents.cpp",
-        "PeriodicRefresh.cpp",
-        "PlaybackEvents.cpp",
-        "PlaybackPanel.cpp",
-        "PlaybackStatusFormatter.cpp",
-        "Preferences.cpp",
-        "PresentationPanel.cpp",
-        "QualityPanel.cpp",
-        "Render.cpp",
-        "SelectableList.cpp",
-        "SelectionNavigation.cpp",
-        "SettingsEditor.cpp",
-        "SettingsEditorFooter.cpp",
-        "SettingsEditorKeyboard.cpp",
-        "SettingsEditorTitle.cpp",
-        "ShellInteractionModel.cpp",
-        "ShellText.cpp",
-        "SmartListEditor.cpp",
-        "SoulButton.cpp",
-        "StatusBar.cpp",
-        "Style.cpp",
-        "TerminalTitle.cpp",
-        "TerminalTitleFormat.cpp",
-        "TerminalTrackColumnProjection.cpp",
-        "TextCell.cpp",
-        "TextField.cpp",
-        "TextFieldModel.cpp",
-        "TrackCreditsEditor.cpp",
-        "TrackDetailLines.cpp",
-        "TrackEditController.cpp",
-        "TrackMetadataEditor.cpp",
-        "TrackPresentationNavigation.cpp",
-        "TrackPropertiesEditor.cpp",
-        "TrackPropertiesEditorRender.cpp",
-        "TrackPropertiesEditorTagPopover.cpp",
-        "TrackSection.cpp",
-        "TrackTable.cpp",
-        "TrackTableEvents.cpp",
-        "TrackTagEditor.cpp",
+        "app/Executor.cpp",
+        "app/ExitController.cpp",
+        "app/FrameTimer.cpp",
+        "app/PeriodicRefresh.cpp",
+        "app/TerminalTitle.cpp",
+        "command/Command.cpp",
+        "command/CommandCompletion.cpp",
+        "command/CommandCompletionState.cpp",
+        "command/CommandPalettePanel.cpp",
+        "command/GoToMenu.cpp",
+        "common/AnchoredOverlay.cpp",
+        "common/CompletionPopup.cpp",
+        "common/ListSearch.cpp",
+        "common/MouseBindings.cpp",
+        "common/SelectableList.cpp",
+        "common/SelectionNavigation.cpp",
+        "common/Style.cpp",
+        "common/TextCell.cpp",
+        "common/TextField.cpp",
+        "common/TextFieldModel.cpp",
+        "image/CoverArtLoader.cpp",
+        "input/CommandEvents.cpp",
+        "input/EventController.cpp",
+        "input/HitRegions.cpp",
+        "input/Keymap.cpp",
+        "input/NavigationEvents.cpp",
+        "input/OverlayEvents.cpp",
+        "input/PanelResizeEvents.cpp",
+        "input/PlaybackEvents.cpp",
+        "input/ShellInputEvents.cpp",
+        "input/TrackTableEvents.cpp",
+        "library/LibraryController.cpp",
+        "library/LibraryControllerFilter.cpp",
+        "library/LibraryControllerNavigation.cpp",
+        "library/LibraryControllerPresentation.cpp",
+        "library/LibraryControllerSelection.cpp",
+        "library/LibraryScanController.cpp",
+        "library/LibraryTrackRows.cpp",
+        "list/ListAuthoringController.cpp",
+        "list/ListAuthoringDeletion.cpp",
+        "list/ListChooser.cpp",
+        "list/ListChooserRows.cpp",
+        "list/ListNavigationModel.cpp",
+        "list/ListOrderController.cpp",
+        "list/NavigationPanel.cpp",
+        "list/SmartListEditor.cpp",
+        "playback/OutputDeviceController.cpp",
+        "playback/OutputDevicePanel.cpp",
+        "playback/PlaybackPanel.cpp",
+        "playback/PlaybackStatusFormatter.cpp",
+        "playback/QualityPanel.cpp",
+        "playback/SoulButton.cpp",
+        "preference/Preferences.cpp",
+        "preference/SettingsEditor.cpp",
+        "preference/SettingsEditorFooter.cpp",
+        "preference/SettingsEditorKeyboard.cpp",
+        "preference/SettingsEditorTitle.cpp",
+        "preference/TerminalTitleFormat.cpp",
+        "shell/HelpPane.cpp",
+        "shell/LayoutStateStore.cpp",
+        "shell/PanelResize.cpp",
+        "shell/Render.cpp",
+        "shell/ShellInteractionModel.cpp",
+        "shell/ShellText.cpp",
+        "status/NotificationCenterPanel.cpp",
+        "status/StatusBar.cpp",
+        "track/PresentationPanel.cpp",
+        "track/TerminalTrackColumnProjection.cpp",
+        "track/TrackDetailLines.cpp",
+        "track/TrackPresentationNavigation.cpp",
+        "track/TrackSection.cpp",
+        "track/TrackTable.cpp",
+        "track/edit/TrackCreditsEditor.cpp",
+        "track/edit/TrackEditController.cpp",
+        "track/edit/TrackMetadataEditor.cpp",
+        "track/edit/TrackPropertiesEditor.cpp",
+        "track/edit/TrackPropertiesEditorRender.cpp",
+        "track/edit/TrackPropertiesEditorTagPopover.cpp",
+        "track/edit/TrackTagEditor.cpp",
     ] + select({
-        "@platforms//os:windows": ["TerminalCellMetricsWindows.cpp"],
-        "//conditions:default": ["TerminalCellMetricsPosix.cpp"],
+        "@platforms//os:windows": ["image/TerminalCellMetricsWindows.cpp"],
+        "//conditions:default": ["image/TerminalCellMetricsPosix.cpp"],
     }),
-    hdrs = glob(
-        ["*.h"],
-        exclude = TUI_PRIVATE_HEADERS + [
-            "App.h",
-            "AppConfiguration.h",
-            "AppFrameRenderer.h",
-            "MainLoopWait*.h",
-            "SignalExitWatcher.h",
-            "SystemMedia*.h",
-        ],
-    ),
     implementation_deps = [
         ":main_loop_wait",
         ":private_headers",
@@ -279,12 +314,10 @@ cc_library(
         "//lib/utility",
         "//lib/utility:unicode_text",
     ],
-    include_prefix = "tui",
     linkstatic = True,
-    strip_include_prefix = ".",
     visibility = ["//test:__pkg__"],
     deps = [
-        ":cover_art",
+        ":tui_headers",
         "//app/include:i18n_headers",
         "//app/runtime",
         "//app/uimodel",
@@ -314,17 +347,28 @@ frontend_query_headers(
     visibility = ["//:__pkg__"],
 )
 
+cc_library(
+    name = "app_headers",
+    hdrs = TUI_APP_HEADERS,
+    include_prefix = "tui",
+    strip_include_prefix = ".",
+    deps = [
+        ":cover_art",
+        ":tui_headers",
+        "//app/include:catalog_headers",
+        "//app/include:runtime_headers",
+        "//include:utility_headers",
+    ],
+)
+
 cc_binary(
     name = "aobus-tui",
     srcs = [
-        "App.cpp",
-        "App.h",
-        "AppConfiguration.cpp",
-        "AppConfiguration.h",
-        "AppFrameRenderer.cpp",
-        "AppFrameRenderer.h",
-        "AppWorkspaceFrame.cpp",
         "Main.cpp",
+        "app/App.cpp",
+        "app/AppConfiguration.cpp",
+        "app/AppFrameRenderer.cpp",
+        "app/AppWorkspaceFrame.cpp",
     ],
     additional_linker_inputs = WINDOWS_UTF8_LINKER_INPUTS,
     linkopts = WINDOWS_UTF8_LINKOPTS,
@@ -332,6 +376,7 @@ cc_binary(
     visibility = ["//visibility:public"],
     # Keep allocator initialization first, including after dependency-list sorting.
     deps = ["//bazel:frontend_allocator"] + [
+        ":app_headers",
         ":main_loop_wait",
         ":signal_exit_watcher",
         ":system_media",

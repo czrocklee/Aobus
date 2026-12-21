@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024-2026 Aobus Contributors
 
-#include "App.h"
-#include "CoverArt.h"
+#include "tui/app/App.h"
+#include "tui/image/CoverArt.h"
 #include <ao/AppVersion.h>
 #include <ao/Contract.h>
 #include <ao/rt/Log.h>

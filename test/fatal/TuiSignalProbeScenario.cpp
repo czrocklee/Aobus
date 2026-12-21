@@ -3,7 +3,7 @@
 
 #include "test/fatal/TuiSignalProbeScenario.h"
 
-#include "tui/SignalExitWatcher.h"
+#include "tui/platform/SignalExitWatcher.h"
 
 #include <atomic>
 #include <chrono>

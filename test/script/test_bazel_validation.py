@@ -114,11 +114,11 @@ class NativeSourceAuditTest(unittest.TestCase):
         self.assertEqual(set(deferred), {media})
 
     def test_tui_system_media_backends_defer_only_while_system_media_is_disabled(self):
-        shared = ["app/tui/SystemMedia.h", "app/tui/SystemMediaNone.cpp"]
+        shared = ["app/tui/platform/SystemMedia.h", "app/tui/platform/SystemMediaNone.cpp"]
         for platform, backend in (
-            ("linux", "app/tui/SystemMediaLinux.cpp"),
-            ("macos", "app/tui/SystemMediaMacos.mm"),
-            ("windows", "app/tui/SystemMediaWindows.cpp"),
+            ("linux", "app/tui/platform/SystemMediaLinux.cpp"),
+            ("macos", "app/tui/platform/SystemMediaMacos.mm"),
+            ("windows", "app/tui/platform/SystemMediaWindows.cpp"),
         ):
             with self.subTest(platform=platform):
                 disabled = _document(platform=platform, gtk=False, system_media=False)

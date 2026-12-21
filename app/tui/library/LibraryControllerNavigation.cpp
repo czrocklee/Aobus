@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024-2026 Aobus Contributors
+
+#include "tui/library/LibraryController.h"
+#include "tui/library/LibraryTrackRows.h"
+#include "tui/list/ListChooserRows.h"
+#include "tui/list/ListNavigationModel.h"
+#include "tui/shell/ShellText.h"
+#include <ao/CoreIds.h>
+#include <ao/Error.h>
+#include <ao/i18n/MessageCatalog.h>
+#include <ao/rt/TrackField.h>
+#include <ao/rt/TrackPresentation.h>
+#include <ao/rt/ViewIds.h>
+#include <ao/rt/ViewService.h>
+#include <ao/rt/ViewState.h>
+#include <ao/rt/VirtualListIds.h>
+#include <ao/rt/WorkspaceService.h>
+#include <ao/rt/WorkspaceSnapshot.h>
+#include <ao/rt/library/Library.h>
+#include <ao/rt/library/LibrarySnapshot.h>
+#include <ao/uimodel/library/list/ListTreeProjection.h>
+#include <ao/uimodel/library/track/TrackFilter.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+
+namespace ao::tui
+{
+  namespace
+  {
+    void normalizeListTreeNames(i18n::MessageCatalog const& textCatalog, uimodel::ListTreeProjection& tree)
+    {
+      for (auto& [id, row] : tree.rowsById)
+      {
+        std::ignore = id;
+
+        if (row.name.empty())
+        {
+          row.name = i18n::requiredText(textCatalog, i18n::MessageId::LibraryUnnamedList);
+        }
+      }
+    }
+
+    std::int32_t chooserRowIndex(ListChooserRows const& rows, ListId const id)
+    {
+      auto const& entries = rows.entries();
+      auto const it = std::ranges::find(entries, id, &ListChooserEntry::id);
+      return it == entries.end() ? 0 : static_cast<std::int32_t>(it - entries.begin());
+    }
+  } // namespace
+
+  Result<std::string> LibraryController::revealTrack(TrackId const trackId,
+                                                     rt::ViewId const preferredViewId,
+                                                     ListId const preferredListId)
+  {
+    if (trackId == kInvalidTrackId)
+    {
+      return makeError(Error::Code::InvalidInput, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoCurrentTrack));
+    }
+
+    if (!_library.snapshot().containsTrack(trackId))
+    {
+      return makeError(
+        Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
+    }
+
+    if (containsTrackId(trackId))
+    {
+      return revealLoadedTrack(trackId);
+    }
+
+    auto target = rt::kInvalidViewId;
+    auto const workspace = _workspace.snapshot();
+
+    for (auto const viewId : workspace.openViews)
+    {
+      if (auto const stateRes = _views.findTrackListState(viewId);
+          !stateRes || (viewId != preferredViewId && stateRes->listId != preferredListId))
+      {
+        continue;
+      }
+
+      if (auto const projectionRes = _views.findTrackListProjection(viewId);
+          projectionRes && (*projectionRes)->indexOf(trackId))
+      {
+        target = viewId;
+
+        if (viewId == preferredViewId)
+        {
+          break;
+        }
+      }
+    }
+
+    auto const targetRes = target != rt::kInvalidViewId
+                             ? _workspace.navigateToOpenView(target)
+                             : _workspace.navigateToTrackSource(
+                                 trackId, rt::kAllTracksListId, [this](ListId id) { return presentationForList(id); });
+
+    if (!targetRes)
+    {
+      return std::unexpected{formatNavigationFailedError(targetRes.error())};
+    }
+
+    if (auto res = syncRevealView(*targetRes); !res)
+    {
+      recoverWorkspaceView();
+      return std::unexpected{formatNavigationFailedError(res.error())};
+    }
+
+    return revealLoadedTrack(trackId);
+  }
+
+  Result<std::string> LibraryController::revealPlayingTrack(TrackId const trackId, ListId const sourceListId)
+  {
+    if (trackId == kInvalidTrackId)
+    {
+      return makeError(Error::Code::InvalidInput, chromeText(_textCatalog, i18n::MessageId::TuiLibraryNoCurrentTrack));
+    }
+
+    auto const previousActiveView = _workspace.snapshot().activeViewId;
+    auto const targetRes = _workspace.navigateToTrackSource(
+      trackId, sourceListId, [this](ListId const listId) { return presentationForList(listId); });
+
+    if (!targetRes)
+    {
+      // A rejected workspace command did not navigate or replace any rows.
+      if (_workspace.snapshot().activeViewId != _activeViewId)
+      {
+        recoverWorkspaceView();
+      }
+
+      if (targetRes.error().code == Error::Code::NotFound && !_library.snapshot().containsTrack(trackId))
+      {
+        return makeError(
+          Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
+      }
+
+      return std::unexpected{formatNavigationFailedError(targetRes.error())};
+    }
+
+    if (auto const res = syncRevealView(*targetRes); !res)
+    {
+      if (*targetRes != previousActiveView && _workspace.snapshot().activeViewId == *targetRes &&
+          _workspace.canGoBack())
+      {
+        std::ignore = _workspace.goBack();
+      }
+
+      recoverWorkspaceView();
+      return std::unexpected{formatNavigationFailedError(res.error())};
+    }
+
+    return revealLoadedTrack(trackId);
+  }
+
+  bool LibraryController::canNavigateBack() const
+  {
+    return _workspace.canGoBack();
+  }
+
+  bool LibraryController::canNavigateForward() const
+  {
+    return _workspace.canGoForward();
+  }
+
+  Result<> LibraryController::navigateHistory(bool const forward)
+  {
+    auto res = forward ? _workspace.goForward() : _workspace.goBack();
+
+    if (!res)
+    {
+      return res;
+    }
+
+    commitVisualSelection();
+    auto const attachedRes = attachView(_workspace.snapshot().activeViewId);
+
+    if (attachedRes)
+    {
+      publishSelection();
+    }
+
+    return attachedRes;
+  }
+
+  Result<> LibraryController::navigateToArtist(std::string_view const artist)
+  {
+    auto expression = uimodel::trackFieldTextEqualityFilter(rt::TrackField::Artist, artist);
+
+    if (expression.empty())
+    {
+      return makeError(Error::Code::InvalidInput, "Cannot navigate to an empty artist");
+    }
+
+    return navigateFromActiveView({
+      .target = rt::FilteredListTarget{.listId = rt::kAllTracksListId, .filterExpression = std::move(expression)},
+    });
+  }
+
+  Result<> LibraryController::revealAlbum(TrackId const trackId)
+  {
+    if (trackId == kInvalidTrackId || !_library.snapshot().containsTrack(trackId))
+    {
+      return makeError(Error::Code::NotFound, "Cannot reveal an unavailable track's album");
+    }
+
+    auto res = navigateFromActiveView({
+      .target = rt::GlobalViewKind::AllTracks,
+      .optPresentation =
+        rt::NavigationPresentation{
+          .mode = rt::NavigationPresentationMode::Override,
+          .spec = rt::builtinTrackPresentationPreset(rt::BuiltinPreset::Albums).spec,
+        },
+    });
+
+    if (!res)
+    {
+      return res;
+    }
+
+    if (!trySetSelectedTrackById(trackId))
+    {
+      return makeError(Error::Code::NotFound, "Cannot locate the track in the albums view");
+    }
+
+    afterFocusMove();
+    return {};
+  }
+
+  Result<bool> LibraryController::openList(ListId const id)
+  {
+    if (id == _currentListId && _activeViewId != rt::kInvalidViewId &&
+        _workspace.snapshot().activeViewId == _activeViewId)
+    {
+      return false;
+    }
+
+    if (id != rt::kAllTracksListId && !_library.snapshot().listNode(id))
+    {
+      return makeError(Error::Code::NotFound, "List is no longer available");
+    }
+
+    if (auto const res = navigateToList(id); !res)
+    {
+      if (_workspace.snapshot().activeViewId != _activeViewId)
+      {
+        recoverWorkspaceView();
+      }
+
+      return std::unexpected{res.error()};
+    }
+
+    publishSelection();
+    return true;
+  }
+
+  void LibraryController::selectListRow(std::int32_t const index)
+  {
+    _selectedList = std::clamp(index, 0, std::max(0, static_cast<std::int32_t>(_chooserRows.entries().size()) - 1));
+  }
+
+  void LibraryController::revealActiveList()
+  {
+    _selectedList = chooserRowIndex(_chooserRows, _currentListId);
+  }
+
+  Result<std::string> LibraryController::revealLoadedTrack(TrackId const trackId)
+  {
+    endVisualSelection();
+    auto const found = trySetSelectedTrackById(trackId);
+    publishSelection();
+
+    if (!found)
+    {
+      return makeError(
+        Error::Code::NotFound, chromeText(_textCatalog, i18n::MessageId::TuiLibraryCurrentTrackNotInView));
+    }
+
+    return libraryRevealedTrack(
+      _textCatalog, trackDisplayTitle(_textCatalog, _trackRows[static_cast<std::size_t>(_selectedTrack)]));
+  }
+
+  void LibraryController::refreshNavigationTree()
+  {
+    auto const snapshot = _library.snapshot();
+    auto const selectedId = _chooserRows.entries().empty() ? _currentListId : _chooserRows.entries()[_selectedList].id;
+    auto tree = uimodel::buildListTreeProjection(_textCatalog, snapshot.lists());
+    normalizeListTreeNames(_textCatalog, tree);
+    _chooserRows = ListChooserRows{makeListChooserEntries(_textCatalog, tree)};
+    _selectedList = chooserRowIndex(_chooserRows, selectedId);
+    _navigation.setTree(std::move(tree), _currentListId);
+  }
+
+  Error LibraryController::formatNavigationFailedError(Error const& error) const
+  {
+    return Error{
+      .code = error.code,
+      .message = i18n::requiredFormat(_textCatalog, i18n::MessageId::NavigationFailed, {{"detail", error.message}}),
+    };
+  }
+
+  Result<> LibraryController::syncRevealView(rt::ViewId const viewId)
+  {
+    if (viewId != _activeViewId)
+    {
+      return attachView(viewId);
+    }
+
+    // A filter can replace the projection without replacing its view. A sort,
+    // grouping or library change can instead mutate the loaded projection.
+    auto const projectionRes = _views.findTrackListProjection(viewId);
+
+    if (!projectionRes)
+    {
+      return std::unexpected{projectionRes.error()};
+    }
+
+    if (_loadedRowsDirty || _loadedProjectionPtr.lock() != *projectionRes)
+    {
+      auto const previousTrackId = focusedTrackId();
+
+      if (auto res = refreshActiveView(); !res)
+      {
+        return res;
+      }
+
+      // Commit the existing range, not a new range in the new order.
+      endVisualSelection();
+      restoreSelection(previousTrackId);
+      syncSelectedPresentation();
+    }
+
+    return {};
+  }
+
+  Result<> LibraryController::navigateToList(ListId const listId)
+  {
+    auto navigationRes = Result<rt::ViewId>{};
+    auto const presentation = rt::NavigationPresentation{
+      .mode = rt::NavigationPresentationMode::NewViewDefault,
+      .spec = presentationForList(listId),
+    };
+
+    if (listId == rt::kAllTracksListId)
+    {
+      navigationRes = _workspace.navigate({.target = rt::GlobalViewKind::AllTracks, .optPresentation = presentation});
+    }
+    else
+    {
+      navigationRes = _workspace.navigate({.target = listId, .optPresentation = presentation});
+    }
+
+    if (!navigationRes)
+    {
+      return std::unexpected{navigationRes.error()};
+    }
+
+    if (auto const attachedRes = attachView(*navigationRes); !attachedRes)
+    {
+      return std::unexpected{attachedRes.error()};
+    }
+
+    return {};
+  }
+
+  Result<> LibraryController::navigateFromActiveView(rt::NavigationRequest const& request)
+  {
+    auto const navigationRes = _workspace.navigate(request);
+
+    if (!navigationRes)
+    {
+      return std::unexpected{navigationRes.error()};
+    }
+
+    commitVisualSelection();
+    auto const attachedRes = attachView(*navigationRes);
+
+    if (attachedRes)
+    {
+      publishSelection();
+    }
+
+    return attachedRes;
+  }
+} // namespace ao::tui

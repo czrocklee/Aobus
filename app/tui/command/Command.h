@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Aobus Contributors
+
+#pragma once
+
+#include "tui/input/Keymap.h"
+#include <ao/i18n/MessageCatalog.h>
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace ao::tui
+{
+  enum class CommandAction : std::uint8_t
+  {
+    QuickFilter,
+    EditQuickFilter,
+    OpenLists,
+    TogglePinnedLists,
+    OpenDetail,
+    OpenQuality,
+    OpenOutputDevices,
+    OpenPresentationPanel,
+    OpenNotifications,
+    CloseOverlay,
+    ShowHelp,
+    OpenGoTo,
+    RevealCurrentTrack,
+    OpenCurrentArtist,
+    OpenCurrentAlbum,
+    SetPresentation,
+    SortColumn,
+    ClearFilter,
+    Reload,
+    Scan,
+    ScanCancel,
+    SelectToggle,
+    SelectVisual,
+    SelectAll,
+    SelectClear,
+    OrderMoveUp,
+    OrderMoveDown,
+    OrderMoveToTop,
+    OrderMoveToBottom,
+    OrderReset,
+    EditProperties,
+    EditTags,
+    CreateList,
+    EditList,
+    DeleteList,
+    OpenSettings,
+    Play,
+    TogglePlayback,
+    Stop,
+    Previous,
+    Next,
+    Shuffle,
+    Repeat,
+    ToggleMute,
+    Back,
+    Forward,
+    Quit,
+  };
+
+  struct Command final
+  {
+    CommandAction action = CommandAction::QuickFilter;
+    std::string argument{};
+  };
+
+  inline constexpr std::string_view kQuickFilterUsage = ":filter <text>";
+
+  struct CommandPrefixSpec final
+  {
+    std::string_view prefix;
+    CommandAction action;
+    i18n::MessageId detail;
+    i18n::MessageId category;
+    /// Related action whose current shortcut opens the picker or editor for this argument.
+    std::optional<KeyAction> optShortcutAction{};
+  };
+
+  struct CommandAliasSpec final
+  {
+    std::string_view alias;
+    /// Fixed mnemonic in the Go to menu, empty for commands outside that menu.
+    std::string_view goToKey{};
+    CommandAction action;
+    i18n::MessageId detail;
+    i18n::MessageId category;
+  };
+
+  std::span<CommandPrefixSpec const> commandPrefixSpecs();
+  CommandPrefixSpec const* findCommandPrefix(std::string_view input) noexcept;
+  std::span<CommandAliasSpec const> commandAliasSpecs();
+  /// The root shortcut worth showing beside a command alias, when one has the same semantics.
+  std::optional<KeyAction> shortcutActionForCommand(CommandAction action) noexcept;
+  std::optional<CommandAction> commandActionForKeyAction(KeyAction action) noexcept;
+  /// Effective direct shortcut, or the Go to menu path when no direct key is bound.
+  std::string commandShortcut(KeymapPlan const& keymapPlan, CommandAction action);
+  std::optional<Command> parseCommand(std::string_view input);
+} // namespace ao::tui
