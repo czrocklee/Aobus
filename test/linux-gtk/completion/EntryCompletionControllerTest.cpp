@@ -581,6 +581,44 @@ namespace ao::gtk::test
         CHECK_FALSE(popover->get_visible());
       }
 
+      SECTION("Entering a row preserves the keyboard selection but a single click accepts the row")
+      {
+        requireOwnedGtkDisplay();
+        response.optResult->items.push_back({.displayText = "阿", .insertText = "阿", .rank = 2});
+        controller.refreshPending();
+        REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Up));
+        REQUIRE(selectionPtr->get_selected() == 2);
+
+        double x = 0;
+        double y = 0;
+        REQUIRE(tryPumpGtkEventsUntil(
+          [&]
+          {
+            auto* const album = findLabelByText(*list, "$album");
+            return album && album->get_mapped() && album->get_width() > 0 && album->get_height() > 0 &&
+                   album->translate_coordinates(*list, album->get_width() / 2.0, album->get_height() / 2.0, x, y);
+          }));
+        auto pointer = GtkNativePointerFixture{*list};
+        pointer.movePointerTo(x, y);
+        REQUIRE(tryPumpGtkEventsUntil([&] { return pointer.motionCount() > 0; }));
+        CHECK(selectionPtr->get_selected() == 2);
+
+        SECTION("Tab accepts the keyboard selection")
+        {
+          REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Tab));
+          CHECK(entry.get_text() == "阿");
+        }
+
+        SECTION("A click accepts the pointed row")
+        {
+          pointer.press();
+          pointer.release();
+          CHECK(entry.get_text() == "$album");
+        }
+
+        CHECK_FALSE(popover->get_visible());
+      }
+
       SECTION("Final publication reuses the model and unchanged rows")
       {
         auto deltas = std::vector<std::array<guint, 3>>{};
