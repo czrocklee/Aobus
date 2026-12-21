@@ -207,6 +207,10 @@ namespace ao::gtk
           return;
         }
 
+        // GTK's single-click mode also selects on hover, even when a refresh maps a row under a stationary pointer.
+        // https://docs.gtk.org/gtk4/property.ListView.single-click-activate.html
+        listItemPtr->set_selectable(!_stagedPtr);
+
         auto const& item = itemPtr->item();
         auto const detailText = uimodel::completionDetail(_textCatalog, item.detail);
         title->set_text(item.displayText);
