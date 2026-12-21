@@ -586,21 +586,25 @@ namespace ao::gtk::test
         requireOwnedGtkDisplay();
         response.optResult->items.push_back({.displayText = "阿", .insertText = "阿", .rank = 2});
         controller.refreshPending();
+
+        auto const pointAt = [&](std::string const& title)
+        {
+          Gtk::Label* label = nullptr;
+          REQUIRE(tryPumpGtkEventsUntil(
+            [&]
+            {
+              label = findLabelByText(*list, title);
+              return label != nullptr && label->get_mapped() && label->get_width() > 0 && label->get_height() > 0;
+            }));
+          auto pointer = GtkNativePointerFixture{*label};
+          pointer.movePointerTo(label->get_width() / 2.0, label->get_height() / 2.0);
+          REQUIRE(tryPumpGtkEventsUntil([&] { return pointer.motionCount() > 0; }));
+        };
+
+        pointAt("$artist");
         REQUIRE(tryEmitCompletionKey(entry, GDK_KEY_Up));
         REQUIRE(selectionPtr->get_selected() == 2);
-
-        double x = 0;
-        double y = 0;
-        REQUIRE(tryPumpGtkEventsUntil(
-          [&]
-          {
-            auto* const album = findLabelByText(*list, "$album");
-            return album && album->get_mapped() && album->get_width() > 0 && album->get_height() > 0 &&
-                   album->translate_coordinates(*list, album->get_width() / 2.0, album->get_height() / 2.0, x, y);
-          }));
-        auto pointer = GtkNativePointerFixture{*list};
-        pointer.movePointerTo(x, y);
-        REQUIRE(tryPumpGtkEventsUntil([&] { return pointer.motionCount() > 0; }));
+        pointAt("$album");
         CHECK(selectionPtr->get_selected() == 2);
 
         SECTION("Tab accepts the keyboard selection")
@@ -611,6 +615,7 @@ namespace ao::gtk::test
 
         SECTION("A click accepts the pointed row")
         {
+          auto pointer = GtkNativePointerFixture{*list};
           pointer.press();
           pointer.release();
           CHECK(entry.get_text() == "$album");
