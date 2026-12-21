@@ -58,8 +58,8 @@ Compare these synchronous lookups separately from `QuickFilterPreparationBaselin
 service builds an index in the background and `first-usable` can precede the final response.
 Neither workload measures widget presentation.
 
-For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame micro-benchmarks linked with `mimalloc`, build and run the manual
-`//test:ao_tui_bench` binary (`test/tui/TrackTableBenchmark.cpp` and `test/tui/LibraryControllerBenchmark.cpp`) directly.
+For allocation-bound TUI table rendering, view-reload, row-window, and paging-frame
+micro-benchmarks linked with `mimalloc`, build and run the manual `//test:ao_tui_bench` binary directly.
 
 For GTK per-keystroke completion, list-model item lookups, and filter commits through real gtkmm
 widgets, run

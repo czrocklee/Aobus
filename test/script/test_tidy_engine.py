@@ -62,7 +62,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/windows/Platform.cpp",
             "app/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/systemmedia/windows/SmtcBridge.cpp",
-            "test/tui/MainLoopWaitWindowsTest.cpp",
+            "test/tui/platform/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, self.ROOT / relative))
@@ -84,7 +84,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/systemmedia/linux/MprisBusSession.cpp",
             "lib/audio/backend/PipewireBackend.cpp",
             "lib/utility/AtomicFilePosix.cpp",
-            "test/tui/MainLoopWaitPosixTest.cpp",
+            "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertTrue(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
@@ -97,7 +97,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "lib/audio/backend/WasapiProvider.cpp",
             "app/include/ao/systemmedia/windows/SmtcBridge.h",
             "app/systemmedia/windows/SmtcBridge.cpp",
-            "test/tui/MainLoopWaitWindowsTest.cpp",
+            "test/tui/platform/MainLoopWaitWindowsTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.WINDOWS_PROFILE, self.ROOT / relative))
@@ -109,7 +109,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             "app/systemmedia/macos/MediaPlayerAdapter.mm",
             "test/macos/CoreAudioOutputTest.cpp",
             "test/macos-appkit/AppKitSmokeMain.mm",
-            "test/tui/MainLoopWaitMacosTest.cpp",
+            "test/tui/platform/MainLoopWaitMacosTest.cpp",
             "lib/audio/backend/CoreAudioProvider.cpp",
         ):
             with self.subTest(relative=relative):
@@ -126,7 +126,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
         for relative in (
             "lib/utility/AtomicFilePosix.cpp",
             "lib/utility/FileAllocationPosix.cpp",
-            "test/tui/MainLoopWaitPosixTest.cpp",
+            "test/tui/platform/MainLoopWaitPosixTest.cpp",
         ):
             with self.subTest(relative=relative):
                 self.assertFalse(self.incompatible(tidy_engine.build_dir.MACOS_PROFILE, self.ROOT / relative))
@@ -139,7 +139,7 @@ class PlatformIncompatibilityTest(unittest.TestCase):
             tidy_engine.build_dir.WINDOWS_PROFILE,
         ):
             with self.subTest(profile=profile.name):
-                self.assertFalse(self.incompatible(profile, self.ROOT / "test/tui/MainLoopWaitTest.cpp"))
+                self.assertFalse(self.incompatible(profile, self.ROOT / "test/tui/platform/MainLoopWaitTest.cpp"))
 
     def test_paths_outside_the_root_are_not_classified(self):
         self.assertFalse(self.incompatible(tidy_engine.build_dir.LINUX_PROFILE, Path("/elsewhere/ThemeTest.cpp")))

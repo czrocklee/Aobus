@@ -108,10 +108,9 @@ _GTK_FRONTEND_PREFIXES = ("app/linux-gtk/", "test/linux-gtk/")
 _SYSTEM_MEDIA_FRONTEND_PREFIXES = (
     "app/include/ao/systemmedia/linux/",
     "app/systemmedia/linux/",
-    "app/tui/SystemMediaHostWindows",
-    "app/tui/SystemMediaLinux",
-    "app/tui/SystemMediaMacos",
-    "app/tui/SystemMediaWindows",
+    "app/tui/platform/SystemMediaLinux",
+    "app/tui/platform/SystemMediaMacos",
+    "app/tui/platform/SystemMediaWindows",
     "test/systemmedia/linux/",
 )
 

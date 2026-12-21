@@ -46,6 +46,8 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "app/include/ao/rt/TrackPresentation.h",
                 "app/include/ao/rt/completion/CompletionItem.h",
                 "include/ao/audio/OutputCatalog.h",
+                "app/tui/input/EventController.h",
+                "app/systemmedia/input/EventController.h",
             ):
                 path = source_root / relative_file
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +76,10 @@ class ArchitectureAuditTest(unittest.TestCase):
                 "#include <winrt/Microsoft.UI.Dispatching.h>\n", encoding="utf-8"
             )
             (source_root / "app/include/ao/systemmedia/Frontend.h").write_text(
-                '#include "tui/App.h"\n', encoding="utf-8"
+                '#include "tui/input/EventController.h"\n', encoding="utf-8"
+            )
+            (source_root / "app/systemmedia/Input.cpp").write_text(
+                '#include "input/EventController.h"\n', encoding="utf-8"
             )
             (source_root / "app/systemmedia/Os.cpp").write_text(
                 "#include <winrt/Windows.Media.h>\n#import <MediaPlayer/MediaPlayer.h>\n", encoding="utf-8"
@@ -168,6 +173,7 @@ class ArchitectureAuditTest(unittest.TestCase):
         self.assertNotIn(("system_media_frontend", "app/systemmedia/Native.cpp"), findings)
         self.assertNotIn(("system_media_frontend", "app/systemmedia/Documented.h"), findings)
         self.assertNotIn(("system_media_frontend", "app/systemmedia/Os.cpp"), findings)
+        self.assertNotIn(("system_media_frontend", "app/systemmedia/Input.cpp"), findings)
         for reverse in ("app/runtime/Reverse.cpp", "app/cli/Reverse.cpp", "app/include/ao/uimodel/Reverse.h"):
             self.assertIn(("system_media_reverse", reverse), findings)
         self.assertIn(("frontend_core", "app/tui/Violation.cpp"), findings)

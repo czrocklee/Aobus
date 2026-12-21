@@ -476,7 +476,7 @@ class DiscoveryRoutingTest(unittest.TestCase):
     def test_discovery_is_content_driven_beyond_the_registration_filenames(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            benchmark = root / "test" / "tui" / "TrackTableBenchmark.cpp"
+            benchmark = root / "test" / "tui" / "track" / "TrackTableBenchmark.cpp"
             ordinary = root / "test" / "query" / "ParserTest.cpp"
             header = root / "test" / "query" / "ParserTest.h"
             support = root / "test" / "helper" / "Probe.cpp"
@@ -515,8 +515,8 @@ class DiscoveryRoutingTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             baseline = root / "test" / "perf" / "baseline" / "PerformanceBaselineTest.cpp"
-            benchmark = root / "test" / "tui" / "TrackTableBenchmark.cpp"
-            controller_benchmark = root / "test" / "tui" / "LibraryControllerBenchmark.cpp"
+            benchmark = root / "test" / "tui" / "track" / "TrackTableBenchmark.cpp"
+            controller_benchmark = root / "test" / "tui" / "library" / "LibraryControllerBenchmark.cpp"
             untagged = root / "test" / "perf" / "baseline" / "UntaggedWorkloadTest.cpp"
             report = root / "test" / "perf" / "report" / "PerformanceReportTest.cpp"
             for path in (baseline, benchmark, controller_benchmark, untagged, report):
@@ -551,7 +551,7 @@ class DiscoveryRoutingTest(unittest.TestCase):
     def test_workload_benchmark_rule_does_not_match_a_nested_near_miss(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            path = root / "test" / "core" / "tui" / "TrackTableBenchmark.cpp"
+            path = root / "test" / "core" / "tui" / "track" / "TrackTableBenchmark.cpp"
             path.parent.mkdir(parents=True)
             path.write_text('TEST_CASE("TrackTable - controlled contract", "[concurrency]") {}\n', encoding="utf-8")
             self.assertEqual(test_audit.audit_paths([str(path)], root), [])
@@ -559,7 +559,7 @@ class DiscoveryRoutingTest(unittest.TestCase):
     def test_benchmark_registrations_are_audited_for_tags(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            benchmark = root / "test" / "tui" / "TrackTableBenchmark.cpp"
+            benchmark = root / "test" / "tui" / "track" / "TrackTableBenchmark.cpp"
             benchmark.parent.mkdir(parents=True)
             benchmark.write_text(
                 'TEST_CASE("bench: flat build - full scales with N", "[benchmark][tui][track-table]") {}\n',
@@ -580,8 +580,8 @@ class DiscoveryRoutingTest(unittest.TestCase):
             ("test/query/ParserTest.HPP", False),
             ("test/query/ParserTest.hh", False),
             ("test/i18n/MessageInventory.def", True),
-            ("test/tui/LibraryControllerBenchmark.cpp", True),
-            ("test/tui/TrackTableBenchmark.cpp", True),
+            ("test/tui/library/LibraryControllerBenchmark.cpp", True),
+            ("test/tui/track/TrackTableBenchmark.cpp", True),
             ("test/lint/fixture/aobus-check/BasicTest.cpp", False),
             ("lib/audio/Player.cpp", False),
             ("script/ao/portal/test_audit.py", False),

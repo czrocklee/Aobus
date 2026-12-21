@@ -110,8 +110,8 @@ REGISTRATION_MACROS = SUPPORTED_REGISTRATION_MACROS | UNSUPPORTED_REGISTRATION_M
 WORKLOAD_DIRECTORY_PARTS = ("perf", "baseline")
 WORKLOAD_BENCHMARK_PARTS = frozenset(
     {
-        ("tui", "LibraryControllerBenchmark.cpp"),
-        ("tui", "TrackTableBenchmark.cpp"),
+        ("tui", "library", "LibraryControllerBenchmark.cpp"),
+        ("tui", "track", "TrackTableBenchmark.cpp"),
     }
 )
 
