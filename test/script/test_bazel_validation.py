@@ -131,6 +131,13 @@ class NativeSourceAuditTest(unittest.TestCase):
                 self.assertEqual(orphans, [backend])
                 self.assertFalse(skipped)
 
+    def test_windows_host_requires_an_owner_regardless_of_system_media(self):
+        host = ["app/tui/platform/SystemMediaHostWindows.cpp", "app/tui/platform/SystemMediaHostWindows.h"]
+        for enabled in (False, True):
+            with self.subTest(system_media=enabled):
+                document = _document(platform="windows", gtk=False, system_media=enabled)
+                self.assertEqual(validation.authored_cpp_audit([document], host), (host, {}))
+
     def test_linux_regression_requires_an_owner_even_without_frontends(self):
         source = self.registration("test/linux/library/DictionaryPublicationTest.cpp")
         for platform in ("linux", "macos", "windows"):
